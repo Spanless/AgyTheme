@@ -1,0 +1,67 @@
+/* Classic (原生纯净) — Refined cobalt / emerald / violet / amber telemetry palette */
+html[data-ag-theme="classic"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
+html[data-ag-theme="classic"]:not([data-ag-theme-mode="dark"]) body:not(.dark) {
+  --ag-theme-c-cache: #059669;
+  --ag-theme-c-fresh: #2B7FFF;
+  --ag-theme-c-think: #7C3AED;
+  --ag-theme-c-resp: #26282C;
+  --ag-theme-c-mcp: #D97706;
+  --ag-theme-c-wait: rgba(104, 108, 116, 0.34);
+  --ag-theme-c-cp: #0284C7;
+  --ag-theme-c-curve: #2B7FFF;
+  --ag-theme-bar-radius: 2px;
+  --ag-theme-pill-radius: 6px;
+  --ag-theme-num-font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", sans-serif);
+}
+
+html[data-ag-theme="classic"][data-ag-theme-mode="dark"],
+html[data-ag-theme="classic"][data-ag-theme-mode="dark"] body,
+html[data-ag-theme="classic"]:has(> body.dark),
+html[data-ag-theme="classic"] body.dark,
+html[data-ag-theme="classic"] body.theme-dark,
+html[data-ag-theme="classic"] body[data-agy-theme].dark {
+  --ag-theme-c-cache: #34D399;
+  --ag-theme-c-fresh: #4C8DFF;
+  --ag-theme-c-think: #A78BFA;
+  --ag-theme-c-resp: #E4E6EC;
+  --ag-theme-c-mcp: #F59E0B;
+  --ag-theme-c-wait: rgba(140, 144, 154, 0.40);
+  --ag-theme-c-cp: #38BDF8;
+  --ag-theme-c-curve: #4C8DFF;
+  --ag-theme-bar-radius: 2px;
+  --ag-theme-pill-radius: 6px;
+  --ag-theme-num-font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", sans-serif);
+}
+
+html[data-ag-theme="classic"] #ag-telemetry-dock {
+  background-color: var(--background);
+}
+
+html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-sec {
+  border-bottom-color: var(--border);
+}
+
+html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-cpct,
+html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-ftotal b,
+html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-dtot {
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-pills {
+  border: 1px solid var(--border);
+}
+
+html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-pills button.is-active {
+  background-color: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgba(17, 18, 20, 0.10);
+}
+
+html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-frow {
+  border-color: transparent;
+}
+
+html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-frow:hover {
+  border-color: var(--border);
+}

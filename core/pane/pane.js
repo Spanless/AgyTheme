@@ -1,6 +1,6 @@
   // Host postMessage contract (window.parent only):
-  // in: agytheme:state, agytheme:focus, theme-change | out: agytheme:ready, agytheme:hb, agytheme:prefs, agytheme:toggle
-  // in: agytheme:theme, agytheme:studio-available, agytheme:studio-ack | out: agytheme:open-studio
+  // in: agytheme:state, agytheme:focus, agytheme:theme, theme-change
+  // out: agytheme:ready, agytheme:hb, agytheme:prefs, agytheme:toggle
   const TL_MIN_SLOT = 8;
 
   const st = {
@@ -20,19 +20,8 @@
     // Distance from right edge keeps scrolled-back views anchored while auto-following at the tail.
     tlFromRight: 0,
     chartRo: null,
-    modalOpen: false,
-    studioAvailable: false,
-    studioFallbackTimer: 0,
     activeTheme: '',
-    settings: null,
-    doctor: null,
-    pollTimer: 0,
-    rollbackConfirm: false,
-    rollbackTimer: 0,
-    relaunchConfirm: false,
-    relaunchTimer: 0,
-    relaunching: false,
-    relaunchError: '',
+    themeTokens: null,
     metricsEs: null,
     metricsStreamCid: ''
   };
@@ -121,6 +110,70 @@
     if (document.body) document.body.classList.toggle('dark', want === 'dark');
   }
 
+  function readThemeTokens() {
+    const dock = byId('ag-telemetry-dock') || document.documentElement;
+    if (!dock || typeof window.getComputedStyle !== 'function') return null;
+    try {
+      const cs = window.getComputedStyle(dock);
+      const val = (name) => String(cs.getPropertyValue(name) || '').trim();
+      const rawRadius = val('--ag-dk-bar-radius') || val('--ag-theme-bar-radius');
+      const parsedRadius = rawRadius !== '' ? parseFloat(rawRadius) : NaN;
+      const tokens = {
+        cache: val('--ag-c-cache'),
+        fresh: val('--ag-c-fresh'),
+        think: val('--ag-c-think'),
+        resp: val('--ag-c-resp'),
+        wait: val('--ag-c-wait'),
+        curve: val('--ag-c-curve'),
+        barRadius: Number.isFinite(parsedRadius) ? Math.max(0, Math.min(8, parsedRadius)) : null
+      };
+      st.themeTokens = tokens;
+      return tokens;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function applyChartThemeStyles(root) {
+    const dock = root || byId('ag-telemetry-dock');
+    if (!dock) return;
+    const tokens = readThemeTokens();
+    if (!tokens) return;
+    const barRx = tokens.barRadius !== null ? String(tokens.barRadius) : '';
+    if (barRx !== '') {
+      const rects = dock.querySelectorAll('.ag-u-bar rect, .ag-dk-fband, .ag-dk-fempty');
+      for (let i = 0; i < rects.length; i++) {
+        if (rects[i].getAttribute('rx') !== barRx) rects[i].setAttribute('rx', barRx);
+        if (rects[i].getAttribute('ry') !== barRx) rects[i].setAttribute('ry', barRx);
+      }
+    }
+    const uSvg = dock.querySelector('svg[data-ag-unified]');
+    if (uSvg) {
+      const lvl = uSvg.getAttribute('data-level') || '';
+      if (!lvl && tokens.curve) {
+        uSvg.style.setProperty('--ag-ctx-col', tokens.curve);
+      } else {
+        uSvg.style.removeProperty('--ag-ctx-col');
+      }
+    }
+  }
+
+  function repaintChartsForTheme() {
+    const box = byId('ag-dock-chart-box');
+    if (box) box.__agRawSvg = '';
+    const body = byId('ag-dock-body');
+    if (body) body.__agRaw = '';
+    render(true);
+    paintChart();
+    applyChartThemeStyles();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        paintChart();
+        applyChartThemeStyles();
+      });
+    }
+  }
+
   function applyThemePack(d) {
     if (!d || typeof d !== 'object') return;
     const root = document.documentElement;
@@ -148,10 +201,7 @@
         el.textContent = d.css;
       }
     }
-    if (typeof d.studioAvailable === 'boolean') {
-      st.studioAvailable = d.studioAvailable;
-    }
-    scheduleChartPaint();
+    repaintChartsForTheme();
   }
 
   function buildDom() {
@@ -160,76 +210,10 @@
     dock.setAttribute('role', 'main');
     dock.setAttribute('aria-label', '用量统计');
     dock.innerHTML =
-      '<div class="ag-dk-header">' +
-      '<div class="ag-dk-hrow">' +
-      '<div class="ag-dk-model" id="ag-dock-model">用量统计</div>' +
-      '<div class="ag-dk-hright">' +
-      '<button type="button" id="ag-dock-settings-btn" title="AgyTheme 设置" aria-label="AgyTheme 设置">' +
-      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<circle cx="12" cy="12" r="3"></circle>' +
-      '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>' +
-      '</svg>' +
-      '<i id="ag-dock-upd-dot"></i>' +
-      '</button>' +
-      '</div>' +
-      '</div>' +
+      '<div class="ag-dk-header" id="ag-dock-header" hidden>' +
       '<div class="ag-dk-alert ag-tt-wait-note" id="ag-dock-alert"></div>' +
       '</div>' +
-      '<div class="ag-dk-body" id="ag-dock-body"></div>' +
-      '<div class="ag-set-overlay" id="ag-settings-overlay" role="dialog" aria-modal="true" aria-label="AgyTheme 设置">' +
-      '<div class="ag-set-card">' +
-      '<div class="ag-set-hd">' +
-      '<span class="ag-set-title">AgyTheme 设置</span>' +
-      '<button type="button" class="ag-set-close" id="ag-set-close" aria-label="关闭">✕</button>' +
-      '</div>' +
-      '<div class="ag-set-body">' +
-      '<div class="ag-set-box ag-set-upd" id="ag-set-upd-box">' +
-      '<div class="ag-set-upd-row">' +
-      '<div class="ag-set-upd-left">' +
-      '<i class="ag-set-dot is-warn" id="ag-set-upd-dot" style="display:none"></i>' +
-      '<span class="ag-set-ver" id="ag-set-ver">v--</span>' +
-      '<span class="ag-set-hint" id="ag-set-upd-hint"></span>' +
-      '</div>' +
-      '<button type="button" class="ag-set-btn" id="ag-set-upd-btn">检查更新</button>' +
-      '</div>' +
-      '<div class="ag-set-note" id="ag-set-upd-note" style="display:none"></div>' +
-      '<div class="ag-set-prog" id="ag-set-prog"><i id="ag-set-prog-bar"></i></div>' +
-      '</div>' +
-      '<div class="ag-set-box">' +
-      '<div class="ag-set-row"><span class="ag-set-label">底部状态栏</span>' +
-      '<div class="ag-set-seg" data-set-seg="telemetryLayout"><button type="button" data-val="compact">紧凑</button><button type="button" data-val="detailed">详细</button></div></div>' +
-      '<div class="ag-set-row"><span class="ag-set-label">缓存统计口径</span>' +
-      '<div class="ag-set-seg" data-set-seg="telemetryCacheMode"><button type="button" data-val="session">整场</button><button type="button" data-val="step">单步</button></div></div>' +
-      '<div class="ag-set-row"><span class="ag-set-label">中文界面<span class="ag-set-tag" data-mod-tag="i18n" style="display:none">未安装</span></span>' +
-      '<button type="button" class="ag-set-sw" data-set-mod="i18n" aria-label="中文界面"></button></div>' +
-      '<div class="ag-set-row"><span class="ag-set-label">主题美化<span class="ag-set-tag" data-mod-tag="theme" style="display:none">未安装</span></span>' +
-      '<button type="button" class="ag-set-sw" data-set-mod="theme" aria-label="主题美化"></button></div>' +
-      '<div class="ag-set-row"><span class="ag-set-label">底部用量状态栏<span class="ag-set-tag" data-mod-tag="metrics" style="display:none">未安装</span></span>' +
-      '<button type="button" class="ag-set-sw" data-set-mod="metrics" aria-label="底部用量状态栏"></button></div>' +
-      '<div class="ag-set-row"><span class="ag-set-label">自动更新</span>' +
-      '<button type="button" class="ag-set-sw" id="ag-set-autoupd-sw" aria-label="自动更新"></button></div>' +
-      '</div>' +
-      '<div class="ag-set-box ag-set-cdp" id="ag-set-cdp-box" style="display:none">' +
-      '<div class="ag-set-upd-row">' +
-      '<div class="ag-set-upd-left">' +
-      '<i class="ag-set-dot is-warn"></i>' +
-      '<span class="ag-set-cdp-title" id="ag-set-cdp-title">未连接到调试端口</span>' +
-      '</div>' +
-      '<button type="button" class="ag-set-btn is-primary" id="ag-set-relaunch-btn">重启连接</button>' +
-      '</div>' +
-      '<div class="ag-set-note" id="ag-set-cdp-note">中文界面、主题美化与底部状态栏需带调试端口启动</div>' +
-      '</div>' +
-      '<div class="ag-set-ft">' +
-      '<button type="button" class="ag-set-link" id="ag-set-doc-btn"><i class="ag-set-dot" id="ag-set-doc-dot"></i><span id="ag-set-doc-txt">运行正常</span></button>' +
-      '<div class="ag-set-ft-right">' +
-      '<button type="button" class="ag-set-link" id="ag-set-rb-btn" style="display:none">回滚</button>' +
-      '<span class="ag-set-sep" id="ag-set-rb-sep" style="display:none">|</span>' +
-      '<button type="button" class="ag-set-link" id="ag-set-dir-btn">配置目录</button>' +
-      '</div>' +
-      '</div>' +
-      '</div>' +
-      '</div>' +
-      '</div>';
+      '<div class="ag-dk-body" id="ag-dock-body"></div>';
     document.body.appendChild(dock);
 
     const hc = document.createElement('div');
@@ -241,7 +225,6 @@
     body.addEventListener('click', onBodyClick);
     body.addEventListener('mousemove', onBodyMove);
     body.addEventListener('mouseleave', onBodyLeave);
-    bindSettingsModal();
   }
 
   function showHover(html, anchor, compact) {
@@ -321,6 +304,7 @@
       box.__agRawSvg = res.html;
       box.innerHTML = res.html;
     }
+    applyChartThemeStyles(box);
     if (taxis) {
       const axisHtml = renderDockTurnAxis(view, res.meta);
       if (taxis.__agRawAxis !== axisHtml) {
@@ -673,11 +657,6 @@
   }
 
   function onKeyDown(e) {
-    if (e.key === 'Escape' && st.modalOpen) {
-      e.preventDefault();
-      setModalOpen(false);
-      return;
-    }
     if (e.altKey && e.shiftKey && String(e.key || '').toLowerCase() === 'm') {
       e.preventDefault();
       postToHost({ type: 'agytheme:toggle' });
@@ -708,17 +687,17 @@
 
   function syncHeader() {
     const snap = st.snap;
-    const view = st.view;
-
-    const modelEl = byId('ag-dock-model');
-    const modelName = (view && view.last && view.last.model) || '用量统计';
-    if (modelEl && modelEl.textContent !== modelName) modelEl.textContent = modelName;
-
+    const headerEl = byId('ag-dock-header');
     const alertEl = byId('ag-dock-alert');
     if (alertEl) {
-      const noteHtml = snap && typeof snap.noteHtml === 'string' ? snap.noteHtml : '';
+      const noteHtml = snap && typeof snap.noteHtml === 'string' ? snap.noteHtml.trim() : '';
+      const hasAlert = Boolean(noteHtml);
       const cls = 'ag-dk-alert ag-tt-wait-note' + (snap && snap.noteClass ? ' ' + snap.noteClass : '');
       if (alertEl.className !== cls) alertEl.className = cls;
+      if (headerEl && headerEl.hidden !== !hasAlert) {
+        headerEl.hidden = !hasAlert;
+        scheduleChartPaint();
+      }
       if (alertEl.getAttribute('data-ag-note-html') !== noteHtml) {
         alertEl.setAttribute('data-ag-note-html', noteHtml);
         alertEl.innerHTML = noteHtml;
@@ -762,6 +741,7 @@
       }
       attachChartObserver();
       paintChart();
+      applyChartThemeStyles(body);
       if (st.pinnedIdx >= 0) hideHover(false);
     } else {
       scheduleChartPaint();
@@ -897,13 +877,6 @@
       applyState(d);
     } else if (d.type === 'agytheme:theme') {
       applyThemePack(d);
-    } else if (d.type === 'agytheme:studio-available') {
-      st.studioAvailable = Boolean(d.available);
-    } else if (d.type === 'agytheme:studio-ack') {
-      if (st.studioFallbackTimer) {
-        clearTimeout(st.studioFallbackTimer);
-        st.studioFallbackTimer = 0;
-      }
     } else if (d.type === 'agytheme:focus') {
       setTimeout(() => flashSection(d.sec), 45);
     } else if (d.type === 'theme-change') {
@@ -911,449 +884,12 @@
       const name = String(p.themeType || p.theme || '');
       if (name) {
         setTheme(/dark/i.test(name) ? 'dark' : 'light');
-        scheduleChartPaint();
+        repaintChartsForTheme();
       }
     }
   });
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('resize', () => scheduleChartPaint());
-
-  function fmtVer(v) {
-    const s = String(v || '').trim().replace(/^v/i, '');
-    return s ? 'v' + s : 'v--';
-  }
-
-  function setModalOpen(open) {
-    st.modalOpen = Boolean(open);
-    const ov = byId('ag-settings-overlay');
-    if (ov) ov.classList.toggle('is-open', st.modalOpen);
-    if (st.modalOpen) {
-      hideHover(true);
-      resetRollbackConfirm();
-      resetRelaunchConfirm();
-      st.relaunchError = '';
-      loadSettings();
-      loadDoctor();
-    }
-  }
-
-  function resetRollbackConfirm() {
-    st.rollbackConfirm = false;
-    if (st.rollbackTimer) {
-      clearTimeout(st.rollbackTimer);
-      st.rollbackTimer = 0;
-    }
-    renderSettingsModal();
-  }
-
-  function renderUpdateBox() {
-    const s = st.settings;
-    const u = (s && s.update) || {};
-    const cur = fmtVer((u.currentVersion || (s && s.version) || ''));
-    const latest = fmtVer(u.latestVersion || '');
-    const phase = u.phase || 'idle';
-    const busy = phase === 'downloading' || phase === 'verifying' || phase === 'installing' || phase === 'restarting';
-    const avail = Boolean(u.updateAvailable && u.latestVersion);
-
-    const headerDot = byId('ag-dock-upd-dot');
-    if (headerDot) headerDot.classList.toggle('is-on', avail && phase !== 'done');
-
-    const dot = byId('ag-set-upd-dot');
-    const verEl = byId('ag-set-ver');
-    const hintEl = byId('ag-set-upd-hint');
-    const btn = byId('ag-set-upd-btn');
-    const noteEl = byId('ag-set-upd-note');
-    const progEl = byId('ag-set-prog');
-    const barEl = byId('ag-set-prog-bar');
-    if (!verEl || !btn) return;
-
-    if (busy) {
-      dot.style.display = 'inline-block';
-      verEl.textContent = avail ? cur + ' → ' + latest : cur;
-      hintEl.textContent = '';
-      hintEl.className = 'ag-set-hint';
-      btn.className = 'ag-set-btn is-primary';
-      btn.disabled = true;
-      btn.textContent = phase === 'downloading' ? '下载中…' : phase === 'restarting' ? '重启中…' : '安装中…';
-      noteEl.style.display = 'block';
-      noteEl.textContent = u.message || '正在更新…';
-      progEl.classList.add('is-on');
-      barEl.style.width = Math.max(6, Math.min(100, Number(u.percent) || 10)) + '%';
-      return;
-    }
-
-    progEl.classList.remove('is-on');
-    barEl.style.width = '0%';
-
-    if (avail) {
-      dot.style.display = 'inline-block';
-      verEl.textContent = cur + ' → ' + latest;
-      hintEl.textContent = '';
-      hintEl.className = 'ag-set-hint';
-      btn.className = 'ag-set-btn is-primary';
-      btn.disabled = false;
-      btn.textContent = '更新';
-      if (u.releaseNote) {
-        noteEl.style.display = 'block';
-        noteEl.textContent = u.releaseNote;
-      } else {
-        noteEl.style.display = 'none';
-      }
-      return;
-    }
-
-    dot.style.display = 'none';
-    verEl.textContent = cur;
-    btn.className = 'ag-set-btn';
-    btn.disabled = phase === 'checking';
-    btn.textContent = phase === 'checking' ? '检查中…' : '检查更新';
-
-    if (u.error) {
-      hintEl.textContent = u.error;
-      hintEl.className = 'ag-set-hint is-err';
-    } else if (phase === 'done') {
-      hintEl.textContent = u.message || '已更新并生效';
-      hintEl.className = 'ag-set-hint';
-    } else if (u.checkStatus === 'no_release') {
-      hintEl.textContent = '暂无发布版本';
-      hintEl.className = 'ag-set-hint';
-    } else if (u.checkStatus === 'up_to_date') {
-      hintEl.textContent = '已是最新';
-      hintEl.className = 'ag-set-hint';
-    } else {
-      hintEl.textContent = '';
-      hintEl.className = 'ag-set-hint';
-    }
-    noteEl.style.display = 'none';
-  }
-
-  function renderSettingsModal() {
-    renderUpdateBox();
-    const s = st.settings;
-    if (s) {
-      const cfg = s.config || {};
-      const feats = s.installedFeatures || {};
-
-      document.querySelectorAll('[data-set-seg]').forEach((seg) => {
-        const key = seg.getAttribute('data-set-seg');
-        const cur = cfg[key];
-        seg.querySelectorAll('button[data-val]').forEach((b) => {
-          b.classList.toggle('is-on', b.getAttribute('data-val') === cur);
-        });
-      });
-
-      document.querySelectorAll('[data-set-mod]').forEach((sw) => {
-        const key = sw.getAttribute('data-set-mod');
-        const installed = feats[key] !== false;
-        const on = installed && Boolean(cfg.modules && cfg.modules[key]);
-        sw.classList.toggle('is-on', on);
-        sw.disabled = !installed;
-        const tag = document.querySelector('[data-mod-tag="' + key + '"]');
-        if (tag) tag.style.display = installed ? 'none' : 'inline-block';
-      });
-
-      const autoUpdSw = byId('ag-set-autoupd-sw');
-      if (autoUpdSw) {
-        autoUpdSw.classList.toggle('is-on', Boolean(cfg.autoUpdate));
-      }
-
-      const rbBtn = byId('ag-set-rb-btn');
-      const rbSep = byId('ag-set-rb-sep');
-      if (rbBtn && rbSep) {
-        const show = Boolean(s.rollbackAvailable);
-        rbBtn.style.display = show ? 'inline-flex' : 'none';
-        rbSep.style.display = show ? 'inline' : 'none';
-        rbBtn.classList.toggle('is-confirm', st.rollbackConfirm);
-        if (st.rollbackConfirm) {
-          rbBtn.textContent = '确认回滚？';
-        } else {
-          rbBtn.textContent = s.prevVersion ? '回滚 ' + fmtVer(s.prevVersion) : '回滚';
-        }
-      }
-    }
-
-    const docDot = byId('ag-set-doc-dot');
-    const docTxt = byId('ag-set-doc-txt');
-    if (st.doctor && docDot && docTxt) {
-      docDot.className = 'ag-set-dot' + (st.doctor.ok ? '' : ' is-warn');
-      docTxt.textContent = st.doctor.summary || (st.doctor.ok ? '运行正常' : '状态异常');
-    }
-
-    const cdpBox = byId('ag-set-cdp-box');
-    const cdpTitle = byId('ag-set-cdp-title');
-    const cdpNote = byId('ag-set-cdp-note');
-    const relaunchBtn = byId('ag-set-relaunch-btn');
-    if (cdpBox && cdpTitle && cdpNote && relaunchBtn) {
-      const disconnected = Boolean(st.doctor && st.doctor.cdpReachable === false);
-      cdpBox.style.display = disconnected ? 'block' : 'none';
-      if (disconnected) {
-        if (st.relaunching) {
-          cdpTitle.textContent = '正在重启 Antigravity';
-          cdpNote.textContent = '客户端重启后将自动连接调试端口并恢复主题与汉化';
-          relaunchBtn.textContent = '重启中…';
-          relaunchBtn.className = 'ag-set-btn';
-          relaunchBtn.disabled = true;
-        } else if (st.relaunchConfirm) {
-          cdpTitle.textContent = '检测到活跃对话';
-          cdpNote.textContent = st.relaunchError || '当前有对话正在运行，再次点击将强制重启 Antigravity';
-          relaunchBtn.textContent = '确认重启？';
-          relaunchBtn.className = 'ag-set-btn is-warn';
-          relaunchBtn.disabled = false;
-        } else if (st.doctor.pendingRelaunch) {
-          cdpTitle.textContent = '等待对话空闲后自动连接';
-          cdpNote.textContent = st.relaunchError || '对话结束后会自动带调试端口重启，也可手动立即重启';
-          relaunchBtn.textContent = '立即重启';
-          relaunchBtn.className = 'ag-set-btn is-primary';
-          relaunchBtn.disabled = false;
-        } else {
-          cdpTitle.textContent = '未连接到调试端口';
-          cdpNote.textContent = st.relaunchError || '中文界面、主题美化与底部状态栏需带调试端口启动';
-          relaunchBtn.textContent = '重启连接';
-          relaunchBtn.className = 'ag-set-btn is-primary';
-          relaunchBtn.disabled = false;
-        }
-      }
-    }
-  }
-
-  function resetRelaunchConfirm() {
-    st.relaunchConfirm = false;
-    if (st.relaunchTimer) {
-      clearTimeout(st.relaunchTimer);
-      st.relaunchTimer = 0;
-    }
-  }
-
-  function loadSettings() {
-    return apiFetch('/api/settings', 'GET')
-      .then((data) => {
-        st.settings = data;
-        renderSettingsModal();
-        const phase = data && data.update && data.update.phase;
-        if (phase === 'downloading' || phase === 'verifying' || phase === 'installing' || phase === 'restarting') {
-          startUpdatePoll();
-        }
-      })
-      .catch(() => {});
-  }
-
-  function loadDoctor() {
-    const docTxt = byId('ag-set-doc-txt');
-    if (docTxt) docTxt.textContent = '检查中…';
-    return apiFetch('/api/doctor', 'GET')
-      .then((data) => {
-        st.doctor = data;
-        renderSettingsModal();
-      })
-      .catch(() => {
-        st.doctor = { ok: false, summary: '服务连接中断' };
-        renderSettingsModal();
-      });
-  }
-
-  function saveSettingsPatch(patch) {
-    return apiFetch('/api/settings', 'POST', patch)
-      .then((data) => {
-        st.settings = data;
-        renderSettingsModal();
-        const phase = data && data.update && data.update.phase;
-        if (phase === 'downloading' || phase === 'verifying' || phase === 'installing' || phase === 'restarting') {
-          startUpdatePoll();
-        }
-      })
-      .catch(() => {});
-  }
-
-  function startUpdatePoll() {
-    if (st.pollTimer) return;
-    st.pollTimer = setInterval(() => {
-      apiFetch('/api/update/status', 'GET')
-        .then((u) => {
-          if (!st.settings) st.settings = {};
-          st.settings.update = u;
-          if (u.currentVersion) st.settings.version = u.currentVersion;
-          renderUpdateBox();
-          if (u.phase === 'done' || u.phase === 'error' || u.phase === 'idle') {
-            clearInterval(st.pollTimer);
-            st.pollTimer = 0;
-            if (u.phase === 'done') setTimeout(() => loadSettings(), 2200);
-          }
-        })
-        .catch(() => {
-          // Sidecar may briefly disconnect while Antigravity restarts it on the new binary.
-        });
-    }, 300);
-  }
-
-  function bindSettingsModal() {
-    const gearBtn = byId('ag-dock-settings-btn');
-    const closeBtn = byId('ag-set-close');
-    const overlay = byId('ag-settings-overlay');
-    const updBtn = byId('ag-set-upd-btn');
-    const docBtn = byId('ag-set-doc-btn');
-    const relaunchBtn = byId('ag-set-relaunch-btn');
-    const rbBtn = byId('ag-set-rb-btn');
-    const dirBtn = byId('ag-set-dir-btn');
-
-    if (gearBtn) {
-      gearBtn.addEventListener('click', () => {
-        if (st.modalOpen) {
-          setModalOpen(false);
-          return;
-        }
-        if (st.studioAvailable && window.parent && window.parent !== window) {
-          if (st.studioFallbackTimer) clearTimeout(st.studioFallbackTimer);
-          postToHost({ type: 'agytheme:open-studio', tab: 'settings' });
-          st.studioFallbackTimer = setTimeout(() => {
-            st.studioFallbackTimer = 0;
-            setModalOpen(true);
-          }, 220);
-          return;
-        }
-        setModalOpen(true);
-      });
-    }
-    if (closeBtn) closeBtn.addEventListener('click', () => setModalOpen(false));
-    if (overlay) {
-      overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) setModalOpen(false);
-      });
-    }
-
-    if (updBtn) {
-      updBtn.addEventListener('click', () => {
-        const u = (st.settings && st.settings.update) || {};
-        if (u.updateAvailable && u.latestVersion) {
-          apiFetch('/api/update/apply', 'POST')
-            .then((next) => {
-              if (!st.settings) st.settings = {};
-              st.settings.update = next;
-              renderUpdateBox();
-              startUpdatePoll();
-            })
-            .catch((err) => {
-              if (!st.settings) st.settings = {};
-              st.settings.update = Object.assign({}, u, { phase: 'error', error: err.message });
-              renderUpdateBox();
-            });
-          return;
-        }
-        if (!st.settings) st.settings = {};
-        st.settings.update = Object.assign({}, u, { phase: 'checking', error: '' });
-        renderUpdateBox();
-        apiFetch('/api/update/check', 'POST', undefined, 25000)
-          .then((next) => {
-            st.settings.update = next;
-            renderUpdateBox();
-            const phase = next && next.phase;
-            if (phase === 'downloading' || phase === 'verifying' || phase === 'installing' || phase === 'restarting') {
-              startUpdatePoll();
-            }
-          })
-          .catch((err) => {
-            st.settings.update = Object.assign({}, u, { phase: 'idle', error: err.message });
-            renderUpdateBox();
-          });
-      });
-    }
-
-    document.querySelectorAll('[data-set-seg]').forEach((seg) => {
-      const key = seg.getAttribute('data-set-seg');
-      seg.addEventListener('click', (e) => {
-        const b = e.target && e.target.closest ? e.target.closest('button[data-val]') : null;
-        if (!b) return;
-        const val = b.getAttribute('data-val');
-        const patch = {};
-        patch[key] = val;
-        saveSettingsPatch(patch);
-      });
-    });
-
-    document.querySelectorAll('[data-set-mod]').forEach((sw) => {
-      sw.addEventListener('click', () => {
-        if (sw.disabled) return;
-        const key = sw.getAttribute('data-set-mod');
-        const cur = Boolean(st.settings && st.settings.config && st.settings.config.modules && st.settings.config.modules[key]);
-        const modules = {};
-        modules[key] = !cur;
-        saveSettingsPatch({ modules });
-      });
-    });
-
-    const autoUpdSw = byId('ag-set-autoupd-sw');
-    if (autoUpdSw) {
-      autoUpdSw.addEventListener('click', () => {
-        const cur = Boolean(st.settings && st.settings.config && st.settings.config.autoUpdate);
-        saveSettingsPatch({ autoUpdate: !cur });
-      });
-    }
-
-    if (docBtn) docBtn.addEventListener('click', () => loadDoctor());
-
-    if (relaunchBtn) {
-      relaunchBtn.addEventListener('click', () => {
-        if (st.relaunching) return;
-        const force = st.relaunchConfirm;
-        resetRelaunchConfirm();
-        st.relaunching = true;
-        st.relaunchError = '';
-        renderSettingsModal();
-        apiFetch('/api/relaunch', 'POST', force ? { force: true } : {})
-          .then(() => {
-            setTimeout(() => {
-              st.relaunching = false;
-              loadDoctor();
-            }, 8000);
-          })
-          .catch((err) => {
-            st.relaunching = false;
-            if (err && err.data && err.data.busy) {
-              st.relaunchConfirm = true;
-              st.relaunchError = err.message || '';
-              renderSettingsModal();
-              st.relaunchTimer = setTimeout(() => {
-                resetRelaunchConfirm();
-                renderSettingsModal();
-              }, 4500);
-              return;
-            }
-            st.relaunchError = (err && err.message) || '重启失败';
-            renderSettingsModal();
-          });
-      });
-    }
-
-    if (rbBtn) {
-      rbBtn.addEventListener('click', () => {
-        if (!st.rollbackConfirm) {
-          st.rollbackConfirm = true;
-          renderSettingsModal();
-          st.rollbackTimer = setTimeout(() => resetRollbackConfirm(), 3500);
-          return;
-        }
-        resetRollbackConfirm();
-        rbBtn.textContent = '回滚中…';
-        apiFetch('/api/rollback', 'POST')
-          .then(() => {
-            if (st.settings) {
-              st.settings.update = Object.assign({}, st.settings.update, { phase: 'done', updateAvailable: false });
-            }
-            renderSettingsModal();
-            setTimeout(() => loadSettings(), 2000);
-          })
-          .catch((err) => {
-            st.doctor = { ok: false, summary: err.message || '回滚失败' };
-            renderSettingsModal();
-          });
-      });
-    }
-
-    if (dirBtn) {
-      dirBtn.addEventListener('click', () => {
-        apiFetch('/api/open-dir', 'POST').catch(() => {});
-      });
-    }
-  }
 
   setTheme(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   buildDom();
@@ -1376,5 +912,3 @@
       new ResizeObserver(() => ensureMetricsStream()).observe(document.documentElement);
     } catch (e) {}
   }
-  setTimeout(() => loadSettings(), 1200);
-  setTimeout(() => loadSettings(), 7000);

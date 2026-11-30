@@ -238,6 +238,8 @@ func TestThemeDiscoveryOrderingFallbackAndStaticHookCompilation(t *testing.T) {
 	}
 	writeCore("themes/zeta/theme.json", `{"id":"zeta","name":"Zeta","order":2,"version":"1.0.0","accent":{"dark":"#111","light":"#222"},"swatches":{"dark":["#111"],"light":["#222"]}}`)
 	writeCore("themes/zeta/base.css", `html[data-ag-theme="zeta"] { --x: 1; }`)
+	writeCore("themes/zeta/telemetry.css", `html[data-ag-theme="zeta"] { --ag-theme-c-cache: #12AB34; }`)
+	writeCore("themes/zeta/icons.css", `html[data-ag-theme="zeta"] svg[data-ag-icon="new-chat"] > * { opacity: 0; }`)
 	writeCore("themes/zeta/hook.js", `return { mount() { ctx.root.setAttribute("data-zeta", "1"); }, unmount() {} };`)
 	writeCore("themes/alpha/theme.json", `{"id":"alpha","name":"Alpha","order":1,"version":"1.0.0","accent":{"dark":"#333","light":"#444"},"swatches":{"dark":["#333"],"light":["#444"]}}`)
 	writeCore("themes/alpha/light.css", `html[data-ag-theme="alpha"] { --y: 2; }`)
@@ -249,6 +251,22 @@ func TestThemeDiscoveryOrderingFallbackAndStaticHookCompilation(t *testing.T) {
 	packs := diskSrc.DiscoverThemes()
 	if len(packs) != 3 || packs[0].Manifest.ID != "alpha" || packs[1].Manifest.ID != "zeta" || packs[2].Manifest.ID != "classic" {
 		t.Fatalf("unexpected theme order: %+v", packs)
+	}
+	if !strings.Contains(packs[1].TelemetryCSS, "--ag-theme-c-cache: #12AB34") {
+		t.Fatalf("expected zeta telemetry.css to be discovered, got %q", packs[1].TelemetryCSS)
+	}
+	if !strings.Contains(packs[1].IconsCSS, `data-ag-icon="new-chat"`) {
+		t.Fatalf("expected zeta icons.css to be discovered, got %q", packs[1].IconsCSS)
+	}
+	if packs[0].TelemetryCSS != "" || packs[0].IconsCSS != "" {
+		t.Fatalf("expected missing optional telemetry.css/icons.css to stay empty for alpha, got telemetry=%q icons=%q", packs[0].TelemetryCSS, packs[0].IconsCSS)
+	}
+	combined := packs[1].CombinedCSS()
+	idxBase := strings.Index(combined, "--x: 1")
+	idxTelemetry := strings.Index(combined, "--ag-theme-c-cache")
+	idxIcons := strings.Index(combined, `data-ag-icon="new-chat"`)
+	if idxBase < 0 || idxTelemetry < idxBase || idxIcons < idxTelemetry {
+		t.Fatalf("expected CombinedCSS order base -> telemetry -> icons, got:\n%s", combined)
 	}
 	if got := ResolveThemeID("missing", packs); got != "classic" {
 		t.Fatalf("missing theme should fall back to classic, got %q", got)
@@ -273,15 +291,18 @@ func TestThemeDiscoveryOrderingFallbackAndStaticHookCompilation(t *testing.T) {
 	if boot.StudioURL != "http://127.0.0.1:4321/studio?token=abc" {
 		t.Fatalf("unexpected studioUrl: %q", boot.StudioURL)
 	}
-	if !strings.Contains(boot.ThemeCSS["zeta"], `html[data-ag-theme="zeta"]`) || strings.Contains(boot.ThemeCSS["zeta"], `alpha`) {
-		t.Fatalf("themeCss should isolate themes cleanly: %+v", boot.ThemeCSS)
+	if !strings.Contains(boot.ThemeCSS["zeta"], `html[data-ag-theme="zeta"]`) || !strings.Contains(boot.ThemeCSS["zeta"], `--ag-theme-c-cache: #12AB34`) || !strings.Contains(boot.ThemeCSS["zeta"], `data-ag-icon="new-chat"`) || strings.Contains(boot.ThemeCSS["zeta"], `alpha`) {
+		t.Fatalf("themeCss should isolate themes and include telemetry.css/icons.css cleanly: %+v", boot.ThemeCSS)
+	}
+	if strings.Contains(boot.ThemeCSS["alpha"], `--ag-theme-c-cache`) || strings.Contains(boot.ThemeCSS["alpha"], `data-ag-icon`) {
+		t.Fatalf("themeCss should not leak zeta telemetry.css/icons.css into alpha: %+v", boot.ThemeCSS)
 	}
 	if !strings.Contains(script, `THEME_HOOKS["zeta"] = function(ctx) {`) || strings.Contains(script, hooksPlaceholder) {
 		t.Fatalf("hook.js should compile statically without placeholder")
 	}
 
-	// Feature mapping covers themes/* and optional sidebar entry.
-	for _, rel := range []string{"runtime/25-sidebar-entry.js", "themes/classic/base.css"} {
+	// Feature mapping covers themes/* (including telemetry.css/icons.css), icon tagger, and optional sidebar entry.
+	for _, rel := range []string{"runtime/22-icon-tagger.js", "runtime/25-sidebar-entry.js", "themes/classic/base.css", "themes/classic/telemetry.css", "themes/classic/icons.css"} {
 		if feat, ok := FeatureOfCoreFile(rel); !ok || feat != "theme" {
 			t.Fatalf("expected %s to belong to theme feature, got (%q, %v)", rel, feat, ok)
 		}

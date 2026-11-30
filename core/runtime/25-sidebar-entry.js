@@ -58,6 +58,8 @@
     let sidebarObs = null;
     let sidebarRo = null;
     let observedSidebar = null;
+    let sheetRo = null;
+    let observedSheet = null;
     let ensureTimer = 0;
     let bootTimers = [];
     let routePoll = 0;
@@ -122,23 +124,19 @@
       const css =
         '#' + STUDIO_ITEM_ID + '{list-style:none;margin:0;padding:0;}\n' +
         '#' + STUDIO_BTN_ID + '{' +
-        'display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 10px;margin:1px 0;' +
-        'border:0;border-radius:var(--ag-radius-btn,8px);background:transparent;' +
+        'display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;margin:0;' +
+        'border:0;border-radius:var(--ag-radius-btn,6px);background:transparent;' +
         'color:var(--ag-sidebar-fg,var(--foreground,inherit));font-family:inherit;font-size:13px;' +
-        'font-weight:500;line-height:1;letter-spacing:0.005em;text-align:left;cursor:pointer;' +
+        'font-weight:500;line-height:1.2;letter-spacing:0;text-align:left;cursor:pointer;' +
         'user-select:none;box-sizing:border-box;transition:background-color 0.14s ease,color 0.14s ease;' +
+        '-webkit-app-region:no-drag;' +
         '}\n' +
         '#' + STUDIO_BTN_ID + ':hover{' +
-        'background-color:var(--sidebar-muted,rgba(128,128,128,0.10)) !important;' +
+        'background-color:var(--sidebar-muted,rgba(128,128,128,0.10));' +
         '}\n' +
         '#' + STUDIO_BTN_ID + '[data-active="true"]{' +
-        'background-color:var(--sidebar-secondary,rgba(128,128,128,0.16)) !important;' +
-        'color:var(--ag-sidebar-selected-fg,var(--foreground,inherit)) !important;' +
-        '}\n' +
-        'html[data-ag-theme="monolith"] #' + STUDIO_BTN_ID + '{border-radius:2px !important;}\n' +
-        'html[data-ag-theme="monolith"] #' + STUDIO_BTN_ID + '[data-active="true"]{' +
-        'background-color:var(--ag-accent,var(--primary)) !important;' +
-        'color:var(--primary-foreground) !important;' +
+        'background-color:var(--sidebar-secondary,rgba(128,128,128,0.16));' +
+        'color:var(--ag-sidebar-selected-fg,var(--foreground,inherit));' +
         '}\n' +
         '#' + STUDIO_BTN_ID + ' .ag-sb-icon{' +
         'display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;' +
@@ -147,29 +145,27 @@
         '#' + STUDIO_BTN_ID + '[data-active="true"] .ag-sb-icon{opacity:1;}\n' +
         '#' + STUDIO_BTN_ID + ' .ag-sb-label{' +
         'flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' +
-        'color:currentColor !important;' +
+        'color:currentColor;' +
         '}\n' +
         '#' + STUDIO_BTN_ID + ' .ag-sb-dot{' +
-        'width:6px;height:6px;border-radius:999px;flex-shrink:0;' +
-        'background-color:var(--ag-accent,var(--primary,#2B7FFF));opacity:0.86;' +
-        'transition:background-color 0.16s ease,opacity 0.16s ease;' +
+        'width:5px;height:5px;border-radius:999px;flex-shrink:0;' +
+        'background-color:var(--ag-accent,var(--primary,#2B7FFF));opacity:0;transform:scale(0.6);' +
+        'transition:opacity 0.16s ease,transform 0.16s ease,background-color 0.16s ease;' +
         '}\n' +
-        'html[data-ag-theme="monolith"] #' + STUDIO_BTN_ID + ' .ag-sb-dot{border-radius:1px;}\n' +
-        'html[data-ag-theme="monolith"] #' + STUDIO_BTN_ID + '[data-active="true"] .ag-sb-dot{' +
-        'background-color:currentColor;' +
-        '}\n' +
+        '#' + STUDIO_BTN_ID + '[data-active="true"] .ag-sb-dot{opacity:0.88;transform:scale(1);}\n' +
         '#' + STUDIO_BTN_ID + '[data-compact="true"]{justify-content:center;padding:0;gap:0;}\n' +
         '#' + STUDIO_BTN_ID + '[data-compact="true"] .ag-sb-label,' +
         '#' + STUDIO_BTN_ID + '[data-compact="true"] .ag-sb-dot{display:none;}\n' +
         '#' + STUDIO_OVERLAY_ID + '{' +
-        'position:fixed;top:0;right:0;bottom:0;left:240px;z-index:60;display:none;' +
+        'position:fixed;top:42px;left:240px;width:calc(100vw - 240px);height:calc(100vh - 42px);' +
+        'z-index:90;display:none;-webkit-app-region:no-drag;' +
         'background:var(--background,#181818);' +
         'border-left:1px solid var(--sidebar-border,var(--border,rgba(128,128,128,0.14)));' +
         'overflow:hidden;box-sizing:border-box;' +
         '}\n' +
         '#' + STUDIO_OVERLAY_ID + '.is-open{display:block;}\n' +
         '#' + STUDIO_IFRAME_ID + '{' +
-        'display:block;width:100%;height:100%;border:0;background:transparent;' +
+        'display:block;width:100%;height:100%;border:0;background:transparent;-webkit-app-region:no-drag;' +
         '}\n';
       if (style.textContent !== css) style.textContent = css;
     }
@@ -287,7 +283,7 @@
       }
     }
 
-    function buildStudioButton() {
+    function buildStudioButton(anchor) {
       const btn = document.createElement('button');
       btn.id = STUDIO_BTN_ID;
       btn.type = 'button';
@@ -296,19 +292,47 @@
       btn.setAttribute('data-ag-no-i18n', 'true');
       btn.innerHTML =
         '<span class="ag-sb-icon" aria-hidden="true">' +
-        '<svg width="15" height="15" viewBox="0 0 16 16" fill="none">' +
+        '<svg data-ag-icon="studio" width="15" height="15" viewBox="0 0 16 16" fill="none">' +
         '<circle cx="8" cy="8" r="6.1" stroke="currentColor" stroke-width="1.35"></circle>' +
         '<path d="M8 1.9A6.1 6.1 0 0 1 8 14.1Z" fill="currentColor"></path>' +
         '</svg>' +
         '</span>' +
         '<span class="ag-sb-label">AgyTheme</span>' +
         '<i class="ag-sb-dot" aria-hidden="true"></i>';
+      if (anchor && typeof window.getComputedStyle === 'function') {
+        try {
+          const cs = window.getComputedStyle(anchor);
+          const h = parseFloat(cs.height);
+          if (Number.isFinite(h) && h >= 24 && h <= 44) btn.style.height = Math.round(h) + 'px';
+          if (cs.paddingLeft && cs.paddingRight) {
+            btn.style.paddingLeft = cs.paddingLeft;
+            btn.style.paddingRight = cs.paddingRight;
+          }
+          if (cs.fontSize) btn.style.fontSize = cs.fontSize;
+          if (cs.gap && cs.gap !== 'normal') btn.style.gap = cs.gap;
+        } catch (e) {}
+      }
       btn.addEventListener('click', (e) => {
         if (e && typeof e.preventDefault === 'function') e.preventDefault();
         if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
         toggleStudio();
       });
       return btn;
+    }
+
+    function isSingleItemNavWrapper(parent, sidebar) {
+      if (!parent || parent.tagName !== 'DIV' || !parent.parentNode || parent.parentNode === sidebar) {
+        return false;
+      }
+      if (!parent.children || parent.children.length !== 1) return false;
+      const prev = parent.previousElementSibling;
+      const next = parent.nextElementSibling;
+      const looksLikeNavRow = (el) => {
+        if (!el || el.tagName !== 'DIV' || !el.children || el.children.length !== 1) return false;
+        const child = el.children[0];
+        return Boolean(child && (child.tagName === 'A' || child.tagName === 'BUTTON'));
+      };
+      return looksLikeNavRow(prev) || looksLikeNavRow(next);
     }
 
     function ensureSidebarEntry() {
@@ -363,21 +387,14 @@
         insertRef = parent;
         parent = parent.parentNode;
         wrapTag = 'li';
-      } else if (
-        parent &&
-        parent.tagName === 'DIV' &&
-        parent.children &&
-        parent.children.length === 1 &&
-        parent.parentNode &&
-        parent.parentNode !== sidebar
-      ) {
+      } else if (isSingleItemNavWrapper(parent, sidebar)) {
         insertRef = parent;
         wrapTag = 'div';
         wrapClass = typeof parent.className === 'string' ? parent.className : '';
         parent = parent.parentNode;
       }
 
-      const btn = buildStudioButton();
+      const btn = buildStudioButton(anchor);
       if (parent && (parent.tagName === 'UL' || parent.tagName === 'OL' || wrapTag === 'li')) {
         const li = document.createElement('li');
         li.id = STUDIO_ITEM_ID;
@@ -394,27 +411,92 @@
       } else if (parent && typeof parent.insertBefore === 'function') {
         parent.insertBefore(btn, insertRef.nextSibling);
       }
+      if (typeof window.__ag_tag_icons === 'function') {
+        try { window.__ag_tag_icons(btn); } catch (e) {}
+      }
       syncButtonState();
+    }
+
+    function findMainContentSheet(sidebar) {
+      try {
+        if (!document.querySelectorAll) return null;
+        const selectors = ['[data-main-content-body]', '[data-sheet-inset]', 'main'];
+        for (let s = 0; s < selectors.length; s++) {
+          const list = document.querySelectorAll(selectors[s]);
+          for (let i = 0; i < list.length; i++) {
+            const el = list[i];
+            if (!el || el.id === STUDIO_OVERLAY_ID) continue;
+            if (sidebar && sidebar.contains && sidebar.contains(el)) continue;
+            if (typeof el.getBoundingClientRect !== 'function') return el;
+            const r = el.getBoundingClientRect();
+            if (r.width >= 200 && r.height >= 160) return el;
+          }
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function observeMainContentSheet(sheet) {
+      if (!sheet || sheet === observedSheet || typeof ResizeObserver !== 'function') return;
+      if (sheetRo) {
+        try { sheetRo.disconnect(); } catch (e) {}
+        sheetRo = null;
+      }
+      try {
+        sheetRo = new ResizeObserver(() => {
+          if (window.__ag_studio_open) syncOverlayBounds();
+        });
+        sheetRo.observe(sheet);
+        observedSheet = sheet;
+      } catch (e) {}
     }
 
     function syncOverlayBounds() {
       const overlay = document.getElementById(STUDIO_OVERLAY_ID);
       if (!overlay) return;
-      let left = 0;
-      let top = 0;
+      const TITLEBAR_SAFE_TOP = 42;
       const vw = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 1280;
+      const vh = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 800;
+
+      let sidebarRight = 0;
+      let sidebarTop = 0;
       const sidebar = findSidebarRoot();
       if (sidebar && typeof sidebar.getBoundingClientRect === 'function') {
         const r = sidebar.getBoundingClientRect();
         if (r.width > 0 && r.right > 0 && r.right < vw - 160) {
-          left = Math.max(0, Math.round(r.right));
-          top = Math.max(0, Math.round(r.top));
+          sidebarRight = Math.max(0, Math.round(r.right));
+          sidebarTop = Math.max(0, Math.round(r.top));
         }
       }
+
+      const sheet = findMainContentSheet(sidebar);
+      if (sheet) observeMainContentSheet(sheet);
+
+      let left = sidebarRight;
+      let top = Math.max(sidebarTop, TITLEBAR_SAFE_TOP);
+      let width = Math.max(240, vw - left);
+      let height = Math.max(200, vh - top);
+
+      if (sheet && typeof sheet.getBoundingClientRect === 'function') {
+        const sr = sheet.getBoundingClientRect();
+        if (sr.width >= 200 && sr.height >= 160) {
+          left = Math.max(sidebarRight, Math.round(sr.left));
+          // Keep Studio strictly below Electron's macOS top window drag region (~40px).
+          const rawTop = Math.max(0, Math.round(sr.top));
+          top = rawTop < TITLEBAR_SAFE_TOP ? TITLEBAR_SAFE_TOP : rawTop;
+          const right = Math.min(vw, Math.max(left + 240, Math.round(sr.right)));
+          const bottom = Math.min(vh, Math.max(top + 200, Math.round(sr.bottom)));
+          width = Math.max(240, right - left);
+          height = Math.max(200, bottom - top);
+        }
+      }
+
       overlay.style.left = left + 'px';
       overlay.style.top = top + 'px';
-      overlay.style.right = '0px';
-      overlay.style.bottom = '0px';
+      overlay.style.width = width + 'px';
+      overlay.style.height = height + 'px';
+      overlay.style.right = 'auto';
+      overlay.style.bottom = 'auto';
     }
 
     function pushThemeToStudio() {
@@ -739,6 +821,11 @@
         sidebarRo = null;
       }
       observedSidebar = null;
+      if (sheetRo) {
+        try { sheetRo.disconnect(); } catch (e) {}
+        sheetRo = null;
+      }
+      observedSheet = null;
       window.removeEventListener('message', onMessage);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('resize', onResize);

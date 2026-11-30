@@ -26,16 +26,31 @@ test('neutral base CSS, telemetry CSS, and runtime JS follow theme pack architec
 
   const telemetryCss = fs.readFileSync(path.join(STYLES_DIR, '30-telemetry.css'), 'utf8');
   expect(telemetryCss).toContain('.ag-lm-ring-arc');
+  expect(telemetryCss).toContain('var(--ag-theme-c-cache');
+  expect(telemetryCss).toContain('var(--ag-theme-c-fresh');
+  expect(telemetryCss).toContain('var(--ag-theme-c-think');
+  expect(telemetryCss).toContain('var(--ag-theme-c-resp');
+  expect(telemetryCss).toContain('var(--ag-theme-c-mcp');
+  expect(telemetryCss).toContain('var(--ag-theme-c-curve');
+  expect(telemetryCss).toContain('var(--ag-theme-bar-radius');
+  expect(telemetryCss).not.toContain('.ag-dk-hrow');
 
   const js = sortedFiles(RUNTIME_DIR, '.js').map(readRuntimePart).join('\n');
   expect(js).toContain('data-ag-theme');
   expect(js).toContain('data-ag-preset');
+  expect(js).toContain('data-ag-icon');
   expect(js).toContain("'agytheme-style'");
   expect(js).toContain("'ag-theme-pack'");
   expect(js).not.toContain('cascade-system-message-toolbar');
   expect(js).not.toContain('renderTurnBadge');
   expect(js).not.toContain('ag-telemetry-sash');
   expect(js).not.toContain('ctx-growth');
+
+  const sidebarEntryJs = readRuntimePart('25-sidebar-entry.js');
+  expect(sidebarEntryJs).toContain('-webkit-app-region:no-drag');
+  expect(sidebarEntryJs).toContain('z-index:90');
+  expect(sidebarEntryJs).toContain('[data-main-content-body]');
+  expect(sidebarEntryJs).not.toContain('html[data-ag-theme="monolith"]');
 });
 
 test('all theme packs have valid manifests, scoped CSS, light/dark token parity, and CSP-safe hooks', () => {
@@ -70,7 +85,12 @@ test('all theme packs have valid manifests, scoped CSS, light/dark token parity,
     const lightCss = fs.readFileSync(path.join(dir, 'light.css'), 'utf8');
     const darkCss = fs.readFileSync(path.join(dir, 'dark.css'), 'utf8');
     const scope = `html[data-ag-theme="${id}"]`;
-    for (const css of [baseCss, lightCss, darkCss]) {
+    const cssParts = [baseCss, lightCss, darkCss];
+    for (const optFile of ['telemetry.css', 'icons.css']) {
+      const p = path.join(dir, optFile);
+      if (fs.existsSync(p)) cssParts.push(fs.readFileSync(p, 'utf8'));
+    }
+    for (const css of cssParts) {
       expect(css).toContain(scope);
       expect(css).not.toMatch(/url\(\s*['"]?https?:\/\//i);
     }
@@ -86,6 +106,12 @@ test('all theme packs have valid manifests, scoped CSS, light/dark token parity,
       expect(() => new vm.Script(`(function(ctx){\n${hookSrc}\n})`, { filename: `themes/${id}/hook.js` })).not.toThrow();
     }
   }
+
+  const classicTelemetry = fs.readFileSync(path.join(THEMES_DIR, 'classic', 'telemetry.css'), 'utf8');
+  expect(classicTelemetry).toContain('--ag-theme-c-cache:');
+  expect(classicTelemetry).toContain('--ag-theme-c-fresh:');
+  expect(classicTelemetry).toContain('--ag-theme-c-think:');
+  expect(classicTelemetry).toContain('--ag-theme-c-curve:');
 });
 
 test('core/i18n.json has 2500+ entries and preserves English model/effort names', () => {
@@ -148,4 +174,15 @@ test('docs, assets and pane postMessage contract stay synchronized', () => {
 
   expect(paneJs).toContain('agytheme:state');
   expect(paneJs).toContain('agytheme:ready');
+  expect(paneJs).toContain('agytheme:theme');
+  expect(paneJs).toContain('getComputedStyle');
+  expect(paneJs).toContain('ag-dock-alert');
+  expect(paneJs).not.toContain('ag-dock-model');
+  expect(paneJs).not.toContain('ag-dock-settings-btn');
+  expect(paneJs).not.toContain('ag-dk-hrow');
+  expect(paneJs).not.toContain('ag-settings-overlay');
+
+  const paneCss = fs.readFileSync(path.join(ROOT_DIR, 'core', 'pane', 'pane.css'), 'utf8');
+  expect(paneCss).not.toContain('#ag-dock-settings-btn');
+  expect(paneCss).not.toContain('.ag-set-overlay');
 });

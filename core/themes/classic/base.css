@@ -187,10 +187,102 @@ html[data-ag-theme="classic"] :is([data-markdown-root], [data-testid="user-messa
   font-weight: 600;
 }
 
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) :is(h1, h2) {
+  letter-spacing: -0.02em;
+  padding-bottom: 0.28em;
+  border-bottom: 1px solid var(--ag-prose-heading-rule);
+}
+
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) h3 {
+  letter-spacing: -0.012em;
+}
+
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) blockquote {
+  background-color: var(--ag-blockquote-bg);
+  border-left: 2.5px solid var(--ag-blockquote-border);
+  border-radius: 0 8px 8px 0;
+  padding: 0.55em 0.9em;
+  color: var(--ag-blockquote-fg);
+}
+
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) pre {
+  background-color: var(--ag-codeblock-bg);
+  border: 1px solid var(--ag-codeblock-border);
+  border-radius: 10px;
+  box-shadow: var(--ag-codeblock-shadow);
+}
+
 html[data-ag-theme="classic"] :is([data-markdown-root], .select-text, .prose, .markdown) :not(pre) > code {
   background-color: var(--ag-inline-code-bg);
   border: 1px solid var(--ag-inline-code-border);
   border-radius: 5px;
-  padding: 0.12em 0.36em;
+  padding: 0.12em 0.38em;
+  font-size: 0.9em;
   color: var(--code-foreground) !important;
+}
+
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) hr {
+  border: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--ag-hr-color) 16%, var(--ag-hr-color) 84%, transparent);
+}
+
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) table {
+  border-collapse: collapse;
+  border-color: var(--ag-table-border);
+}
+
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) :is(th, td) {
+  border: 1px solid var(--ag-table-border);
+  padding: 0.42em 0.72em;
+}
+
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) thead th {
+  background-color: var(--ag-table-head-bg);
+  color: var(--ag-prose-heading-fg);
+  font-weight: 600;
+}
+
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) tbody tr:nth-child(even) {
+  background-color: var(--ag-table-stripe);
+}
+
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) :is(ul, ol) li::marker {
+  color: var(--ag-accent);
+}
+
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) a {
+  color: var(--link);
+  text-underline-offset: 3px;
+}
+
+html[data-ag-theme="classic"] .agy-user-bubble {
+  background-color: var(--ag-user-bubble-bg) !important;
+  border: 1px solid var(--ag-user-bubble-border) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--ag-user-bubble-shadow) !important;
+}
+
+html[data-ag-theme="classic"] #ag-sidebar-studio-btn[data-active="true"] {
+  background-color: var(--ag-sidebar-selected-bg);
+  color: var(--ag-sidebar-selected-fg);
+  box-shadow: inset 2px 0 0 var(--ag-sidebar-active-indicator);
+}
+
+html[data-ag-theme="classic"] ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+html[data-ag-theme="classic"] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html[data-ag-theme="classic"] ::-webkit-scrollbar-thumb {
+  background-color: var(--ag-scrollbar-thumb);
+  border-radius: 999px;
+}
+
+html[data-ag-theme="classic"] ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ag-scrollbar-thumb-hover);
 }

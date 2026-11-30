@@ -310,17 +310,19 @@ type ThemeManifest struct {
 }
 
 type ThemePack struct {
-	Manifest ThemeManifest
-	BaseCSS  string
-	LightCSS string
-	DarkCSS  string
-	HookJS   string
-	Files    []string
+	Manifest     ThemeManifest
+	BaseCSS      string
+	LightCSS     string
+	DarkCSS      string
+	TelemetryCSS string
+	IconsCSS     string
+	HookJS       string
+	Files        []string
 }
 
 func (p ThemePack) CombinedCSS() string {
-	parts := make([]string, 0, 3)
-	for _, s := range []string{p.BaseCSS, p.LightCSS, p.DarkCSS} {
+	parts := make([]string, 0, 5)
+	for _, s := range []string{p.BaseCSS, p.LightCSS, p.DarkCSS, p.TelemetryCSS, p.IconsCSS} {
 		if strings.TrimSpace(s) != "" {
 			parts = append(parts, s)
 		}
@@ -385,15 +387,19 @@ func (s Source) DiscoverThemes() []ThemePack {
 			prefix + "base.css",
 			prefix + "light.css",
 			prefix + "dark.css",
+			prefix + "telemetry.css",
+			prefix + "icons.css",
 			prefix + "hook.js",
 		}
 		packs = append(packs, ThemePack{
-			Manifest: m,
-			BaseCSS:  s.read(prefix + "base.css"),
-			LightCSS: s.read(prefix + "light.css"),
-			DarkCSS:  s.read(prefix + "dark.css"),
-			HookJS:   s.read(prefix + "hook.js"),
-			Files:    files,
+			Manifest:     m,
+			BaseCSS:      s.read(prefix + "base.css"),
+			LightCSS:     s.read(prefix + "light.css"),
+			DarkCSS:      s.read(prefix + "dark.css"),
+			TelemetryCSS: s.read(prefix + "telemetry.css"),
+			IconsCSS:     s.read(prefix + "icons.css"),
+			HookJS:       s.read(prefix + "hook.js"),
+			Files:        files,
 		})
 	}
 	sort.Slice(packs, func(i, j int) bool {

@@ -602,4 +602,144 @@ describe('runtime theme pack hot-switching, hook lifecycle, and postMessage brid
       fs.rmSync(coreDir, { recursive: true, force: true });
     }
   });
+
+  test('22-icon-tagger tags semantic SVGs without mutating children, skips chevrons/markdown, and cleans up on disable', () => {
+    type MiniEl = {
+      tagName: string;
+      attrs: Map<string, string>;
+      textContent: string;
+      parentNode: MiniEl | null;
+      children: MiniEl[];
+      getAttribute: (k: string) => string | null;
+      setAttribute: (k: string, v: string) => void;
+      removeAttribute: (k: string) => void;
+      hasAttribute: (k: string) => boolean;
+      matches: (sel: string) => boolean;
+      closest: (sel: string) => MiniEl | null;
+      querySelectorAll: (sel: string) => MiniEl[];
+    };
+
+    const matchSingle = (el: MiniEl, sel: string): boolean => {
+      const s = sel.trim();
+      if (!s) return false;
+      if (s === 'svg') return el.tagName === 'SVG';
+      if (s === 'svg[data-ag-icon]') return el.tagName === 'SVG' && el.attrs.has('data-ag-icon');
+      if (s.startsWith('#')) {
+        const id = s.slice(1).replace(/\\\./g, '.');
+        return el.attrs.get('id') === id;
+      }
+      if (s.startsWith('.')) {
+        const cls = (el.attrs.get('class') || '').split(/\s+/);
+        return cls.includes(s.slice(1));
+      }
+      const attrEq = s.match(/^([a-z0-9_-]*)\[([a-z0-9_-]+)="([^"]*)"\]$/i);
+      if (attrEq) {
+        if (attrEq[1] && el.tagName !== attrEq[1].toUpperCase()) return false;
+        return el.attrs.get(attrEq[2]!) === attrEq[3];
+      }
+      const attrHas = s.match(/^\[([a-z0-9_-]+)\]$/i);
+      if (attrHas) return el.attrs.has(attrHas[1]!);
+      return el.tagName === s.toUpperCase();
+    };
+
+    const mk = (tag: string, attrs: Record<string, string> = {}, text = '', children: MiniEl[] = []): MiniEl => {
+      const map = new Map(Object.entries(attrs));
+      const node: MiniEl = {
+        tagName: tag.toUpperCase(),
+        attrs: map,
+        textContent: text,
+        parentNode: null,
+        children,
+        getAttribute: (k) => map.get(k) ?? null,
+        setAttribute: (k, v) => {
+          map.set(k, String(v));
+        },
+        removeAttribute: (k) => {
+          map.delete(k);
+        },
+        hasAttribute: (k) => map.has(k),
+        matches: (sel) => sel.split(',').some((part) => matchSingle(node, part)),
+        closest: (sel) => {
+          let cur: MiniEl | null = node;
+          while (cur) {
+            if (cur.matches(sel)) return cur;
+            cur = cur.parentNode;
+          }
+          return null;
+        },
+        querySelectorAll: (sel) => {
+          const out: MiniEl[] = [];
+          const walk = (n: MiniEl) => {
+            for (const c of n.children) {
+              if (c.matches(sel)) out.push(c);
+              walk(c);
+            }
+          };
+          walk(node);
+          return out;
+        }
+      };
+      for (const c of children) c.parentNode = node;
+      return node;
+    };
+
+    const studioSvg = mk('svg');
+    const studioBtn = mk('button', { id: 'ag-sidebar-studio-btn' }, 'AgyTheme', [studioSvg]);
+    const autoSvg = mk('svg');
+    const autoLink = mk('a', { href: '/automations' }, '自动化任务', [autoSvg]);
+    const settingsSvg = mk('svg');
+    const settingsBtn = mk('button', { 'data-testid': 'settings-button' }, '系统设置', [settingsSvg]);
+    const sidebar = mk('aside', { class: 'bg-sidebar' }, '', [studioBtn, autoLink, settingsBtn]);
+
+    const localSvg = mk('svg');
+    const chevronSvg = mk('svg', { class: 'lucide lucide-chevron-down' });
+    const locBtn = mk('button', { 'data-testid': 'location-selector-trigger' }, '本机', [localSvg, chevronSvg]);
+    const shieldSvg = mk('svg');
+    const permBtn = mk('button', { 'data-testid': 'permissions-selector-trigger' }, '自动判断', [shieldSvg]);
+    const composer = mk('div', { id: 'antigravity.agentSidePanelInputBox' }, '', [locBtn, permBtn]);
+
+    const dockSvg = mk('svg');
+    const dockBtn = mk('button', { id: 'ag-telemetry-dock-btn' }, '', [dockSvg]);
+    const heroSvg = mk('svg');
+    const hero = mk('div', { 'data-testid': 'home-greeting' }, '', [heroSvg]);
+    const mdSvg = mk('svg');
+    const md = mk('div', { 'data-markdown-root': 'true' }, '', [mdSvg]);
+
+    const rootTree = mk('div', {}, '', [sidebar, composer, dockBtn, hero, md]);
+    const partCode = [
+      readRuntimePart('00-head.js'),
+      readRuntimePart('22-icon-tagger.js'),
+      readRuntimePart('90-tail.js')
+    ].join('\n');
+
+    const sandbox = createSandbox();
+    sandbox.document.querySelectorAll = (sel: string) => rootTree.querySelectorAll(sel);
+
+    vm.runInContext(
+      `${partCode.replace('__AG_BOOT_PAYLOAD__', JSON.stringify({ enabled: true, modules: { theme: true } }))}`,
+      sandbox
+    );
+
+    expect(studioSvg.getAttribute('data-ag-icon')).toBe('studio');
+    expect(autoSvg.getAttribute('data-ag-icon')).toBe('automation');
+    expect(settingsSvg.getAttribute('data-ag-icon')).toBe('settings');
+    expect(localSvg.getAttribute('data-ag-icon')).toBe('local');
+    expect(chevronSvg.getAttribute('data-ag-icon')).toBeNull();
+    expect(shieldSvg.getAttribute('data-ag-icon')).toBe('shield');
+    expect(dockSvg.getAttribute('data-ag-icon')).toBe('telemetry');
+    expect(heroSvg.getAttribute('data-ag-icon')).toBe('hero-logo');
+    expect(mdSvg.getAttribute('data-ag-icon')).toBeNull();
+    // Strict React safety: zero children mutated on any tagged SVG.
+    expect(studioSvg.children).toHaveLength(0);
+    expect(localSvg.children).toHaveLength(0);
+
+    // Disabling theme cleans up all data-ag-icon attributes cleanly.
+    vm.runInContext(
+      `${partCode.replace('__AG_BOOT_PAYLOAD__', JSON.stringify({ enabled: true, modules: { theme: false } }))}`,
+      sandbox
+    );
+    expect(studioSvg.getAttribute('data-ag-icon')).toBeNull();
+    expect(localSvg.getAttribute('data-ag-icon')).toBeNull();
+    expect(heroSvg.getAttribute('data-ag-icon')).toBeNull();
+  });
 });
