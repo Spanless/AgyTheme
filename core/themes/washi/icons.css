@@ -1,0 +1,213 @@
+/* 宣纸朱砂 (Washi) — Bespoke Song Thin-Brush, Scholar-Vessel & Seal SVG Icon Pack
+ * 100% React-safe CSS mask replacement (zero DOM child mutation, full currentColor inheritance, CSP-safe)
+ * Scoped strictly under html[data-ag-theme="washi"]
+ */
+
+html[data-ag-theme="washi"] svg[data-ag-icon]:is(
+  [data-ag-icon="sidebar-toggle"],
+  [data-ag-icon="nav-back"],
+  [data-ag-icon="nav-forward"],
+  [data-ag-icon="search"],
+  [data-ag-icon="new-chat"],
+  [data-ag-icon="automation"],
+  [data-ag-icon="skills"],
+  [data-ag-icon="studio"],
+  [data-ag-icon="folder"],
+  [data-ag-icon="filter"],
+  [data-ag-icon="pin"],
+  [data-ag-icon="settings"],
+  [data-ag-icon="telemetry"],
+  [data-ag-icon="panel-right"],
+  [data-ag-icon="more"],
+  [data-ag-icon="local"],
+  [data-ag-icon="branch"],
+  [data-ag-icon="attach"],
+  [data-ag-icon="shield"],
+  [data-ag-icon="mic"],
+  [data-ag-icon="send"],
+  [data-ag-icon="stop"],
+  [data-ag-icon="hero-logo"]
+) > * {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+html[data-ag-theme="washi"] svg[data-ag-icon]:is(
+  [data-ag-icon="sidebar-toggle"],
+  [data-ag-icon="nav-back"],
+  [data-ag-icon="nav-forward"],
+  [data-ag-icon="search"],
+  [data-ag-icon="new-chat"],
+  [data-ag-icon="automation"],
+  [data-ag-icon="skills"],
+  [data-ag-icon="studio"],
+  [data-ag-icon="folder"],
+  [data-ag-icon="filter"],
+  [data-ag-icon="pin"],
+  [data-ag-icon="settings"],
+  [data-ag-icon="telemetry"],
+  [data-ag-icon="panel-right"],
+  [data-ag-icon="more"],
+  [data-ag-icon="local"],
+  [data-ag-icon="branch"],
+  [data-ag-icon="attach"],
+  [data-ag-icon="shield"],
+  [data-ag-icon="mic"],
+  [data-ag-icon="send"],
+  [data-ag-icon="stop"]
+) {
+  background-color: currentColor !important;
+  -webkit-mask-position: center !important;
+  -webkit-mask-size: contain !important;
+  -webkit-mask-repeat: no-repeat !important;
+  mask-position: center !important;
+  mask-size: contain !important;
+  mask-repeat: no-repeat !important;
+  overflow: hidden !important;
+}
+
+/* 1. sidebar-toggle — 屏风左栏 (Folding screen scroll panel) */
+html[data-ag-theme="washi"] svg[data-ag-icon="sidebar-toggle"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4' width='17' height='16' rx='2.2'/%3E%3Cpath d='M9.5 4v16M6 8.8h1.4M6 12h1.4M6 15.2h1.4'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4' width='17' height='16' rx='2.2'/%3E%3Cpath d='M9.5 4v16M6 8.8h1.4M6 12h1.4M6 15.2h1.4'/%3E%3C/svg%3E") !important;
+}
+
+/* 2. nav-back — 瘦金左折锋 (Slender brush left arrow) */
+html[data-ag-theme="washi"] svg[data-ag-icon="nav-back"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.5 6.2L7.5 12l6 5.8M8 12h9.5'/%3E%3Cpath d='M19.5 11.1L20.4 12l-.9.9-.9-.9z' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.5 6.2L7.5 12l6 5.8M8 12h9.5'/%3E%3Cpath d='M19.5 11.1L20.4 12l-.9.9-.9-.9z' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+}
+
+/* 3. nav-forward — 瘦金右折锋 (Slender brush right arrow) */
+html[data-ag-theme="washi"] svg[data-ag-icon="nav-forward"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 6.2L16.5 12l-6 5.8M6.5 12H16'/%3E%3Cpath d='M4.5 11.1L5.4 12l-.9.9-.9-.9z' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 6.2L16.5 12l-6 5.8M6.5 12H16'/%3E%3Cpath d='M4.5 11.1L5.4 12l-.9.9-.9-.9z' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+}
+
+/* 4. search — 玉璧琉璃鉴 (Antique jade hand-mirror magnifier) */
+html[data-ag-theme="washi"] svg[data-ag-icon="search"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.2'/%3E%3Cpath d='M7.8 8.3a3.6 3.6 0 0 1 3.7-1.2M15.2 15.2L20 20M16.4 14.3l-2.1 2.1'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.2'/%3E%3Cpath d='M7.8 8.3a3.6 3.6 0 0 1 3.7-1.2M15.2 15.2L20 20M16.4 14.3l-2.1 2.1'/%3E%3C/svg%3E") !important;
+}
+
+/* 5. new-chat — 狼毫落宣 (Calligraphy brush nib poised over Xuan paper) */
+html[data-ag-theme="washi"] svg[data-ag-icon="new-chat"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 19.5c.8-2.9 2.2-5 4.6-7.4l7-7a2.2 2.2 0 0 1 3.1 3.1l-7 7c-2.4 2.4-4.5 3.6-7.7 4.3z'/%3E%3Cpath d='M13.7 7.6l3 3M11.8 19.5H20'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 19.5c.8-2.9 2.2-5 4.6-7.4l7-7a2.2 2.2 0 0 1 3.1 3.1l-7 7c-2.4 2.4-4.5 3.6-7.7 4.3z'/%3E%3Cpath d='M13.7 7.6l3 3M11.8 19.5H20'/%3E%3C/svg%3E") !important;
+}
+
+/* 6. automation — 古铜日晷 (Classical Chinese sundial clock) */
+html[data-ag-theme="washi"] svg[data-ag-icon="automation"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.2'/%3E%3Cpath d='M12 3.8v2M20.2 12h-2M12 20.2v-2M3.8 12h2M12 7.6V12l4.2-3.2M8.4 14.8a4.6 4.6 0 0 0 7.2 0'/%3E%3Ccircle cx='12' cy='12' r='1.1' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.2'/%3E%3Cpath d='M12 3.8v2M20.2 12h-2M12 20.2v-2M3.8 12h2M12 7.6V12l4.2-3.2M8.4 14.8a4.6 4.6 0 0 0 7.2 0'/%3E%3Ccircle cx='12' cy='12' r='1.1' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+}
+
+/* 7. skills — 宋式卷轴 (Bound calligraphy scroll with wooden end-spindles) */
+html[data-ag-theme="washi"] svg[data-ag-icon="skills"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5.5' y='3.6' width='13' height='3.6' rx='1.8'/%3E%3Crect x='5.5' y='16.8' width='13' height='3.6' rx='1.8'/%3E%3Cpath d='M3.4 5.4h2.1M18.5 5.4h2.1M3.4 18.6h2.1M18.5 18.6h2.1M7.3 7.2v9.6M16.7 7.2v9.6M10 10.6h4M10 13.4h2.8'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5.5' y='3.6' width='13' height='3.6' rx='1.8'/%3E%3Crect x='5.5' y='16.8' width='13' height='3.6' rx='1.8'/%3E%3Cpath d='M3.4 5.4h2.1M18.5 5.4h2.1M3.4 18.6h2.1M18.5 18.6h2.1M7.3 7.2v9.6M16.7 7.2v9.6M10 10.6h4M10 13.4h2.8'/%3E%3C/svg%3E") !important;
+}
+
+/* 8. studio — 朱砂方印 (Carved Song seal-stamp medallion) */
+html[data-ag-theme="washi"] svg[data-ag-icon="studio"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 3.6h11l2.9 2.9v11l-2.9 2.9h-11l-2.9-2.9v-11z'/%3E%3Crect x='7.8' y='7.8' width='8.4' height='8.4' rx='1'/%3E%3Cpath d='M12 9.7L14.3 12 12 14.3 9.7 12z' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 3.6h11l2.9 2.9v11l-2.9 2.9h-11l-2.9-2.9v-11z'/%3E%3Crect x='7.8' y='7.8' width='8.4' height='8.4' rx='1'/%3E%3Cpath d='M12 9.7L14.3 12 12 14.3 9.7 12z' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+}
+
+/* 9. folder — 宋式经匣 (Stitched-book sutra slipcase with bone clasp) */
+html[data-ag-theme="washi"] svg[data-ag-icon="folder"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 7a2 2 0 0 1 2-2h4.2l2 2h6.8a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z'/%3E%3Cpath d='M7.4 7v12.5M11.6 13h4.2M15.8 11.7v2.6'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 7a2 2 0 0 1 2-2h4.2l2 2h6.8a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z'/%3E%3Cpath d='M7.4 7v12.5M11.6 13h4.2M15.8 11.7v2.6'/%3E%3C/svg%3E") !important;
+}
+
+/* 10. filter — 茶漏三阶 (Stepped brush bars with ink-diamond drop) */
+html[data-ag-theme="washi"] svg[data-ag-icon="filter"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5h16M7 12h10M10 17.5h4'/%3E%3Cpath d='M12 16.2L13.3 17.5 12 18.8 10.7 17.5z' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5h16M7 12h10M10 17.5h4'/%3E%3Cpath d='M12 16.2L13.3 17.5 12 18.8 10.7 17.5z' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+}
+
+/* 11. pin — 玉簪纸镇 (Classical jade hairpin / scroll paperweight) */
+html[data-ag-theme="washi"] svg[data-ag-icon="pin"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.6 4.2l5.2 5.2-2 2-5.2-5.2zM13.5 8.1l-4.1 4.1 2.4 2.4 4.1-4.1M7.8 11.6l4.6 4.6M10.1 13.9L4.8 19.2'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.6 4.2l5.2 5.2-2 2-5.2-5.2zM13.5 8.1l-4.1 4.1 2.4 2.4 4.1-4.1M7.8 11.6l4.6 4.6M10.1 13.9L4.8 19.2'/%3E%3C/svg%3E") !important;
+}
+
+/* 12. settings — 宋式八角花窗轮 (Octagonal Song dynasty lattice wheel) */
+html[data-ag-theme="washi"] svg[data-ag-icon="settings"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.8 3.6h6.4l5.2 5.2v6.4l-5.2 5.2H8.8l-5.2-5.2V8.8z'/%3E%3Ccircle cx='12' cy='12' r='3.8'/%3E%3Cpath d='M12 3.6v4.6M20.4 12h-4.6M12 20.4v-4.6M3.6 12h4.6'/%3E%3Ccircle cx='12' cy='12' r='1.15' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.8 3.6h6.4l5.2 5.2v6.4l-5.2 5.2H8.8l-5.2-5.2V8.8z'/%3E%3Ccircle cx='12' cy='12' r='3.8'/%3E%3Cpath d='M12 3.6v4.6M20.4 12h-4.6M12 20.4v-4.6M3.6 12h4.6'/%3E%3Ccircle cx='12' cy='12' r='1.15' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+}
+
+/* 13. telemetry — 山水脉动 (Ink-mountain pulse waveform over water baseline) */
+html[data-ag-theme="washi"] svg[data-ag-icon="telemetry"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.2 14.6h3.8l2.8-7.4 3.4 8 2.6-5.2 1.9 4.6h3.1M3.5 18.6h17'/%3E%3Ccircle cx='9.8' cy='4.6' r='1.15' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.2 14.6h3.8l2.8-7.4 3.4 8 2.6-5.2 1.9 4.6h3.1M3.5 18.6h17'/%3E%3Ccircle cx='9.8' cy='4.6' r='1.15' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+}
+
+/* 14. panel-right — 屏风右栏 (Right-hand folding scroll panel) */
+html[data-ag-theme="washi"] svg[data-ag-icon="panel-right"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4' width='17' height='16' rx='2.2'/%3E%3Cpath d='M14.5 4v16M16.6 8.8H18M16.6 12H18M16.6 15.2H18'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4' width='17' height='16' rx='2.2'/%3E%3Cpath d='M14.5 4v16M16.6 8.8H18M16.6 12H18M16.6 15.2H18'/%3E%3C/svg%3E") !important;
+}
+
+/* 15. more — 三点墨韵 (Three diamond-cut ink drops) */
+html[data-ag-theme="washi"] svg[data-ag-icon="more"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M6 10.1L7.9 12 6 13.9 4.1 12zM12 10.1L13.9 12 12 13.9 10.1 12zM18 10.1L19.9 12 18 13.9 16.1 12z'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M6 10.1L7.9 12 6 13.9 4.1 12zM12 10.1L13.9 12 12 13.9 10.1 12zM18 10.1L19.9 12 18 13.9 16.1 12z'/%3E%3C/svg%3E") !important;
+}
+
+/* 16. local — 书案端砚台 (Scholar's table screen with classical lacquer plinth) */
+html[data-ag-theme="washi"] svg[data-ag-icon="local"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.8' y='4.5' width='16.4' height='11' rx='2'/%3E%3Cpath d='M9.6 15.5l-1.2 3.7M14.4 15.5l1.2 3.7M6.5 19.2h11M7.5 12.2h2.2'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.8' y='4.5' width='16.4' height='11' rx='2'/%3E%3Cpath d='M9.6 15.5l-1.2 3.7M14.4 15.5l1.2 3.7M6.5 19.2h11M7.5 12.2h2.2'/%3E%3C/svg%3E") !important;
+}
+
+/* 17. branch — 寒梅枝桠 (Calligraphic plum-blossom branch fork) */
+html[data-ag-theme="washi"] svg[data-ag-icon="branch"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='7' cy='5.6' r='2'/%3E%3Ccircle cx='7' cy='18.4' r='2'/%3E%3Ccircle cx='17' cy='6.4' r='2'/%3E%3Cpath d='M7 7.6v8.8M7 15.2c0-2.6 2.3-4 5.2-4 2.7 0 4.8-1 4.8-2.8'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='7' cy='5.6' r='2'/%3E%3Ccircle cx='7' cy='18.4' r='2'/%3E%3Ccircle cx='17' cy='6.4' r='2'/%3E%3Cpath d='M7 7.6v8.8M7 15.2c0-2.6 2.3-4 5.2-4 2.7 0 4.8-1 4.8-2.8'/%3E%3C/svg%3E") !important;
+}
+
+/* 18. attach — 锦囊十字 (Refined calligraphic cross with central diamond hub) */
+html[data-ag-theme="washi"] svg[data-ag-icon="attach"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4.8v14.4M4.8 12h14.4'/%3E%3Cpath d='M12 10.1L13.9 12 12 13.9 10.1 12z' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4.8v14.4M4.8 12h14.4'/%3E%3Cpath d='M12 10.1L13.9 12 12 13.9 10.1 12z' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+}
+
+/* 19. shield — 宋式玉圭牌 (Jade palace plaque shield with seal check) */
+html[data-ag-theme="washi"] svg[data-ag-icon="shield"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.2l7 3v5.4c0 4.4-3.1 7.6-7 9.2-3.9-1.6-7-4.8-7-9.2V6.2z'/%3E%3Cpath d='M9 12.1l2.2 2.2 4.1-4.5'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.2l7 3v5.4c0 4.4-3.1 7.6-7 9.2-3.9-1.6-7-4.8-7-9.2V6.2z'/%3E%3Cpath d='M9 12.1l2.2 2.2 4.1-4.5'/%3E%3C/svg%3E") !important;
+}
+
+/* 20. mic — 玉箫雅韵 (Slender acoustic capsule with cradle & lacquer plinth) */
+html[data-ag-theme="washi"] svg[data-ag-icon="mic"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3.5' width='6' height='10.4' rx='3'/%3E%3Cpath d='M6 11.2a6 6 0 0 0 12 0M12 17.2v3.3M8.8 20.5h6.4'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3.5' width='6' height='10.4' rx='3'/%3E%3Cpath d='M6 11.2a6 6 0 0 0 12 0M12 17.2v3.3M8.8 20.5h6.4'/%3E%3C/svg%3E") !important;
+}
+
+/* 21. send — 朱印飞鸿箭羽 (Upward-soaring brush plume arrow) */
+html[data-ag-theme="washi"] svg[data-ag-icon="send"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 18.8V5.2M6.4 10.9L12 5l5.6 5.9M9.5 18.8L12 16.5l2.5 2.3'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 18.8V5.2M6.4 10.9L12 5l5.6 5.9M9.5 18.8L12 16.5l2.5 2.3'/%3E%3C/svg%3E") !important;
+}
+
+/* 22. stop — 方印止符 (Carved corner-notched square seal) */
+html[data-ag-theme="washi"] svg[data-ag-icon="stop"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M7.4 5.5h9.2l1.9 1.9v9.2l-1.9 1.9H7.4l-1.9-1.9V7.4z'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M7.4 5.5h9.2l1.9 1.9v9.2l-1.9 1.9H7.4l-1.9-1.9V7.4z'/%3E%3C/svg%3E") !important;
+}
+
+/* 23. hero-logo — 远山月印拱门 (Song Mountain-Arch & Rising Seal Moon Emblem) */
+html[data-ag-theme="washi"] svg[data-ag-icon="hero-logo"] {
+  background: linear-gradient(155deg, var(--foreground) 0%, var(--ag-mineral-ochre, #D6A04E) 58%, var(--ag-accent, #D94B38) 100%) !important;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.4 19.2C6.8 11 9.4 4.2 12 4.2s5.2 6.8 8.6 15' stroke-width='1.9'/%3E%3Cpath d='M6.5 17.3c2.5-3.6 4.7-4 7.1-1.7 1.4 1.4 3 1.9 4.7 1.8' stroke-width='1.45'/%3E%3Cpath d='M4.5 20.8h15' stroke-width='1.1'/%3E%3Ccircle cx='12' cy='9.6' r='2.05' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.4 19.2C6.8 11 9.4 4.2 12 4.2s5.2 6.8 8.6 15' stroke-width='1.9'/%3E%3Cpath d='M6.5 17.3c2.5-3.6 4.7-4 7.1-1.7 1.4 1.4 3 1.9 4.7 1.8' stroke-width='1.45'/%3E%3Cpath d='M4.5 20.8h15' stroke-width='1.1'/%3E%3Ccircle cx='12' cy='9.6' r='2.05' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+  -webkit-mask-position: center !important;
+  -webkit-mask-size: contain !important;
+  -webkit-mask-repeat: no-repeat !important;
+  mask-position: center !important;
+  mask-size: contain !important;
+  mask-repeat: no-repeat !important;
+  overflow: hidden !important;
+}

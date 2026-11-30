@@ -1,4 +1,4 @@
-/* 宣纸朱砂 (Washi) — Structural Typography, Geometry & Materiality
+/* 宣纸朱砂 (Washi) — Structural Typography, Editorial Craft, Scene & Materiality
  * Scoped strictly under html[data-ag-theme="washi"]
  */
 
@@ -28,7 +28,7 @@ html[data-ag-theme="washi"] body[data-agy-font="inter"] {
 }
 
 /* ============================================================================
- * Canvas, Shell & Browser-Hole Safe Backgrounds
+ * Canvas, Shell & Browser-Hole Safe Atmospheric Surfaces
  * ============================================================================ */
 
 html[data-ag-theme="washi"] body,
@@ -54,13 +54,111 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"] body:not([data-has-brows
   background-attachment: fixed;
 }
 
+/* Gentle warm lantern / sunlit paper luminance directly on main canvas */
+html[data-ag-theme="washi"] body:not([data-has-browser-hole="true"]) .agy-sheet[data-sheet-inset] [data-main-content-body]:not([data-has-browser-hole="true"]) {
+  background-image: var(--ag-canvas-glow);
+  background-repeat: no-repeat;
+}
+
 html[data-ag-theme="washi"] .bg-sidebar:not([data-has-browser-hole="true"]) {
   background-color: var(--sidebar) !important;
 }
 
-/* Preserve full browser-hole transparency */
-html[data-ag-theme="washi"]:has(> body[data-has-browser-hole="true"]) #ag-washi-grain,
-html[data-ag-theme="washi"] body[data-has-browser-hole="true"] #ag-washi-grain {
+/* Preserve full native browser-hole transparency */
+html[data-ag-theme="washi"]:has([data-has-browser-hole="true"]) #ag-washi-grain,
+html[data-ag-theme="washi"]:has([data-has-browser-hole="true"]) #ag-washi-scene,
+html[data-ag-theme="washi"] body[data-has-browser-hole="true"] #ag-washi-grain,
+html[data-ag-theme="washi"] body[data-has-browser-hole="true"] #ag-washi-scene {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+/* Hide canvas landscape backdrop while Studio overlay covers the main sheet */
+html[data-ag-theme="washi"][data-ag-studio-open="true"] #ag-washi-scene {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+/* ============================================================================
+ * 远山淡墨画卷 — Distant Song Ink-Wash Mountain Scene (#ag-washi-scene)
+ * ============================================================================ */
+
+html[data-ag-theme="washi"] #ag-washi-scene {
+  position: fixed !important;
+  top: var(--ag-washi-scene-top, 0px) !important;
+  left: var(--ag-washi-scene-left, 0px) !important;
+  width: var(--ag-washi-scene-w, 100vw) !important;
+  height: var(--ag-washi-scene-h, 100vh) !important;
+  z-index: 2 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  contain: layout style !important;
+  opacity: var(--ag-scene-opacity, 1);
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-ag-theme="washi"] #ag-washi-scene > svg.ag-washi-landscape {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  pointer-events: none !important;
+}
+
+/* Dark mode: midnight misty mountains with faint gold-lantern horizon */
+html[data-ag-theme="washi"] #ag-washi-scene[data-mode="dark"] .ag-ws-glow {
+  opacity: 0.92;
+}
+html[data-ag-theme="washi"] #ag-washi-scene[data-mode="dark"] .ag-ws-far {
+  opacity: 0.56;
+}
+html[data-ag-theme="washi"] #ag-washi-scene[data-mode="dark"] .ag-ws-mid {
+  opacity: 0.44;
+}
+html[data-ag-theme="washi"] #ag-washi-scene[data-mode="dark"] .ag-ws-mist {
+  opacity: 0.52;
+}
+html[data-ag-theme="washi"] #ag-washi-scene[data-mode="dark"] .ag-ws-ripple {
+  opacity: 0.24;
+}
+html[data-ag-theme="washi"] #ag-washi-scene[data-mode="dark"] .ag-ws-seal {
+  opacity: 0.26;
+}
+
+/* Light mode: pale celadon & diluted ink-wash mountain ridges on mulberry washi */
+html[data-ag-theme="washi"] #ag-washi-scene[data-mode="light"] .ag-ws-glow {
+  opacity: 0.85;
+}
+html[data-ag-theme="washi"] #ag-washi-scene[data-mode="light"] .ag-ws-far {
+  opacity: 0.52;
+}
+html[data-ag-theme="washi"] #ag-washi-scene[data-mode="light"] .ag-ws-mid {
+  opacity: 0.42;
+}
+html[data-ag-theme="washi"] #ag-washi-scene[data-mode="light"] .ag-ws-mist {
+  opacity: 0.56;
+}
+html[data-ag-theme="washi"] #ag-washi-scene[data-mode="light"] .ag-ws-ripple {
+  opacity: 0.22;
+}
+html[data-ag-theme="washi"] #ag-washi-scene[data-mode="light"] .ag-ws-seal {
+  opacity: 0.22;
+}
+
+/* Subtle carved corner red seal watermark (落款朱印) */
+html[data-ag-theme="washi"] #ag-washi-scene .ag-washi-seal-mark {
+  position: absolute !important;
+  top: 56px !important;
+  right: 26px !important;
+  width: 24px !important;
+  height: 58px !important;
+  pointer-events: none !important;
+}
+
+html[data-ag-theme="washi"] #ag-washi-scene[data-compact="true"] .ag-washi-seal-mark {
   display: none !important;
 }
 
@@ -78,7 +176,7 @@ html[data-ag-theme="washi"] #ag-washi-grain {
   user-select: none !important;
   background: transparent !important;
   mix-blend-mode: var(--ag-washi-grain-blend, multiply) !important;
-  opacity: var(--ag-washi-grain-opacity, 0.055) !important;
+  opacity: var(--ag-washi-grain-opacity, 0.042) !important;
   contain: strict;
 }
 
@@ -100,7 +198,7 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"] body:not([data-has-brows
   background-size: 256px 256px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='w' x='0' y='0' width='256' height='256' filterUnits='userSpaceOnUse' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72 0.34' numOctaves='3' seed='17' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23w)'/%3E%3C/svg%3E");
   mix-blend-mode: var(--ag-washi-grain-blend, multiply);
-  opacity: var(--ag-washi-grain-opacity, 0.055);
+  opacity: var(--ag-washi-grain-opacity, 0.042);
 }
 
 /* ============================================================================
@@ -117,7 +215,7 @@ html[data-ag-theme="washi"] :is(button, [role="button"], select) {
   letter-spacing: 0.005em !important;
 }
 
-/* Display serif for welcome greeting, Studio hero headings & Markdown H1/H2 */
+/* Display serif for welcome greeting & home splash headings */
 html[data-ag-theme="washi"] :is(
   [data-testid="home-greeting"],
   [data-testid="home-greeting"] :is(h1, h2, p, span),
@@ -125,27 +223,30 @@ html[data-ag-theme="washi"] :is(
   [data-ag-washi-seal-host="1"]
 ) {
   font-family: var(--ag-font-display) !important;
-  letter-spacing: 0.05em !important;
+  letter-spacing: 0.055em !important;
   font-weight: 500 !important;
   line-height: 1.38 !important;
   color: var(--foreground) !important;
 }
 
-/* Tiny carved vermilion seal accent beside home greeting (画眼) */
+/* Carved vermilion seal accent beside home greeting (画眼) */
 html[data-ag-theme="washi"] [data-ag-washi-seal-host="1"]::after {
   content: '';
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-left: 0.55em;
-  vertical-align: 0.12em;
+  margin-left: 0.58em;
+  vertical-align: 0.14em;
   border-radius: 1.5px;
   background-color: var(--ag-accent);
   box-shadow: 0 0 0 2px var(--background), 0 0 0 3px var(--ag-accent-border);
   pointer-events: none;
 }
 
-/* Markdown & editorial reading body */
+/* ============================================================================
+ * Deep Markdown Editorial Craft (古籍排版 · 端砚墨碑 · 眉批 · 丝栏)
+ * ============================================================================ */
+
 html[data-ag-theme="washi"] :is(
   [data-markdown-root],
   [data-testid="user-message-content"],
@@ -156,32 +257,56 @@ html[data-ag-theme="washi"] :is(
   article
 ) {
   font-family: var(--ag-font-body) !important;
-  letter-spacing: 0.005em !important;
-  color: var(--foreground);
+  letter-spacing: 0.006em !important;
+  color: var(--ag-body-ink);
 }
 
 html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(p, li, blockquote, td, th) {
   font-family: var(--ag-font-body) !important;
-  letter-spacing: 0.005em !important;
-  line-height: 1.72;
+  letter-spacing: 0.006em !important;
+  line-height: 1.76;
+  color: var(--ag-body-ink);
 }
 
+/* H1 & H2 — Songti display serif + delicate faded vermilion/ink bottom hairline */
 html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(h1, h2) {
   font-family: var(--ag-font-display) !important;
   letter-spacing: 0.05em !important;
   font-weight: 600 !important;
   line-height: 1.36 !important;
   color: var(--foreground) !important;
+  border-bottom: none !important;
+  background-repeat: no-repeat !important;
+  background-position: left bottom !important;
+  background-size: 100% 1px !important;
 }
 
 html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) h1 {
-  padding-bottom: 0.34em;
-  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.42em;
+  margin-bottom: 0.65em;
+  background-image: linear-gradient(90deg, var(--ag-accent) 0%, var(--ag-accent-border) 9%, var(--border) 28%, transparent 100%) !important;
 }
 
-html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(h3, h4, h5, h6) {
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) h2 {
+  padding-bottom: 0.32em;
+  margin-bottom: 0.55em;
+  background-image: linear-gradient(90deg, var(--ag-accent) 0%, var(--border) 20%, transparent 94%) !important;
+}
+
+/* H3 — Songti serif with 2.5px vertical vermilion brush bar */
+html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) h3 {
+  font-family: var(--ag-font-display) !important;
+  letter-spacing: 0.035em !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+  color: var(--foreground) !important;
+  padding-left: 10px !important;
+  border-left: 2.5px solid var(--ag-accent) !important;
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(h4, h5, h6) {
   font-family: var(--ag-font-body) !important;
-  letter-spacing: 0.015em !important;
+  letter-spacing: 0.02em !important;
   font-weight: 600 !important;
   color: var(--foreground) !important;
 }
@@ -191,41 +316,149 @@ html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .mar
   color: var(--foreground);
 }
 
+/* Links — Mineral indigo ink with dotted hairline turning solid vermilion on hover */
 html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) a {
-  color: var(--link);
-  text-decoration-color: var(--border);
-  text-underline-offset: 3px;
+  color: var(--ag-mineral-indigo);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--ag-link-underline);
+  text-underline-offset: 3.5px;
+  text-decoration-thickness: 1px;
+  transition: color 150ms ease, text-decoration-color 150ms ease;
 }
 
 html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) a:hover {
-  text-decoration-color: var(--link);
+  color: var(--ag-accent);
+  text-decoration-style: solid;
+  text-decoration-color: var(--ag-accent);
 }
 
+/* Blockquote — 古籍眉批 (Classical Book Commentary Margin with double-feel rail) */
 html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) blockquote {
-  border-left: 2px solid var(--ag-quote-border) !important;
-  background-color: var(--ag-quote-bg);
-  padding: 0.35em 0.9em;
-  border-radius: 0 6px 6px 0;
-  color: var(--secondary-foreground);
+  position: relative;
+  margin: 0.85em 0;
+  padding: 0.62em 1.05em !important;
+  background-color: var(--ag-quote-bg) !important;
+  border: 1px solid var(--ag-quote-edge);
+  border-left: 2.5px solid var(--ag-quote-border) !important;
+  border-radius: 0 7px 7px 0 !important;
+  box-shadow: inset 3px 0 0 var(--ag-quote-inner-rule);
+  color: var(--ag-body-ink);
+  font-family: var(--ag-font-display) !important;
+  font-style: italic;
 }
 
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) blockquote p {
+  font-family: var(--ag-font-display) !important;
+  color: var(--ag-body-ink);
+}
+
+/* Lists — Refined vermilion & antique ochre markers */
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) ul li::marker {
+  color: var(--ag-accent);
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) ol li::marker {
+  color: var(--ag-mineral-ochre);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Horizontal Rule — Artistic ink-fade stroke with centered vermilion diamond */
 html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) hr {
-  border-color: var(--border) !important;
+  position: relative !important;
+  border: none !important;
+  height: 1px !important;
+  margin: 1.5em 0 !important;
+  overflow: visible !important;
+  background: linear-gradient(90deg, transparent 0%, var(--ag-hr-line) 22%, var(--ag-hr-line) 78%, transparent 100%) !important;
 }
 
-html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown) :not(pre) > code {
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) hr::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background-color: var(--ag-accent);
+  box-shadow: 0 0 0 4px var(--background);
+  pointer-events: none;
+}
+
+/* Inline Code — Warm mineral ink-slip tags */
+html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :not(pre) > code {
   background-color: var(--ag-code-bg) !important;
   border: 1px solid var(--ag-code-border) !important;
   border-radius: 4px !important;
-  padding: 0.1em 0.38em !important;
-  color: var(--code-foreground) !important;
+  padding: 0.12em 0.42em !important;
+  color: var(--ag-inline-code-fg) !important;
+  font-size: 0.89em;
   letter-spacing: 0 !important;
 }
 
-html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown) pre {
-  background-color: var(--ag-pre-bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+/* Pre Code Blocks — Sculpted Dark-Lacquer / Inkstone Tablet (端砚墨碑) */
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) pre {
+  position: relative;
+  background-color: var(--ag-pre-bg) !important;
+  background-image: var(--ag-pre-top-bar) !important;
+  background-repeat: no-repeat !important;
+  background-position: top left !important;
+  background-size: 100% 2px !important;
+  border: 1px solid var(--ag-pre-border) !important;
+  border-radius: 9px !important;
+  box-shadow: var(--ag-pre-shadow) !important;
+  padding: 14px 16px !important;
+  color: var(--code-foreground);
+  overflow-x: auto;
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) pre > code {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  color: var(--code-foreground);
+  line-height: 1.62;
+}
+
+/* Tables — Clean Antique Book Ruling (古籍表栏) */
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) table {
+  width: 100%;
+  border-collapse: collapse !important;
+  margin: 0.95em 0;
+  border-top: 1.5px solid var(--ag-table-rule-strong);
+  border-bottom: 1.5px solid var(--ag-table-rule-strong);
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) thead {
+  background-color: var(--ag-table-head-bg);
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) th {
+  font-family: var(--ag-font-display) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.03em !important;
+  color: var(--foreground) !important;
+  padding: 0.56em 0.78em !important;
+  border: none !important;
+  border-bottom: 1px solid var(--ag-table-rule-strong) !important;
+  text-align: left;
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) td {
+  padding: 0.52em 0.78em !important;
+  border: none !important;
+  border-bottom: 1px solid var(--border) !important;
+  color: var(--ag-body-ink);
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) tbody tr:last-child td {
+  border-bottom: none !important;
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) tbody tr:hover {
+  background-color: var(--ag-table-row-hover);
 }
 
 /* Keep Lexical editor & code cursor metrics exact */
@@ -243,19 +476,82 @@ html[data-ag-theme="washi"] :is(
   letter-spacing: normal !important;
 }
 
-/* User message slip */
+/* ============================================================================
+ * Chat Bubbles, Tool / Diff / Review Cards & Thinking Marginalia
+ * ============================================================================ */
+
+/* User message slip — Folded mulberry paper card with soft top rim highlight */
 html[data-ag-theme="washi"] .agy-user-bubble {
   background-color: var(--ag-user-bubble-bg) !important;
   border: 1px solid var(--ag-user-bubble-border) !important;
   border-radius: var(--ag-radius-card, 10px) !important;
-  box-shadow: none !important;
+  box-shadow: inset 0 1px 0 var(--ag-user-bubble-highlight), var(--ag-user-bubble-shadow) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
+html[data-ag-theme="washi"] [data-testid="user-message-content"] {
+  color: var(--foreground) !important;
+}
+
+/* Tool, diff & review cards — Sculpted inkstone / washi card frames */
+html[data-ag-theme="washi"] :is(
+  .agy-card,
+  [class*="agy-card"],
+  [data-testid*="tool-call"],
+  [data-testid*="diff-card"],
+  [data-testid*="review-card"]
+):not(.agy-user-bubble):not(.surface-composer):not(.surface-composer-card) {
+  background-color: var(--ag-card-surface);
+  border-color: var(--card-border);
+  border-radius: var(--ag-radius-card, 10px);
+  transition: border-color 160ms ease, box-shadow 180ms ease;
+}
+
+html[data-ag-theme="washi"] :is(
+  .agy-card,
+  [class*="agy-card"],
+  [data-testid*="tool-call"],
+  [data-testid*="diff-card"],
+  [data-testid*="review-card"]
+):not(.agy-user-bubble):not(.surface-composer):not(.surface-composer-card):hover {
+  border-color: var(--ag-card-hover-border);
+  box-shadow: inset 2px 0 0 var(--ag-accent-border);
+}
+
+/* Thinking / reasoning blocks — Quiet marginalia note aesthetic */
+html[data-ag-theme="washi"] :is(
+  [data-testid*="thinking"],
+  [data-testid*="thought"],
+  [data-testid="conversation-view"] details
+) {
+  background-color: var(--ag-thinking-bg);
+  border-left: 2px solid var(--ag-thinking-border);
+  border-radius: 0 8px 8px 0;
+}
+
+/* Harmonize diff counters to Song mineral celadon & cinnabar */
+html[data-ag-theme="washi"] :is([data-testid="conversation-view"], .agy-card, [class*="diff"]) :is(.text-green-500, .text-green-400, .text-emerald-500, .text-emerald-400) {
+  color: var(--ag-mineral-celadon) !important;
+}
+
+html[data-ag-theme="washi"] :is([data-testid="conversation-view"], .agy-card, [class*="diff"]) :is(.text-red-500, .text-red-400, .text-rose-500, .text-rose-400) {
+  color: var(--ag-accent) !important;
+}
+
 /* ============================================================================
- * Inset Chrome & Hairline Separation
+ * Top Header Bar, Inset Chrome & Hairline Separation
  * ============================================================================ */
+
+html[data-ag-theme="washi"] header,
+html[data-ag-theme="washi"] [data-testid="title-menu-bar"] {
+  border-bottom-color: var(--ag-header-border);
+}
+
+html[data-ag-theme="washi"] [data-testid="breadcrumb-segment"] {
+  color: var(--foreground);
+  letter-spacing: 0.015em;
+}
 
 html[data-ag-theme="washi"] .surface-glass,
 html[data-ag-theme="washi"] .agy-fastpick.surface-glass,
@@ -291,7 +587,7 @@ html[data-ag-theme="washi"] :is(
   background-color: var(--ag-composer-card-bg) !important;
   border: 1px solid var(--ag-composer-card-border) !important;
   border-radius: var(--ag-radius-card, 10px) !important;
-  box-shadow: var(--ag-composer-card-shadow) !important;
+  box-shadow: inset 0 1px 0 var(--ag-composer-card-highlight), var(--ag-composer-card-shadow) !important;
   outline: none !important;
   transition: border-color 180ms ease, box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
@@ -303,7 +599,7 @@ html[data-ag-theme="washi"] :is(
   .surface-composer.bg-card-border
 ):focus-within {
   border-color: var(--ag-composer-card-focus-border) !important;
-  box-shadow: var(--ag-composer-card-focus-shadow) !important;
+  box-shadow: inset 0 1px 0 var(--ag-composer-card-highlight), var(--ag-composer-card-focus-shadow) !important;
 }
 
 /* Flatten inner composer card completely into parent sheet */
@@ -366,19 +662,15 @@ html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox button:not([dat
   color: var(--ag-composer-ctrl-hover-fg) !important;
 }
 
-/* Vermilion Seal Send Button (画眼) */
+/* Sculpted Round Vermilion Seal Send Button (朱砂圆印) */
 html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button),
 html[data-ag-theme="washi"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button) {
   background-color: var(--ag-send-btn-bg) !important;
   color: var(--primary-foreground) !important;
   border: 1px solid var(--ag-send-btn-border) !important;
-  box-shadow: var(--ag-send-btn-shadow) !important;
-  transition: background-color 160ms ease, box-shadow 160ms ease !important;
-}
-
-html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is(button[data-testid="send-button"], .agy-send-button),
-html[data-ag-theme="washi"] :is(button[data-testid="send-button"], .agy-send-button) {
-  border-radius: var(--ag-radius-btn, 7px) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 var(--ag-send-btn-highlight), var(--ag-send-btn-shadow) !important;
+  transition: background-color 160ms ease, box-shadow 180ms ease, transform 140ms ease !important;
 }
 
 html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):hover,
@@ -393,12 +685,12 @@ html[data-ag-theme="washi"] :is([data-testid="voice-live-pill"], button[data-tes
   fill: var(--primary-foreground) !important;
 }
 
-/* Cancel generation button — quiet sumi ink surface */
+/* Cancel generation button — quiet sumi ink seal */
 html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox button[data-testid="input-cancel-button"] {
   background-color: var(--ag-cancel-btn-bg) !important;
   color: var(--ag-cancel-btn-fg) !important;
   border: 1px solid var(--border) !important;
-  border-radius: var(--ag-radius-btn, 7px) !important;
+  border-radius: 999px !important;
 }
 
 html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox button[data-testid="input-cancel-button"]:hover {
@@ -422,7 +714,7 @@ html[data-ag-theme="washi"] [data-testid="voice-live-pill"] :is(.opacity-100, [c
 }
 
 /* ============================================================================
- * Sidebar — Crisp 1px Ink Hairlines, De-clunked "+ 新建对话", Vermilion Mark
+ * Sidebar — Crisp 1px Ink Hairlines, Studio Button & 3px Vermilion Seal Bar
  * ============================================================================ */
 
 html[data-ag-theme="washi"] .bg-sidebar :is(a, button, [class*="truncate"], [class*="text-sm"], [class*="text-xs"]),
@@ -432,7 +724,7 @@ html[data-ag-theme="washi"] aside :is(a, button) {
   color: var(--ag-sidebar-fg) !important;
 }
 
-/* Replace clunky outlined sidebar "+ 新建对话" button with clean hairline separation */
+/* Clean hairline separation on sidebar "+ 新建对话" button */
 html[data-ag-theme="washi"] :is(
   .bg-sidebar a[class*="border"],
   .bg-sidebar button[class*="border"],
@@ -453,6 +745,45 @@ html[data-ag-theme="washi"] :is(
 ):hover {
   background-color: var(--ag-sidebar-hover-bg) !important;
   border-color: var(--sidebar-border) !important;
+}
+
+/* Subtle styled Left-Sidebar Studio Entry (#ag-sidebar-studio-btn) */
+html[data-ag-theme="washi"] #ag-sidebar-studio-btn {
+  position: relative !important;
+  border-radius: var(--ag-radius-row, 7px) !important;
+  color: var(--ag-sidebar-fg) !important;
+  transition: background-color 150ms ease, color 150ms ease !important;
+}
+
+html[data-ag-theme="washi"] #ag-sidebar-studio-btn:hover {
+  background-color: var(--ag-sidebar-hover-bg) !important;
+  color: var(--ag-sidebar-selected-fg) !important;
+}
+
+html[data-ag-theme="washi"] #ag-sidebar-studio-btn[data-active="true"] {
+  background-color: var(--ag-sidebar-selected-bg) !important;
+  color: var(--ag-sidebar-selected-fg) !important;
+  box-shadow: var(--ag-sidebar-selected-shadow) !important;
+  font-weight: 500 !important;
+}
+
+html[data-ag-theme="washi"] #ag-sidebar-studio-btn[data-active="true"]::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 3px;
+  height: 14px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background-color: var(--ag-accent);
+  box-shadow: 0 0 8px var(--ag-accent-soft);
+  pointer-events: none;
+}
+
+html[data-ag-theme="washi"] #ag-sidebar-studio-btn[data-active="true"] .ag-sb-icon {
+  color: var(--ag-accent) !important;
+  opacity: 1 !important;
 }
 
 html[data-ag-theme="washi"] :is(
@@ -493,7 +824,7 @@ html[data-ag-theme="washi"] :is(button[data-testid="project-header"] span, butto
   color: var(--ag-sidebar-header-title-fg) !important;
 }
 
-/* Active sidebar row with subtle vermilion indicator */
+/* Active sidebar row — Warm lacquer / washi slip + graceful 3px vermilion seal bar */
 html[data-ag-theme="washi"] body[data-agy-theme] .agy-sidebar-row[data-selected="true"],
 html[data-ag-theme="washi"] body[data-agy-theme][data-newux-theme="onyx"] .agy-sidebar-row[data-selected="true"],
 html[data-ag-theme="washi"] [data-testid="conversation-row-sidebar"][data-selected="true"],
@@ -502,7 +833,7 @@ html[data-ag-theme="washi"] .agy-sidebar-row[data-selected="true"] {
   background-color: var(--ag-sidebar-selected-bg) !important;
   --row-bg: var(--ag-sidebar-selected-bg) !important;
   border-radius: var(--ag-radius-row, 7px) !important;
-  box-shadow: none !important;
+  box-shadow: var(--ag-sidebar-selected-shadow) !important;
 }
 
 html[data-ag-theme="washi"] :is(
@@ -513,11 +844,12 @@ html[data-ag-theme="washi"] :is(
   position: absolute;
   left: 2px;
   top: 50%;
-  width: 2.5px;
-  height: 12px;
+  width: 3px;
+  height: 14px;
   transform: translateY(-50%);
   border-radius: 2px;
   background-color: var(--ag-accent);
+  box-shadow: 0 0 8px var(--ag-accent-soft);
   pointer-events: none;
 }
 
@@ -535,7 +867,7 @@ html[data-ag-theme="washi"] :is(
 
 html[data-ag-theme="washi"] .bg-sidebar :is([class*="text-muted"], [class*="text-[11px]"], [class*="uppercase"]) {
   font-weight: 500 !important;
-  letter-spacing: 0.02em !important;
+  letter-spacing: 0.025em !important;
   color: var(--ag-sidebar-muted-fg) !important;
 }
 
@@ -660,9 +992,17 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"] :is(h1, h2, .ag-studio-t
   letter-spacing: 0.045em;
 }
 
-/* Selection & Subtle Scrollbars */
+/* ============================================================================
+ * Selection & Custom Slim Warm-Ink Scrollbars
+ * ============================================================================ */
+
 html[data-ag-theme="washi"] ::selection {
   background-color: var(--editor-selection-background);
+}
+
+html[data-ag-theme="washi"] * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ag-scrollbar-thumb) transparent;
 }
 
 html[data-ag-theme="washi"] ::-webkit-scrollbar {
@@ -677,6 +1017,9 @@ html[data-ag-theme="washi"] ::-webkit-scrollbar-track {
 html[data-ag-theme="washi"] ::-webkit-scrollbar-thumb {
   background-color: var(--ag-scrollbar-thumb);
   border-radius: 999px;
+  border: 1px solid transparent;
+  background-clip: content-box;
+  transition: background-color 160ms ease;
 }
 
 html[data-ag-theme="washi"] ::-webkit-scrollbar-thumb:hover {

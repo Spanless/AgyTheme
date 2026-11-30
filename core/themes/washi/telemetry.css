@@ -1,0 +1,438 @@
+/* 宣纸朱砂 (Washi) — Telemetry Gallery, Mineral Chart Palette & Live Status Pill
+ * Scoped strictly under html[data-ag-theme="washi"]
+ */
+
+/* ============================================================================
+ * Light Mode Tokens — 温润生宣 (Mulberry Washi & Song Mineral Pigments)
+ * ============================================================================ */
+
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
+html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]),
+html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) body,
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
+html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
+  /* Shared Theme Chart Bridge Tokens */
+  --ag-theme-c-cache: #2E7D5E;
+  --ag-theme-c-fresh: #366384;
+  --ag-theme-c-think: #7F5A78;
+  --ag-theme-c-resp: #B83828;
+  --ag-theme-c-mcp: #B87C2A;
+  --ag-theme-c-wait: rgba(124, 113, 99, 0.34);
+  --ag-theme-c-cp: #386F7A;
+  --ag-theme-c-curve: #1C1712;
+  --ag-theme-bar-radius: 2px;
+  --ag-theme-pill-radius: 6px;
+  --ag-theme-num-font: 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif;
+
+  /* Direct Telemetry Series & Surface Tokens */
+  --ag-dk-bar-radius: 2px;
+  --ag-dk-pill-radius: 6px;
+  --ag-dk-num-font: var(--ag-theme-num-font);
+  --ag-tt-bg: #FDFBF5;
+  --ag-dk-bg: #F4EEE2;
+  --ag-dk-glow: radial-gradient(ellipse 96% 40% at 50% 0%, rgba(255, 253, 246, 0.78) 0%, rgba(184, 124, 42, 0.035) 56%, transparent 86%);
+  --ag-dk-horizon: linear-gradient(180deg, transparent 78%, rgba(46, 125, 94, 0.045) 93%, rgba(28, 23, 18, 0.04) 100%);
+  --ag-tt-border: rgba(28, 23, 18, 0.105);
+  --ag-tt-border-strong: rgba(28, 23, 18, 0.16);
+  --ag-tt-shadow: 0 14px 34px -6px rgba(28, 23, 18, 0.14), 0 2px 8px -2px rgba(28, 23, 18, 0.06);
+  --ag-tt-surface: rgba(28, 23, 18, 0.042);
+  --ag-tt-surface-hover: rgba(184, 124, 42, 0.075);
+  --ag-tt-surface-active: rgba(184, 56, 40, 0.095);
+  --ag-tt-hairline: rgba(28, 23, 18, 0.09);
+  --ag-tt-ink: #1C1712;
+  --ag-tt-ink-2: #433A30;
+  --ag-tt-ink-3: #7C7163;
+  --ag-tt-ink-4: #A69A8B;
+  --ag-tt-track: rgba(28, 23, 18, 0.085);
+  --ag-tt-accent: #B83828;
+  --ag-tt-accent-fg: #FDFBF5;
+  --ag-tt-accent-bg: rgba(184, 56, 40, 0.11);
+  --ag-c-wait: rgba(124, 113, 99, 0.34);
+  --ag-c-think: #7F5A78;
+  --ag-c-resp: #B83828;
+  --ag-c-cache: #2E7D5E;
+  --ag-c-fresh: #366384;
+  --ag-c-mcp: #B87C2A;
+  --ag-c-cp: #386F7A;
+  --ag-c-curve: #1C1712;
+  --ag-c-warn: #B87C2A;
+  --ag-c-warn-bg: rgba(184, 124, 42, 0.12);
+  --ag-c-warn-border: rgba(184, 124, 42, 0.28);
+  --ag-c-crit: #B83828;
+  --ag-c-crit-bg: rgba(184, 56, 40, 0.11);
+  --ag-c-crit-border: rgba(184, 56, 40, 0.28);
+  --ag-dk-card-bg: rgba(253, 251, 245, 0.72);
+  --ag-dk-card-hover-bg: #FDFBF5;
+  --ag-dk-pill-tray-bg: rgba(28, 23, 18, 0.048);
+  --ag-dk-pill-active-shadow: inset 0 -1.5px 0 #B83828, 0 1px 3px rgba(28, 23, 18, 0.09);
+  --ag-dk-hover-top-bar: linear-gradient(90deg, #B83828 0%, #B87C2A 46%, transparent 100%);
+}
+
+/* ============================================================================
+ * Dark Mode Tokens — 松烟漆金 (Pine-Soot Lacquer & Lantern Gold Pigments)
+ * ============================================================================ */
+
+html[data-ag-theme="washi"][data-ag-theme-mode="dark"],
+html[data-ag-theme="washi"][data-ag-theme-mode="dark"] body,
+html[data-ag-theme="washi"]:has(> body.dark),
+html[data-ag-theme="washi"] body.dark,
+html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"],
+html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body,
+html[data-ag-theme="washi"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
+html[data-ag-theme="washi"] body.dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
+html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
+  /* Shared Theme Chart Bridge Tokens */
+  --ag-theme-c-cache: #5E9E82;
+  --ag-theme-c-fresh: #5C8BB0;
+  --ag-theme-c-think: #A87B9C;
+  --ag-theme-c-resp: #D94B38;
+  --ag-theme-c-mcp: #D6A04E;
+  --ag-theme-c-wait: rgba(146, 136, 122, 0.36);
+  --ag-theme-c-cp: #68A4B0;
+  --ag-theme-c-curve: #F1EAE0;
+  --ag-theme-bar-radius: 2px;
+  --ag-theme-pill-radius: 6px;
+  --ag-theme-num-font: 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif;
+
+  /* Direct Telemetry Series & Surface Tokens */
+  --ag-dk-bar-radius: 2px;
+  --ag-dk-pill-radius: 6px;
+  --ag-dk-num-font: var(--ag-theme-num-font);
+  --ag-tt-bg: #24211B;
+  --ag-dk-bg: #181512;
+  --ag-dk-glow: radial-gradient(ellipse 96% 42% at 50% 0%, rgba(214, 160, 78, 0.075) 0%, rgba(217, 75, 56, 0.025) 54%, transparent 86%);
+  --ag-dk-horizon: linear-gradient(180deg, transparent 78%, rgba(94, 158, 130, 0.05) 93%, rgba(214, 160, 78, 0.04) 100%);
+  --ag-tt-border: rgba(246, 239, 226, 0.105);
+  --ag-tt-border-strong: rgba(246, 239, 226, 0.16);
+  --ag-tt-shadow: 0 22px 48px -8px rgba(0, 0, 0, 0.74), 0 4px 12px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(246, 239, 226, 0.06);
+  --ag-tt-surface: rgba(246, 239, 226, 0.048);
+  --ag-tt-surface-hover: rgba(214, 160, 78, 0.085);
+  --ag-tt-surface-active: rgba(217, 75, 56, 0.13);
+  --ag-tt-hairline: rgba(246, 239, 226, 0.088);
+  --ag-tt-ink: #F6EFE2;
+  --ag-tt-ink-2: #CFC5B6;
+  --ag-tt-ink-3: #92887A;
+  --ag-tt-ink-4: #655D53;
+  --ag-tt-track: rgba(246, 239, 226, 0.09);
+  --ag-tt-accent: #D94B38;
+  --ag-tt-accent-fg: #FBF6EE;
+  --ag-tt-accent-bg: rgba(217, 75, 56, 0.17);
+  --ag-c-wait: rgba(146, 136, 122, 0.36);
+  --ag-c-think: #A87B9C;
+  --ag-c-resp: #D94B38;
+  --ag-c-cache: #5E9E82;
+  --ag-c-fresh: #5C8BB0;
+  --ag-c-mcp: #D6A04E;
+  --ag-c-cp: #68A4B0;
+  --ag-c-curve: #F1EAE0;
+  --ag-c-warn: #D6A04E;
+  --ag-c-warn-bg: rgba(214, 160, 78, 0.14);
+  --ag-c-warn-border: rgba(214, 160, 78, 0.28);
+  --ag-c-crit: #D94B38;
+  --ag-c-crit-bg: rgba(217, 75, 56, 0.15);
+  --ag-c-crit-border: rgba(217, 75, 56, 0.30);
+  --ag-dk-card-bg: rgba(35, 32, 26, 0.72);
+  --ag-dk-card-hover-bg: #27231D;
+  --ag-dk-pill-tray-bg: rgba(246, 239, 226, 0.05);
+  --ag-dk-pill-active-shadow: inset 0 -1.5px 0 #D94B38, 0 2px 6px rgba(0, 0, 0, 0.34);
+  --ag-dk-hover-top-bar: linear-gradient(90deg, #D94B38 0%, #D6A04E 46%, transparent 100%);
+}
+
+/* ============================================================================
+ * Live Metrics Status Pill (#ag-live-metrics-pill) — Light & Dark Integration
+ * ============================================================================ */
+
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
+  --ag-lm-ink: #342C24;
+  --ag-lm-ink-3: #7C7163;
+  --ag-lm-hover: rgba(28, 23, 18, 0.055);
+  --ag-lm-open: rgba(184, 56, 40, 0.095);
+  --ag-lm-sep: rgba(28, 23, 18, 0.16);
+  --ag-lm-ring-trk: rgba(28, 23, 18, 0.14);
+  --ag-lm-ring: #2E7D5E;
+  --ag-lm-warn: #B87C2A;
+  --ag-lm-crit: #B83828;
+  --ag-lm-cp: #386F7A;
+  --ag-lm-warn-bg: rgba(184, 124, 42, 0.13);
+  --ag-lm-crit-bg: rgba(184, 56, 40, 0.12);
+  --ag-lm-shim: rgba(52, 44, 36, 0.56);
+  --ag-lm-shim-hi: #B83828;
+  --ag-lm-shim-cp: rgba(56, 111, 122, 0.56);
+  --ag-lm-shim-cp-hi: #386F7A;
+  --ag-lm-shim-slow: rgba(184, 124, 42, 0.58);
+  --ag-lm-shim-slow-hi: #B87C2A;
+  --ag-lm-shim-err: rgba(184, 56, 40, 0.62);
+  --ag-lm-shim-err-hi: #B83828;
+}
+
+html[data-ag-theme="washi"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
+html[data-ag-theme="washi"] body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
+  --ag-lm-ink: #DFD6C7;
+  --ag-lm-ink-3: #92887A;
+  --ag-lm-hover: rgba(246, 239, 226, 0.068);
+  --ag-lm-open: rgba(217, 75, 56, 0.13);
+  --ag-lm-sep: rgba(246, 239, 226, 0.16);
+  --ag-lm-ring-trk: rgba(246, 239, 226, 0.14);
+  --ag-lm-ring: #5E9E82;
+  --ag-lm-warn: #D6A04E;
+  --ag-lm-crit: #D94B38;
+  --ag-lm-cp: #68A4B0;
+  --ag-lm-warn-bg: rgba(214, 160, 78, 0.15);
+  --ag-lm-crit-bg: rgba(217, 75, 56, 0.15);
+  --ag-lm-shim: rgba(246, 239, 226, 0.56);
+  --ag-lm-shim-hi: #D94B38;
+  --ag-lm-shim-cp: rgba(104, 164, 176, 0.56);
+  --ag-lm-shim-cp-hi: #68A4B0;
+  --ag-lm-shim-slow: rgba(214, 160, 78, 0.58);
+  --ag-lm-shim-slow-hi: #D6A04E;
+  --ag-lm-shim-err: rgba(217, 75, 56, 0.62);
+  --ag-lm-shim-err-hi: #D94B38;
+}
+
+html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-row-mode="bottom"]:not([data-ag-probe="1"]) {
+  border-top: 1px solid var(--ag-composer-divider, var(--border)) !important;
+}
+
+html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) :is(#ag-live-metrics-text, .ag-live-metrics-text),
+html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) .ag-lm-ring-btn {
+  border-radius: var(--ag-theme-pill-radius, 6px) !important;
+}
+
+html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) .ag-lm-v {
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+}
+
+html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-open] :is(#ag-live-metrics-text, .ag-live-metrics-text),
+html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-open="ctx"] .ag-lm-ring-btn {
+  box-shadow: inset 0 0 0 1px var(--ag-accent-border);
+}
+
+/* ============================================================================
+ * #ag-telemetry-dock — Washi Gallery Craft & Songti Editorial Numbers
+ * ============================================================================ */
+
+html[data-ag-theme="washi"] #ag-telemetry-dock {
+  background-color: var(--ag-dk-bg) !important;
+  background-image: var(--ag-dk-glow), var(--ag-dk-horizon) !important;
+  background-repeat: no-repeat !important;
+  font-family: var(--ag-font-body) !important;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-header {
+  border-bottom: none;
+  background-image: linear-gradient(90deg, transparent, var(--ag-tt-hairline) 10%, var(--ag-tt-hairline) 90%, transparent);
+  background-repeat: no-repeat;
+  background-position: bottom center;
+  background-size: 100% 1px;
+}
+
+/* Delicate faded ink-wash hairlines between sections */
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-sec {
+  border-bottom: none;
+  background-image: linear-gradient(90deg, transparent 0%, var(--ag-tt-hairline) 10%, var(--ag-tt-hairline) 90%, transparent 100%);
+  background-repeat: no-repeat;
+  background-position: bottom center;
+  background-size: 100% 1px;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-sec:last-child {
+  background-image: none;
+}
+
+/* Section titles — Airy Songti display tracking with subtle carved vermilion dot */
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-t {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--ag-font-display) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.08em !important;
+  color: var(--ag-tt-ink-2) !important;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-t::before {
+  content: '';
+  display: inline-block;
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 1px;
+  background-color: var(--ag-tt-accent);
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+/* Hero Percentage & Totals — Songti Display Tabular Craft */
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-cpct {
+  font-family: var(--ag-font-display) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-ftotal b,
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-dtot {
+  font-family: var(--ag-font-display) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.005em !important;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pin {
+  border-radius: var(--ag-theme-pill-radius, 6px);
+  border: 1px solid var(--ag-accent-border) !important;
+  letter-spacing: 0.03em;
+}
+
+/* Context Breakdown Bar — Sculpted Ink-Wash Track */
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-cbar {
+  height: 9px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--ag-tt-hairline);
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-cbar > i {
+  border-radius: 1px;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-csq {
+  border-radius: 2px;
+}
+
+/* Context Breakdown Rows — Tactile Lacquer / Washi Slips */
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow {
+  border-radius: var(--ag-theme-pill-radius, 6px);
+  border: 1px solid transparent;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow:hover {
+  background-color: var(--ag-tt-surface-hover);
+  border-color: var(--ag-tt-hairline);
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow.is-open {
+  background-color: var(--ag-dk-card-hover-bg);
+  border-color: var(--ag-tt-border);
+  box-shadow: inset 2.5px 0 0 var(--ag-tt-accent);
+}
+
+/* Segmented Mode Pills — Carved Ink-Tray with Vermilion Underline */
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pills {
+  background-color: var(--ag-dk-pill-tray-bg);
+  border: 1px solid var(--ag-tt-hairline);
+  border-radius: var(--ag-theme-pill-radius, 6px);
+  padding: 2px;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pills button {
+  border-radius: calc(var(--ag-theme-pill-radius, 6px) - 2px);
+  letter-spacing: 0.02em;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pills button.is-active {
+  background-color: var(--ag-tt-bg) !important;
+  color: var(--ag-tt-ink) !important;
+  box-shadow: var(--ag-dk-pill-active-shadow);
+}
+
+/* Timeline Chart & Turn Axis — Mineral Pigments + Warm Ivory / Sumi Curve */
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-u-svg:not([data-level="warn"]):not([data-level="crit"]):not([data-level="compacted"]) {
+  --ag-ctx-col: var(--ag-theme-c-curve);
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-u-line {
+  stroke-width: 1.65;
+  opacity: 0.86;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-u-area {
+  fill-opacity: 0.075;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-u-bar rect {
+  rx: var(--ag-theme-bar-radius, 2px);
+  ry: var(--ag-theme-bar-radius, 2px);
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-tseg.is-cur::before {
+  background-color: var(--ag-tt-accent);
+  height: 2.5px;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-tseg.is-cur .ag-dk-tlbl {
+  color: var(--ag-tt-ink) !important;
+  font-weight: 600 !important;
+}
+
+/* Sankey Distribution Cards & Efficiency Badge */
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-frow {
+  background-color: var(--ag-dk-card-bg);
+  border: 1px solid var(--ag-tt-hairline);
+  border-radius: var(--ag-theme-pill-radius, 6px);
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-frow:hover {
+  background-color: var(--ag-dk-card-hover-bg);
+  border-color: var(--ag-tt-border);
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="cache"] .ag-dk-frow[data-ag-fkey="cache"],
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="fresh"] .ag-dk-frow[data-ag-fkey="fresh"],
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="think"] .ag-dk-frow[data-ag-fkey="think"],
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="resp"] .ag-dk-frow[data-ag-fkey="resp"] {
+  background-color: var(--ag-dk-card-hover-bg);
+  border-color: var(--ag-tt-border-strong);
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-fname i {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-fbadge {
+  border-radius: var(--ag-theme-pill-radius, 6px);
+  border: 1px solid var(--ag-tt-hairline);
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-fbadge.is-good {
+  border-color: color-mix(in srgb, var(--ag-c-cache) 28%, transparent);
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-fbadge.is-warn {
+  border-color: var(--ag-c-warn-border);
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-ffoot {
+  border-top: none;
+  background-image: linear-gradient(90deg, transparent, var(--ag-tt-hairline) 10%, var(--ag-tt-hairline) 90%, transparent);
+  background-repeat: no-repeat;
+  background-position: top center;
+  background-size: 100% 1px;
+}
+
+/* ============================================================================
+ * Hover Cards & Floating Tooltips — Sculpted Lacquer / Xuan Slips
+ * ============================================================================ */
+
+html[data-ag-theme="washi"] :is(#ag-telemetry-hover, #ag-live-metrics-tooltip) {
+  background-image: var(--ag-dk-hover-top-bar) !important;
+  background-repeat: no-repeat !important;
+  background-position: top left !important;
+  background-size: 100% 2px !important;
+  border-radius: var(--ag-radius-card, 10px) !important;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-hover .ag-hc-title {
+  font-family: var(--ag-font-display) !important;
+  letter-spacing: 0.04em !important;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock-btn {
+  border-radius: var(--ag-theme-pill-radius, 6px);
+}
