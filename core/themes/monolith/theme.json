@@ -1,0 +1,16 @@
+{
+  "id": "monolith",
+  "name": "清水美术馆",
+  "subtitle": "建筑直角 · 瑞士版式",
+  "description": "打破圆角气泡常规，以 2px 锐利建筑几何、清水石材肌理与黑白反色选块构建先锋策展空间。",
+  "order": 3,
+  "version": "1.0.0",
+  "accent": {
+    "dark": "#EBEBE4",
+    "light": "#141514"
+  },
+  "swatches": {
+    "dark": ["#101110", "#141514", "#191A18", "#EBEBE4"],
+    "light": ["#E2E0DA", "#EAE8E2", "#F4F3EE", "#141514"]
+  }
+}
