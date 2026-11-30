@@ -94,9 +94,16 @@ html[data-ag-theme="washi"] #ag-washi-scene {
   overflow: hidden !important;
   pointer-events: none !important;
   user-select: none !important;
-  contain: layout style !important;
   opacity: var(--ag-scene-opacity, 1);
   transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-ag-theme="washi"] #ag-washi-scene[data-mode="dark"] {
+  mix-blend-mode: screen !important;
+}
+
+html[data-ag-theme="washi"] #ag-washi-scene[data-mode="light"] {
+  mix-blend-mode: multiply !important;
 }
 
 html[data-ag-theme="washi"] #ag-washi-scene > svg.ag-washi-landscape {

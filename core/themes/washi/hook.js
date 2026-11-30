@@ -49,8 +49,8 @@ const SCENE_PALETTES = {
     far1Op: '0.075',
     mid0: '#D6A04E',
     mid0Op: '0.11',
-    mid1: '#2A251E',
-    mid1Op: '0.09',
+    mid1: '#5E9E82',
+    mid1Op: '0.06',
     mist0: '#F6EFE2',
     mist0Op: '0.055',
     mist1: '#D6A04E',
@@ -60,10 +60,10 @@ const SCENE_PALETTES = {
     colophon: '#D6A04E'
   },
   light: {
-    glow0: '#FFFDF6',
-    glow0Op: '0.62',
+    glow0: '#E6C994',
+    glow0Op: '0.10',
     glow1: '#B87C2A',
-    glow1Op: '0.06',
+    glow1Op: '0.045',
     far0: '#2E7D5E',
     far0Op: '0.13',
     far1: '#366384',
@@ -72,10 +72,10 @@ const SCENE_PALETTES = {
     mid0Op: '0.105',
     mid1: '#7C7163',
     mid1Op: '0.05',
-    mist0: '#FDFBF5',
-    mist0Op: '0.52',
-    mist1: '#F8F3E8',
-    mist1Op: '0.32',
+    mist0: '#D6E2DB',
+    mist0Op: '0.11',
+    mist1: '#E5DAC6',
+    mist1Op: '0.07',
     ripple: '#7C7163',
     seal: '#B83828',
     colophon: '#7C7163'
@@ -130,6 +130,7 @@ function buildGrainOverlay() {
   const wrap = doc.createElement('div');
   wrap.id = GRAIN_ID;
   wrap.setAttribute('aria-hidden', 'true');
+  wrap.setAttribute('data-ag-scene-bg', 'true');
   wrap.setAttribute('data-mode', currentMode);
 
   const svg = svgEl('svg', {
@@ -196,6 +197,7 @@ function buildSceneOverlay() {
   const wrap = doc.createElement('div');
   wrap.id = SCENE_ID;
   wrap.setAttribute('aria-hidden', 'true');
+  wrap.setAttribute('data-ag-scene-bg', 'true');
   wrap.setAttribute('data-mode', currentMode);
 
   const svg = svgEl('svg', {
