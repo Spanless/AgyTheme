@@ -1,16 +1,22 @@
-// 清水美术馆 (Monolith Editorial) runtime hook
+// 清水美术馆 (Monolith Editorial v2) runtime hook
 // Plain function body compiled into THEME_HOOKS["monolith"] = function(ctx) { ... }
-// Mounts a non-intrusive pointer-events:none mineral grain + 4-corner architectural crosshair (+) overlay.
+// Mounts a non-intrusive pointer-events:none architectural backdrop:
+// fair-faced concrete formwork seams + tie-rod cones, Tadao Ando diagonal skylight shaft,
+// tactile mineral micro-grain, and 4-corner 11px registration crosshairs (+).
 
+var SVG_NS = 'http://www.w3.org/2000/svg';
 var OVERLAY_ID = 'ag-monolith-overlay';
 var OVERLAY_ATTR = 'data-ag-monolith-overlay';
-var COMPACT_MIN_W = 380;
-var COMPACT_MIN_H = 240;
+var COMPACT_MIN_W = 420;
+var COMPACT_MIN_H = 280;
 
 var rootEl = (ctx && ctx.root) || (typeof document !== 'undefined' ? document.documentElement : null);
 var doc = (rootEl && rootEl.ownerDocument) || (typeof document !== 'undefined' ? document : null);
 var win = (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
-var isPluginFrame = Boolean(ctx && ctx.isPluginFrame);
+var isPluginFrame = Boolean(
+  (ctx && ctx.isPluginFrame) ||
+  (rootEl && typeof rootEl.getAttribute === 'function' && rootEl.getAttribute('data-ag-page-type') === 'plugin')
+);
 
 var overlayEl = null;
 var targetEl = null;
@@ -32,6 +38,17 @@ function hasBrowserHole(el) {
   return false;
 }
 
+function containsBrowserHole(el) {
+  if (!el) return false;
+  if (hasBrowserHole(el)) return true;
+  if (typeof el.querySelector === 'function') {
+    try {
+      return Boolean(el.querySelector('[data-has-browser-hole="true"]'));
+    } catch (e) {}
+  }
+  return false;
+}
+
 function findMainContentTarget() {
   if (!doc || typeof doc.querySelector !== 'function') return null;
   var candidates = [
@@ -48,6 +65,98 @@ function findMainContentTarget() {
   return null;
 }
 
+function svgEl(tag, attrs) {
+  var node = doc.createElementNS(SVG_NS, tag);
+  if (attrs) {
+    var keys = Object.keys(attrs);
+    for (var i = 0; i < keys.length; i++) {
+      node.setAttribute(keys[i], attrs[keys[i]]);
+    }
+  }
+  return node;
+}
+
+function buildSkylightBeam() {
+  var wrap = doc.createElement('div');
+  wrap.className = 'ag-monolith-beam';
+  wrap.style.pointerEvents = 'none';
+
+  if (typeof doc.createElementNS !== 'function') {
+    return wrap;
+  }
+
+  var svg = svgEl('svg', {
+    'class': 'ag-monolith-beam-svg',
+    viewBox: '0 0 1200 900',
+    preserveAspectRatio: 'none',
+    'aria-hidden': 'true',
+    focusable: 'false'
+  });
+
+  var defs = svgEl('defs');
+
+  var beamGrad = svgEl('linearGradient', {
+    id: 'ag-monolith-beam-grad',
+    x1: '86%',
+    y1: '0%',
+    x2: '28%',
+    y2: '88%'
+  });
+  beamGrad.appendChild(svgEl('stop', { offset: '0%', style: 'stop-color: var(--ag-beam-start)' }));
+  beamGrad.appendChild(svgEl('stop', { offset: '54%', style: 'stop-color: var(--ag-beam-mid)' }));
+  beamGrad.appendChild(svgEl('stop', { offset: '100%', style: 'stop-color: transparent' }));
+
+  var edgeGrad = svgEl('linearGradient', {
+    id: 'ag-monolith-beam-edge-grad',
+    x1: '100%',
+    y1: '0%',
+    x2: '42%',
+    y2: '82%'
+  });
+  edgeGrad.appendChild(svgEl('stop', { offset: '0%', style: 'stop-color: var(--ag-beam-edge)' }));
+  edgeGrad.appendChild(svgEl('stop', { offset: '72%', style: 'stop-color: transparent' }));
+
+  defs.appendChild(beamGrad);
+  defs.appendChild(edgeGrad);
+  svg.appendChild(defs);
+
+  // Sweeping diagonal architectural skylight shaft cutting across the exhibition concrete wall
+  svg.appendChild(svgEl('polygon', {
+    points: '720,0 1200,0 1200,195 500,900 130,900',
+    fill: 'url(#ag-monolith-beam-grad)'
+  }));
+
+  // Secondary parallel louver light slit (Chichu Art Museum geometry)
+  svg.appendChild(svgEl('polygon', {
+    points: '945,0 1018,0 415,900 350,900',
+    fill: 'url(#ag-monolith-beam-grad)',
+    opacity: '0.52'
+  }));
+
+  // Crisp architectural bevel edge along the leading light plane
+  svg.appendChild(svgEl('line', {
+    x1: '720',
+    y1: '0',
+    x2: '130',
+    y2: '900',
+    stroke: 'url(#ag-monolith-beam-edge-grad)',
+    'stroke-width': '1'
+  }));
+
+  // Subtle Swiss Signal Red skylight aperture datum tick at ceiling edge
+  svg.appendChild(svgEl('rect', {
+    x: '720',
+    y: '0',
+    width: '52',
+    height: '2',
+    style: 'fill: var(--ag-accent)',
+    opacity: '0.50'
+  }));
+
+  wrap.appendChild(svg);
+  return wrap;
+}
+
 function buildOverlayNode(mode) {
   var el = doc.createElement('div');
   el.id = OVERLAY_ID;
@@ -58,6 +167,15 @@ function buildOverlayNode(mode) {
   el.style.pointerEvents = 'none';
   el.style.userSelect = 'none';
   el.style.zIndex = '2';
+
+  if (!isPluginFrame) {
+    var formwork = doc.createElement('div');
+    formwork.className = 'ag-monolith-formwork';
+    formwork.style.pointerEvents = 'none';
+    el.appendChild(formwork);
+
+    el.appendChild(buildSkylightBeam());
+  }
 
   var grain = doc.createElement('div');
   grain.className = 'ag-monolith-grain';
@@ -109,7 +227,7 @@ function syncLayout() {
     rebindResizeObserver(nextTarget);
   }
 
-  if (nextTarget && hasBrowserHole(nextTarget)) {
+  if (nextTarget && containsBrowserHole(nextTarget)) {
     overlayEl.style.display = 'none';
     return;
   }
