@@ -1,21 +1,26 @@
 /* 日蚀暗房 (Eclipse Optics) — Runtime Hook
    Plain function body compiled as THEME_HOOKS["eclipse"] = function(ctx) { ... }
-   Mounts lightweight film grain layer and slow-breathing optical eclipse corona behind home splash. */
+   Mounts the Observatory Celestial Dome & Starfield SVG backdrop, ultra-fine film grain,
+   and slow-breathing optical eclipse corona behind home splash. */
 
 const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
 const doc = (safeCtx.root && safeCtx.root.ownerDocument) || (typeof document !== 'undefined' ? document : null);
 const rootEl = safeCtx.root || (doc ? doc.documentElement : null);
+const SVG_NS = 'http://www.w3.org/2000/svg';
 const GRAIN_ID = 'ag-eclipse-grain';
+const SCENE_ID = 'ag-eclipse-scene';
 const STAGE_ID = 'ag-eclipse-stage';
 const CORONA_ID = 'ag-eclipse-corona';
 
 let currentMode = safeCtx.mode === 'dark' ? 'dark' : 'light';
 let mounted = false;
 let grainEl = null;
+let sceneEl = null;
 let stageEl = null;
 let coronaEl = null;
 let domObserver = null;
 let bodyAttrObserver = null;
+let rootAttrObserver = null;
 let resizeObserver = null;
 let observedMainEl = null;
 let reducedMotionMql = null;
@@ -45,8 +50,9 @@ function isReducedMotion() {
 }
 
 function applyReducedMotionState() {
-  if (!stageEl) return;
-  stageEl.setAttribute('data-reduced-motion', isReducedMotion() ? 'true' : 'false');
+  const reduced = isReducedMotion() ? 'true' : 'false';
+  if (stageEl) stageEl.setAttribute('data-reduced-motion', reduced);
+  if (sceneEl) sceneEl.setAttribute('data-reduced-motion', reduced);
 }
 
 function isElementVisible(el) {
@@ -62,6 +68,187 @@ function isElementVisible(el) {
   } catch (e) {
     return false;
   }
+}
+
+function svgNode(tag, attrs) {
+  const el = typeof doc.createElementNS === 'function'
+    ? doc.createElementNS(SVG_NS, tag)
+    : doc.createElement(tag);
+  if (attrs) {
+    const keys = Object.keys(attrs);
+    for (let i = 0; i < keys.length; i++) {
+      el.setAttribute(keys[i], String(attrs[keys[i]]));
+    }
+  }
+  return el;
+}
+
+function buildObservatorySceneSvg() {
+  const svg = svgNode('svg', {
+    'class': 'ag-eclipse-dome-svg',
+    viewBox: '0 0 1440 900',
+    preserveAspectRatio: 'xMidYMid slice',
+    'aria-hidden': 'true'
+  });
+
+  // Concentric upper celestial dome meridian arcs centered above zenith
+  const zenithArcs = [
+    { r: 390, cls: 'ag-ec-arc-secondary', sw: 0.7, op: 0.72, dash: '' },
+    { r: 580, cls: 'ag-ec-arc-primary', sw: 0.8, op: 0.85, dash: '' },
+    { r: 790, cls: 'ag-ec-arc-primary', sw: 0.65, op: 0.62, dash: '3 9' },
+    { r: 1020, cls: 'ag-ec-arc-accent', sw: 0.6, op: 0.55, dash: '2 12' }
+  ];
+  for (let i = 0; i < zenithArcs.length; i++) {
+    const a = zenithArcs[i];
+    const attrs = {
+      cx: 720,
+      cy: -140,
+      r: a.r,
+      'class': a.cls,
+      'stroke-width': a.sw,
+      opacity: a.op
+    };
+    if (a.dash) attrs['stroke-dasharray'] = a.dash;
+    svg.appendChild(svgNode('circle', attrs));
+  }
+
+  // Fine observatory degree graduation ticks along the primary upper dome arc (r = 580)
+  for (let deg = 30; deg <= 150; deg += 10) {
+    const rad = (deg * Math.PI) / 180;
+    const isMajor = deg % 30 === 0;
+    const r0 = 580 - (isMajor ? 7 : 3.5);
+    const r1 = 580 + (isMajor ? 7 : 3.5);
+    const x1 = (720 + Math.cos(rad) * r0).toFixed(1);
+    const y1 = (-140 + Math.sin(rad) * r0).toFixed(1);
+    const x2 = (720 + Math.cos(rad) * r1).toFixed(1);
+    const y2 = (-140 + Math.sin(rad) * r1).toFixed(1);
+    svg.appendChild(svgNode('line', {
+      x1: x1,
+      y1: y1,
+      x2: x2,
+      y2: y2,
+      'class': isMajor ? 'ag-ec-arc-secondary' : 'ag-ec-arc-primary',
+      'stroke-width': isMajor ? 0.85 : 0.6,
+      opacity: isMajor ? 0.78 : 0.48
+    }));
+  }
+
+  // Warm solar-horizon lower astrolabe arcs
+  svg.appendChild(svgNode('circle', {
+    cx: 720,
+    cy: 1180,
+    r: 440,
+    'class': 'ag-ec-arc-secondary',
+    'stroke-width': 0.75,
+    opacity: 0.68
+  }));
+  svg.appendChild(svgNode('circle', {
+    cx: 720,
+    cy: 1180,
+    r: 620,
+    'class': 'ag-ec-arc-primary',
+    'stroke-width': 0.65,
+    'stroke-dasharray': '4 10',
+    opacity: 0.45
+  }));
+
+  // Sweeping ecliptic coordinate curves across upper & lower flanks
+  svg.appendChild(svgNode('path', {
+    d: 'M-60 220 Q720 430 1500 180',
+    'class': 'ag-ec-arc-accent',
+    'stroke-width': 0.7,
+    'stroke-dasharray': '5 11',
+    opacity: 0.56
+  }));
+  svg.appendChild(svgNode('path', {
+    d: 'M-40 710 Q720 510 1480 745',
+    'class': 'ag-ec-arc-primary',
+    'stroke-width': 0.65,
+    opacity: 0.42
+  }));
+
+  // Zeiss optical viewfinder zenith/nadir & lateral horizon calibration ticks
+  const reticlePaths = [
+    'M720 0V78',
+    'M720 834V900',
+    'M0 450H26',
+    'M1414 450H1440'
+  ];
+  for (let i = 0; i < reticlePaths.length; i++) {
+    svg.appendChild(svgNode('path', {
+      d: reticlePaths[i],
+      'class': 'ag-ec-arc-primary',
+      'stroke-width': 0.75,
+      opacity: 0.62
+    }));
+  }
+
+  // Pinpoint starlight dust weighted toward the sky dome and flanks (center lane stays calm)
+  const stars = [
+    [94, 72, 1.15, 0.72, 0],
+    [164, 198, 0.85, 0.46, 0],
+    [248, 92, 1.0, 0.58, 1],
+    [336, 152, 0.75, 0.42, 0],
+    [438, 64, 1.1, 0.64, 0],
+    [556, 98, 0.7, 0.38, 1],
+    [886, 86, 0.9, 0.52, 0],
+    [998, 56, 1.2, 0.68, 1],
+    [1108, 134, 0.8, 0.46, 0],
+    [1184, 78, 1.05, 0.62, 0],
+    [1318, 118, 1.25, 0.74, 1],
+    [1376, 232, 0.85, 0.48, 0],
+    [76, 336, 0.9, 0.44, 0],
+    [142, 474, 1.1, 0.52, 1],
+    [98, 642, 0.85, 0.48, 0],
+    [192, 764, 1.15, 0.64, 0],
+    [318, 824, 0.8, 0.46, 1],
+    [1352, 396, 0.95, 0.48, 0],
+    [1294, 558, 0.8, 0.42, 1],
+    [1366, 686, 1.15, 0.62, 0],
+    [1246, 818, 0.95, 0.54, 0],
+    [1086, 842, 0.8, 0.44, 1],
+    [292, 312, 0.7, 0.34, 0],
+    [1146, 294, 0.75, 0.36, 0]
+  ];
+  for (let i = 0; i < stars.length; i++) {
+    const s = stars[i];
+    svg.appendChild(svgNode('circle', {
+      cx: s[0],
+      cy: s[1],
+      r: s[2],
+      'class': s[4] ? 'ag-ec-star-warm' : 'ag-ec-star',
+      opacity: s[3]
+    }));
+  }
+
+  // Three subtle 4-point diffraction star-crosses in outer observatory quadrants
+  const flares = [
+    [186, 128, 6.2, 0.56, 1],
+    [1252, 166, 5.4, 0.52, 0],
+    [1188, 748, 4.8, 0.46, 1]
+  ];
+  for (let i = 0; i < flares.length; i++) {
+    const f = flares[i];
+    const x = f[0];
+    const y = f[1];
+    const arm = f[2];
+    const d =
+      'M' + x + ' ' + (y - arm) +
+      'L' + (x + arm * 0.2) + ' ' + (y - arm * 0.2) +
+      'L' + (x + arm) + ' ' + y +
+      'L' + (x + arm * 0.2) + ' ' + (y + arm * 0.2) +
+      'L' + x + ' ' + (y + arm) +
+      'L' + (x - arm * 0.2) + ' ' + (y + arm * 0.2) +
+      'L' + (x - arm) + ' ' + y +
+      'L' + (x - arm * 0.2) + ' ' + (y - arm * 0.2) + 'Z';
+    svg.appendChild(svgNode('path', {
+      d: d,
+      'class': f[4] ? 'ag-ec-star-warm' : 'ag-ec-star',
+      opacity: f[3]
+    }));
+  }
+
+  return svg;
 }
 
 function findHomeAnchor() {
@@ -109,43 +296,51 @@ function findSplashVisualCenter(anchorEl, stageRect) {
       const cy = isHeading
         ? r.top - stageRect.top + Math.min(r.height * 0.25, 22)
         : r.top + r.height / 2 - stageRect.top;
-      return { cx, cy };
+      return { cx: cx, cy: cy };
     }
   } catch (e) {}
   return { cx: stageRect.width * 0.5, cy: stageRect.height * 0.34 };
 }
 
-function syncCoronaState() {
+function isStudioVisible() {
+  if (rootEl && rootEl.getAttribute && rootEl.getAttribute('data-ag-studio-open') === 'true') {
+    return true;
+  }
+  const studioOverlay = doc.getElementById('ag-studio-overlay');
+  if (studioOverlay && isElementVisible(studioOverlay)) return true;
+  const studioIframe = doc.getElementById('ag-studio-iframe');
+  if (studioIframe && isElementVisible(studioIframe)) return true;
+  return false;
+}
+
+function applyStageBounds(targetEl, rect) {
+  if (!targetEl) return;
+  targetEl.style.setProperty('--ag-eclipse-stage-top', Math.round(rect.top) + 'px');
+  targetEl.style.setProperty('--ag-eclipse-stage-left', Math.round(rect.left) + 'px');
+  targetEl.style.setProperty('--ag-eclipse-stage-w', Math.round(rect.width) + 'px');
+  targetEl.style.setProperty('--ag-eclipse-stage-h', Math.round(rect.height) + 'px');
+}
+
+function syncVisualLayers() {
   if (!mounted || !doc || !stageEl || !coronaEl) return;
 
   const hasBrowserHole = Boolean(doc.querySelector('[data-has-browser-hole="true"]'));
-  if (hasBrowserHole) {
+  if (hasBrowserHole || isStudioVisible()) {
     stageEl.setAttribute('data-visible', 'false');
-    return;
-  }
-
-  const studioIframe = doc.getElementById('ag-studio-iframe');
-  if (studioIframe && isElementVisible(studioIframe)) {
-    stageEl.setAttribute('data-visible', 'false');
-    return;
-  }
-
-  const activeConv = doc.querySelector('[data-testid="conversation-view"][data-cascade-id]');
-  if (activeConv && isElementVisible(activeConv)) {
-    stageEl.setAttribute('data-visible', 'false');
+    if (sceneEl) sceneEl.setAttribute('data-scene-state', 'hidden');
     return;
   }
 
   const homeAnchor = findHomeAnchor();
-  if (!homeAnchor) {
-    stageEl.setAttribute('data-visible', 'false');
-    return;
-  }
+  const activeConv = doc.querySelector('[data-testid="conversation-view"][data-cascade-id]');
+  const isConvActive = Boolean(activeConv && isElementVisible(activeConv));
+  const isHome = Boolean(homeAnchor && !isConvActive);
 
   const mainPanel =
-    (homeAnchor.closest && homeAnchor.closest('[data-main-content-body]')) ||
+    (homeAnchor && homeAnchor.closest && homeAnchor.closest('[data-main-content-body]')) ||
     doc.querySelector('[data-main-content-body]') ||
-    (homeAnchor.closest && homeAnchor.closest('main'));
+    (homeAnchor && homeAnchor.closest && homeAnchor.closest('main')) ||
+    doc.querySelector('main');
 
   if (resizeObserver && mainPanel && mainPanel !== observedMainEl) {
     try {
@@ -165,10 +360,17 @@ function syncCoronaState() {
     }
   }
 
-  stageEl.style.setProperty('--ag-eclipse-stage-top', Math.round(stageRect.top) + 'px');
-  stageEl.style.setProperty('--ag-eclipse-stage-left', Math.round(stageRect.left) + 'px');
-  stageEl.style.setProperty('--ag-eclipse-stage-w', Math.round(stageRect.width) + 'px');
-  stageEl.style.setProperty('--ag-eclipse-stage-h', Math.round(stageRect.height) + 'px');
+  applyStageBounds(sceneEl, stageRect);
+  applyStageBounds(stageEl, stageRect);
+
+  if (sceneEl) {
+    sceneEl.setAttribute('data-scene-state', isHome ? 'home' : 'chat');
+  }
+
+  if (!isHome) {
+    stageEl.setAttribute('data-visible', 'false');
+    return;
+  }
 
   const pos = findSplashVisualCenter(homeAnchor, stageRect);
   coronaEl.style.setProperty('--ag-eclipse-cx', Math.round(pos.cx) + 'px');
@@ -180,25 +382,31 @@ function scheduleSync() {
   if (!mounted) return;
   if (rafId !== null || timerId !== null) return;
   if (typeof requestAnimationFrame === 'function') {
-    rafId = requestAnimationFrame(function () {
+    let executed = false;
+    const id = requestAnimationFrame(function () {
+      executed = true;
       rafId = null;
-      syncCoronaState();
+      syncVisualLayers();
     });
+    if (!executed) rafId = id;
   } else {
-    timerId = setTimeout(function () {
+    let executed = false;
+    const id = setTimeout(function () {
+      executed = true;
       timerId = null;
-      syncCoronaState();
+      syncVisualLayers();
     }, 16);
+    if (!executed) timerId = id;
   }
 }
 
 function isIgnoredMutationTarget(node) {
   if (!node || node.nodeType !== 1) return false;
-  if (node === grainEl || node === stageEl) return true;
+  if (node === grainEl || node === sceneEl || node === stageEl) return true;
   if (node.closest) {
     return Boolean(
       node.closest(
-        '#' + STAGE_ID + ', #' + GRAIN_ID + ', [data-markdown-root], [data-lexical-editor="true"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-telemetry-dock'
+        '#' + STAGE_ID + ', #' + SCENE_ID + ', #' + GRAIN_ID + ', [data-markdown-root], [data-lexical-editor="true"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-telemetry-dock'
       )
     );
   }
@@ -206,23 +414,23 @@ function isIgnoredMutationTarget(node) {
 }
 
 function removeInjectedNodes() {
-  if (grainEl && grainEl.parentNode) {
-    try { grainEl.parentNode.removeChild(grainEl); } catch (e) {}
-  }
-  if (stageEl && stageEl.parentNode) {
-    try { stageEl.parentNode.removeChild(stageEl); } catch (e) {}
+  const ids = [GRAIN_ID, SCENE_ID, STAGE_ID];
+  const refs = [grainEl, sceneEl, stageEl];
+  for (let i = 0; i < refs.length; i++) {
+    if (refs[i] && refs[i].parentNode) {
+      try { refs[i].parentNode.removeChild(refs[i]); } catch (e) {}
+    }
   }
   if (doc) {
-    const staleGrain = doc.getElementById(GRAIN_ID);
-    if (staleGrain && staleGrain.parentNode) {
-      try { staleGrain.parentNode.removeChild(staleGrain); } catch (e) {}
-    }
-    const staleStage = doc.getElementById(STAGE_ID);
-    if (staleStage && staleStage.parentNode) {
-      try { staleStage.parentNode.removeChild(staleStage); } catch (e) {}
+    for (let i = 0; i < ids.length; i++) {
+      const stale = doc.getElementById(ids[i]);
+      if (stale && stale.parentNode) {
+        try { stale.parentNode.removeChild(stale); } catch (e) {}
+      }
     }
   }
   grainEl = null;
+  sceneEl = null;
   stageEl = null;
   coronaEl = null;
 }
@@ -233,6 +441,14 @@ function mountLayers() {
   if (!bodyEl) return;
 
   removeInjectedNodes();
+
+  sceneEl = doc.createElement('div');
+  sceneEl.id = SCENE_ID;
+  sceneEl.setAttribute('aria-hidden', 'true');
+  sceneEl.setAttribute('data-ag-theme-node', 'eclipse');
+  sceneEl.setAttribute('data-mode', currentMode);
+  sceneEl.setAttribute('data-scene-state', 'hidden');
+  sceneEl.appendChild(buildObservatorySceneSvg());
 
   grainEl = doc.createElement('div');
   grainEl.id = GRAIN_ID;
@@ -253,6 +469,9 @@ function mountLayers() {
   const auraEl = doc.createElement('div');
   auraEl.className = 'ag-eclipse-corona-aura';
 
+  const orbitEl = doc.createElement('div');
+  orbitEl.className = 'ag-eclipse-corona-orbit';
+
   const ringEl = doc.createElement('div');
   ringEl.className = 'ag-eclipse-corona-ring';
 
@@ -261,9 +480,11 @@ function mountLayers() {
 
   ringEl.appendChild(arcEl);
   coronaEl.appendChild(auraEl);
+  coronaEl.appendChild(orbitEl);
   coronaEl.appendChild(ringEl);
   stageEl.appendChild(coronaEl);
 
+  bodyEl.appendChild(sceneEl);
   bodyEl.appendChild(stageEl);
   bodyEl.appendChild(grainEl);
 
@@ -288,6 +509,15 @@ function mountLayers() {
     try {
       bodyAttrObserver.observe(bodyEl, { attributes: true, attributeFilter: ['data-has-browser-hole', 'class'] });
     } catch (e) {}
+
+    if (rootEl) {
+      rootAttrObserver = new MutationObserver(function () {
+        scheduleSync();
+      });
+      try {
+        rootAttrObserver.observe(rootEl, { attributes: true, attributeFilter: ['data-ag-studio-open'] });
+      } catch (e) {}
+    }
   }
 
   if (typeof ResizeObserver !== 'undefined') {
@@ -320,7 +550,7 @@ function mountLayers() {
     }
   }
 
-  syncCoronaState();
+  syncVisualLayers();
 }
 
 function unmount() {
@@ -365,6 +595,10 @@ function unmount() {
     try { bodyAttrObserver.disconnect(); } catch (e) {}
     bodyAttrObserver = null;
   }
+  if (rootAttrObserver) {
+    try { rootAttrObserver.disconnect(); } catch (e) {}
+    rootAttrObserver = null;
+  }
   if (resizeObserver) {
     try { resizeObserver.disconnect(); } catch (e) {}
     resizeObserver = null;
@@ -399,6 +633,7 @@ function update(mode) {
     currentMode = mode;
   }
   if (grainEl) grainEl.setAttribute('data-mode', currentMode);
+  if (sceneEl) sceneEl.setAttribute('data-mode', currentMode);
   if (stageEl) stageEl.setAttribute('data-mode', currentMode);
   if (mounted && !isPluginContext()) {
     applyReducedMotionState();
