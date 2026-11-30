@@ -306,3 +306,78 @@ func TestSettingsAPIAutoUpdateDefaultsFalseAndPersists(t *testing.T) {
 		t.Fatalf("expected autoUpdate persisted in config.json, got %+v", saved)
 	}
 }
+
+func TestThemesAndSettingsThemeSelectionAPI(t *testing.T) {
+	coreDir := t.TempDir()
+	writeTheme := func(id, name string, order int) {
+		dir := filepath.Join(coreDir, "themes", id)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		manifest := map[string]any{
+			"id": id, "name": name, "subtitle": "sub", "description": "desc",
+			"order": order, "version": "1.0.0",
+			"accent":   map[string]string{"dark": "#111", "light": "#222"},
+			"swatches": map[string][]string{"dark": {"#111"}, "light": {"#222"}},
+		}
+		if err := os.WriteFile(filepath.Join(dir, "theme.json"), shared.MarshalPretty(manifest, "  "), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeTheme("washi", "宣纸朱砂", 1)
+	writeTheme("classic", "原生纯净", 4)
+
+	rootDir := t.TempDir()
+	changed := 0
+	api := &API{
+		RootDir:         rootDir,
+		PluginDir:       t.TempDir(),
+		Source:          bundle.DirSource(coreDir),
+		OnConfigChanged: func() { changed++ },
+	}
+	h := NewHandlerWithAPI(bundle.NewPanePage(bundle.EmbeddedSource()), token, api)
+
+	// GET /api/themes returns sorted themes and resolved default active theme.
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/themes", nil)
+	req.Header.Set("x-sidecar-token", token)
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/themes: %d %s", rec.Code, rec.Body.String())
+	}
+	var tv themesView
+	if err := json.Unmarshal(rec.Body.Bytes(), &tv); err != nil {
+		t.Fatal(err)
+	}
+	if tv.Active != "washi" || len(tv.Themes) != 2 || tv.Themes[0].ID != "washi" || tv.Themes[1].ID != "classic" {
+		t.Fatalf("unexpected /api/themes: %+v", tv)
+	}
+
+	// POST /api/settings rejects unknown theme IDs.
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewBufferString(`{"theme":"nonexistent"}`))
+	req.Header.Set("x-sidecar-token", token)
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for unknown theme, got %d", rec.Code)
+	}
+
+	// POST /api/settings accepts valid theme + expanded module keys and triggers OnConfigChanged.
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewBufferString(`{"theme":"classic","modules":{"zoomShortcuts":false,"deadlockHealer":false,"customCss":false}}`))
+	req.Header.Set("x-sidecar-token", token)
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || changed != 1 {
+		t.Fatalf("POST /api/settings theme=classic: %d changed=%d body=%s", rec.Code, changed, rec.Body.String())
+	}
+	var view settingsView
+	if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil {
+		t.Fatal(err)
+	}
+	if view.Config.Theme != "classic" || len(view.Themes) != 2 {
+		t.Fatalf("unexpected settingsView theme: %+v", view)
+	}
+	if view.Config.Modules["zoomShortcuts"] || view.Config.Modules["deadlockHealer"] || view.Config.Modules["customCss"] {
+		t.Fatalf("expected expanded module toggles persisted, got %+v", view.Config.Modules)
+	}
+}

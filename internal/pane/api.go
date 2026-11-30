@@ -44,6 +44,8 @@ func (s *sseStream) close() {
 type API struct {
 	RootDir         string
 	PluginDir       string
+	Source          bundle.Source
+	StudioPage      *bundle.StudioPage
 	Updater         *updater.Updater
 	OnConfigChanged func()
 	Doctor          func() DoctorStatus
@@ -59,6 +61,7 @@ type API struct {
 }
 
 type settingsPatch struct {
+	Theme              *string         `json:"theme"`
 	TelemetryLayout    *string         `json:"telemetryLayout"`
 	TelemetryCacheMode *string         `json:"telemetryCacheMode"`
 	AutoUpdate         *bool           `json:"autoUpdate"`
@@ -66,19 +69,33 @@ type settingsPatch struct {
 }
 
 type settingsView struct {
-	Version           string          `json:"version"`
-	PrevVersion       string          `json:"prevVersion,omitempty"`
-	RollbackAvailable bool            `json:"rollbackAvailable"`
-	Config            settingsValues  `json:"config"`
-	InstalledFeatures map[string]bool `json:"installedFeatures"`
-	Update            updater.Status  `json:"update"`
+	Version           string                 `json:"version"`
+	PrevVersion       string                 `json:"prevVersion,omitempty"`
+	RollbackAvailable bool                   `json:"rollbackAvailable"`
+	Config            settingsValues         `json:"config"`
+	Themes            []bundle.ThemeManifest `json:"themes"`
+	InstalledFeatures map[string]bool        `json:"installedFeatures"`
+	Update            updater.Status         `json:"update"`
 }
 
 type settingsValues struct {
+	Theme              string          `json:"theme"`
 	TelemetryLayout    string          `json:"telemetryLayout"`
 	TelemetryCacheMode string          `json:"telemetryCacheMode"`
 	AutoUpdate         bool            `json:"autoUpdate"`
 	Modules            map[string]bool `json:"modules"`
+}
+
+type themesView struct {
+	Active string                 `json:"active"`
+	Themes []bundle.ThemeManifest `json:"themes"`
+}
+
+func (a *API) themeSource() bundle.Source {
+	if a.Source.FS != nil {
+		return a.Source
+	}
+	return bundle.EmbeddedSource()
 }
 
 func (a *API) handle(w http.ResponseWriter, r *http.Request) bool {
@@ -99,6 +116,14 @@ func (a *API) handle(w http.ResponseWriter, r *http.Request) bool {
 			w.Header().Set("Allow", "GET, POST")
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
+		return true
+	case "/api/themes":
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", "GET")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return true
+		}
+		writeJSON(w, http.StatusOK, a.readThemes())
 		return true
 	case "/api/update/check":
 		if r.Method != http.MethodPost {
@@ -260,10 +285,33 @@ func (a *API) readAutoUpdate() bool {
 	return ok && bundle.Truthy(v)
 }
 
+func (a *API) readThemes() themesView {
+	raw := map[string]any{}
+	shared.ReadJSONFile(filepath.Join(a.RootDir, "user", "config.json"), &raw)
+	packs := a.themeSource().DiscoverThemes()
+	manifests := make([]bundle.ThemeManifest, 0, len(packs))
+	for _, p := range packs {
+		manifests = append(manifests, p.Manifest)
+	}
+	rawTheme, _ := raw["theme"].(string)
+	return themesView{
+		Active: bundle.ResolveThemeID(rawTheme, packs),
+		Themes: manifests,
+	}
+}
+
 func (a *API) readSettings() settingsView {
 	cfgPath := filepath.Join(a.RootDir, "user", "config.json")
 	raw := map[string]any{}
 	shared.ReadJSONFile(cfgPath, &raw)
+
+	packs := a.themeSource().DiscoverThemes()
+	manifests := make([]bundle.ThemeManifest, 0, len(packs))
+	for _, p := range packs {
+		manifests = append(manifests, p.Manifest)
+	}
+	rawTheme, _ := raw["theme"].(string)
+	themeID := bundle.ResolveThemeID(rawTheme, packs)
 
 	layout := "compact"
 	if s, ok := raw["telemetryLayout"].(string); ok && (s == "compact" || s == "detailed") {
@@ -278,9 +326,12 @@ func (a *API) readSettings() settingsView {
 		autoUpdate = bundle.Truthy(v)
 	}
 
-	mods := map[string]bool{"theme": true, "i18n": true, "metrics": true}
+	mods := make(map[string]bool, len(bundle.ModuleKeys))
+	for _, k := range bundle.ModuleKeys {
+		mods[k] = true
+	}
 	if m, ok := raw["modules"].(map[string]any); ok {
-		for _, k := range []string{"theme", "i18n", "metrics"} {
+		for _, k := range bundle.ModuleKeys {
 			if v, exists := m[k]; exists {
 				mods[k] = bundle.Truthy(v)
 			}
@@ -315,11 +366,13 @@ func (a *API) readSettings() settingsView {
 		PrevVersion:       prevVer,
 		RollbackAvailable: rollbackAvail,
 		Config: settingsValues{
+			Theme:              themeID,
 			TelemetryLayout:    layout,
 			TelemetryCacheMode: cacheMode,
 			AutoUpdate:         autoUpdate,
 			Modules:            mods,
 		},
+		Themes:            manifests,
 		InstalledFeatures: features,
 		Update:            updStatus,
 	}
@@ -330,6 +383,21 @@ func (a *API) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32*1024)).Decode(&patch); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的请求格式"})
 		return
+	}
+	if patch.Theme != nil {
+		want := strings.TrimSpace(*patch.Theme)
+		found := false
+		for _, p := range a.themeSource().DiscoverThemes() {
+			if p.Manifest.ID == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的 theme 值"})
+			return
+		}
+		*patch.Theme = want
 	}
 	if patch.TelemetryLayout != nil && *patch.TelemetryLayout != "compact" && *patch.TelemetryLayout != "detailed" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的 telemetryLayout 值"})
@@ -350,6 +418,9 @@ func (a *API) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 	if raw, err := os.ReadFile(cfgPath); err == nil {
 		_ = json.Unmarshal([]byte(shared.StripUtf8Bom(string(raw))), doc)
 	}
+	if patch.Theme != nil {
+		doc.Set("theme", *patch.Theme)
+	}
 	if patch.TelemetryLayout != nil {
 		doc.Set("telemetryLayout", *patch.TelemetryLayout)
 	}
@@ -366,7 +437,7 @@ func (a *API) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 				_ = json.Unmarshal(rawMods, mods)
 			}
 		}
-		for _, k := range []string{"theme", "i18n", "metrics"} {
+		for _, k := range bundle.ModuleKeys {
 			if v, ok := patch.Modules[k]; ok {
 				mods.Set(k, v)
 			}

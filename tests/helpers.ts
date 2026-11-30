@@ -6,6 +6,7 @@ import vm from 'node:vm';
 export const ROOT_DIR = path.resolve(import.meta.dir, '..');
 export const RUNTIME_DIR = path.join(ROOT_DIR, 'core', 'runtime');
 export const STYLES_DIR = path.join(ROOT_DIR, 'core', 'styles');
+export const THEMES_DIR = path.join(ROOT_DIR, 'core', 'themes');
 
 export const readRuntimePart = (name: string): string => fs.readFileSync(path.join(RUNTIME_DIR, name), 'utf8');
 
@@ -37,10 +38,23 @@ export type Sandbox = Record<string, any> & {
 export function createSandbox(extra: Record<string, unknown> = {}): Sandbox {
   const docAttrs = new Map<string, string>();
   const headChildren: FakeEl[] = [];
+  const winListeners = new Map<string, Set<(ev: unknown) => void>>();
   const headEl = {
     appendChild(el: FakeEl) {
+      const idx = headChildren.indexOf(el);
+      if (idx !== -1) headChildren.splice(idx, 1);
       el.parentNode = headEl;
       headChildren.push(el);
+      return el;
+    },
+    insertBefore(el: FakeEl, ref: FakeEl | null) {
+      const idx = headChildren.indexOf(el);
+      if (idx !== -1) headChildren.splice(idx, 1);
+      el.parentNode = headEl;
+      const refIdx = ref ? headChildren.indexOf(ref) : -1;
+      if (refIdx !== -1) headChildren.splice(refIdx, 0, el);
+      else headChildren.push(el);
+      return el;
     }
   };
   const bodyEl = {
@@ -65,6 +79,11 @@ export function createSandbox(extra: Record<string, unknown> = {}): Sandbox {
         textContent: '',
         parentNode: null,
         style: {},
+        get nextElementSibling(): FakeEl | null {
+          if (el.parentNode !== headEl) return null;
+          const idx = headChildren.indexOf(el);
+          return idx >= 0 && idx + 1 < headChildren.length ? headChildren[idx + 1] ?? null : null;
+        },
         setAttribute() {},
         getAttribute: () => null,
         removeAttribute() {},
@@ -87,12 +106,38 @@ export function createSandbox(extra: Record<string, unknown> = {}): Sandbox {
     removeEventListener() {}
   };
   const localStorage = { getItem: () => null, setItem() {} };
+  class FakeEvent {
+    type: string;
+    detail?: unknown;
+    constructor(type: string, init?: { detail?: unknown }) {
+      this.type = type;
+      this.detail = init?.detail;
+    }
+  }
   const sandbox: Sandbox = {
     location: { pathname: '/', href: 'http://127.0.0.1/', search: '' },
     navigator: { platform: 'MacIntel', onLine: true },
     history: { pushState() {}, replaceState() {} },
-    addEventListener() {},
-    removeEventListener() {},
+    Event: FakeEvent,
+    CustomEvent: FakeEvent,
+    addEventListener(type: string, fn: (ev: unknown) => void) {
+      let set = winListeners.get(type);
+      if (!set) {
+        set = new Set();
+        winListeners.set(type, set);
+      }
+      set.add(fn);
+    },
+    removeEventListener(type: string, fn: (ev: unknown) => void) {
+      winListeners.get(type)?.delete(fn);
+    },
+    dispatchEvent(ev: { type: string }) {
+      const set = winListeners.get(ev.type);
+      if (set) {
+        for (const fn of [...set]) fn(ev);
+      }
+      return true;
+    },
     setInterval: () => 1,
     clearInterval() {},
     setTimeout: () => 1,
@@ -137,13 +182,13 @@ export type BundleReport = {
   script: string;
 };
 
-export function goBundle(opts: { state?: unknown; config?: unknown; safeMode?: boolean } = {}): BundleReport {
+export function goBundle(opts: { state?: unknown; config?: unknown; safeMode?: boolean; coreDir?: string } = {}): BundleReport {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-bundle-root-'));
   try {
     fs.mkdirSync(path.join(root, 'user'), { recursive: true });
     if (opts.state !== undefined) fs.writeFileSync(path.join(root, 'state.json'), JSON.stringify(opts.state));
     if (opts.config !== undefined) fs.writeFileSync(path.join(root, 'user', 'config.json'), JSON.stringify(opts.config));
-    const args = [agythemeBinary(), 'bundle', '--json', '--root', root, '--core-dir', path.join(ROOT_DIR, 'core')];
+    const args = [agythemeBinary(), 'bundle', '--json', '--root', root, '--core-dir', opts.coreDir ?? path.join(ROOT_DIR, 'core')];
     if (opts.safeMode) args.push('--safe-mode');
     const res = Bun.spawnSync(args, { stderr: 'pipe' });
     if (res.exitCode !== 0) throw new Error(`agytheme bundle failed: ${res.stderr.toString()}`);

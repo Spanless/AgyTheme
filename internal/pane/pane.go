@@ -23,6 +23,12 @@ func NewHandler(page *bundle.PanePage, token string) http.Handler {
 }
 
 func NewHandlerWithAPI(page *bundle.PanePage, token string, api *API) http.Handler {
+	var studio *bundle.StudioPage
+	if api != nil && api.StudioPage != nil {
+		studio = api.StudioPage
+	} else if page != nil {
+		studio = bundle.NewStudioPage(page.Source())
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !authorized(r, token) {
 			http.Error(w, "forbidden", http.StatusForbidden)
@@ -31,7 +37,17 @@ func NewHandlerWithAPI(page *bundle.PanePage, token string, api *API) http.Handl
 		if api != nil && api.handle(w, r) {
 			return
 		}
-		if r.URL.Path != "/" {
+		var body []byte
+		switch r.URL.Path {
+		case "/":
+			body = page.Bytes()
+		case "/studio":
+			if studio == nil {
+				http.NotFound(w, r)
+				return
+			}
+			body = studio.Bytes()
+		default:
 			http.NotFound(w, r)
 			return
 		}
@@ -54,7 +70,7 @@ func NewHandlerWithAPI(page *bundle.PanePage, token string, api *API) http.Handl
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Content-Security-Policy", csp)
 		if r.Method == http.MethodGet {
-			_, _ = w.Write(page.Bytes())
+			_, _ = w.Write(body)
 		}
 	})
 }

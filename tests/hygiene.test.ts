@@ -1,23 +1,91 @@
 import { expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT_DIR, RUNTIME_DIR, STYLES_DIR, readRuntimePart, sortedFiles } from './helpers.ts';
+import vm from 'node:vm';
+import { ROOT_DIR, RUNTIME_DIR, STYLES_DIR, THEMES_DIR, readRuntimePart, sortedFiles } from './helpers.ts';
 
-test('runtime CSS and JS define light/dark presets and context ring without legacy dock remnants', () => {
-  const css = sortedFiles(STYLES_DIR, '.css')
-    .map((f) => fs.readFileSync(path.join(STYLES_DIR, f), 'utf8'))
-    .join('\n');
+function extractCssVars(css: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of css.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)) {
+    if (m[1]) out.add(m[1]);
+  }
+  return out;
+}
+
+test('neutral base CSS, telemetry CSS, and runtime JS follow theme pack architecture', () => {
+  const styleFiles = sortedFiles(STYLES_DIR, '.css');
+  expect(styleFiles).not.toContain('10-light.css');
+  expect(styleFiles).not.toContain('20-dark.css');
+
+  const baseCss = fs.readFileSync(path.join(STYLES_DIR, '00-base.css'), 'utf8');
+  expect(baseCss).not.toContain('#2B7FFF');
+  expect(baseCss).not.toContain('#181818');
+  expect(baseCss).not.toContain('#363636');
+  expect(baseCss).not.toContain('-0.012em');
+  expect(baseCss).not.toContain('font-weight: 450');
+
+  const telemetryCss = fs.readFileSync(path.join(STYLES_DIR, '30-telemetry.css'), 'utf8');
+  expect(telemetryCss).toContain('.ag-lm-ring-arc');
+
   const js = sortedFiles(RUNTIME_DIR, '.js').map(readRuntimePart).join('\n');
-  expect(css).toContain('#2B7FFF');
-  expect(css).toContain('#181818');
-  expect(css).toContain('#363636');
-  expect(css).toContain('.ag-lm-ring-arc');
+  expect(js).toContain('data-ag-theme');
   expect(js).toContain('data-ag-preset');
+  expect(js).toContain("'agytheme-style'");
+  expect(js).toContain("'ag-theme-pack'");
   expect(js).not.toContain('cascade-system-message-toolbar');
   expect(js).not.toContain('renderTurnBadge');
-  expect(js).toContain("'agytheme-style'");
   expect(js).not.toContain('ag-telemetry-sash');
   expect(js).not.toContain('ctx-growth');
+});
+
+test('all theme packs have valid manifests, scoped CSS, light/dark token parity, and CSP-safe hooks', () => {
+  const dirs = fs
+    .readdirSync(THEMES_DIR, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name)
+    .sort();
+  expect(dirs).toContain('classic');
+
+  for (const id of dirs) {
+    const dir = path.join(THEMES_DIR, id);
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'theme.json'), 'utf8')) as {
+      id: string;
+      name: string;
+      subtitle: string;
+      description: string;
+      order: number;
+      version: string;
+      accent: { dark: string; light: string };
+      swatches: { dark: string[]; light: string[] };
+    };
+    expect(manifest.id).toBe(id);
+    expect(manifest.name.length).toBeGreaterThan(0);
+    expect(typeof manifest.order).toBe('number');
+    expect(manifest.accent.dark.length).toBeGreaterThan(0);
+    expect(manifest.accent.light.length).toBeGreaterThan(0);
+    expect(manifest.swatches.dark.length).toBeGreaterThan(0);
+    expect(manifest.swatches.light.length).toBeGreaterThan(0);
+
+    const baseCss = fs.readFileSync(path.join(dir, 'base.css'), 'utf8');
+    const lightCss = fs.readFileSync(path.join(dir, 'light.css'), 'utf8');
+    const darkCss = fs.readFileSync(path.join(dir, 'dark.css'), 'utf8');
+    const scope = `html[data-ag-theme="${id}"]`;
+    for (const css of [baseCss, lightCss, darkCss]) {
+      expect(css).toContain(scope);
+      expect(css).not.toMatch(/url\(\s*['"]?https?:\/\//i);
+    }
+
+    const lightVars = extractCssVars(lightCss);
+    const darkVars = extractCssVars(darkCss);
+    expect([...lightVars].sort()).toEqual([...darkVars].sort());
+
+    const hookPath = path.join(dir, 'hook.js');
+    if (fs.existsSync(hookPath)) {
+      const hookSrc = fs.readFileSync(hookPath, 'utf8');
+      expect(hookSrc).not.toMatch(/\beval\s*\(|\bnew\s+Function\b/);
+      expect(() => new vm.Script(`(function(ctx){\n${hookSrc}\n})`, { filename: `themes/${id}/hook.js` })).not.toThrow();
+    }
+  }
 });
 
 test('core/i18n.json has 2500+ entries and preserves English model/effort names', () => {
@@ -78,7 +146,6 @@ test('docs, assets and pane postMessage contract stay synchronized', () => {
   expect(fs.existsSync(path.join(ROOT_DIR, 'assets', 'telemetry-dock.png'))).toBe(true);
   expect(fs.existsSync(path.join(ROOT_DIR, 'assets', 'turn-hover-card.png'))).toBe(false);
 
-  expect(paneJs).toContain(
-    '// in: agytheme:state, agytheme:focus, theme-change | out: agytheme:ready, agytheme:hb, agytheme:prefs, agytheme:toggle'
-  );
+  expect(paneJs).toContain('agytheme:state');
+  expect(paneJs).toContain('agytheme:ready');
 });

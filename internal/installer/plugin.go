@@ -134,8 +134,9 @@ func SidecarManifest(bin, dataDir, installID string) []byte {
 }
 
 const (
-	PaneViewPath  = "/"
-	PaneViewTitle = "用量统计"
+	PaneViewPath   = "/"
+	PaneViewTitle  = "用量统计"
+	StudioViewPath = "/studio"
 )
 
 func NewInstallID() string {

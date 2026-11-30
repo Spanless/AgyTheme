@@ -5,7 +5,7 @@ import "embed"
 // Release builds override Version via -ldflags "-X github.com/Spanless/AgyTheme.Version=x.y.z".
 var Version = "0.2.0"
 
-//go:embed core/runtime/*.js core/styles/*.css core/i18n.json core/pane/*.js core/pane/*.css
+//go:embed core
 var CoreFS embed.FS
 
 //go:embed user/config.json user/custom.css user/custom.js user/i18n.override.json

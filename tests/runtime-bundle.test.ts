@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import vm from 'node:vm';
-import { createSandbox, goBundle, readRuntimePart, sortedFiles, RUNTIME_DIR, type Modules } from './helpers.ts';
+import { createSandbox, goBundle, readRuntimePart, sortedFiles, ROOT_DIR, RUNTIME_DIR, type Modules } from './helpers.ts';
 
 const PLACEHOLDER = '})(__AG_BOOT_PAYLOAD__);';
 
@@ -433,4 +436,170 @@ test('telemetry pill recovers from bottom mode when composer widens after metric
   expect(pill?.getAttribute('data-ag-row-mode')).toBe('middle');
   expect(pill?.getAttribute('data-ag-fit')).toBe('full');
   expect(pill?.parentElement).toBe(row);
+});
+
+describe('runtime theme pack hot-switching, hook lifecycle, and postMessage bridge', () => {
+  function makeMultiThemeCoreDir(): string {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-core-themes-'));
+    const cp = (srcRel: string, dstRel = srcRel) => {
+      const dst = path.join(dir, dstRel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(path.join(ROOT_DIR, 'core', srcRel), dst);
+    };
+    cp('styles/00-base.css');
+    cp('runtime/00-head.js');
+    cp('runtime/20-theme-sync.js');
+    cp('runtime/90-tail.js');
+    const write = (rel: string, content: string) => {
+      const dst = path.join(dir, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.writeFileSync(dst, content, 'utf8');
+    };
+    write(
+      'themes/washi/theme.json',
+      JSON.stringify({
+        id: 'washi',
+        name: '宣纸朱砂',
+        subtitle: '宋瓷宣纸',
+        description: 'test washi',
+        order: 1,
+        version: '1.0.0',
+        accent: { dark: '#C64635', light: '#B83B2A' },
+        swatches: { dark: ['#141311'], light: ['#F6F1E7'] }
+      })
+    );
+    write('themes/washi/base.css', 'html[data-ag-theme="washi"] { --washi-only: 1; }');
+    write(
+      'themes/washi/hook.js',
+      `return {
+        mount() { window.__hookLog.push('mount:washi:' + ctx.mode); },
+        update(m) { window.__hookLog.push('update:washi:' + m); },
+        unmount() { window.__hookLog.push('unmount:washi'); }
+      };`
+    );
+    write(
+      'themes/classic/theme.json',
+      JSON.stringify({
+        id: 'classic',
+        name: '原生纯净',
+        subtitle: '克制中性',
+        description: 'test classic',
+        order: 4,
+        version: '1.0.0',
+        accent: { dark: '#4C8DFF', light: '#2B7FFF' },
+        swatches: { dark: ['#141416'], light: ['#F3F4F6'] }
+      })
+    );
+    write('themes/classic/base.css', 'html[data-ag-theme="classic"] { --classic-only: 1; }');
+    write(
+      'themes/classic/hook.js',
+      `return {
+        mount() { window.__hookLog.push('mount:classic:' + ctx.mode); },
+        update(m) { window.__hookLog.push('update:classic:' + m); },
+        unmount() { window.__hookLog.push('unmount:classic'); }
+      };`
+    );
+    return dir;
+  }
+
+  test('injects only active theme CSS in exact head order, runs hook lifecycle cleanly, and stays idempotent on re-injection', () => {
+    const coreDir = makeMultiThemeCoreDir();
+    try {
+      const rep = goBundle({
+        coreDir,
+        config: {
+          theme: 'washi',
+          themeVars: { '--ag-accent': '#123456' },
+          modules: { theme: true, i18n: false, metrics: false, customCss: true }
+        }
+      });
+      const hookLog: string[] = [];
+      let isDark = false;
+      const sandbox = createSandbox({ __hookLog: hookLog });
+      sandbox.document.body.classList.contains = (cls: string) => isDark && cls === 'dark';
+
+      vm.runInContext(rep.script, sandbox);
+
+      expect(sandbox.docAttrs.get('data-ag-theme')).toBe('washi');
+      expect(sandbox.docAttrs.get('data-ag-theme-mode')).toBe('light');
+      const ids = sandbox.headChildren.map((el) => el.id);
+      expect(ids).toEqual(['agytheme-style', 'ag-theme-pack', 'ag-user-theme-vars']);
+      const packStyle = sandbox.headChildren.find((el) => el.id === 'ag-theme-pack');
+      expect(packStyle?.textContent).toContain('--washi-only');
+      expect(packStyle?.textContent).not.toContain('--classic-only');
+      expect(hookLog).toEqual(['mount:washi:light']);
+
+      // Re-injecting the same theme+mode must not unmount/remount or flicker.
+      vm.runInContext(rep.script, sandbox);
+      expect(hookLog).toEqual(['mount:washi:light']);
+
+      // Flipping host light -> dark calls update('dark') without remounting.
+      isDark = true;
+      sandbox.__ag_sync_preset_fn();
+      expect(sandbox.docAttrs.get('data-ag-theme-mode')).toBe('dark');
+      expect(hookLog).toEqual(['mount:washi:light', 'update:washi:dark']);
+
+      // Hot-switching to classic cleanly unmounts washi, swaps CSS with zero bleed, and mounts classic.
+      expect(sandbox.__ag_apply_theme('classic')).toBe('classic');
+      expect(sandbox.docAttrs.get('data-ag-theme')).toBe('classic');
+      expect(packStyle?.textContent).toContain('--classic-only');
+      expect(packStyle?.textContent).not.toContain('--washi-only');
+      expect(hookLog).toEqual(['mount:washi:light', 'update:washi:dark', 'unmount:washi', 'mount:classic:dark']);
+      expect(sandbox.__ag_get_themes().map((t: { id: string }) => t.id)).toEqual(['washi', 'classic']);
+
+      // Disabling cleanly unmounts active hook and strips #ag-theme-pack + data-ag-theme.
+      const disabledRep = goBundle({ coreDir, config: { enabled: false } });
+      vm.runInContext(disabledRep.script, sandbox);
+      expect(hookLog).toEqual(['mount:washi:light', 'update:washi:dark', 'unmount:washi', 'mount:classic:dark', 'unmount:classic']);
+      expect(sandbox.docAttrs.has('data-ag-theme')).toBe(false);
+      expect(sandbox.headChildren.find((el) => el.id === 'ag-theme-pack')).toBeUndefined();
+    } finally {
+      fs.rmSync(coreDir, { recursive: true, force: true });
+    }
+  });
+
+  test('postMessage bridge serves agytheme:ready, applies agytheme:select-theme, forwards agytheme:open-studio, and ignores unknown sources', () => {
+    const coreDir = makeMultiThemeCoreDir();
+    try {
+      const rep = goBundle({ coreDir, config: { theme: 'washi', modules: { theme: true, i18n: false, metrics: false } } });
+      const posted: unknown[] = [];
+      const studioWin = { postMessage: (msg: unknown) => posted.push(msg) };
+      const studioIframe = { id: 'ag-studio-iframe', contentWindow: studioWin };
+      const openEvents: unknown[] = [];
+
+      const sandbox = createSandbox({ __hookLog: [] });
+      const origGetById = sandbox.document.getElementById.bind(sandbox.document);
+      sandbox.document.getElementById = (id: string) => (id === 'ag-studio-iframe' ? studioIframe : origGetById(id));
+      sandbox.addEventListener('agytheme:open-studio', (ev: unknown) => openEvents.push(ev));
+
+      vm.runInContext(rep.script, sandbox);
+
+      // Initial boot immediately syncs any already-mounted Studio iframe.
+      expect(posted).toHaveLength(1);
+      expect(posted[0]).toMatchObject({ type: 'agytheme:theme', theme: 'washi', mode: 'light' });
+      posted.length = 0;
+
+      // Untrusted source is ignored.
+      sandbox.dispatchEvent({ type: 'message', source: { postMessage() {} }, data: { type: 'agytheme:select-theme', theme: 'classic' } });
+      expect(sandbox.docAttrs.get('data-ag-theme')).toBe('washi');
+
+      // Studio iframe agytheme:ready gets current active theme CSS.
+      sandbox.dispatchEvent({ type: 'message', source: studioWin, data: { type: 'agytheme:ready' } });
+      expect(posted).toHaveLength(1);
+      expect(posted[0]).toMatchObject({ type: 'agytheme:theme', theme: 'washi', mode: 'light' });
+      expect((posted[0] as { css: string }).css).toContain('--washi-only');
+
+      // Studio iframe agytheme:select-theme switches instantly and broadcasts updated CSS.
+      sandbox.dispatchEvent({ type: 'message', source: studioWin, data: { type: 'agytheme:select-theme', theme: 'classic' } });
+      expect(sandbox.docAttrs.get('data-ag-theme')).toBe('classic');
+      expect(posted[posted.length - 1]).toMatchObject({ type: 'agytheme:theme', theme: 'classic', mode: 'light' });
+      expect((posted[posted.length - 1] as { css: string }).css).toContain('--classic-only');
+
+      // Aux pane / studio agytheme:open-studio dispatches host window custom event.
+      sandbox.dispatchEvent({ type: 'message', source: studioWin, data: { type: 'agytheme:open-studio' } });
+      expect(openEvents).toHaveLength(1);
+    } finally {
+      fs.rmSync(coreDir, { recursive: true, force: true });
+    }
+  });
 });

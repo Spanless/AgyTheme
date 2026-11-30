@@ -1,0 +1,16 @@
+{
+  "id": "classic",
+  "name": "原生纯净",
+  "subtitle": "克制中性 · 单层输入岛",
+  "description": "保留 Antigravity 纯净中性语言，修正深色亮度层级与中文排版节奏，将双层输入框收束为单层悬浮岛。",
+  "order": 4,
+  "version": "1.0.0",
+  "accent": {
+    "dark": "#4C8DFF",
+    "light": "#2B7FFF"
+  },
+  "swatches": {
+    "dark": ["#141416", "#1B1B1E", "#242428", "#4C8DFF"],
+    "light": ["#F3F4F6", "#FAFAFA", "#FFFFFF", "#2B7FFF"]
+  }
+}

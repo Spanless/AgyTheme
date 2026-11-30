@@ -1,5 +1,8 @@
   window.__AGYTHEME_CTX__ = {
     version: PATCH_VERSION,
+    theme: typeof window.__ag_get_theme_payload === 'function' ? window.__ag_get_theme_payload().theme : DEFAULT_THEME,
+    themes: THEMES.slice(),
+    studioUrl: STUDIO_URL,
     preset: DEFAULT_PRESET,
     config: boot.userConfig && typeof boot.userConfig === 'object' ? boot.userConfig : {},
     modules: Object.assign({}, MODULES),
@@ -9,6 +12,7 @@
     get metrics() {
       return window.__ag_last_metrics || null;
     },
+    applyTheme: typeof window.__ag_apply_theme === 'function' ? window.__ag_apply_theme : () => '',
     syncPreset: typeof syncThemePreset === 'function' ? syncThemePreset : () => {},
     ensureMetricsPill: typeof ensureMetricsPill === 'function' ? ensureMetricsPill : () => null,
     onCleanup(fn) {
@@ -42,6 +46,7 @@
         } catch (e) {}
       }
     } else {
+      document.documentElement.removeAttribute('data-ag-theme');
       document.documentElement.removeAttribute('data-ag-preset');
       document.documentElement.removeAttribute('data-ag-theme-mode');
     }

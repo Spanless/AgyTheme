@@ -114,6 +114,33 @@ func TestPageFollowsSourceEdits(t *testing.T) {
 	}
 }
 
+func TestServesStudioPageAndRejectsUnauthenticated(t *testing.T) {
+	dir := sourceDir(t, map[string]string{
+		"studio/studio.css": ".studio-root { color: var(--foreground); }",
+		"studio/studio.js":  "window.__studio_loaded = true;",
+	})
+	srv := serve(t, bundle.DirSource(dir))
+
+	if status, _, _ := get(t, http.MethodGet, srv.URL+"/studio", nil); status != http.StatusForbidden {
+		t.Fatalf("unauthenticated /studio: status %d", status)
+	}
+	status, h, body := get(t, http.MethodGet, srv.URL+"/studio?token="+token, nil)
+	if status != http.StatusOK || !strings.HasPrefix(h.Get("Content-Type"), "text/html") {
+		t.Fatalf("GET /studio: status %d ct=%q", status, h.Get("Content-Type"))
+	}
+	if h.Get("Content-Security-Policy") == "" || h.Get("Cache-Control") != "no-store" {
+		t.Fatalf("studio headers: %v", h)
+	}
+	for _, part := range []string{`data-ag-page-type="plugin"`, ".studio-root", "window.__studio_loaded = true;"} {
+		if !strings.Contains(body, part) {
+			t.Errorf("studio page lacks %q", part)
+		}
+	}
+	if status, _, _ := get(t, http.MethodPost, srv.URL+"/studio", map[string]string{"x-sidecar-token": token}); status != http.StatusMethodNotAllowed {
+		t.Errorf("POST /studio: status %d", status)
+	}
+}
+
 func TestListenFromEnv(t *testing.T) {
 	page := bundle.NewPanePage(bundle.EmbeddedSource())
 	t.Setenv("ANTIGRAVITY_SIDECAR_WEB_PORT", "")

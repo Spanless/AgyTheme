@@ -221,6 +221,93 @@ func TestRebuildDiffSeparatesPrefsFromStructuralChanges(t *testing.T) {
 	}
 }
 
+func TestThemeDiscoveryOrderingFallbackAndStaticHookCompilation(t *testing.T) {
+	coreDir := t.TempDir()
+	writeCore := func(rel, content string) {
+		p := filepath.Join(coreDir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src := EmbeddedSource()
+	for _, f := range []string{"runtime/00-head.js", "runtime/20-theme-sync.js", "runtime/90-tail.js", "styles/00-base.css"} {
+		writeCore(f, src.read(f))
+	}
+	writeCore("themes/zeta/theme.json", `{"id":"zeta","name":"Zeta","order":2,"version":"1.0.0","accent":{"dark":"#111","light":"#222"},"swatches":{"dark":["#111"],"light":["#222"]}}`)
+	writeCore("themes/zeta/base.css", `html[data-ag-theme="zeta"] { --x: 1; }`)
+	writeCore("themes/zeta/hook.js", `return { mount() { ctx.root.setAttribute("data-zeta", "1"); }, unmount() {} };`)
+	writeCore("themes/alpha/theme.json", `{"id":"alpha","name":"Alpha","order":1,"version":"1.0.0","accent":{"dark":"#333","light":"#444"},"swatches":{"dark":["#333"],"light":["#444"]}}`)
+	writeCore("themes/alpha/light.css", `html[data-ag-theme="alpha"] { --y: 2; }`)
+	writeCore("themes/classic/theme.json", `{"id":"classic","name":"Classic","order":4,"version":"1.0.0","accent":{"dark":"#555","light":"#666"},"swatches":{"dark":["#555"],"light":["#666"]}}`)
+	writeCore("themes/classic/base.css", `html[data-ag-theme="classic"] { --z: 3; }`)
+	writeCore("themes/broken/theme.json", `{not json`)
+
+	diskSrc := DirSource(coreDir)
+	packs := diskSrc.DiscoverThemes()
+	if len(packs) != 3 || packs[0].Manifest.ID != "alpha" || packs[1].Manifest.ID != "zeta" || packs[2].Manifest.ID != "classic" {
+		t.Fatalf("unexpected theme order: %+v", packs)
+	}
+	if got := ResolveThemeID("missing", packs); got != "classic" {
+		t.Fatalf("missing theme should fall back to classic, got %q", got)
+	}
+	if got := ResolveThemeID("zeta", packs); got != "zeta" {
+		t.Fatalf("explicit theme should resolve to zeta, got %q", got)
+	}
+
+	root := newRoot(t, "", `{"theme":"zeta"}`)
+	c := NewController(Options{
+		RootDir:   root,
+		Source:    diskSrc,
+		SidePane:  true,
+		StudioURL: "http://127.0.0.1:4321/studio?token=abc",
+	})
+	c.RebuildIfNeeded()
+	cfg, script, _ := c.State()
+	boot := bootOf(t, script)
+	if cfg.Theme != "zeta" || boot.Theme != "zeta" || len(boot.Themes) != 3 {
+		t.Fatalf("unexpected boot theme state: cfg=%q boot=%+v", cfg.Theme, boot.Themes)
+	}
+	if boot.StudioURL != "http://127.0.0.1:4321/studio?token=abc" {
+		t.Fatalf("unexpected studioUrl: %q", boot.StudioURL)
+	}
+	if !strings.Contains(boot.ThemeCSS["zeta"], `html[data-ag-theme="zeta"]`) || strings.Contains(boot.ThemeCSS["zeta"], `alpha`) {
+		t.Fatalf("themeCss should isolate themes cleanly: %+v", boot.ThemeCSS)
+	}
+	if !strings.Contains(script, `THEME_HOOKS["zeta"] = function(ctx) {`) || strings.Contains(script, hooksPlaceholder) {
+		t.Fatalf("hook.js should compile statically without placeholder")
+	}
+
+	// Feature mapping covers themes/* and optional sidebar entry.
+	for _, rel := range []string{"runtime/25-sidebar-entry.js", "themes/classic/base.css"} {
+		if feat, ok := FeatureOfCoreFile(rel); !ok || feat != "theme" {
+			t.Fatalf("expected %s to belong to theme feature, got (%q, %v)", rel, feat, ok)
+		}
+	}
+}
+
+func TestStudioPageBuildsAndEscapesInlinedAssets(t *testing.T) {
+	// Missing studio files still produce valid self-contained HTML shell.
+	empty := NewStudioPage(DirSource(t.TempDir())).Bytes()
+	if !strings.Contains(string(empty), `data-ag-page-type="plugin"`) || !strings.Contains(string(empty), "AgyTheme Studio") {
+		t.Fatalf("unexpected empty StudioPage:\n%s", empty)
+	}
+
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "studio"), 0o755)
+	os.WriteFile(filepath.Join(dir, "studio", "studio.css"), []byte("/* </style> */ body{margin:0}"), 0o644)
+	os.WriteFile(filepath.Join(dir, "studio", "studio.js"), []byte("var s='</script>';"), 0o644)
+	page := string(NewStudioPage(DirSource(dir)).Bytes())
+	if strings.Count(page, "</style>") != 1 || strings.Count(page, "</script>") != 1 {
+		t.Fatalf("StudioPage leaked closing tags:\n%s", page)
+	}
+	if !strings.Contains(page, "body{margin:0}") {
+		t.Fatalf("StudioPage missing inlined css:\n%s", page)
+	}
+}
+
 func TestI18nDictionary(t *testing.T) {
 	raw, err := fs.ReadFile(agytheme.CoreFS, "core/i18n.json")
 	if err != nil {

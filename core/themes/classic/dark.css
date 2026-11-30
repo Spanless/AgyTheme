@@ -1,0 +1,96 @@
+html[data-ag-theme="classic"][data-ag-theme-mode="dark"],
+html[data-ag-theme="classic"][data-ag-theme-mode="dark"] body,
+html[data-ag-theme="classic"]:has(> body.dark),
+html[data-ag-theme="classic"] body.dark,
+html[data-ag-theme="classic"] body.theme-dark,
+html[data-ag-theme="classic"] body[data-agy-theme].dark {
+  --background: #1B1B1E !important;
+  --content: #1B1B1E !important;
+  --foreground: #F2F3F5 !important;
+  --secondary-foreground: #D6D8DE !important;
+  --muted-foreground: #8C909A !important;
+  --placeholder: #6E727C !important;
+  --sidebar: #141416 !important;
+  --shell: #141416 !important;
+  --vscode-sideBar-background: #141416 !important;
+  --sidebar-secondary: #26262B !important;
+  --sidebar-muted: rgba(255, 255, 255, 0.05) !important;
+  --sidebar-border: rgba(255, 255, 255, 0.07) !important;
+  --border: rgba(255, 255, 255, 0.08) !important;
+  --card: #242428 !important;
+  --card-border: rgba(255, 255, 255, 0.09) !important;
+  --card-edge: rgba(255, 255, 255, 0.07) !important;
+  --sash-line: rgba(255, 255, 255, 0.08) !important;
+  --primary: #4C8DFF !important;
+  --primary-foreground: #FFFFFF !important;
+  --editor-selection-background: rgba(76, 141, 255, 0.34) !important;
+  --editor-comment-selection-background: rgba(76, 141, 255, 0.22) !important;
+  --secondary: rgba(255, 255, 255, 0.07) !important;
+  --muted: rgba(255, 255, 255, 0.045) !important;
+  --glass: #222226 !important;
+  --glass-border: rgba(255, 255, 255, 0.09) !important;
+  --glass-highlight: rgba(255, 255, 255, 0.05) !important;
+  --scrim: rgba(0, 0, 0, 0.65) !important;
+  --onyx-frame: #202024 !important;
+  --onyx-well: #141416 !important;
+  --onyx-raised: #242428 !important;
+  --onyx-selected: #26262B !important;
+  --onyx-key: #28282D !important;
+  --home-glow: transparent !important;
+  --code-foreground: #E8EAF0 !important;
+  --error: #F06A6A !important;
+  --warning: #FBBF24 !important;
+  --link: #74A8FF !important;
+  --success: #34D399 !important;
+
+  --ag-accent: #4C8DFF;
+  --ag-composer-tray-bg: #242428;
+  --ag-composer-tray-border: rgba(255, 255, 255, 0.08);
+  --ag-composer-card-bg: #242428;
+  --ag-composer-card-border: rgba(255, 255, 255, 0.09);
+  --ag-composer-card-shadow: 0 4px 18px rgba(0, 0, 0, 0.30), 0 1px 3px rgba(0, 0, 0, 0.22);
+  --ag-composer-card-focus-border: rgba(76, 141, 255, 0.42);
+  --ag-composer-card-focus-shadow: 0 6px 24px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(76, 141, 255, 0.18);
+  --ag-composer-divider: rgba(255, 255, 255, 0.06);
+  --ag-composer-top-fg: #CDD0D7;
+  --ag-composer-top-hover-bg: rgba(255, 255, 255, 0.07);
+  --ag-composer-top-hover-fg: #F2F3F5;
+  --ag-composer-ctrl-fg: #D6D8DE;
+  --ag-composer-ctrl-hover-fg: #FFFFFF;
+  --ag-send-btn-bg: #4C8DFF;
+  --ag-send-btn-hover-bg: #5D98FF;
+  --ag-send-btn-border: rgba(255, 255, 255, 0.10);
+  --ag-send-btn-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  --ag-cancel-btn-bg: rgba(255, 255, 255, 0.10);
+  --ag-cancel-btn-fg: #E6E8EE;
+  --ag-cancel-btn-hover-bg: rgba(255, 255, 255, 0.16);
+  --ag-cancel-btn-hover-fg: #FFFFFF;
+
+  --ag-sidebar-fg: #D6D8DE;
+  --ag-sidebar-row-fg: #C4C7CF;
+  --ag-sidebar-row-hover-fg: #F2F3F5;
+  --ag-sidebar-header-fg: #A8ACB6;
+  --ag-sidebar-header-title-fg: #E4E6EC;
+  --ag-sidebar-selected-bg: #26262B;
+  --ag-sidebar-selected-fg: #F8F9FB;
+  --ag-sidebar-muted-fg: #828690;
+  --ag-sidebar-outline-border: rgba(255, 255, 255, 0.10);
+  --ag-menu-item-fg: #E6E8EE;
+  --ag-menu-header-fg: #8C909A;
+  --ag-dialog-title-fg: #F2F3F5;
+  --ag-dialog-item-fg: #E0E2E8;
+  --ag-prose-fg: #E4E6EC;
+  --ag-prose-heading-fg: #F6F7FA;
+  --ag-inline-code-bg: rgba(255, 255, 255, 0.08);
+  --ag-inline-code-border: rgba(255, 255, 255, 0.10);
+}
+
+html[data-ag-theme="classic"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"],
+html[data-ag-theme="classic"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body {
+  color-scheme: dark;
+  --primary-foreground: #FFFFFF !important;
+  --secondary: rgba(255, 255, 255, 0.07) !important;
+  --muted: rgba(255, 255, 255, 0.045) !important;
+  --placeholder: #6E727C !important;
+  --error: #F06A6A !important;
+}

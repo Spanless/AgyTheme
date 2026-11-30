@@ -1,6 +1,7 @@
 {
   "enabled": true,
   "channel": "auto",
+  "theme": "washi",
   "preset": "light",
   "telemetryLayout": "compact",
   "telemetryCacheMode": "session",

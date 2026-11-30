@@ -7,17 +7,22 @@ import (
 )
 
 type FeatureGroup struct {
-	ID         string
-	ConfigKeys []string
-	CoreFiles  []string
-	Aliases    []string
+	ID                string
+	ConfigKeys        []string
+	CoreFiles         []string
+	OptionalCoreFiles []string
+	CorePrefixes      []string
+	Aliases           []string
 }
 
 var FeatureGroups = []FeatureGroup{
 	{
-		ID: "theme", ConfigKeys: []string{"theme"},
-		CoreFiles: []string{"styles/00-base.css", "styles/10-light.css", "styles/20-dark.css", "runtime/20-theme-sync.js"},
-		Aliases:   []string{"theme", "style", "styles", "css", "dark", "light"},
+		ID:                "theme",
+		ConfigKeys:        []string{"theme"},
+		CoreFiles:         []string{"styles/00-base.css", "runtime/20-theme-sync.js"},
+		OptionalCoreFiles: []string{"runtime/25-sidebar-entry.js"},
+		CorePrefixes:      []string{"themes/"},
+		Aliases:           []string{"theme", "style", "styles", "css", "dark", "light"},
 	},
 	{
 		ID: "i18n", ConfigKeys: []string{"i18n"},
@@ -48,6 +53,16 @@ func FeatureOfCoreFile(rel string) (string, bool) {
 	for _, g := range FeatureGroups {
 		for _, f := range g.CoreFiles {
 			if f == rel {
+				return g.ID, true
+			}
+		}
+		for _, f := range g.OptionalCoreFiles {
+			if f == rel {
+				return g.ID, true
+			}
+		}
+		for _, p := range g.CorePrefixes {
+			if strings.HasPrefix(rel, p) {
 				return g.ID, true
 			}
 		}

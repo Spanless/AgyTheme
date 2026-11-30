@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -155,6 +156,7 @@ func WaitForPidLock(channel string, stop <-chan os.Signal) func() {
 func Run(opts Options) {
 	paneNote := ""
 	sidePane := false
+	studioURL := ""
 	syncNow := make(chan struct{}, 1)
 	var mgr *cdp.Manager
 	var upd *updater.Updater
@@ -166,9 +168,11 @@ func Run(opts Options) {
 			RootDir:        opts.RootDir,
 		})
 		api := &pane.API{
-			RootDir:   opts.RootDir,
-			PluginDir: pluginDir,
-			Updater:   upd,
+			RootDir:    opts.RootDir,
+			PluginDir:  pluginDir,
+			Source:     opts.Source,
+			StudioPage: bundle.NewStudioPage(opts.Source),
+			Updater:    upd,
 			OnConfigChanged: func() {
 				select {
 				case syncNow <- struct{}{}:
@@ -215,12 +219,15 @@ func Run(opts Options) {
 		if addr, stop, err := pane.ListenFromEnvWithAPI(bundle.NewPanePage(opts.Source), api); err == nil {
 			defer stop()
 			sidePane = true
+			if tok := os.Getenv("ANTIGRAVITY_SIDECAR_UI_TOKEN"); tok != "" {
+				studioURL = "http://" + addr + installer.StudioViewPath + "?token=" + url.QueryEscape(tok)
+			}
 			paneNote = "Side-pane panel on " + addr
 		} else {
 			paneNote = "Side-pane panel unavailable: " + err.Error()
 		}
 	}
-	ctrl := bundle.NewController(bundle.Options{RootDir: opts.RootDir, Source: opts.Source, Cli: opts.Cli, SidePane: sidePane})
+	ctrl := bundle.NewController(bundle.Options{RootDir: opts.RootDir, Source: opts.Source, Cli: opts.Cli, SidePane: sidePane, StudioURL: studioURL})
 	ls := metrics.NewLSClientFromEnv()
 	mgr = cdp.NewManager(ctrl, ls, opts.Cli.RunOnce, opts.Cli.SafeMode)
 	if opts.Sidecar && !opts.Cli.RunOnce {
@@ -260,8 +267,8 @@ func Run(opts Options) {
 	if opts.Sidecar {
 		mode = "sidecar"
 	}
-	fmt.Printf("[agytheme] Started (%s) | mode=%s | preset=%s | channel=%s | metrics=%t | safeMode=%t\n",
-		patchVersion, mode, cfg.Preset, cfg.Channel, ls != nil, opts.Cli.SafeMode)
+	fmt.Printf("[agytheme] Started (%s) | mode=%s | theme=%s | preset=%s | channel=%s | metrics=%t | safeMode=%t\n",
+		patchVersion, mode, cfg.Theme, cfg.Preset, cfg.Channel, ls != nil, opts.Cli.SafeMode)
 	if paneNote != "" {
 		fmt.Printf("[agytheme] %s\n", paneNote)
 	}

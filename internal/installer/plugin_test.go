@@ -50,8 +50,8 @@ func TestStagePluginAndSidecar(t *testing.T) {
 	if sc.Command != bin || len(sc.Args) != 3 || sc.Args[0] != "sidecar" || sc.Args[2] != "/data/agytheme" || sc.RestartPolicy != "always" || sc.Env["AGYTHEME_INSTALL_ID"] == "" {
 		t.Fatalf("sidecar.json %s", first)
 	}
-	if !sc.HasWebUI || len(sc.UIConfig.Views) != 1 || sc.UIConfig.Views[0].Path != "/" ||
-		sc.UIConfig.Views[0].Entrypoint != "SIDECAR_UI_ENTRYPOINT_AUX_PANE" || sc.UIConfig.Views[0].Title == "" {
+	if !sc.HasWebUI || len(sc.UIConfig.Views) != 1 || sc.UIConfig.Views[0].Path != PaneViewPath ||
+		sc.UIConfig.Views[0].Entrypoint != "SIDECAR_UI_ENTRYPOINT_AUX_PANE" || sc.UIConfig.Views[0].Title == "" || StudioViewPath != "/studio" {
 		t.Fatalf("side-pane view in sidecar.json %s", first)
 	}
 	if _, err := WriteSidecar(dir, bin, "/data/agytheme"); err != nil {
