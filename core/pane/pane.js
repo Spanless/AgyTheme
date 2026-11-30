@@ -1,5 +1,6 @@
   // Host postMessage contract (window.parent only):
   // in: agytheme:state, agytheme:focus, theme-change | out: agytheme:ready, agytheme:hb, agytheme:prefs, agytheme:toggle
+  // in: agytheme:theme, agytheme:studio-available, agytheme:studio-ack | out: agytheme:open-studio
   const TL_MIN_SLOT = 8;
 
   const st = {
@@ -20,6 +21,9 @@
     tlFromRight: 0,
     chartRo: null,
     modalOpen: false,
+    studioAvailable: false,
+    studioFallbackTimer: 0,
+    activeTheme: '',
     settings: null,
     doctor: null,
     pollTimer: 0,
@@ -112,7 +116,42 @@
     const want = mode === 'dark' ? 'dark' : 'light';
     const root = document.documentElement;
     if (root.getAttribute('data-ag-theme-mode') !== want) root.setAttribute('data-ag-theme-mode', want);
+    if (root.getAttribute('data-ag-page-type') !== 'plugin') root.setAttribute('data-ag-page-type', 'plugin');
     root.style.colorScheme = want;
+    if (document.body) document.body.classList.toggle('dark', want === 'dark');
+  }
+
+  function applyThemePack(d) {
+    if (!d || typeof d !== 'object') return;
+    const root = document.documentElement;
+    if (root.getAttribute('data-ag-page-type') !== 'plugin') root.setAttribute('data-ag-page-type', 'plugin');
+    if (d.mode === 'dark' || d.mode === 'light') {
+      setTheme(d.mode);
+    }
+    if (typeof d.theme === 'string') {
+      const nextTheme = d.theme.trim();
+      st.activeTheme = nextTheme;
+      if (nextTheme) {
+        if (root.getAttribute('data-ag-theme') !== nextTheme) root.setAttribute('data-ag-theme', nextTheme);
+      } else {
+        root.removeAttribute('data-ag-theme');
+      }
+    }
+    if (typeof d.css === 'string') {
+      let el = document.getElementById('ag-theme-pack');
+      if (!el && d.css) {
+        el = document.createElement('style');
+        el.id = 'ag-theme-pack';
+        (document.head || root).appendChild(el);
+      }
+      if (el && el.textContent !== d.css) {
+        el.textContent = d.css;
+      }
+    }
+    if (typeof d.studioAvailable === 'boolean') {
+      st.studioAvailable = d.studioAvailable;
+    }
+    scheduleChartPaint();
   }
 
   function buildDom() {
@@ -856,12 +895,24 @@
     if (!d || typeof d !== 'object') return;
     if (d.type === 'agytheme:state') {
       applyState(d);
+    } else if (d.type === 'agytheme:theme') {
+      applyThemePack(d);
+    } else if (d.type === 'agytheme:studio-available') {
+      st.studioAvailable = Boolean(d.available);
+    } else if (d.type === 'agytheme:studio-ack') {
+      if (st.studioFallbackTimer) {
+        clearTimeout(st.studioFallbackTimer);
+        st.studioFallbackTimer = 0;
+      }
     } else if (d.type === 'agytheme:focus') {
       setTimeout(() => flashSection(d.sec), 45);
     } else if (d.type === 'theme-change') {
       const p = d.payload && typeof d.payload === 'object' ? d.payload : d;
       const name = String(p.themeType || p.theme || '');
-      if (name) setTheme(/dark/i.test(name) ? 'dark' : 'light');
+      if (name) {
+        setTheme(/dark/i.test(name) ? 'dark' : 'light');
+        scheduleChartPaint();
+      }
     }
   });
   window.addEventListener('keydown', onKeyDown);
@@ -1144,7 +1195,24 @@
     const rbBtn = byId('ag-set-rb-btn');
     const dirBtn = byId('ag-set-dir-btn');
 
-    if (gearBtn) gearBtn.addEventListener('click', () => setModalOpen(!st.modalOpen));
+    if (gearBtn) {
+      gearBtn.addEventListener('click', () => {
+        if (st.modalOpen) {
+          setModalOpen(false);
+          return;
+        }
+        if (st.studioAvailable && window.parent && window.parent !== window) {
+          if (st.studioFallbackTimer) clearTimeout(st.studioFallbackTimer);
+          postToHost({ type: 'agytheme:open-studio', tab: 'settings' });
+          st.studioFallbackTimer = setTimeout(() => {
+            st.studioFallbackTimer = 0;
+            setModalOpen(true);
+          }, 220);
+          return;
+        }
+        setModalOpen(true);
+      });
+    }
     if (closeBtn) closeBtn.addEventListener('click', () => setModalOpen(false));
     if (overlay) {
       overlay.addEventListener('click', (e) => {
@@ -1289,6 +1357,9 @@
 
   setTheme(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   buildDom();
+  if (document.body) {
+    document.body.classList.toggle('dark', document.documentElement.getAttribute('data-ag-theme-mode') === 'dark');
+  }
   if (initialCid) {
     st.cid = initialCid;
     connectMetricsStream(initialCid);

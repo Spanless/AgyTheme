@@ -5,7 +5,8 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: transparent;
+  background: var(--background, transparent);
+  color: var(--foreground, inherit);
 }
 
 body {
@@ -26,7 +27,7 @@ body {
   width: 22px;
   height: 22px;
   padding: 0;
-  border-radius: 6px;
+  border-radius: var(--ag-radius-btn, var(--ag-radius, 6px));
   border: 1px solid transparent;
   background: transparent;
   color: var(--ag-tt-ink-3);
@@ -78,7 +79,7 @@ body {
   max-width: 344px;
   max-height: 100%;
   overflow-y: auto;
-  border-radius: 12px;
+  border-radius: var(--ag-radius-card, var(--ag-radius, 12px));
   border: 1px solid var(--ag-tt-border-strong);
   background: var(--ag-tt-bg);
   color: var(--ag-tt-ink);
@@ -109,7 +110,7 @@ body {
   height: 22px;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--ag-radius-btn, 6px);
   background: transparent;
   color: var(--ag-tt-ink-3);
   font-size: 13px;
@@ -131,7 +132,7 @@ body {
 .ag-set-box {
   position: relative;
   overflow: hidden;
-  border-radius: 9px;
+  border-radius: var(--ag-radius-btn, 9px);
   border: 1px solid var(--ag-tt-border);
   background: var(--ag-dk-bg);
 }
@@ -203,7 +204,7 @@ body {
 
 .ag-set-btn {
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--ag-radius-btn, 6px);
   border: 1px solid var(--ag-tt-border-strong);
   background: var(--ag-tt-bg);
   color: var(--ag-tt-ink);
@@ -222,7 +223,7 @@ body {
 .ag-set-btn.is-primary {
   border-color: transparent;
   background: var(--ag-tt-accent);
-  color: #ffffff;
+  color: var(--primary-foreground, var(--ag-tt-accent-fg, #ffffff));
 }
 
 .ag-set-btn.is-primary:hover:not(:disabled) {
@@ -315,14 +316,14 @@ body {
 .ag-set-seg {
   display: inline-flex;
   padding: 2px;
-  border-radius: 7px;
+  border-radius: var(--ag-radius-btn, 7px);
   border: 1px solid var(--ag-tt-border);
   background: var(--ag-tt-bg);
 }
 
 .ag-set-seg button {
   border: none;
-  border-radius: 5px;
+  border-radius: max(1px, calc(var(--ag-radius-btn, 7px) - 2px));
   background: transparent;
   color: var(--ag-tt-ink-2);
   font-size: 11.5px;
@@ -333,7 +334,7 @@ body {
 
 .ag-set-seg button.is-on {
   background: var(--ag-tt-accent);
-  color: #ffffff;
+  color: var(--primary-foreground, var(--ag-tt-accent-fg, #ffffff));
   font-weight: 500;
 }
 
@@ -358,9 +359,9 @@ body {
   width: 14px;
   height: 14px;
   border-radius: 999px;
-  background: #ffffff;
+  background: var(--card, #ffffff);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s ease;
+  transition: transform 0.15s ease, background-color 0.15s ease;
 }
 
 .ag-set-sw.is-on {
@@ -368,6 +369,7 @@ body {
 }
 
 .ag-set-sw.is-on::after {
+  background: var(--primary-foreground, var(--ag-tt-accent-fg, #ffffff));
   transform: translateX(14px);
 }
 
