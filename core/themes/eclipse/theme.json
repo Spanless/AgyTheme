@@ -1,0 +1,16 @@
+{
+  "id": "eclipse",
+  "name": "日蚀暗房",
+  "subtitle": "天光装置 · 光学棱镜",
+  "description": "以天光呼吸环、胶片微粒与光学顶边折射诠释反重力失重感，暗色静谧深邃，浅色如晴空漫射。",
+  "order": 2,
+  "version": "1.0.0",
+  "accent": {
+    "dark": "#E4BE8F",
+    "light": "#3B6EC8"
+  },
+  "swatches": {
+    "dark": ["#07080B", "#0B0D12", "#141821", "#E4BE8F"],
+    "light": ["#EDF1F7", "#F6F9FD", "#FFFFFF", "#3B6EC8"]
+  }
+}

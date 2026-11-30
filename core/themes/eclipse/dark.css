@@ -1,0 +1,200 @@
+/* ==========================================================================
+   日蚀暗房 (Eclipse Optics) — Dark Mode: 暗房日蚀 (Observatory Darkroom)
+   Scoped strictly under html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] & body.dark
+   ========================================================================== */
+
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"],
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] body,
+html[data-ag-theme="eclipse"]:has(> body.dark),
+html[data-ag-theme="eclipse"] body.dark,
+html[data-ag-theme="eclipse"] body.theme-dark,
+html[data-ag-theme="eclipse"] body[data-agy-theme].dark {
+  /* ---- Standard Host Palette Tokens (Monotonic: shell #07080B < sidebar #090B0F < canvas #0B0D12 < prism #141821) ---- */
+  --background: #0B0D12 !important;
+  --content: #0B0D12 !important;
+  --foreground: #F4F7FC !important;
+  --secondary-foreground: #D0D7E4 !important;
+  --muted-foreground: #6D778B !important;
+  --placeholder: #556074 !important;
+
+  --sidebar: #090B0F !important;
+  --shell: #07080B !important;
+  --vscode-sideBar-background: #090B0F !important;
+  --sidebar-secondary: rgba(164, 194, 255, 0.08) !important;
+  --sidebar-muted: rgba(184, 204, 238, 0.045) !important;
+  --sidebar-border: rgba(184, 204, 238, 0.07) !important;
+
+  --border: rgba(184, 204, 238, 0.085) !important;
+  --card: #141821 !important;
+  --card-border: rgba(184, 204, 238, 0.10) !important;
+  --card-edge: rgba(184, 204, 238, 0.08) !important;
+  --sash-line: rgba(184, 204, 238, 0.085) !important;
+
+  --primary: #E4BE8F !important;
+  --primary-foreground: #0B0D12 !important;
+  --secondary: rgba(184, 204, 238, 0.065) !important;
+  --muted: rgba(184, 204, 238, 0.042) !important;
+
+  --glass: rgba(20, 24, 33, 0.84) !important;
+  --glass-border: rgba(196, 214, 245, 0.11) !important;
+  --glass-highlight: rgba(226, 238, 255, 0.12) !important;
+  --scrim: rgba(3, 5, 10, 0.72) !important;
+
+  --onyx-frame: #0E1118 !important;
+  --onyx-well: #090B0F !important;
+  --onyx-raised: #141821 !important;
+  --onyx-selected: rgba(228, 190, 143, 0.11) !important;
+  --onyx-key: #181D28 !important;
+  --home-glow: transparent !important;
+
+  --code-foreground: #E5ECF8 !important;
+  --error: #E56B6F !important;
+  --warning: #E4B363 !important;
+  --link: #93B8F8 !important;
+  --success: #63C79E !important;
+  --editor-selection-background: rgba(228, 190, 143, 0.22) !important;
+  --editor-comment-selection-background: rgba(164, 194, 255, 0.16) !important;
+
+  /* ---- AgyTheme Semantic & Optical Tokens ---- */
+  --ag-accent: #E4BE8F;
+  --ag-accent-fg: #0B0D12;
+  --ag-accent-soft: rgba(228, 190, 143, 0.12);
+  --ag-accent-ring: rgba(228, 190, 143, 0.36);
+  --ag-surface-specular: rgba(226, 238, 255, 0.13);
+  --ag-canvas-bg: radial-gradient(ellipse 78% 46% at 50% -6%, rgba(164, 194, 255, 0.08) 0%, rgba(164, 194, 255, 0.022) 46%, transparent 74%), radial-gradient(ellipse 68% 36% at 50% 106%, rgba(232, 188, 136, 0.04) 0%, rgba(232, 188, 136, 0.01) 48%, transparent 76%);
+
+  /* Optical Obsidian Prism Composer */
+  --ag-composer-tray-bg: rgba(20, 24, 33, 0.82);
+  --ag-composer-tray-border: rgba(196, 214, 245, 0.11);
+  --ag-composer-card-bg: rgba(20, 24, 33, 0.82);
+  --ag-composer-card-border: rgba(196, 214, 245, 0.11);
+  --ag-composer-card-shadow: inset 0 1px 0 rgba(226, 238, 255, 0.15), inset 0 0 0 1px rgba(186, 206, 242, 0.04), 0 18px 42px -12px rgba(2, 4, 9, 0.72), 0 4px 12px -2px rgba(2, 4, 9, 0.42);
+  --ag-composer-card-focus-border: rgba(228, 190, 143, 0.38);
+  --ag-composer-card-focus-shadow: inset 0 1px 0 rgba(246, 224, 192, 0.24), 0 0 0 1px rgba(228, 190, 143, 0.14), 0 22px 48px -10px rgba(2, 4, 9, 0.80);
+  --ag-composer-divider: rgba(196, 214, 245, 0.08);
+  --ag-composer-top-fg: #C7D0DF;
+  --ag-composer-top-hover-bg: rgba(196, 214, 245, 0.08);
+  --ag-composer-top-hover-fg: #F4F7FC;
+  --ag-composer-ctrl-fg: #C7D0DF;
+  --ag-composer-ctrl-hover-bg: rgba(196, 214, 245, 0.08);
+  --ag-composer-ctrl-hover-fg: #F4F7FC;
+
+  --ag-send-btn-bg: #E4BE8F;
+  --ag-send-btn-fg: #0B0D12;
+  --ag-send-btn-hover-bg: #EED0A8;
+  --ag-send-btn-border: rgba(246, 224, 192, 0.45);
+  --ag-send-btn-shadow: inset 0 1px 0 rgba(255, 248, 236, 0.55), 0 4px 16px rgba(228, 190, 143, 0.22);
+  --ag-cancel-btn-bg: rgba(196, 214, 245, 0.10);
+  --ag-cancel-btn-fg: #E2E8F3;
+  --ag-cancel-btn-hover-bg: rgba(196, 214, 245, 0.16);
+  --ag-cancel-btn-hover-fg: #F4F7FC;
+
+  /* Sidebar Light Wash */
+  --ag-sidebar-fg: #C7D0DF;
+  --ag-sidebar-row-fg: #B5C0D2;
+  --ag-sidebar-row-hover-bg: linear-gradient(90deg, rgba(164, 194, 255, 0.055) 0%, rgba(164, 194, 255, 0.01) 100%);
+  --ag-sidebar-row-hover-fg: #F4F7FC;
+  --ag-sidebar-header-fg: #8793A8;
+  --ag-sidebar-header-title-fg: #DCE3F0;
+  --ag-sidebar-selected-bg: linear-gradient(90deg, rgba(228, 190, 143, 0.14) 0%, rgba(164, 194, 255, 0.06) 44%, rgba(164, 194, 255, 0.008) 100%);
+  --ag-sidebar-selected-fg: #F4F7FC;
+  --ag-sidebar-selected-shadow: inset 2px 0 0 rgba(228, 190, 143, 0.76), inset 0 1px 0 rgba(244, 247, 252, 0.06);
+  --ag-sidebar-muted-fg: #6D778B;
+
+  /* Menus, Dialogs, Code & User Bubbles */
+  --ag-menu-bg: rgba(18, 22, 30, 0.94);
+  --ag-menu-border: rgba(196, 214, 245, 0.12);
+  --ag-menu-shadow: inset 0 1px 0 rgba(226, 238, 255, 0.12), 0 20px 48px -10px rgba(2, 4, 9, 0.78), 0 4px 12px rgba(2, 4, 9, 0.45);
+  --ag-menu-item-fg: #DCE3F0;
+  --ag-menu-item-hover-bg: rgba(164, 194, 255, 0.09);
+  --ag-menu-header-fg: #7E8AA0;
+
+  --ag-dialog-bg: rgba(16, 20, 28, 0.96);
+  --ag-dialog-border: rgba(196, 214, 245, 0.12);
+  --ag-dialog-shadow: inset 0 1px 0 rgba(226, 238, 255, 0.13), 0 28px 64px -12px rgba(2, 4, 9, 0.85);
+  --ag-dialog-title-fg: #F4F7FC;
+  --ag-dialog-item-fg: #D0D7E4;
+
+  --ag-code-bg: rgba(180, 202, 238, 0.075);
+  --ag-code-border: rgba(180, 202, 238, 0.12);
+  --ag-bubble-bg: rgba(22, 27, 38, 0.72);
+  --ag-bubble-border: rgba(196, 214, 245, 0.10);
+  --ag-bubble-shadow: inset 0 1px 0 rgba(226, 238, 255, 0.10), 0 4px 16px -4px rgba(2, 4, 9, 0.45);
+
+  /* Studio Tokens */
+  --ag-studio-bg: #0B0D12;
+  --ag-studio-surface: rgba(20, 24, 33, 0.80);
+  --ag-studio-surface-hover: rgba(27, 33, 45, 0.90);
+  --ag-studio-border: rgba(196, 214, 245, 0.11);
+  --ag-studio-hairline: rgba(196, 214, 245, 0.075);
+  --ag-studio-ink: #F4F7FC;
+  --ag-studio-ink-muted: #6D778B;
+  --ag-studio-accent: #E4BE8F;
+  --ag-studio-accent-soft: rgba(228, 190, 143, 0.12);
+
+  /* Eclipse Grain & Corona Optics */
+  --ag-eclipse-grain-opacity: 0.04;
+  --ag-eclipse-grain-blend: normal;
+  --ag-eclipse-corona-blend: screen;
+  --ag-eclipse-corona-aura: radial-gradient(circle at 50% 48%, rgba(228, 190, 143, 0.015) 0%, rgba(228, 190, 143, 0.095) 36%, rgba(164, 194, 255, 0.075) 54%, transparent 72%);
+  --ag-eclipse-corona-ring-border: rgba(228, 190, 143, 0.28);
+  --ag-eclipse-corona-ring-glow: 0 -2px 22px rgba(228, 190, 143, 0.20), 0 0 48px rgba(164, 194, 255, 0.12), inset 0 1px 12px rgba(228, 190, 143, 0.14);
+  --ag-eclipse-corona-arc: conic-gradient(from 315deg at 50% 50%, rgba(244, 215, 174, 0.56) 0deg, rgba(228, 190, 143, 0.28) 68deg, rgba(164, 194, 255, 0.12) 130deg, transparent 190deg, transparent 285deg, rgba(228, 190, 143, 0.18) 332deg, rgba(244, 215, 174, 0.56) 360deg);
+}
+
+/* ---- Plugin Frame / Studio & Telemetry Iframe Surface ---- */
+html[data-ag-theme="eclipse"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"],
+html[data-ag-theme="eclipse"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body,
+html[data-ag-theme="eclipse"][data-ag-page-type="plugin"] body.dark {
+  --background: #0B0D12 !important;
+  --content: #0B0D12 !important;
+  --card: #141821 !important;
+  --foreground: #F4F7FC !important;
+  --secondary-foreground: #D0D7E4 !important;
+  --muted-foreground: #6D778B !important;
+  --placeholder: #556074 !important;
+  --primary: #E4BE8F !important;
+  --primary-foreground: #0B0D12 !important;
+  --secondary: rgba(184, 204, 238, 0.065) !important;
+  --muted: rgba(184, 204, 238, 0.042) !important;
+  --border: rgba(184, 204, 238, 0.085) !important;
+  --error: #E56B6F !important;
+  --warning: #E4B363 !important;
+  --link: #93B8F8 !important;
+  --success: #63C79E !important;
+  color: #F4F7FC;
+}
+
+/* ---- Telemetry Capsule & Dock Darkroom Harmony ---- */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
+html[data-ag-theme="eclipse"] body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
+  --ag-lm-ink: #D0D7E4;
+  --ag-lm-ink-3: #758096;
+  --ag-lm-hover: rgba(196, 214, 245, 0.075);
+  --ag-lm-open: rgba(228, 190, 143, 0.13);
+  --ag-lm-sep: rgba(196, 214, 245, 0.14);
+  --ag-lm-ring-trk: rgba(196, 214, 245, 0.14);
+  --ag-lm-ring: #A9B5CA;
+  --ag-lm-shim: rgba(208, 215, 228, 0.54);
+  --ag-lm-shim-hi: #E4BE8F;
+}
+
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
+html[data-ag-theme="eclipse"] body.dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
+  --ag-tt-bg: rgba(18, 22, 31, 0.96);
+  --ag-dk-bg: #0D1017;
+  --ag-tt-border: rgba(196, 214, 245, 0.10);
+  --ag-tt-border-strong: rgba(196, 214, 245, 0.15);
+  --ag-tt-shadow: inset 0 1px 0 rgba(226, 238, 255, 0.10), 0 22px 48px -8px rgba(2, 4, 9, 0.78), 0 4px 12px rgba(2, 4, 9, 0.45);
+  --ag-tt-surface: rgba(196, 214, 245, 0.048);
+  --ag-tt-surface-hover: rgba(196, 214, 245, 0.075);
+  --ag-tt-surface-active: rgba(228, 190, 143, 0.13);
+  --ag-tt-hairline: rgba(196, 214, 245, 0.075);
+  --ag-tt-ink: #F4F7FC;
+  --ag-tt-ink-2: #B3BDD0;
+  --ag-tt-ink-3: #6D778B;
+  --ag-tt-ink-4: #475064;
+  --ag-tt-track: rgba(196, 214, 245, 0.085);
+  --ag-tt-accent: #E4BE8F;
+  --ag-tt-accent-bg: rgba(228, 190, 143, 0.14);
+}
