@@ -1,0 +1,684 @@
+/* 宣纸朱砂 (Washi) — Structural Typography, Geometry & Materiality
+ * Scoped strictly under html[data-ag-theme="washi"]
+ */
+
+html[data-ag-theme="washi"],
+html[data-ag-theme="washi"] body,
+html[data-ag-theme="washi"] body[data-agy-theme],
+html[data-ag-theme="washi"] body[data-agy-font],
+html[data-ag-theme="washi"] body[data-agy-font="google-sans"],
+html[data-ag-theme="washi"] body[data-agy-font="inter"] {
+  --ag-font-display: 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif;
+  --ag-font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
+  --ag-radius-card: 10px;
+  --ag-radius-btn: 7px;
+  --ag-radius-row: 7px;
+
+  --vscode-font-family: var(--ag-font-body) !important;
+  --font-sans: var(--ag-font-body) !important;
+  --default-font-family: var(--ag-font-body) !important;
+  --font-weight-light: 300 !important;
+  --font-weight-normal: 400 !important;
+  --font-weight-medium: 500 !important;
+  --font-weight-semibold: 600 !important;
+  --font-weight-bold: 700 !important;
+  --agy-gsf-h1-wght: 600 !important;
+  --agy-gsf-h3-wght: 600 !important;
+  --agy-gsf-bold-wght: 600 !important;
+}
+
+/* ============================================================================
+ * Canvas, Shell & Browser-Hole Safe Backgrounds
+ * ============================================================================ */
+
+html[data-ag-theme="washi"] body,
+html[data-ag-theme="washi"] body[data-agy-font],
+html[data-ag-theme="washi"] body[data-agy-font="google-sans"] {
+  color: var(--foreground) !important;
+  font-weight: 400 !important;
+  font-variation-settings: normal !important;
+  letter-spacing: 0.005em;
+  -webkit-font-smoothing: antialiased;
+}
+
+html[data-ag-theme="washi"] body:not([data-has-browser-hole="true"]):not(:has(#ag-telemetry-dock)),
+html[data-ag-theme="washi"] body[data-agy-font]:not([data-has-browser-hole="true"]):not(:has(#ag-telemetry-dock)),
+html[data-ag-theme="washi"] body[data-agy-font="google-sans"]:not([data-has-browser-hole="true"]):not(:has(#ag-telemetry-dock)) {
+  background-color: var(--background) !important;
+}
+
+html[data-ag-theme="washi"]:not([data-ag-page-type="plugin"]) body:not([data-has-browser-hole="true"]),
+html[data-ag-theme="washi"][data-ag-page-type="plugin"] body:not([data-has-browser-hole="true"]):not(:has(#ag-telemetry-dock)) {
+  background-image: var(--ag-canvas-glow);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+html[data-ag-theme="washi"] .bg-sidebar:not([data-has-browser-hole="true"]) {
+  background-color: var(--sidebar) !important;
+}
+
+/* Preserve full browser-hole transparency */
+html[data-ag-theme="washi"]:has(> body[data-has-browser-hole="true"]) #ag-washi-grain,
+html[data-ag-theme="washi"] body[data-has-browser-hole="true"] #ag-washi-grain {
+  display: none !important;
+}
+
+/* ============================================================================
+ * Washi Paper Fiber Materiality (#ag-washi-grain + Studio iframe fallback)
+ * ============================================================================ */
+
+html[data-ag-theme="washi"] #ag-washi-grain {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 2147483000 !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  background: transparent !important;
+  mix-blend-mode: var(--ag-washi-grain-blend, multiply) !important;
+  opacity: var(--ag-washi-grain-opacity, 0.055) !important;
+  contain: strict;
+}
+
+html[data-ag-theme="washi"] #ag-washi-grain > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Seamless tactile grain inside Studio iframe where hook.js is not mounted */
+html[data-ag-theme="washi"][data-ag-page-type="plugin"] body:not([data-has-browser-hole="true"]):not(:has(#ag-telemetry-dock)):not(:has(#ag-washi-grain))::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  background-repeat: repeat;
+  background-size: 256px 256px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='w' x='0' y='0' width='256' height='256' filterUnits='userSpaceOnUse' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72 0.34' numOctaves='3' seed='17' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23w)'/%3E%3C/svg%3E");
+  mix-blend-mode: var(--ag-washi-grain-blend, multiply);
+  opacity: var(--ag-washi-grain-opacity, 0.055);
+}
+
+/* ============================================================================
+ * Typography — Poetic Songti Display + Natural CJK Sans Rhythm
+ * ============================================================================ */
+
+html[data-ag-theme="washi"],
+html[data-ag-theme="washi"] :is(body, button, select, nav, header, aside) {
+  font-family: var(--ag-font-body) !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+html[data-ag-theme="washi"] :is(button, [role="button"], select) {
+  letter-spacing: 0.005em !important;
+}
+
+/* Display serif for welcome greeting, Studio hero headings & Markdown H1/H2 */
+html[data-ag-theme="washi"] :is(
+  [data-testid="home-greeting"],
+  [data-testid="home-greeting"] :is(h1, h2, p, span),
+  [data-testid="home-splash-content"] :is(h1, h2),
+  [data-ag-washi-seal-host="1"]
+) {
+  font-family: var(--ag-font-display) !important;
+  letter-spacing: 0.05em !important;
+  font-weight: 500 !important;
+  line-height: 1.38 !important;
+  color: var(--foreground) !important;
+}
+
+/* Tiny carved vermilion seal accent beside home greeting (画眼) */
+html[data-ag-theme="washi"] [data-ag-washi-seal-host="1"]::after {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 0.55em;
+  vertical-align: 0.12em;
+  border-radius: 1.5px;
+  background-color: var(--ag-accent);
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 3px var(--ag-accent-border);
+  pointer-events: none;
+}
+
+/* Markdown & editorial reading body */
+html[data-ag-theme="washi"] :is(
+  [data-markdown-root],
+  [data-testid="user-message-content"],
+  .agy-user-bubble,
+  .select-text,
+  .prose,
+  .markdown,
+  article
+) {
+  font-family: var(--ag-font-body) !important;
+  letter-spacing: 0.005em !important;
+  color: var(--foreground);
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(p, li, blockquote, td, th) {
+  font-family: var(--ag-font-body) !important;
+  letter-spacing: 0.005em !important;
+  line-height: 1.72;
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(h1, h2) {
+  font-family: var(--ag-font-display) !important;
+  letter-spacing: 0.05em !important;
+  font-weight: 600 !important;
+  line-height: 1.36 !important;
+  color: var(--foreground) !important;
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) h1 {
+  padding-bottom: 0.34em;
+  border-bottom: 1px solid var(--border);
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(h3, h4, h5, h6) {
+  font-family: var(--ag-font-body) !important;
+  letter-spacing: 0.015em !important;
+  font-weight: 600 !important;
+  color: var(--foreground) !important;
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(strong, b) {
+  font-weight: 600 !important;
+  color: var(--foreground);
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) a {
+  color: var(--link);
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) a:hover {
+  text-decoration-color: var(--link);
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) blockquote {
+  border-left: 2px solid var(--ag-quote-border) !important;
+  background-color: var(--ag-quote-bg);
+  padding: 0.35em 0.9em;
+  border-radius: 0 6px 6px 0;
+  color: var(--secondary-foreground);
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) hr {
+  border-color: var(--border) !important;
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown) :not(pre) > code {
+  background-color: var(--ag-code-bg) !important;
+  border: 1px solid var(--ag-code-border) !important;
+  border-radius: 4px !important;
+  padding: 0.1em 0.38em !important;
+  color: var(--code-foreground) !important;
+  letter-spacing: 0 !important;
+}
+
+html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown) pre {
+  background-color: var(--ag-pre-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+/* Keep Lexical editor & code cursor metrics exact */
+html[data-ag-theme="washi"] :is(
+  div[contenteditable="true"],
+  textarea,
+  [data-lexical-editor="true"],
+  [data-lexical-editor="true"] :is(p, span, div),
+  [data-lexical-editor="true"] span[data-lexical-text="true"],
+  [data-lexical-editor="true"] ~ p.pointer-events-none,
+  #antigravity\.agentSidePanelInputBox div:has(> [data-lexical-editor="true"]) > p.pointer-events-none
+) {
+  font-family: var(--ag-font-body) !important;
+  font-weight: 400 !important;
+  letter-spacing: normal !important;
+}
+
+/* User message slip */
+html[data-ag-theme="washi"] .agy-user-bubble {
+  background-color: var(--ag-user-bubble-bg) !important;
+  border: 1px solid var(--ag-user-bubble-border) !important;
+  border-radius: var(--ag-radius-card, 10px) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* ============================================================================
+ * Inset Chrome & Hairline Separation
+ * ============================================================================ */
+
+html[data-ag-theme="washi"] .surface-glass,
+html[data-ag-theme="washi"] .agy-fastpick.surface-glass,
+html[data-ag-theme="washi"] .quick-input-widget.surface-glass {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-ag-theme="washi"] .agy-inset-shell {
+  --card-edge: var(--sidebar-border) !important;
+  --sash-line: var(--border) !important;
+}
+
+html[data-ag-theme="washi"] .agy-sheet[data-sheet-inset] [data-main-content-body]::after,
+html[data-ag-theme="washi"] .agy-inset-shell [data-side-panel-body]::after {
+  box-shadow: inset 0 0 0 1px var(--card-edge) !important;
+}
+
+html[data-ag-theme="washi"] .bg-border {
+  background-color: var(--border) !important;
+}
+
+/* ============================================================================
+ * Unified Laid-Paper Composer (Flattens Antigravity Double-Box Composer)
+ * ============================================================================ */
+
+html[data-ag-theme="washi"] :is(
+  #antigravity\.agentSidePanelInputBox,
+  [id="antigravity.agentSidePanelInputBox"],
+  .surface-composer,
+  .surface-composer.bg-card-border
+) {
+  background-color: var(--ag-composer-card-bg) !important;
+  border: 1px solid var(--ag-composer-card-border) !important;
+  border-radius: var(--ag-radius-card, 10px) !important;
+  box-shadow: var(--ag-composer-card-shadow) !important;
+  outline: none !important;
+  transition: border-color 180ms ease, box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+html[data-ag-theme="washi"] :is(
+  #antigravity\.agentSidePanelInputBox,
+  [id="antigravity.agentSidePanelInputBox"],
+  .surface-composer,
+  .surface-composer.bg-card-border
+):focus-within {
+  border-color: var(--ag-composer-card-focus-border) !important;
+  box-shadow: var(--ag-composer-card-focus-shadow) !important;
+}
+
+/* Flatten inner composer card completely into parent sheet */
+html[data-ag-theme="washi"] body[data-agy-theme] .surface-composer > .surface-composer-card,
+html[data-ag-theme="washi"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer > .surface-composer-card,
+html[data-ag-theme="washi"] .surface-composer > .surface-composer-card,
+html[data-ag-theme="washi"] .surface-composer-card.bg-card,
+html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"] .surface-composer-card,
+html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card,
+html[data-ag-theme="washi"] body[data-agy-theme] .surface-composer:focus-within > .surface-composer-card,
+html[data-ag-theme="washi"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer:focus-within > .surface-composer-card,
+html[data-ag-theme="washi"] .surface-composer:focus-within > .surface-composer-card,
+html[data-ag-theme="washi"] .surface-composer-card:focus-within,
+html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"]:focus-within .surface-composer-card {
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: calc(var(--ag-radius-card, 10px) - 1px) !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+/* Delicate horizontal hairline (乌丝栏) when top bar precedes input card */
+html[data-ag-theme="washi"] :is(
+  #antigravity\.agentSidePanelInputBox,
+  [id="antigravity.agentSidePanelInputBox"],
+  .surface-composer
+) > div:not(.surface-composer-card):not(.bg-card):not(:empty) + :is(.surface-composer-card, div.bg-card) {
+  border-top: 1px solid var(--ag-composer-divider) !important;
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+}
+
+html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card) :is(button, span, svg) {
+  color: var(--ag-composer-top-fg) !important;
+}
+
+html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card) button:is(:hover, :focus-visible, [data-state="open"], [aria-expanded="true"]) {
+  background-color: var(--ag-composer-top-hover-bg) !important;
+  color: var(--ag-composer-top-hover-fg) !important;
+  border-radius: 6px !important;
+}
+
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is([class*="text-secondary-foreground"], button, span):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *) {
+  font-weight: 500 !important;
+  letter-spacing: 0.005em !important;
+}
+
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is(
+  [class*="text-secondary-foreground"]:not(#ag-live-metrics-pill *):not(.ag-live-metrics-pill *),
+  button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]),
+  span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(#ag-live-metrics-pill):not(#ag-live-metrics-pill *):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *),
+  svg:not([data-testid="voice-live-pill"] *):not([data-testid="send-button"] *):not(.agy-send-button *):not([data-testid="input-cancel-button"] *)
+):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *) {
+  color: var(--ag-composer-ctrl-fg) !important;
+  opacity: 1 !important;
+}
+
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):hover,
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):hover :is(span, svg) {
+  color: var(--ag-composer-ctrl-hover-fg) !important;
+}
+
+/* Vermilion Seal Send Button (画眼) */
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button),
+html[data-ag-theme="washi"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button) {
+  background-color: var(--ag-send-btn-bg) !important;
+  color: var(--primary-foreground) !important;
+  border: 1px solid var(--ag-send-btn-border) !important;
+  box-shadow: var(--ag-send-btn-shadow) !important;
+  transition: background-color 160ms ease, box-shadow 160ms ease !important;
+}
+
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is(button[data-testid="send-button"], .agy-send-button),
+html[data-ag-theme="washi"] :is(button[data-testid="send-button"], .agy-send-button) {
+  border-radius: var(--ag-radius-btn, 7px) !important;
+}
+
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):hover,
+html[data-ag-theme="washi"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):hover {
+  background-color: var(--ag-send-btn-hover-bg) !important;
+  opacity: 1 !important;
+}
+
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button) *,
+html[data-ag-theme="washi"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button) * {
+  color: var(--primary-foreground) !important;
+  fill: var(--primary-foreground) !important;
+}
+
+/* Cancel generation button — quiet sumi ink surface */
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox button[data-testid="input-cancel-button"] {
+  background-color: var(--ag-cancel-btn-bg) !important;
+  color: var(--ag-cancel-btn-fg) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--ag-radius-btn, 7px) !important;
+}
+
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox button[data-testid="input-cancel-button"]:hover {
+  background-color: var(--ag-cancel-btn-hover-bg) !important;
+  color: var(--ag-cancel-btn-hover-fg) !important;
+}
+
+/* Preserve voice live pill hidden/visible utility states */
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox [data-testid="voice-live-pill"] :is(.opacity-0, [class*="opacity-0"], [class*="opacity-0"] *),
+html[data-ag-theme="washi"] [data-testid="voice-live-pill"] :is(.opacity-0, [class*="opacity-0"], [class*="opacity-0"] *) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  display: none !important;
+}
+
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox [data-testid="voice-live-pill"] :is(.opacity-100, [class*="opacity-100"]),
+html[data-ag-theme="washi"] [data-testid="voice-live-pill"] :is(.opacity-100, [class*="opacity-100"]) {
+  opacity: 1 !important;
+  visibility: visible !important;
+  display: flex !important;
+}
+
+/* ============================================================================
+ * Sidebar — Crisp 1px Ink Hairlines, De-clunked "+ 新建对话", Vermilion Mark
+ * ============================================================================ */
+
+html[data-ag-theme="washi"] .bg-sidebar :is(a, button, [class*="truncate"], [class*="text-sm"], [class*="text-xs"]),
+html[data-ag-theme="washi"] aside :is(a, button) {
+  font-weight: 400 !important;
+  letter-spacing: 0.005em !important;
+  color: var(--ag-sidebar-fg) !important;
+}
+
+/* Replace clunky outlined sidebar "+ 新建对话" button with clean hairline separation */
+html[data-ag-theme="washi"] :is(
+  .bg-sidebar a[class*="border"],
+  .bg-sidebar button[class*="border"],
+  aside a[class*="inline-flex items-center"][class*="border"]
+) {
+  background-color: transparent !important;
+  border: 1px solid transparent !important;
+  border-bottom: 1px solid var(--sidebar-border) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  transition: background-color 150ms ease, border-color 150ms ease !important;
+}
+
+html[data-ag-theme="washi"] :is(
+  .bg-sidebar a[class*="border"],
+  .bg-sidebar button[class*="border"],
+  aside a[class*="inline-flex items-center"][class*="border"]
+):hover {
+  background-color: var(--ag-sidebar-hover-bg) !important;
+  border-color: var(--sidebar-border) !important;
+}
+
+html[data-ag-theme="washi"] :is(
+  [data-testid="conversation-row-sidebar"]:not([data-selected="true"]) span.truncate,
+  .bg-sidebar [data-testid="conversation-row-sidebar"]:not([data-selected="true"]) [class*="truncate"],
+  .agy-sidebar-row:not([data-selected="true"]) span.truncate,
+  aside [data-testid="conversation-row-sidebar"]:not([data-selected="true"]) span
+) {
+  font-weight: 400 !important;
+  letter-spacing: 0.005em !important;
+  color: var(--ag-sidebar-row-fg) !important;
+}
+
+html[data-ag-theme="washi"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row):not([data-selected="true"]):hover {
+  background-color: var(--ag-sidebar-hover-bg) !important;
+  border-radius: var(--ag-radius-row, 7px) !important;
+}
+
+html[data-ag-theme="washi"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row):not([data-selected="true"]):hover span.truncate {
+  color: var(--ag-sidebar-selected-fg) !important;
+}
+
+html[data-ag-theme="washi"] :is(
+  button[data-testid="project-header"],
+  button[data-project-card="true"],
+  [data-project-label],
+  [data-subtext] span[class*="text-muted"],
+  .bg-sidebar span:has(> svg) + span
+) {
+  font-weight: 500 !important;
+  letter-spacing: 0.005em !important;
+  color: var(--ag-sidebar-header-fg) !important;
+}
+
+html[data-ag-theme="washi"] :is(button[data-testid="project-header"] span, button[data-project-card="true"] span) {
+  font-weight: 500 !important;
+  letter-spacing: 0.005em !important;
+  color: var(--ag-sidebar-header-title-fg) !important;
+}
+
+/* Active sidebar row with subtle vermilion indicator */
+html[data-ag-theme="washi"] body[data-agy-theme] .agy-sidebar-row[data-selected="true"],
+html[data-ag-theme="washi"] body[data-agy-theme][data-newux-theme="onyx"] .agy-sidebar-row[data-selected="true"],
+html[data-ag-theme="washi"] [data-testid="conversation-row-sidebar"][data-selected="true"],
+html[data-ag-theme="washi"] .agy-sidebar-row[data-selected="true"] {
+  position: relative;
+  background-color: var(--ag-sidebar-selected-bg) !important;
+  --row-bg: var(--ag-sidebar-selected-bg) !important;
+  border-radius: var(--ag-radius-row, 7px) !important;
+  box-shadow: none !important;
+}
+
+html[data-ag-theme="washi"] :is(
+  [data-testid="conversation-row-sidebar"][data-selected="true"],
+  .agy-sidebar-row[data-selected="true"]:not(:has([data-testid="conversation-row-sidebar"][data-selected="true"]))
+)::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 2.5px;
+  height: 12px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background-color: var(--ag-accent);
+  pointer-events: none;
+}
+
+html[data-ag-theme="washi"] :is(
+  [data-testid="conversation-row-sidebar"][data-selected="true"],
+  [data-testid="conversation-row-sidebar"][data-selected="true"] span,
+  .bg-sidebar [data-testid="conversation-row-sidebar"][data-selected="true"] [class*="truncate"],
+  .bg-sidebar [data-active="true"],
+  .bg-sidebar [data-active="true"] span,
+  .bg-sidebar [aria-selected="true"]
+) {
+  font-weight: 500 !important;
+  color: var(--ag-sidebar-selected-fg) !important;
+}
+
+html[data-ag-theme="washi"] .bg-sidebar :is([class*="text-muted"], [class*="text-[11px]"], [class*="uppercase"]) {
+  font-weight: 500 !important;
+  letter-spacing: 0.02em !important;
+  color: var(--ag-sidebar-muted-fg) !important;
+}
+
+/* ============================================================================
+ * Focus Hairlines, Menus, Popovers & Dialogs
+ * ============================================================================ */
+
+html[data-ag-theme="washi"] :is(
+  input[placeholder*="Search"],
+  input[data-ag-orig-placeholder*="Search"],
+  [data-testid="new-tab-search-input"],
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"])[class*="focus:border-primary"],
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"])[class*="focus:border-ring"]
+) {
+  --nux-focus-ring: transparent !important;
+}
+
+html[data-ag-theme="washi"] :is(
+  input[placeholder*="Search"],
+  input[data-ag-orig-placeholder*="Search"],
+  [data-testid="new-tab-search-input"],
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"])[class*="focus:border-primary"],
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"])[class*="focus:border-ring"]
+):is(:focus, :focus-visible) {
+  outline: none !important;
+  outline-offset: 0 !important;
+  border-color: var(--ag-accent-border) !important;
+  box-shadow: none !important;
+}
+
+html[data-ag-theme="washi"] :is(
+  [role="menu"],
+  [role="listbox"],
+  [data-select-popup],
+  .agy-overlay,
+  [data-radix-menu-content]
+) {
+  font-family: var(--ag-font-body) !important;
+  background-color: var(--ag-menu-bg);
+  border-color: var(--ag-menu-border);
+  box-shadow: var(--ag-menu-shadow);
+  border-radius: var(--ag-radius-card, 10px);
+}
+
+html[data-ag-theme="washi"] :is(
+  [role="menuitem"],
+  [role="option"],
+  [data-testid="title-menu-bar"],
+  [data-testid="title-menu-bar-item"],
+  [data-testid="title-menu-bar-option"],
+  .agy-overlay-item,
+  [data-radix-popper-content-wrapper],
+  [data-side]
+) {
+  font-family: var(--ag-font-body) !important;
+}
+
+html[data-ag-theme="washi"] :is([role="option"]:not([data-disabled]), [data-testid="title-menu-bar-option"]) {
+  font-weight: 400 !important;
+  letter-spacing: 0.005em !important;
+  color: var(--ag-menu-item-fg) !important;
+}
+
+html[data-ag-theme="washi"] [role="menu"] :is([role="menuitem"], .agy-overlay-item, [class*="truncate"], [class*="text-xs"], [class*="text-[13px]"], span),
+html[data-ag-theme="washi"] .agy-overlay .agy-overlay-item {
+  font-weight: 400 !important;
+  letter-spacing: 0.005em !important;
+  color: var(--ag-menu-item-fg) !important;
+}
+
+html[data-ag-theme="washi"] [role="menu"] :is([role="menuitem"], .agy-overlay-item) > span,
+html[data-ag-theme="washi"] [role="menu"] :is([role="menuitem"], .agy-overlay-item) :is(span[class*="flex-1"], span.truncate),
+html[data-ag-theme="washi"] .agy-overlay .agy-overlay-item > span,
+html[data-ag-theme="washi"] .agy-overlay .agy-overlay-item :is(span[class*="flex-1"], span.truncate) {
+  font-weight: 500 !important;
+  letter-spacing: 0.005em !important;
+  color: var(--ag-menu-item-fg) !important;
+}
+
+html[data-ag-theme="washi"] [role="menu"] :is([class*="font-medium"], [class*="text-muted-foreground"], h2, h3, h4),
+html[data-ag-theme="washi"] .agy-overlay :is([class*="font-medium"], [class*="text-muted-foreground"]) {
+  font-weight: 500 !important;
+  letter-spacing: 0.005em !important;
+  color: var(--ag-menu-header-fg) !important;
+}
+
+html[data-ag-theme="washi"] [role="dialog"] {
+  font-family: var(--ag-font-body) !important;
+  background-color: var(--ag-dialog-bg);
+  border-color: var(--ag-dialog-border);
+}
+
+html[data-ag-theme="washi"] [role="dialog"] :is(h2, h3) {
+  font-family: var(--ag-font-display) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
+  color: var(--ag-dialog-title-fg) !important;
+}
+
+html[data-ag-theme="washi"] [role="dialog"] :is(.agy-card, [class*="agy-card"], [class*="divide-border"]) span.text-sm {
+  font-weight: 400 !important;
+  letter-spacing: 0.005em !important;
+  color: var(--ag-dialog-item-fg) !important;
+}
+
+/* ============================================================================
+ * Plugin Iframes (Studio & Telemetry) — Cohesive Gallery Materiality
+ * ============================================================================ */
+
+html[data-ag-theme="washi"][data-ag-page-type="plugin"] {
+  font-family: var(--ag-font-body);
+  color: var(--foreground);
+}
+
+html[data-ag-theme="washi"][data-ag-page-type="plugin"] body:not(:has(#ag-telemetry-dock)):not([data-has-browser-hole="true"]) {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+html[data-ag-theme="washi"][data-ag-page-type="plugin"] :is(h1, h2, .ag-studio-title, .ag-studio-heading) {
+  font-family: var(--ag-font-display);
+  letter-spacing: 0.045em;
+}
+
+/* Selection & Subtle Scrollbars */
+html[data-ag-theme="washi"] ::selection {
+  background-color: var(--editor-selection-background);
+}
+
+html[data-ag-theme="washi"] ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+html[data-ag-theme="washi"] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html[data-ag-theme="washi"] ::-webkit-scrollbar-thumb {
+  background-color: var(--ag-scrollbar-thumb);
+  border-radius: 999px;
+}
+
+html[data-ag-theme="washi"] ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ag-scrollbar-thumb-hover);
+}
