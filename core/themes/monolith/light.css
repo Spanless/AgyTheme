@@ -75,10 +75,10 @@ html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body {
   --ag-seam-color: rgba(17, 18, 17, 0.052);
   --ag-cone-fill: rgba(17, 18, 17, 0.085);
   --ag-cone-ring: rgba(255, 254, 250, 0.50);
-  --ag-beam-start: rgba(255, 253, 246, 0.42);
-  --ag-beam-mid: rgba(255, 253, 246, 0.16);
-  --ag-beam-edge: rgba(255, 254, 250, 0.55);
-  --ag-beam-shadow: rgba(17, 18, 17, 0.055);
+  --ag-beam-start: rgba(255, 253, 246, 0.11);
+  --ag-beam-mid: rgba(255, 253, 246, 0.04);
+  --ag-beam-edge: rgba(255, 254, 250, 0.16);
+  --ag-beam-shadow: rgba(17, 18, 17, 0.045);
   --ag-beam-blend: soft-light;
 
   /* Single-frame architectural drafting composer */

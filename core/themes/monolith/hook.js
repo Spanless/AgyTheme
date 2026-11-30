@@ -1,11 +1,14 @@
 // 清水美术馆 (Monolith Editorial v2) runtime hook
 // Plain function body compiled into THEME_HOOKS["monolith"] = function(ctx) { ... }
-// Mounts a non-intrusive pointer-events:none architectural backdrop:
-// fair-faced concrete formwork seams + tie-rod cones, Tadao Ando diagonal skylight shaft,
-// tactile mineral micro-grain, and 4-corner 11px registration crosshairs (+).
+// Mounts non-intrusive pointer-events:none architectural backdrop layers:
+// 1. #ag-monolith-overlay: fair-faced concrete formwork seams + P-con tie-rod cones,
+//    tactile mineral micro-grain, and 4-corner 11px registration crosshairs (+).
+// 2. #ag-monolith-beam-layer: top-level sibling Tadao Ando diagonal skylight shaft so
+//    mix-blend-mode composites directly against the document without stacking-context isolation.
 
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var OVERLAY_ID = 'ag-monolith-overlay';
+var BEAM_LAYER_ID = 'ag-monolith-beam-layer';
 var OVERLAY_ATTR = 'data-ag-monolith-overlay';
 var COMPACT_MIN_W = 420;
 var COMPACT_MIN_H = 280;
@@ -19,6 +22,7 @@ var isPluginFrame = Boolean(
 );
 
 var overlayEl = null;
+var beamLayerEl = null;
 var targetEl = null;
 var resizeObs = null;
 var mutationObs = null;
@@ -76,10 +80,17 @@ function svgEl(tag, attrs) {
   return node;
 }
 
-function buildSkylightBeam() {
+function buildBeamLayer(mode) {
   var wrap = doc.createElement('div');
-  wrap.className = 'ag-monolith-beam';
+  wrap.id = BEAM_LAYER_ID;
+  wrap.setAttribute(OVERLAY_ATTR, 'true');
+  wrap.setAttribute('data-ag-scene-bg', 'true');
+  wrap.setAttribute('aria-hidden', 'true');
+  wrap.setAttribute('data-mode', mode === 'dark' ? 'dark' : 'light');
+  wrap.style.position = 'fixed';
   wrap.style.pointerEvents = 'none';
+  wrap.style.userSelect = 'none';
+  wrap.style.zIndex = '2';
 
   if (typeof doc.createElementNS !== 'function') {
     return wrap;
@@ -102,9 +113,9 @@ function buildSkylightBeam() {
     x2: '28%',
     y2: '88%'
   });
-  beamGrad.appendChild(svgEl('stop', { offset: '0%', style: 'stop-color: var(--ag-beam-start)' }));
-  beamGrad.appendChild(svgEl('stop', { offset: '54%', style: 'stop-color: var(--ag-beam-mid)' }));
-  beamGrad.appendChild(svgEl('stop', { offset: '100%', style: 'stop-color: transparent' }));
+  beamGrad.appendChild(svgEl('stop', { offset: '0%', 'class': 'ag-monolith-beam-stop-start' }));
+  beamGrad.appendChild(svgEl('stop', { offset: '54%', 'class': 'ag-monolith-beam-stop-mid' }));
+  beamGrad.appendChild(svgEl('stop', { offset: '100%', 'class': 'ag-monolith-beam-stop-end' }));
 
   var edgeGrad = svgEl('linearGradient', {
     id: 'ag-monolith-beam-edge-grad',
@@ -113,8 +124,8 @@ function buildSkylightBeam() {
     x2: '42%',
     y2: '82%'
   });
-  edgeGrad.appendChild(svgEl('stop', { offset: '0%', style: 'stop-color: var(--ag-beam-edge)' }));
-  edgeGrad.appendChild(svgEl('stop', { offset: '72%', style: 'stop-color: transparent' }));
+  edgeGrad.appendChild(svgEl('stop', { offset: '0%', 'class': 'ag-monolith-beam-edge-start' }));
+  edgeGrad.appendChild(svgEl('stop', { offset: '72%', 'class': 'ag-monolith-beam-stop-end' }));
 
   defs.appendChild(beamGrad);
   defs.appendChild(edgeGrad);
@@ -128,9 +139,9 @@ function buildSkylightBeam() {
 
   // Secondary parallel louver light slit (Chichu Art Museum geometry)
   svg.appendChild(svgEl('polygon', {
+    'class': 'ag-monolith-beam-louver',
     points: '945,0 1018,0 415,900 350,900',
-    fill: 'url(#ag-monolith-beam-grad)',
-    opacity: '0.52'
+    fill: 'url(#ag-monolith-beam-grad)'
   }));
 
   // Crisp architectural bevel edge along the leading light plane
@@ -145,12 +156,11 @@ function buildSkylightBeam() {
 
   // Subtle Swiss Signal Red skylight aperture datum tick at ceiling edge
   svg.appendChild(svgEl('rect', {
+    'class': 'ag-monolith-beam-datum',
     x: '720',
     y: '0',
     width: '52',
-    height: '2',
-    style: 'fill: var(--ag-accent)',
-    opacity: '0.50'
+    height: '2'
   }));
 
   wrap.appendChild(svg);
@@ -161,6 +171,7 @@ function buildOverlayNode(mode) {
   var el = doc.createElement('div');
   el.id = OVERLAY_ID;
   el.setAttribute(OVERLAY_ATTR, 'true');
+  el.setAttribute('data-ag-scene-bg', 'true');
   el.setAttribute('aria-hidden', 'true');
   el.setAttribute('data-mode', mode === 'dark' ? 'dark' : 'light');
   el.style.position = 'fixed';
@@ -173,8 +184,6 @@ function buildOverlayNode(mode) {
     formwork.className = 'ag-monolith-formwork';
     formwork.style.pointerEvents = 'none';
     el.appendChild(formwork);
-
-    el.appendChild(buildSkylightBeam());
   }
 
   var grain = doc.createElement('div');
@@ -211,11 +220,35 @@ function rebindResizeObserver(nextTarget) {
   }
 }
 
+function applyLayerBox(layer, displayVal, rect, isCompact) {
+  if (!layer) return;
+  layer.style.display = displayVal;
+  if (displayVal === 'none') return;
+
+  if (rect && rect.width > 0 && rect.height > 0) {
+    layer.style.top = Math.round(rect.top) + 'px';
+    layer.style.left = Math.round(rect.left) + 'px';
+    layer.style.width = Math.round(rect.width) + 'px';
+    layer.style.height = Math.round(rect.height) + 'px';
+    layer.style.right = 'auto';
+    layer.style.bottom = 'auto';
+  } else {
+    layer.style.top = '0';
+    layer.style.left = '0';
+    layer.style.right = '0';
+    layer.style.bottom = '0';
+    layer.style.width = 'auto';
+    layer.style.height = 'auto';
+  }
+  layer.setAttribute('data-compact', isCompact ? 'true' : 'false');
+}
+
 function syncLayout() {
   if (!mounted || !overlayEl) return;
   var body = getBody();
   if (!body || hasBrowserHole(body)) {
-    overlayEl.style.display = 'none';
+    applyLayerBox(overlayEl, 'none', null, false);
+    applyLayerBox(beamLayerEl, 'none', null, false);
     return;
   }
 
@@ -228,11 +261,10 @@ function syncLayout() {
   }
 
   if (nextTarget && containsBrowserHole(nextTarget)) {
-    overlayEl.style.display = 'none';
+    applyLayerBox(overlayEl, 'none', null, false);
+    applyLayerBox(beamLayerEl, 'none', null, false);
     return;
   }
-
-  overlayEl.style.display = '';
 
   var rect = null;
   if (nextTarget && typeof nextTarget.getBoundingClientRect === 'function') {
@@ -243,29 +275,17 @@ function syncLayout() {
     }
   }
 
+  var isCompact;
   if (rect && rect.width > 0 && rect.height > 0) {
-    overlayEl.style.top = Math.round(rect.top) + 'px';
-    overlayEl.style.left = Math.round(rect.left) + 'px';
-    overlayEl.style.width = Math.round(rect.width) + 'px';
-    overlayEl.style.height = Math.round(rect.height) + 'px';
-    overlayEl.style.right = 'auto';
-    overlayEl.style.bottom = 'auto';
-
-    var isCompact = rect.width < COMPACT_MIN_W || rect.height < COMPACT_MIN_H;
-    overlayEl.setAttribute('data-compact', isCompact ? 'true' : 'false');
+    isCompact = rect.width < COMPACT_MIN_W || rect.height < COMPACT_MIN_H;
   } else {
-    overlayEl.style.top = '0';
-    overlayEl.style.left = '0';
-    overlayEl.style.right = '0';
-    overlayEl.style.bottom = '0';
-    overlayEl.style.width = 'auto';
-    overlayEl.style.height = 'auto';
-
     var vw = (win && win.innerWidth) || 0;
     var vh = (win && win.innerHeight) || 0;
-    var compactFallback = (vw > 0 && vw < COMPACT_MIN_W) || (vh > 0 && vh < COMPACT_MIN_H);
-    overlayEl.setAttribute('data-compact', compactFallback ? 'true' : 'false');
+    isCompact = (vw > 0 && vw < COMPACT_MIN_W) || (vh > 0 && vh < COMPACT_MIN_H);
   }
+
+  applyLayerBox(overlayEl, '', rect, isCompact);
+  applyLayerBox(beamLayerEl, '', rect, isCompact);
 }
 
 function scheduleSync() {
@@ -287,10 +307,13 @@ function scheduleSync() {
 
 function removeStaleOverlays() {
   if (!doc) return;
-  try {
-    var existing = doc.getElementById ? doc.getElementById(OVERLAY_ID) : null;
-    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
-  } catch (e) {}
+  var ids = [OVERLAY_ID, BEAM_LAYER_ID];
+  for (var j = 0; j < ids.length; j++) {
+    try {
+      var existing = doc.getElementById ? doc.getElementById(ids[j]) : null;
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+    } catch (e) {}
+  }
   try {
     if (typeof doc.querySelectorAll === 'function') {
       var nodes = doc.querySelectorAll('[' + OVERLAY_ATTR + '="true"]');
@@ -329,6 +352,12 @@ function unmount() {
     try { overlayEl.parentNode.removeChild(overlayEl); } catch (e) {}
   }
   overlayEl = null;
+
+  if (beamLayerEl && beamLayerEl.parentNode) {
+    try { beamLayerEl.parentNode.removeChild(beamLayerEl); } catch (e) {}
+  }
+  beamLayerEl = null;
+
   removeStaleOverlays();
 }
 
@@ -342,6 +371,11 @@ function mount() {
   var initialMode = (ctx && ctx.mode) || (rootEl && rootEl.getAttribute && rootEl.getAttribute('data-ag-theme-mode')) || 'light';
   overlayEl = buildOverlayNode(initialMode);
   body.appendChild(overlayEl);
+
+  if (!isPluginFrame) {
+    beamLayerEl = buildBeamLayer(initialMode);
+    body.appendChild(beamLayerEl);
+  }
 
   if (!isPluginFrame && typeof ResizeObserver !== 'undefined') {
     try {
@@ -394,7 +428,11 @@ function mount() {
 
 function update(mode) {
   if (!mounted || !overlayEl) return;
-  overlayEl.setAttribute('data-mode', mode === 'dark' ? 'dark' : 'light');
+  var nextMode = mode === 'dark' ? 'dark' : 'light';
+  overlayEl.setAttribute('data-mode', nextMode);
+  if (beamLayerEl) {
+    beamLayerEl.setAttribute('data-mode', nextMode);
+  }
   scheduleSync();
 }
 
