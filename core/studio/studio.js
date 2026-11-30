@@ -1,4 +1,4 @@
-  // AgyTheme Studio — Theme Gallery & Plugin Settings
+  // AgyTheme Studio — Adaptive Minimalist Theme Gallery & Settings
   // Host postMessage contract (window.parent):
   // in: agytheme:theme, agytheme:navigate, theme-change
   // out: agytheme:ready, agytheme:select-theme, agytheme:close-studio
@@ -12,6 +12,11 @@
     settings: null,
     doctor: null,
     themeReqSeq: 0,
+    settingsInFlight: false,
+    doctorInFlight: false,
+    userCheckedUpdate: false,
+    userCheckedDoctor: false,
+    doctorCheckNoticeTimer: 0,
     pollTimer: 0,
     rollbackConfirm: false,
     rollbackTimer: 0,
@@ -23,12 +28,12 @@
   };
 
   const MODULE_ITEMS = [
-    { key: 'theme', feature: 'theme', label: '主题外观', desc: '启用独立主题体系与侧栏主题画廊' },
-    { key: 'i18n', feature: 'i18n', label: '中文界面', desc: '将客户端菜单与提示本地化为中文' },
-    { key: 'metrics', feature: 'metrics', label: '实时用量', desc: '显示底部用量状态栏与右侧统计面板' },
-    { key: 'zoomShortcuts', feature: 'fixes', label: '快捷键缩放', desc: '启用界面缩放快捷键支持' },
-    { key: 'deadlockHealer', feature: 'fixes', label: '卡死恢复', desc: '自动检测并恢复界面短暂无响应' },
-    { key: 'customCss', feature: '', label: '自定义样式', desc: '加载配置目录中的个人样式覆盖' }
+    { key: 'theme', feature: 'theme', label: '主题外观' },
+    { key: 'i18n', feature: 'i18n', label: '中文界面' },
+    { key: 'metrics', feature: 'metrics', label: '实时用量' },
+    { key: 'zoomShortcuts', feature: 'fixes', label: '快捷键缩放' },
+    { key: 'deadlockHealer', feature: 'fixes', label: '卡死恢复' },
+    { key: 'customCss', feature: '', label: '自定义样式' }
   ];
 
   const urlParams = (() => {
@@ -51,6 +56,13 @@
   }
 
   const byId = (id) => document.getElementById(id);
+
+  function createEl(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined && text !== null) el.textContent = String(text);
+    return el;
+  }
 
   function postToHost(msg) {
     try {
@@ -95,7 +107,7 @@
       })
       .catch((err) => {
         if (err && err.name === 'AbortError') {
-          const te = new Error('请求超时，请稍后重试');
+          const te = new Error('请求超时');
           te.code = 'TIMEOUT';
           throw te;
         }
@@ -115,7 +127,7 @@
     st.toastTimer = setTimeout(() => {
       el.classList.remove('is-on');
       st.toastTimer = 0;
-    }, isErr ? 3600 : 2200);
+    }, isErr ? 3400 : 2000);
   }
 
   function fmtVer(v) {
@@ -123,28 +135,57 @@
     return s ? 'v' + s : 'v--';
   }
 
-  function parseHexRgb(hex) {
-    const raw = String(hex || '').trim().replace(/^#/, '');
-    if (raw.length === 3) {
-      const r = parseInt(raw[0] + raw[0], 16);
-      const g = parseInt(raw[1] + raw[1], 16);
-      const b = parseInt(raw[2] + raw[2], 16);
-      return Number.isNaN(r) ? null : [r, g, b];
+  function parseColorRgb(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    if (s[0] === '#') {
+      const hex = s.slice(1);
+      if (hex.length === 3) {
+        const r = parseInt(hex[0] + hex[0], 16);
+        const g = parseInt(hex[1] + hex[1], 16);
+        const b = parseInt(hex[2] + hex[2], 16);
+        return Number.isNaN(r) ? null : [r, g, b];
+      }
+      if (hex.length >= 6) {
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        return Number.isNaN(r) ? null : [r, g, b];
+      }
+      return null;
     }
-    if (raw.length === 6) {
-      const r = parseInt(raw.slice(0, 2), 16);
-      const g = parseInt(raw.slice(2, 4), 16);
-      const b = parseInt(raw.slice(4, 6), 16);
+    const m = s.match(/rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)/i);
+    if (m) {
+      const r = Number(m[1]);
+      const g = Number(m[2]);
+      const b = Number(m[3]);
       return Number.isNaN(r) ? null : [r, g, b];
     }
     return null;
   }
 
-  function isLightColor(hex) {
-    const rgb = parseHexRgb(hex);
+  function isLightColor(color) {
+    const rgb = parseColorRgb(color);
     if (!rgb) return st.mode !== 'dark';
     const lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
-    return lum > 0.56;
+    return lum > 0.58;
+  }
+
+  function syncAccentContrast() {
+    try {
+      const root = document.documentElement;
+      if (!root || typeof window.getComputedStyle !== 'function') return;
+      const accent = window.getComputedStyle(root).getPropertyValue('--st-accent').trim();
+      const rgb = parseColorRgb(accent);
+      if (!rgb) {
+        if (root.style && typeof root.style.removeProperty === 'function') {
+          root.style.removeProperty('--st-accent-fg');
+        }
+        return;
+      }
+      const lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+      root.style.setProperty('--st-accent-fg', lum > 0.62 ? '#111210' : '#FAF8F5');
+    } catch (e) {}
   }
 
   function setMode(mode) {
@@ -156,8 +197,7 @@
     if (root.getAttribute('data-ag-page-type') !== 'plugin') root.setAttribute('data-ag-page-type', 'plugin');
     root.style.colorScheme = want;
     if (document.body) document.body.classList.toggle('dark', want === 'dark');
-    const modeLabel = byId('ag-st-mode-label');
-    if (modeLabel) modeLabel.textContent = want === 'dark' ? '当前 · 深色' : '当前 · 浅色';
+    syncAccentContrast();
     if (changed && st.themes.length > 0) {
       st.themesSig = '';
       renderGallery();
@@ -194,76 +234,132 @@
         styleEl.textContent = d.css;
       }
     }
+    syncAccentContrast();
   }
 
-  function setTab(nextTab) {
-    const tab = nextTab === 'settings' ? 'settings' : 'gallery';
-    st.tab = tab;
-    document.querySelectorAll('.ag-st-tab[data-tab]').forEach((btn) => {
-      const on = btn.getAttribute('data-tab') === tab;
-      btn.classList.toggle('is-active', on);
-      btn.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
-    const galleryPanel = byId('ag-st-panel-gallery');
-    const settingsPanel = byId('ag-st-panel-settings');
-    if (galleryPanel) galleryPanel.hidden = tab !== 'gallery';
-    if (settingsPanel) settingsPanel.hidden = tab !== 'settings';
-    const scroller = byId('ag-st-scroll');
-    if (scroller) scroller.scrollTop = 0;
-    if (tab === 'settings') {
-      resetRollbackConfirm();
-      resetRelaunchConfirm();
-      st.relaunchError = '';
-      loadSettings();
-      loadDoctor();
+  function clearConfirmTimers() {
+    st.rollbackConfirm = false;
+    if (st.rollbackTimer) {
+      clearTimeout(st.rollbackTimer);
+      st.rollbackTimer = 0;
+    }
+    st.relaunchConfirm = false;
+    if (st.relaunchTimer) {
+      clearTimeout(st.relaunchTimer);
+      st.relaunchTimer = 0;
     }
   }
 
-  function createEl(tag, className, text) {
-    const el = document.createElement(tag);
-    if (className) el.className = className;
-    if (text !== undefined && text !== null) el.textContent = String(text);
-    return el;
+  function scheduleSafeRefresh() {
+    Promise.resolve().then(() => {
+      try {
+        loadSettings();
+      } catch (e) {}
+      try {
+        loadDoctor(false);
+      } catch (e) {}
+    });
+  }
+
+  // Synchronous, bulletproof, non-blocking tab switch
+  function setTab(nextTab) {
+    const tab = nextTab === 'settings' ? 'settings' : 'gallery';
+    st.tab = tab;
+
+    const tabBtns = document.querySelectorAll('.ag-st-tab[data-tab]');
+    for (let i = 0; i < tabBtns.length; i++) {
+      const btn = tabBtns[i];
+      const on = btn.getAttribute('data-tab') === tab;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      btn.tabIndex = on ? 0 : -1;
+    }
+
+    const galleryPanel = byId('ag-st-panel-gallery');
+    const settingsPanel = byId('ag-st-panel-settings');
+    const onGallery = tab === 'gallery';
+    const onSettings = tab === 'settings';
+
+    if (galleryPanel) {
+      galleryPanel.hidden = !onGallery;
+      galleryPanel.style.display = onGallery ? '' : 'none';
+      galleryPanel.classList.toggle('is-active', onGallery);
+    }
+    if (settingsPanel) {
+      settingsPanel.hidden = !onSettings;
+      settingsPanel.style.display = onSettings ? '' : 'none';
+      settingsPanel.classList.toggle('is-active', onSettings);
+    }
+
+    try {
+      const scroller = byId('ag-st-scroll');
+      if (scroller) scroller.scrollTop = 0;
+    } catch (e) {}
+
+    if (onSettings) {
+      clearConfirmTimers();
+      st.relaunchError = '';
+      try {
+        renderSettings();
+      } catch (e) {}
+      scheduleSafeRefresh();
+    }
+  }
+
+  function setInlineNote(el, text, tone) {
+    if (!el) return;
+    const msg = String(text || '').trim();
+    el.textContent = msg;
+    el.hidden = !msg;
+    el.className = 'ag-st-inline-note' + (tone === 'err' ? ' is-err' : tone === 'warn' ? ' is-warn' : '');
+  }
+
+  function buildSegmentRow(label, key, items) {
+    const row = createEl('div', 'ag-st-row');
+    const info = createEl('div', 'ag-st-row-info');
+    info.appendChild(createEl('div', 'ag-st-row-label', label));
+
+    const ctrl = createEl('div', 'ag-st-row-ctrl');
+    const seg = createEl('div', 'ag-st-seg');
+    seg.setAttribute('data-set-seg', key);
+    for (let i = 0; i < items.length; i++) {
+      const b = createEl('button', '', items[i].label);
+      b.type = 'button';
+      b.setAttribute('data-val', items[i].val);
+      seg.appendChild(b);
+    }
+    ctrl.appendChild(seg);
+    row.appendChild(info);
+    row.appendChild(ctrl);
+    return row;
   }
 
   function buildDom() {
     const app = createEl('div');
     app.id = 'ag-studio-app';
 
+    // Top 46px hairline bar: ONLY 主题 | 设置 tabs on left, 返回 ghost button on right
     const topbar = createEl('header', 'ag-st-topbar');
     const topInner = createEl('div', 'ag-st-topbar-inner');
 
-    const navLeft = createEl('div', 'ag-st-nav-left');
-    const brand = createEl('div', 'ag-st-brand');
-    const mark = createEl('span', 'ag-st-brand-mark');
-    mark.setAttribute('aria-hidden', 'true');
-    mark.innerHTML =
-      '<svg width="15" height="15" viewBox="0 0 16 16" fill="none">' +
-      '<circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.35"></circle>' +
-      '<path d="M8 1.75A6.25 6.25 0 0 1 8 14.25Z" fill="currentColor"></path>' +
-      '</svg>';
-    brand.appendChild(mark);
-    brand.appendChild(createEl('span', '', 'AgyTheme'));
-
-    const vsep = createEl('span', 'ag-st-vsep');
-    vsep.setAttribute('aria-hidden', 'true');
-
     const tabs = createEl('nav', 'ag-st-tabs');
+    tabs.id = 'ag-st-tabs';
     tabs.setAttribute('role', 'tablist');
-    tabs.setAttribute('aria-label', 'AgyTheme 导航');
+    tabs.setAttribute('aria-label', 'AgyTheme');
 
-    const tabGallery = createEl('button', 'ag-st-tab', '主题画廊');
+    const tabGallery = createEl('button', 'ag-st-tab');
     tabGallery.type = 'button';
     tabGallery.setAttribute('role', 'tab');
     tabGallery.setAttribute('data-tab', 'gallery');
     tabGallery.setAttribute('aria-controls', 'ag-st-panel-gallery');
+    tabGallery.appendChild(createEl('span', '', '主题'));
 
     const tabSettings = createEl('button', 'ag-st-tab');
     tabSettings.type = 'button';
     tabSettings.setAttribute('role', 'tab');
     tabSettings.setAttribute('data-tab', 'settings');
     tabSettings.setAttribute('aria-controls', 'ag-st-panel-settings');
-    tabSettings.appendChild(createEl('span', '', '插件设置'));
+    tabSettings.appendChild(createEl('span', '', '设置'));
     const updDot = createEl('i', 'ag-st-tab-dot');
     updDot.id = 'ag-st-upd-dot';
     tabSettings.appendChild(updDot);
@@ -271,23 +367,19 @@
     tabs.appendChild(tabGallery);
     tabs.appendChild(tabSettings);
 
-    navLeft.appendChild(brand);
-    navLeft.appendChild(vsep);
-    navLeft.appendChild(tabs);
-
     const backBtn = createEl('button', 'ag-st-back');
     backBtn.id = 'ag-st-back-btn';
     backBtn.type = 'button';
     backBtn.innerHTML =
-      '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M9.75 3.5L5.25 8l4.5 4.5"></path>' +
       '</svg>' +
-      '<span>返回对话</span>';
+      '<span>返回</span>';
     if (window.parent === window) {
       backBtn.hidden = true;
     }
 
-    topInner.appendChild(navLeft);
+    topInner.appendChild(tabs);
     topInner.appendChild(backBtn);
     topbar.appendChild(topInner);
 
@@ -296,66 +388,45 @@
 
     const main = createEl('main', 'ag-st-main');
 
-    // Panel 1: Theme Gallery
+    // Panel 1: Theme Gallery (artwork starts immediately, zero hero clutter)
     const galleryPanel = createEl('section', 'ag-st-panel');
     galleryPanel.id = 'ag-st-panel-gallery';
     galleryPanel.setAttribute('role', 'tabpanel');
-    galleryPanel.setAttribute('aria-label', '主题画廊');
-
-    const galHead = createEl('div', 'ag-st-head');
-    const galCopy = createEl('div', 'ag-st-head-copy');
-    galCopy.appendChild(createEl('h1', 'ag-st-title', '主题画廊'));
-    galCopy.appendChild(createEl('p', 'ag-st-subtitle', '选择一套视觉气质，主界面与统计面板将同步切换'));
-    const modeLabel = createEl('div', 'ag-st-head-meta', st.mode === 'dark' ? '当前 · 深色' : '当前 · 浅色');
-    modeLabel.id = 'ag-st-mode-label';
-    galHead.appendChild(galCopy);
-    galHead.appendChild(modeLabel);
+    galleryPanel.setAttribute('aria-label', '主题');
 
     const grid = createEl('div', 'ag-st-grid');
     grid.id = 'ag-st-grid';
-    grid.appendChild(createEl('div', 'ag-st-empty', '正在载入主题…'));
-
-    galleryPanel.appendChild(galHead);
+    grid.appendChild(createEl('div', 'ag-st-empty', '载入中…'));
     galleryPanel.appendChild(grid);
 
-    // Panel 2: Plugin Settings
+    // Panel 2: Adaptive 2-Column Minimalist Settings
     const settingsPanel = createEl('section', 'ag-st-panel');
     settingsPanel.id = 'ag-st-panel-settings';
     settingsPanel.setAttribute('role', 'tabpanel');
-    settingsPanel.setAttribute('aria-label', '插件设置');
+    settingsPanel.setAttribute('aria-label', '设置');
 
-    const setHead = createEl('div', 'ag-st-head');
-    const setCopy = createEl('div', 'ag-st-head-copy');
-    setCopy.appendChild(createEl('h1', 'ag-st-title', '插件设置'));
-    setCopy.appendChild(createEl('p', 'ag-st-subtitle', '界面显示、功能开关与运行状态管理'));
-    const verMeta = createEl('div', 'ag-st-head-meta', 'v--');
-    verMeta.id = 'ag-st-head-ver';
-    setHead.appendChild(setCopy);
-    setHead.appendChild(verMeta);
+    const setGrid = createEl('div', 'ag-st-settings-grid');
 
-    const setWrap = createEl('div', 'ag-st-settings-wrap');
-
-    // Section 1: 界面显示
-    const secDisplay = createEl('div', 'ag-st-sec');
-    secDisplay.appendChild(createEl('h2', 'ag-st-sec-title', '界面显示'));
-
+    // Section: 显示
+    const secDisplay = createEl('section', 'ag-st-sec ag-st-sec-display');
+    secDisplay.appendChild(createEl('h2', 'ag-st-sec-title', '显示'));
     secDisplay.appendChild(
-      buildSegmentRow('底部状态栏', '控制底部用量胶囊展示的信息密度', 'telemetryLayout', [
+      buildSegmentRow('状态栏', 'telemetryLayout', [
         { val: 'compact', label: '精简' },
         { val: 'detailed', label: '详细' }
       ])
     );
     secDisplay.appendChild(
-      buildSegmentRow('缓存统计口径', '切换缓存命中率的汇总范围', 'telemetryCacheMode', [
+      buildSegmentRow('缓存口径', 'telemetryCacheMode', [
         { val: 'step', label: '本轮' },
         { val: 'session', label: '整场' }
       ])
     );
-    setWrap.appendChild(secDisplay);
+    setGrid.appendChild(secDisplay);
 
-    // Section 2: 功能模块
-    const secMods = createEl('div', 'ag-st-sec');
-    secMods.appendChild(createEl('h2', 'ag-st-sec-title', '功能模块'));
+    // Section: 功能
+    const secMods = createEl('section', 'ag-st-sec ag-st-sec-modules');
+    secMods.appendChild(createEl('h2', 'ag-st-sec-title', '功能'));
     for (let i = 0; i < MODULE_ITEMS.length; i++) {
       const m = MODULE_ITEMS[i];
       const row = createEl('div', 'ag-st-row');
@@ -367,7 +438,6 @@
       tag.style.display = 'none';
       lbl.appendChild(tag);
       info.appendChild(lbl);
-      info.appendChild(createEl('div', 'ag-st-row-desc', m.desc));
 
       const ctrl = createEl('div', 'ag-st-row-ctrl');
       const sw = createEl('button', 'ag-st-sw');
@@ -382,25 +452,44 @@
       row.appendChild(ctrl);
       secMods.appendChild(row);
     }
-    setWrap.appendChild(secMods);
+    setGrid.appendChild(secMods);
 
-    // Section 3: 版本与更新
-    const secUpd = createEl('div', 'ag-st-sec');
-    secUpd.appendChild(createEl('h2', 'ag-st-sec-title', '版本与更新'));
+    // Section: 系统
+    const secSys = createEl('section', 'ag-st-sec ag-st-sec-system');
+    secSys.appendChild(createEl('h2', 'ag-st-sec-title', '系统'));
 
+    // 静默更新
+    const autoRow = createEl('div', 'ag-st-row');
+    const autoInfo = createEl('div', 'ag-st-row-info');
+    autoInfo.appendChild(createEl('div', 'ag-st-row-label', '静默更新'));
+    const autoCtrl = createEl('div', 'ag-st-row-ctrl');
+    const autoSw = createEl('button', 'ag-st-sw');
+    autoSw.id = 'ag-st-autoupd-sw';
+    autoSw.type = 'button';
+    autoSw.setAttribute('role', 'switch');
+    autoSw.setAttribute('aria-checked', 'false');
+    autoSw.setAttribute('aria-label', '静默更新');
+    autoCtrl.appendChild(autoSw);
+    autoRow.appendChild(autoInfo);
+    autoRow.appendChild(autoCtrl);
+    secSys.appendChild(autoRow);
+
+    // 版本
     const verRow = createEl('div', 'ag-st-row');
     verRow.id = 'ag-st-upd-row';
     const verInfo = createEl('div', 'ag-st-row-info');
     const verLabel = createEl('div', 'ag-st-row-label');
-    const updStateDot = createEl('i', 'ag-st-dot is-warn');
-    updStateDot.id = 'ag-st-ver-dot';
-    updStateDot.style.display = 'none';
+    const verDot = createEl('i', 'ag-st-dot is-warn');
+    verDot.id = 'ag-st-ver-dot';
+    verDot.style.display = 'none';
+    verLabel.appendChild(verDot);
+    verLabel.appendChild(createEl('span', '', '版本'));
     const verNum = createEl('span', 'ag-st-ver', 'v--');
     verNum.id = 'ag-st-ver';
-    verLabel.appendChild(updStateDot);
     verLabel.appendChild(verNum);
-    const updNote = createEl('div', 'ag-st-row-desc', '点击右侧按钮检查可用版本');
+    const updNote = createEl('div', 'ag-st-inline-note');
     updNote.id = 'ag-st-upd-note';
+    updNote.hidden = true;
     verInfo.appendChild(verLabel);
     verInfo.appendChild(updNote);
 
@@ -424,45 +513,24 @@
     verRow.appendChild(verInfo);
     verRow.appendChild(verCtrl);
     verRow.appendChild(prog);
-    secUpd.appendChild(verRow);
+    secSys.appendChild(verRow);
 
-    const autoRow = createEl('div', 'ag-st-row');
-    const autoInfo = createEl('div', 'ag-st-row-info');
-    autoInfo.appendChild(createEl('div', 'ag-st-row-label', '后台静默更新'));
-    autoInfo.appendChild(createEl('div', 'ag-st-row-desc', '检测到新版本时在后台自动完成更新'));
-    const autoCtrl = createEl('div', 'ag-st-row-ctrl');
-    const autoSw = createEl('button', 'ag-st-sw');
-    autoSw.id = 'ag-st-autoupd-sw';
-    autoSw.type = 'button';
-    autoSw.setAttribute('role', 'switch');
-    autoSw.setAttribute('aria-checked', 'false');
-    autoSw.setAttribute('aria-label', '后台静默更新');
-    autoCtrl.appendChild(autoSw);
-    autoRow.appendChild(autoInfo);
-    autoRow.appendChild(autoCtrl);
-    secUpd.appendChild(autoRow);
-    setWrap.appendChild(secUpd);
-
-    // Section 4: 运行状态
-    const secRun = createEl('div', 'ag-st-sec');
-    secRun.appendChild(createEl('h2', 'ag-st-sec-title', '运行状态'));
-
+    // 连接
     const docRow = createEl('div', 'ag-st-row');
     const docInfo = createEl('div', 'ag-st-row-info');
     const docLabel = createEl('div', 'ag-st-row-label');
-    const docDot = createEl('i', 'ag-st-dot');
+    const docDot = createEl('i', 'ag-st-dot is-idle');
     docDot.id = 'ag-st-doc-dot';
-    const docTitle = createEl('span', '', '连接状态');
-    docTitle.id = 'ag-st-doc-title';
     docLabel.appendChild(docDot);
-    docLabel.appendChild(docTitle);
-    const docNote = createEl('div', 'ag-st-row-desc', '正在检查运行状态…');
+    docLabel.appendChild(createEl('span', '', '连接'));
+    const docNote = createEl('div', 'ag-st-inline-note');
     docNote.id = 'ag-st-doc-note';
+    docNote.hidden = true;
     docInfo.appendChild(docLabel);
     docInfo.appendChild(docNote);
 
     const docCtrl = createEl('div', 'ag-st-row-ctrl');
-    const docBtn = createEl('button', 'ag-st-text-btn', '重新检测');
+    const docBtn = createEl('button', 'ag-st-text-btn', '重检');
     docBtn.id = 'ag-st-doc-btn';
     docBtn.type = 'button';
     const relaunchBtn = createEl('button', 'ag-st-btn is-primary', '重启连接');
@@ -473,24 +541,23 @@
     docCtrl.appendChild(relaunchBtn);
     docRow.appendChild(docInfo);
     docRow.appendChild(docCtrl);
-    secRun.appendChild(docRow);
+    secSys.appendChild(docRow);
 
+    // 配置目录
     const dirRow = createEl('div', 'ag-st-row');
     const dirInfo = createEl('div', 'ag-st-row-info');
     dirInfo.appendChild(createEl('div', 'ag-st-row-label', '配置目录'));
-    dirInfo.appendChild(createEl('div', 'ag-st-row-desc', '打开本地配置与自定义样式所在文件夹'));
     const dirCtrl = createEl('div', 'ag-st-row-ctrl');
-    const dirBtn = createEl('button', 'ag-st-btn', '打开目录');
+    const dirBtn = createEl('button', 'ag-st-btn', '打开');
     dirBtn.id = 'ag-st-dir-btn';
     dirBtn.type = 'button';
     dirCtrl.appendChild(dirBtn);
     dirRow.appendChild(dirInfo);
     dirRow.appendChild(dirCtrl);
-    secRun.appendChild(dirRow);
-    setWrap.appendChild(secRun);
+    secSys.appendChild(dirRow);
 
-    settingsPanel.appendChild(setHead);
-    settingsPanel.appendChild(setWrap);
+    setGrid.appendChild(secSys);
+    settingsPanel.appendChild(setGrid);
 
     main.appendChild(galleryPanel);
     main.appendChild(settingsPanel);
@@ -509,186 +576,511 @@
     bindEvents();
   }
 
-  function buildSegmentRow(label, desc, key, items) {
-    const row = createEl('div', 'ag-st-row');
-    const info = createEl('div', 'ag-st-row-info');
-    info.appendChild(createEl('div', 'ag-st-row-label', label));
-    info.appendChild(createEl('div', 'ag-st-row-desc', desc));
+  // ============================================================
+  // Living Miniature Artworks for Theme Gallery Cards
+  // ============================================================
 
-    const ctrl = createEl('div', 'ag-st-row-ctrl');
-    const seg = createEl('div', 'ag-st-seg');
-    seg.setAttribute('data-set-seg', key);
-    for (let i = 0; i < items.length; i++) {
-      const b = createEl('button', '', items[i].label);
-      b.type = 'button';
-      b.setAttribute('data-val', items[i].val);
-      seg.appendChild(b);
+  function buildTelemetryStrip(colors, heights, barRadius) {
+    const strip = createEl('div', 'ag-st-tele');
+    if (barRadius !== undefined) {
+      strip.style.setProperty('--p-bar-radius', barRadius);
     }
-    ctrl.appendChild(seg);
-    row.appendChild(info);
-    row.appendChild(ctrl);
-    return row;
+    const hs = heights || [58, 88, 44, 72];
+    for (let i = 0; i < 4; i++) {
+      const bar = createEl('i', 'ag-st-tele-bar');
+      const col = colors[i] || colors[0] || '#4C8DFF';
+      bar.style.height = (hs[i] || 60) + '%';
+      bar.style.backgroundColor = col;
+      bar.style.color = col;
+      strip.appendChild(bar);
+    }
+    return strip;
   }
 
-  function themePreviewConfig(t) {
-    const mode = st.mode === 'dark' ? 'dark' : 'light';
-    const rawSwatches = t && t.swatches && Array.isArray(t.swatches[mode]) ? t.swatches[mode] : [];
-    const fallback =
-      mode === 'dark'
-        ? ['#141414', '#1B1B1B', '#232323', '#5B9BFF']
-        : ['#EFEFEF', '#F7F7F7', '#FFFFFF', '#2B7FFF'];
-    const c0 = rawSwatches[0] || fallback[0];
-    const c1 = rawSwatches[1] || fallback[1];
-    const c2 = rawSwatches[2] || fallback[2];
-    const accent = (t && t.accent && t.accent[mode]) || rawSwatches[3] || fallback[3];
-    const canvasLight = isLightColor(c1);
-    const accentLight = isLightColor(accent);
-    const id = String((t && t.id) || 'classic');
+  function buildWashiStage(dark) {
+    const stage = createEl('div', 'ag-st-stage');
+    stage.setAttribute('data-preview', 'washi');
+    stage.setAttribute('aria-hidden', 'true');
 
-    const base = {
-      shell: c0,
-      canvas: c1,
-      composer: c2,
-      accent,
-      accentFg: accentLight ? '#121212' : '#FAF8F5',
-      ink: canvasLight ? '#181816' : '#F2F0EC',
-      inkMuted: canvasLight ? 'rgba(24, 24, 22, 0.36)' : 'rgba(242, 240, 236, 0.34)',
-      line: canvasLight ? 'rgba(24, 24, 22, 0.12)' : 'rgba(242, 240, 236, 0.14)',
-      selBg: canvasLight ? 'rgba(24, 24, 22, 0.08)' : 'rgba(242, 240, 236, 0.10)',
-      selFg: canvasLight ? '#181816' : '#F2F0EC',
-      radius: '7px',
-      btnRadius: '5px',
-      displayFont: 'var(--st-font-sans)',
-      displayWeight: '400',
-      displayTrack: '0.04em',
-      headline: (t && t.name) || id,
-      seal: false,
-      swatches: rawSwatches.length >= 4 ? rawSwatches.slice(0, 4) : [c0, c1, c2, accent]
-    };
+    const p = dark
+      ? {
+          canvas: '#1C1915',
+          composer: 'rgba(35, 31, 26, 0.88)',
+          ink: '#F4EDE0',
+          inkSoft: 'rgba(244, 237, 224, 0.28)',
+          inkMuted: 'rgba(244, 237, 224, 0.34)',
+          accent: '#D94B38',
+          line: 'rgba(232, 222, 204, 0.14)',
+          teleRule: 'rgba(232, 222, 204, 0.16)',
+          glow: 'rgba(217, 75, 56, 0.085)',
+          glow2: 'rgba(94, 158, 130, 0.09)',
+          mtn1: '#3C362D',
+          mtn2: '#2D2821',
+          mtn3: '#231F1A',
+          mist: '#D6A04E',
+          mistOp: '0.13',
+          vline: '#E8DECC',
+          vlineOp: '0.20',
+          bars: ['#5E9E82', '#5C8BB0', '#A4789E', '#D94B38']
+        }
+      : {
+          canvas: '#F8F3E8',
+          composer: 'rgba(252, 249, 242, 0.90)',
+          ink: '#1C1712',
+          inkSoft: 'rgba(28, 23, 18, 0.22)',
+          inkMuted: 'rgba(28, 23, 18, 0.28)',
+          accent: '#B83828',
+          line: 'rgba(28, 23, 18, 0.11)',
+          teleRule: 'rgba(28, 23, 18, 0.14)',
+          glow: 'rgba(184, 56, 40, 0.065)',
+          glow2: 'rgba(94, 158, 130, 0.075)',
+          mtn1: '#6D7E75',
+          mtn2: '#56605A',
+          mtn3: '#3F4440',
+          mist: '#F8F3E8',
+          mistOp: '0.82',
+          vline: '#2E261E',
+          vlineOp: '0.18',
+          bars: ['#5E9E82', '#5C8BB0', '#A4789E', '#D94B38']
+        };
 
-    if (id === 'washi') {
-      base.radius = '6px';
-      base.btnRadius = '5px';
-      base.displayFont = "'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif";
-      base.displayTrack = '0.08em';
-      base.seal = true;
-    } else if (id === 'monolith') {
-      base.radius = '1px';
-      base.btnRadius = '1px';
-      base.displayWeight = '300';
-      base.displayTrack = '0.02em';
-      base.selBg = accent;
-      base.selFg = base.accentFg;
-    } else if (id === 'eclipse') {
-      base.radius = '10px';
-      base.btnRadius = '6px';
-      base.displayWeight = '300';
-      base.displayTrack = '0.03em';
+    stage.style.setProperty('--p-canvas', p.canvas);
+    stage.style.setProperty('--p-composer', p.composer);
+    stage.style.setProperty('--p-ink', p.ink);
+    stage.style.setProperty('--p-ink-soft', p.inkSoft);
+    stage.style.setProperty('--p-ink-muted', p.inkMuted);
+    stage.style.setProperty('--p-accent', p.accent);
+    stage.style.setProperty('--p-line', p.line);
+    stage.style.setProperty('--p-tele-rule', p.teleRule);
+    stage.style.setProperty('--p-glow', p.glow);
+    stage.style.setProperty('--p-glow-2', p.glow2);
+
+    const gid = dark ? 'wd' : 'wl';
+    const svg =
+      '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs>' +
+      '<linearGradient id="ag-' + gid + '-m1" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="' + p.mtn1 + '" stop-opacity="' + (dark ? '0.42' : '0.16') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.mtn1 + '" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="ag-' + gid + '-m2" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="' + p.mtn2 + '" stop-opacity="' + (dark ? '0.68' : '0.22') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.mtn2 + '" stop-opacity="0.02"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="ag-' + gid + '-m3" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="' + p.mtn3 + '" stop-opacity="' + (dark ? '0.88' : '0.26') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.mtn3 + '" stop-opacity="0.04"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="ag-' + gid + '-vl" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="' + p.vline + '" stop-opacity="0"/>' +
+      '<stop offset="18%" stop-color="' + p.vline + '" stop-opacity="' + p.vlineOp + '"/>' +
+      '<stop offset="82%" stop-color="' + p.vline + '" stop-opacity="' + p.vlineOp + '"/>' +
+      '<stop offset="100%" stop-color="' + p.vline + '" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="ag-' + gid + '-mist" x1="0" y1="0" x2="1" y2="0">' +
+      '<stop offset="0%" stop-color="' + p.mist + '" stop-opacity="0"/>' +
+      '<stop offset="48%" stop-color="' + p.mist + '" stop-opacity="' + p.mistOp + '"/>' +
+      '<stop offset="100%" stop-color="' + p.mist + '" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '</defs>' +
+      // Subtle laid washi paper lines
+      '<g stroke="' + p.vline + '" stroke-opacity="' + (dark ? '0.032' : '0.035') + '" stroke-width="0.6">' +
+      '<line x1="0" y1="32" x2="320" y2="32"/>' +
+      '<line x1="0" y1="64" x2="320" y2="64"/>' +
+      '<line x1="0" y1="96" x2="320" y2="96"/>' +
+      '<line x1="0" y1="128" x2="320" y2="128"/>' +
+      '<line x1="0" y1="160" x2="320" y2="160"/>' +
+      '</g>' +
+      // Distant Song ink-wash mountains (3 layered silhouettes)
+      '<path d="M-8 148 Q46 106 108 124 T224 98 T328 118 L328 200 L-8 200 Z" fill="url(#ag-' + gid + '-m1)"/>' +
+      '<path d="M-8 164 Q64 128 134 146 T256 116 T328 138 L328 200 L-8 200 Z" fill="url(#ag-' + gid + '-m2)"/>' +
+      '<ellipse cx="188" cy="146" rx="130" ry="18" fill="url(#ag-' + gid + '-mist)"/>' +
+      '<path d="M-8 182 Q72 150 156 168 T328 156 L328 200 L-8 200 Z" fill="url(#ag-' + gid + '-m3)"/>' +
+      // Vertical scroll mounting ink hairline
+      '<rect x="52" y="14" width="0.8" height="172" fill="url(#ag-' + gid + '-vl)"/>' +
+      // Subtle top-right corner seal watermark ghost
+      '<rect x="282" y="18" width="14" height="14" rx="1.5" fill="none" stroke="' + p.accent + '" stroke-opacity="' + (dark ? '0.24' : '0.22') + '" stroke-width="0.8"/>' +
+      '<line x1="285.5" y1="25" x2="292.5" y2="25" stroke="' + p.accent + '" stroke-opacity="' + (dark ? '0.24' : '0.22') + '" stroke-width="0.7"/>' +
+      '<line x1="289" y1="21.5" x2="289" y2="28.5" stroke="' + p.accent + '" stroke-opacity="' + (dark ? '0.24' : '0.22') + '" stroke-width="0.7"/>' +
+      '</svg>';
+
+    stage.innerHTML = svg;
+
+    const fg = createEl('div', 'ag-st-art-fg');
+
+    const compose = createEl('div', 'ag-st-washi-compose');
+    const titleRow = createEl('div', 'ag-st-washi-title-row');
+    titleRow.appendChild(createEl('span', 'ag-st-washi-chars', '墨韵'));
+    titleRow.appendChild(createEl('span', 'ag-st-washi-seal', '印'));
+    compose.appendChild(titleRow);
+    compose.appendChild(createEl('div', 'ag-st-washi-stroke'));
+    fg.appendChild(compose);
+
+    const slip = createEl('div', 'ag-st-washi-slip');
+    slip.appendChild(createEl('span'));
+    slip.appendChild(createEl('i'));
+    fg.appendChild(slip);
+
+    fg.appendChild(buildTelemetryStrip(p.bars, [60, 88, 46, 74], '2px'));
+    stage.appendChild(fg);
+    return stage;
+  }
+
+  function buildEclipseStage(dark) {
+    const stage = createEl('div', 'ag-st-stage');
+    stage.setAttribute('data-preview', 'eclipse');
+    stage.setAttribute('aria-hidden', 'true');
+
+    const p = dark
+      ? {
+          canvas: '#090C12',
+          composer: 'rgba(20, 26, 40, 0.72)',
+          ink: '#F2F6FC',
+          inkMuted: 'rgba(214, 228, 250, 0.34)',
+          accent: '#F0C68C',
+          accent2: '#62A4FF',
+          line: 'rgba(180, 206, 248, 0.16)',
+          teleRule: 'rgba(180, 206, 248, 0.18)',
+          glow: 'rgba(98, 164, 255, 0.22)',
+          glow2: 'rgba(240, 198, 140, 0.18)',
+          specular: 'rgba(255, 255, 255, 0.22)',
+          arc: '#A9C8FA',
+          arcOp: '0.16',
+          star: '#EBF3FF',
+          core: '#090C12',
+          ring1: '#F0C68C',
+          ring2: '#62A4FF',
+          bars: ['#46D9B8', '#62A4FF', '#B28DFF', '#F0C68C']
+        }
+      : {
+          canvas: '#F2F6FC',
+          composer: 'rgba(255, 255, 255, 0.80)',
+          ink: '#0E1726',
+          inkMuted: 'rgba(14, 23, 38, 0.28)',
+          accent: '#3B6EC8',
+          accent2: '#62A4FF',
+          line: 'rgba(59, 110, 200, 0.18)',
+          teleRule: 'rgba(14, 23, 38, 0.14)',
+          glow: 'rgba(59, 110, 200, 0.15)',
+          glow2: 'rgba(98, 164, 255, 0.15)',
+          specular: 'rgba(255, 255, 255, 0.96)',
+          arc: '#3B6EC8',
+          arcOp: '0.16',
+          star: '#3B6EC8',
+          core: '#EFF4FB',
+          ring1: '#3B6EC8',
+          ring2: '#B28DFF',
+          bars: ['#24B596', '#3B7EE6', '#8564DC', '#D49A4A']
+        };
+
+    stage.style.setProperty('--p-canvas', p.canvas);
+    stage.style.setProperty('--p-composer', p.composer);
+    stage.style.setProperty('--p-ink', p.ink);
+    stage.style.setProperty('--p-ink-muted', p.inkMuted);
+    stage.style.setProperty('--p-accent', p.accent);
+    stage.style.setProperty('--p-accent-2', p.accent2);
+    stage.style.setProperty('--p-line', p.line);
+    stage.style.setProperty('--p-tele-rule', p.teleRule);
+    stage.style.setProperty('--p-glow', p.glow);
+    stage.style.setProperty('--p-glow-2', p.glow2);
+    stage.style.setProperty('--p-specular', p.specular);
+
+    const gid = dark ? 'ed' : 'el';
+    const svg =
+      '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs>' +
+      '<radialGradient id="ag-' + gid + '-corona" cx="50%" cy="50%" r="50%">' +
+      '<stop offset="46%" stop-color="' + p.ring1 + '" stop-opacity="' + (dark ? '0.46' : '0.26') + '"/>' +
+      '<stop offset="68%" stop-color="' + p.ring2 + '" stop-opacity="' + (dark ? '0.18' : '0.12') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.ring2 + '" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '<linearGradient id="ag-' + gid + '-ring" x1="0.15" y1="0.1" x2="0.85" y2="0.9">' +
+      '<stop offset="0%" stop-color="' + p.ring1 + '" stop-opacity="0.96"/>' +
+      '<stop offset="52%" stop-color="' + p.ring2 + '" stop-opacity="0.72"/>' +
+      '<stop offset="100%" stop-color="' + p.ring1 + '" stop-opacity="0.28"/>' +
+      '</linearGradient>' +
+      '<radialGradient id="ag-' + gid + '-flare" cx="50%" cy="50%" r="50%">' +
+      '<stop offset="0%" stop-color="#FFFFFF" stop-opacity="' + (dark ? '0.95' : '0.85') + '"/>' +
+      '<stop offset="42%" stop-color="' + p.ring1 + '" stop-opacity="0.52"/>' +
+      '<stop offset="100%" stop-color="' + p.ring1 + '" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '</defs>' +
+      // Observatory dome concentric celestial meridian arcs
+      '<g fill="none" stroke="' + p.arc + '" stroke-opacity="' + p.arcOp + '" stroke-width="0.7">' +
+      '<circle cx="160" cy="76" r="44"/>' +
+      '<circle cx="160" cy="76" r="76" stroke-dasharray="2 3"/>' +
+      '<circle cx="160" cy="76" r="114"/>' +
+      '<ellipse cx="160" cy="76" rx="142" ry="48" stroke-opacity="' + (dark ? '0.10' : '0.11') + '"/>' +
+      '<line x1="22" y1="76" x2="298" y2="76" stroke-opacity="' + (dark ? '0.09' : '0.10') + '"/>' +
+      '<line x1="160" y1="10" x2="160" y2="146" stroke-opacity="' + (dark ? '0.08' : '0.09') + '"/>' +
+      '</g>' +
+      // Pinpoint starlight dust
+      '<g fill="' + p.star + '">' +
+      '<circle cx="48" cy="34" r="1" opacity="0.55"/>' +
+      '<circle cx="78" cy="54" r="0.8" opacity="0.38"/>' +
+      '<circle cx="106" cy="24" r="0.9" opacity="0.46"/>' +
+      '<circle cx="222" cy="28" r="1.1" opacity="0.58"/>' +
+      '<circle cx="258" cy="46" r="0.8" opacity="0.42"/>' +
+      '<circle cx="282" cy="84" r="0.9" opacity="0.34"/>' +
+      '<circle cx="42" cy="112" r="0.8" opacity="0.32"/>' +
+      '<circle cx="236" cy="110" r="0.9" opacity="0.40"/>' +
+      '</g>' +
+      // Glowing solar eclipse corona & lunar occluding core
+      '<circle cx="160" cy="76" r="46" fill="url(#ag-' + gid + '-corona)"/>' +
+      '<circle cx="160" cy="76" r="23.5" fill="' + p.core + '" stroke="url(#ag-' + gid + '-ring)" stroke-width="1.45"/>' +
+      // Diamond-ring top-right refraction flare
+      '<circle cx="177" cy="60" r="9" fill="url(#ag-' + gid + '-flare)"/>' +
+      '<path d="M177 53 L177 67 M170 60 L184 60" stroke="#FFFFFF" stroke-opacity="' + (dark ? '0.68' : '0.52') + '" stroke-width="0.65"/>' +
+      '</svg>';
+
+    stage.innerHTML = svg;
+
+    const fg = createEl('div', 'ag-st-art-fg');
+    const prism = createEl('div', 'ag-st-eclipse-prism');
+    prism.appendChild(createEl('span'));
+    prism.appendChild(createEl('i'));
+    fg.appendChild(prism);
+
+    fg.appendChild(buildTelemetryStrip(p.bars, [54, 86, 68, 42], '2px'));
+    stage.appendChild(fg);
+    return stage;
+  }
+
+  function buildMonolithStage(dark) {
+    const stage = createEl('div', 'ag-st-stage');
+    stage.setAttribute('data-preview', 'monolith');
+    stage.setAttribute('aria-hidden', 'true');
+
+    const p = dark
+      ? {
+          canvas: '#171817',
+          composer: '#20211F',
+          ink: '#F5F4EF',
+          inkMuted: 'rgba(245, 244, 239, 0.42)',
+          signal: '#E5483B',
+          line: 'rgba(245, 244, 239, 0.14)',
+          lineStrong: 'rgba(245, 244, 239, 0.30)',
+          teleRule: 'rgba(245, 244, 239, 0.22)',
+          seam: '#F5F4EF',
+          seamOp: '0.065',
+          dotOp: '0.13',
+          beam: '#FFFDF7',
+          beamOp1: '0.105',
+          beamOp2: '0.025',
+          crossOp: '0.28',
+          bars: ['#4B83E8', '#E5483B', '#E5A038', '#EAE8E1']
+        }
+      : {
+          canvas: '#EDEAE3',
+          composer: '#F7F5F0',
+          ink: '#141514',
+          inkMuted: 'rgba(20, 21, 20, 0.44)',
+          signal: '#D13426',
+          line: 'rgba(20, 21, 20, 0.14)',
+          lineStrong: 'rgba(20, 21, 20, 0.28)',
+          teleRule: 'rgba(20, 21, 20, 0.24)',
+          seam: '#141514',
+          seamOp: '0.085',
+          dotOp: '0.15',
+          beam: '#FFFFFF',
+          beamOp1: '0.48',
+          beamOp2: '0.06',
+          crossOp: '0.28',
+          bars: ['#4B83E8', '#E5483B', '#E5A038', '#141514']
+        };
+
+    stage.style.setProperty('--p-canvas', p.canvas);
+    stage.style.setProperty('--p-composer', p.composer);
+    stage.style.setProperty('--p-ink', p.ink);
+    stage.style.setProperty('--p-ink-muted', p.inkMuted);
+    stage.style.setProperty('--p-signal', p.signal);
+    stage.style.setProperty('--p-line', p.line);
+    stage.style.setProperty('--p-line-strong', p.lineStrong);
+    stage.style.setProperty('--p-tele-rule', p.teleRule);
+
+    const gid = dark ? 'md' : 'ml';
+    const svg =
+      '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs>' +
+      '<linearGradient id="ag-' + gid + '-beam" x1="0.82" y1="0" x2="0.22" y2="1">' +
+      '<stop offset="0%" stop-color="' + p.beam + '" stop-opacity="' + p.beamOp1 + '"/>' +
+      '<stop offset="68%" stop-color="' + p.beam + '" stop-opacity="' + p.beamOp2 + '"/>' +
+      '<stop offset="100%" stop-color="' + p.beam + '" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '</defs>' +
+      // Concrete formwork panel seams
+      '<g stroke="' + p.seam + '" stroke-opacity="' + p.seamOp + '" stroke-width="0.75">' +
+      '<line x1="80" y1="0" x2="80" y2="200"/>' +
+      '<line x1="160" y1="0" x2="160" y2="200"/>' +
+      '<line x1="240" y1="0" x2="240" y2="200"/>' +
+      '<line x1="0" y1="66" x2="320" y2="66"/>' +
+      '<line x1="0" y1="134" x2="320" y2="134"/>' +
+      '</g>' +
+      // Fair-faced concrete tie-rod cone-dot grid
+      '<g fill="' + p.seam + '" fill-opacity="' + p.dotOp + '">' +
+      '<circle cx="20" cy="20" r="1.4"/><circle cx="60" cy="20" r="1.4"/>' +
+      '<circle cx="100" cy="20" r="1.4"/><circle cx="140" cy="20" r="1.4"/>' +
+      '<circle cx="180" cy="20" r="1.4"/><circle cx="220" cy="20" r="1.4"/>' +
+      '<circle cx="260" cy="20" r="1.4"/><circle cx="300" cy="20" r="1.4"/>' +
+      '<circle cx="20" cy="100" r="1.4"/><circle cx="60" cy="100" r="1.4"/>' +
+      '<circle cx="100" cy="100" r="1.4"/><circle cx="140" cy="100" r="1.4"/>' +
+      '<circle cx="180" cy="100" r="1.4"/><circle cx="220" cy="100" r="1.4"/>' +
+      '<circle cx="260" cy="100" r="1.4"/><circle cx="300" cy="100" r="1.4"/>' +
+      '<circle cx="180" cy="166" r="1.4"/><circle cx="220" cy="166" r="1.4"/>' +
+      '<circle cx="260" cy="166" r="1.4"/><circle cx="300" cy="166" r="1.4"/>' +
+      '</g>' +
+      // Ando diagonal architectural skylight beam
+      '<polygon points="204,0 288,0 162,200 72,200" fill="url(#ag-' + gid + '-beam)"/>' +
+      '<line x1="204" y1="0" x2="72" y2="200" stroke="' + p.beam + '" stroke-opacity="' + (dark ? '0.13' : '0.45') + '" stroke-width="0.75"/>' +
+      // 4-corner architectural registration crosshairs (+)
+      '<g stroke="' + p.seam + '" stroke-opacity="' + p.crossOp + '" stroke-width="0.85">' +
+      '<path d="M12 8 V16 M8 12 H16"/>' +
+      '<path d="M308 8 V16 M304 12 H312"/>' +
+      '<path d="M12 184 V192 M8 188 H16"/>' +
+      '<path d="M308 184 V192 M304 188 H312"/>' +
+      '</g>' +
+      '</svg>';
+
+    stage.innerHTML = svg;
+
+    const fg = createEl('div', 'ag-st-art-fg');
+
+    const block = createEl('div', 'ag-st-mono-block');
+    block.appendChild(createEl('i', 'ag-st-mono-bar'));
+    const copy = createEl('div', 'ag-st-mono-copy');
+    copy.appendChild(createEl('span', 'ag-st-mono-index', '03'));
+    copy.appendChild(createEl('span', 'ag-st-mono-title', '清水'));
+    copy.appendChild(createEl('i', 'ag-st-mono-datum'));
+    block.appendChild(copy);
+    fg.appendChild(block);
+
+    const draft = createEl('div', 'ag-st-mono-draft');
+    draft.appendChild(createEl('span'));
+    draft.appendChild(createEl('i'));
+    fg.appendChild(draft);
+
+    fg.appendChild(buildTelemetryStrip(p.bars, [74, 92, 52, 66], '0px'));
+    stage.appendChild(fg);
+    return stage;
+  }
+
+  function buildClassicStage(t, dark) {
+    const isClassic = !t || t.id === 'classic';
+    const stage = createEl('div', 'ag-st-stage');
+    stage.setAttribute('data-preview', isClassic ? 'classic' : 'custom');
+    stage.setAttribute('aria-hidden', 'true');
+
+    const rawSwatches = t && t.swatches && Array.isArray(t.swatches[dark ? 'dark' : 'light']) ? t.swatches[dark ? 'dark' : 'light'] : [];
+    const fallback = dark
+      ? ['#121316', '#18191D', '#22242A', '#4C8DFF']
+      : ['#EFF1F5', '#F9FAFB', '#FFFFFF', '#2B7FFF'];
+
+    const shell = isClassic ? fallback[0] : rawSwatches[0] || fallback[0];
+    const canvas = isClassic ? fallback[1] : rawSwatches[1] || fallback[1];
+    const composer = isClassic ? fallback[2] : rawSwatches[2] || fallback[2];
+    const accent = isClassic
+      ? fallback[3]
+      : (t && t.accent && t.accent[dark ? 'dark' : 'light']) || rawSwatches[3] || fallback[3];
+    const lightCanvas = isLightColor(canvas);
+
+    stage.style.setProperty('--p-shell', shell);
+    stage.style.setProperty('--p-canvas', canvas);
+    stage.style.setProperty('--p-composer', composer);
+    stage.style.setProperty('--p-accent', accent);
+    stage.style.setProperty('--p-ink', lightCanvas ? '#14161A' : '#F2F4F8');
+    stage.style.setProperty('--p-ink-muted', lightCanvas ? 'rgba(20, 22, 26, 0.28)' : 'rgba(242, 244, 248, 0.30)');
+    stage.style.setProperty('--p-line', lightCanvas ? 'rgba(20, 22, 26, 0.09)' : 'rgba(255, 255, 255, 0.09)');
+    stage.style.setProperty('--p-tele-rule', lightCanvas ? 'rgba(20, 22, 26, 0.12)' : 'rgba(255, 255, 255, 0.14)');
+    stage.style.setProperty('--p-sel-bg', lightCanvas ? 'rgba(43, 127, 255, 0.11)' : 'rgba(76, 141, 255, 0.14)');
+    stage.style.setProperty('--p-glow', lightCanvas ? 'rgba(43, 127, 255, 0.09)' : 'rgba(76, 141, 255, 0.14)');
+
+    const bars = isClassic
+      ? dark
+        ? ['#34D399', '#4C8DFF', '#A78BFA', '#F59E0B']
+        : ['#10B981', '#2B7FFF', '#7C3AED', '#D97706']
+      : [accent, '#34D399', '#A78BFA', '#F59E0B'];
+
+    const safeKey = String((t && t.id) || 'classic').replace(/[^a-zA-Z0-9_-]/g, '') || 'x';
+    const gid = (isClassic ? 'c' : 'x-' + safeKey) + (dark ? '-d' : '-l');
+    stage.innerHTML =
+      '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs>' +
+      '<linearGradient id="ag-' + gid + '-h" x1="0" y1="0" x2="1" y2="0">' +
+      '<stop offset="0%" stop-color="' + accent + '" stop-opacity="0"/>' +
+      '<stop offset="50%" stop-color="' + accent + '" stop-opacity="' + (dark ? '0.28' : '0.22') + '"/>' +
+      '<stop offset="100%" stop-color="' + accent + '" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '</defs>' +
+      '<rect x="78" y="0" width="242" height="1" fill="url(#ag-' + gid + '-h)"/>' +
+      '</svg>';
+
+    const fg = createEl('div', 'ag-st-art-fg');
+    const shellEl = createEl('div', 'ag-st-cls-shell');
+
+    const side = createEl('div', 'ag-st-cls-side');
+    const widths = [
+      { w: '74%', sel: true },
+      { w: '56%', sel: false },
+      { w: '68%', sel: false },
+      { w: '48%', sel: false }
+    ];
+    for (let i = 0; i < widths.length; i++) {
+      const r = createEl('div', 'ag-st-cls-nav' + (widths[i].sel ? ' is-sel' : ''));
+      const line = createEl('i');
+      line.style.width = widths[i].w;
+      r.appendChild(line);
+      side.appendChild(r);
     }
-    return base;
+
+    const body = createEl('div', 'ag-st-cls-body');
+    const lines = createEl('div', 'ag-st-cls-lines');
+    lines.appendChild(createEl('span'));
+    lines.appendChild(createEl('span'));
+    lines.appendChild(createEl('span'));
+    body.appendChild(lines);
+
+    const island = createEl('div', 'ag-st-cls-island');
+    island.appendChild(createEl('span'));
+    island.appendChild(createEl('i'));
+    body.appendChild(island);
+
+    shellEl.appendChild(side);
+    shellEl.appendChild(body);
+    fg.appendChild(shellEl);
+    fg.appendChild(buildTelemetryStrip(bars, [66, 84, 50, 72], '2px'));
+    stage.appendChild(fg);
+    return stage;
+  }
+
+  function renderArtworkStage(t) {
+    const id = String((t && t.id) || 'classic');
+    const dark = st.mode === 'dark';
+    if (id === 'washi') return buildWashiStage(dark);
+    if (id === 'eclipse') return buildEclipseStage(dark);
+    if (id === 'monolith') return buildMonolithStage(dark);
+    return buildClassicStage(t, dark);
   }
 
   function renderThemeCard(t) {
     const id = String(t.id || '');
     const active = id !== '' && id === st.activeTheme;
-    const pv = themePreviewConfig(t);
 
     const card = createEl('button', 'ag-st-card' + (active ? ' is-active' : ''));
     card.type = 'button';
     card.setAttribute('data-theme-id', id);
     card.setAttribute('aria-pressed', active ? 'true' : 'false');
 
-    const stage = createEl('div', 'ag-st-stage');
-    stage.setAttribute('data-preview', id);
-    stage.setAttribute('aria-hidden', 'true');
-    stage.style.setProperty('--p-shell', pv.shell);
-    stage.style.setProperty('--p-canvas', pv.canvas);
-    stage.style.setProperty('--p-composer', pv.composer);
-    stage.style.setProperty('--p-accent', pv.accent);
-    stage.style.setProperty('--p-accent-fg', pv.accentFg);
-    stage.style.setProperty('--p-ink', pv.ink);
-    stage.style.setProperty('--p-ink-muted', pv.inkMuted);
-    stage.style.setProperty('--p-line', pv.line);
-    stage.style.setProperty('--p-sel-bg', pv.selBg);
-    stage.style.setProperty('--p-sel-fg', pv.selFg);
-    stage.style.setProperty('--p-radius', pv.radius);
-    stage.style.setProperty('--p-btn-radius', pv.btnRadius);
-    stage.style.setProperty('--p-display-font', pv.displayFont);
-    stage.style.setProperty('--p-display-weight', pv.displayWeight);
-    stage.style.setProperty('--p-display-track', pv.displayTrack);
+    card.appendChild(renderArtworkStage(t));
 
-    const side = createEl('div', 'ag-st-stage-side');
-    const miniNew = createEl('div', 'ag-st-mini-new');
-    miniNew.appendChild(createEl('i'));
-    side.appendChild(miniNew);
+    // Ultra-minimal footer: ONLY 4-char theme name left + quiet active indicator right
+    const foot = createEl('div', 'ag-st-card-foot');
+    foot.appendChild(createEl('span', 'ag-st-card-name', t.name || id));
+    const activeBadge = createEl('span', 'ag-st-card-active');
+    activeBadge.appendChild(createEl('i'));
+    activeBadge.appendChild(createEl('span', '', '当前'));
+    foot.appendChild(activeBadge);
 
-    const rowWidths = [
-      { w: '72%', sel: true },
-      { w: '56%', sel: false },
-      { sep: true },
-      { w: '80%', sel: false },
-      { w: '62%', sel: false }
-    ];
-    for (let i = 0; i < rowWidths.length; i++) {
-      const r = rowWidths[i];
-      if (r.sep) {
-        side.appendChild(createEl('div', 'ag-st-mini-sep'));
-      } else {
-        const row = createEl('div', 'ag-st-mini-row' + (r.sel ? ' is-sel' : ''));
-        const bar = createEl('i');
-        bar.style.width = r.w;
-        row.appendChild(bar);
-        side.appendChild(row);
-      }
-    }
-
-    const stageMain = createEl('div', 'ag-st-stage-main');
-    const hero = createEl('div', 'ag-st-mini-hero');
-    const hl = createEl('div', 'ag-st-mini-headline');
-    hl.appendChild(createEl('span', '', pv.headline));
-    if (pv.seal) {
-      hl.appendChild(createEl('i', 'ag-st-mini-seal'));
-    }
-    hero.appendChild(hl);
-    hero.appendChild(createEl('div', 'ag-st-mini-subline'));
-
-    const composer = createEl('div', 'ag-st-mini-composer');
-    composer.appendChild(createEl('div', 'ag-st-mini-input'));
-    composer.appendChild(createEl('div', 'ag-st-mini-send'));
-
-    stageMain.appendChild(hero);
-    stageMain.appendChild(composer);
-
-    stage.appendChild(side);
-    stage.appendChild(stageMain);
-
-    const meta = createEl('div', 'ag-st-card-meta');
-    const top = createEl('div', 'ag-st-card-top');
-    top.appendChild(createEl('span', 'ag-st-card-name', t.name || id));
-    const status = createEl('span', 'ag-st-card-status');
-    status.appendChild(createEl('i'));
-    status.appendChild(createEl('span', '', '使用中'));
-    top.appendChild(status);
-
-    const subRow = createEl('div', 'ag-st-card-subrow');
-    subRow.appendChild(createEl('span', 'ag-st-card-sub', t.subtitle || ''));
-    const swatches = createEl('span', 'ag-st-swatches');
-    swatches.setAttribute('aria-hidden', 'true');
-    for (let i = 0; i < pv.swatches.length; i++) {
-      const sw = createEl('i', 'ag-st-swatch');
-      sw.style.backgroundColor = pv.swatches[i];
-      swatches.appendChild(sw);
-    }
-    subRow.appendChild(swatches);
-
-    meta.appendChild(top);
-    meta.appendChild(subRow);
-    if (t.description) {
-      meta.appendChild(createEl('p', 'ag-st-card-desc', t.description));
-    }
-
-    card.appendChild(stage);
-    card.appendChild(meta);
+    card.appendChild(foot);
     card.addEventListener('click', () => selectTheme(id));
     return card;
   }
@@ -698,7 +1090,7 @@
     if (!grid) return;
     grid.textContent = '';
     if (!Array.isArray(st.themes) || st.themes.length === 0) {
-      grid.appendChild(createEl('div', 'ag-st-empty', '暂未发现可用主题'));
+      grid.appendChild(createEl('div', 'ag-st-empty', '暂无主题'));
       return;
     }
     const sorted = st.themes.slice().sort((a, b) => (Number(a.order) || 99) - (Number(b.order) || 99));
@@ -709,11 +1101,12 @@
 
   function syncGalleryActiveState() {
     const cards = document.querySelectorAll('.ag-st-card[data-theme-id]');
-    cards.forEach((card) => {
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
       const on = card.getAttribute('data-theme-id') === st.activeTheme;
       card.classList.toggle('is-active', on);
       card.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
+    }
   }
 
   function selectTheme(id) {
@@ -730,9 +1123,13 @@
       })
       .catch((err) => {
         if (seq !== st.themeReqSeq) return;
-        showToast((err && err.message) || '保存主题设置失败', true);
+        showToast((err && err.message) || '保存失败', true);
       });
   }
+
+  // ============================================================
+  // Settings Rendering (Silent by Default, Inline Feedback Only When Active/Warning)
+  // ============================================================
 
   function renderUpdateSection() {
     const s = st.settings;
@@ -742,9 +1139,6 @@
     const phase = u.phase || 'idle';
     const busy = phase === 'downloading' || phase === 'verifying' || phase === 'installing' || phase === 'restarting';
     const avail = Boolean(u.updateAvailable && u.latestVersion);
-
-    const headVer = byId('ag-st-head-ver');
-    if (headVer) headVer.textContent = cur;
 
     const tabDot = byId('ag-st-upd-dot');
     if (tabDot) tabDot.classList.toggle('is-on', avail && phase !== 'done');
@@ -760,8 +1154,7 @@
     if (busy) {
       if (verDot) verDot.style.display = 'inline-block';
       verEl.textContent = avail ? cur + ' → ' + latest : cur;
-      noteEl.className = 'ag-st-row-desc';
-      noteEl.textContent = u.message || '正在获取并应用更新…';
+      setInlineNote(noteEl, u.message || '正在更新…', '');
       btn.className = 'ag-st-btn is-primary';
       btn.disabled = true;
       btn.textContent = phase === 'downloading' ? '下载中…' : phase === 'restarting' ? '重启中…' : '安装中…';
@@ -780,8 +1173,7 @@
     if (avail) {
       if (verDot) verDot.style.display = 'inline-block';
       verEl.textContent = cur + ' → ' + latest;
-      noteEl.className = 'ag-st-row-desc';
-      noteEl.textContent = u.releaseNote || '发现新版本，可立即更新';
+      setInlineNote(noteEl, u.releaseNote || '发现新版本', 'warn');
       btn.className = 'ag-st-btn is-primary';
       btn.disabled = false;
       btn.textContent = '立即更新';
@@ -795,20 +1187,15 @@
     btn.textContent = phase === 'checking' ? '检查中…' : '检查更新';
 
     if (u.error) {
-      noteEl.textContent = u.error;
-      noteEl.className = 'ag-st-row-desc is-err';
+      setInlineNote(noteEl, u.error, 'err');
     } else if (phase === 'done') {
-      noteEl.textContent = u.message || '已更新并生效';
-      noteEl.className = 'ag-st-row-desc';
-    } else if (u.checkStatus === 'no_release') {
-      noteEl.textContent = '暂无发布版本';
-      noteEl.className = 'ag-st-row-desc';
-    } else if (u.checkStatus === 'up_to_date') {
-      noteEl.textContent = '当前已是最新版本';
-      noteEl.className = 'ag-st-row-desc';
+      setInlineNote(noteEl, u.message || '已更新', '');
+    } else if (st.userCheckedUpdate && u.checkStatus === 'no_release') {
+      setInlineNote(noteEl, '暂无发布版本', '');
+    } else if (st.userCheckedUpdate && u.checkStatus === 'up_to_date') {
+      setInlineNote(noteEl, '已是最新', '');
     } else {
-      noteEl.textContent = '当前版本运行正常';
-      noteEl.className = 'ag-st-row-desc';
+      setInlineNote(noteEl, '', '');
     }
   }
 
@@ -834,9 +1221,10 @@
         const sw = document.querySelector('[data-set-mod="' + item.key + '"]');
         if (!sw) continue;
         const installed = !item.feature || feats[item.feature] !== false;
-        const modVal = cfg.modules && Object.prototype.hasOwnProperty.call(cfg.modules, item.key)
-          ? Boolean(cfg.modules[item.key])
-          : installed;
+        const modVal =
+          cfg.modules && Object.prototype.hasOwnProperty.call(cfg.modules, item.key)
+            ? Boolean(cfg.modules[item.key])
+            : installed;
         const on = installed && modVal;
         sw.classList.toggle('is-on', on);
         sw.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -857,79 +1245,61 @@
         const show = Boolean(s.rollbackAvailable);
         rbBtn.style.display = show ? 'inline-flex' : 'none';
         rbBtn.classList.toggle('is-confirm', st.rollbackConfirm);
-        if (st.rollbackConfirm) {
-          rbBtn.textContent = '确认回滚？';
-        } else {
-          rbBtn.textContent = s.prevVersion ? '回滚至 ' + fmtVer(s.prevVersion) : '回滚版本';
-        }
+        rbBtn.textContent = st.rollbackConfirm ? '确认回滚？' : '回滚';
       }
     }
 
     const docDot = byId('ag-st-doc-dot');
-    const docTitle = byId('ag-st-doc-title');
     const docNote = byId('ag-st-doc-note');
     const relaunchBtn = byId('ag-st-relaunch-btn');
-    if (docDot && docTitle && docNote && relaunchBtn) {
+    if (docDot && docNote && relaunchBtn) {
       const doc = st.doctor;
       const disconnected = Boolean(doc && doc.cdpReachable === false);
       if (!doc) {
-        docDot.className = 'ag-st-dot';
-        docTitle.textContent = '连接状态';
-        docNote.className = 'ag-st-row-desc';
-        docNote.textContent = '正在检查运行状态…';
+        docDot.className = 'ag-st-dot is-idle';
+        setInlineNote(docNote, st.userCheckedDoctor ? '检测中…' : '', '');
         relaunchBtn.style.display = 'none';
       } else if (disconnected) {
         docDot.className = 'ag-st-dot is-warn';
         relaunchBtn.style.display = 'inline-flex';
         if (st.relaunching) {
-          docTitle.textContent = '正在重启客户端';
-          docNote.className = 'ag-st-row-desc';
-          docNote.textContent = '重启完成后将自动恢复主题与界面增强';
+          setInlineNote(docNote, '正在重启连接…', '');
           relaunchBtn.textContent = '重启中…';
           relaunchBtn.className = 'ag-st-btn';
           relaunchBtn.disabled = true;
         } else if (st.relaunchConfirm) {
-          docTitle.textContent = '检测到活跃对话';
-          docNote.className = 'ag-st-row-desc';
-          docNote.textContent = st.relaunchError || '当前有对话正在运行，再次点击将强制重启客户端';
+          setInlineNote(docNote, st.relaunchError || '有活跃对话，再次点击强制重启', 'warn');
           relaunchBtn.textContent = '确认重启？';
           relaunchBtn.className = 'ag-st-btn is-warn';
           relaunchBtn.disabled = false;
         } else if (doc.pendingRelaunch) {
-          docTitle.textContent = '等待对话空闲后自动连接';
-          docNote.className = 'ag-st-row-desc';
-          docNote.textContent = st.relaunchError || '当前对话结束后将自动重启连接，也可立即重启';
+          setInlineNote(docNote, st.relaunchError || '对话空闲后自动重连', 'warn');
           relaunchBtn.textContent = '立即重启';
           relaunchBtn.className = 'ag-st-btn is-primary';
           relaunchBtn.disabled = false;
         } else {
-          docTitle.textContent = '客户端连接未就绪';
-          docNote.className = st.relaunchError ? 'ag-st-row-desc is-err' : 'ag-st-row-desc';
-          docNote.textContent = st.relaunchError || '重启客户端即可恢复主题外观、中文界面与底部状态栏';
+          setInlineNote(docNote, st.relaunchError || '连接未就绪', st.relaunchError ? 'err' : 'warn');
           relaunchBtn.textContent = '重启连接';
           relaunchBtn.className = 'ag-st-btn is-primary';
           relaunchBtn.disabled = false;
         }
-      } else {
-        docDot.className = 'ag-st-dot' + (doc.ok ? '' : ' is-warn');
-        docTitle.textContent = doc.ok ? '运行正常' : '状态异常';
-        docNote.className = doc.ok ? 'ag-st-row-desc' : 'ag-st-row-desc is-err';
-        const rawSummary = String(doc.summary || '').trim();
-        const cleanSummary =
-          !rawSummary || /\bCDP\b/i.test(rawSummary)
-            ? doc.ok
-              ? '客户端已连接，主题与统计服务运行正常'
-              : '请尝试重新检测运行状态'
-            : rawSummary;
-        docNote.textContent = cleanSummary;
+      } else if (doc.ok) {
+        docDot.className = 'ag-st-dot';
         relaunchBtn.style.display = 'none';
+        setInlineNote(docNote, st.userCheckedDoctor ? '已连接' : '', '');
+      } else {
+        docDot.className = 'ag-st-dot is-warn';
+        relaunchBtn.style.display = 'none';
+        const rawSummary = String(doc.summary || '').trim();
+        const cleanSummary = !rawSummary || /\bCDP\b/i.test(rawSummary) ? '连接异常' : rawSummary;
+        setInlineNote(docNote, cleanSummary, 'err');
       }
     }
   }
 
   function themesSignature(list) {
     if (!Array.isArray(list) || list.length === 0) return '';
-    return st.mode + '|' + list.map((t) => [t.id, t.name, t.subtitle, t.order, t.version].join(':')).join(';');
+    return st.mode + '|' + list.map((t) => [t.id, t.name, t.order].join(':')).join(';');
   }
 
   function applySettingsData(data, keepActiveTheme) {
@@ -964,6 +1334,8 @@
   }
 
   function loadSettings() {
+    if (st.settingsInFlight) return Promise.resolve();
+    st.settingsInFlight = true;
     return apiFetch('/api/settings', 'GET')
       .then((data) => {
         applySettingsData(data, false);
@@ -983,22 +1355,44 @@
         const grid = byId('ag-st-grid');
         if (grid && st.themes.length === 0) {
           grid.textContent = '';
-          grid.appendChild(createEl('div', 'ag-st-empty', '未能连接到本地服务'));
+          grid.appendChild(createEl('div', 'ag-st-empty', '未连接到本地服务'));
         }
+      })
+      .finally(() => {
+        st.settingsInFlight = false;
       });
   }
 
-  function loadDoctor() {
-    const docNote = byId('ag-st-doc-note');
-    if (docNote) docNote.textContent = '正在检查运行状态…';
+  function loadDoctor(fromUser) {
+    if (fromUser) {
+      st.userCheckedDoctor = true;
+      if (st.doctorCheckNoticeTimer) {
+        clearTimeout(st.doctorCheckNoticeTimer);
+        st.doctorCheckNoticeTimer = 0;
+      }
+      const docNote = byId('ag-st-doc-note');
+      setInlineNote(docNote, '检测中…', '');
+    }
+    if (st.doctorInFlight) return Promise.resolve();
+    st.doctorInFlight = true;
     return apiFetch('/api/doctor', 'GET')
       .then((data) => {
         st.doctor = data;
         renderSettings();
+        if (fromUser && data && data.ok && data.cdpReachable !== false) {
+          st.doctorCheckNoticeTimer = setTimeout(() => {
+            st.userCheckedDoctor = false;
+            st.doctorCheckNoticeTimer = 0;
+            renderSettings();
+          }, 2200);
+        }
       })
       .catch(() => {
         st.doctor = { ok: false, summary: '本地服务连接中断' };
         renderSettings();
+      })
+      .finally(() => {
+        st.doctorInFlight = false;
       });
   }
 
@@ -1008,7 +1402,7 @@
         applySettingsData(data, true);
       })
       .catch((err) => {
-        showToast((err && err.message) || '保存设置失败', true);
+        showToast((err && err.message) || '保存失败', true);
       });
   }
 
@@ -1049,9 +1443,41 @@
   }
 
   function bindEvents() {
-    document.querySelectorAll('.ag-st-tab[data-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => setTab(btn.getAttribute('data-tab')));
-    });
+    const tabBtns = document.querySelectorAll('.ag-st-tab[data-tab]');
+    for (let i = 0; i < tabBtns.length; i++) {
+      tabBtns[i].addEventListener('click', (e) => {
+        const target =
+          (e.currentTarget && e.currentTarget.getAttribute && e.currentTarget) ||
+          (e.target && e.target.closest ? e.target.closest('.ag-st-tab[data-tab]') : null);
+        if (!target) return;
+        setTab(target.getAttribute('data-tab'));
+      });
+    }
+
+    const tabsEl = byId('ag-st-tabs');
+    if (tabsEl) {
+      tabsEl.addEventListener('keydown', (e) => {
+        const list = Array.prototype.slice.call(tabsEl.querySelectorAll('.ag-st-tab[data-tab]'));
+        if (list.length === 0) return;
+        const current = e.target && e.target.closest ? e.target.closest('.ag-st-tab[data-tab]') : null;
+        const idx = current ? list.indexOf(current) : 0;
+        let nextIdx = -1;
+        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % list.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + list.length) % list.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = list.length - 1;
+        else if ((e.key === 'Enter' || e.key === ' ') && current) {
+          e.preventDefault();
+          setTab(current.getAttribute('data-tab'));
+          return;
+        }
+        if (nextIdx >= 0 && list[nextIdx]) {
+          e.preventDefault();
+          list[nextIdx].focus();
+          setTab(list[nextIdx].getAttribute('data-tab'));
+        }
+      });
+    }
 
     const backBtn = byId('ag-st-back-btn');
     if (backBtn) {
@@ -1092,6 +1518,7 @@
     const updBtn = byId('ag-st-upd-btn');
     if (updBtn) {
       updBtn.addEventListener('click', () => {
+        st.userCheckedUpdate = true;
         const u = (st.settings && st.settings.update) || {};
         if (u.updateAvailable && u.latestVersion) {
           apiFetch('/api/update/apply', 'POST')
@@ -1155,7 +1582,7 @@
 
     const docBtn = byId('ag-st-doc-btn');
     if (docBtn) {
-      docBtn.addEventListener('click', () => loadDoctor());
+      docBtn.addEventListener('click', () => loadDoctor(true));
     }
 
     const relaunchBtn = byId('ag-st-relaunch-btn');
@@ -1171,7 +1598,7 @@
           .then(() => {
             setTimeout(() => {
               st.relaunching = false;
-              loadDoctor();
+              loadDoctor(false);
             }, 8000);
           })
           .catch((err) => {
@@ -1196,8 +1623,8 @@
     if (dirBtn) {
       dirBtn.addEventListener('click', () => {
         apiFetch('/api/open-dir', 'POST')
-          .then(() => showToast('已打开配置目录', false))
-          .catch((err) => showToast((err && err.message) || '打开配置目录失败', true));
+          .then(() => showToast('已打开目录', false))
+          .catch((err) => showToast((err && err.message) || '打开失败', true));
       });
     }
   }
@@ -1228,4 +1655,4 @@
   setTab(initialTab);
   postToHost({ type: 'agytheme:ready', page: 'studio' });
   loadSettings();
-  loadDoctor();
+  loadDoctor(false);
