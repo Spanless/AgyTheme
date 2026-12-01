@@ -4,13 +4,13 @@
   "subtitle": "天光穹顶 · 光学棱镜",
   "description": "以天文台穹顶星轨、Skyspace 天光漫射与蔡司暗房光学诠释失重感，暗色深邃星辉，浅色晴空澄澈。",
   "order": 2,
-  "version": "2.0.0",
+  "version": "3.0.0",
   "accent": {
-    "dark": "#F0C68C",
-    "light": "#2F6FE4"
+    "dark": "#E8BE82",
+    "light": "#2B67D9"
   },
   "swatches": {
-    "dark": ["#080A0F", "#0D1119", "#62A4FF", "#F0C68C"],
-    "light": ["#EAF0F8", "#F6F9FF", "#C87A2B", "#2F6FE4"]
+    "dark": ["#080A0F", "#0D1119", "#6BA8FF", "#E8BE82"],
+    "light": ["#EAF0F8", "#F6F9FF", "#C47A2E", "#2B67D9"]
   }
 }

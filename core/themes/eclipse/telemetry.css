@@ -1,5 +1,6 @@
 /* ==========================================================================
    日蚀暗房 (Eclipse Optics) — Swiss Observatory Telemetry & Live Metrics
+   Precision Anodized Zeiss Barrel Detents & Optical Instrument Clarity
    Scoped strictly under html[data-ag-theme="eclipse"]
    ========================================================================== */
 
@@ -21,59 +22,60 @@ html[data-ag-theme="eclipse"] body.dark,
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="eclipse"] body.dark :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
   /* Theme-bridge chart series tokens */
-  --ag-theme-c-cache: #46D9B8;
-  --ag-theme-c-fresh: #62A4FF;
-  --ag-theme-c-think: #B28DFF;
-  --ag-theme-c-resp: #F0C68C;
-  --ag-theme-c-mcp: #F29E56;
-  --ag-theme-c-wait: rgba(120, 133, 158, 0.36);
-  --ag-theme-c-cp: #62A4FF;
+  --ag-theme-c-cache: #46D6B5;
+  --ag-theme-c-fresh: #6BA8FF;
+  --ag-theme-c-think: #AE8DF8;
+  --ag-theme-c-resp: #E8BE82;
+  --ag-theme-c-mcp: #EFA05C;
+  --ag-theme-c-wait: rgba(125, 138, 163, 0.36);
+  --ag-theme-c-cp: #6BA8FF;
   --ag-theme-c-curve: #F4F7FF;
 
   /* Direct telemetry surface & chart tokens */
-  --ag-c-cache: #46D9B8;
-  --ag-c-fresh: #62A4FF;
-  --ag-c-think: #B28DFF;
-  --ag-c-resp: #F0C68C;
-  --ag-c-mcp: #F29E56;
-  --ag-c-wait: rgba(120, 133, 158, 0.36);
-  --ag-c-cp: #62A4FF;
+  --ag-c-cache: #46D6B5;
+  --ag-c-fresh: #6BA8FF;
+  --ag-c-think: #AE8DF8;
+  --ag-c-resp: #E8BE82;
+  --ag-c-mcp: #EFA05C;
+  --ag-c-wait: rgba(125, 138, 163, 0.36);
+  --ag-c-cp: #6BA8FF;
   --ag-c-curve: #F4F7FF;
-  --ag-c-warn: #F29E56;
-  --ag-c-warn-bg: rgba(242, 158, 86, 0.13);
-  --ag-c-warn-border: rgba(242, 158, 86, 0.28);
-  --ag-c-crit: #F0727A;
-  --ag-c-crit-bg: rgba(240, 114, 122, 0.13);
-  --ag-c-crit-border: rgba(240, 114, 122, 0.28);
+  --ag-c-warn: #EFA05C;
+  --ag-c-warn-bg: rgba(239, 160, 92, 0.12);
+  --ag-c-warn-border: rgba(239, 160, 92, 0.26);
+  --ag-c-crit: #EE727B;
+  --ag-c-crit-bg: rgba(238, 114, 123, 0.12);
+  --ag-c-crit-border: rgba(238, 114, 123, 0.26);
 
   --ag-dk-bg: #0B0F17;
   --ag-dk-atmosphere:
-    radial-gradient(ellipse 110% 42% at 50% -12%, rgba(98, 164, 255, 0.12) 0%, transparent 72%),
-    radial-gradient(ellipse 90% 34% at 50% 108%, rgba(240, 198, 140, 0.085) 0%, transparent 74%);
-  --ag-tt-bg: rgba(16, 21, 32, 0.94);
-  --ag-tt-border: rgba(176, 206, 255, 0.11);
-  --ag-tt-border-strong: rgba(176, 206, 255, 0.18);
-  --ag-tt-shadow: inset 0 1px 0 rgba(232, 242, 255, 0.13), 0 22px 48px -8px rgba(2, 5, 12, 0.82), 0 4px 14px rgba(2, 5, 12, 0.48);
-  --ag-tt-surface: rgba(176, 206, 255, 0.05);
-  --ag-tt-surface-hover: rgba(98, 164, 255, 0.085);
-  --ag-tt-surface-active: rgba(240, 198, 140, 0.14);
-  --ag-tt-hairline: rgba(176, 206, 255, 0.082);
+    radial-gradient(ellipse 110% 42% at 50% -14%, rgba(96, 156, 248, 0.10) 0%, transparent 72%),
+    radial-gradient(ellipse 90% 34% at 50% 110%, rgba(232, 190, 130, 0.068) 0%, transparent 74%);
+  --ag-tt-bg: rgba(17, 22, 34, 0.98);
+  --ag-tt-border: rgba(182, 210, 255, 0.115);
+  --ag-tt-border-strong: rgba(190, 214, 255, 0.165);
+  --ag-tt-shadow: 0 22px 50px -10px rgba(2, 5, 12, 0.86), 0 4px 14px -2px rgba(2, 5, 12, 0.54);
+  --ag-tt-surface: rgba(178, 206, 255, 0.048);
+  --ag-tt-surface-hover: rgba(152, 190, 255, 0.082);
+  --ag-tt-surface-active: rgba(196, 218, 255, 0.11);
+  --ag-tt-hairline: rgba(178, 206, 255, 0.082);
   --ag-tt-ink: #F4F7FF;
-  --ag-tt-ink-2: #B9C5DA;
-  --ag-tt-ink-3: #78859E;
-  --ag-tt-ink-4: #4F5B73;
-  --ag-tt-track: rgba(176, 206, 255, 0.09);
-  --ag-tt-accent: #F0C68C;
+  --ag-tt-ink-2: #BAC6DC;
+  --ag-tt-ink-3: #7D8AA3;
+  --ag-tt-ink-4: #525E76;
+  --ag-tt-track: rgba(178, 206, 255, 0.085);
+  --ag-tt-accent: #E8BE82;
   --ag-tt-accent-fg: #090C12;
-  --ag-tt-accent-bg: rgba(240, 198, 140, 0.14);
+  --ag-tt-accent-bg: rgba(232, 190, 130, 0.13);
 
-  --ag-dk-hero-glow: 0 0 24px rgba(240, 198, 140, 0.18);
-  --ag-dk-pill-active-bg: rgba(240, 198, 140, 0.16);
-  --ag-dk-pill-active-border: rgba(240, 198, 140, 0.34);
-  --ag-dk-pill-active-shadow: inset 0 1px 0 rgba(252, 234, 204, 0.24), 0 0 12px -2px rgba(240, 198, 140, 0.24);
-  --ag-dk-pill-active-fg: #F7DEC0;
-  --ag-dk-sec-specular: rgba(232, 242, 255, 0.045);
-  --ag-dk-row-hover-border: rgba(176, 206, 255, 0.16);
+  /* Precision Anodized Zeiss Barrel Detent */
+  --ag-dk-trough-bg: rgba(6, 9, 15, 0.72);
+  --ag-dk-trough-shadow: inset 0 0 4px rgba(2, 4, 10, 0.44);
+  --ag-dk-pill-active-bg: linear-gradient(180deg, #252E42 0%, #1B2233 100%);
+  --ag-dk-pill-active-border: rgba(210, 226, 255, 0.18);
+  --ag-dk-pill-active-shadow: 0 2px 6px -1px rgba(2, 5, 12, 0.58);
+  --ag-dk-pill-active-fg: #F4F7FF;
+  --ag-dk-row-hover-border: rgba(186, 212, 255, 0.16);
 }
 
 /* ---- Light Mode: 晴空天光 Daylight Observatory Spectrum ---- */
@@ -81,91 +83,92 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]):not(:has(> body.d
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
   /* Theme-bridge chart series tokens */
-  --ag-theme-c-cache: #0F9D85;
-  --ag-theme-c-fresh: #2F6FE4;
-  --ag-theme-c-think: #6D5BD0;
-  --ag-theme-c-resp: #C87A2B;
-  --ag-theme-c-mcp: #D97724;
-  --ag-theme-c-wait: rgba(101, 116, 141, 0.28);
-  --ag-theme-c-cp: #2F6FE4;
+  --ag-theme-c-cache: #0F9A83;
+  --ag-theme-c-fresh: #2B67D9;
+  --ag-theme-c-think: #6858C8;
+  --ag-theme-c-resp: #C47A2E;
+  --ag-theme-c-mcp: #D27322;
+  --ag-theme-c-wait: rgba(98, 113, 138, 0.28);
+  --ag-theme-c-cp: #2B67D9;
   --ag-theme-c-curve: #0E182A;
 
   /* Direct telemetry surface & chart tokens */
-  --ag-c-cache: #0F9D85;
-  --ag-c-fresh: #2F6FE4;
-  --ag-c-think: #6D5BD0;
-  --ag-c-resp: #C87A2B;
-  --ag-c-mcp: #D97724;
-  --ag-c-wait: rgba(101, 116, 141, 0.28);
-  --ag-c-cp: #2F6FE4;
+  --ag-c-cache: #0F9A83;
+  --ag-c-fresh: #2B67D9;
+  --ag-c-think: #6858C8;
+  --ag-c-resp: #C47A2E;
+  --ag-c-mcp: #D27322;
+  --ag-c-wait: rgba(98, 113, 138, 0.28);
+  --ag-c-cp: #2B67D9;
   --ag-c-curve: #0E182A;
-  --ag-c-warn: #D97724;
-  --ag-c-warn-bg: rgba(217, 119, 36, 0.11);
-  --ag-c-warn-border: rgba(217, 119, 36, 0.26);
-  --ag-c-crit: #D13C4E;
-  --ag-c-crit-bg: rgba(209, 60, 78, 0.10);
-  --ag-c-crit-border: rgba(209, 60, 78, 0.26);
+  --ag-c-warn: #D27322;
+  --ag-c-warn-bg: rgba(210, 115, 34, 0.10);
+  --ag-c-warn-border: rgba(210, 115, 34, 0.24);
+  --ag-c-crit: #CE3B4D;
+  --ag-c-crit-bg: rgba(206, 59, 77, 0.095);
+  --ag-c-crit-border: rgba(206, 59, 77, 0.24);
 
   --ag-dk-bg: #F2F6FD;
   --ag-dk-atmosphere:
-    radial-gradient(ellipse 110% 42% at 50% -12%, rgba(98, 164, 255, 0.15) 0%, transparent 72%),
-    radial-gradient(ellipse 90% 34% at 50% 108%, rgba(240, 198, 140, 0.15) 0%, transparent 74%);
-  --ag-tt-bg: rgba(255, 255, 255, 0.94);
+    radial-gradient(ellipse 110% 42% at 50% -14%, rgba(92, 154, 248, 0.125) 0%, transparent 72%),
+    radial-gradient(ellipse 90% 34% at 50% 110%, rgba(232, 188, 130, 0.115) 0%, transparent 74%);
+  --ag-tt-bg: rgba(253, 254, 255, 0.985);
   --ag-tt-border: rgba(14, 24, 42, 0.10);
-  --ag-tt-border-strong: rgba(47, 111, 228, 0.18);
-  --ag-tt-shadow: inset 0 1px 0 #FFFFFF, 0 16px 36px -6px rgba(14, 24, 42, 0.14), 0 2px 8px -2px rgba(14, 24, 42, 0.06);
-  --ag-tt-surface: rgba(47, 111, 228, 0.045);
-  --ag-tt-surface-hover: rgba(47, 111, 228, 0.08);
-  --ag-tt-surface-active: rgba(47, 111, 228, 0.12);
+  --ag-tt-border-strong: rgba(14, 24, 42, 0.13);
+  --ag-tt-shadow: 0 18px 40px -8px rgba(14, 24, 42, 0.15), 0 2px 8px -2px rgba(14, 24, 42, 0.065);
+  --ag-tt-surface: rgba(14, 24, 42, 0.036);
+  --ag-tt-surface-hover: rgba(47, 111, 228, 0.068);
+  --ag-tt-surface-active: rgba(47, 111, 228, 0.105);
   --ag-tt-hairline: rgba(14, 24, 42, 0.072);
   --ag-tt-ink: #0E182A;
   --ag-tt-ink-2: #3A4B66;
-  --ag-tt-ink-3: #65748D;
-  --ag-tt-ink-4: #95A3B9;
-  --ag-tt-track: rgba(14, 24, 42, 0.078);
-  --ag-tt-accent: #2F6FE4;
+  --ag-tt-ink-3: #62718A;
+  --ag-tt-ink-4: #92A0B6;
+  --ag-tt-track: rgba(14, 24, 42, 0.075);
+  --ag-tt-accent: #2B67D9;
   --ag-tt-accent-fg: #FFFFFF;
-  --ag-tt-accent-bg: rgba(47, 111, 228, 0.11);
+  --ag-tt-accent-bg: rgba(47, 111, 228, 0.105);
 
-  --ag-dk-hero-glow: 0 1px 12px rgba(47, 111, 228, 0.10);
-  --ag-dk-pill-active-bg: rgba(255, 255, 255, 0.96);
-  --ag-dk-pill-active-border: rgba(47, 111, 228, 0.26);
-  --ag-dk-pill-active-shadow: inset 0 1px 0 #FFFFFF, 0 2px 8px -2px rgba(47, 111, 228, 0.18);
-  --ag-dk-pill-active-fg: #1F57C4;
-  --ag-dk-sec-specular: rgba(255, 255, 255, 0.72);
-  --ag-dk-row-hover-border: rgba(47, 111, 228, 0.20);
+  /* Precision Machined Crystal Detent */
+  --ag-dk-trough-bg: rgba(14, 24, 42, 0.052);
+  --ag-dk-trough-shadow: inset 0 0 3px rgba(14, 24, 42, 0.05);
+  --ag-dk-pill-active-bg: linear-gradient(180deg, #FFFFFF 0%, #F3F7FF 100%);
+  --ag-dk-pill-active-border: rgba(47, 111, 228, 0.22);
+  --ag-dk-pill-active-shadow: 0 1px 4px rgba(14, 24, 42, 0.095);
+  --ag-dk-pill-active-fg: #163B8A;
+  --ag-dk-row-hover-border: rgba(47, 111, 228, 0.18);
 }
 
 /* ---- Live Metrics Pill Tokens (Composer Footer Integration) ---- */
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="eclipse"] body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
   --ag-lm-ink: #D5DFF0;
-  --ag-lm-ink-3: #78859E;
-  --ag-lm-hover: rgba(98, 164, 255, 0.10);
-  --ag-lm-open: rgba(240, 198, 140, 0.16);
-  --ag-lm-sep: rgba(176, 206, 255, 0.16);
-  --ag-lm-ring-trk: rgba(176, 206, 255, 0.15);
-  --ag-lm-ring: #62A4FF;
-  --ag-lm-warn: #F29E56;
-  --ag-lm-crit: #F0727A;
-  --ag-lm-cp: #62A4FF;
-  --ag-lm-shim: rgba(207, 216, 232, 0.56);
-  --ag-lm-shim-hi: #F0C68C;
+  --ag-lm-ink-3: #7D8AA3;
+  --ag-lm-hover: rgba(152, 190, 255, 0.095);
+  --ag-lm-open: rgba(196, 218, 255, 0.14);
+  --ag-lm-sep: rgba(178, 206, 255, 0.16);
+  --ag-lm-ring-trk: rgba(178, 206, 255, 0.15);
+  --ag-lm-ring: #6BA8FF;
+  --ag-lm-warn: #EFA05C;
+  --ag-lm-crit: #EE727B;
+  --ag-lm-cp: #6BA8FF;
+  --ag-lm-shim: rgba(206, 215, 231, 0.54);
+  --ag-lm-shim-hi: #E8BE82;
 }
 
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
   --ag-lm-ink: #27344A;
-  --ag-lm-ink-3: #65748D;
-  --ag-lm-hover: rgba(47, 111, 228, 0.075);
-  --ag-lm-open: rgba(47, 111, 228, 0.12);
+  --ag-lm-ink-3: #62718A;
+  --ag-lm-hover: rgba(47, 111, 228, 0.072);
+  --ag-lm-open: rgba(47, 111, 228, 0.115);
   --ag-lm-sep: rgba(14, 24, 42, 0.14);
   --ag-lm-ring-trk: rgba(14, 24, 42, 0.12);
-  --ag-lm-ring: #2F6FE4;
-  --ag-lm-warn: #D97724;
-  --ag-lm-crit: #D13C4E;
-  --ag-lm-cp: #2F6FE4;
-  --ag-lm-shim: rgba(39, 52, 74, 0.56);
-  --ag-lm-shim-hi: #2F6FE4;
+  --ag-lm-ring: #2B67D9;
+  --ag-lm-warn: #D27322;
+  --ag-lm-crit: #CE3B4D;
+  --ag-lm-cp: #2B67D9;
+  --ag-lm-shim: rgba(39, 52, 74, 0.54);
+  --ag-lm-shim-hi: #2B67D9;
 }
 
 /* ---- Telemetry Dock: Serene Swiss Observatory Optical Instrument ---- */
@@ -175,14 +178,10 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock {
   background-repeat: no-repeat !important;
 }
 
-/* Translucent frosted section dividers with subtle specular upper rim */
+/* Quiet calibrated section dividers */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-sec {
   border-bottom: 1px solid var(--ag-tt-hairline) !important;
-  box-shadow: inset 0 1px 0 var(--ag-dk-sec-specular);
-}
-
-html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-sec:first-child {
-  box-shadow: none;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-sec:last-child {
@@ -196,13 +195,14 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-t {
   color: var(--ag-tt-ink-3) !important;
 }
 
-/* Sculptural light-weight luminous tabular hero percentages & totals */
+/* Razor-crisp engraved tabular hero percentages & totals */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cpct {
   font-family: var(--ag-theme-num-font) !important;
   font-weight: 300 !important;
   font-size: clamp(20px, 3.8cqh, 25px) !important;
   letter-spacing: -0.025em !important;
-  text-shadow: var(--ag-dk-hero-glow);
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cpct u {
@@ -215,7 +215,8 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-ftotal b {
   font-weight: 300 !important;
   font-size: clamp(18px, 3.4cqh, 22px) !important;
   letter-spacing: -0.02em !important;
-  text-shadow: var(--ag-dk-hero-glow);
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-ftotal b u {
@@ -239,24 +240,29 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cbar > i:last-child {
   border-bottom-right-radius: 999px;
 }
 
-/* Soft glowing frosted pill toggles */
+/* Precision Anodized Zeiss Barrel Detent Segmented Controls (本轮/整场, 耗时/缓存读/输出) */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills {
   border-radius: var(--ag-theme-pill-radius, 999px) !important;
   padding: 2.5px !important;
-  background-color: var(--ag-tt-surface) !important;
+  gap: 2px !important;
+  background-color: var(--ag-dk-trough-bg) !important;
   border: 1px solid var(--ag-tt-hairline) !important;
+  box-shadow: var(--ag-dk-trough-shadow) !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills button {
   border-radius: var(--ag-theme-pill-radius, 999px) !important;
-  padding: 2px 9px !important;
+  padding: 2.5px 9px !important;
   border: 1px solid transparent !important;
-  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 180ms ease !important;
+  background: transparent !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 180ms ease !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills button.is-active {
-  background-color: var(--ag-dk-pill-active-bg) !important;
-  border-color: var(--ag-dk-pill-active-border) !important;
+  background: var(--ag-dk-pill-active-bg) !important;
+  border: 1px solid var(--ag-dk-pill-active-border) !important;
   color: var(--ag-dk-pill-active-fg) !important;
   font-weight: 500 !important;
   box-shadow: var(--ag-dk-pill-active-shadow) !important;
@@ -271,7 +277,7 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fbadge {
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fbadge.is-good {
   border-color: color-mix(in srgb, var(--ag-c-cache) 34%, transparent) !important;
-  box-shadow: 0 0 12px -4px color-mix(in srgb, var(--ag-c-cache) 42%, transparent);
+  box-shadow: none;
 }
 
 /* Frosted optical glass context & distribution rows */
@@ -295,7 +301,7 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-frow {
   border-radius: 8px !important;
   background-color: var(--ag-tt-surface) !important;
   border: 1px solid var(--ag-tt-hairline) !important;
-  box-shadow: inset 0 1px 0 var(--ag-dk-sec-specular);
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-frow:hover {
@@ -320,7 +326,7 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-u-line {
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-u-area {
-  fill-opacity: 0.09;
+  fill-opacity: 0.085;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-tlbar {
@@ -338,19 +344,21 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-tlbar.is-dragging .ag-dk
   opacity: 0.88;
 }
 
-/* ---- Optical Glass Hover Tooltips & Popovers ---- */
+/* ---- Authoritative Opaque Optical Glass Hover Tooltips & Popovers ---- */
 html[data-ag-theme="eclipse"] :is(#ag-telemetry-hover, #ag-live-metrics-tooltip) {
   border-radius: 12px !important;
   background-color: var(--ag-tt-bg) !important;
   border: 1px solid var(--ag-tt-border-strong) !important;
   box-shadow: var(--ag-tt-shadow) !important;
-  backdrop-filter: blur(20px) saturate(125%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(125%) !important;
+  backdrop-filter: blur(24px) saturate(125%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(125%) !important;
+  isolation: isolate !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-live-metrics-tooltip .ag-cp-big {
   font-family: var(--ag-theme-num-font) !important;
   font-weight: 300 !important;
+  font-variant-numeric: tabular-nums;
 }
 
 html[data-ag-theme="eclipse"] #ag-live-metrics-tooltip .ag-mp-open {
@@ -370,9 +378,18 @@ html[data-ag-theme="eclipse"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) 
 }
 
 html[data-ag-theme="eclipse"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) .ag-lm-ring-arc {
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ag-lm-ring) 45%, transparent));
+  filter: none;
 }
 
+/* Telemetry dock toggle button — complete closed optical plate on active */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock-btn {
   border-radius: 9px !important;
+  border: 1px solid transparent !important;
+}
+
+html[data-ag-theme="eclipse"] #ag-telemetry-dock-btn.is-active {
+  background: var(--ag-dk-pill-active-bg) !important;
+  border: 1px solid var(--ag-dk-pill-active-border) !important;
+  color: var(--ag-dk-pill-active-fg) !important;
+  box-shadow: var(--ag-dk-pill-active-shadow) !important;
 }

@@ -1,7 +1,7 @@
 /* 日蚀暗房 (Eclipse Optics) — Runtime Hook
    Plain function body compiled as THEME_HOOKS["eclipse"] = function(ctx) { ... }
    Mounts the Observatory Celestial Dome & Starfield SVG backdrop, ultra-fine film grain,
-   and slow-breathing optical eclipse corona behind home splash. */
+   and slow-breathing photographic solar-eclipse corona behind home splash. */
 
 const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
 const doc = (safeCtx.root && safeCtx.root.ownerDocument) || (typeof document !== 'undefined' ? document : null);
@@ -91,12 +91,42 @@ function buildObservatorySceneSvg() {
     'aria-hidden': 'true'
   });
 
+  // Soft radial vignette mask so meridian arcs dissolve seamlessly toward the center reading lane & outer frame
+  const defs = svgNode('defs', null);
+  const fadeGrad = svgNode('radialGradient', {
+    id: 'ag-ec-dome-fade',
+    cx: '50%',
+    cy: '48%',
+    r: '64%'
+  });
+  const fadeStops = [
+    { offset: '0%', color: '#FFFFFF', op: '0.28' },
+    { offset: '38%', color: '#FFFFFF', op: '0.64' },
+    { offset: '72%', color: '#FFFFFF', op: '0.96' },
+    { offset: '94%', color: '#FFFFFF', op: '0.68' },
+    { offset: '100%', color: '#FFFFFF', op: '0.25' }
+  ];
+  for (let i = 0; i < fadeStops.length; i++) {
+    fadeGrad.appendChild(svgNode('stop', {
+      offset: fadeStops[i].offset,
+      'stop-color': fadeStops[i].color,
+      'stop-opacity': fadeStops[i].op
+    }));
+  }
+  const mask = svgNode('mask', { id: 'ag-ec-dome-mask' });
+  mask.appendChild(svgNode('rect', { x: 0, y: 0, width: 1440, height: 900, fill: 'url(#ag-ec-dome-fade)' }));
+  defs.appendChild(fadeGrad);
+  defs.appendChild(mask);
+  svg.appendChild(defs);
+
+  const domeGroup = svgNode('g', { mask: 'url(#ag-ec-dome-mask)' });
+
   // Concentric upper celestial dome meridian arcs centered above zenith
   const zenithArcs = [
-    { r: 390, cls: 'ag-ec-arc-secondary', sw: 0.7, op: 0.72, dash: '' },
-    { r: 580, cls: 'ag-ec-arc-primary', sw: 0.8, op: 0.85, dash: '' },
-    { r: 790, cls: 'ag-ec-arc-primary', sw: 0.65, op: 0.62, dash: '3 9' },
-    { r: 1020, cls: 'ag-ec-arc-accent', sw: 0.6, op: 0.55, dash: '2 12' }
+    { r: 380, cls: 'ag-ec-arc-secondary', sw: 0.65, op: 0.66, dash: '' },
+    { r: 580, cls: 'ag-ec-arc-primary', sw: 0.78, op: 0.82, dash: '' },
+    { r: 790, cls: 'ag-ec-arc-primary', sw: 0.6, op: 0.56, dash: '2.5 9.5' },
+    { r: 1020, cls: 'ag-ec-arc-accent', sw: 0.55, op: 0.48, dash: '1.8 12.2' }
   ];
   for (let i = 0; i < zenithArcs.length; i++) {
     const a = zenithArcs[i];
@@ -109,106 +139,110 @@ function buildObservatorySceneSvg() {
       opacity: a.op
     };
     if (a.dash) attrs['stroke-dasharray'] = a.dash;
-    svg.appendChild(svgNode('circle', attrs));
+    domeGroup.appendChild(svgNode('circle', attrs));
   }
 
-  // Fine observatory degree graduation ticks along the primary upper dome arc (r = 580)
-  for (let deg = 30; deg <= 150; deg += 10) {
+  // Calibrated Zeiss vernier degree graduations along primary zenith arc (r = 580, every 5 deg)
+  for (let deg = 30; deg <= 150; deg += 5) {
     const rad = (deg * Math.PI) / 180;
     const isMajor = deg % 30 === 0;
-    const r0 = 580 - (isMajor ? 7 : 3.5);
-    const r1 = 580 + (isMajor ? 7 : 3.5);
+    const isMedium = !isMajor && deg % 15 === 0;
+    const halfLen = isMajor ? 7.5 : (isMedium ? 4.5 : 2.2);
+    const r0 = 580 - halfLen;
+    const r1 = 580 + halfLen;
     const x1 = (720 + Math.cos(rad) * r0).toFixed(1);
     const y1 = (-140 + Math.sin(rad) * r0).toFixed(1);
     const x2 = (720 + Math.cos(rad) * r1).toFixed(1);
     const y2 = (-140 + Math.sin(rad) * r1).toFixed(1);
-    svg.appendChild(svgNode('line', {
+    domeGroup.appendChild(svgNode('line', {
       x1: x1,
       y1: y1,
       x2: x2,
       y2: y2,
       'class': isMajor ? 'ag-ec-arc-secondary' : 'ag-ec-arc-primary',
-      'stroke-width': isMajor ? 0.85 : 0.6,
-      opacity: isMajor ? 0.78 : 0.48
+      'stroke-width': isMajor ? 0.85 : (isMedium ? 0.65 : 0.48),
+      opacity: isMajor ? 0.74 : (isMedium ? 0.5 : 0.3)
     }));
   }
 
   // Warm solar-horizon lower astrolabe arcs
-  svg.appendChild(svgNode('circle', {
+  domeGroup.appendChild(svgNode('circle', {
     cx: 720,
-    cy: 1180,
+    cy: 1185,
     r: 440,
     'class': 'ag-ec-arc-secondary',
-    'stroke-width': 0.75,
-    opacity: 0.68
+    'stroke-width': 0.7,
+    opacity: 0.62
   }));
-  svg.appendChild(svgNode('circle', {
+  domeGroup.appendChild(svgNode('circle', {
     cx: 720,
-    cy: 1180,
-    r: 620,
+    cy: 1185,
+    r: 625,
     'class': 'ag-ec-arc-primary',
-    'stroke-width': 0.65,
-    'stroke-dasharray': '4 10',
-    opacity: 0.45
+    'stroke-width': 0.6,
+    'stroke-dasharray': '3.5 10.5',
+    opacity: 0.4
   }));
 
   // Sweeping ecliptic coordinate curves across upper & lower flanks
-  svg.appendChild(svgNode('path', {
-    d: 'M-60 220 Q720 430 1500 180',
+  domeGroup.appendChild(svgNode('path', {
+    d: 'M-60 222 Q720 424 1500 184',
     'class': 'ag-ec-arc-accent',
-    'stroke-width': 0.7,
-    'stroke-dasharray': '5 11',
-    opacity: 0.56
-  }));
-  svg.appendChild(svgNode('path', {
-    d: 'M-40 710 Q720 510 1480 745',
-    'class': 'ag-ec-arc-primary',
     'stroke-width': 0.65,
-    opacity: 0.42
+    'stroke-dasharray': '4.5 11.5',
+    opacity: 0.48
+  }));
+  domeGroup.appendChild(svgNode('path', {
+    d: 'M-40 708 Q720 518 1480 742',
+    'class': 'ag-ec-arc-primary',
+    'stroke-width': 0.6,
+    opacity: 0.36
   }));
 
-  // Zeiss optical viewfinder zenith/nadir & lateral horizon calibration ticks
+  // Zeiss optical viewfinder zenith/nadir & lateral horizon calibration marks
   const reticlePaths = [
-    'M720 0V78',
-    'M720 834V900',
-    'M0 450H26',
-    'M1414 450H1440'
+    'M720 0V68',
+    'M720 842V900',
+    'M0 450H24',
+    'M1416 450H1440'
   ];
   for (let i = 0; i < reticlePaths.length; i++) {
-    svg.appendChild(svgNode('path', {
+    domeGroup.appendChild(svgNode('path', {
       d: reticlePaths[i],
       'class': 'ag-ec-arc-primary',
-      'stroke-width': 0.75,
-      opacity: 0.62
+      'stroke-width': 0.7,
+      opacity: 0.56
     }));
   }
 
-  // Pinpoint starlight dust weighted toward the sky dome and flanks (center lane stays calm)
+  svg.appendChild(domeGroup);
+
+  // Pinpoint starfield dust weighted strictly to upper dome and lateral flanks (center lane stays calm)
   const stars = [
-    [94, 72, 1.15, 0.72, 0],
-    [164, 198, 0.85, 0.46, 0],
-    [248, 92, 1.0, 0.58, 1],
-    [336, 152, 0.75, 0.42, 0],
-    [438, 64, 1.1, 0.64, 0],
-    [556, 98, 0.7, 0.38, 1],
-    [886, 86, 0.9, 0.52, 0],
-    [998, 56, 1.2, 0.68, 1],
-    [1108, 134, 0.8, 0.46, 0],
-    [1184, 78, 1.05, 0.62, 0],
-    [1318, 118, 1.25, 0.74, 1],
-    [1376, 232, 0.85, 0.48, 0],
-    [76, 336, 0.9, 0.44, 0],
-    [142, 474, 1.1, 0.52, 1],
-    [98, 642, 0.85, 0.48, 0],
-    [192, 764, 1.15, 0.64, 0],
-    [318, 824, 0.8, 0.46, 1],
-    [1352, 396, 0.95, 0.48, 0],
-    [1294, 558, 0.8, 0.42, 1],
-    [1366, 686, 1.15, 0.62, 0],
-    [1246, 818, 0.95, 0.54, 0],
-    [1086, 842, 0.8, 0.44, 1],
-    [292, 312, 0.7, 0.34, 0],
-    [1146, 294, 0.75, 0.36, 0]
+    [92, 74, 1.05, 0.68, 0],
+    [164, 196, 0.8, 0.44, 0],
+    [246, 94, 0.95, 0.54, 1],
+    [332, 148, 0.7, 0.38, 0],
+    [438, 62, 1.0, 0.58, 0],
+    [556, 94, 0.65, 0.34, 1],
+    [886, 84, 0.85, 0.48, 0],
+    [998, 56, 1.1, 0.62, 1],
+    [1108, 132, 0.75, 0.42, 0],
+    [1184, 78, 0.95, 0.56, 0],
+    [1318, 118, 1.15, 0.68, 1],
+    [1376, 230, 0.8, 0.44, 0],
+    [76, 336, 0.85, 0.4, 0],
+    [142, 474, 1.0, 0.48, 1],
+    [98, 642, 0.8, 0.44, 0],
+    [192, 764, 1.05, 0.58, 0],
+    [318, 824, 0.75, 0.42, 1],
+    [1352, 396, 0.9, 0.44, 0],
+    [1294, 558, 0.75, 0.38, 1],
+    [1366, 686, 1.05, 0.56, 0],
+    [1246, 818, 0.9, 0.5, 0],
+    [1086, 842, 0.75, 0.4, 1],
+    [282, 314, 0.65, 0.3, 0],
+    [1156, 294, 0.7, 0.32, 0]
   ];
   for (let i = 0; i < stars.length; i++) {
     const s = stars[i];
@@ -221,26 +255,27 @@ function buildObservatorySceneSvg() {
     }));
   }
 
-  // Three subtle 4-point diffraction star-crosses in outer observatory quadrants
+  // Three delicate photographic 4-point aperture diffraction crosses in outer observatory quadrants
   const flares = [
-    [186, 128, 6.2, 0.56, 1],
-    [1252, 166, 5.4, 0.52, 0],
-    [1188, 748, 4.8, 0.46, 1]
+    [186, 128, 5.8, 0.5, 1],
+    [1252, 166, 5.0, 0.46, 0],
+    [1188, 748, 4.4, 0.42, 1]
   ];
   for (let i = 0; i < flares.length; i++) {
     const f = flares[i];
     const x = f[0];
     const y = f[1];
     const arm = f[2];
+    const waist = arm * 0.16;
     const d =
       'M' + x + ' ' + (y - arm) +
-      'L' + (x + arm * 0.2) + ' ' + (y - arm * 0.2) +
+      'L' + (x + waist) + ' ' + (y - waist) +
       'L' + (x + arm) + ' ' + y +
-      'L' + (x + arm * 0.2) + ' ' + (y + arm * 0.2) +
+      'L' + (x + waist) + ' ' + (y + waist) +
       'L' + x + ' ' + (y + arm) +
-      'L' + (x - arm * 0.2) + ' ' + (y + arm * 0.2) +
+      'L' + (x - waist) + ' ' + (y + waist) +
       'L' + (x - arm) + ' ' + y +
-      'L' + (x - arm * 0.2) + ' ' + (y - arm * 0.2) + 'Z';
+      'L' + (x - waist) + ' ' + (y - waist) + 'Z';
     svg.appendChild(svgNode('path', {
       d: d,
       'class': f[4] ? 'ag-ec-star-warm' : 'ag-ec-star',
@@ -328,8 +363,11 @@ function syncVisualLayers() {
   if (hasBrowserHole || isStudioVisible()) {
     stageEl.setAttribute('data-visible', 'false');
     if (sceneEl) sceneEl.setAttribute('data-scene-state', 'hidden');
+    if (grainEl) grainEl.setAttribute('data-hidden', 'true');
     return;
   }
+
+  if (grainEl) grainEl.setAttribute('data-hidden', 'false');
 
   const homeAnchor = findHomeAnchor();
   const activeConv = doc.querySelector('[data-testid="conversation-view"][data-cascade-id]');
@@ -406,7 +444,10 @@ function isIgnoredMutationTarget(node) {
   if (node.closest) {
     return Boolean(
       node.closest(
-        '#' + STAGE_ID + ', #' + SCENE_ID + ', #' + GRAIN_ID + ', [data-markdown-root], [data-lexical-editor="true"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-telemetry-dock'
+        '#' + STAGE_ID + ', #' + SCENE_ID + ', #' + GRAIN_ID +
+        ', [data-markdown-root], [data-lexical-editor="true"]' +
+        ', [role="listbox"], [role="menu"], [data-radix-popper-content-wrapper], [class*="bottom-full"]' +
+        ', #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-telemetry-dock'
       )
     );
   }
@@ -455,6 +496,7 @@ function mountLayers() {
   grainEl.setAttribute('aria-hidden', 'true');
   grainEl.setAttribute('data-ag-theme-node', 'eclipse');
   grainEl.setAttribute('data-mode', currentMode);
+  grainEl.setAttribute('data-hidden', 'false');
 
   stageEl = doc.createElement('div');
   stageEl.id = STAGE_ID;
@@ -469,6 +511,9 @@ function mountLayers() {
   const auraEl = doc.createElement('div');
   auraEl.className = 'ag-eclipse-corona-aura';
 
+  const penumbraEl = doc.createElement('div');
+  penumbraEl.className = 'ag-eclipse-corona-penumbra';
+
   const orbitEl = doc.createElement('div');
   orbitEl.className = 'ag-eclipse-corona-orbit';
 
@@ -480,6 +525,7 @@ function mountLayers() {
 
   ringEl.appendChild(arcEl);
   coronaEl.appendChild(auraEl);
+  coronaEl.appendChild(penumbraEl);
   coronaEl.appendChild(orbitEl);
   coronaEl.appendChild(ringEl);
   stageEl.appendChild(coronaEl);

@@ -76,10 +76,10 @@ html[data-ag-theme="eclipse"] .agy-inset-shell {
   --sash-line: var(--sidebar-border) !important;
 }
 
-/* Optical top-edge specular hairline on inset main sheet & side panels */
+/* Complete closed coated-lens perimeter hairline on inset main sheet & side panels */
 html[data-ag-theme="eclipse"] .agy-sheet[data-sheet-inset] [data-main-content-body]:not([data-has-browser-hole="true"])::after,
 html[data-ag-theme="eclipse"] .agy-inset-shell [data-side-panel-body]:not([data-has-browser-hole="true"])::after {
-  box-shadow: inset 0 1px 0 var(--ag-surface-specular), inset 0 0 0 1px var(--card-edge) !important;
+  box-shadow: inset 0 0 0 1px var(--card-edge) !important;
 }
 
 /* ---- Sculptural Light-Weight Welcome Heading ---- */
@@ -91,7 +91,7 @@ html[data-ag-theme="eclipse"] [data-testid="home-splash-content"] :is(h1, h2, [c
   font-variation-settings: normal !important;
 }
 
-/* ---- Markdown Optical Editorial Craft ---- */
+/* ---- Astronomical Observatory Monograph Markdown ---- */
 html[data-ag-theme="eclipse"] :is(
   [data-markdown-root],
   [data-testid="user-message-content"],
@@ -117,18 +117,18 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], [data-testid="user-messa
 }
 
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .select-text, .prose, .markdown) :is(p, li, blockquote) {
-  line-height: 1.72;
+  line-height: 1.74;
   font-weight: 400;
 }
 
-/* Light-weight sculptural h1/h2 with delicate glowing horizon hairline */
+/* Light-weight sculptural h1/h2 with whisper-quiet calibrated meridian hairline */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) h1 {
   font-weight: 400 !important;
-  letter-spacing: 0.018em !important;
+  letter-spacing: 0.016em !important;
   color: var(--foreground) !important;
-  padding-bottom: 0.4em;
+  padding-bottom: 0.42em;
   border-bottom: none !important;
-  background-image: linear-gradient(90deg, var(--ag-md-h-line-start) 0%, var(--ag-md-h-line-mid) 46%, transparent 100%);
+  background-image: linear-gradient(90deg, var(--ag-md-h-line-start) 0%, var(--ag-md-h-line-mid) 44%, transparent 96%);
   background-repeat: no-repeat;
   background-position: 0 100%;
   background-size: 100% 1px;
@@ -136,25 +136,24 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) h1 {
 
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) h2 {
   font-weight: 500 !important;
-  letter-spacing: 0.012em !important;
+  letter-spacing: 0.011em !important;
   color: var(--foreground) !important;
-  padding-bottom: 0.32em;
+  padding-bottom: 0.34em;
   border-bottom: none !important;
-  background-image: linear-gradient(90deg, var(--ag-md-h-line-start) 0%, var(--ag-md-h-line-mid) 36%, transparent 92%);
+  background-image: linear-gradient(90deg, var(--ag-md-h-line-start) 0%, var(--ag-md-h-line-mid) 34%, transparent 88%);
   background-repeat: no-repeat;
   background-position: 0 100%;
   background-size: 100% 1px;
 }
 
-/* Luminous h3 with 2px solar-gold/sapphire left refraction accent */
+/* Clean typographic h3 monograph section heading (zero side bars) */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) h3 {
   font-weight: 500 !important;
-  letter-spacing: 0.01em !important;
-  color: var(--foreground) !important;
-  padding-left: 10px;
-  border-left: 2px solid var(--ag-md-h3-accent);
-  background: linear-gradient(90deg, var(--ag-md-h3-wash) 0%, transparent 48%);
-  border-radius: 1px;
+  letter-spacing: 0.014em !important;
+  color: var(--ag-md-h3-fg) !important;
+  border: 0 !important;
+  padding-left: 0 !important;
+  background: none !important;
 }
 
 html[data-ag-theme="eclipse"] :is([data-markdown-root], [data-testid="user-message-content"], .select-text, .prose, .markdown) :is(h4, h5, h6, strong, b) {
@@ -162,14 +161,13 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], [data-testid="user-messa
   color: var(--foreground);
 }
 
-/* Blockquote: Frosted optical glass strip with glowing left refraction beam */
+/* Blockquote: Recessed optical-slate monograph quotation frame with complete closed 1px hairline */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) blockquote {
-  margin: 0.9em 0;
-  padding: 0.68em 1.05em;
+  margin: 0.95em 0;
+  padding: 0.78em 1.12em;
   background: var(--ag-quote-bg) !important;
   border: 1px solid var(--ag-quote-border) !important;
-  border-left: 2px solid var(--ag-accent) !important;
-  border-radius: 0 10px 10px 0 !important;
+  border-radius: 10px !important;
   box-shadow: var(--ag-quote-shadow) !important;
   color: var(--secondary-foreground);
 }
@@ -182,13 +180,13 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) block
   margin-bottom: 0;
 }
 
-/* Pre code blocks: Sculpted obsidian / crystal optical chamber */
+/* Pre code blocks: Quiet matte darkroom optical specimen chamber */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) pre {
   background-color: var(--ag-pre-bg) !important;
   border: 1px solid var(--ag-pre-border) !important;
   border-radius: 12px !important;
   box-shadow: var(--ag-pre-shadow) !important;
-  line-height: 1.62;
+  line-height: 1.65;
   overflow-x: auto;
 }
 
@@ -200,22 +198,22 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) pre >
   border-radius: 0 !important;
 }
 
-/* Inline code: Translucent prism-tinted optical chips */
+/* Inline code: Translucent coated optical chips */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .select-text, .prose, .markdown) :not(pre) > code {
   background-color: var(--ag-code-bg) !important;
   border: 1px solid var(--ag-code-border) !important;
   border-radius: 6px !important;
-  box-shadow: inset 0 1px 0 var(--ag-code-specular) !important;
+  box-shadow: none !important;
   padding: 0.12em 0.42em;
   color: var(--code-foreground) !important;
   letter-spacing: 0 !important;
 }
 
-/* Horizontal rule: Delicate light-ray line fading to zero with luminous center */
+/* Horizontal rule: Calibrated meridian hairline dissolving cleanly to edges */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) hr {
   border: 0 !important;
   height: 1px !important;
-  margin: 1.4em 0 !important;
+  margin: 1.45em 0 !important;
   background: var(--ag-hr-bg) !important;
   box-shadow: var(--ag-hr-glow) !important;
 }
@@ -230,14 +228,14 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) ol li
   font-weight: 500;
 }
 
-/* Luminous twilight sky-blue links with soft hover glow */
+/* Luminous refined observatory links */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) a {
   color: var(--link) !important;
   text-decoration: underline;
   text-decoration-color: var(--ag-link-underline);
-  text-underline-offset: 3px;
+  text-underline-offset: 3.5px;
   text-decoration-thickness: 1px;
-  transition: color 160ms ease, text-decoration-color 160ms ease, text-shadow 200ms ease;
+  transition: color 160ms ease, text-decoration-color 160ms ease;
 }
 
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) a:hover {
@@ -313,8 +311,8 @@ html[data-ag-theme="eclipse"] .agy-user-bubble {
   border: 1px solid var(--ag-bubble-border) !important;
   border-radius: 15px !important;
   box-shadow: var(--ag-bubble-shadow) !important;
-  backdrop-filter: blur(14px) saturate(120%) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(120%) !important;
+  backdrop-filter: blur(14px) saturate(118%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(118%) !important;
 }
 
 /* ---- Sculpted Optical Glass Tool / Diff / Review Cards ---- */
@@ -327,8 +325,8 @@ html[data-ag-theme="eclipse"] :is(
   background-color: var(--ag-card-glass-bg) !important;
   border-color: var(--card-border) !important;
   box-shadow: var(--ag-card-specular) !important;
-  backdrop-filter: blur(12px) saturate(115%);
-  -webkit-backdrop-filter: blur(12px) saturate(115%);
+  backdrop-filter: blur(12px) saturate(114%);
+  -webkit-backdrop-filter: blur(12px) saturate(114%);
   transition: border-color 180ms ease, box-shadow 200ms ease;
 }
 
@@ -336,24 +334,40 @@ html[data-ag-theme="eclipse"] :is(.agy-card, [class*="agy-card"]):hover {
   border-color: var(--ag-card-hover-border) !important;
 }
 
-/* ---- Flattened Single-Layer Optical Prism Composer ---- */
-/* Collapse Antigravity's double-box (tray + inner card) into ONE sleek optical prism */
+/* ---- Precision-Milled Matte Darkroom Console Composer ---- */
+/* Collapse Antigravity's double-box (tray + inner editor card) into ONE serene optical console */
 html[data-ag-theme="eclipse"] :is(
   #antigravity\.agentSidePanelInputBox,
   [id="antigravity.agentSidePanelInputBox"],
   .surface-composer.bg-card-border,
   .surface-composer
 ) {
-  background-color: var(--ag-composer-card-bg) !important;
+  background: var(--ag-composer-card-bg) !important;
   border: 1px solid var(--ag-composer-card-border) !important;
   border-radius: 16px !important;
   box-shadow: var(--ag-composer-card-shadow) !important;
-  backdrop-filter: blur(20px) saturate(125%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(125%) !important;
+  backdrop-filter: blur(20px) saturate(120%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
   outline: none !important;
   transition: border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
               box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
               background-color 200ms ease !important;
+}
+
+/* Elevate composer stacking context whenever a slash-command or @-mention popup opens inside it */
+html[data-ag-theme="eclipse"] :is(
+  #antigravity\.agentSidePanelInputBox,
+  [id="antigravity.agentSidePanelInputBox"],
+  .surface-composer
+):has(
+  [role="listbox"],
+  [role="menu"],
+  [class*="bottom-full"],
+  [data-radix-popper-content-wrapper],
+  .bg-popover,
+  > div.bg-card:not(.surface-composer-card)
+) {
+  z-index: 40 !important;
 }
 
 html[data-ag-theme="eclipse"] :is(
@@ -365,14 +379,14 @@ html[data-ag-theme="eclipse"] :is(
   box-shadow: var(--ag-composer-card-focus-shadow) !important;
 }
 
-/* Strip inner box chrome when nested inside the outer prism so zero double-box remains */
+/* Strip inner editor card chrome ONLY — NEVER flatten floating slash-command / @-mention popup cards */
 html[data-ag-theme="eclipse"] body[data-agy-theme] .surface-composer > .surface-composer-card,
 html[data-ag-theme="eclipse"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer > .surface-composer-card,
 html[data-ag-theme="eclipse"] .surface-composer > .surface-composer-card,
 html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] .surface-composer-card,
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card,
+html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]),
 html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox .surface-composer-card,
-html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox > div.bg-card {
+html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]) {
   background-color: transparent !important;
   background-image: none !important;
   border: 0 solid transparent !important;
@@ -394,12 +408,12 @@ html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox:focus-within 
 
 /* Standalone composer card fallback (e.g. side-question composer without outer tray) */
 html[data-ag-theme="eclipse"] .surface-composer-card.bg-card:not(.surface-composer .surface-composer-card):not([id="antigravity.agentSidePanelInputBox"] .surface-composer-card) {
-  background-color: var(--ag-composer-card-bg) !important;
+  background: var(--ag-composer-card-bg) !important;
   border: 1px solid var(--ag-composer-card-border) !important;
   border-radius: 16px !important;
   box-shadow: var(--ag-composer-card-shadow) !important;
-  backdrop-filter: blur(20px) saturate(125%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(125%) !important;
+  backdrop-filter: blur(20px) saturate(120%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
 }
 
 html[data-ag-theme="eclipse"] .surface-composer-card.bg-card:not(.surface-composer .surface-composer-card):not([id="antigravity.agentSidePanelInputBox"] .surface-composer-card):focus-within {
@@ -407,18 +421,18 @@ html[data-ag-theme="eclipse"] .surface-composer-card.bg-card:not(.surface-compos
   box-shadow: var(--ag-composer-card-focus-shadow) !important;
 }
 
-/* Hairline separator for optional top context/attachment bar inside unified prism */
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(:empty):has(+ .surface-composer-card),
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(:empty):has(+ div.bg-card) {
+/* Hairline separator for optional top context/attachment bar inside unified console (strictly excluding popups) */
+html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(:empty):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]):not([class*="absolute"]):not([class*="fixed"]):not(.bg-card):not(.bg-popover):not(.surface-glass):not([data-radix-popper-content-wrapper]):has(+ .surface-composer-card),
+html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(:empty):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]):not([class*="absolute"]):not([class*="fixed"]):not(.bg-card):not(.bg-popover):not(.surface-glass):not([data-radix-popper-content-wrapper]):has(+ div.bg-card [data-lexical-editor="true"]) {
   background: transparent !important;
   border-bottom: 1px solid var(--ag-composer-divider) !important;
 }
 
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card) :is(button, span, svg) {
+html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]):not([class*="absolute"]):not([class*="fixed"]):not(.bg-card):not(.bg-popover):not(.surface-glass):not([data-radix-popper-content-wrapper]) :is(button, span, svg) {
   color: var(--ag-composer-top-fg) !important;
 }
 
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card) button:is(:hover, :focus-visible, [data-state="open"], [aria-expanded="true"]) {
+html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]):not([class*="absolute"]):not([class*="fixed"]):not(.bg-card):not(.bg-popover):not(.surface-glass):not([data-radix-popper-content-wrapper]) button:is(:hover, :focus-visible, [data-state="open"], [aria-expanded="true"]) {
   background-color: var(--ag-composer-top-hover-bg) !important;
   color: var(--ag-composer-top-hover-fg) !important;
 }
@@ -430,7 +444,12 @@ html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox [data-lexical
   color: var(--foreground) !important;
 }
 
-html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox :is([class*="text-secondary-foreground"], button, span):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *) {
+/* Composer control typography & ink — strictly excludes lexical editor and all floating typeahead/popover menus */
+html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox :is(
+  [class*="text-secondary-foreground"],
+  button,
+  span
+):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *):not([role="listbox"]):not([role="listbox"] *):not([role="menu"]):not([role="menu"] *):not([role="option"]):not([role="option"] *):not([role="menuitem"]):not([role="menuitem"] *):not([class*="bottom-full"]):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([data-select-popup]):not([data-select-popup] *):not(.surface-glass):not(.surface-glass *):not(.bg-popover):not(.bg-popover *):not([id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) *):not([class*="text-muted"]) {
   font-weight: 500 !important;
   letter-spacing: 0.005em !important;
 }
@@ -438,23 +457,23 @@ html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox :is([class*="
 html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox :is(
   [class*="text-secondary-foreground"]:not(#ag-live-metrics-pill *):not(.ag-live-metrics-pill *),
   button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]),
-  span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(#ag-live-metrics-pill):not(#ag-live-metrics-pill *):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *),
+  span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(#ag-live-metrics-pill):not(#ag-live-metrics-pill *):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *):not([class*="text-muted"]),
   svg:not([data-testid="voice-live-pill"] *):not([data-testid="send-button"] *):not(.agy-send-button *):not([data-testid="input-cancel-button"] *)
-):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *) {
+):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *):not([role="listbox"]):not([role="listbox"] *):not([role="menu"]):not([role="menu"] *):not([role="option"]):not([role="option"] *):not([role="menuitem"]):not([role="menuitem"] *):not([class*="bottom-full"]):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([data-select-popup]):not([data-select-popup] *):not(.surface-glass):not(.surface-glass *):not(.bg-popover):not(.bg-popover *):not([id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) *) {
   color: var(--ag-composer-ctrl-fg) !important;
   opacity: 1 !important;
 }
 
-html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):hover {
+html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not([role="listbox"] *):not([role="menu"] *):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper] *):not([data-select-popup] *):not(.surface-glass *):not(.bg-popover *):not([id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) *):hover {
   background-color: var(--ag-composer-ctrl-hover-bg) !important;
   color: var(--ag-composer-ctrl-hover-fg) !important;
 }
 
-html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):hover :is(span, svg) {
+html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not([role="listbox"] *):not([role="menu"] *):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper] *):not([data-select-popup] *):not(.surface-glass *):not(.bg-popover *):not([id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) *):hover :is(span, svg) {
   color: var(--ag-composer-ctrl-hover-fg) !important;
 }
 
-/* Primary Focal Action: Orb-Like Champagne / Sapphire Send Button & Voice Live Pill */
+/* Primary Focal Action: Refined Lunar-Gold / Cobalt Optical Shutter Send Button & Voice Live Pill */
 html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button),
 html[data-ag-theme="eclipse"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button) {
   background: var(--ag-send-btn-bg) !important;
@@ -500,7 +519,7 @@ html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox button[data-t
   color: var(--ag-cancel-btn-hover-fg) !important;
 }
 
-/* ---- Sidebar: Horizontal Skylight Wash & Luminous Edge ---- */
+/* ---- Sidebar: Smoked Optical-Glass Lens Plates (Zero Single-Side Borders or Edge Bars) ---- */
 html[data-ag-theme="eclipse"] .bg-sidebar :is(a, button, [class*="truncate"], [class*="text-sm"], [class*="text-xs"]),
 html[data-ag-theme="eclipse"] aside :is(a, button) {
   font-weight: 400 !important;
@@ -518,6 +537,7 @@ html[data-ag-theme="eclipse"] aside [data-testid="conversation-row-sidebar"]:not
 }
 
 html[data-ag-theme="eclipse"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row, #ag-sidebar-studio-btn):not([data-selected="true"]):not([data-active="true"]) {
+  border: 0 solid transparent !important;
   border-radius: 9px !important;
   transition: background 180ms ease, color 160ms ease, box-shadow 180ms ease !important;
 }
@@ -532,7 +552,7 @@ html[data-ag-theme="eclipse"] #ag-sidebar-studio-btn:not([data-active="true"]):h
   color: var(--ag-sidebar-row-hover-fg) !important;
 }
 
-/* Active sidebar row & Studio button: horizontal skylight wash gradient + glowing 2px solar-gold/sapphire edge */
+/* Active sidebar row & Studio button: smoked optical-glass lens plate with complete closed 1px coated hairline */
 html[data-ag-theme="eclipse"] body[data-agy-theme] .agy-sidebar-row[data-selected="true"],
 html[data-ag-theme="eclipse"] body[data-agy-theme][data-newux-theme="onyx"] .agy-sidebar-row[data-selected="true"],
 html[data-ag-theme="eclipse"] [data-testid="conversation-row-sidebar"][data-selected="true"],
@@ -543,6 +563,7 @@ html[data-ag-theme="eclipse"] #ag-sidebar-studio-btn[data-active="true"] {
   background-color: transparent !important;
   --row-bg: transparent !important;
   background-image: var(--ag-sidebar-selected-bg) !important;
+  border: 0 solid transparent !important;
   border-radius: 9px !important;
   box-shadow: var(--ag-sidebar-selected-shadow) !important;
 }
@@ -560,12 +581,12 @@ html[data-ag-theme="eclipse"] #ag-sidebar-studio-btn[data-active="true"] .ag-sb-
 }
 
 html[data-ag-theme="eclipse"] #ag-sidebar-studio-btn .ag-sb-dot {
-  box-shadow: 0 0 8px var(--ag-accent-ring);
+  box-shadow: none;
 }
 
 html[data-ag-theme="eclipse"] #ag-sidebar-studio-btn[data-active="true"] .ag-sb-dot {
-  opacity: 1 !important;
-  box-shadow: 0 0 10px var(--ag-accent);
+  opacity: 0.92 !important;
+  box-shadow: 0 0 6px var(--ag-accent-soft);
 }
 
 html[data-ag-theme="eclipse"] button[data-testid="project-header"],
@@ -598,19 +619,58 @@ html[data-ag-theme="eclipse"] .bg-border {
   background-color: var(--border) !important;
 }
 
-/* ---- Menus, Popovers, Overlays & Dialogs (Optical Glass) ---- */
+/* ---- Menus, Listboxes, Radix Popovers, Typeahead Popups & Dialogs (Authoritative Opaque Optical Glass) ---- */
 html[data-ag-theme="eclipse"] :is(
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  [id="antigravity.agentSidePanelInputBox"] > div[class*="bottom-full"],
+  #antigravity\.agentSidePanelInputBox > div[class*="bottom-full"],
+  [id="antigravity.agentSidePanelInputBox"] :is([role="listbox"], [role="menu"], .bg-popover, .surface-glass:not(.surface-composer-card)),
   [role="menu"],
   [role="listbox"],
   [data-select-popup],
   .agy-overlay,
-  [data-radix-menu-content]
+  .surface-glass:not([data-has-browser-hole="true"]):not(.surface-composer):not(.surface-composer-card):not(.agy-user-bubble),
+  .bg-popover,
+  [data-radix-menu-content],
+  [data-radix-popper-content-wrapper] > div,
+  .agy-fastpick,
+  .quick-input-widget
 ) {
   background-color: var(--ag-menu-bg) !important;
-  border-color: var(--ag-menu-border) !important;
+  border: 1px solid var(--ag-menu-border) !important;
   box-shadow: var(--ag-menu-shadow) !important;
-  backdrop-filter: blur(20px) saturate(125%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(125%) !important;
+  backdrop-filter: blur(24px) saturate(125%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(125%) !important;
+  isolation: isolate !important;
+}
+
+/* Guarantee positioned slash-command & @-mention composer popups stack cleanly above chat content */
+html[data-ag-theme="eclipse"] :is(
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  [id="antigravity.agentSidePanelInputBox"] > div[class*="bottom-full"],
+  #antigravity\.agentSidePanelInputBox > div[class*="bottom-full"]
+) {
+  z-index: 60 !important;
+  border-radius: 12px !important;
+  color: var(--popover-foreground);
+}
+
+/* Avoid nested double border/shadow when a listbox or menu sits inside an already-framed popup wrapper */
+html[data-ag-theme="eclipse"] :is(
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  [id="antigravity.agentSidePanelInputBox"] > div[class*="bottom-full"],
+  #antigravity\.agentSidePanelInputBox > div[class*="bottom-full"],
+  [data-radix-popper-content-wrapper] > div,
+  [data-select-popup],
+  .agy-overlay
+) :is([role="listbox"], [role="menu"]) {
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 html[data-ag-theme="eclipse"] :is([role="option"]:not([data-disabled]), [data-testid="title-menu-bar-option"]) {
@@ -619,30 +679,56 @@ html[data-ag-theme="eclipse"] :is([role="option"]:not([data-disabled]), [data-te
   color: var(--ag-menu-item-fg) !important;
 }
 
-html[data-ag-theme="eclipse"] [role="menu"] :is([role="menuitem"], .agy-overlay-item, [class*="truncate"], [class*="text-xs"], [class*="text-[13px]"], span),
+html[data-ag-theme="eclipse"] [role="menu"] :is([role="menuitem"], .agy-overlay-item, [class*="truncate"], [class*="text-xs"], [class*="text-[13px]"], span):not([class*="text-muted"]),
 html[data-ag-theme="eclipse"] .agy-overlay .agy-overlay-item {
   font-weight: 400 !important;
   letter-spacing: 0.005em !important;
   color: var(--ag-menu-item-fg) !important;
 }
 
-html[data-ag-theme="eclipse"] [role="menu"] :is([role="menuitem"], .agy-overlay-item) > span,
-html[data-ag-theme="eclipse"] [role="menu"] :is([role="menuitem"], .agy-overlay-item) :is(span[class*="flex-1"], span.truncate),
-html[data-ag-theme="eclipse"] .agy-overlay .agy-overlay-item > span,
-html[data-ag-theme="eclipse"] .agy-overlay .agy-overlay-item :is(span[class*="flex-1"], span.truncate) {
+html[data-ag-theme="eclipse"] [role="menu"] :is([role="menuitem"], .agy-overlay-item) > span:not([class*="text-muted"]),
+html[data-ag-theme="eclipse"] [role="menu"] :is([role="menuitem"], .agy-overlay-item) :is(span[class*="flex-1"], span.truncate):not([class*="text-muted"]),
+html[data-ag-theme="eclipse"] .agy-overlay .agy-overlay-item > span:not([class*="text-muted"]),
+html[data-ag-theme="eclipse"] .agy-overlay .agy-overlay-item :is(span[class*="flex-1"], span.truncate):not([class*="text-muted"]) {
   font-weight: 500 !important;
   letter-spacing: 0.005em !important;
   color: var(--ag-menu-item-fg) !important;
 }
 
-html[data-ag-theme="eclipse"] [role="menu"] :is([role="menuitem"], .agy-overlay-item):is(:hover, [data-highlighted]),
-html[data-ag-theme="eclipse"] .agy-overlay .agy-overlay-item:is(:hover, [data-highlighted]) {
+/* Complete closed optical-plate hover/selected states inside menus, listboxes & composer slash/mention popups */
+html[data-ag-theme="eclipse"] :is(
+  [role="menu"],
+  [role="listbox"],
+  .agy-overlay,
+  [class*="bottom-full"],
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
+) :is([role="menuitem"], [role="option"], .agy-overlay-item, button):is(:hover, [data-highlighted], [aria-selected="true"], [data-selected="true"]) {
   background-color: var(--ag-menu-item-hover-bg) !important;
+  border: 0 solid transparent !important;
+  border-radius: 7px !important;
 }
 
-html[data-ag-theme="eclipse"] [role="menu"] :is([class*="font-medium"], [class*="text-muted-foreground"], h2, h3, h4),
-html[data-ag-theme="eclipse"] .agy-overlay :is([class*="font-medium"], [class*="text-muted-foreground"]) {
-  font-weight: 500 !important;
+html[data-ag-theme="eclipse"] :is(
+  [role="menu"],
+  [role="listbox"],
+  .agy-overlay,
+  [class*="bottom-full"],
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
+) :is([role="menuitem"], [role="option"], .agy-overlay-item, button):is([data-highlighted], [aria-selected="true"], [data-selected="true"]) {
+  box-shadow: inset 0 0 0 1px var(--ag-menu-item-active-border) !important;
+}
+
+/* Preserve muted description hierarchy across all menus, listboxes & composer slash/mention popups */
+html[data-ag-theme="eclipse"] :is(
+  [role="menu"],
+  [role="listbox"],
+  .agy-overlay,
+  [class*="bottom-full"],
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
+) :is([class*="text-muted-foreground"], [class*="text-muted"], h2, h3, h4) {
+  font-weight: 400 !important;
   letter-spacing: 0.005em !important;
   color: var(--ag-menu-header-fg) !important;
 }
@@ -650,8 +736,9 @@ html[data-ag-theme="eclipse"] .agy-overlay :is([class*="font-medium"], [class*="
 html[data-ag-theme="eclipse"] [role="dialog"] {
   font-family: var(--font-sans) !important;
   background-color: var(--ag-dialog-bg) !important;
-  border-color: var(--ag-dialog-border) !important;
+  border: 1px solid var(--ag-dialog-border) !important;
   box-shadow: var(--ag-dialog-shadow) !important;
+  isolation: isolate !important;
 }
 
 html[data-ag-theme="eclipse"] [role="dialog"] :is(h2, h3) {
@@ -666,7 +753,7 @@ html[data-ag-theme="eclipse"] [role="dialog"] :is(.agy-card, [class*="agy-card"]
   color: var(--ag-dialog-item-fg) !important;
 }
 
-/* Search inputs optical focus ring */
+/* Search inputs: serene coated-lens focus rim */
 html[data-ag-theme="eclipse"] :is(
   input[placeholder*="Search"],
   input[data-ag-orig-placeholder*="Search"],
@@ -676,8 +763,8 @@ html[data-ag-theme="eclipse"] :is(
 ):is(:focus, :focus-visible) {
   outline: none !important;
   outline-offset: 0 !important;
-  border-color: var(--ag-accent-ring) !important;
-  box-shadow: 0 0 0 2px var(--ag-accent-soft) !important;
+  border-color: var(--ag-focus-border) !important;
+  box-shadow: var(--ag-focus-shadow) !important;
 }
 
 /* ---- Ultra-Thin Translucent Optical Scrollbars ---- */
@@ -708,28 +795,29 @@ html[data-ag-theme="eclipse"] ::-webkit-scrollbar-corner {
 }
 
 /* ---- Bespoke Full-Scene Backdrop: 天文台穹顶与星轨场 (Observatory Meridian Dome & Starfield) ---- */
+/* Strictly z-index: 0 so floating popovers, menus, dialogs & composer popups always stack cleanly above */
 html[data-ag-theme="eclipse"] #ag-eclipse-scene {
   position: fixed !important;
   top: var(--ag-eclipse-stage-top, 0px) !important;
   left: var(--ag-eclipse-stage-left, 0px) !important;
   width: var(--ag-eclipse-stage-w, 100vw) !important;
   height: var(--ag-eclipse-stage-h, 100vh) !important;
-  z-index: 1 !important;
+  z-index: 0 !important;
   overflow: hidden !important;
   pointer-events: none !important;
   user-select: none !important;
   contain: layout style paint !important;
   mix-blend-mode: var(--ag-eclipse-scene-blend, screen) !important;
   opacity: 0 !important;
-  transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-eclipse-scene[data-scene-state="home"] {
-  opacity: var(--ag-eclipse-scene-opacity, 0.94) !important;
+  opacity: var(--ag-eclipse-scene-opacity, 0.90) !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-eclipse-scene[data-scene-state="chat"] {
-  opacity: var(--ag-eclipse-scene-chat-opacity, 0.42) !important;
+  opacity: var(--ag-eclipse-scene-chat-opacity, 0.34) !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-eclipse-scene svg.ag-eclipse-dome-svg {
@@ -766,39 +854,45 @@ html[data-ag-theme="eclipse"] #ag-eclipse-scene .ag-ec-star-warm {
 }
 
 /* ---- Physical Materiality: Ultra-Fine Silver-Halide Film Grain Layer ---- */
+/* Kept at z-index: 0 so it adds quiet matte texture to ambient surfaces without ever overlaying popovers */
 html[data-ag-theme="eclipse"] #ag-eclipse-grain {
   position: fixed !important;
   inset: 0 !important;
-  z-index: 9990 !important;
+  z-index: 0 !important;
   pointer-events: none !important;
   user-select: none !important;
   contain: strict !important;
-  opacity: var(--ag-eclipse-grain-opacity, 0.032) !important;
+  opacity: var(--ag-eclipse-grain-opacity, 0.026) !important;
   mix-blend-mode: var(--ag-eclipse-grain-blend, normal) !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E") !important;
   background-repeat: repeat !important;
   background-size: 180px 180px !important;
 }
 
-/* ---- Single Visual Focal Point: Slow-Breathing Optical Eclipse Corona ---- */
+html[data-ag-theme="eclipse"] #ag-eclipse-grain[data-hidden="true"] {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+/* ---- Single Visual Focal Point: Slow-Breathing Photographic Solar-Eclipse Corona ---- */
 @keyframes ag-eclipse-breathe {
   0%, 100% {
-    transform: translate(-50%, -50%) scale(0.975);
-    opacity: 0.80;
+    transform: translate(-50%, -50%) scale(0.985);
+    opacity: 0.84;
   }
   50% {
-    transform: translate(-50%, -50%) scale(1.035);
+    transform: translate(-50%, -50%) scale(1.024);
     opacity: 1;
   }
 }
 
 @keyframes ag-eclipse-aura-drift {
   0%, 100% {
-    transform: translate(-50%, -50%) scale(0.96) rotate(0deg);
-    opacity: 0.78;
+    transform: translate(-50%, -50%) scale(0.975) rotate(0deg);
+    opacity: 0.82;
   }
   50% {
-    transform: translate(-50%, -50%) scale(1.055) rotate(7deg);
+    transform: translate(-50%, -50%) scale(1.035) rotate(5deg);
     opacity: 1;
   }
 }
@@ -818,14 +912,14 @@ html[data-ag-theme="eclipse"] #ag-eclipse-stage {
   left: var(--ag-eclipse-stage-left, 0px) !important;
   width: var(--ag-eclipse-stage-w, 100vw) !important;
   height: var(--ag-eclipse-stage-h, 100vh) !important;
-  z-index: 2 !important;
+  z-index: 0 !important;
   overflow: hidden !important;
   pointer-events: none !important;
   user-select: none !important;
   contain: layout style !important;
   mix-blend-mode: var(--ag-eclipse-corona-blend, screen) !important;
   opacity: 0 !important;
-  transition: opacity 440ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-eclipse-stage[data-visible="true"] {
@@ -838,6 +932,7 @@ html[data-ag-theme="eclipse"] #ag-eclipse-corona {
   top: var(--ag-eclipse-cy, 34%) !important;
   width: 0 !important;
   height: 0 !important;
+  z-index: 0 !important;
   pointer-events: none !important;
 }
 
@@ -845,38 +940,50 @@ html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-aura {
   position: absolute !important;
   left: 0 !important;
   top: 0 !important;
-  width: 480px !important;
-  height: 480px !important;
+  width: 540px !important;
+  height: 540px !important;
   border-radius: 50% !important;
   background: var(--ag-eclipse-corona-aura) !important;
   transform: translate(-50%, -50%) !important;
-  animation: ag-eclipse-aura-drift 16s ease-in-out infinite !important;
+  animation: ag-eclipse-aura-drift 18s ease-in-out infinite !important;
+}
+
+html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-penumbra {
+  position: absolute !important;
+  left: 0 !important;
+  top: 0 !important;
+  width: 268px !important;
+  height: 268px !important;
+  border-radius: 50% !important;
+  background: var(--ag-eclipse-corona-penumbra) !important;
+  transform: translate(-50%, -50%) !important;
+  animation: ag-eclipse-breathe 14s ease-in-out infinite !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-orbit {
   position: absolute !important;
   left: 0 !important;
   top: 0 !important;
-  width: 292px !important;
-  height: 292px !important;
+  width: 304px !important;
+  height: 304px !important;
   border-radius: 50% !important;
   border: 1px dashed var(--ag-eclipse-corona-ring-outer) !important;
   transform: translate(-50%, -50%) !important;
-  opacity: 0.62 !important;
-  animation: ag-eclipse-orbit-slow 96s linear infinite !important;
+  opacity: 0.44 !important;
+  animation: ag-eclipse-orbit-slow 120s linear infinite !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-ring {
   position: absolute !important;
   left: 0 !important;
   top: 0 !important;
-  width: 222px !important;
-  height: 222px !important;
+  width: 220px !important;
+  height: 220px !important;
   border-radius: 50% !important;
   border: 1px solid var(--ag-eclipse-corona-ring-border) !important;
   box-shadow: var(--ag-eclipse-corona-ring-glow) !important;
   transform: translate(-50%, -50%) !important;
-  animation: ag-eclipse-breathe 11s ease-in-out infinite !important;
+  animation: ag-eclipse-breathe 14s ease-in-out infinite !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-arc {
@@ -890,14 +997,14 @@ html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-arc {
 }
 
 /* Strictly respect prefers-reduced-motion (both CSS media query and JS attribute) */
-html[data-ag-theme="eclipse"] #ag-eclipse-stage[data-reduced-motion="true"] :is(.ag-eclipse-corona-aura, .ag-eclipse-corona-ring, .ag-eclipse-corona-orbit) {
+html[data-ag-theme="eclipse"] #ag-eclipse-stage[data-reduced-motion="true"] :is(.ag-eclipse-corona-aura, .ag-eclipse-corona-penumbra, .ag-eclipse-corona-ring, .ag-eclipse-corona-orbit) {
   animation: none !important;
   transform: translate(-50%, -50%) scale(1) !important;
   opacity: 0.90 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-ag-theme="eclipse"] #ag-eclipse-corona :is(.ag-eclipse-corona-aura, .ag-eclipse-corona-ring, .ag-eclipse-corona-orbit) {
+  html[data-ag-theme="eclipse"] #ag-eclipse-corona :is(.ag-eclipse-corona-aura, .ag-eclipse-corona-penumbra, .ag-eclipse-corona-ring, .ag-eclipse-corona-orbit) {
     animation: none !important;
     transform: translate(-50%, -50%) scale(1) !important;
     opacity: 0.90 !important;
