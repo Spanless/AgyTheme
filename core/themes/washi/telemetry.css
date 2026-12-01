@@ -8,12 +8,14 @@
  * Light Mode Tokens — 温润素宣 (#F5F1E8 Solid Dock & Warm Mineral Series)
  * ============================================================================ */
 
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
+html[data-ag-theme="washi"][data-ag-theme-mode="light"],
+html[data-ag-theme="washi"][data-ag-theme-mode="light"] body,
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]),
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
 html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]),
 html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) body,
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
+html[data-ag-theme="washi"][data-ag-theme-mode="light"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
   /* Shared Theme Chart Bridge Tokens — Warm Cream / Ochre-Gold / Seal Vermilion (ZERO Cyan/Green) */
   --ag-theme-c-cache: #B57B24;
@@ -91,12 +93,14 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode=
 
 html[data-ag-theme="washi"][data-ag-theme-mode="dark"],
 html[data-ag-theme="washi"][data-ag-theme-mode="dark"] body,
-html[data-ag-theme="washi"]:has(> body.dark),
-html[data-ag-theme="washi"] body.dark,
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body.dark,
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body.theme-dark,
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark,
 html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"],
 html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body,
 html[data-ag-theme="washi"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="washi"] body.dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
   /* Shared Theme Chart Bridge Tokens — Warm Cream / Song Gold / Seal Vermilion (ZERO Cyan/Green) */
   --ag-theme-c-cache: #E4B468;
@@ -172,8 +176,8 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark
  * Live Metrics Status Pill (#ag-live-metrics-pill) — Light & Dark Integration
  * ============================================================================ */
 
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
+html[data-ag-theme="washi"][data-ag-theme-mode="light"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
   --ag-lm-ink: #3C342B;
   --ag-lm-ink-3: #7C7164;
   --ag-lm-hover: rgba(48, 36, 24, 0.052);
@@ -197,7 +201,8 @@ html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark) :is
 }
 
 html[data-ag-theme="washi"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="washi"] body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
   --ag-lm-ink: #D8CFC2;
   --ag-lm-ink-3: #8E8477;
   --ag-lm-hover: rgba(255, 236, 210, 0.058);

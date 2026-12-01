@@ -18,10 +18,13 @@ html[data-ag-theme="eclipse"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, 
 
 /* ---- Dark Mode: Monolithic #0B0C10 Dock · Platinum-Silver-Sapphire + Singular #E6C288 Champagne Peak ---- */
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"],
-html[data-ag-theme="eclipse"]:has(> body.dark),
-html[data-ag-theme="eclipse"] body.dark,
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] body,
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark,
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark,
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark,
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="eclipse"] body.dark :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
   /* Theme-bridge chart series tokens (Platinum, Sapphire-Silver, Slate-Sapphire + ONE Champagne-Titanium Peak & Curve) */
   --ag-theme-c-cache: #9BB6E4;
   --ag-theme-c-fresh: #CBD2DF;
@@ -79,9 +82,12 @@ html[data-ag-theme="eclipse"] body.dark :is(#ag-telemetry-dock, #ag-live-metrics
 }
 
 /* ---- Light Mode: Monolithic #F3F4F6 Dock · Titanium-Cobalt-Silver + Singular #A87932 Bronze Peak ---- */
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
+html[data-ag-theme="eclipse"][data-ag-theme-mode="light"],
+html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] body,
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]),
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
+html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
   /* Theme-bridge chart series tokens (Cobalt, Titanium, Steel-Sapphire + ONE Burnished Bronze Peak & Curve) */
   --ag-theme-c-cache: #3B67B0;
   --ag-theme-c-fresh: #697386;
@@ -140,7 +146,8 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]):not(:has(> body.d
 
 /* ---- Live Metrics Pill Tokens (Composer Footer Integration) ---- */
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="eclipse"] body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
   --ag-lm-ink: #CFD3DC;
   --ag-lm-ink-3: #7A808E;
   --ag-lm-hover: rgba(230, 194, 136, 0.10);
@@ -155,7 +162,8 @@ html[data-ag-theme="eclipse"] body.dark :is(#ag-live-metrics-pill, .ag-live-metr
   --ag-lm-shim-hi: #E6C288;
 }
 
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
+html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
   --ag-lm-ink: #363A44;
   --ag-lm-ink-3: #767C8A;
   --ag-lm-hover: rgba(168, 121, 50, 0.085);

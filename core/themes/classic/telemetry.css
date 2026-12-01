@@ -1,6 +1,10 @@
 /* Classic (原生纯净) — Precision studio-instrument monochrome chrome & calibrated telemetry palette */
-html[data-ag-theme="classic"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
-html[data-ag-theme="classic"]:not([data-ag-theme-mode="dark"]) body:not(.dark) {
+html[data-ag-theme="classic"][data-ag-theme-mode="light"],
+html[data-ag-theme="classic"][data-ag-theme-mode="light"] body,
+html[data-ag-theme="classic"]:not([data-ag-theme-mode="dark"]),
+html[data-ag-theme="classic"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
+html[data-ag-theme="classic"] body.light,
+html[data-ag-theme="classic"] body.theme-light {
   --ag-theme-c-cache: #059669;
   --ag-theme-c-fresh: #2B7FFF;
   --ag-theme-c-think: #7C3AED;
@@ -17,10 +21,9 @@ html[data-ag-theme="classic"]:not([data-ag-theme-mode="dark"]) body:not(.dark) {
 
 html[data-ag-theme="classic"][data-ag-theme-mode="dark"],
 html[data-ag-theme="classic"][data-ag-theme-mode="dark"] body,
-html[data-ag-theme="classic"]:has(> body.dark),
-html[data-ag-theme="classic"] body.dark,
-html[data-ag-theme="classic"] body.theme-dark,
-html[data-ag-theme="classic"] body[data-agy-theme].dark {
+html[data-ag-theme="classic"]:not([data-ag-theme-mode="light"]) body.dark,
+html[data-ag-theme="classic"]:not([data-ag-theme-mode="light"]) body.theme-dark,
+html[data-ag-theme="classic"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark {
   --ag-theme-c-cache: #34D399;
   --ag-theme-c-fresh: #4C8DFF;
   --ag-theme-c-think: #A78BFA;

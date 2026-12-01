@@ -8,8 +8,9 @@
 /* 1. Museum Oil-Pigment Telemetry Bridge Tokens — Dark (奥赛星夜展厅) */
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"],
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body,
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark),
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark,
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.theme-dark,
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark {
   --ag-theme-c-cache: #4B8DF8;
   --ag-theme-c-fresh: #EB4C3E;
   --ag-theme-c-think: #F2B84B;
@@ -26,7 +27,8 @@ html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark {
 /* Direct container tokens — Dark (beats default 30-telemetry.css specificity cleanly) */
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
   --ag-lm-ink: #D6D4CE;
   --ag-lm-ink-3: #858B9C;
   --ag-lm-hover: rgba(246, 226, 184, 0.075);
@@ -51,7 +53,8 @@ html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#
 
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
   --ag-tt-bg: #151924;
   --ag-dk-bg: #0F1117;
   --ag-dk-track-bg: #0A0C12;
@@ -99,10 +102,10 @@ html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#
 }
 
 /* 2. Museum Oil-Pigment Telemetry Bridge Tokens — Light (吉维尼晨曦画廊) */
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"],
-html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body {
+html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body,
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]),
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) {
   --ag-theme-c-cache: #2563EB;
   --ag-theme-c-fresh: #DC3B2E;
   --ag-theme-c-think: #D48F18;
@@ -117,9 +120,9 @@ html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body {
 }
 
 /* Direct container tokens — Light */
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
+html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
   --ag-lm-ink: #36332D;
   --ag-lm-ink-3: #757168;
   --ag-lm-hover: rgba(38, 32, 22, 0.055);
@@ -142,9 +145,9 @@ html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-met
   --ag-lm-shim-err-hi: #DC3B2E;
 }
 
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
+html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
   --ag-tt-bg: #FFFFFF;
   --ag-dk-bg: #F5F2EC;
   --ag-dk-track-bg: #E9E5DB;
