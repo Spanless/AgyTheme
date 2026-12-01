@@ -1,24 +1,24 @@
 /* ==========================================================================
-   清水美术馆 (Monolith Editorial v3) — Telemetry Information Design Poster
-   Dieter Rams / Braun Precision Instruments × Josef Müller-Brockmann Grid
+   瑞士画册 (Monolith Swiss Editorial v4) — Swiss Information-Design Telemetry
+   Edward Tufte / Josef Müller-Brockmann Pure Data Palette (ZERO Cyan / ZERO Blue)
    All selectors strictly scoped under html[data-ag-theme="monolith"]
    ========================================================================== */
 
-/* 1. Bauhaus / Swiss Theme Telemetry Bridge Tokens — Dark (玄武岩展厅) */
+/* 1. Swiss Information-Design Telemetry Bridge Tokens — Dark (暗夜画册 · 哑光炭黑红) */
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"],
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark),
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark {
-  --ag-theme-c-cache: #558BEE;
+  --ag-theme-c-cache: #C8C8CE;
   --ag-theme-c-fresh: #E5483B;
-  --ag-theme-c-think: #E5A038;
-  --ag-theme-c-resp: #EAE8E1;
-  --ag-theme-c-mcp: #4DB8A4;
-  --ag-theme-c-wait: rgba(135, 134, 127, 0.36);
-  --ag-theme-c-cp: #558BEE;
+  --ag-theme-c-think: #D4A55E;
+  --ag-theme-c-resp: #7E7E86;
+  --ag-theme-c-mcp: #A4A4AC;
+  --ag-theme-c-wait: rgba(126, 126, 134, 0.34);
+  --ag-theme-c-cp: #C8C8CE;
   --ag-theme-c-curve: #E5483B;
   --ag-theme-bar-radius: 0px;
-  --ag-theme-pill-radius: 2px;
+  --ag-theme-pill-radius: 4px;
   --ag-theme-num-font: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Inter', -apple-system, sans-serif;
 }
 
@@ -26,24 +26,24 @@ html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark {
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #D8D6CE;
-  --ag-lm-ink-3: #87867F;
-  --ag-lm-hover: rgba(245, 244, 239, 0.07);
-  --ag-lm-open: rgba(245, 244, 239, 0.11);
-  --ag-lm-sep: rgba(245, 244, 239, 0.15);
-  --ag-lm-ring-trk: rgba(245, 244, 239, 0.14);
+  --ag-lm-ink: #C4C4CA;
+  --ag-lm-ink-3: #82828A;
+  --ag-lm-hover: rgba(234, 234, 239, 0.065);
+  --ag-lm-open: rgba(234, 234, 239, 0.105);
+  --ag-lm-sep: rgba(234, 234, 239, 0.14);
+  --ag-lm-ring-trk: rgba(234, 234, 239, 0.13);
   --ag-lm-ring: #E5483B;
-  --ag-lm-warn: #E5A038;
+  --ag-lm-warn: #D4A55E;
   --ag-lm-crit: #E5483B;
-  --ag-lm-cp: #558BEE;
-  --ag-lm-warn-bg: rgba(229, 160, 56, 0.14);
+  --ag-lm-cp: #C8C8CE;
+  --ag-lm-warn-bg: rgba(212, 165, 94, 0.14);
   --ag-lm-crit-bg: rgba(229, 72, 59, 0.14);
-  --ag-lm-shim: rgba(216, 214, 206, 0.48);
+  --ag-lm-shim: rgba(200, 200, 206, 0.48);
   --ag-lm-shim-hi: #E5483B;
-  --ag-lm-shim-cp: rgba(85, 139, 238, 0.50);
-  --ag-lm-shim-cp-hi: #80AEFF;
-  --ag-lm-shim-slow: rgba(229, 160, 56, 0.52);
-  --ag-lm-shim-slow-hi: #F4BE64;
+  --ag-lm-shim-cp: rgba(200, 200, 206, 0.50);
+  --ag-lm-shim-cp-hi: #E8E8EC;
+  --ag-lm-shim-slow: rgba(212, 165, 94, 0.52);
+  --ag-lm-shim-slow-hi: #E5BC7C;
   --ag-lm-shim-err: rgba(229, 72, 59, 0.56);
   --ag-lm-shim-err-hi: #FF786C;
 }
@@ -51,61 +51,61 @@ html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  --ag-tt-bg: #1F201E;
-  --ag-dk-bg: #111211;
-  --ag-dk-track-bg: rgba(245, 244, 239, 0.04);
-  --ag-dk-pill-active-bg: #242523;
-  --ag-dk-pill-active-border: rgba(245, 244, 239, 0.22);
-  --ag-dk-pill-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
-  --ag-tt-border: rgba(245, 244, 239, 0.13);
-  --ag-tt-border-strong: rgba(245, 244, 239, 0.22);
-  --ag-tt-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.68), 0 1px 0 rgba(245, 244, 239, 0.06);
-  --ag-tt-surface: rgba(245, 244, 239, 0.042);
-  --ag-tt-surface-hover: rgba(245, 244, 239, 0.072);
-  --ag-tt-surface-active: rgba(245, 244, 239, 0.105);
-  --ag-tt-hairline: rgba(245, 244, 239, 0.10);
-  --ag-tt-ink: #F5F4EF;
-  --ag-tt-ink-2: #C2C0B8;
-  --ag-tt-ink-3: #87867F;
-  --ag-tt-ink-4: #565550;
-  --ag-tt-track: rgba(245, 244, 239, 0.09);
+  --ag-tt-bg: #1D1D20;
+  --ag-dk-bg: #111113;
+  --ag-dk-track-bg: rgba(234, 234, 239, 0.04);
+  --ag-dk-pill-active-bg: #252529;
+  --ag-dk-pill-active-border: rgba(234, 234, 239, 0.22);
+  --ag-dk-pill-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.36);
+  --ag-tt-border: rgba(234, 234, 239, 0.10);
+  --ag-tt-border-strong: rgba(234, 234, 239, 0.22);
+  --ag-tt-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.64), 0 1px 0 rgba(234, 234, 239, 0.05);
+  --ag-tt-surface: rgba(234, 234, 239, 0.038);
+  --ag-tt-surface-hover: rgba(234, 234, 239, 0.068);
+  --ag-tt-surface-active: rgba(234, 234, 239, 0.095);
+  --ag-tt-hairline: rgba(234, 234, 239, 0.10);
+  --ag-tt-ink: #E8E8EC;
+  --ag-tt-ink-2: #C4C4CA;
+  --ag-tt-ink-3: #82828A;
+  --ag-tt-ink-4: #5E5E66;
+  --ag-tt-track: rgba(234, 234, 239, 0.085);
   --ag-tt-accent: #E5483B;
-  --ag-tt-accent-fg: #FAF9F5;
+  --ag-tt-accent-fg: #FFFFFF;
   --ag-tt-accent-bg: rgba(229, 72, 59, 0.14);
-  --ag-c-cache: #558BEE;
+  --ag-c-cache: #C8C8CE;
   --ag-c-fresh: #E5483B;
-  --ag-c-think: #E5A038;
-  --ag-c-resp: #EAE8E1;
-  --ag-c-mcp: #4DB8A4;
-  --ag-c-wait: rgba(135, 134, 127, 0.36);
-  --ag-c-cp: #558BEE;
+  --ag-c-think: #D4A55E;
+  --ag-c-resp: #7E7E86;
+  --ag-c-mcp: #A4A4AC;
+  --ag-c-wait: rgba(126, 126, 134, 0.34);
+  --ag-c-cp: #C8C8CE;
   --ag-c-curve: #E5483B;
-  --ag-c-warn: #E5A038;
-  --ag-c-warn-bg: rgba(229, 160, 56, 0.13);
-  --ag-c-warn-border: rgba(229, 160, 56, 0.28);
+  --ag-c-warn: #D4A55E;
+  --ag-c-warn-bg: rgba(212, 165, 94, 0.13);
+  --ag-c-warn-border: rgba(212, 165, 94, 0.28);
   --ag-c-crit: #E5483B;
   --ag-c-crit-bg: rgba(229, 72, 59, 0.13);
   --ag-c-crit-border: rgba(229, 72, 59, 0.30);
   --ag-dk-bar-radius: 0px;
-  --ag-dk-pill-radius: 2px;
+  --ag-dk-pill-radius: 4px;
   --ag-dk-num-font: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Inter', -apple-system, sans-serif;
 }
 
-/* 2. Bauhaus / Swiss Theme Telemetry Bridge Tokens — Light (清水美术馆日光展厅) */
+/* 2. Swiss Information-Design Telemetry Bridge Tokens — Light (瑞士画册 · 纯净白红) */
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"],
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body {
-  --ag-theme-c-cache: #2B5FD9;
-  --ag-theme-c-fresh: #D13426;
-  --ag-theme-c-think: #B87414;
-  --ag-theme-c-resp: #141514;
-  --ag-theme-c-mcp: #1E7E6C;
-  --ag-theme-c-wait: rgba(104, 103, 96, 0.30);
-  --ag-theme-c-cp: #2B5FD9;
-  --ag-theme-c-curve: #D13426;
+  --ag-theme-c-cache: #242428;
+  --ag-theme-c-fresh: #DC3B2E;
+  --ag-theme-c-think: #B08438;
+  --ag-theme-c-resp: #8C8C92;
+  --ag-theme-c-mcp: #5C5C62;
+  --ag-theme-c-wait: rgba(140, 140, 146, 0.28);
+  --ag-theme-c-cp: #242428;
+  --ag-theme-c-curve: #DC3B2E;
   --ag-theme-bar-radius: 0px;
-  --ag-theme-pill-radius: 2px;
+  --ag-theme-pill-radius: 4px;
   --ag-theme-num-font: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Inter', -apple-system, sans-serif;
 }
 
@@ -113,72 +113,72 @@ html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body {
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #2A2B29;
-  --ag-lm-ink-3: #686760;
-  --ag-lm-hover: rgba(17, 18, 17, 0.06);
-  --ag-lm-open: rgba(17, 18, 17, 0.09);
-  --ag-lm-sep: rgba(17, 18, 17, 0.16);
-  --ag-lm-ring-trk: rgba(17, 18, 17, 0.14);
-  --ag-lm-ring: #D13426;
-  --ag-lm-warn: #B87414;
-  --ag-lm-crit: #D13426;
-  --ag-lm-cp: #2B5FD9;
-  --ag-lm-warn-bg: rgba(184, 116, 20, 0.12);
-  --ag-lm-crit-bg: rgba(209, 52, 38, 0.10);
-  --ag-lm-shim: rgba(42, 43, 41, 0.50);
-  --ag-lm-shim-hi: #D13426;
-  --ag-lm-shim-cp: rgba(43, 95, 217, 0.54);
-  --ag-lm-shim-cp-hi: #2B5FD9;
-  --ag-lm-shim-slow: rgba(184, 116, 20, 0.54);
-  --ag-lm-shim-slow-hi: #B87414;
-  --ag-lm-shim-err: rgba(209, 52, 38, 0.58);
-  --ag-lm-shim-err-hi: #D13426;
+  --ag-lm-ink: #36363A;
+  --ag-lm-ink-3: #74747A;
+  --ag-lm-hover: rgba(22, 22, 24, 0.055);
+  --ag-lm-open: rgba(22, 22, 24, 0.085);
+  --ag-lm-sep: rgba(22, 22, 24, 0.14);
+  --ag-lm-ring-trk: rgba(22, 22, 24, 0.12);
+  --ag-lm-ring: #DC3B2E;
+  --ag-lm-warn: #B08438;
+  --ag-lm-crit: #DC3B2E;
+  --ag-lm-cp: #242428;
+  --ag-lm-warn-bg: rgba(176, 132, 56, 0.11);
+  --ag-lm-crit-bg: rgba(220, 59, 46, 0.10);
+  --ag-lm-shim: rgba(54, 54, 58, 0.48);
+  --ag-lm-shim-hi: #DC3B2E;
+  --ag-lm-shim-cp: rgba(36, 36, 40, 0.50);
+  --ag-lm-shim-cp-hi: #161618;
+  --ag-lm-shim-slow: rgba(176, 132, 56, 0.52);
+  --ag-lm-shim-slow-hi: #B08438;
+  --ag-lm-shim-err: rgba(220, 59, 46, 0.56);
+  --ag-lm-shim-err-hi: #DC3B2E;
 }
 
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  --ag-tt-bg: #FAF8F3;
-  --ag-dk-bg: #E1DED6;
-  --ag-dk-track-bg: rgba(17, 18, 17, 0.055);
-  --ag-dk-pill-active-bg: #FAF8F3;
-  --ag-dk-pill-active-border: rgba(17, 18, 17, 0.22);
-  --ag-dk-pill-active-shadow: 0 1px 2px rgba(17, 18, 17, 0.12);
-  --ag-tt-border: rgba(17, 18, 17, 0.14);
-  --ag-tt-border-strong: rgba(17, 18, 17, 0.24);
-  --ag-tt-shadow: 0 12px 28px -8px rgba(17, 18, 17, 0.18), 0 1px 0 rgba(17, 18, 17, 0.06);
-  --ag-tt-surface: rgba(17, 18, 17, 0.042);
-  --ag-tt-surface-hover: rgba(17, 18, 17, 0.072);
-  --ag-tt-surface-active: rgba(17, 18, 17, 0.105);
-  --ag-tt-hairline: rgba(17, 18, 17, 0.11);
-  --ag-tt-ink: #111211;
-  --ag-tt-ink-2: #3A3B37;
-  --ag-tt-ink-3: #686760;
-  --ag-tt-ink-4: #96948B;
-  --ag-tt-track: rgba(17, 18, 17, 0.10);
-  --ag-tt-accent: #D13426;
-  --ag-tt-accent-fg: #FAF9F5;
-  --ag-tt-accent-bg: rgba(209, 52, 38, 0.10);
-  --ag-c-cache: #2B5FD9;
-  --ag-c-fresh: #D13426;
-  --ag-c-think: #B87414;
-  --ag-c-resp: #141514;
-  --ag-c-mcp: #1E7E6C;
-  --ag-c-wait: rgba(104, 103, 96, 0.30);
-  --ag-c-cp: #2B5FD9;
-  --ag-c-curve: #D13426;
-  --ag-c-warn: #B87414;
-  --ag-c-warn-bg: rgba(184, 116, 20, 0.12);
-  --ag-c-warn-border: rgba(184, 116, 20, 0.26);
-  --ag-c-crit: #D13426;
-  --ag-c-crit-bg: rgba(209, 52, 38, 0.10);
-  --ag-c-crit-border: rgba(209, 52, 38, 0.28);
+  --ag-tt-bg: #FFFFFF;
+  --ag-dk-bg: #F2F1EE;
+  --ag-dk-track-bg: rgba(22, 22, 24, 0.045);
+  --ag-dk-pill-active-bg: #FFFFFF;
+  --ag-dk-pill-active-border: rgba(22, 22, 24, 0.22);
+  --ag-dk-pill-active-shadow: 0 1px 2px rgba(22, 22, 24, 0.08);
+  --ag-tt-border: rgba(22, 22, 24, 0.11);
+  --ag-tt-border-strong: rgba(22, 22, 24, 0.22);
+  --ag-tt-shadow: 0 10px 26px -8px rgba(22, 22, 24, 0.14), 0 1px 0 rgba(22, 22, 24, 0.05);
+  --ag-tt-surface: rgba(22, 22, 24, 0.036);
+  --ag-tt-surface-hover: rgba(22, 22, 24, 0.062);
+  --ag-tt-surface-active: #EAE8E3;
+  --ag-tt-hairline: rgba(22, 22, 24, 0.11);
+  --ag-tt-ink: #161618;
+  --ag-tt-ink-2: #36363A;
+  --ag-tt-ink-3: #74747A;
+  --ag-tt-ink-4: #9A9AA0;
+  --ag-tt-track: rgba(22, 22, 24, 0.09);
+  --ag-tt-accent: #DC3B2E;
+  --ag-tt-accent-fg: #FFFFFF;
+  --ag-tt-accent-bg: rgba(220, 59, 46, 0.095);
+  --ag-c-cache: #242428;
+  --ag-c-fresh: #DC3B2E;
+  --ag-c-think: #B08438;
+  --ag-c-resp: #8C8C92;
+  --ag-c-mcp: #5C5C62;
+  --ag-c-wait: rgba(140, 140, 146, 0.28);
+  --ag-c-cp: #242428;
+  --ag-c-curve: #DC3B2E;
+  --ag-c-warn: #B08438;
+  --ag-c-warn-bg: rgba(176, 132, 56, 0.11);
+  --ag-c-warn-border: rgba(176, 132, 56, 0.26);
+  --ag-c-crit: #DC3B2E;
+  --ag-c-crit-bg: rgba(220, 59, 46, 0.095);
+  --ag-c-crit-border: rgba(220, 59, 46, 0.28);
   --ag-dk-bar-radius: 0px;
-  --ag-dk-pill-radius: 2px;
+  --ag-dk-pill-radius: 4px;
   --ag-dk-num-font: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Inter', -apple-system, sans-serif;
 }
 
-/* 3. Dieter Rams / Josef Müller-Brockmann Data Poster Layout (#ag-telemetry-dock) */
+/* 3. Swiss Information-Design Poster Layout (#ag-telemetry-dock) */
 html[data-ag-theme="monolith"] #ag-telemetry-dock {
   background-color: var(--ag-dk-bg) !important;
   border-color: var(--ag-tt-border) !important;
@@ -200,7 +200,7 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-sec:last-child {
   border-bottom: none !important;
 }
 
-/* Tracked Swiss architectural section headers with quiet 3px graphite index square */
+/* Tracked Swiss section headers with quiet 3px index square */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-t {
   display: inline-flex;
   align-items: center;
@@ -242,7 +242,7 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock :is(.ag-dk-cratio, .ag-dk-ctok
   font-variant-numeric: tabular-nums;
 }
 
-/* Razor-sharp 0px bar columns, context gauge, timeline track & hover waterfall */
+/* Razor-sharp 0px Tufte data bars, context gauge & timeline track */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-cbar {
   height: 9px;
   border-radius: 0 !important;
@@ -266,7 +266,7 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-fempty {
   ry: 0 !important;
 }
 
-/* Precision trend curve & crisp architectural grid */
+/* Precision trend curve & crisp editorial grid */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-svg {
   --ag-ctx-col: var(--ag-c-curve);
 }
@@ -293,7 +293,7 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-line {
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-area {
   fill: var(--ag-ctx-col) !important;
-  fill-opacity: 0.085;
+  fill-opacity: 0.08;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-dot {
@@ -304,9 +304,9 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-grid {
   stroke: var(--ag-tt-hairline);
 }
 
-/* Braun / Dieter Rams Machined Rectangular Detent Switch (Closed 1px Structural Hairline, ZERO Bottom Bar) */
+/* Segmented Detent Switch — Closed 1px Structural Hairline, ZERO Single-Side Bar */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-pills {
-  border-radius: var(--ag-dk-pill-radius, 2px) !important;
+  border-radius: var(--ag-dk-pill-radius, 4px) !important;
   border: 1px solid var(--ag-tt-border) !important;
   padding: 2px;
   gap: 2px;
@@ -314,7 +314,7 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-pills {
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-pills button {
-  border-radius: 1.5px !important;
+  border-radius: 2.5px !important;
   padding: 2.5px 8px;
   letter-spacing: 0.04em !important;
   font-weight: 500 !important;
@@ -342,7 +342,7 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tlthumb {
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tseg {
-  border-radius: 1px !important;
+  border-radius: 2px !important;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tseg.is-cur .ag-dk-tlbl {
@@ -350,7 +350,7 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tseg.is-cur .ag-dk-tlbl
   font-weight: 600 !important;
 }
 
-/* Geometric square swatches & machined 2px data rows (Complete Closed Hairlines, ZERO Left Bars) */
+/* Geometric square swatches & crisp 4px data rows (Complete Closed Hairlines, ZERO Left Bars) */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-csq,
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-fname i,
 html[data-ag-theme="monolith"] #ag-telemetry-hover .ag-hc-dot {
@@ -358,7 +358,7 @@ html[data-ag-theme="monolith"] #ag-telemetry-hover .ag-hc-dot {
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-crow {
-  border-radius: var(--ag-dk-pill-radius, 2px) !important;
+  border-radius: var(--ag-dk-pill-radius, 4px) !important;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-crow.is-open {
@@ -368,13 +368,13 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-crow.is-open {
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-csub {
-  border-radius: var(--ag-dk-pill-radius, 2px) !important;
+  border-radius: var(--ag-dk-pill-radius, 4px) !important;
   border: 1px solid var(--ag-tt-hairline) !important;
   background-color: var(--ag-tt-surface);
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-frow {
-  border-radius: var(--ag-dk-pill-radius, 2px) !important;
+  border-radius: var(--ag-dk-pill-radius, 4px) !important;
   border: 1px solid var(--ag-tt-hairline);
 }
 
@@ -388,7 +388,7 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="re
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock :is(.ag-dk-fbadge, .ag-dk-pin) {
-  border-radius: var(--ag-dk-pill-radius, 2px) !important;
+  border-radius: var(--ag-dk-pill-radius, 4px) !important;
   border: 1px solid var(--ag-tt-hairline) !important;
 }
 
@@ -404,7 +404,7 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-ffoot {
   border-top: 1px solid var(--ag-tt-border);
 }
 
-/* 4. Sharp #ag-live-metrics-pill, #ag-live-metrics-tooltip & #ag-telemetry-hover */
+/* 4. Clean 4px #ag-live-metrics-pill, #ag-live-metrics-tooltip & #ag-telemetry-hover */
 html[data-ag-theme="monolith"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-row-mode="bottom"]:not([data-ag-probe="1"]) {
   border-top: 1px solid var(--ag-hairline) !important;
 }
@@ -412,7 +412,7 @@ html[data-ag-theme="monolith"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)
 html[data-ag-theme="monolith"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) :is(#ag-live-metrics-text, .ag-live-metrics-text),
 html[data-ag-theme="monolith"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) .ag-lm-ring-btn,
 html[data-ag-theme="monolith"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) .ag-lm-state:not(:empty) {
-  border-radius: var(--ag-dk-pill-radius, 2px) !important;
+  border-radius: var(--ag-dk-pill-radius, 4px) !important;
 }
 
 html[data-ag-theme="monolith"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) .ag-lm-ring-arc {
@@ -420,13 +420,13 @@ html[data-ag-theme="monolith"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)
 }
 
 html[data-ag-theme="monolith"] :is(#ag-live-metrics-tooltip, #ag-telemetry-hover) {
-  border-radius: var(--ag-dk-pill-radius, 2px) !important;
+  border-radius: var(--ag-dk-pill-radius, 4px) !important;
   border-color: var(--ag-tt-border-strong) !important;
 }
 
 html[data-ag-theme="monolith"] #ag-live-metrics-tooltip .ag-tt-live-chip,
 html[data-ag-theme="monolith"] #ag-telemetry-hover .ag-hc-tag {
-  border-radius: var(--ag-dk-pill-radius, 2px) !important;
+  border-radius: var(--ag-dk-pill-radius, 4px) !important;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-hover .ag-hc-wf {

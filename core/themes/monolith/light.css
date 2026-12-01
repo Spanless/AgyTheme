@@ -1,186 +1,179 @@
-/* 清水美术馆 (Monolith Editorial v3) — Light: 清水美术馆日光展厅 (Fair-Faced Limestone & Daylight Gallery)
-   Tadao Ando travertine concrete materiality × Dieter Rams solitary Swiss Signal Red (#D13426) */
+/* 瑞士画册 (Monolith Swiss Editorial v4) — Light: 瑞士画册白红 (Swiss Gallery White & International Red)
+   Clean gallery paper surfaces, crisp graphite ink (#161618), solitary International Swiss Red (#DC3B2E) */
 
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"],
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body {
-  /* Warm limestone & fair-faced concrete surfaces (shell < canvas < raised drafting desk < floating plaque) */
-  --background: #ECE9E1 !important;
-  --content: #ECE9E1 !important;
-  --foreground: #111211 !important;
-  --secondary-foreground: #2A2B29 !important;
-  --muted-foreground: #686760 !important;
-  --placeholder: #88867E !important;
+  /* Pure gallery white surfaces (shell #F2F1EE < canvas #F8F7F4 < card/popover #FFFFFF) */
+  --background: #F8F7F4 !important;
+  --content: #F8F7F4 !important;
+  --foreground: #161618 !important;
+  --secondary-foreground: #36363A !important;
+  --muted-foreground: #74747A !important;
+  --placeholder: #9A9AA0 !important;
 
-  /* Shell & sidebar architecture */
-  --sidebar: #E1DED6 !important;
-  --shell: #E1DED6 !important;
-  --vscode-sideBar-background: #E1DED6 !important;
-  --sidebar-secondary: #D8D4CB !important;
-  --sidebar-muted: rgba(17, 18, 17, 0.045) !important;
-  --sidebar-border: rgba(17, 18, 17, 0.12) !important;
+  /* Shell & sidebar structural column */
+  --sidebar: #F2F1EE !important;
+  --shell: #F2F1EE !important;
+  --vscode-sideBar-background: #F2F1EE !important;
+  --sidebar-secondary: #EAE8E3 !important;
+  --sidebar-muted: rgba(22, 22, 24, 0.04) !important;
+  --sidebar-border: rgba(22, 22, 24, 0.11) !important;
 
-  /* Hairline structural grid dividers, raised concrete cards & opaque floating plaques */
-  --border: rgba(17, 18, 17, 0.12) !important;
-  --card: #F7F5F0 !important;
-  --card-border: rgba(17, 18, 17, 0.14) !important;
-  --card-edge: rgba(17, 18, 17, 0.12) !important;
-  --sash-line: rgba(17, 18, 17, 0.12) !important;
-  --popover: #FAF8F3 !important;
-  --popover-foreground: #111211 !important;
+  /* Crisp 1px structural hairlines, crisp white cards & 100% opaque popovers */
+  --border: rgba(22, 22, 24, 0.11) !important;
+  --card: #FFFFFF !important;
+  --card-border: rgba(22, 22, 24, 0.12) !important;
+  --card-edge: rgba(22, 22, 24, 0.11) !important;
+  --sash-line: rgba(22, 22, 24, 0.11) !important;
+  --popover: #FFFFFF !important;
+  --popover-foreground: #161618 !important;
 
-  /* Solitary Swiss Signal Red focal signature */
-  --primary: #D13426 !important;
-  --primary-foreground: #FAF9F5 !important;
-  --secondary: rgba(17, 18, 17, 0.055) !important;
-  --muted: rgba(17, 18, 17, 0.04) !important;
+  /* Solitary International Swiss Graphic Red focal signature */
+  --primary: #DC3B2E !important;
+  --primary-foreground: #FFFFFF !important;
+  --secondary: rgba(22, 22, 24, 0.05) !important;
+  --muted: rgba(22, 22, 24, 0.035) !important;
 
-  /* Honest matte architectural surfaces (zero frosted blur) */
-  --glass: #FAF8F3 !important;
-  --glass-border: rgba(17, 18, 17, 0.18) !important;
-  --glass-highlight: rgba(255, 255, 255, 0.52) !important;
-  --scrim: rgba(17, 18, 17, 0.40) !important;
-  --onyx-frame: #E1DED6 !important;
-  --onyx-well: #E1DED6 !important;
-  --onyx-raised: #F7F5F0 !important;
-  --onyx-selected: #F6F4EE !important;
-  --onyx-key: #F7F5F0 !important;
+  /* Clean opaque print surfaces (zero muddy blur) */
+  --glass: #FFFFFF !important;
+  --glass-border: rgba(22, 22, 24, 0.16) !important;
+  --glass-highlight: rgba(255, 255, 255, 0.85) !important;
+  --scrim: rgba(22, 22, 24, 0.36) !important;
+  --onyx-frame: #F2F1EE !important;
+  --onyx-well: #F2F1EE !important;
+  --onyx-raised: #FFFFFF !important;
+  --onyx-selected: #EAE8E3 !important;
+  --onyx-key: #FFFFFF !important;
   --home-glow: transparent !important;
 
-  /* Code, selection & Bauhaus semantic chromatic accents */
-  --code-foreground: #181917 !important;
-  --editor-selection-background: rgba(209, 52, 38, 0.16) !important;
-  --editor-comment-selection-background: rgba(43, 95, 217, 0.12) !important;
-  --error: #D13426 !important;
-  --warning: #B87414 !important;
-  --link: #2B5FD9 !important;
-  --success: #1E7E6C !important;
+  /* Code, selection & Swiss editorial semantic accents (zero cyan / zero blue) */
+  --code-foreground: #161618 !important;
+  --editor-selection-background: rgba(220, 59, 46, 0.15) !important;
+  --editor-comment-selection-background: rgba(168, 123, 50, 0.14) !important;
+  --error: #DC3B2E !important;
+  --warning: #A87B32 !important;
+  --link: #C43327 !important;
+  --success: #242428 !important;
 
-  /* Monolith Swiss Bauhaus tokens */
-  --ag-accent: #D13426;
-  --ag-accent-hover: #B92A1D;
-  --ag-accent-fg: #FAF9F5;
-  --ag-accent-muted: rgba(209, 52, 38, 0.09);
-  --ag-accent-border: rgba(209, 52, 38, 0.34);
-  --ag-cobalt: #2B5FD9;
-  --ag-ochre: #B87414;
-  --ag-teal: #1E7E6C;
-  --ag-radius: 2px;
-  --ag-hairline: rgba(17, 18, 17, 0.12);
-  --ag-hairline-strong: rgba(17, 18, 17, 0.22);
+  /* Swiss Editorial Graphic Design tokens */
+  --ag-accent: #DC3B2E;
+  --ag-accent-hover: #C23024;
+  --ag-accent-fg: #FFFFFF;
+  --ag-accent-muted: rgba(220, 59, 46, 0.085);
+  --ag-accent-border: rgba(220, 59, 46, 0.34);
+  --ag-ochre: #A87B32;
+  --ag-radius: 4px;
+  --ag-hairline: rgba(22, 22, 24, 0.11);
+  --ag-hairline-strong: rgba(22, 22, 24, 0.22);
 
-  /* Tadao Ando fair-faced limestone backdrop & skylight tokens (light-mode text stays 100% crisp) */
-  --ag-grain-opacity: 0.032;
-  --ag-crosshair-color: rgba(17, 18, 17, 0.18);
-  --ag-seam-color: rgba(17, 18, 17, 0.048);
-  --ag-cone-fill: rgba(17, 18, 17, 0.075);
-  --ag-cone-ring: rgba(255, 254, 250, 0.46);
-  --ag-beam-start: rgba(255, 253, 246, 0.095);
-  --ag-beam-mid: rgba(255, 253, 246, 0.032);
-  --ag-beam-edge: rgba(255, 254, 250, 0.14);
-  --ag-beam-shadow: rgba(17, 18, 17, 0.036);
-  --ag-beam-blend: soft-light;
-  --ag-beam-louver-opacity: 0.26;
+  /* Pure Ambient Edge Skylight (纯色天光) & Empty Home Swiss Proportion Centerpiece */
+  --ag-skylight-glow: rgba(220, 59, 46, 0.055);
+  --ag-home-circle-stroke: rgba(22, 22, 24, 0.11);
+  --ag-home-circle-inner-stroke: rgba(22, 22, 24, 0.055);
+  --ag-home-horizon-stroke: rgba(22, 22, 24, 0.12);
+  --ag-home-dot-fill: #DC3B2E;
+  --ag-home-dot-ring: rgba(220, 59, 46, 0.24);
 
-  /* Precision architectural drafting composer (calm graphite focus, solitary Signal Red Send key) */
-  --ag-composer-tray-bg: #F7F5F0;
-  --ag-composer-tray-border: rgba(17, 18, 17, 0.16);
-  --ag-composer-card-bg: #F7F5F0;
-  --ag-composer-card-border: rgba(17, 18, 17, 0.16);
-  --ag-composer-card-shadow: 0 1px 0 rgba(17, 18, 17, 0.05), 0 4px 14px -10px rgba(17, 18, 17, 0.12);
-  --ag-composer-card-focus-border: rgba(17, 18, 17, 0.44);
-  --ag-composer-card-focus-shadow: 0 0 0 1px rgba(17, 18, 17, 0.08), 0 6px 18px -10px rgba(17, 18, 17, 0.15);
-  --ag-composer-top-bg: rgba(17, 18, 17, 0.028);
-  --ag-composer-top-border: rgba(17, 18, 17, 0.11);
-  --ag-composer-top-fg: #2A2B29;
-  --ag-composer-top-hover-bg: rgba(17, 18, 17, 0.068);
-  --ag-composer-top-hover-fg: #111211;
-  --ag-composer-ctrl-fg: #2A2B29;
-  --ag-composer-ctrl-hover-bg: rgba(17, 18, 17, 0.068);
-  --ag-composer-ctrl-hover-fg: #111211;
-  --ag-composer-cancel-bg: rgba(209, 52, 38, 0.09);
-  --ag-composer-cancel-fg: #B92A1D;
-  --ag-composer-cancel-hover-bg: rgba(209, 52, 38, 0.17);
-  --ag-composer-cancel-hover-fg: #991F14;
-  --ag-send-btn-bg: #D13426;
-  --ag-send-btn-fg: #FAF9F5;
-  --ag-send-btn-hover-bg: #B92A1D;
-  --ag-send-btn-border: #C42F22;
-  --ag-send-btn-shadow: 0 1px 2px rgba(17, 18, 17, 0.14);
-  --ag-send-btn-disabled-bg: rgba(17, 18, 17, 0.055);
-  --ag-send-btn-disabled-border: rgba(17, 18, 17, 0.13);
-  --ag-send-btn-disabled-fg: #7B7A72;
-  --ag-input-focus-border: rgba(17, 18, 17, 0.44);
-  --ag-input-focus-shadow: 0 0 0 1px rgba(17, 18, 17, 0.08);
+  /* Editorial specimen composer (calm neutral graphite focus, solitary International Red Send key) */
+  --ag-composer-tray-bg: #FFFFFF;
+  --ag-composer-tray-border: rgba(22, 22, 24, 0.14);
+  --ag-composer-card-bg: #FFFFFF;
+  --ag-composer-card-border: rgba(22, 22, 24, 0.14);
+  --ag-composer-card-shadow: 0 1px 2px rgba(22, 22, 24, 0.04), 0 4px 14px -10px rgba(22, 22, 24, 0.09);
+  --ag-composer-card-focus-border: rgba(22, 22, 24, 0.36);
+  --ag-composer-card-focus-shadow: 0 0 0 1px rgba(22, 22, 24, 0.08), 0 6px 18px -12px rgba(22, 22, 24, 0.11);
+  --ag-composer-top-bg: #F8F7F4;
+  --ag-composer-top-border: rgba(22, 22, 24, 0.10);
+  --ag-composer-top-fg: #36363A;
+  --ag-composer-top-hover-bg: rgba(22, 22, 24, 0.06);
+  --ag-composer-top-hover-fg: #161618;
+  --ag-composer-ctrl-fg: #36363A;
+  --ag-composer-ctrl-hover-bg: rgba(22, 22, 24, 0.06);
+  --ag-composer-ctrl-hover-fg: #161618;
+  --ag-composer-cancel-bg: rgba(220, 59, 46, 0.085);
+  --ag-composer-cancel-fg: #C23024;
+  --ag-composer-cancel-hover-bg: rgba(220, 59, 46, 0.16);
+  --ag-composer-cancel-hover-fg: #9E241A;
+  --ag-send-btn-bg: #DC3B2E;
+  --ag-send-btn-fg: #FFFFFF;
+  --ag-send-btn-hover-bg: #C23024;
+  --ag-send-btn-border: #CE3529;
+  --ag-send-btn-shadow: 0 1px 2px rgba(22, 22, 24, 0.10);
+  --ag-send-btn-disabled-bg: rgba(22, 22, 24, 0.045);
+  --ag-send-btn-disabled-border: rgba(22, 22, 24, 0.12);
+  --ag-send-btn-disabled-fg: #888890;
+  --ag-input-focus-border: rgba(22, 22, 24, 0.36);
+  --ag-input-focus-shadow: 0 0 0 1px rgba(22, 22, 24, 0.08);
 
-  /* Sidebar — machined travertine plinth selection with complete closed 1px hairline */
-  --ag-sidebar-fg: #2A2B29;
-  --ag-sidebar-row-fg: #2A2B29;
-  --ag-sidebar-row-hover-bg: rgba(17, 18, 17, 0.052);
-  --ag-sidebar-row-hover-fg: #111211;
-  --ag-sidebar-header-fg: #585751;
-  --ag-sidebar-header-title-fg: #111211;
-  --ag-sidebar-selected-bg: #F6F4EE;
-  --ag-sidebar-selected-border: rgba(17, 18, 17, 0.18);
-  --ag-sidebar-selected-fg: #111211;
-  --ag-sidebar-selected-muted-fg: #5C5B55;
-  --ag-sidebar-muted-fg: #686760;
+  /* Sidebar — clean gallery paper index with closed 1px graphite hairline selection */
+  --ag-sidebar-fg: #36363A;
+  --ag-sidebar-row-fg: #36363A;
+  --ag-sidebar-row-hover-bg: rgba(22, 22, 24, 0.048);
+  --ag-sidebar-row-hover-fg: #161618;
+  --ag-sidebar-header-fg: #5C5C62;
+  --ag-sidebar-header-title-fg: #161618;
+  --ag-sidebar-selected-bg: #EAE8E3;
+  --ag-sidebar-selected-border: rgba(22, 22, 24, 0.22);
+  --ag-sidebar-selected-fg: #161618;
+  --ag-sidebar-selected-muted-fg: #5E5E64;
+  --ag-sidebar-muted-fg: #74747A;
 
-  /* Architectural exhibition-plaque menus, popovers & dialogs */
-  --ag-menu-bg: #FAF8F3;
-  --ag-menu-border: rgba(17, 18, 17, 0.20);
-  --ag-menu-shadow: 0 14px 34px -10px rgba(17, 18, 17, 0.20), 0 2px 6px -2px rgba(17, 18, 17, 0.08);
-  --ag-menu-item-fg: #1C1D1B;
-  --ag-menu-item-hover-bg: rgba(17, 18, 17, 0.068);
-  --ag-menu-item-hover-fg: #111211;
-  --ag-menu-item-hover-muted-fg: #53524C;
-  --ag-menu-item-active-border: rgba(17, 18, 17, 0.17);
-  --ag-menu-header-fg: #686760;
-  --ag-dialog-bg: #FAF8F3;
-  --ag-dialog-border: rgba(17, 18, 17, 0.22);
-  --ag-dialog-shadow: 0 22px 56px -14px rgba(17, 18, 17, 0.24), 0 4px 12px -4px rgba(17, 18, 17, 0.10);
-  --ag-dialog-title-fg: #111211;
-  --ag-dialog-item-fg: #2A2B29;
+  /* 100% opaque Swiss gallery plate menus, popovers & dialogs */
+  --ag-menu-bg: #FFFFFF !important;
+  --ag-menu-border: rgba(22, 22, 24, 0.16);
+  --ag-menu-shadow: 0 12px 30px -10px rgba(22, 22, 24, 0.14), 0 2px 6px -2px rgba(22, 22, 24, 0.06);
+  --ag-menu-item-fg: #161618;
+  --ag-menu-item-hover-bg: #F2F1EE;
+  --ag-menu-item-hover-fg: #161618;
+  --ag-menu-item-hover-muted-fg: #58585E;
+  --ag-menu-item-active-border: rgba(22, 22, 24, 0.20);
+  --ag-menu-header-fg: #74747A;
+  --ag-dialog-bg: #FFFFFF !important;
+  --ag-dialog-border: rgba(22, 22, 24, 0.18);
+  --ag-dialog-shadow: 0 20px 52px -14px rgba(22, 22, 24, 0.18), 0 4px 12px -4px rgba(22, 22, 24, 0.08);
+  --ag-dialog-title-fg: #161618;
+  --ag-dialog-item-fg: #36363A;
 
-  /* Exhibition wall-plaque Markdown, specimen plate code, tool & diff tokens */
-  --ag-prose-fg: #262725;
-  --ag-prose-heading-fg: #111211;
-  --ag-inline-code-bg: rgba(17, 18, 17, 0.055);
-  --ag-inline-code-border: rgba(17, 18, 17, 0.14);
-  --ag-inline-code-fg: #111211;
-  --ag-code-block-bg: #E3E0D8;
-  --ag-code-block-border: rgba(17, 18, 17, 0.15);
-  --ag-blockquote-bg: #E6E3DB;
-  --ag-blockquote-border: rgba(17, 18, 17, 0.15);
-  --ag-table-head-bg: rgba(17, 18, 17, 0.045);
-  --ag-table-zebra-bg: rgba(17, 18, 17, 0.020);
-  --ag-user-bubble-bg: #F7F5F0;
-  --ag-user-bubble-border: rgba(17, 18, 17, 0.15);
-  --ag-user-bubble-fg: #111211;
-  --ag-tool-card-bg: #F4F2EC;
-  --ag-tool-card-border: rgba(17, 18, 17, 0.13);
-  --ag-tool-card-header-bg: rgba(17, 18, 17, 0.035);
-  --ag-diff-add-bg: rgba(30, 126, 108, 0.09);
-  --ag-diff-add-border: rgba(30, 126, 108, 0.28);
-  --ag-diff-add-fg: #165E50;
-  --ag-diff-del-bg: rgba(209, 52, 38, 0.085);
-  --ag-diff-del-border: rgba(209, 52, 38, 0.28);
-  --ag-diff-del-fg: #A62519;
+  /* Swiss editorial typography, specimen plate code, tool & archival diff tokens */
+  --ag-prose-fg: #242428;
+  --ag-prose-heading-fg: #161618;
+  --ag-inline-code-bg: rgba(22, 22, 24, 0.048);
+  --ag-inline-code-border: rgba(22, 22, 24, 0.12);
+  --ag-inline-code-fg: #161618;
+  --ag-code-block-bg: #F2F1EE;
+  --ag-code-block-border: rgba(22, 22, 24, 0.11);
+  --ag-blockquote-bg: #F3F2EE;
+  --ag-blockquote-border: rgba(22, 22, 24, 0.13);
+  --ag-table-head-bg: rgba(22, 22, 24, 0.038);
+  --ag-table-zebra-bg: rgba(22, 22, 24, 0.016);
+  --ag-user-bubble-bg: #FFFFFF;
+  --ag-user-bubble-border: rgba(22, 22, 24, 0.12);
+  --ag-user-bubble-fg: #161618;
+  --ag-tool-card-bg: #FFFFFF;
+  --ag-tool-card-border: rgba(22, 22, 24, 0.11);
+  --ag-tool-card-header-bg: rgba(22, 22, 24, 0.03);
+  --ag-diff-add-bg: rgba(22, 22, 24, 0.05);
+  --ag-diff-add-border: rgba(22, 22, 24, 0.22);
+  --ag-diff-add-fg: #161618;
+  --ag-diff-del-bg: rgba(220, 59, 46, 0.08);
+  --ag-diff-del-border: rgba(220, 59, 46, 0.28);
+  --ag-diff-del-fg: #B3291E;
 
   /* Studio page harmonization tokens */
-  --ag-studio-bg: #ECE9E1;
-  --ag-studio-surface: #F7F5F0;
-  --ag-studio-surface-hover: #EFECE5;
-  --ag-studio-border: rgba(17, 18, 17, 0.14);
-  --ag-studio-border-strong: rgba(17, 18, 17, 0.24);
-  --ag-studio-hairline: rgba(17, 18, 17, 0.11);
-  --ag-studio-fg: #111211;
-  --ag-studio-muted: #686760;
-  --ag-studio-accent: #D13426;
-  --ag-studio-accent-fg: #FAF9F5;
-  --ag-studio-active-bg: rgba(17, 18, 17, 0.075);
-  --ag-studio-active-fg: #111211;
+  --ag-studio-bg: #F8F7F4;
+  --ag-studio-surface: #FFFFFF;
+  --ag-studio-surface-hover: #F2F1EE;
+  --ag-studio-border: rgba(22, 22, 24, 0.11);
+  --ag-studio-border-strong: rgba(22, 22, 24, 0.22);
+  --ag-studio-hairline: rgba(22, 22, 24, 0.10);
+  --ag-studio-fg: #161618;
+  --ag-studio-muted: #74747A;
+  --ag-studio-accent: #DC3B2E;
+  --ag-studio-accent-fg: #FFFFFF;
+  --ag-studio-active-bg: #EAE8E3;
+  --ag-studio-active-fg: #161618;
 }
 
 /* Plugin & iframe frame light overrides */
@@ -188,21 +181,21 @@ html[data-ag-theme="monolith"][data-ag-page-type="plugin"]:not([data-ag-theme-mo
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) body,
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"][data-ag-theme-mode="light"],
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"][data-ag-theme-mode="light"] body {
-  --background: #ECE9E1 !important;
-  --content: #ECE9E1 !important;
-  --card: #F7F5F0 !important;
-  --popover: #FAF8F3 !important;
-  --popover-foreground: #111211 !important;
-  --foreground: #111211 !important;
-  --muted-foreground: #686760 !important;
-  --primary: #D13426 !important;
-  --primary-foreground: #FAF9F5 !important;
-  --secondary: rgba(17, 18, 17, 0.055) !important;
-  --muted: rgba(17, 18, 17, 0.04) !important;
-  --placeholder: #88867E !important;
-  --border: rgba(17, 18, 17, 0.12) !important;
-  --link: #2B5FD9 !important;
-  --success: #1E7E6C !important;
-  --warning: #B87414 !important;
-  --error: #D13426 !important;
+  --background: #F8F7F4 !important;
+  --content: #F8F7F4 !important;
+  --card: #FFFFFF !important;
+  --popover: #FFFFFF !important;
+  --popover-foreground: #161618 !important;
+  --foreground: #161618 !important;
+  --muted-foreground: #74747A !important;
+  --primary: #DC3B2E !important;
+  --primary-foreground: #FFFFFF !important;
+  --secondary: rgba(22, 22, 24, 0.05) !important;
+  --muted: rgba(22, 22, 24, 0.035) !important;
+  --placeholder: #9A9AA0 !important;
+  --border: rgba(22, 22, 24, 0.11) !important;
+  --link: #C43327 !important;
+  --success: #242428 !important;
+  --warning: #A87B32 !important;
+  --error: #DC3B2E !important;
 }
