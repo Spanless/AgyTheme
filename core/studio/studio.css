@@ -8,10 +8,10 @@
   --st-recessed-border: color-mix(in srgb, var(--st-ink) 8.5%, transparent);
   --st-pill-border: color-mix(in srgb, var(--st-ink) 13%, transparent);
   --st-pill-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 0.5px 1px rgba(0, 0, 0, 0.04);
-  --st-ink: var(--ag-studio-ink, var(--ag-studio-fg, var(--foreground, #141413)));
+  --st-ink: var(--ag-studio-ink, var(--ag-studio-fg, var(--foreground, #161618)));
   --st-ink-2: var(--secondary-foreground, color-mix(in srgb, var(--st-ink) 74%, transparent));
   --st-ink-3: var(--ag-studio-muted, var(--ag-studio-ink-muted, var(--muted-foreground, #767670)));
-  --st-border: var(--ag-studio-border, var(--border, rgba(20, 20, 19, 0.11)));
+  --st-border: var(--ag-studio-border, var(--border, rgba(22, 22, 24, 0.11)));
   --st-border-strong: var(--ag-studio-border-strong, var(--card-border, color-mix(in srgb, var(--st-ink) 20%, transparent)));
   --st-hairline: var(--ag-studio-hairline, var(--sidebar-border, color-mix(in srgb, var(--st-ink) 8.5%, transparent)));
   --st-accent: var(--ag-accent, var(--ag-studio-accent, var(--primary, #2B7FFF)));
@@ -23,8 +23,8 @@
   --st-card-hover-shadow: 0 10px 26px rgba(0, 0, 0, 0.075), 0 2px 6px rgba(0, 0, 0, 0.04);
   --st-card-active-border: color-mix(in srgb, var(--st-accent) 72%, var(--st-border-strong));
   --st-card-active-shadow:
-    0 0 0 3px color-mix(in srgb, var(--st-accent) 11%, transparent),
-    0 8px 22px rgba(0, 0, 0, 0.065);
+    0 0 0 2px color-mix(in srgb, var(--st-accent) 13%, transparent),
+    0 8px 22px rgba(0, 0, 0, 0.06);
   --st-card-active-foot: color-mix(in srgb, var(--st-accent) 4.5%, var(--st-surface));
   --st-stage-frame: color-mix(in srgb, var(--st-ink) 7%, transparent);
   --st-focus-ring: color-mix(in srgb, var(--st-accent) 55%, var(--st-ink));
@@ -45,14 +45,14 @@
 
 html[data-ag-theme-mode="dark"],
 body.dark {
-  --st-bg: var(--ag-studio-bg, var(--background, #151618));
-  --st-surface: var(--ag-studio-card, var(--ag-studio-surface, var(--card, #1D1E21)));
-  --st-surface-active: color-mix(in srgb, var(--st-surface) 88%, #FFFFFF);
-  --st-recessed: color-mix(in srgb, #000000 32%, var(--st-bg));
+  --st-bg: var(--ag-studio-bg, var(--background, #161618));
+  --st-surface: var(--ag-studio-card, var(--ag-studio-surface, var(--card, #1D1D20)));
+  --st-surface-active: color-mix(in srgb, var(--st-surface) 90%, var(--st-ink));
+  --st-recessed: color-mix(in srgb, #000000 30%, var(--st-bg));
   --st-recessed-border: color-mix(in srgb, var(--st-ink) 10%, transparent);
   --st-pill-border: color-mix(in srgb, var(--st-ink) 16%, transparent);
   --st-pill-shadow: 0 1px 3px rgba(0, 0, 0, 0.36);
-  --st-ink: var(--ag-studio-ink, var(--ag-studio-fg, var(--foreground, #F2F2EE)));
+  --st-ink: var(--ag-studio-ink, var(--ag-studio-fg, var(--foreground, #E8E8EC)));
   --st-ink-2: var(--secondary-foreground, color-mix(in srgb, var(--st-ink) 76%, transparent));
   --st-ink-3: var(--ag-studio-muted, var(--ag-studio-ink-muted, var(--muted-foreground, #8A8A84)));
   --st-border: var(--ag-studio-border, var(--border, rgba(255, 255, 255, 0.10)));
@@ -67,8 +67,8 @@ body.dark {
   --st-card-hover-shadow: 0 12px 30px rgba(0, 0, 0, 0.38), 0 2px 8px rgba(0, 0, 0, 0.26);
   --st-card-active-border: color-mix(in srgb, var(--st-accent) 76%, var(--st-border-strong));
   --st-card-active-shadow:
-    0 0 0 3px color-mix(in srgb, var(--st-accent) 14%, transparent),
-    0 10px 26px rgba(0, 0, 0, 0.34);
+    0 0 0 2px color-mix(in srgb, var(--st-accent) 16%, transparent),
+    0 10px 26px rgba(0, 0, 0, 0.30);
   --st-card-active-foot: color-mix(in srgb, var(--st-accent) 6.5%, var(--st-surface));
   --st-stage-frame: color-mix(in srgb, var(--st-ink) 9%, transparent);
   --st-warn: var(--warning, #FBBF24);
@@ -77,11 +77,11 @@ body.dark {
 }
 
 html[data-ag-theme="monolith"] {
-  --st-radius-card: var(--ag-radius-card, var(--ag-radius, 2px));
-  --st-radius-btn: var(--ag-radius-btn, var(--ag-radius, 2px));
-  --st-radius-seg: 3px;
-  --st-radius-pill: 2px;
-  --st-radius-sw: 2px;
+  --st-radius-card: var(--ag-radius-card, var(--ag-radius, 4px));
+  --st-radius-btn: var(--ag-radius-btn, var(--ag-radius, 4px));
+  --st-radius-seg: 6px;
+  --st-radius-pill: 4px;
+  --st-radius-sw: 4px;
 }
 
 html[data-ag-theme="eclipse"] {
@@ -549,13 +549,12 @@ button:focus-visible {
 }
 
 /* ------------------------------------------------------------
-   Artwork 1: Washi (宣纸朱砂) — Song Ink Mountains, Xuan Slip & Seal
+   Artwork 1: Washi (宣纸朱砂) — Pure Top Skylight, Paper Slip & Seal
    ------------------------------------------------------------ */
 
 .ag-st-stage[data-preview="washi"] {
   background:
-    radial-gradient(ellipse 84% 58% at 74% 16%, var(--p-glow, rgba(217, 75, 56, 0.06)), transparent 70%),
-    radial-gradient(ellipse 76% 52% at 32% 86%, var(--p-glow-2, rgba(94, 158, 130, 0.07)), transparent 74%),
+    radial-gradient(ellipse 74% 38% at 62% -10%, var(--p-skylight, rgba(217, 152, 86, 0.16)) 0%, transparent 100%),
     var(--p-canvas);
 }
 
@@ -588,17 +587,17 @@ button:focus-visible {
   justify-content: center;
   width: 18px;
   height: 18px;
-  border-radius: 2px;
+  border-radius: 3px;
   background: var(--p-accent);
-  color: #FCF8F0;
+  color: var(--p-accent-fg, #FCF7F1);
   font-family: var(--st-font-serif);
   font-size: 10.5px;
   font-weight: 500;
   line-height: 1;
   letter-spacing: 0;
   box-shadow:
-    inset 0 0 0 1px rgba(252, 248, 240, 0.32),
-    0 2px 6px rgba(184, 56, 40, 0.22);
+    inset 0 0 0 1px rgba(252, 247, 241, 0.30),
+    0 2px 6px var(--p-accent-shadow, rgba(214, 100, 67, 0.22));
   transform: rotate(-1.5deg);
 }
 
@@ -615,7 +614,7 @@ button:focus-visible {
   border-radius: 6px;
   background: var(--p-composer);
   border: 1px solid var(--p-line);
-  padding: 0 6px 0 9px;
+  padding: 0 5px 0 9px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -632,38 +631,32 @@ button:focus-visible {
 
 .ag-st-washi-slip > i {
   display: block;
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-  background: var(--p-nib, var(--p-ink-soft));
-  border: 1px solid var(--p-nib-border, transparent);
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  background: var(--p-accent);
+  box-shadow:
+    inset 0 0 0 1px rgba(252, 247, 241, 0.28),
+    0 1px 4px var(--p-accent-shadow, rgba(214, 100, 67, 0.22));
 }
 
 /* ------------------------------------------------------------
-   Artwork 2: Eclipse (日蚀暗房) — Skyspace Penumbra & Optical Glass
+   Artwork 2: Eclipse (日蚀暗房) — Obsidian & Molten Corona-Gold Darkroom
    ------------------------------------------------------------ */
 
 .ag-st-stage[data-preview="eclipse"] {
   background:
-    radial-gradient(ellipse 84% 62% at 62% 4%, var(--p-glow, rgba(98, 164, 255, 0.19)), transparent 68%),
-    radial-gradient(ellipse 52% 44% at 62% 38%, var(--p-glow-2, rgba(240, 198, 140, 0.13)), transparent 70%),
+    radial-gradient(ellipse 72% 38% at 62% -10%, var(--p-skylight, rgba(220, 161, 84, 0.17)) 0%, transparent 100%),
     var(--p-canvas);
-}
-
-.ag-st-stage[data-preview="eclipse"] .ag-st-mini-side {
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 .ag-st-eclipse-prism {
   width: 58%;
-  height: 24px;
-  border-radius: 9px;
+  height: 23px;
+  border-radius: 8px;
   background: var(--p-composer);
   border: 1px solid var(--p-line);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
   padding: 0 5px 0 9px;
   display: flex;
   align-items: center;
@@ -683,17 +676,19 @@ button:focus-visible {
   display: block;
   width: 13px;
   height: 13px;
-  border-radius: 5px;
-  background: linear-gradient(135deg, var(--p-accent), var(--p-accent-2, var(--p-accent)));
-  box-shadow: 0 0 8px var(--p-glow-2, rgba(240, 198, 140, 0.28));
+  border-radius: 4px;
+  background: var(--p-accent);
+  box-shadow: 0 0 8px var(--p-accent-glow, rgba(220, 161, 84, 0.28));
 }
 
 /* ------------------------------------------------------------
-   Artwork 3: Monolith (清水美术馆) — Concrete Plinth & Daylight Shaft
+   Artwork 3: Monolith (瑞士画册) — Swiss Editorial Graphic Design
    ------------------------------------------------------------ */
 
 .ag-st-stage[data-preview="monolith"] {
-  background: var(--p-canvas);
+  background:
+    radial-gradient(ellipse 68% 36% at 62% -10%, var(--p-skylight, rgba(229, 72, 59, 0.10)) 0%, transparent 100%),
+    var(--p-canvas);
 }
 
 .ag-st-mono-plaque {
@@ -705,24 +700,25 @@ button:focus-visible {
 
 .ag-st-mono-index {
   font-family: var(--st-font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 9.5px;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   color: var(--p-ink-muted);
   line-height: 1;
 }
 
 .ag-st-mono-title {
   font-family: var(--st-font-sans);
-  font-size: 19px;
-  font-weight: 300;
-  letter-spacing: 0.18em;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   color: var(--p-ink);
   line-height: 1.15;
 }
 
 .ag-st-mono-datum {
-  width: 68px;
+  width: 64px;
   height: 1px;
   background: var(--p-line-strong, var(--p-line));
 }
@@ -730,7 +726,7 @@ button:focus-visible {
 .ag-st-mono-draft {
   width: 58%;
   height: 22px;
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--p-composer);
   border: 1px solid var(--p-line);
   padding: 0 4px 0 8px;
@@ -743,14 +739,15 @@ button:focus-visible {
   display: block;
   width: 46%;
   height: 2px;
+  border-radius: 1px;
   background: var(--p-ink-muted);
 }
 
 .ag-st-mono-draft > i {
   display: block;
-  width: 16px;
+  width: 15px;
   height: 11px;
-  border-radius: 1px;
+  border-radius: 2px;
   background: var(--p-signal, #E5483B);
 }
 
@@ -763,12 +760,14 @@ button:focus-visible {
    ------------------------------------------------------------ */
 
 .ag-st-stage[data-preview="classic"] {
-  background: var(--p-canvas);
+  background:
+    radial-gradient(ellipse 70% 34% at 62% -10%, var(--p-skylight, rgba(255, 255, 255, 0.045)) 0%, transparent 100%),
+    var(--p-canvas);
 }
 
 .ag-st-stage[data-preview="custom"] {
   background:
-    radial-gradient(ellipse 76% 52% at 68% 10%, var(--p-glow, rgba(76, 141, 255, 0.09)), transparent 68%),
+    radial-gradient(ellipse 70% 36% at 62% -10%, var(--p-skylight, rgba(128, 128, 128, 0.08)) 0%, transparent 100%),
     var(--p-canvas);
 }
 
@@ -897,10 +896,6 @@ button:focus-visible {
   height: 5px;
   border-radius: 999px;
   background: var(--st-accent);
-}
-
-html[data-ag-theme="monolith"] .ag-st-card-active > i {
-  border-radius: 0;
 }
 
 /* ============================================================

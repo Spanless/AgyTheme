@@ -36,6 +36,13 @@
     { key: 'customCss', feature: '', label: '自定义样式' }
   ];
 
+  const THEME_FALLBACK_NAMES = {
+    washi: '宣纸朱砂',
+    eclipse: '日蚀暗房',
+    monolith: '瑞士画册',
+    classic: '原生纯净'
+  };
+
   const urlParams = (() => {
     try {
       return new URLSearchParams(window.location.search || '');
@@ -198,7 +205,7 @@
         return;
       }
       const lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
-      root.style.setProperty('--st-accent-fg', lum > 0.62 ? '#111210' : '#FAF8F5');
+      root.style.setProperty('--st-accent-fg', lum > 0.62 ? '#16130F' : '#FAF8F5');
     } catch (e) {}
   }
 
@@ -603,7 +610,7 @@
     const hs = heights || [58, 88, 44, 72];
     for (let i = 0; i < 4; i++) {
       const bar = createEl('i', 'ag-st-tele-bar');
-      const col = colors[i] || colors[0] || '#4C8DFF';
+      const col = colors[i] || colors[0] || '#8C8C92';
       bar.style.height = (hs[i] || 60) + '%';
       bar.style.backgroundColor = col;
       bar.style.color = col;
@@ -621,54 +628,44 @@
 
     const p = dark
       ? {
-          shell: 'rgba(21, 19, 16, 0.82)',
-          canvas: '#1C1915',
-          composer: 'rgba(35, 31, 26, 0.90)',
-          ink: '#F4EDE0',
-          inkSoft: 'rgba(244, 237, 224, 0.28)',
-          inkMuted: 'rgba(244, 237, 224, 0.34)',
-          accent: '#D94B38',
-          nib: 'rgba(214, 160, 78, 0.78)',
-          nibBorder: 'rgba(244, 237, 224, 0.22)',
-          line: 'rgba(232, 222, 204, 0.14)',
-          selBg: 'linear-gradient(180deg, rgba(46, 40, 33, 0.96), rgba(37, 32, 26, 0.96))',
-          selBorder: 'rgba(214, 160, 78, 0.28)',
-          selInk: '#F6EFE2',
-          teleRule: 'rgba(232, 222, 204, 0.16)',
-          glow: 'rgba(214, 160, 78, 0.08)',
-          glow2: 'rgba(94, 158, 130, 0.085)',
-          mtn1: '#3E372D',
-          mtn2: '#2F2922',
-          mtn3: '#24201A',
-          mist: '#D6A04E',
-          mistOp: '0.13',
-          fiber: '#E8DECC',
-          bars: ['#5E9E82', '#5C8BB0', '#C89242', '#D94B38']
+          shell: '#191613',
+          canvas: '#211D19',
+          composer: '#28241F',
+          ink: '#E4DBCE',
+          inkSoft: 'rgba(228, 219, 206, 0.28)',
+          inkMuted: 'rgba(228, 219, 206, 0.34)',
+          accent: '#D66443',
+          accentFg: '#FCF7F1',
+          accentShadow: 'rgba(214, 100, 67, 0.24)',
+          line: 'rgba(232, 218, 198, 0.11)',
+          selBg: '#2F2A24',
+          selBorder: 'rgba(232, 218, 198, 0.18)',
+          selInk: '#E4DBCE',
+          teleRule: 'rgba(232, 218, 198, 0.15)',
+          skylight: 'rgba(217, 152, 86, 0.16)',
+          horizon: '#D9A05B',
+          horizonOp: '0.24',
+          bars: ['#D9A05B', '#C87852', '#A8947A', '#D66443']
         }
       : {
-          shell: 'rgba(238, 231, 216, 0.80)',
-          canvas: '#F8F3E8',
-          composer: 'rgba(253, 250, 243, 0.92)',
-          ink: '#1C1712',
-          inkSoft: 'rgba(28, 23, 18, 0.24)',
-          inkMuted: 'rgba(28, 23, 18, 0.28)',
-          accent: '#B83828',
-          nib: 'rgba(166, 126, 68, 0.72)',
-          nibBorder: 'rgba(28, 23, 18, 0.12)',
-          line: 'rgba(28, 23, 18, 0.11)',
-          selBg: 'linear-gradient(180deg, rgba(252, 249, 241, 0.96), rgba(235, 226, 208, 0.94))',
-          selBorder: 'rgba(148, 118, 82, 0.30)',
-          selInk: '#1C1712',
-          teleRule: 'rgba(28, 23, 18, 0.14)',
-          glow: 'rgba(184, 56, 40, 0.05)',
-          glow2: 'rgba(94, 158, 130, 0.075)',
-          mtn1: '#6D7E75',
-          mtn2: '#55605A',
-          mtn3: '#3E433F',
-          mist: '#F8F3E8',
-          mistOp: '0.84',
-          fiber: '#2E261E',
-          bars: ['#5E9E82', '#5C8BB0', '#BA8638', '#B83828']
+          shell: '#EAE4D8',
+          canvas: '#F3EEE4',
+          composer: '#F9F6EF',
+          ink: '#2C261F',
+          inkSoft: 'rgba(44, 38, 31, 0.24)',
+          inkMuted: 'rgba(44, 38, 31, 0.28)',
+          accent: '#C44D31',
+          accentFg: '#FFFBF5',
+          accentShadow: 'rgba(196, 77, 49, 0.20)',
+          line: 'rgba(66, 52, 38, 0.11)',
+          selBg: '#E3DCCD',
+          selBorder: 'rgba(66, 52, 38, 0.19)',
+          selInk: '#2C261F',
+          teleRule: 'rgba(66, 52, 38, 0.15)',
+          skylight: 'rgba(198, 122, 58, 0.12)',
+          horizon: '#8B7B68',
+          horizonOp: '0.26',
+          bars: ['#B87C32', '#C26142', '#8B7B68', '#C44D31']
         };
 
     stage.style.setProperty('--p-shell', p.shell);
@@ -678,8 +675,8 @@
     stage.style.setProperty('--p-ink-soft', p.inkSoft);
     stage.style.setProperty('--p-ink-muted', p.inkMuted);
     stage.style.setProperty('--p-accent', p.accent);
-    stage.style.setProperty('--p-nib', p.nib);
-    stage.style.setProperty('--p-nib-border', p.nibBorder);
+    stage.style.setProperty('--p-accent-fg', p.accentFg);
+    stage.style.setProperty('--p-accent-shadow', p.accentShadow);
     stage.style.setProperty('--p-line', p.line);
     stage.style.setProperty('--p-sel-bg', p.selBg);
     stage.style.setProperty('--p-sel-border', p.selBorder);
@@ -687,44 +684,12 @@
     stage.style.setProperty('--p-row-radius', '5px');
     stage.style.setProperty('--p-stroke-radius', '2px');
     stage.style.setProperty('--p-tele-rule', p.teleRule);
-    stage.style.setProperty('--p-glow', p.glow);
-    stage.style.setProperty('--p-glow-2', p.glow2);
+    stage.style.setProperty('--p-skylight', p.skylight);
 
-    const gid = dark ? 'wd' : 'wl';
+    // Spotless canvas with a single whisper-quiet hairline ink horizon stroke
     const svg =
       '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-      '<defs>' +
-      '<linearGradient id="ag-' + gid + '-m1" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="' + p.mtn1 + '" stop-opacity="' + (dark ? '0.44' : '0.16') + '"/>' +
-      '<stop offset="100%" stop-color="' + p.mtn1 + '" stop-opacity="0"/>' +
-      '</linearGradient>' +
-      '<linearGradient id="ag-' + gid + '-m2" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="' + p.mtn2 + '" stop-opacity="' + (dark ? '0.70' : '0.22') + '"/>' +
-      '<stop offset="100%" stop-color="' + p.mtn2 + '" stop-opacity="0.02"/>' +
-      '</linearGradient>' +
-      '<linearGradient id="ag-' + gid + '-m3" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="' + p.mtn3 + '" stop-opacity="' + (dark ? '0.88' : '0.26') + '"/>' +
-      '<stop offset="100%" stop-color="' + p.mtn3 + '" stop-opacity="0.04"/>' +
-      '</linearGradient>' +
-      '<linearGradient id="ag-' + gid + '-mist" x1="0" y1="0" x2="1" y2="0">' +
-      '<stop offset="0%" stop-color="' + p.mist + '" stop-opacity="0"/>' +
-      '<stop offset="48%" stop-color="' + p.mist + '" stop-opacity="' + p.mistOp + '"/>' +
-      '<stop offset="100%" stop-color="' + p.mist + '" stop-opacity="0"/>' +
-      '</linearGradient>' +
-      '</defs>' +
-      // Subtle laid Xuan paper grain
-      '<g stroke="' + p.fiber + '" stroke-opacity="' + (dark ? '0.032' : '0.036') + '" stroke-width="0.6">' +
-      '<line x1="0" y1="30" x2="320" y2="30"/>' +
-      '<line x1="0" y1="62" x2="320" y2="62"/>' +
-      '<line x1="0" y1="94" x2="320" y2="94"/>' +
-      '<line x1="0" y1="126" x2="320" y2="126"/>' +
-      '<line x1="0" y1="158" x2="320" y2="158"/>' +
-      '</g>' +
-      // Layered Song ink-wash misty distant mountains
-      '<path d="M-8 148 Q56 106 124 124 T236 96 T328 118 L328 200 L-8 200 Z" fill="url(#ag-' + gid + '-m1)"/>' +
-      '<path d="M-8 164 Q72 128 144 146 T262 116 T328 138 L328 200 L-8 200 Z" fill="url(#ag-' + gid + '-m2)"/>' +
-      '<ellipse cx="204" cy="144" rx="126" ry="18" fill="url(#ag-' + gid + '-mist)"/>' +
-      '<path d="M-8 182 Q82 152 164 168 T328 156 L328 200 L-8 200 Z" fill="url(#ag-' + gid + '-m3)"/>' +
+      '<path d="M108 112 Q196 105 294 111" fill="none" stroke="' + p.horizon + '" stroke-opacity="' + p.horizonOp + '" stroke-width="0.8" stroke-linecap="round"/>' +
       '</svg>';
 
     stage.innerHTML = svg;
@@ -769,50 +734,44 @@
 
     const p = dark
       ? {
-          shell: 'rgba(11, 15, 25, 0.72)',
-          canvas: '#080B12',
-          composer: 'linear-gradient(180deg, rgba(24, 31, 48, 0.82), rgba(16, 21, 34, 0.86))',
-          ink: '#F2F6FC',
-          inkMuted: 'rgba(214, 228, 250, 0.34)',
-          accent: '#F0C68C',
-          accent2: '#62A4FF',
-          line: 'rgba(182, 208, 248, 0.16)',
-          selBg: 'linear-gradient(180deg, rgba(36, 46, 68, 0.88), rgba(24, 31, 48, 0.84))',
-          selBorder: 'rgba(210, 226, 255, 0.22)',
-          selInk: '#F4F7FF',
-          teleRule: 'rgba(180, 206, 248, 0.18)',
-          glow: 'rgba(98, 164, 255, 0.20)',
-          glow2: 'rgba(240, 198, 140, 0.15)',
-          arc: '#A9C8FA',
-          arcOp: '0.16',
-          star: '#EBF3FF',
-          core: '#080B12',
-          ring1: '#F0C68C',
-          ring2: '#62A4FF',
-          bars: ['#46D9B8', '#62A4FF', '#B28DFF', '#F0C68C']
+          shell: '#161413',
+          canvas: '#1D1A18',
+          composer: '#25211E',
+          ink: '#E5DDD0',
+          inkMuted: 'rgba(229, 221, 208, 0.34)',
+          accent: '#DCA154',
+          accentGlow: 'rgba(220, 161, 84, 0.30)',
+          line: 'rgba(226, 186, 126, 0.14)',
+          selBg: '#2D2823',
+          selBorder: 'rgba(226, 186, 126, 0.24)',
+          selInk: '#E5DDD0',
+          teleRule: 'rgba(229, 221, 208, 0.16)',
+          skylight: 'rgba(220, 161, 84, 0.17)',
+          core: '#171412',
+          ringBright: '#F2CE91',
+          ringBase: '#DCA154',
+          glint: '#FFF0D4',
+          bars: ['#DCA154', '#C48454', '#A89682', '#D46E52']
         }
       : {
-          shell: 'rgba(232, 240, 252, 0.78)',
-          canvas: '#F2F6FC',
-          composer: 'linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(244, 248, 255, 0.88))',
-          ink: '#0E1726',
-          inkMuted: 'rgba(14, 23, 38, 0.28)',
-          accent: '#2F6FE4',
-          accent2: '#62A4FF',
-          line: 'rgba(47, 111, 228, 0.18)',
-          selBg: 'linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(235, 243, 255, 0.92))',
-          selBorder: 'rgba(47, 111, 228, 0.26)',
-          selInk: '#0E1726',
-          teleRule: 'rgba(14, 23, 38, 0.14)',
-          glow: 'rgba(47, 111, 228, 0.14)',
-          glow2: 'rgba(98, 164, 255, 0.14)',
-          arc: '#3B6EC8',
-          arcOp: '0.16',
-          star: '#3B6EC8',
-          core: '#EFF4FB',
-          ring1: '#2F6FE4',
-          ring2: '#9E7DE8',
-          bars: ['#24B596', '#2F6FE4', '#7C5CD6', '#C87A2B']
+          shell: '#E8E3DA',
+          canvas: '#F1ECE3',
+          composer: '#F8F5EE',
+          ink: '#29241E',
+          inkMuted: 'rgba(41, 36, 30, 0.28)',
+          accent: '#B07528',
+          accentGlow: 'rgba(176, 117, 40, 0.24)',
+          line: 'rgba(138, 98, 42, 0.15)',
+          selBg: '#DFD8CB',
+          selBorder: 'rgba(138, 98, 42, 0.24)',
+          selInk: '#29241E',
+          teleRule: 'rgba(41, 36, 30, 0.14)',
+          skylight: 'rgba(176, 117, 40, 0.12)',
+          core: '#ECE6DB',
+          ringBright: '#D69B46',
+          ringBase: '#B07528',
+          glint: '#F8E3BD',
+          bars: ['#B57B2E', '#B46A44', '#867A6B', '#B8563E']
         };
 
     stage.style.setProperty('--p-shell', p.shell);
@@ -821,7 +780,7 @@
     stage.style.setProperty('--p-ink', p.ink);
     stage.style.setProperty('--p-ink-muted', p.inkMuted);
     stage.style.setProperty('--p-accent', p.accent);
-    stage.style.setProperty('--p-accent-2', p.accent2);
+    stage.style.setProperty('--p-accent-glow', p.accentGlow);
     stage.style.setProperty('--p-line', p.line);
     stage.style.setProperty('--p-sel-bg', p.selBg);
     stage.style.setProperty('--p-sel-border', p.selBorder);
@@ -829,55 +788,33 @@
     stage.style.setProperty('--p-row-radius', '6px');
     stage.style.setProperty('--p-stroke-radius', '999px');
     stage.style.setProperty('--p-tele-rule', p.teleRule);
-    stage.style.setProperty('--p-glow', p.glow);
-    stage.style.setProperty('--p-glow-2', p.glow2);
+    stage.style.setProperty('--p-skylight', p.skylight);
 
     const gid = dark ? 'ed' : 'el';
+    // Spotless obsidian/baryta canvas with a single jewel-like molten-gold solar eclipse ring
     const svg =
       '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
       '<defs>' +
       '<radialGradient id="ag-' + gid + '-corona" cx="50%" cy="50%" r="50%">' +
-      '<stop offset="44%" stop-color="' + p.ring1 + '" stop-opacity="' + (dark ? '0.40' : '0.24') + '"/>' +
-      '<stop offset="68%" stop-color="' + p.ring2 + '" stop-opacity="' + (dark ? '0.16' : '0.11') + '"/>' +
-      '<stop offset="100%" stop-color="' + p.ring2 + '" stop-opacity="0"/>' +
+      '<stop offset="44%" stop-color="' + p.ringBase + '" stop-opacity="' + (dark ? '0.32' : '0.20') + '"/>' +
+      '<stop offset="72%" stop-color="' + p.ringBase + '" stop-opacity="' + (dark ? '0.10' : '0.06') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.ringBase + '" stop-opacity="0"/>' +
       '</radialGradient>' +
-      '<linearGradient id="ag-' + gid + '-ring" x1="0.15" y1="0.1" x2="0.85" y2="0.9">' +
-      '<stop offset="0%" stop-color="' + p.ring1 + '" stop-opacity="0.96"/>' +
-      '<stop offset="52%" stop-color="' + p.ring2 + '" stop-opacity="0.72"/>' +
-      '<stop offset="100%" stop-color="' + p.ring1 + '" stop-opacity="0.28"/>' +
+      '<linearGradient id="ag-' + gid + '-ring" x1="0.82" y1="0.12" x2="0.18" y2="0.88">' +
+      '<stop offset="0%" stop-color="' + p.ringBright + '" stop-opacity="0.98"/>' +
+      '<stop offset="48%" stop-color="' + p.ringBase + '" stop-opacity="0.72"/>' +
+      '<stop offset="100%" stop-color="' + p.ringBase + '" stop-opacity="0.22"/>' +
       '</linearGradient>' +
-      '<radialGradient id="ag-' + gid + '-flare" cx="50%" cy="50%" r="50%">' +
-      '<stop offset="0%" stop-color="#FFFFFF" stop-opacity="' + (dark ? '0.94' : '0.84') + '"/>' +
-      '<stop offset="42%" stop-color="' + p.ring1 + '" stop-opacity="0.48"/>' +
-      '<stop offset="100%" stop-color="' + p.ring1 + '" stop-opacity="0"/>' +
+      '<radialGradient id="ag-' + gid + '-glint" cx="50%" cy="50%" r="50%">' +
+      '<stop offset="0%" stop-color="' + p.glint + '" stop-opacity="' + (dark ? '0.88' : '0.72') + '"/>' +
+      '<stop offset="46%" stop-color="' + p.ringBase + '" stop-opacity="0.34"/>' +
+      '<stop offset="100%" stop-color="' + p.ringBase + '" stop-opacity="0"/>' +
       '</radialGradient>' +
       '</defs>' +
-      // Observatory dome concentric meridian arcs centered in main canvas
-      '<g fill="none" stroke="' + p.arc + '" stroke-opacity="' + p.arcOp + '" stroke-width="0.7">' +
-      '<circle cx="200" cy="76" r="42"/>' +
-      '<circle cx="200" cy="76" r="74" stroke-dasharray="2 3"/>' +
-      '<circle cx="200" cy="76" r="110"/>' +
-      '<ellipse cx="200" cy="76" rx="134" ry="44" stroke-opacity="' + (dark ? '0.10' : '0.11') + '"/>' +
-      '<line x1="80" y1="76" x2="314" y2="76" stroke-opacity="' + (dark ? '0.09' : '0.10') + '"/>' +
-      '<line x1="200" y1="8" x2="200" y2="148" stroke-opacity="' + (dark ? '0.08' : '0.09') + '"/>' +
-      '</g>' +
-      // Pinpoint starlight dust
-      '<g fill="' + p.star + '">' +
-      '<circle cx="104" cy="30" r="1" opacity="0.52"/>' +
-      '<circle cx="132" cy="52" r="0.8" opacity="0.36"/>' +
-      '<circle cx="152" cy="22" r="0.9" opacity="0.46"/>' +
-      '<circle cx="256" cy="26" r="1.1" opacity="0.56"/>' +
-      '<circle cx="284" cy="46" r="0.8" opacity="0.40"/>' +
-      '<circle cx="298" cy="88" r="0.9" opacity="0.34"/>' +
-      '<circle cx="116" cy="112" r="0.8" opacity="0.32"/>' +
-      '<circle cx="270" cy="112" r="0.9" opacity="0.38"/>' +
-      '</g>' +
-      // Delicate solar eclipse ring & lunar occluding core
-      '<circle cx="200" cy="76" r="44" fill="url(#ag-' + gid + '-corona)"/>' +
-      '<circle cx="200" cy="76" r="22" fill="' + p.core + '" stroke="url(#ag-' + gid + '-ring)" stroke-width="1.4"/>' +
-      // Diamond-ring refraction flare
-      '<circle cx="216" cy="61" r="8.5" fill="url(#ag-' + gid + '-flare)"/>' +
-      '<path d="M216 54.5 L216 67.5 M209.5 61 L222.5 61" stroke="#FFFFFF" stroke-opacity="' + (dark ? '0.68' : '0.52') + '" stroke-width="0.65"/>' +
+      '<circle cx="200" cy="76" r="46" fill="url(#ag-' + gid + '-corona)"/>' +
+      '<circle cx="200" cy="76" r="22" fill="' + p.core + '" stroke="url(#ag-' + gid + '-ring)" stroke-width="1.25"/>' +
+      '<path d="M196 54.4 A22 22 0 0 1 221.4 71.5" fill="none" stroke="' + p.ringBright + '" stroke-opacity="' + (dark ? '0.92' : '0.84') + '" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<circle cx="215.5" cy="60.5" r="6.5" fill="url(#ag-' + gid + '-glint)"/>' +
       '</svg>';
 
     stage.innerHTML = svg;
@@ -915,48 +852,42 @@
 
     const p = dark
       ? {
-          shell: '#121312',
-          canvas: '#171817',
-          composer: '#20211F',
-          ink: '#F5F4EF',
-          inkMuted: 'rgba(245, 244, 239, 0.40)',
+          shell: '#111113',
+          canvas: '#161618',
+          composer: '#1D1D20',
+          ink: '#E8E8EC',
+          inkMuted: 'rgba(232, 232, 236, 0.34)',
           signal: '#E5483B',
-          line: 'rgba(245, 244, 239, 0.14)',
-          lineStrong: 'rgba(245, 244, 239, 0.30)',
-          selBg: '#262725',
-          selBorder: 'rgba(245, 244, 239, 0.24)',
-          selInk: '#F5F4EF',
-          teleRule: 'rgba(245, 244, 239, 0.22)',
-          seam: '#F5F4EF',
-          seamOp: '0.065',
-          dotOp: '0.14',
-          beam: '#FFFDF7',
-          beamOp1: '0.10',
-          beamOp2: '0.024',
-          crossOp: '0.28',
-          bars: ['#558BEE', '#E5A038', '#4DB8A4', '#EAE8E1']
+          line: 'rgba(234, 234, 239, 0.10)',
+          lineStrong: 'rgba(234, 234, 239, 0.22)',
+          selBg: '#252529',
+          selBorder: 'rgba(234, 234, 239, 0.22)',
+          selInk: '#E8E8EC',
+          teleRule: 'rgba(234, 234, 239, 0.18)',
+          skylight: 'rgba(229, 72, 59, 0.10)',
+          geom: '#EAEAEF',
+          geomOp: '0.16',
+          horizonOp: '0.10',
+          bars: ['#C8C8CE', '#7E7E86', '#D4A55E', '#E5483B']
         }
       : {
-          shell: '#E2DFD7',
-          canvas: '#ECE9E2',
-          composer: '#F7F5F0',
-          ink: '#141514',
-          inkMuted: 'rgba(20, 21, 20, 0.44)',
-          signal: '#D13426',
-          line: 'rgba(20, 21, 20, 0.14)',
-          lineStrong: 'rgba(20, 21, 20, 0.28)',
-          selBg: '#F6F4EE',
-          selBorder: 'rgba(20, 21, 20, 0.24)',
-          selInk: '#141514',
-          teleRule: 'rgba(20, 21, 20, 0.24)',
-          seam: '#141514',
-          seamOp: '0.085',
-          dotOp: '0.15',
-          beam: '#FFFFFF',
-          beamOp1: '0.46',
-          beamOp2: '0.06',
-          crossOp: '0.28',
-          bars: ['#3B71D6', '#C8851E', '#2F9482', '#141514']
+          shell: '#F2F1EE',
+          canvas: '#F8F7F4',
+          composer: '#FFFFFF',
+          ink: '#161618',
+          inkMuted: 'rgba(22, 22, 24, 0.34)',
+          signal: '#DC3B2E',
+          line: 'rgba(22, 22, 24, 0.11)',
+          lineStrong: 'rgba(22, 22, 24, 0.22)',
+          selBg: '#EAE8E3',
+          selBorder: 'rgba(22, 22, 24, 0.22)',
+          selInk: '#161618',
+          teleRule: 'rgba(22, 22, 24, 0.18)',
+          skylight: 'rgba(220, 59, 46, 0.065)',
+          geom: '#161618',
+          geomOp: '0.16',
+          horizonOp: '0.10',
+          bars: ['#242428', '#8C8C92', '#D4A55E', '#DC3B2E']
         };
 
     stage.style.setProperty('--p-shell', p.shell);
@@ -970,46 +901,17 @@
     stage.style.setProperty('--p-sel-bg', p.selBg);
     stage.style.setProperty('--p-sel-border', p.selBorder);
     stage.style.setProperty('--p-sel-ink', p.selInk);
-    stage.style.setProperty('--p-row-radius', '2px');
-    stage.style.setProperty('--p-stroke-radius', '0px');
+    stage.style.setProperty('--p-row-radius', '4px');
+    stage.style.setProperty('--p-stroke-radius', '2px');
     stage.style.setProperty('--p-tele-rule', p.teleRule);
+    stage.style.setProperty('--p-skylight', p.skylight);
 
-    const gid = dark ? 'md' : 'ml';
+    // Spotless gallery white / matte carbon canvas: minimalist Swiss geometric circle + hairline horizon + solitary International Red focal dot
     const svg =
       '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-      '<defs>' +
-      '<linearGradient id="ag-' + gid + '-beam" x1="0.82" y1="0" x2="0.24" y2="1">' +
-      '<stop offset="0%" stop-color="' + p.beam + '" stop-opacity="' + p.beamOp1 + '"/>' +
-      '<stop offset="68%" stop-color="' + p.beam + '" stop-opacity="' + p.beamOp2 + '"/>' +
-      '<stop offset="100%" stop-color="' + p.beam + '" stop-opacity="0"/>' +
-      '</linearGradient>' +
-      '</defs>' +
-      // Ando concrete formwork panel seams
-      '<g stroke="' + p.seam + '" stroke-opacity="' + p.seamOp + '" stroke-width="0.75">' +
-      '<line x1="160" y1="0" x2="160" y2="200"/>' +
-      '<line x1="240" y1="0" x2="240" y2="200"/>' +
-      '<line x1="80" y1="66" x2="320" y2="66"/>' +
-      '<line x1="80" y1="134" x2="320" y2="134"/>' +
-      '</g>' +
-      // Fair-faced concrete tie-rod cone-dot grid
-      '<g fill="' + p.seam + '" fill-opacity="' + p.dotOp + '">' +
-      '<circle cx="100" cy="20" r="1.4"/><circle cx="140" cy="20" r="1.4"/>' +
-      '<circle cx="180" cy="20" r="1.4"/><circle cx="220" cy="20" r="1.4"/>' +
-      '<circle cx="260" cy="20" r="1.4"/><circle cx="300" cy="20" r="1.4"/>' +
-      '<circle cx="100" cy="100" r="1.4"/><circle cx="140" cy="100" r="1.4"/>' +
-      '<circle cx="180" cy="100" r="1.4"/><circle cx="220" cy="100" r="1.4"/>' +
-      '<circle cx="260" cy="100" r="1.4"/><circle cx="300" cy="100" r="1.4"/>' +
-      '<circle cx="180" cy="166" r="1.4"/><circle cx="220" cy="166" r="1.4"/>' +
-      '<circle cx="260" cy="166" r="1.4"/><circle cx="300" cy="166" r="1.4"/>' +
-      '</g>' +
-      // Clean diagonal gallery daylight shaft
-      '<polygon points="214,0 296,0 176,200 92,200" fill="url(#ag-' + gid + '-beam)"/>' +
-      '<line x1="214" y1="0" x2="92" y2="200" stroke="' + p.beam + '" stroke-opacity="' + (dark ? '0.13' : '0.44') + '" stroke-width="0.75"/>' +
-      // Architectural registration crosshairs (+)
-      '<g stroke="' + p.seam + '" stroke-opacity="' + p.crossOp + '" stroke-width="0.85">' +
-      '<path d="M308 8 V16 M304 12 H312"/>' +
-      '<path d="M308 184 V192 M304 188 H312"/>' +
-      '</g>' +
+      '<line x1="104" y1="74" x2="296" y2="74" stroke="' + p.geom + '" stroke-opacity="' + p.horizonOp + '" stroke-width="0.75"/>' +
+      '<circle cx="240" cy="74" r="28" fill="none" stroke="' + p.geom + '" stroke-opacity="' + p.geomOp + '" stroke-width="0.95"/>' +
+      '<circle cx="268" cy="74" r="3.8" fill="' + p.signal + '"/>' +
       '</svg>';
 
     stage.innerHTML = svg;
@@ -1029,7 +931,7 @@
     const main = createEl('div', 'ag-st-mini-main');
     const plaque = createEl('div', 'ag-st-mono-plaque');
     plaque.appendChild(createEl('span', 'ag-st-mono-index', '03'));
-    plaque.appendChild(createEl('span', 'ag-st-mono-title', '清水'));
+    plaque.appendChild(createEl('span', 'ag-st-mono-title', '画册'));
     plaque.appendChild(createEl('i', 'ag-st-mono-datum'));
     main.appendChild(plaque);
 
@@ -1040,7 +942,7 @@
 
     shell.appendChild(main);
     fg.appendChild(shell);
-    fg.appendChild(buildTelemetryStrip(p.bars, [74, 92, 52, 66], '0px'));
+    fg.appendChild(buildTelemetryStrip(p.bars, [74, 92, 52, 66], '1.5px'));
     stage.appendChild(fg);
     return stage;
   }
@@ -1054,7 +956,7 @@
     const rawSwatches = t && t.swatches && Array.isArray(t.swatches[dark ? 'dark' : 'light']) ? t.swatches[dark ? 'dark' : 'light'] : [];
     const fallback = dark
       ? ['#141416', '#1B1B1E', '#242428', '#4C8DFF']
-      : ['#F2F3F5', '#FAFAFA', '#FFFFFF', '#2B7FFF'];
+      : ['#F3F4F6', '#FAFAFA', '#FFFFFF', '#2B7FFF'];
 
     const shell = isClassic ? fallback[0] : rawSwatches[0] || fallback[0];
     const canvas = isClassic ? fallback[1] : rawSwatches[1] || fallback[1];
@@ -1069,37 +971,29 @@
     stage.style.setProperty('--p-composer', composer);
     stage.style.setProperty('--p-accent', accent);
     stage.style.setProperty('--p-send', isClassic ? (lightCanvas ? '#1C1E22' : '#ECEEF2') : accent);
-    stage.style.setProperty('--p-ink', lightCanvas ? '#14161A' : '#F2F4F8');
-    stage.style.setProperty('--p-ink-muted', lightCanvas ? 'rgba(20, 22, 26, 0.28)' : 'rgba(242, 244, 248, 0.30)');
-    stage.style.setProperty('--p-line', lightCanvas ? 'rgba(20, 22, 26, 0.09)' : 'rgba(255, 255, 255, 0.09)');
-    stage.style.setProperty('--p-tele-rule', lightCanvas ? 'rgba(20, 22, 26, 0.13)' : 'rgba(255, 255, 255, 0.14)');
+    stage.style.setProperty('--p-ink', lightCanvas ? '#111214' : '#F2F3F5');
+    stage.style.setProperty('--p-ink-muted', lightCanvas ? 'rgba(17, 18, 20, 0.28)' : 'rgba(242, 243, 245, 0.30)');
+    stage.style.setProperty('--p-line', lightCanvas ? 'rgba(17, 18, 20, 0.085)' : 'rgba(255, 255, 255, 0.085)');
+    stage.style.setProperty('--p-tele-rule', lightCanvas ? 'rgba(17, 18, 20, 0.13)' : 'rgba(255, 255, 255, 0.14)');
     stage.style.setProperty(
       '--p-sel-bg',
-      lightCanvas ? 'rgba(20, 22, 26, 0.06)' : 'rgba(255, 255, 255, 0.085)'
+      lightCanvas ? '#E7E9EE' : '#25252A'
     );
     stage.style.setProperty(
       '--p-sel-border',
-      lightCanvas ? 'rgba(20, 22, 26, 0.13)' : 'rgba(255, 255, 255, 0.14)'
+      lightCanvas ? 'rgba(17, 18, 20, 0.11)' : 'rgba(255, 255, 255, 0.11)'
     );
-    stage.style.setProperty('--p-sel-ink', lightCanvas ? '#14161A' : '#F4F6FA');
+    stage.style.setProperty('--p-sel-ink', lightCanvas ? '#111214' : '#F6F7F9');
     stage.style.setProperty('--p-row-radius', '5px');
     stage.style.setProperty('--p-stroke-radius', '999px');
-    stage.style.setProperty('--p-glow', lightCanvas ? 'rgba(43, 127, 255, 0.07)' : 'rgba(76, 141, 255, 0.11)');
+    stage.style.setProperty(
+      '--p-skylight',
+      lightCanvas ? 'rgba(17, 18, 20, 0.03)' : 'rgba(255, 255, 255, 0.045)'
+    );
 
-    const bars = isClassic
-      ? dark
-        ? ['rgba(242, 244, 248, 0.28)', 'rgba(242, 244, 248, 0.46)', 'rgba(242, 244, 248, 0.72)', '#4C8DFF']
-        : ['rgba(20, 22, 26, 0.20)', 'rgba(20, 22, 26, 0.36)', 'rgba(20, 22, 26, 0.60)', '#2B7FFF']
-      : [accent, '#34D399', '#A78BFA', '#F59E0B'];
-
-    const gridColor = lightCanvas ? '#14161A' : '#F2F4F8';
-    stage.innerHTML =
-      '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-      '<g stroke="' + gridColor + '" stroke-opacity="' + (lightCanvas ? '0.035' : '0.038') + '" stroke-width="0.65">' +
-      '<line x1="80" y1="68" x2="320" y2="68"/>' +
-      '<line x1="80" y1="136" x2="320" y2="136"/>' +
-      '</g>' +
-      '</svg>';
+    const bars = lightCanvas
+      ? ['rgba(17, 18, 20, 0.18)', 'rgba(17, 18, 20, 0.36)', 'rgba(17, 18, 20, 0.60)', accent]
+      : ['rgba(242, 243, 245, 0.24)', 'rgba(242, 243, 245, 0.44)', 'rgba(242, 243, 245, 0.68)', accent];
 
     const fg = createEl('div', 'ag-st-art-fg');
     const shellEl = createEl('div', 'ag-st-mini-shell');
@@ -1144,6 +1038,7 @@
   function renderThemeCard(t) {
     const id = String(t.id || '');
     const active = id !== '' && id === st.activeTheme;
+    const displayName = (t && typeof t.name === 'string' && t.name.trim()) || THEME_FALLBACK_NAMES[id] || id;
 
     const card = createEl('button', 'ag-st-card' + (active ? ' is-active' : ''));
     card.type = 'button';
@@ -1153,9 +1048,9 @@
 
     card.appendChild(renderArtworkStage(t));
 
-    // Museum placard footer: 2–4 char theme name left + quiet closed active badge right
+    // Museum placard footer: dynamic theme name from /api/themes left + quiet closed active badge right
     const foot = createEl('div', 'ag-st-card-foot');
-    foot.appendChild(createEl('span', 'ag-st-card-name', t.name || id));
+    foot.appendChild(createEl('span', 'ag-st-card-name', displayName));
     const activeBadge = createEl('span', 'ag-st-card-active');
     activeBadge.appendChild(createEl('i'));
     activeBadge.appendChild(createEl('span', '', '当前'));
@@ -1415,6 +1310,21 @@
     }
   }
 
+  function loadThemesFallback() {
+    return apiFetch('/api/themes', 'GET')
+      .then((td) => {
+        if (td && Array.isArray(td.themes) && td.themes.length > 0) {
+          st.themes = td.themes;
+          if (!st.activeTheme && typeof td.active === 'string') st.activeTheme = td.active;
+          st.themesSig = themesSignature(st.themes);
+          renderGallery();
+          return true;
+        }
+        return false;
+      })
+      .catch(() => false);
+  }
+
   function loadSettings() {
     if (st.settingsInFlight) return Promise.resolve();
     st.settingsInFlight = true;
@@ -1422,23 +1332,18 @@
       .then((data) => {
         applySettingsData(data, false);
         if (!Array.isArray(st.themes) || st.themes.length === 0) {
-          return apiFetch('/api/themes', 'GET')
-            .then((td) => {
-              if (td && Array.isArray(td.themes)) {
-                st.themes = td.themes;
-                if (!st.activeTheme && typeof td.active === 'string') st.activeTheme = td.active;
-                renderGallery();
-              }
-            })
-            .catch(() => {});
+          return loadThemesFallback();
         }
       })
       .catch(() => {
-        const grid = byId('ag-st-grid');
-        if (grid && st.themes.length === 0) {
-          grid.textContent = '';
-          grid.appendChild(createEl('div', 'ag-st-empty', '未连接到本地服务'));
-        }
+        return loadThemesFallback().then((ok) => {
+          if (ok) return;
+          const grid = byId('ag-st-grid');
+          if (grid && st.themes.length === 0) {
+            grid.textContent = '';
+            grid.appendChild(createEl('div', 'ag-st-empty', '未连接到本地服务'));
+          }
+        });
       })
       .finally(() => {
         st.settingsInFlight = false;
