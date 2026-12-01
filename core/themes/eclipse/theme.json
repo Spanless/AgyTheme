@@ -2,15 +2,15 @@
   "id": "eclipse",
   "name": "日蚀暗房",
   "subtitle": "暗曜蓝宝石 · 蔡司光学",
-  "description": "蔡司复消色差工业光学暗房与陶瓷白铝基底，搭配三频日蚀地平线、精雕双层输入舱与香槟钛金双色光学图标。",
+  "description": "蔡司复消色差工业光学暗房与陶瓷白铝基底，搭配底层三频日蚀地平线、精雕纯色双层输入舱与香槟钛金光学色阶。",
   "order": 2,
-  "version": "6.0.0",
+  "version": "8.0.0",
   "accent": {
-    "dark": "#E6C288",
-    "light": "#A87932"
+    "dark": "#F2C97D",
+    "light": "#9A6B1F"
   },
   "swatches": {
-    "dark": ["#090A0D", "#14161D", "#E6C288", "#9BB6E4"],
-    "light": ["#EFEFF2", "#FFFFFF", "#A87932", "#3B67B0"]
+    "dark": ["#0C0E13", "#181D27", "#F2C97D", "#5B9CF6"],
+    "light": ["#F8F9FB", "#FFFFFF", "#9A6B1F", "#2563EB"]
   }
 }

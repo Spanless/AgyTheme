@@ -1,6 +1,6 @@
 /* ==========================================================================
-   日蚀暗房 (Eclipse Optics v6) — Zeiss Apochromatic Craft Delta
-   Inherits shared structural skeleton from 10-theme-skeleton.css
+   日蚀暗房 (Eclipse Optics v8.0.0) — Zeiss Apochromatic Craft Delta
+   Inherits shared structural skeleton & behind-UI --ag-home-art-bg slot from 10-theme-skeleton.css
    Scoped strictly under html[data-ag-theme="eclipse"]
    ========================================================================== */
 
@@ -117,7 +117,7 @@ html[data-ag-theme="eclipse"] :is(table, td, th, time, [class*="tabular"]) {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- Machined Tool, Diff & Review Cards ---- */
+/* ---- Machined Solid Opaque Tool, Diff & Review Cards ---- */
 html[data-ag-theme="eclipse"] :is(.agy-card, [class*="agy-card"], [data-testid="model-selector-panel"], [data-testid="conversation-view"] details):not(.surface-composer, .surface-composer-card) {
   background-color: var(--ag-card-glass-bg) !important;
   border-color: var(--card-border) !important;
@@ -128,7 +128,7 @@ html[data-ag-theme="eclipse"] :is(.agy-card, [class*="agy-card"]):not(.surface-c
   border-color: var(--ag-card-hover-border) !important;
 }
 
-/* ---- 2-Tier Machined Sapphire Composer & Champagne-Titanium/Obsidian Send Key ---- */
+/* ---- 2-Tier Solid Opaque Sapphire Composer & Champagne-Titanium/Obsidian Send Key ---- */
 html[data-ag-theme="eclipse"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border) {
   padding: 3px !important;
 }
@@ -141,13 +141,16 @@ html[data-ag-theme="eclipse"] .surface-composer-card.bg-card:not(.surface-compos
   box-shadow: var(--ag-composer-card-focus-shadow), var(--ag-composer-tray-focus-shadow) !important;
 }
 
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card, :empty, [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]):has(+ .surface-composer-card),
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card, :empty, [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]):has(+ div.bg-card [data-lexical-editor="true"]) {
-  background: transparent !important;
+/* Solid opaque top context bar — strictly excludes :empty / .opacity-0 / hidden helpers & popovers */
+html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]):has(+ .surface-composer-card),
+html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]):has(+ div.bg-card [data-lexical-editor="true"]) {
+  background-color: var(--ag-composer-top-bg) !important;
   border-bottom: 1px solid var(--ag-composer-divider) !important;
+  border-top-left-radius: 9px;
+  border-top-right-radius: 9px;
 }
 
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] :is(.surface-composer-card, div.bg-card:has([data-lexical-editor="true"])) button:not([data-testid="send-button"], .agy-send-button, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], [role="listbox"] *, [role="menu"] *, [class*="bottom-full"] *, [data-radix-popper-content-wrapper] *, .bg-popover *, .surface-glass *):hover {
+html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] :is(.surface-composer-card, div.bg-card:has([data-lexical-editor="true"])) button:not([data-testid="send-button"], .agy-send-button, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], .opacity-0, [class*="opacity-0"], [aria-hidden="true"], :empty, [hidden], [role="listbox"] *, [role="menu"] *, [class*="bottom-full"] *, [data-radix-popper-content-wrapper] *, .bg-popover *, .surface-glass *):hover {
   background-color: var(--ag-composer-ctrl-hover-bg) !important;
 }
 
@@ -231,69 +234,3 @@ html[data-ag-theme="eclipse"] :is(
   border-radius: 7px !important;
   box-shadow: inset 0 0 0 1px var(--ag-menu-item-active-border), var(--ag-menu-item-active-shadow) !important;
 }
-
-/* ---- 3-Band Apochromatic HDR Solar-Eclipse Horizon (#ag-eclipse-horizon) ---- */
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon {
-  position: fixed;
-  top: var(--ag-eclipse-stage-top, 0px);
-  left: var(--ag-eclipse-stage-left, 0px);
-  width: var(--ag-eclipse-stage-w, 100vw);
-  height: var(--ag-eclipse-horizon-h, 240px);
-  z-index: 1;
-  overflow: hidden;
-  contain: layout style;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), visibility 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon .ag-eclipse-horizon-svg {
-  display: block;
-  width: 100%;
-  height: 240px;
-  overflow: visible;
-  pointer-events: none;
-  transform: translateY(0px);
-  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon[data-state="home"] {
-  opacity: 1;
-  visibility: visible;
-  height: var(--ag-eclipse-horizon-h, 240px);
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon[data-state="home"] .ag-eh-dome {
-  opacity: 1;
-  display: block;
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon[data-state="chat"] {
-  opacity: var(--ag-horizon-chat-opacity, 0.36);
-  visibility: visible;
-  height: 112px;
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon[data-state="chat"] .ag-eclipse-horizon-svg {
-  transform: translateY(-22px);
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon[data-state="chat"] .ag-eh-dome {
-  opacity: 0;
-  display: none;
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon[data-state="hidden"] {
-  opacity: 0 !important;
-  visibility: hidden !important;
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon .ag-eh-corona { opacity: var(--ag-horizon-corona-opacity, 0.72); }
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon .ag-eh-vernier { opacity: 0.14; }
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon .ag-eh-stop-core { stop-color: var(--ag-horizon-core, #FFFDF8); }
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon .ag-eh-stop-amber { stop-color: var(--ag-horizon-amber, #E8B872); }
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon .ag-eh-stop-sapphire { stop-color: var(--ag-horizon-sapphire, #9BB6E4); }
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon .ag-eh-stop-vernier { stop-color: var(--ag-horizon-vernier, #CFD3DC); }
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon .ag-eh-stop-dome-top { stop-color: var(--ag-horizon-dome-color, #040508); stop-opacity: var(--ag-horizon-dome-top-opacity, 0.74); }
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon .ag-eh-stop-dome-mid { stop-color: var(--ag-horizon-dome-color, #040508); stop-opacity: var(--ag-horizon-dome-mid-opacity, 0.24); }
-html[data-ag-theme="eclipse"] #ag-eclipse-horizon .ag-eh-stop-dome-end { stop-color: var(--ag-horizon-dome-color, #040508); stop-opacity: 0; }

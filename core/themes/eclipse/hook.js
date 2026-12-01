@@ -1,40 +1,46 @@
-/* 日蚀暗房 (Eclipse Optics v6.0.0) — Runtime Hook
+/* 日蚀暗房 (Eclipse Optics v8.0.0) — Behind-UI HDR Eclipse Horizon Hook
    Plain function body compiled as THEME_HOOKS["eclipse"] = function(ctx) { ... }
-   Renders ONE museum-grade 3-band apochromatic curved HDR solar-eclipse horizon SVG
-   (#ag-eclipse-horizon, data-ag-scene-bg="true", pointer-events: none, z-index: 1)
-   with silky feGaussianBlur corona and top-seam astronomical azimuth vernier ticks.
-   Zero starbursts, zero star-dot confetti, zero procedural noise filters, zero rAF loops.
-   Full presence on Empty Home (with subtle occultation dome), ultra-restrained at top
-   edge during Active Chat (zero dome), strictly hidden on browser-hole & Studio open. */
+   Bakes museum-grade 3-band apochromatic HDR solar-eclipse curved horizons into
+   inline SVG data-URIs applied via --ag-home-art-bg / --ag-home-art-size /
+   --ag-home-art-pos on document.documentElement, so [data-main-content-body]
+   paints the horizon as its native CSS background-image — physically behind EVERY
+   UI element with ZERO fixed DOM overlays and ZERO text overlap.
+   - Empty Home: full 240px 3-band HDR arc + silky feGaussianBlur corona +
+     0.14 azimuth vernier ticks + subtle occultation dome.
+   - Active Chat: ultra-restrained 56px top-edge hairline (opacity 0.24, zero dome).
+   - Browser-hole / Studio / compact / plugin / unmount: clears CSS vars & removes
+     any legacy fixed DOM nodes cleanly. Zero procedural noise, zero rAF loops. */
 
 const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
 const doc = (safeCtx.root && safeCtx.root.ownerDocument) || (typeof document !== 'undefined' ? document : null);
 const rootEl = safeCtx.root || (doc ? doc.documentElement : null);
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-const HORIZON_ID = 'ag-eclipse-horizon';
 const LEGACY_IDS = [
+  'ag-eclipse-horizon',
   'ag-eclipse-scene',
-  'ag-eclipse-grain',
   'ag-eclipse-stage',
-  'ag-eclipse-corona',
-  HORIZON_ID
+  'ag-eclipse-grain',
+  'ag-eclipse-corona'
 ];
+
+const ART_BG_PROP = '--ag-home-art-bg';
+const ART_SIZE_PROP = '--ag-home-art-size';
+const ART_POS_PROP = '--ag-home-art-pos';
 
 let currentMode = safeCtx.mode === 'dark' ? 'dark' : 'light';
 let mounted = false;
-let horizonEl = null;
+let lastAppliedKey = '';
 let domObserver = null;
 let bodyAttrObserver = null;
 let rootAttrObserver = null;
 let resizeObserver = null;
 let observedMainEl = null;
-let reducedMotionMql = null;
-let reducedMotionHandler = null;
 let resizeHandler = null;
 let dclHandler = null;
 let syncRafId = null;
 let syncTimerId = null;
+
+const svgUriCache = Object.create(null);
 
 function isPluginContext() {
   if (safeCtx.isPluginFrame) return true;
@@ -46,41 +52,207 @@ function getBody() {
   return safeCtx.body || (doc ? doc.body : null);
 }
 
-function createSvgEl(tag, attrs) {
-  if (!doc) return null;
-  const el =
-    typeof doc.createElementNS === 'function'
-      ? doc.createElementNS(SVG_NS, tag)
-      : typeof doc.createElement === 'function'
-      ? doc.createElement(tag)
-      : null;
-  if (!el) return null;
-  if (attrs) {
-    const keys = Object.keys(attrs);
-    for (let i = 0; i < keys.length; i++) {
-      el.setAttribute(keys[i], String(attrs[keys[i]]));
+function buildVernierTicksPath() {
+  let d = '';
+  for (let deg = -50; deg <= 50; deg++) {
+    const x = 720 + deg * 12;
+    const absDeg = Math.abs(deg);
+    const len = absDeg % 10 === 0 ? 8.5 : absDeg % 5 === 0 ? 5.5 : 3.2;
+    d += 'M' + x + ' 0.5V' + len + ' ';
+  }
+  return d.trim();
+}
+
+const VERNIER_TICKS_D = buildVernierTicksPath();
+
+function getPalette(mode) {
+  if (mode === 'dark') {
+    return {
+      core: '#FFFDF8',
+      amber: '#F2C97D',
+      sapphire: '#5B9CF6',
+      vernier: '#DCE2EE',
+      dome: '#06080C',
+      domeTop: '0.72',
+      domeMid: '0.22',
+      coronaOpacity: '0.78'
+    };
+  }
+  return {
+    core: '#FFFDF8',
+    amber: '#B8862D',
+    sapphire: '#2563EB',
+    vernier: '#1E222B',
+    dome: '#0F1218',
+    domeTop: '0.045',
+    domeMid: '0.012',
+    coronaOpacity: '0.44'
+  };
+}
+
+function buildHomeHorizonSvg(mode) {
+  const p = getPalette(mode);
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 240" preserveAspectRatio="xMidYMin slice">' +
+      '<defs>' +
+        '<linearGradient id="eh-sapphire" x1="0%" y1="0%" x2="100%" y2="0%">' +
+          '<stop offset="0%" stop-color="' + p.sapphire + '" stop-opacity="0"/>' +
+          '<stop offset="16%" stop-color="' + p.sapphire + '" stop-opacity="0.38"/>' +
+          '<stop offset="50%" stop-color="' + p.sapphire + '" stop-opacity="0.96"/>' +
+          '<stop offset="84%" stop-color="' + p.sapphire + '" stop-opacity="0.38"/>' +
+          '<stop offset="100%" stop-color="' + p.sapphire + '" stop-opacity="0"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="eh-amber" x1="0%" y1="0%" x2="100%" y2="0%">' +
+          '<stop offset="0%" stop-color="' + p.amber + '" stop-opacity="0"/>' +
+          '<stop offset="22%" stop-color="' + p.amber + '" stop-opacity="0.44"/>' +
+          '<stop offset="50%" stop-color="' + p.amber + '" stop-opacity="1"/>' +
+          '<stop offset="78%" stop-color="' + p.amber + '" stop-opacity="0.44"/>' +
+          '<stop offset="100%" stop-color="' + p.amber + '" stop-opacity="0"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="eh-core" x1="0%" y1="0%" x2="100%" y2="0%">' +
+          '<stop offset="0%" stop-color="' + p.core + '" stop-opacity="0"/>' +
+          '<stop offset="26%" stop-color="' + p.core + '" stop-opacity="0.30"/>' +
+          '<stop offset="44%" stop-color="' + p.core + '" stop-opacity="0.94"/>' +
+          '<stop offset="50%" stop-color="' + p.core + '" stop-opacity="1"/>' +
+          '<stop offset="56%" stop-color="' + p.core + '" stop-opacity="0.94"/>' +
+          '<stop offset="74%" stop-color="' + p.core + '" stop-opacity="0.30"/>' +
+          '<stop offset="100%" stop-color="' + p.core + '" stop-opacity="0"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="eh-vernier" x1="0%" y1="0%" x2="100%" y2="0%">' +
+          '<stop offset="0%" stop-color="' + p.vernier + '" stop-opacity="0"/>' +
+          '<stop offset="18%" stop-color="' + p.vernier + '" stop-opacity="0.68"/>' +
+          '<stop offset="50%" stop-color="' + p.vernier + '" stop-opacity="1"/>' +
+          '<stop offset="82%" stop-color="' + p.vernier + '" stop-opacity="0.68"/>' +
+          '<stop offset="100%" stop-color="' + p.vernier + '" stop-opacity="0"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="eh-dome" x1="0%" y1="0%" x2="0%" y2="100%">' +
+          '<stop offset="0%" stop-color="' + p.dome + '" stop-opacity="' + p.domeTop + '"/>' +
+          '<stop offset="44%" stop-color="' + p.dome + '" stop-opacity="' + p.domeMid + '"/>' +
+          '<stop offset="88%" stop-color="' + p.dome + '" stop-opacity="0"/>' +
+          '<stop offset="100%" stop-color="' + p.dome + '" stop-opacity="0"/>' +
+        '</linearGradient>' +
+        '<filter id="eh-blur-wide" x="-10%" y="-60%" width="120%" height="220%">' +
+          '<feGaussianBlur stdDeviation="13"/>' +
+        '</filter>' +
+        '<filter id="eh-blur-tight" x="-8%" y="-50%" width="116%" height="200%">' +
+          '<feGaussianBlur stdDeviation="4.2"/>' +
+        '</filter>' +
+      '</defs>' +
+      '<g opacity="0.14" fill="none" stroke="url(#eh-vernier)" stroke-linecap="butt">' +
+        '<path d="M 96 0.5 L 1344 0.5" stroke-width="0.6"/>' +
+        '<path d="' + VERNIER_TICKS_D + '" stroke-width="0.8"/>' +
+      '</g>' +
+      '<g opacity="' + p.coronaOpacity + '" fill="none" stroke-linecap="round">' +
+        '<path d="M -40 125.5 Q 720 -20.5 1480 125.5" stroke="url(#eh-sapphire)" stroke-width="10" opacity="0.58" filter="url(#eh-blur-wide)"/>' +
+        '<path d="M -40 127.5 Q 720 -18.5 1480 127.5" stroke="url(#eh-amber)" stroke-width="4.6" opacity="0.72" filter="url(#eh-blur-tight)"/>' +
+        '<path d="M 320 75 Q 720 33 1120 75" stroke="url(#eh-core)" stroke-width="3" opacity="0.55" filter="url(#eh-blur-tight)"/>' +
+      '</g>' +
+      '<path d="M -40 128 Q 720 -18 1480 128 L 1480 240 L -40 240 Z" fill="url(#eh-dome)"/>' +
+      '<g fill="none" stroke-linecap="round">' +
+        '<path d="M -40 125.8 Q 720 -20.2 1480 125.8" stroke="url(#eh-sapphire)" stroke-width="1.65"/>' +
+        '<path d="M -40 128.2 Q 720 -17.8 1480 128.2" stroke="url(#eh-amber)" stroke-width="1.05"/>' +
+        '<path d="M -40 127 Q 720 -19 1480 127" stroke="url(#eh-core)" stroke-width="1.35"/>' +
+      '</g>' +
+    '</svg>'
+  );
+}
+
+function buildChatHorizonSvg(mode) {
+  const p = getPalette(mode);
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 56" preserveAspectRatio="xMidYMin slice">' +
+      '<defs>' +
+        '<linearGradient id="ehc-sapphire" x1="0%" y1="0%" x2="100%" y2="0%">' +
+          '<stop offset="0%" stop-color="' + p.sapphire + '" stop-opacity="0"/>' +
+          '<stop offset="20%" stop-color="' + p.sapphire + '" stop-opacity="0.38"/>' +
+          '<stop offset="50%" stop-color="' + p.sapphire + '" stop-opacity="0.92"/>' +
+          '<stop offset="80%" stop-color="' + p.sapphire + '" stop-opacity="0.38"/>' +
+          '<stop offset="100%" stop-color="' + p.sapphire + '" stop-opacity="0"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="ehc-amber" x1="0%" y1="0%" x2="100%" y2="0%">' +
+          '<stop offset="0%" stop-color="' + p.amber + '" stop-opacity="0"/>' +
+          '<stop offset="24%" stop-color="' + p.amber + '" stop-opacity="0.44"/>' +
+          '<stop offset="50%" stop-color="' + p.amber + '" stop-opacity="1"/>' +
+          '<stop offset="76%" stop-color="' + p.amber + '" stop-opacity="0.44"/>' +
+          '<stop offset="100%" stop-color="' + p.amber + '" stop-opacity="0"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="ehc-core" x1="0%" y1="0%" x2="100%" y2="0%">' +
+          '<stop offset="0%" stop-color="' + p.core + '" stop-opacity="0"/>' +
+          '<stop offset="28%" stop-color="' + p.core + '" stop-opacity="0.30"/>' +
+          '<stop offset="50%" stop-color="' + p.core + '" stop-opacity="1"/>' +
+          '<stop offset="72%" stop-color="' + p.core + '" stop-opacity="0.30"/>' +
+          '<stop offset="100%" stop-color="' + p.core + '" stop-opacity="0"/>' +
+        '</linearGradient>' +
+        '<filter id="ehc-blur" x="-8%" y="-80%" width="116%" height="260%">' +
+          '<feGaussianBlur stdDeviation="4.5"/>' +
+        '</filter>' +
+      '</defs>' +
+      '<g opacity="0.24" fill="none" stroke-linecap="round">' +
+        '<path d="M -40 27 Q 720 -19 1480 27" stroke="url(#ehc-sapphire)" stroke-width="5.5" opacity="0.56" filter="url(#ehc-blur)"/>' +
+        '<path d="M -40 28.5 Q 720 -17.5 1480 28.5" stroke="url(#ehc-amber)" stroke-width="3" opacity="0.68" filter="url(#ehc-blur)"/>' +
+        '<path d="M -40 27 Q 720 -19 1480 27" stroke="url(#ehc-sapphire)" stroke-width="1.15"/>' +
+        '<path d="M -40 28.8 Q 720 -17.2 1480 28.8" stroke="url(#ehc-amber)" stroke-width="0.85"/>' +
+        '<path d="M -40 27.9 Q 720 -18.1 1480 27.9" stroke="url(#ehc-core)" stroke-width="1"/>' +
+      '</g>' +
+    '</svg>'
+  );
+}
+
+function getHorizonDataUri(mode, state) {
+  const key = mode + ':' + state;
+  if (!svgUriCache[key]) {
+    const svg = state === 'home' ? buildHomeHorizonSvg(mode) : buildChatHorizonSvg(mode);
+    svgUriCache[key] = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+  }
+  return svgUriCache[key];
+}
+
+function clearHomeArt() {
+  if (rootEl && rootEl.style) {
+    try {
+      rootEl.style.removeProperty(ART_BG_PROP);
+      rootEl.style.removeProperty(ART_SIZE_PROP);
+      rootEl.style.removeProperty(ART_POS_PROP);
+    } catch (e) {}
+  }
+  lastAppliedKey = '';
+}
+
+function applyHomeArt(state) {
+  if (!rootEl || !rootEl.style) return;
+  const key = currentMode + ':' + state;
+  if (key === lastAppliedKey) return;
+  try {
+    rootEl.style.setProperty(ART_BG_PROP, getHorizonDataUri(currentMode, state));
+    rootEl.style.setProperty(ART_SIZE_PROP, state === 'home' ? '100% 240px' : '100% 56px');
+    rootEl.style.setProperty(ART_POS_PROP, 'top center');
+    lastAppliedKey = key;
+  } catch (e) {}
+}
+
+function removeLegacyNodes() {
+  if (!doc) return;
+  if (typeof doc.getElementById === 'function') {
+    for (let i = 0; i < LEGACY_IDS.length; i++) {
+      const stale = doc.getElementById(LEGACY_IDS[i]);
+      if (stale && stale.parentNode) {
+        try { stale.parentNode.removeChild(stale); } catch (e) {}
+      }
     }
   }
-  return el;
-}
-
-function isReducedMotion() {
-  try {
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-      return Boolean(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (typeof doc.querySelectorAll === 'function') {
+    const staleNodes = doc.querySelectorAll('[data-ag-theme-node="eclipse"]');
+    for (let i = 0; i < staleNodes.length; i++) {
+      if (staleNodes[i] && staleNodes[i].parentNode) {
+        try { staleNodes[i].parentNode.removeChild(staleNodes[i]); } catch (e) {}
+      }
     }
-  } catch (e) {}
-  return false;
-}
-
-function applyReducedMotionState() {
-  if (horizonEl) {
-    horizonEl.setAttribute('data-reduced-motion', isReducedMotion() ? 'true' : 'false');
   }
 }
 
 function isElementVisible(el) {
-  if (!el || !el.isConnected) return false;
+  if (!el) return false;
+  if (el.isConnected === false) return false;
   try {
     const cs = typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;
     if (cs && (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') <= 0.01)) {
@@ -122,271 +294,27 @@ function isStudioVisible() {
   return false;
 }
 
-function applyHorizonBounds(targetEl, rect) {
-  if (!targetEl || !targetEl.style) return;
-  const top = Math.round(rect.top);
-  const left = Math.round(rect.left);
-  const width = Math.round(rect.width);
-  const maxH = Math.max(0, Math.min(240, Math.round(rect.height)));
-  targetEl.style.setProperty('--ag-eclipse-stage-top', top + 'px');
-  targetEl.style.setProperty('--ag-eclipse-stage-left', left + 'px');
-  targetEl.style.setProperty('--ag-eclipse-stage-w', width + 'px');
-  targetEl.style.setProperty('--ag-eclipse-horizon-h', maxH + 'px');
-}
-
-function syncStopPalette() {
-  if (!horizonEl || typeof horizonEl.querySelectorAll !== 'function') return;
-  const isDark = currentMode === 'dark';
-  const coreColor = '#FFFDF8';
-  const amberColor = isDark ? '#E8B872' : '#A87932';
-  const sapphireColor = isDark ? '#9BB6E4' : '#3B67B0';
-  const vernierColor = isDark ? '#CFD3DC' : '#1E222B';
-  const domeColor = isDark ? '#040508' : '#0F1116';
-  const domeTopOpacity = isDark ? '0.74' : '0.048';
-  const domeMidOpacity = isDark ? '0.24' : '0.014';
-
-  const setColor = function (sel, color, opacity) {
-    const nodes = horizonEl.querySelectorAll(sel);
-    for (let i = 0; i < nodes.length; i++) {
-      nodes[i].setAttribute('stop-color', color);
-      if (opacity !== undefined) nodes[i].setAttribute('stop-opacity', opacity);
-    }
-  };
-
-  setColor('.ag-eh-stop-core', coreColor);
-  setColor('.ag-eh-stop-amber', amberColor);
-  setColor('.ag-eh-stop-sapphire', sapphireColor);
-  setColor('.ag-eh-stop-vernier', vernierColor);
-  setColor('.ag-eh-stop-dome-top', domeColor, domeTopOpacity);
-  setColor('.ag-eh-stop-dome-mid', domeColor, domeMidOpacity);
-  setColor('.ag-eh-stop-dome-end', domeColor, '0');
-}
-
-function buildHorizonSvg() {
-  const svg = createSvgEl('svg', {
-    class: 'ag-eclipse-horizon-svg',
-    viewBox: '0 0 1440 240',
-    preserveAspectRatio: 'xMidYMin slice',
-    focusable: 'false',
-    'aria-hidden': 'true'
-  });
-  if (!svg) return null;
-
-  const defs = createSvgEl('defs');
-
-  // Helper to construct smooth horizontal edge-fading gradients
-  function addLinearGrad(id, coords, stops) {
-    const g = createSvgEl('linearGradient', coords);
-    if (!g) return;
-    g.setAttribute('id', id);
-    for (let i = 0; i < stops.length; i++) {
-      const s = createSvgEl('stop', stops[i]);
-      if (s) g.appendChild(s);
-    }
-    defs.appendChild(g);
-  }
-
-  addLinearGrad(
-    'ag-eh-grad-sapphire',
-    { x1: '0%', y1: '0%', x2: '100%', y2: '0%' },
-    [
-      { offset: '0%', class: 'ag-eh-stop-sapphire', 'stop-color': '#9BB6E4', 'stop-opacity': '0' },
-      { offset: '16%', class: 'ag-eh-stop-sapphire', 'stop-color': '#9BB6E4', 'stop-opacity': '0.36' },
-      { offset: '50%', class: 'ag-eh-stop-sapphire', 'stop-color': '#9BB6E4', 'stop-opacity': '0.94' },
-      { offset: '84%', class: 'ag-eh-stop-sapphire', 'stop-color': '#9BB6E4', 'stop-opacity': '0.36' },
-      { offset: '100%', class: 'ag-eh-stop-sapphire', 'stop-color': '#9BB6E4', 'stop-opacity': '0' }
-    ]
-  );
-
-  addLinearGrad(
-    'ag-eh-grad-amber',
-    { x1: '0%', y1: '0%', x2: '100%', y2: '0%' },
-    [
-      { offset: '0%', class: 'ag-eh-stop-amber', 'stop-color': '#E8B872', 'stop-opacity': '0' },
-      { offset: '22%', class: 'ag-eh-stop-amber', 'stop-color': '#E8B872', 'stop-opacity': '0.42' },
-      { offset: '50%', class: 'ag-eh-stop-amber', 'stop-color': '#E8B872', 'stop-opacity': '1' },
-      { offset: '78%', class: 'ag-eh-stop-amber', 'stop-color': '#E8B872', 'stop-opacity': '0.42' },
-      { offset: '100%', class: 'ag-eh-stop-amber', 'stop-color': '#E8B872', 'stop-opacity': '0' }
-    ]
-  );
-
-  addLinearGrad(
-    'ag-eh-grad-core',
-    { x1: '0%', y1: '0%', x2: '100%', y2: '0%' },
-    [
-      { offset: '0%', class: 'ag-eh-stop-core', 'stop-color': '#FFFDF8', 'stop-opacity': '0' },
-      { offset: '26%', class: 'ag-eh-stop-core', 'stop-color': '#FFFDF8', 'stop-opacity': '0.28' },
-      { offset: '44%', class: 'ag-eh-stop-core', 'stop-color': '#FFFDF8', 'stop-opacity': '0.92' },
-      { offset: '50%', class: 'ag-eh-stop-core', 'stop-color': '#FFFDF8', 'stop-opacity': '1' },
-      { offset: '56%', class: 'ag-eh-stop-core', 'stop-color': '#FFFDF8', 'stop-opacity': '0.92' },
-      { offset: '74%', class: 'ag-eh-stop-core', 'stop-color': '#FFFDF8', 'stop-opacity': '0.28' },
-      { offset: '100%', class: 'ag-eh-stop-core', 'stop-color': '#FFFDF8', 'stop-opacity': '0' }
-    ]
-  );
-
-  addLinearGrad(
-    'ag-eh-grad-vernier',
-    { x1: '0%', y1: '0%', x2: '100%', y2: '0%' },
-    [
-      { offset: '0%', class: 'ag-eh-stop-vernier', 'stop-color': '#CFD3DC', 'stop-opacity': '0' },
-      { offset: '18%', class: 'ag-eh-stop-vernier', 'stop-color': '#CFD3DC', 'stop-opacity': '0.68' },
-      { offset: '50%', class: 'ag-eh-stop-vernier', 'stop-color': '#CFD3DC', 'stop-opacity': '1' },
-      { offset: '82%', class: 'ag-eh-stop-vernier', 'stop-color': '#CFD3DC', 'stop-opacity': '0.68' },
-      { offset: '100%', class: 'ag-eh-stop-vernier', 'stop-color': '#CFD3DC', 'stop-opacity': '0' }
-    ]
-  );
-
-  addLinearGrad(
-    'ag-eh-grad-dome',
-    { x1: '0%', y1: '0%', x2: '0%', y2: '100%' },
-    [
-      { offset: '0%', class: 'ag-eh-stop-dome-top', 'stop-color': '#040508', 'stop-opacity': '0.74' },
-      { offset: '44%', class: 'ag-eh-stop-dome-mid', 'stop-color': '#040508', 'stop-opacity': '0.24' },
-      { offset: '100%', class: 'ag-eh-stop-dome-end', 'stop-color': '#040508', 'stop-opacity': '0' }
-    ]
-  );
-
-  // Silky feGaussianBlur optical corona filters (zero procedural noise filters)
-  const wideFilter = createSvgEl('filter', {
-    id: 'ag-eh-blur-wide',
-    x: '-12%',
-    y: '-80%',
-    width: '124%',
-    height: '260%'
-  });
-  const wideBlur = createSvgEl('feGaussianBlur', { stdDeviation: '14' });
-  if (wideFilter && wideBlur) {
-    wideFilter.appendChild(wideBlur);
-    defs.appendChild(wideFilter);
-  }
-
-  const tightFilter = createSvgEl('filter', {
-    id: 'ag-eh-blur-tight',
-    x: '-10%',
-    y: '-60%',
-    width: '120%',
-    height: '220%'
-  });
-  const tightBlur = createSvgEl('feGaussianBlur', { stdDeviation: '4.5' });
-  if (tightFilter && tightBlur) {
-    tightFilter.appendChild(tightBlur);
-    defs.appendChild(tightFilter);
-  }
-
-  svg.appendChild(defs);
-
-  // Layer 1: Whisper-quiet (opacity: 0.14) astronomical azimuth vernier ticks tucked along top header seam
-  const vernierGroup = createSvgEl('g', {
-    class: 'ag-eh-vernier',
-    opacity: '0.14',
-    fill: 'none',
-    stroke: 'url(#ag-eh-grad-vernier)',
-    'stroke-linecap': 'butt'
-  });
-  if (vernierGroup) {
-    const seam = createSvgEl('path', {
-      d: 'M 96 0.5 L 1344 0.5',
-      'stroke-width': '0.6'
-    });
-    if (seam) vernierGroup.appendChild(seam);
-
-    let ticksPath = '';
-    for (let deg = -50; deg <= 50; deg++) {
-      const x = 720 + deg * 12;
-      const absDeg = Math.abs(deg);
-      const len = absDeg % 10 === 0 ? 8.5 : absDeg % 5 === 0 ? 5.5 : 3.2;
-      ticksPath += 'M' + x + ' 0.5V' + len + ' ';
-    }
-    const ticks = createSvgEl('path', {
-      d: ticksPath.trim(),
-      'stroke-width': '0.8'
-    });
-    if (ticks) vernierGroup.appendChild(ticks);
-    svg.appendChild(vernierGroup);
-  }
-
-  // Layer 2: Silky feGaussianBlur HDR outer sapphire & inner champagne corona along the curved limb
-  const coronaGroup = createSvgEl('g', {
-    class: 'ag-eh-corona',
-    fill: 'none',
-    'stroke-linecap': 'round'
-  });
-  if (coronaGroup) {
-    const sapphireHalo = createSvgEl('path', {
-      d: 'M -40 125.5 Q 720 -20.5 1480 125.5',
-      stroke: 'url(#ag-eh-grad-sapphire)',
-      'stroke-width': '9.5',
-      opacity: '0.56',
-      filter: 'url(#ag-eh-blur-wide)'
-    });
-    const amberHalo = createSvgEl('path', {
-      d: 'M -40 127.5 Q 720 -18.5 1480 127.5',
-      stroke: 'url(#ag-eh-grad-amber)',
-      'stroke-width': '4.4',
-      opacity: '0.68',
-      filter: 'url(#ag-eh-blur-tight)'
-    });
-    const zenithHalo = createSvgEl('path', {
-      d: 'M 320 75 Q 720 33 1120 75',
-      stroke: 'url(#ag-eh-grad-core)',
-      'stroke-width': '3.0',
-      opacity: '0.52',
-      filter: 'url(#ag-eh-blur-tight)'
-    });
-    if (sapphireHalo) coronaGroup.appendChild(sapphireHalo);
-    if (amberHalo) coronaGroup.appendChild(amberHalo);
-    if (zenithHalo) coronaGroup.appendChild(zenithHalo);
-    svg.appendChild(coronaGroup);
-  }
-
-  // Layer 3: Subtle dark occultation dome beneath the arc (Empty Home ONLY; hidden in Active Chat)
-  const domePath = createSvgEl('path', {
-    class: 'ag-eh-dome',
-    d: 'M -40 128 Q 720 -18 1480 128 L 1480 240 L -40 240 Z',
-    fill: 'url(#ag-eh-grad-dome)'
-  });
-  if (domePath) svg.appendChild(domePath);
-
-  // Layer 4: Razor-sharp 3-band apochromatic HDR arc
-  // 1.6px sapphire-silver outer corona | 1.35px tungsten-white core | 1.0px warm champagne-amber inner chromosphere
-  const bandsGroup = createSvgEl('g', {
-    class: 'ag-eh-bands',
-    fill: 'none',
-    'stroke-linecap': 'round'
-  });
-  if (bandsGroup) {
-    const outerSapphire = createSvgEl('path', {
-      d: 'M -40 125.8 Q 720 -20.2 1480 125.8',
-      stroke: 'url(#ag-eh-grad-sapphire)',
-      'stroke-width': '1.6'
-    });
-    const innerAmber = createSvgEl('path', {
-      d: 'M -40 128.2 Q 720 -17.8 1480 128.2',
-      stroke: 'url(#ag-eh-grad-amber)',
-      'stroke-width': '1.0'
-    });
-    const tungstenCore = createSvgEl('path', {
-      d: 'M -40 127 Q 720 -19 1480 127',
-      stroke: 'url(#ag-eh-grad-core)',
-      'stroke-width': '1.35'
-    });
-    if (outerSapphire) bandsGroup.appendChild(outerSapphire);
-    if (innerAmber) bandsGroup.appendChild(innerAmber);
-    if (tungstenCore) bandsGroup.appendChild(tungstenCore);
-    svg.appendChild(bandsGroup);
-  }
-
-  return svg;
+function hasBrowserHoleActive() {
+  const bodyEl = getBody();
+  if (bodyEl && bodyEl.getAttribute && bodyEl.getAttribute('data-has-browser-hole') === 'true') return true;
+  if (rootEl && rootEl.getAttribute && rootEl.getAttribute('data-has-browser-hole') === 'true') return true;
+  if (doc && typeof doc.querySelector === 'function' && doc.querySelector('[data-has-browser-hole="true"]')) return true;
+  return false;
 }
 
 function syncVisualLayers() {
-  if (!mounted || !doc || !horizonEl) return;
+  if (!mounted || !doc || isPluginContext()) {
+    clearHomeArt();
+    return;
+  }
 
-  const hasBrowserHole =
-    Boolean(typeof doc.querySelector === 'function' && doc.querySelector('[data-has-browser-hole="true"]')) ||
-    Boolean(rootEl && rootEl.getAttribute && rootEl.getAttribute('data-has-browser-hole') === 'true');
-  if (hasBrowserHole || isStudioVisible()) {
-    horizonEl.setAttribute('data-state', 'hidden');
+  if (hasBrowserHoleActive() || isStudioVisible()) {
+    clearHomeArt();
+    return;
+  }
+
+  if (rootEl && rootEl.getAttribute && rootEl.getAttribute('data-ag-compact') === 'true') {
+    clearHomeArt();
     return;
   }
 
@@ -415,16 +343,22 @@ function syncVisualLayers() {
 
   const vw = typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 800;
-  let stageRect = { top: 0, left: 0, width: vw, height: vh };
+  let stageW = vw;
+  let stageH = vh;
   if (mainPanel && typeof mainPanel.getBoundingClientRect === 'function') {
     const mr = mainPanel.getBoundingClientRect();
-    if (mr.width > 0 && mr.height > 0) {
-      stageRect = { top: mr.top, left: mr.left, width: mr.width, height: mr.height };
+    if (mr && mr.width > 0 && mr.height > 0) {
+      stageW = mr.width;
+      stageH = mr.height;
     }
   }
 
-  applyHorizonBounds(horizonEl, stageRect);
-  horizonEl.setAttribute('data-state', isHome ? 'home' : 'chat');
+  if (stageW < 420 || stageH < 280) {
+    clearHomeArt();
+    return;
+  }
+
+  applyHomeArt(isHome ? 'home' : 'chat');
 }
 
 function scheduleSync() {
@@ -451,12 +385,10 @@ function scheduleSync() {
 
 function isIgnoredMutationTarget(node) {
   if (!node || node.nodeType !== 1) return false;
-  if (node === horizonEl) return true;
   if (node.closest) {
     return Boolean(
       node.closest(
-        '#' + HORIZON_ID +
-        ', [data-markdown-root], [data-lexical-editor="true"]' +
+        '[data-markdown-root], [data-lexical-editor="true"]' +
         ', [role="listbox"], [role="menu"], [data-radix-popper-content-wrapper], [class*="bottom-full"]' +
         ', #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-telemetry-dock'
       )
@@ -465,52 +397,12 @@ function isIgnoredMutationTarget(node) {
   return false;
 }
 
-function removeInjectedNodes() {
-  if (horizonEl && horizonEl.parentNode) {
-    try { horizonEl.parentNode.removeChild(horizonEl); } catch (e) {}
-  }
-  if (doc) {
-    if (typeof doc.getElementById === 'function') {
-      for (let i = 0; i < LEGACY_IDS.length; i++) {
-        const stale = doc.getElementById(LEGACY_IDS[i]);
-        if (stale && stale.parentNode) {
-          try { stale.parentNode.removeChild(stale); } catch (e) {}
-        }
-      }
-    }
-    if (typeof doc.querySelectorAll === 'function') {
-      const staleNodes = doc.querySelectorAll('[data-ag-theme-node="eclipse"]');
-      for (let i = 0; i < staleNodes.length; i++) {
-        if (staleNodes[i] && staleNodes[i].parentNode) {
-          try { staleNodes[i].parentNode.removeChild(staleNodes[i]); } catch (e) {}
-        }
-      }
-    }
-  }
-  horizonEl = null;
-}
-
 function mountLayers() {
   if (!mounted || !doc) return;
   const bodyEl = getBody();
   if (!bodyEl) return;
 
-  removeInjectedNodes();
-
-  horizonEl = doc.createElement('div');
-  horizonEl.id = HORIZON_ID;
-  horizonEl.setAttribute('aria-hidden', 'true');
-  horizonEl.setAttribute('data-ag-theme-node', 'eclipse');
-  horizonEl.setAttribute('data-ag-scene-bg', 'true');
-  horizonEl.setAttribute('data-mode', currentMode);
-  horizonEl.setAttribute('data-state', 'hidden');
-
-  const svg = buildHorizonSvg();
-  if (svg) horizonEl.appendChild(svg);
-
-  bodyEl.appendChild(horizonEl);
-  syncStopPalette();
-  applyReducedMotionState();
+  removeLegacyNodes();
 
   if (typeof MutationObserver !== 'undefined') {
     domObserver = new MutationObserver(function (records) {
@@ -537,7 +429,7 @@ function mountLayers() {
         scheduleSync();
       });
       try {
-        rootAttrObserver.observe(rootEl, { attributes: true, attributeFilter: ['data-ag-studio-open', 'data-has-browser-hole'] });
+        rootAttrObserver.observe(rootEl, { attributes: true, attributeFilter: ['data-ag-studio-open', 'data-has-browser-hole', 'data-ag-compact'] });
       } catch (e) {}
     }
   }
@@ -551,25 +443,11 @@ function mountLayers() {
     } catch (e) {}
   }
 
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     resizeHandler = function () {
       scheduleSync();
     };
     window.addEventListener('resize', resizeHandler, { passive: true });
-
-    if (typeof window.matchMedia === 'function') {
-      try {
-        reducedMotionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
-        reducedMotionHandler = function () {
-          applyReducedMotionState();
-        };
-        if (typeof reducedMotionMql.addEventListener === 'function') {
-          reducedMotionMql.addEventListener('change', reducedMotionHandler);
-        } else if (typeof reducedMotionMql.addListener === 'function') {
-          reducedMotionMql.addListener(reducedMotionHandler);
-        }
-      } catch (e) {}
-    }
   }
 
   syncVisualLayers();
@@ -589,24 +467,13 @@ function unmount() {
     syncTimerId = null;
   }
 
-  if (dclHandler && typeof window !== 'undefined') {
+  if (dclHandler && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
     try { window.removeEventListener('DOMContentLoaded', dclHandler); } catch (e) {}
     dclHandler = null;
   }
-  if (resizeHandler && typeof window !== 'undefined') {
+  if (resizeHandler && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
     try { window.removeEventListener('resize', resizeHandler); } catch (e) {}
     resizeHandler = null;
-  }
-  if (reducedMotionMql && reducedMotionHandler) {
-    try {
-      if (typeof reducedMotionMql.removeEventListener === 'function') {
-        reducedMotionMql.removeEventListener('change', reducedMotionHandler);
-      } else if (typeof reducedMotionMql.removeListener === 'function') {
-        reducedMotionMql.removeListener(reducedMotionHandler);
-      }
-    } catch (e) {}
-    reducedMotionMql = null;
-    reducedMotionHandler = null;
   }
 
   if (domObserver) {
@@ -627,7 +494,8 @@ function unmount() {
   }
   observedMainEl = null;
 
-  removeInjectedNodes();
+  clearHomeArt();
+  removeLegacyNodes();
 }
 
 function mount() {
@@ -635,18 +503,21 @@ function mount() {
   mounted = true;
 
   if (!doc || isPluginContext()) {
-    removeInjectedNodes();
+    clearHomeArt();
+    removeLegacyNodes();
     return;
   }
 
   if (getBody()) {
     mountLayers();
-  } else if (typeof window !== 'undefined') {
+  } else if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     dclHandler = function () {
       dclHandler = null;
       mountLayers();
     };
     window.addEventListener('DOMContentLoaded', dclHandler, { once: true });
+  } else {
+    syncVisualLayers();
   }
 }
 
@@ -654,13 +525,8 @@ function update(mode) {
   if (mode === 'dark' || mode === 'light') {
     currentMode = mode;
   }
-  if (horizonEl) {
-    horizonEl.setAttribute('data-mode', currentMode);
-    syncStopPalette();
-  }
   if (mounted && !isPluginContext()) {
-    applyReducedMotionState();
-    scheduleSync();
+    syncVisualLayers();
   }
 }
 
