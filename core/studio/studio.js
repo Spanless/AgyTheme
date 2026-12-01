@@ -1,4 +1,4 @@
-  // AgyTheme Studio — Adaptive Minimalist Theme Gallery & Settings
+  // AgyTheme Studio — Museum-Grade Theme Exhibition Catalogue & Control Panel
   // Host postMessage contract (window.parent):
   // in: agytheme:theme, agytheme:navigate, theme-change
   // out: agytheme:ready, agytheme:select-theme, agytheme:close-studio
@@ -62,6 +62,20 @@
     if (className) el.className = className;
     if (text !== undefined && text !== null) el.textContent = String(text);
     return el;
+  }
+
+  function createSwitch(label, id, modKey) {
+    const sw = createEl('button', 'ag-st-sw');
+    if (id) sw.id = id;
+    sw.type = 'button';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', 'false');
+    sw.setAttribute('aria-label', label);
+    if (modKey) sw.setAttribute('data-set-mod', modKey);
+    const thumb = createEl('span', 'ag-st-sw-thumb');
+    thumb.setAttribute('aria-hidden', 'true');
+    sw.appendChild(thumb);
+    return sw;
   }
 
   function postToHost(msg) {
@@ -338,7 +352,7 @@
     const app = createEl('div');
     app.id = 'ag-studio-app';
 
-    // Top 46px hairline bar: ONLY 主题 | 设置 tabs on left, 返回 ghost button on right
+    // Top 52px gallery bar: Segmented capsule switcher on left, 返回 ghost button on right
     const topbar = createEl('header', 'ag-st-topbar');
     const topInner = createEl('div', 'ag-st-topbar-inner');
 
@@ -388,7 +402,7 @@
 
     const main = createEl('main', 'ag-st-main');
 
-    // Panel 1: Theme Gallery (artwork starts immediately, zero hero clutter)
+    // Panel 1: Theme Exhibition Catalogue
     const galleryPanel = createEl('section', 'ag-st-panel');
     galleryPanel.id = 'ag-st-panel-gallery';
     galleryPanel.setAttribute('role', 'tabpanel');
@@ -399,7 +413,7 @@
     grid.appendChild(createEl('div', 'ag-st-empty', '载入中…'));
     galleryPanel.appendChild(grid);
 
-    // Panel 2: Adaptive 2-Column Minimalist Settings
+    // Panel 2: Dieter Rams Control Panel Settings
     const settingsPanel = createEl('section', 'ag-st-panel');
     settingsPanel.id = 'ag-st-panel-settings';
     settingsPanel.setAttribute('role', 'tabpanel');
@@ -440,13 +454,7 @@
       info.appendChild(lbl);
 
       const ctrl = createEl('div', 'ag-st-row-ctrl');
-      const sw = createEl('button', 'ag-st-sw');
-      sw.type = 'button';
-      sw.setAttribute('role', 'switch');
-      sw.setAttribute('aria-checked', 'false');
-      sw.setAttribute('aria-label', m.label);
-      sw.setAttribute('data-set-mod', m.key);
-      ctrl.appendChild(sw);
+      ctrl.appendChild(createSwitch(m.label, '', m.key));
 
       row.appendChild(info);
       row.appendChild(ctrl);
@@ -463,13 +471,7 @@
     const autoInfo = createEl('div', 'ag-st-row-info');
     autoInfo.appendChild(createEl('div', 'ag-st-row-label', '静默更新'));
     const autoCtrl = createEl('div', 'ag-st-row-ctrl');
-    const autoSw = createEl('button', 'ag-st-sw');
-    autoSw.id = 'ag-st-autoupd-sw';
-    autoSw.type = 'button';
-    autoSw.setAttribute('role', 'switch');
-    autoSw.setAttribute('aria-checked', 'false');
-    autoSw.setAttribute('aria-label', '静默更新');
-    autoCtrl.appendChild(autoSw);
+    autoCtrl.appendChild(createSwitch('静默更新', 'ag-st-autoupd-sw', ''));
     autoRow.appendChild(autoInfo);
     autoRow.appendChild(autoCtrl);
     secSys.appendChild(autoRow);
@@ -577,14 +579,27 @@
   }
 
   // ============================================================
-  // Living Miniature Artworks for Theme Gallery Cards
+  // Museum-Grade Miniature Theme Artworks (Zero Single-Side Bars)
   // ============================================================
+
+  function buildMiniSidebar(rows) {
+    const side = createEl('div', 'ag-st-mini-side');
+    for (let i = 0; i < rows.length; i++) {
+      const r = createEl('div', 'ag-st-mini-row' + (rows[i].sel ? ' is-sel' : ''));
+      const line = createEl('i');
+      line.style.width = rows[i].w;
+      r.appendChild(line);
+      side.appendChild(r);
+    }
+    return side;
+  }
 
   function buildTelemetryStrip(colors, heights, barRadius) {
     const strip = createEl('div', 'ag-st-tele');
     if (barRadius !== undefined) {
       strip.style.setProperty('--p-bar-radius', barRadius);
     }
+    const barsWrap = createEl('div', 'ag-st-tele-bars');
     const hs = heights || [58, 88, 44, 72];
     for (let i = 0; i < 4; i++) {
       const bar = createEl('i', 'ag-st-tele-bar');
@@ -592,8 +607,10 @@
       bar.style.height = (hs[i] || 60) + '%';
       bar.style.backgroundColor = col;
       bar.style.color = col;
-      strip.appendChild(bar);
+      barsWrap.appendChild(bar);
     }
+    strip.appendChild(barsWrap);
+    strip.appendChild(createEl('span', 'ag-st-tele-rule'));
     return strip;
   }
 
@@ -604,53 +621,71 @@
 
     const p = dark
       ? {
+          shell: 'rgba(21, 19, 16, 0.82)',
           canvas: '#1C1915',
-          composer: 'rgba(35, 31, 26, 0.88)',
+          composer: 'rgba(35, 31, 26, 0.90)',
           ink: '#F4EDE0',
           inkSoft: 'rgba(244, 237, 224, 0.28)',
           inkMuted: 'rgba(244, 237, 224, 0.34)',
           accent: '#D94B38',
+          nib: 'rgba(214, 160, 78, 0.78)',
+          nibBorder: 'rgba(244, 237, 224, 0.22)',
           line: 'rgba(232, 222, 204, 0.14)',
+          selBg: 'linear-gradient(180deg, rgba(46, 40, 33, 0.96), rgba(37, 32, 26, 0.96))',
+          selBorder: 'rgba(214, 160, 78, 0.28)',
+          selInk: '#F6EFE2',
           teleRule: 'rgba(232, 222, 204, 0.16)',
-          glow: 'rgba(217, 75, 56, 0.085)',
-          glow2: 'rgba(94, 158, 130, 0.09)',
-          mtn1: '#3C362D',
-          mtn2: '#2D2821',
-          mtn3: '#231F1A',
+          glow: 'rgba(214, 160, 78, 0.08)',
+          glow2: 'rgba(94, 158, 130, 0.085)',
+          mtn1: '#3E372D',
+          mtn2: '#2F2922',
+          mtn3: '#24201A',
           mist: '#D6A04E',
           mistOp: '0.13',
-          vline: '#E8DECC',
-          vlineOp: '0.20',
-          bars: ['#5E9E82', '#5C8BB0', '#A4789E', '#D94B38']
+          fiber: '#E8DECC',
+          bars: ['#5E9E82', '#5C8BB0', '#C89242', '#D94B38']
         }
       : {
+          shell: 'rgba(238, 231, 216, 0.80)',
           canvas: '#F8F3E8',
-          composer: 'rgba(252, 249, 242, 0.90)',
+          composer: 'rgba(253, 250, 243, 0.92)',
           ink: '#1C1712',
-          inkSoft: 'rgba(28, 23, 18, 0.22)',
+          inkSoft: 'rgba(28, 23, 18, 0.24)',
           inkMuted: 'rgba(28, 23, 18, 0.28)',
           accent: '#B83828',
+          nib: 'rgba(166, 126, 68, 0.72)',
+          nibBorder: 'rgba(28, 23, 18, 0.12)',
           line: 'rgba(28, 23, 18, 0.11)',
+          selBg: 'linear-gradient(180deg, rgba(252, 249, 241, 0.96), rgba(235, 226, 208, 0.94))',
+          selBorder: 'rgba(148, 118, 82, 0.30)',
+          selInk: '#1C1712',
           teleRule: 'rgba(28, 23, 18, 0.14)',
-          glow: 'rgba(184, 56, 40, 0.065)',
+          glow: 'rgba(184, 56, 40, 0.05)',
           glow2: 'rgba(94, 158, 130, 0.075)',
           mtn1: '#6D7E75',
-          mtn2: '#56605A',
-          mtn3: '#3F4440',
+          mtn2: '#55605A',
+          mtn3: '#3E433F',
           mist: '#F8F3E8',
-          mistOp: '0.82',
-          vline: '#2E261E',
-          vlineOp: '0.18',
-          bars: ['#5E9E82', '#5C8BB0', '#A4789E', '#D94B38']
+          mistOp: '0.84',
+          fiber: '#2E261E',
+          bars: ['#5E9E82', '#5C8BB0', '#BA8638', '#B83828']
         };
 
+    stage.style.setProperty('--p-shell', p.shell);
     stage.style.setProperty('--p-canvas', p.canvas);
     stage.style.setProperty('--p-composer', p.composer);
     stage.style.setProperty('--p-ink', p.ink);
     stage.style.setProperty('--p-ink-soft', p.inkSoft);
     stage.style.setProperty('--p-ink-muted', p.inkMuted);
     stage.style.setProperty('--p-accent', p.accent);
+    stage.style.setProperty('--p-nib', p.nib);
+    stage.style.setProperty('--p-nib-border', p.nibBorder);
     stage.style.setProperty('--p-line', p.line);
+    stage.style.setProperty('--p-sel-bg', p.selBg);
+    stage.style.setProperty('--p-sel-border', p.selBorder);
+    stage.style.setProperty('--p-sel-ink', p.selInk);
+    stage.style.setProperty('--p-row-radius', '5px');
+    stage.style.setProperty('--p-stroke-radius', '2px');
     stage.style.setProperty('--p-tele-rule', p.teleRule);
     stage.style.setProperty('--p-glow', p.glow);
     stage.style.setProperty('--p-glow-2', p.glow2);
@@ -660,22 +695,16 @@
       '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
       '<defs>' +
       '<linearGradient id="ag-' + gid + '-m1" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="' + p.mtn1 + '" stop-opacity="' + (dark ? '0.42' : '0.16') + '"/>' +
+      '<stop offset="0%" stop-color="' + p.mtn1 + '" stop-opacity="' + (dark ? '0.44' : '0.16') + '"/>' +
       '<stop offset="100%" stop-color="' + p.mtn1 + '" stop-opacity="0"/>' +
       '</linearGradient>' +
       '<linearGradient id="ag-' + gid + '-m2" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="' + p.mtn2 + '" stop-opacity="' + (dark ? '0.68' : '0.22') + '"/>' +
+      '<stop offset="0%" stop-color="' + p.mtn2 + '" stop-opacity="' + (dark ? '0.70' : '0.22') + '"/>' +
       '<stop offset="100%" stop-color="' + p.mtn2 + '" stop-opacity="0.02"/>' +
       '</linearGradient>' +
       '<linearGradient id="ag-' + gid + '-m3" x1="0" y1="0" x2="0" y2="1">' +
       '<stop offset="0%" stop-color="' + p.mtn3 + '" stop-opacity="' + (dark ? '0.88' : '0.26') + '"/>' +
       '<stop offset="100%" stop-color="' + p.mtn3 + '" stop-opacity="0.04"/>' +
-      '</linearGradient>' +
-      '<linearGradient id="ag-' + gid + '-vl" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="' + p.vline + '" stop-opacity="0"/>' +
-      '<stop offset="18%" stop-color="' + p.vline + '" stop-opacity="' + p.vlineOp + '"/>' +
-      '<stop offset="82%" stop-color="' + p.vline + '" stop-opacity="' + p.vlineOp + '"/>' +
-      '<stop offset="100%" stop-color="' + p.vline + '" stop-opacity="0"/>' +
       '</linearGradient>' +
       '<linearGradient id="ag-' + gid + '-mist" x1="0" y1="0" x2="1" y2="0">' +
       '<stop offset="0%" stop-color="' + p.mist + '" stop-opacity="0"/>' +
@@ -683,45 +712,52 @@
       '<stop offset="100%" stop-color="' + p.mist + '" stop-opacity="0"/>' +
       '</linearGradient>' +
       '</defs>' +
-      // Subtle laid washi paper lines
-      '<g stroke="' + p.vline + '" stroke-opacity="' + (dark ? '0.032' : '0.035') + '" stroke-width="0.6">' +
-      '<line x1="0" y1="32" x2="320" y2="32"/>' +
-      '<line x1="0" y1="64" x2="320" y2="64"/>' +
-      '<line x1="0" y1="96" x2="320" y2="96"/>' +
-      '<line x1="0" y1="128" x2="320" y2="128"/>' +
-      '<line x1="0" y1="160" x2="320" y2="160"/>' +
+      // Subtle laid Xuan paper grain
+      '<g stroke="' + p.fiber + '" stroke-opacity="' + (dark ? '0.032' : '0.036') + '" stroke-width="0.6">' +
+      '<line x1="0" y1="30" x2="320" y2="30"/>' +
+      '<line x1="0" y1="62" x2="320" y2="62"/>' +
+      '<line x1="0" y1="94" x2="320" y2="94"/>' +
+      '<line x1="0" y1="126" x2="320" y2="126"/>' +
+      '<line x1="0" y1="158" x2="320" y2="158"/>' +
       '</g>' +
-      // Distant Song ink-wash mountains (3 layered silhouettes)
-      '<path d="M-8 148 Q46 106 108 124 T224 98 T328 118 L328 200 L-8 200 Z" fill="url(#ag-' + gid + '-m1)"/>' +
-      '<path d="M-8 164 Q64 128 134 146 T256 116 T328 138 L328 200 L-8 200 Z" fill="url(#ag-' + gid + '-m2)"/>' +
-      '<ellipse cx="188" cy="146" rx="130" ry="18" fill="url(#ag-' + gid + '-mist)"/>' +
-      '<path d="M-8 182 Q72 150 156 168 T328 156 L328 200 L-8 200 Z" fill="url(#ag-' + gid + '-m3)"/>' +
-      // Vertical scroll mounting ink hairline
-      '<rect x="52" y="14" width="0.8" height="172" fill="url(#ag-' + gid + '-vl)"/>' +
-      // Subtle top-right corner seal watermark ghost
-      '<rect x="282" y="18" width="14" height="14" rx="1.5" fill="none" stroke="' + p.accent + '" stroke-opacity="' + (dark ? '0.24' : '0.22') + '" stroke-width="0.8"/>' +
-      '<line x1="285.5" y1="25" x2="292.5" y2="25" stroke="' + p.accent + '" stroke-opacity="' + (dark ? '0.24' : '0.22') + '" stroke-width="0.7"/>' +
-      '<line x1="289" y1="21.5" x2="289" y2="28.5" stroke="' + p.accent + '" stroke-opacity="' + (dark ? '0.24' : '0.22') + '" stroke-width="0.7"/>' +
+      // Layered Song ink-wash misty distant mountains
+      '<path d="M-8 148 Q56 106 124 124 T236 96 T328 118 L328 200 L-8 200 Z" fill="url(#ag-' + gid + '-m1)"/>' +
+      '<path d="M-8 164 Q72 128 144 146 T262 116 T328 138 L328 200 L-8 200 Z" fill="url(#ag-' + gid + '-m2)"/>' +
+      '<ellipse cx="204" cy="144" rx="126" ry="18" fill="url(#ag-' + gid + '-mist)"/>' +
+      '<path d="M-8 182 Q82 152 164 168 T328 156 L328 200 L-8 200 Z" fill="url(#ag-' + gid + '-m3)"/>' +
       '</svg>';
 
     stage.innerHTML = svg;
 
     const fg = createEl('div', 'ag-st-art-fg');
+    const shell = createEl('div', 'ag-st-mini-shell');
 
+    shell.appendChild(
+      buildMiniSidebar([
+        { w: '74%', sel: true },
+        { w: '56%', sel: false },
+        { w: '66%', sel: false },
+        { w: '44%', sel: false }
+      ])
+    );
+
+    const main = createEl('div', 'ag-st-mini-main');
     const compose = createEl('div', 'ag-st-washi-compose');
     const titleRow = createEl('div', 'ag-st-washi-title-row');
     titleRow.appendChild(createEl('span', 'ag-st-washi-chars', '墨韵'));
     titleRow.appendChild(createEl('span', 'ag-st-washi-seal', '印'));
     compose.appendChild(titleRow);
-    compose.appendChild(createEl('div', 'ag-st-washi-stroke'));
-    fg.appendChild(compose);
+    compose.appendChild(createEl('div', 'ag-st-washi-rule'));
+    main.appendChild(compose);
 
     const slip = createEl('div', 'ag-st-washi-slip');
     slip.appendChild(createEl('span'));
     slip.appendChild(createEl('i'));
-    fg.appendChild(slip);
+    main.appendChild(slip);
 
-    fg.appendChild(buildTelemetryStrip(p.bars, [60, 88, 46, 74], '2px'));
+    shell.appendChild(main);
+    fg.appendChild(shell);
+    fg.appendChild(buildTelemetryStrip(p.bars, [58, 86, 48, 72], '2px'));
     stage.appendChild(fg);
     return stage;
   }
@@ -733,46 +769,53 @@
 
     const p = dark
       ? {
-          canvas: '#090C12',
-          composer: 'rgba(20, 26, 40, 0.72)',
+          shell: 'rgba(11, 15, 25, 0.72)',
+          canvas: '#080B12',
+          composer: 'linear-gradient(180deg, rgba(24, 31, 48, 0.82), rgba(16, 21, 34, 0.86))',
           ink: '#F2F6FC',
           inkMuted: 'rgba(214, 228, 250, 0.34)',
           accent: '#F0C68C',
           accent2: '#62A4FF',
-          line: 'rgba(180, 206, 248, 0.16)',
+          line: 'rgba(182, 208, 248, 0.16)',
+          selBg: 'linear-gradient(180deg, rgba(36, 46, 68, 0.88), rgba(24, 31, 48, 0.84))',
+          selBorder: 'rgba(210, 226, 255, 0.22)',
+          selInk: '#F4F7FF',
           teleRule: 'rgba(180, 206, 248, 0.18)',
-          glow: 'rgba(98, 164, 255, 0.22)',
-          glow2: 'rgba(240, 198, 140, 0.18)',
-          specular: 'rgba(255, 255, 255, 0.22)',
+          glow: 'rgba(98, 164, 255, 0.20)',
+          glow2: 'rgba(240, 198, 140, 0.15)',
           arc: '#A9C8FA',
           arcOp: '0.16',
           star: '#EBF3FF',
-          core: '#090C12',
+          core: '#080B12',
           ring1: '#F0C68C',
           ring2: '#62A4FF',
           bars: ['#46D9B8', '#62A4FF', '#B28DFF', '#F0C68C']
         }
       : {
+          shell: 'rgba(232, 240, 252, 0.78)',
           canvas: '#F2F6FC',
-          composer: 'rgba(255, 255, 255, 0.80)',
+          composer: 'linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(244, 248, 255, 0.88))',
           ink: '#0E1726',
           inkMuted: 'rgba(14, 23, 38, 0.28)',
-          accent: '#3B6EC8',
+          accent: '#2F6FE4',
           accent2: '#62A4FF',
-          line: 'rgba(59, 110, 200, 0.18)',
+          line: 'rgba(47, 111, 228, 0.18)',
+          selBg: 'linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(235, 243, 255, 0.92))',
+          selBorder: 'rgba(47, 111, 228, 0.26)',
+          selInk: '#0E1726',
           teleRule: 'rgba(14, 23, 38, 0.14)',
-          glow: 'rgba(59, 110, 200, 0.15)',
-          glow2: 'rgba(98, 164, 255, 0.15)',
-          specular: 'rgba(255, 255, 255, 0.96)',
+          glow: 'rgba(47, 111, 228, 0.14)',
+          glow2: 'rgba(98, 164, 255, 0.14)',
           arc: '#3B6EC8',
           arcOp: '0.16',
           star: '#3B6EC8',
           core: '#EFF4FB',
-          ring1: '#3B6EC8',
-          ring2: '#B28DFF',
-          bars: ['#24B596', '#3B7EE6', '#8564DC', '#D49A4A']
+          ring1: '#2F6FE4',
+          ring2: '#9E7DE8',
+          bars: ['#24B596', '#2F6FE4', '#7C5CD6', '#C87A2B']
         };
 
+    stage.style.setProperty('--p-shell', p.shell);
     stage.style.setProperty('--p-canvas', p.canvas);
     stage.style.setProperty('--p-composer', p.composer);
     stage.style.setProperty('--p-ink', p.ink);
@@ -780,18 +823,22 @@
     stage.style.setProperty('--p-accent', p.accent);
     stage.style.setProperty('--p-accent-2', p.accent2);
     stage.style.setProperty('--p-line', p.line);
+    stage.style.setProperty('--p-sel-bg', p.selBg);
+    stage.style.setProperty('--p-sel-border', p.selBorder);
+    stage.style.setProperty('--p-sel-ink', p.selInk);
+    stage.style.setProperty('--p-row-radius', '6px');
+    stage.style.setProperty('--p-stroke-radius', '999px');
     stage.style.setProperty('--p-tele-rule', p.teleRule);
     stage.style.setProperty('--p-glow', p.glow);
     stage.style.setProperty('--p-glow-2', p.glow2);
-    stage.style.setProperty('--p-specular', p.specular);
 
     const gid = dark ? 'ed' : 'el';
     const svg =
       '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
       '<defs>' +
       '<radialGradient id="ag-' + gid + '-corona" cx="50%" cy="50%" r="50%">' +
-      '<stop offset="46%" stop-color="' + p.ring1 + '" stop-opacity="' + (dark ? '0.46' : '0.26') + '"/>' +
-      '<stop offset="68%" stop-color="' + p.ring2 + '" stop-opacity="' + (dark ? '0.18' : '0.12') + '"/>' +
+      '<stop offset="44%" stop-color="' + p.ring1 + '" stop-opacity="' + (dark ? '0.40' : '0.24') + '"/>' +
+      '<stop offset="68%" stop-color="' + p.ring2 + '" stop-opacity="' + (dark ? '0.16' : '0.11') + '"/>' +
       '<stop offset="100%" stop-color="' + p.ring2 + '" stop-opacity="0"/>' +
       '</radialGradient>' +
       '<linearGradient id="ag-' + gid + '-ring" x1="0.15" y1="0.1" x2="0.85" y2="0.9">' +
@@ -800,48 +847,63 @@
       '<stop offset="100%" stop-color="' + p.ring1 + '" stop-opacity="0.28"/>' +
       '</linearGradient>' +
       '<radialGradient id="ag-' + gid + '-flare" cx="50%" cy="50%" r="50%">' +
-      '<stop offset="0%" stop-color="#FFFFFF" stop-opacity="' + (dark ? '0.95' : '0.85') + '"/>' +
-      '<stop offset="42%" stop-color="' + p.ring1 + '" stop-opacity="0.52"/>' +
+      '<stop offset="0%" stop-color="#FFFFFF" stop-opacity="' + (dark ? '0.94' : '0.84') + '"/>' +
+      '<stop offset="42%" stop-color="' + p.ring1 + '" stop-opacity="0.48"/>' +
       '<stop offset="100%" stop-color="' + p.ring1 + '" stop-opacity="0"/>' +
       '</radialGradient>' +
       '</defs>' +
-      // Observatory dome concentric celestial meridian arcs
+      // Observatory dome concentric meridian arcs centered in main canvas
       '<g fill="none" stroke="' + p.arc + '" stroke-opacity="' + p.arcOp + '" stroke-width="0.7">' +
-      '<circle cx="160" cy="76" r="44"/>' +
-      '<circle cx="160" cy="76" r="76" stroke-dasharray="2 3"/>' +
-      '<circle cx="160" cy="76" r="114"/>' +
-      '<ellipse cx="160" cy="76" rx="142" ry="48" stroke-opacity="' + (dark ? '0.10' : '0.11') + '"/>' +
-      '<line x1="22" y1="76" x2="298" y2="76" stroke-opacity="' + (dark ? '0.09' : '0.10') + '"/>' +
-      '<line x1="160" y1="10" x2="160" y2="146" stroke-opacity="' + (dark ? '0.08' : '0.09') + '"/>' +
+      '<circle cx="200" cy="76" r="42"/>' +
+      '<circle cx="200" cy="76" r="74" stroke-dasharray="2 3"/>' +
+      '<circle cx="200" cy="76" r="110"/>' +
+      '<ellipse cx="200" cy="76" rx="134" ry="44" stroke-opacity="' + (dark ? '0.10' : '0.11') + '"/>' +
+      '<line x1="80" y1="76" x2="314" y2="76" stroke-opacity="' + (dark ? '0.09' : '0.10') + '"/>' +
+      '<line x1="200" y1="8" x2="200" y2="148" stroke-opacity="' + (dark ? '0.08' : '0.09') + '"/>' +
       '</g>' +
       // Pinpoint starlight dust
       '<g fill="' + p.star + '">' +
-      '<circle cx="48" cy="34" r="1" opacity="0.55"/>' +
-      '<circle cx="78" cy="54" r="0.8" opacity="0.38"/>' +
-      '<circle cx="106" cy="24" r="0.9" opacity="0.46"/>' +
-      '<circle cx="222" cy="28" r="1.1" opacity="0.58"/>' +
-      '<circle cx="258" cy="46" r="0.8" opacity="0.42"/>' +
-      '<circle cx="282" cy="84" r="0.9" opacity="0.34"/>' +
-      '<circle cx="42" cy="112" r="0.8" opacity="0.32"/>' +
-      '<circle cx="236" cy="110" r="0.9" opacity="0.40"/>' +
+      '<circle cx="104" cy="30" r="1" opacity="0.52"/>' +
+      '<circle cx="132" cy="52" r="0.8" opacity="0.36"/>' +
+      '<circle cx="152" cy="22" r="0.9" opacity="0.46"/>' +
+      '<circle cx="256" cy="26" r="1.1" opacity="0.56"/>' +
+      '<circle cx="284" cy="46" r="0.8" opacity="0.40"/>' +
+      '<circle cx="298" cy="88" r="0.9" opacity="0.34"/>' +
+      '<circle cx="116" cy="112" r="0.8" opacity="0.32"/>' +
+      '<circle cx="270" cy="112" r="0.9" opacity="0.38"/>' +
       '</g>' +
-      // Glowing solar eclipse corona & lunar occluding core
-      '<circle cx="160" cy="76" r="46" fill="url(#ag-' + gid + '-corona)"/>' +
-      '<circle cx="160" cy="76" r="23.5" fill="' + p.core + '" stroke="url(#ag-' + gid + '-ring)" stroke-width="1.45"/>' +
-      // Diamond-ring top-right refraction flare
-      '<circle cx="177" cy="60" r="9" fill="url(#ag-' + gid + '-flare)"/>' +
-      '<path d="M177 53 L177 67 M170 60 L184 60" stroke="#FFFFFF" stroke-opacity="' + (dark ? '0.68' : '0.52') + '" stroke-width="0.65"/>' +
+      // Delicate solar eclipse ring & lunar occluding core
+      '<circle cx="200" cy="76" r="44" fill="url(#ag-' + gid + '-corona)"/>' +
+      '<circle cx="200" cy="76" r="22" fill="' + p.core + '" stroke="url(#ag-' + gid + '-ring)" stroke-width="1.4"/>' +
+      // Diamond-ring refraction flare
+      '<circle cx="216" cy="61" r="8.5" fill="url(#ag-' + gid + '-flare)"/>' +
+      '<path d="M216 54.5 L216 67.5 M209.5 61 L222.5 61" stroke="#FFFFFF" stroke-opacity="' + (dark ? '0.68' : '0.52') + '" stroke-width="0.65"/>' +
       '</svg>';
 
     stage.innerHTML = svg;
 
     const fg = createEl('div', 'ag-st-art-fg');
+    const shell = createEl('div', 'ag-st-mini-shell');
+
+    shell.appendChild(
+      buildMiniSidebar([
+        { w: '72%', sel: true },
+        { w: '54%', sel: false },
+        { w: '64%', sel: false },
+        { w: '46%', sel: false }
+      ])
+    );
+
+    const main = createEl('div', 'ag-st-mini-main');
+    main.appendChild(createEl('div'));
     const prism = createEl('div', 'ag-st-eclipse-prism');
     prism.appendChild(createEl('span'));
     prism.appendChild(createEl('i'));
-    fg.appendChild(prism);
+    main.appendChild(prism);
 
-    fg.appendChild(buildTelemetryStrip(p.bars, [54, 86, 68, 42], '2px'));
+    shell.appendChild(main);
+    fg.appendChild(shell);
+    fg.appendChild(buildTelemetryStrip(p.bars, [54, 86, 68, 44], '2px'));
     stage.appendChild(fg);
     return stage;
   }
@@ -853,42 +915,51 @@
 
     const p = dark
       ? {
+          shell: '#121312',
           canvas: '#171817',
           composer: '#20211F',
           ink: '#F5F4EF',
-          inkMuted: 'rgba(245, 244, 239, 0.42)',
+          inkMuted: 'rgba(245, 244, 239, 0.40)',
           signal: '#E5483B',
           line: 'rgba(245, 244, 239, 0.14)',
           lineStrong: 'rgba(245, 244, 239, 0.30)',
+          selBg: '#262725',
+          selBorder: 'rgba(245, 244, 239, 0.24)',
+          selInk: '#F5F4EF',
           teleRule: 'rgba(245, 244, 239, 0.22)',
           seam: '#F5F4EF',
           seamOp: '0.065',
-          dotOp: '0.13',
+          dotOp: '0.14',
           beam: '#FFFDF7',
-          beamOp1: '0.105',
-          beamOp2: '0.025',
+          beamOp1: '0.10',
+          beamOp2: '0.024',
           crossOp: '0.28',
-          bars: ['#4B83E8', '#E5483B', '#E5A038', '#EAE8E1']
+          bars: ['#558BEE', '#E5A038', '#4DB8A4', '#EAE8E1']
         }
       : {
-          canvas: '#EDEAE3',
+          shell: '#E2DFD7',
+          canvas: '#ECE9E2',
           composer: '#F7F5F0',
           ink: '#141514',
           inkMuted: 'rgba(20, 21, 20, 0.44)',
           signal: '#D13426',
           line: 'rgba(20, 21, 20, 0.14)',
           lineStrong: 'rgba(20, 21, 20, 0.28)',
+          selBg: '#F6F4EE',
+          selBorder: 'rgba(20, 21, 20, 0.24)',
+          selInk: '#141514',
           teleRule: 'rgba(20, 21, 20, 0.24)',
           seam: '#141514',
           seamOp: '0.085',
           dotOp: '0.15',
           beam: '#FFFFFF',
-          beamOp1: '0.48',
+          beamOp1: '0.46',
           beamOp2: '0.06',
           crossOp: '0.28',
-          bars: ['#4B83E8', '#E5483B', '#E5A038', '#141514']
+          bars: ['#3B71D6', '#C8851E', '#2F9482', '#141514']
         };
 
+    stage.style.setProperty('--p-shell', p.shell);
     stage.style.setProperty('--p-canvas', p.canvas);
     stage.style.setProperty('--p-composer', p.composer);
     stage.style.setProperty('--p-ink', p.ink);
@@ -896,47 +967,47 @@
     stage.style.setProperty('--p-signal', p.signal);
     stage.style.setProperty('--p-line', p.line);
     stage.style.setProperty('--p-line-strong', p.lineStrong);
+    stage.style.setProperty('--p-sel-bg', p.selBg);
+    stage.style.setProperty('--p-sel-border', p.selBorder);
+    stage.style.setProperty('--p-sel-ink', p.selInk);
+    stage.style.setProperty('--p-row-radius', '2px');
+    stage.style.setProperty('--p-stroke-radius', '0px');
     stage.style.setProperty('--p-tele-rule', p.teleRule);
 
     const gid = dark ? 'md' : 'ml';
     const svg =
       '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
       '<defs>' +
-      '<linearGradient id="ag-' + gid + '-beam" x1="0.82" y1="0" x2="0.22" y2="1">' +
+      '<linearGradient id="ag-' + gid + '-beam" x1="0.82" y1="0" x2="0.24" y2="1">' +
       '<stop offset="0%" stop-color="' + p.beam + '" stop-opacity="' + p.beamOp1 + '"/>' +
       '<stop offset="68%" stop-color="' + p.beam + '" stop-opacity="' + p.beamOp2 + '"/>' +
       '<stop offset="100%" stop-color="' + p.beam + '" stop-opacity="0"/>' +
       '</linearGradient>' +
       '</defs>' +
-      // Concrete formwork panel seams
+      // Ando concrete formwork panel seams
       '<g stroke="' + p.seam + '" stroke-opacity="' + p.seamOp + '" stroke-width="0.75">' +
-      '<line x1="80" y1="0" x2="80" y2="200"/>' +
       '<line x1="160" y1="0" x2="160" y2="200"/>' +
       '<line x1="240" y1="0" x2="240" y2="200"/>' +
-      '<line x1="0" y1="66" x2="320" y2="66"/>' +
-      '<line x1="0" y1="134" x2="320" y2="134"/>' +
+      '<line x1="80" y1="66" x2="320" y2="66"/>' +
+      '<line x1="80" y1="134" x2="320" y2="134"/>' +
       '</g>' +
       // Fair-faced concrete tie-rod cone-dot grid
       '<g fill="' + p.seam + '" fill-opacity="' + p.dotOp + '">' +
-      '<circle cx="20" cy="20" r="1.4"/><circle cx="60" cy="20" r="1.4"/>' +
       '<circle cx="100" cy="20" r="1.4"/><circle cx="140" cy="20" r="1.4"/>' +
       '<circle cx="180" cy="20" r="1.4"/><circle cx="220" cy="20" r="1.4"/>' +
       '<circle cx="260" cy="20" r="1.4"/><circle cx="300" cy="20" r="1.4"/>' +
-      '<circle cx="20" cy="100" r="1.4"/><circle cx="60" cy="100" r="1.4"/>' +
       '<circle cx="100" cy="100" r="1.4"/><circle cx="140" cy="100" r="1.4"/>' +
       '<circle cx="180" cy="100" r="1.4"/><circle cx="220" cy="100" r="1.4"/>' +
       '<circle cx="260" cy="100" r="1.4"/><circle cx="300" cy="100" r="1.4"/>' +
       '<circle cx="180" cy="166" r="1.4"/><circle cx="220" cy="166" r="1.4"/>' +
       '<circle cx="260" cy="166" r="1.4"/><circle cx="300" cy="166" r="1.4"/>' +
       '</g>' +
-      // Ando diagonal architectural skylight beam
-      '<polygon points="204,0 288,0 162,200 72,200" fill="url(#ag-' + gid + '-beam)"/>' +
-      '<line x1="204" y1="0" x2="72" y2="200" stroke="' + p.beam + '" stroke-opacity="' + (dark ? '0.13' : '0.45') + '" stroke-width="0.75"/>' +
-      // 4-corner architectural registration crosshairs (+)
+      // Clean diagonal gallery daylight shaft
+      '<polygon points="214,0 296,0 176,200 92,200" fill="url(#ag-' + gid + '-beam)"/>' +
+      '<line x1="214" y1="0" x2="92" y2="200" stroke="' + p.beam + '" stroke-opacity="' + (dark ? '0.13' : '0.44') + '" stroke-width="0.75"/>' +
+      // Architectural registration crosshairs (+)
       '<g stroke="' + p.seam + '" stroke-opacity="' + p.crossOp + '" stroke-width="0.85">' +
-      '<path d="M12 8 V16 M8 12 H16"/>' +
       '<path d="M308 8 V16 M304 12 H312"/>' +
-      '<path d="M12 184 V192 M8 188 H16"/>' +
       '<path d="M308 184 V192 M304 188 H312"/>' +
       '</g>' +
       '</svg>';
@@ -944,21 +1015,31 @@
     stage.innerHTML = svg;
 
     const fg = createEl('div', 'ag-st-art-fg');
+    const shell = createEl('div', 'ag-st-mini-shell');
 
-    const block = createEl('div', 'ag-st-mono-block');
-    block.appendChild(createEl('i', 'ag-st-mono-bar'));
-    const copy = createEl('div', 'ag-st-mono-copy');
-    copy.appendChild(createEl('span', 'ag-st-mono-index', '03'));
-    copy.appendChild(createEl('span', 'ag-st-mono-title', '清水'));
-    copy.appendChild(createEl('i', 'ag-st-mono-datum'));
-    block.appendChild(copy);
-    fg.appendChild(block);
+    shell.appendChild(
+      buildMiniSidebar([
+        { w: '72%', sel: true },
+        { w: '56%', sel: false },
+        { w: '66%', sel: false },
+        { w: '46%', sel: false }
+      ])
+    );
+
+    const main = createEl('div', 'ag-st-mini-main');
+    const plaque = createEl('div', 'ag-st-mono-plaque');
+    plaque.appendChild(createEl('span', 'ag-st-mono-index', '03'));
+    plaque.appendChild(createEl('span', 'ag-st-mono-title', '清水'));
+    plaque.appendChild(createEl('i', 'ag-st-mono-datum'));
+    main.appendChild(plaque);
 
     const draft = createEl('div', 'ag-st-mono-draft');
     draft.appendChild(createEl('span'));
     draft.appendChild(createEl('i'));
-    fg.appendChild(draft);
+    main.appendChild(draft);
 
+    shell.appendChild(main);
+    fg.appendChild(shell);
     fg.appendChild(buildTelemetryStrip(p.bars, [74, 92, 52, 66], '0px'));
     stage.appendChild(fg);
     return stage;
@@ -972,8 +1053,8 @@
 
     const rawSwatches = t && t.swatches && Array.isArray(t.swatches[dark ? 'dark' : 'light']) ? t.swatches[dark ? 'dark' : 'light'] : [];
     const fallback = dark
-      ? ['#121316', '#18191D', '#22242A', '#4C8DFF']
-      : ['#EFF1F5', '#F9FAFB', '#FFFFFF', '#2B7FFF'];
+      ? ['#141416', '#1B1B1E', '#242428', '#4C8DFF']
+      : ['#F2F3F5', '#FAFAFA', '#FFFFFF', '#2B7FFF'];
 
     const shell = isClassic ? fallback[0] : rawSwatches[0] || fallback[0];
     const canvas = isClassic ? fallback[1] : rawSwatches[1] || fallback[1];
@@ -987,67 +1068,66 @@
     stage.style.setProperty('--p-canvas', canvas);
     stage.style.setProperty('--p-composer', composer);
     stage.style.setProperty('--p-accent', accent);
+    stage.style.setProperty('--p-send', isClassic ? (lightCanvas ? '#1C1E22' : '#ECEEF2') : accent);
     stage.style.setProperty('--p-ink', lightCanvas ? '#14161A' : '#F2F4F8');
     stage.style.setProperty('--p-ink-muted', lightCanvas ? 'rgba(20, 22, 26, 0.28)' : 'rgba(242, 244, 248, 0.30)');
     stage.style.setProperty('--p-line', lightCanvas ? 'rgba(20, 22, 26, 0.09)' : 'rgba(255, 255, 255, 0.09)');
-    stage.style.setProperty('--p-tele-rule', lightCanvas ? 'rgba(20, 22, 26, 0.12)' : 'rgba(255, 255, 255, 0.14)');
-    stage.style.setProperty('--p-sel-bg', lightCanvas ? 'rgba(43, 127, 255, 0.11)' : 'rgba(76, 141, 255, 0.14)');
-    stage.style.setProperty('--p-glow', lightCanvas ? 'rgba(43, 127, 255, 0.09)' : 'rgba(76, 141, 255, 0.14)');
+    stage.style.setProperty('--p-tele-rule', lightCanvas ? 'rgba(20, 22, 26, 0.13)' : 'rgba(255, 255, 255, 0.14)');
+    stage.style.setProperty(
+      '--p-sel-bg',
+      lightCanvas ? 'rgba(20, 22, 26, 0.06)' : 'rgba(255, 255, 255, 0.085)'
+    );
+    stage.style.setProperty(
+      '--p-sel-border',
+      lightCanvas ? 'rgba(20, 22, 26, 0.13)' : 'rgba(255, 255, 255, 0.14)'
+    );
+    stage.style.setProperty('--p-sel-ink', lightCanvas ? '#14161A' : '#F4F6FA');
+    stage.style.setProperty('--p-row-radius', '5px');
+    stage.style.setProperty('--p-stroke-radius', '999px');
+    stage.style.setProperty('--p-glow', lightCanvas ? 'rgba(43, 127, 255, 0.07)' : 'rgba(76, 141, 255, 0.11)');
 
     const bars = isClassic
       ? dark
-        ? ['#34D399', '#4C8DFF', '#A78BFA', '#F59E0B']
-        : ['#10B981', '#2B7FFF', '#7C3AED', '#D97706']
+        ? ['rgba(242, 244, 248, 0.28)', 'rgba(242, 244, 248, 0.46)', 'rgba(242, 244, 248, 0.72)', '#4C8DFF']
+        : ['rgba(20, 22, 26, 0.20)', 'rgba(20, 22, 26, 0.36)', 'rgba(20, 22, 26, 0.60)', '#2B7FFF']
       : [accent, '#34D399', '#A78BFA', '#F59E0B'];
 
-    const safeKey = String((t && t.id) || 'classic').replace(/[^a-zA-Z0-9_-]/g, '') || 'x';
-    const gid = (isClassic ? 'c' : 'x-' + safeKey) + (dark ? '-d' : '-l');
+    const gridColor = lightCanvas ? '#14161A' : '#F2F4F8';
     stage.innerHTML =
       '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-      '<defs>' +
-      '<linearGradient id="ag-' + gid + '-h" x1="0" y1="0" x2="1" y2="0">' +
-      '<stop offset="0%" stop-color="' + accent + '" stop-opacity="0"/>' +
-      '<stop offset="50%" stop-color="' + accent + '" stop-opacity="' + (dark ? '0.28' : '0.22') + '"/>' +
-      '<stop offset="100%" stop-color="' + accent + '" stop-opacity="0"/>' +
-      '</linearGradient>' +
-      '</defs>' +
-      '<rect x="78" y="0" width="242" height="1" fill="url(#ag-' + gid + '-h)"/>' +
+      '<g stroke="' + gridColor + '" stroke-opacity="' + (lightCanvas ? '0.035' : '0.038') + '" stroke-width="0.65">' +
+      '<line x1="80" y1="68" x2="320" y2="68"/>' +
+      '<line x1="80" y1="136" x2="320" y2="136"/>' +
+      '</g>' +
       '</svg>';
 
     const fg = createEl('div', 'ag-st-art-fg');
-    const shellEl = createEl('div', 'ag-st-cls-shell');
+    const shellEl = createEl('div', 'ag-st-mini-shell');
 
-    const side = createEl('div', 'ag-st-cls-side');
-    const widths = [
-      { w: '74%', sel: true },
-      { w: '56%', sel: false },
-      { w: '68%', sel: false },
-      { w: '48%', sel: false }
-    ];
-    for (let i = 0; i < widths.length; i++) {
-      const r = createEl('div', 'ag-st-cls-nav' + (widths[i].sel ? ' is-sel' : ''));
-      const line = createEl('i');
-      line.style.width = widths[i].w;
-      r.appendChild(line);
-      side.appendChild(r);
-    }
+    shellEl.appendChild(
+      buildMiniSidebar([
+        { w: '74%', sel: true },
+        { w: '56%', sel: false },
+        { w: '68%', sel: false },
+        { w: '48%', sel: false }
+      ])
+    );
 
-    const body = createEl('div', 'ag-st-cls-body');
-    const lines = createEl('div', 'ag-st-cls-lines');
-    lines.appendChild(createEl('span'));
-    lines.appendChild(createEl('span'));
-    lines.appendChild(createEl('span'));
-    body.appendChild(lines);
+    const main = createEl('div', 'ag-st-mini-main');
+    const prose = createEl('div', 'ag-st-cls-prose');
+    prose.appendChild(createEl('span'));
+    prose.appendChild(createEl('span'));
+    prose.appendChild(createEl('span'));
+    main.appendChild(prose);
 
     const island = createEl('div', 'ag-st-cls-island');
     island.appendChild(createEl('span'));
     island.appendChild(createEl('i'));
-    body.appendChild(island);
+    main.appendChild(island);
 
-    shellEl.appendChild(side);
-    shellEl.appendChild(body);
+    shellEl.appendChild(main);
     fg.appendChild(shellEl);
-    fg.appendChild(buildTelemetryStrip(bars, [66, 84, 50, 72], '2px'));
+    fg.appendChild(buildTelemetryStrip(bars, [52, 74, 88, 66], '2px'));
     stage.appendChild(fg);
     return stage;
   }
@@ -1068,11 +1148,12 @@
     const card = createEl('button', 'ag-st-card' + (active ? ' is-active' : ''));
     card.type = 'button';
     card.setAttribute('data-theme-id', id);
+    card.setAttribute('data-active', active ? 'true' : 'false');
     card.setAttribute('aria-pressed', active ? 'true' : 'false');
 
     card.appendChild(renderArtworkStage(t));
 
-    // Ultra-minimal footer: ONLY 4-char theme name left + quiet active indicator right
+    // Museum placard footer: 2–4 char theme name left + quiet closed active badge right
     const foot = createEl('div', 'ag-st-card-foot');
     foot.appendChild(createEl('span', 'ag-st-card-name', t.name || id));
     const activeBadge = createEl('span', 'ag-st-card-active');
@@ -1105,6 +1186,7 @@
       const card = cards[i];
       const on = card.getAttribute('data-theme-id') === st.activeTheme;
       card.classList.toggle('is-active', on);
+      card.setAttribute('data-active', on ? 'true' : 'false');
       card.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
   }
