@@ -50,28 +50,28 @@ let mounted = false;
 
 const SCENE_PALETTES = {
   dark: {
-    ridge: '#D9A05B',
-    ridgeOp: '0.34',
-    echo: '#A8947A',
-    echoOp: '0.22',
-    base: '#E4DBCE',
-    baseOp: '0.13',
-    seal: '#D66443',
-    sealOp: '0.62',
-    stem: '#D9A05B',
-    stemOp: '0.34'
+    ridge: '#FFB44C',
+    ridgeOp: '0.38',
+    echo: '#FF8A5B',
+    echoOp: '0.24',
+    base: '#F5F1EB',
+    baseOp: '0.14',
+    seal: '#FF6B35',
+    sealOp: '0.78',
+    stem: '#FFB44C',
+    stemOp: '0.38'
   },
   light: {
-    ridge: '#8B7B68',
+    ridge: '#B85A14',
     ridgeOp: '0.36',
-    echo: '#A86F2A',
-    echoOp: '0.22',
-    base: '#2C261F',
-    baseOp: '0.13',
-    seal: '#C44D31',
-    sealOp: '0.58',
-    stem: '#A86F2A',
-    stemOp: '0.34'
+    echo: '#D94E22',
+    echoOp: '0.24',
+    base: '#161310',
+    baseOp: '0.14',
+    seal: '#E04E22',
+    sealOp: '0.76',
+    stem: '#C9962B',
+    stemOp: '0.38'
   }
 };
 

@@ -201,7 +201,7 @@ html[data-ag-theme="washi"] svg[data-ag-icon="stop"] {
 
 /* 23. hero-logo — 远山月印拱门 (Song Mountain-Arch & Rising Seal Moon Emblem) */
 html[data-ag-theme="washi"] svg[data-ag-icon="hero-logo"] {
-  background: linear-gradient(150deg, var(--foreground) 0%, var(--ag-mineral-ochre, #D9A05B) 62%, var(--ag-accent, #D66443) 100%) !important;
+  background: linear-gradient(150deg, var(--ag-heading-fg, #FAF6F0) 0%, var(--ag-mineral-gold, #FFB44C) 58%, var(--ag-accent, #FF6B35) 100%) !important;
   -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.4 19.2C6.8 11 9.4 4.2 12 4.2s5.2 6.8 8.6 15' stroke-width='1.85'/%3E%3Cpath d='M6.6 17.3c2.5-3.5 4.7-3.9 7-1.7 1.4 1.4 3 1.9 4.7 1.8' stroke-width='1.45'/%3E%3Cpath d='M4.6 20.8h14.8' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='9.6' r='2' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.4 19.2C6.8 11 9.4 4.2 12 4.2s5.2 6.8 8.6 15' stroke-width='1.85'/%3E%3Cpath d='M6.6 17.3c2.5-3.5 4.7-3.9 7-1.7 1.4 1.4 3 1.9 4.7 1.8' stroke-width='1.45'/%3E%3Cpath d='M4.6 20.8h14.8' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='9.6' r='2' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
   -webkit-mask-position: center !important;

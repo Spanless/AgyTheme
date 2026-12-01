@@ -10,7 +10,7 @@ html[data-ag-theme="washi"] body[data-agy-font="google-sans"],
 html[data-ag-theme="washi"] body[data-agy-font="inter"] {
   --ag-font-display: 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif;
   --ag-font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
-  --ag-radius-card: 10px;
+  --ag-radius-card: 9px;
   --ag-radius-btn: 7px;
   --ag-radius-row: 7px;
 
@@ -49,19 +49,17 @@ html[data-ag-theme="washi"] body[data-agy-font="google-sans"]:not([data-has-brow
 
 html[data-ag-theme="washi"]:not([data-ag-page-type="plugin"]) body:not([data-has-browser-hole="true"]),
 html[data-ag-theme="washi"][data-ag-page-type="plugin"] body:not([data-has-browser-hole="true"]):not(:has(#ag-telemetry-dock)) {
-  background-image: var(--ag-canvas-glow);
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  background-image: var(--ag-canvas-glow) !important;
 }
 
-/* Pure single-tone top-edge ambient skylight falloff (纯色天光) — spotless reading field */
+/* Zero radial glow wash — crystal-clear unfiltered reading field */
 html[data-ag-theme="washi"] body:not([data-has-browser-hole="true"]) .agy-sheet[data-sheet-inset] [data-main-content-body]:not([data-has-browser-hole="true"]) {
-  background-image: var(--ag-canvas-glow);
-  background-repeat: no-repeat;
+  background-image: var(--ag-canvas-glow) !important;
 }
 
 html[data-ag-theme="washi"] .bg-sidebar:not([data-has-browser-hole="true"]) {
   background-color: var(--sidebar) !important;
+  background-image: none !important;
 }
 
 /* Preserve full native browser-hole transparency */
@@ -145,7 +143,7 @@ html[data-ag-theme="washi"] :is(
   letter-spacing: 0.06em !important;
   font-weight: 500 !important;
   line-height: 1.38 !important;
-  color: var(--foreground) !important;
+  color: var(--ag-heading-fg) !important;
 }
 
 /* Solitary carved vermilion seal accent beside home greeting (画眼 · 一印定神) */
@@ -193,7 +191,7 @@ html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .mar
   letter-spacing: 0.048em !important;
   font-weight: 600 !important;
   line-height: 1.38 !important;
-  color: var(--foreground) !important;
+  color: var(--ag-heading-fg) !important;
   border-bottom: none !important;
   background-repeat: no-repeat !important;
   background-position: left bottom !important;
@@ -223,22 +221,22 @@ html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .mar
   margin-bottom: 0.45em;
   padding-left: 0 !important;
   border-left: none !important;
-  color: var(--foreground) !important;
+  color: var(--ag-heading-fg) !important;
 }
 
 html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(h4, h5, h6) {
   font-family: var(--ag-font-body) !important;
   letter-spacing: 0.018em !important;
   font-weight: 600 !important;
-  color: var(--foreground) !important;
+  color: var(--ag-heading-fg) !important;
 }
 
 html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(strong, b) {
   font-weight: 600 !important;
-  color: var(--foreground);
+  color: var(--ag-strong-fg);
 }
 
-/* Links — Warm gold ink with dotted hairline turning solid vermilion-orange on hover */
+/* Links — Vivid persimmon-coral with dotted hairline turning solid on hover */
 html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) a {
   color: var(--link);
   text-decoration: underline;
@@ -250,9 +248,9 @@ html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .mar
 }
 
 html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) a:hover {
-  color: var(--ag-accent);
+  color: var(--ag-link-hover);
   text-decoration-style: solid;
-  text-decoration-color: var(--ag-accent);
+  text-decoration-color: var(--ag-link-hover);
 }
 
 /* Blockquote — Song Woodblock Commentary Inset (宋版眉批: closed hairline, zero left stripe) */
@@ -262,7 +260,7 @@ html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article
   padding: 0.8em 1.2em !important;
   background-color: var(--ag-quote-bg) !important;
   border: 1px solid var(--ag-quote-border) !important;
-  border-radius: 8px !important;
+  border-radius: var(--ag-radius-card, 9px) !important;
   box-shadow: var(--ag-quote-shadow) !important;
   color: var(--ag-quote-fg);
   font-family: var(--ag-font-display) !important;
@@ -275,13 +273,13 @@ html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article
   color: var(--ag-quote-fg);
 }
 
-/* Lists — Serene muted ink bullets & antique ochre tabular numerals */
+/* Lists — Vivid persimmon-orange markers & tabular numerals */
 html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) ul li::marker {
-  color: var(--muted-foreground);
+  color: var(--ag-accent);
 }
 
 html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) ol li::marker {
-  color: var(--ag-mineral-ochre);
+  color: var(--ag-accent);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -359,7 +357,7 @@ html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article
   font-family: var(--ag-font-display) !important;
   font-weight: 600 !important;
   letter-spacing: 0.03em !important;
-  color: var(--foreground) !important;
+  color: var(--ag-heading-fg) !important;
   padding: 0.58em 0.82em !important;
   border: none !important;
   border-bottom: 1px solid var(--ag-table-rule-strong) !important;
@@ -405,7 +403,7 @@ html[data-ag-theme="washi"] :is(
 html[data-ag-theme="washi"] .agy-user-bubble {
   background-color: var(--ag-user-bubble-bg) !important;
   border: 1px solid var(--ag-user-bubble-border) !important;
-  border-radius: var(--ag-radius-card, 10px) !important;
+  border-radius: var(--ag-radius-card, 9px) !important;
   box-shadow: inset 0 1px 0 var(--ag-user-bubble-highlight), var(--ag-user-bubble-shadow) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -425,7 +423,7 @@ html[data-ag-theme="washi"] :is(
 ):not(.agy-user-bubble):not(.surface-composer):not(.surface-composer-card) {
   background-color: var(--ag-card-surface);
   border-color: var(--card-border);
-  border-radius: var(--ag-radius-card, 10px);
+  border-radius: var(--ag-radius-card, 9px);
   transition: border-color 160ms ease, background-color 160ms ease;
 }
 
@@ -463,9 +461,11 @@ html[data-ag-theme="washi"] :is([data-testid="conversation-view"], .agy-card, [c
  * Top Header Bar, Opaque Surface-Glass Overlays & Inset Chrome
  * ============================================================================ */
 
-html[data-ag-theme="washi"] header,
-html[data-ag-theme="washi"] [data-testid="title-menu-bar"] {
+html[data-ag-theme="washi"] header:not([data-has-browser-hole="true"]),
+html[data-ag-theme="washi"] [data-testid="title-menu-bar"]:not([data-has-browser-hole="true"]) {
   border-bottom-color: var(--ag-header-border);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 html[data-ag-theme="washi"] [data-testid="breadcrumb-segment"] {
@@ -515,7 +515,7 @@ html[data-ag-theme="washi"] :is(
   z-index: 10;
   background-color: var(--ag-composer-card-bg) !important;
   border: 1px solid var(--ag-composer-card-border) !important;
-  border-radius: var(--ag-radius-card, 10px) !important;
+  border-radius: var(--ag-radius-card, 9px) !important;
   box-shadow: inset 0 1px 0 var(--ag-composer-card-highlight), var(--ag-composer-card-shadow) !important;
   outline: none !important;
   transition: border-color 180ms ease, box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1) !important;
@@ -560,7 +560,7 @@ html[data-ag-theme="washi"] .surface-composer-card:focus-within,
 html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"]:focus-within .surface-composer-card {
   background-color: transparent !important;
   border: none !important;
-  border-radius: calc(var(--ag-radius-card, 10px) - 1px) !important;
+  border-radius: calc(var(--ag-radius-card, 9px) - 1px) !important;
   box-shadow: none !important;
   outline: none !important;
 }
@@ -848,7 +848,7 @@ html[data-ag-theme="washi"] :is(
   color: var(--ag-menu-item-fg);
   border: 1px solid var(--ag-menu-border) !important;
   box-shadow: inset 0 1px 0 var(--ag-menu-highlight), var(--ag-menu-shadow) !important;
-  border-radius: var(--ag-radius-card, 10px) !important;
+  border-radius: var(--ag-radius-card, 9px) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   isolation: isolate;

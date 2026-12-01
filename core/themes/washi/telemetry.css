@@ -1,9 +1,9 @@
-/* 宣纸朱砂 (Washi) — Telemetry Gallery, Recessed Inkstone Controls & Mineral Palette
+/* 宣纸朱砂 (Washi) — Crystal-Clear Telemetry Gallery & Vivid Persimmon-Gold-Crimson Series
  * Scoped strictly under html[data-ag-theme="washi"]
  */
 
 /* ============================================================================
- * Light Mode Tokens — 旧楮素宣 (Aged Mulberry Washi & Warm Mineral Pigments)
+ * Light Mode Tokens — 素瓷朱砂 (Crisp Porcelain Dock & Vivid Warm Series)
  * ============================================================================ */
 
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
@@ -13,69 +13,69 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode=
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Shared Theme Chart Bridge Tokens — Cohesive Warm Song Mineral Palette (Zero Cyan/Green) */
-  --ag-theme-c-cache: #B87C32;
-  --ag-theme-c-fresh: #C26142;
-  --ag-theme-c-think: #A67554;
-  --ag-theme-c-resp: #8B7B68;
-  --ag-theme-c-mcp: #C44D31;
-  --ag-theme-c-wait: rgba(123, 113, 100, 0.34);
-  --ag-theme-c-cp: #9C8462;
-  --ag-theme-c-curve: #2C261F;
+  /* Shared Theme Chart Bridge Tokens — Vivid Persimmon/Gold/Crimson (Zero Cyan/Green, Zero Grey Bars) */
+  --ag-theme-c-cache: #E08A1E;
+  --ag-theme-c-fresh: #C9962B;
+  --ag-theme-c-think: #C9962B;
+  --ag-theme-c-resp: #C93A2B;
+  --ag-theme-c-mcp: #E04E22;
+  --ag-theme-c-wait: rgba(184, 90, 20, 0.28);
+  --ag-theme-c-cp: #B85A14;
+  --ag-theme-c-curve: #E04E22;
   --ag-theme-bar-radius: 2px;
   --ag-theme-pill-radius: 6px;
   --ag-theme-num-font: 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif;
 
-  /* Direct Telemetry Series & Surface Tokens */
+  /* Direct Telemetry Series & Solid Crystal-Clear Surface Tokens (Zero Radial Glow) */
   --ag-dk-bar-radius: 2px;
   --ag-dk-pill-radius: 6px;
   --ag-dk-num-font: var(--ag-theme-num-font);
-  --ag-tt-bg: #FAF7F1;
-  --ag-dk-bg: #EFE9DD;
-  --ag-dk-glow: radial-gradient(ellipse 72% 34% at 50% -12%, rgba(255, 252, 245, 0.56) 0%, rgba(255, 252, 245, 0.20) 48%, rgba(255, 252, 245, 0) 100%);
-  --ag-tt-border: rgba(66, 52, 38, 0.115);
-  --ag-tt-border-strong: rgba(66, 52, 38, 0.18);
-  --ag-tt-shadow: 0 14px 36px -6px rgba(44, 38, 31, 0.13), 0 2px 8px -2px rgba(44, 38, 31, 0.06);
-  --ag-tt-surface: rgba(66, 52, 38, 0.045);
-  --ag-tt-surface-hover: rgba(168, 111, 42, 0.075);
-  --ag-tt-surface-active: rgba(66, 52, 38, 0.08);
-  --ag-tt-hairline: rgba(66, 52, 38, 0.095);
-  --ag-tt-ink: #2C261F;
-  --ag-tt-ink-2: #453D34;
-  --ag-tt-ink-3: #7B7164;
-  --ag-tt-ink-4: #9A9082;
-  --ag-tt-track: rgba(66, 52, 38, 0.085);
-  --ag-tt-accent: #C44D31;
-  --ag-tt-accent-fg: #FFFBF5;
-  --ag-tt-accent-bg: rgba(196, 77, 49, 0.11);
-  --ag-c-wait: rgba(123, 113, 100, 0.34);
-  --ag-c-think: #A67554;
-  --ag-c-resp: #8B7B68;
-  --ag-c-cache: #B87C32;
-  --ag-c-fresh: #C26142;
-  --ag-c-mcp: #C44D31;
-  --ag-c-cp: #9C8462;
-  --ag-c-curve: #2C261F;
-  --ag-c-warn: #A86F2A;
-  --ag-c-warn-bg: rgba(168, 111, 42, 0.12);
-  --ag-c-warn-border: rgba(168, 111, 42, 0.28);
-  --ag-c-crit: #C44D31;
-  --ag-c-crit-bg: rgba(196, 77, 49, 0.11);
-  --ag-c-crit-border: rgba(196, 77, 49, 0.28);
-  --ag-dk-card-bg: rgba(249, 246, 239, 0.78);
-  --ag-dk-card-hover-bg: #F9F6EF;
-  --ag-dk-slip-sheen: linear-gradient(180deg, rgba(255, 252, 245, 0.50) 0%, transparent 55%);
-  --ag-dk-slip-shadow: 0 1px 3px rgba(44, 38, 31, 0.055);
-  /* Recessed inkstone channel (墨池槽) + raised matte paper capsule */
-  --ag-dk-pill-tray-bg: rgba(66, 52, 38, 0.055);
-  --ag-dk-pill-tray-shadow: inset 0 0 3px rgba(44, 38, 31, 0.05);
-  --ag-dk-pill-active-bg: #E3DCCD;
-  --ag-dk-pill-active-border: rgba(66, 52, 38, 0.18);
-  --ag-dk-pill-active-shadow: 0 1px 2px rgba(44, 38, 31, 0.06);
+  --ag-tt-bg: #FFFFFF;
+  --ag-dk-bg: #F7F5F0;
+  --ag-dk-glow: none;
+  --ag-tt-border: rgba(28, 22, 16, 0.09);
+  --ag-tt-border-strong: rgba(216, 78, 36, 0.22);
+  --ag-tt-shadow: 0 14px 36px -6px rgba(22, 19, 16, 0.12), 0 2px 8px -2px rgba(22, 19, 16, 0.055);
+  --ag-tt-surface: rgba(28, 22, 16, 0.042);
+  --ag-tt-surface-hover: rgba(224, 78, 34, 0.065);
+  --ag-tt-surface-active: #ECE8DF;
+  --ag-tt-hairline: rgba(28, 22, 16, 0.09);
+  --ag-tt-ink: #161310;
+  --ag-tt-ink-2: #2E2924;
+  --ag-tt-ink-3: #736B61;
+  --ag-tt-ink-4: #999085;
+  --ag-tt-track: rgba(28, 22, 16, 0.08);
+  --ag-tt-accent: #E04E22;
+  --ag-tt-accent-fg: #FFFFFF;
+  --ag-tt-accent-bg: rgba(224, 78, 34, 0.09);
+  --ag-c-wait: rgba(184, 90, 20, 0.28);
+  --ag-c-think: #C9962B;
+  --ag-c-resp: #C93A2B;
+  --ag-c-cache: #E08A1E;
+  --ag-c-fresh: #C9962B;
+  --ag-c-mcp: #E04E22;
+  --ag-c-cp: #B85A14;
+  --ag-c-curve: #E04E22;
+  --ag-c-warn: #C9962B;
+  --ag-c-warn-bg: rgba(201, 150, 43, 0.12);
+  --ag-c-warn-border: rgba(201, 150, 43, 0.28);
+  --ag-c-crit: #C93A2B;
+  --ag-c-crit-bg: rgba(201, 58, 43, 0.10);
+  --ag-c-crit-border: rgba(201, 58, 43, 0.28);
+  --ag-dk-card-bg: #FFFFFF;
+  --ag-dk-card-hover-bg: #ECE8DF;
+  --ag-dk-slip-sheen: none;
+  --ag-dk-slip-shadow: 0 1px 3px rgba(22, 19, 16, 0.05);
+  /* Recessed channel + crisp closed-border capsule */
+  --ag-dk-pill-tray-bg: #F4F2ED;
+  --ag-dk-pill-tray-shadow: inset 0 0 2px rgba(22, 19, 16, 0.04);
+  --ag-dk-pill-active-bg: #ECE8DF;
+  --ag-dk-pill-active-border: rgba(216, 78, 36, 0.22);
+  --ag-dk-pill-active-shadow: 0 1px 2px rgba(22, 19, 16, 0.05);
 }
 
 /* ============================================================================
- * Dark Mode Tokens — 松烟暖金 (Eye-Care Pine-Soot Lacquer & Warm Mineral Pigments)
+ * Dark Mode Tokens — 沉墨柿橙 (Crisp Charcoal Dock & Vivid Persimmon-Gold Series)
  * ============================================================================ */
 
 html[data-ag-theme="washi"][data-ag-theme-mode="dark"],
@@ -87,64 +87,64 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark
 html[data-ag-theme="washi"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="washi"] body.dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Shared Theme Chart Bridge Tokens — Cohesive Warm Song Mineral Palette (Zero Cyan/Green) */
-  --ag-theme-c-cache: #D9A05B;
-  --ag-theme-c-fresh: #C87852;
-  --ag-theme-c-think: #B48466;
-  --ag-theme-c-resp: #A8947A;
-  --ag-theme-c-mcp: #D66443;
-  --ag-theme-c-wait: rgba(145, 134, 120, 0.36);
-  --ag-theme-c-cp: #C4A57B;
-  --ag-theme-c-curve: #E4DBCE;
+  /* Shared Theme Chart Bridge Tokens — Vivid Persimmon/Gold/Crimson (Zero Cyan/Green, Zero Grey Bars) */
+  --ag-theme-c-cache: #FF9F38;
+  --ag-theme-c-fresh: #F4C152;
+  --ag-theme-c-think: #F4C152;
+  --ag-theme-c-resp: #E05246;
+  --ag-theme-c-mcp: #FF6B35;
+  --ag-theme-c-wait: rgba(255, 180, 120, 0.28);
+  --ag-theme-c-cp: #FFB44C;
+  --ag-theme-c-curve: #FF6B35;
   --ag-theme-bar-radius: 2px;
   --ag-theme-pill-radius: 6px;
   --ag-theme-num-font: 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif;
 
-  /* Direct Telemetry Series & Surface Tokens */
+  /* Direct Telemetry Series & Solid Crystal-Clear Surface Tokens (Zero Radial Glow) */
   --ag-dk-bar-radius: 2px;
   --ag-dk-pill-radius: 6px;
   --ag-dk-num-font: var(--ag-theme-num-font);
-  --ag-tt-bg: #24201B;
-  --ag-dk-bg: #1D1916;
-  --ag-dk-glow: radial-gradient(ellipse 72% 34% at 50% -12%, rgba(217, 160, 91, 0.058) 0%, rgba(217, 160, 91, 0.02) 48%, rgba(217, 160, 91, 0) 100%);
-  --ag-tt-border: rgba(232, 218, 198, 0.11);
-  --ag-tt-border-strong: rgba(232, 218, 198, 0.17);
-  --ag-tt-shadow: 0 22px 48px -8px rgba(0, 0, 0, 0.70), 0 4px 12px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(232, 218, 198, 0.055);
-  --ag-tt-surface: rgba(232, 218, 198, 0.048);
-  --ag-tt-surface-hover: rgba(217, 160, 91, 0.08);
-  --ag-tt-surface-active: rgba(232, 218, 198, 0.095);
-  --ag-tt-hairline: rgba(232, 218, 198, 0.09);
-  --ag-tt-ink: #E4DBCE;
-  --ag-tt-ink-2: #CAC0B2;
-  --ag-tt-ink-3: #918678;
-  --ag-tt-ink-4: #6E655A;
-  --ag-tt-track: rgba(232, 218, 198, 0.09);
-  --ag-tt-accent: #D66443;
-  --ag-tt-accent-fg: #FCF7F1;
-  --ag-tt-accent-bg: rgba(214, 100, 67, 0.16);
-  --ag-c-wait: rgba(145, 134, 120, 0.36);
-  --ag-c-think: #B48466;
-  --ag-c-resp: #A8947A;
-  --ag-c-cache: #D9A05B;
-  --ag-c-fresh: #C87852;
-  --ag-c-mcp: #D66443;
-  --ag-c-cp: #C4A57B;
-  --ag-c-curve: #E4DBCE;
-  --ag-c-warn: #D9A05B;
-  --ag-c-warn-bg: rgba(217, 160, 91, 0.14);
-  --ag-c-warn-border: rgba(217, 160, 91, 0.28);
-  --ag-c-crit: #D66443;
-  --ag-c-crit-bg: rgba(214, 100, 67, 0.15);
-  --ag-c-crit-border: rgba(214, 100, 67, 0.30);
-  --ag-dk-card-bg: rgba(40, 36, 31, 0.72);
-  --ag-dk-card-hover-bg: #2F2A24;
-  --ag-dk-slip-sheen: linear-gradient(180deg, rgba(232, 218, 198, 0.042) 0%, transparent 55%);
-  --ag-dk-slip-shadow: 0 2px 6px rgba(0, 0, 0, 0.26);
-  /* Recessed inkstone channel (墨池槽) + raised matte lacquer capsule */
-  --ag-dk-pill-tray-bg: rgba(12, 10, 8, 0.42);
-  --ag-dk-pill-tray-shadow: inset 0 0 3px rgba(0, 0, 0, 0.32);
-  --ag-dk-pill-active-bg: #2F2A24;
-  --ag-dk-pill-active-border: rgba(232, 218, 198, 0.17);
+  --ag-tt-bg: #1A1816;
+  --ag-dk-bg: #0F0E0D;
+  --ag-dk-glow: none;
+  --ag-tt-border: rgba(255, 245, 232, 0.09);
+  --ag-tt-border-strong: rgba(255, 180, 120, 0.22);
+  --ag-tt-shadow: 0 22px 48px -8px rgba(0, 0, 0, 0.72), 0 4px 12px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 245, 232, 0.045);
+  --ag-tt-surface: rgba(255, 245, 232, 0.045);
+  --ag-tt-surface-hover: rgba(255, 180, 76, 0.08);
+  --ag-tt-surface-active: #25221E;
+  --ag-tt-hairline: rgba(255, 245, 232, 0.09);
+  --ag-tt-ink: #FAF6F0;
+  --ag-tt-ink-2: #DFD9D0;
+  --ag-tt-ink-3: #948B80;
+  --ag-tt-ink-4: #666058;
+  --ag-tt-track: rgba(255, 245, 232, 0.085);
+  --ag-tt-accent: #FF6B35;
+  --ag-tt-accent-fg: #FFFFFF;
+  --ag-tt-accent-bg: rgba(255, 107, 53, 0.15);
+  --ag-c-wait: rgba(255, 180, 120, 0.28);
+  --ag-c-think: #F4C152;
+  --ag-c-resp: #E05246;
+  --ag-c-cache: #FF9F38;
+  --ag-c-fresh: #F4C152;
+  --ag-c-mcp: #FF6B35;
+  --ag-c-cp: #FFB44C;
+  --ag-c-curve: #FF6B35;
+  --ag-c-warn: #F4C152;
+  --ag-c-warn-bg: rgba(244, 193, 82, 0.14);
+  --ag-c-warn-border: rgba(244, 193, 82, 0.28);
+  --ag-c-crit: #E05246;
+  --ag-c-crit-bg: rgba(224, 82, 70, 0.15);
+  --ag-c-crit-border: rgba(224, 82, 70, 0.30);
+  --ag-dk-card-bg: #171513;
+  --ag-dk-card-hover-bg: #25221E;
+  --ag-dk-slip-sheen: none;
+  --ag-dk-slip-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  /* Recessed charcoal channel + crisp closed-border capsule */
+  --ag-dk-pill-tray-bg: #0C0B0A;
+  --ag-dk-pill-tray-shadow: inset 0 0 2px rgba(0, 0, 0, 0.34);
+  --ag-dk-pill-active-bg: #25221E;
+  --ag-dk-pill-active-border: rgba(255, 180, 120, 0.22);
   --ag-dk-pill-active-shadow: 0 1px 4px rgba(0, 0, 0, 0.34);
 }
 
@@ -154,50 +154,50 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark
 
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #453D34;
-  --ag-lm-ink-3: #7B7164;
-  --ag-lm-hover: rgba(66, 52, 38, 0.055);
-  --ag-lm-open: rgba(66, 52, 38, 0.082);
-  --ag-lm-sep: rgba(66, 52, 38, 0.15);
-  --ag-lm-ring-trk: rgba(66, 52, 38, 0.13);
-  --ag-lm-ring: #B87C32;
-  --ag-lm-warn: #A86F2A;
-  --ag-lm-crit: #C44D31;
-  --ag-lm-cp: #8B7B68;
-  --ag-lm-warn-bg: rgba(168, 111, 42, 0.13);
-  --ag-lm-crit-bg: rgba(196, 77, 49, 0.115);
-  --ag-lm-shim: rgba(69, 61, 52, 0.56);
-  --ag-lm-shim-hi: #C44D31;
-  --ag-lm-shim-cp: rgba(139, 123, 104, 0.56);
-  --ag-lm-shim-cp-hi: #8B7B68;
-  --ag-lm-shim-slow: rgba(168, 111, 42, 0.58);
-  --ag-lm-shim-slow-hi: #A86F2A;
-  --ag-lm-shim-err: rgba(196, 77, 49, 0.62);
-  --ag-lm-shim-err-hi: #C44D31;
+  --ag-lm-ink: #2E2924;
+  --ag-lm-ink-3: #736B61;
+  --ag-lm-hover: rgba(28, 22, 16, 0.052);
+  --ag-lm-open: rgba(28, 22, 16, 0.08);
+  --ag-lm-sep: rgba(28, 22, 16, 0.14);
+  --ag-lm-ring-trk: rgba(28, 22, 16, 0.12);
+  --ag-lm-ring: #E08A1E;
+  --ag-lm-warn: #C9962B;
+  --ag-lm-crit: #C93A2B;
+  --ag-lm-cp: #B85A14;
+  --ag-lm-warn-bg: rgba(201, 150, 43, 0.12);
+  --ag-lm-crit-bg: rgba(201, 58, 43, 0.10);
+  --ag-lm-shim: rgba(46, 41, 36, 0.56);
+  --ag-lm-shim-hi: #E04E22;
+  --ag-lm-shim-cp: rgba(184, 90, 20, 0.56);
+  --ag-lm-shim-cp-hi: #B85A14;
+  --ag-lm-shim-slow: rgba(201, 150, 43, 0.60);
+  --ag-lm-shim-slow-hi: #C9962B;
+  --ag-lm-shim-err: rgba(201, 58, 43, 0.62);
+  --ag-lm-shim-err-hi: #C93A2B;
 }
 
 html[data-ag-theme="washi"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="washi"] body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #CAC0B2;
-  --ag-lm-ink-3: #918678;
-  --ag-lm-hover: rgba(232, 218, 198, 0.064);
-  --ag-lm-open: rgba(232, 218, 198, 0.092);
-  --ag-lm-sep: rgba(232, 218, 198, 0.15);
-  --ag-lm-ring-trk: rgba(232, 218, 198, 0.13);
-  --ag-lm-ring: #D9A05B;
-  --ag-lm-warn: #D9A05B;
-  --ag-lm-crit: #D66443;
-  --ag-lm-cp: #A8947A;
-  --ag-lm-warn-bg: rgba(217, 160, 91, 0.15);
-  --ag-lm-crit-bg: rgba(214, 100, 67, 0.15);
-  --ag-lm-shim: rgba(228, 219, 206, 0.56);
-  --ag-lm-shim-hi: #D66443;
-  --ag-lm-shim-cp: rgba(168, 148, 122, 0.56);
-  --ag-lm-shim-cp-hi: #A8947A;
-  --ag-lm-shim-slow: rgba(217, 160, 91, 0.58);
-  --ag-lm-shim-slow-hi: #D9A05B;
-  --ag-lm-shim-err: rgba(214, 100, 67, 0.62);
-  --ag-lm-shim-err-hi: #D66443;
+  --ag-lm-ink: #DFD9D0;
+  --ag-lm-ink-3: #948B80;
+  --ag-lm-hover: rgba(255, 245, 232, 0.06);
+  --ag-lm-open: rgba(255, 245, 232, 0.09);
+  --ag-lm-sep: rgba(255, 245, 232, 0.14);
+  --ag-lm-ring-trk: rgba(255, 245, 232, 0.13);
+  --ag-lm-ring: #FF9F38;
+  --ag-lm-warn: #F4C152;
+  --ag-lm-crit: #E05246;
+  --ag-lm-cp: #FFB44C;
+  --ag-lm-warn-bg: rgba(244, 193, 82, 0.14);
+  --ag-lm-crit-bg: rgba(224, 82, 70, 0.15);
+  --ag-lm-shim: rgba(245, 241, 235, 0.56);
+  --ag-lm-shim-hi: #FF6B35;
+  --ag-lm-shim-cp: rgba(255, 180, 76, 0.56);
+  --ag-lm-shim-cp-hi: #FFB44C;
+  --ag-lm-shim-slow: rgba(244, 193, 82, 0.58);
+  --ag-lm-shim-slow-hi: #F4C152;
+  --ag-lm-shim-err: rgba(224, 82, 70, 0.62);
+  --ag-lm-shim-err-hi: #E05246;
 }
 
 html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-row-mode="bottom"]:not([data-ag-probe="1"]) {
@@ -220,13 +220,12 @@ html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[da
 }
 
 /* ============================================================================
- * #ag-telemetry-dock — Washi Gallery Craft & Songti Editorial Numbers
+ * #ag-telemetry-dock — Solid Crystal-Clear Craft & Songti Editorial Numbers
  * ============================================================================ */
 
 html[data-ag-theme="washi"] #ag-telemetry-dock {
   background-color: var(--ag-dk-bg) !important;
   background-image: var(--ag-dk-glow) !important;
-  background-repeat: no-repeat !important;
   font-family: var(--ag-font-body) !important;
 }
 
@@ -238,7 +237,7 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-header {
   background-size: 100% 1px;
 }
 
-/* Delicate faded ink-wash hairlines between sections */
+/* Delicate faded ink hairlines between sections */
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-sec {
   border-bottom: none;
   background-image: linear-gradient(90deg, transparent 0%, var(--ag-tt-hairline) 10%, var(--ag-tt-hairline) 90%, transparent 100%);
@@ -285,7 +284,7 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pin {
   letter-spacing: 0.03em;
 }
 
-/* Context Breakdown Bar — Sculpted Ink-Wash Track */
+/* Context Breakdown Bar — Crisp Sculpted Track */
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-cbar {
   height: 9px;
   border-radius: 4px;
@@ -300,7 +299,7 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-csq {
   border-radius: 2px;
 }
 
-/* Context Breakdown Rows — Tactile Closed-Hairline Paper Slips (Zero Side Bar) */
+/* Context Breakdown Rows — Crisp Closed-Hairline Selection (Zero Single-Side Bar) */
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow {
   border-radius: var(--ag-theme-pill-radius, 6px);
   border: 1px solid transparent;
@@ -319,7 +318,7 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow.is-open {
   box-shadow: var(--ag-dk-slip-shadow);
 }
 
-/* Segmented Mode Switches — Recessed Inkstone Channel (墨池槽) + Raised Matte Capsule */
+/* Segmented Mode Switches — Recessed Channel + Closed-Border Active Capsule */
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pills {
   background-color: var(--ag-dk-pill-tray-bg);
   border: 1px solid var(--ag-tt-hairline);
@@ -344,18 +343,18 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pills button.is-active {
   box-shadow: var(--ag-dk-pill-active-shadow) !important;
 }
 
-/* Timeline Chart & Turn Axis — Mineral Pigments + Warm Ivory / Sumi Curve */
+/* Timeline Chart & Turn Axis — Vivid Persimmon Curve & Warm Gold-Crimson Bars */
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-u-svg:not([data-level="warn"]):not([data-level="crit"]):not([data-level="compacted"]) {
   --ag-ctx-col: var(--ag-theme-c-curve);
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-u-line {
-  stroke-width: 1.65;
-  opacity: 0.86;
+  stroke-width: 1.75;
+  opacity: 0.94;
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-u-area {
-  fill-opacity: 0.075;
+  fill-opacity: 0.10;
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-u-bar rect {
@@ -365,7 +364,7 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-u-bar rect {
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-tseg.is-cur {
   background-color: var(--ag-tt-surface-active);
-  box-shadow: inset 0 0 0 1px var(--ag-tt-border);
+  box-shadow: inset 0 0 0 1px var(--ag-tt-border-strong);
   border-radius: 4px;
 }
 
@@ -407,7 +406,7 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-fbadge {
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-fbadge.is-good {
-  border-color: color-mix(in srgb, var(--ag-c-cache) 28%, transparent);
+  border-color: color-mix(in srgb, var(--ag-c-cache) 32%, transparent);
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-fbadge.is-warn {
@@ -423,7 +422,7 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-ffoot {
 }
 
 /* ============================================================================
- * Hover Cards & Floating Tooltips — Opaque Matte Lacquer / Laid-Paper Slips
+ * Hover Cards & Floating Tooltips — 100% Opaque Zero-Blur Slips
  * ============================================================================ */
 
 html[data-ag-theme="washi"] :is(#ag-telemetry-hover, #ag-live-metrics-tooltip) {
@@ -431,7 +430,9 @@ html[data-ag-theme="washi"] :is(#ag-telemetry-hover, #ag-live-metrics-tooltip) {
   background-image: none !important;
   border: 1px solid var(--ag-tt-border) !important;
   box-shadow: var(--ag-tt-shadow) !important;
-  border-radius: var(--ag-radius-card, 10px) !important;
+  border-radius: var(--ag-radius-card, 9px) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-hover .ag-hc-title {
@@ -445,5 +446,5 @@ html[data-ag-theme="washi"] #ag-telemetry-dock-btn {
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock-btn.is-active {
-  border-color: var(--ag-tt-border);
+  border-color: var(--ag-tt-border-strong);
 }
