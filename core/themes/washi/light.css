@@ -1,4 +1,4 @@
-/* 宣纸朱砂 (Washi) — Light Mode: 素瓷朱砂 (Crystal-Clear Porcelain-Ivory & Vivid Persimmon-Red + Amber-Gold)
+/* 宣纸朱砂 (Washi) — Light Mode: 温润素宣 (Warm Porcelain-Washi, Song Ochre-Gold & Carved Vermilion)
  * Scoped strictly under html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"])
  */
 
@@ -8,173 +8,185 @@ html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body[data-agy-theme
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body[data-agy-theme][data-newux-theme="onyx"]:not(.dark):not(.theme-dark),
 html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]),
 html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) body {
-  /* Core Host Surfaces — Crisp Porcelain-Ivory (#F4F2ED shell < #FCFBF8 canvas < #FFFFFF card) */
-  --background: #FCFBF8 !important;
-  --content: #FCFBF8 !important;
-  --foreground: #161310 !important;
-  --secondary-foreground: #2E2924 !important;
-  --muted-foreground: #736B61 !important;
-  --placeholder: #999085 !important;
+  /* Core Host Surfaces — Fine Porcelain-Washi (#EFE9DD shell < #F3EEE4 sidebar < #FAF7F1 canvas < #FFFFFF card) */
+  --background: #FAF7F1 !important;
+  --content: #FAF7F1 !important;
+  --foreground: #1C1611 !important;
+  --secondary-foreground: #3C342B !important;
+  --muted-foreground: #7C7164 !important;
+  --placeholder: #9E9385 !important;
 
-  --sidebar: #F4F2ED !important;
-  --shell: #F4F2ED !important;
-  --vscode-sideBar-background: #F4F2ED !important;
-  --sidebar-secondary: #ECE8DF !important;
-  --sidebar-muted: rgba(28, 22, 16, 0.045) !important;
-  --sidebar-border: rgba(28, 22, 16, 0.09) !important;
+  --sidebar: #F3EEE4 !important;
+  --shell: #EFE9DD !important;
+  --vscode-sideBar-background: #F3EEE4 !important;
+  --sidebar-secondary: #FAF7F1 !important;
+  --sidebar-muted: rgba(48, 36, 24, 0.042) !important;
+  --sidebar-border: rgba(48, 36, 24, 0.085) !important;
 
-  --border: rgba(28, 22, 16, 0.09) !important;
+  --border: rgba(48, 36, 24, 0.085) !important;
   --card: #FFFFFF !important;
-  --card-border: rgba(28, 22, 16, 0.10) !important;
-  --card-edge: rgba(28, 22, 16, 0.09) !important;
-  --sash-line: rgba(28, 22, 16, 0.09) !important;
+  --card-border: rgba(48, 36, 24, 0.10) !important;
+  --card-edge: rgba(48, 36, 24, 0.085) !important;
+  --sash-line: rgba(48, 36, 24, 0.085) !important;
 
-  /* 100% Opaque Floating Popover Host Tokens */
+  /* 100% Opaque Floating Woodblock Popover Host Tokens */
   --popover: #FFFFFF !important;
-  --popover-foreground: #161310 !important;
+  --popover-foreground: #1C1611 !important;
 
-  /* Vivid Unfiltered Persimmon-Red Focal Seal (鲜亮朱砂 · 一印定神) */
-  --primary: #E04E22 !important;
-  --primary-foreground: #FFFFFF !important;
-  --secondary: rgba(28, 22, 16, 0.055) !important;
-  --muted: rgba(28, 22, 16, 0.036) !important;
+  /* Signature Pigments — Seal Vermilion & Song Ochre-Gold (ZERO Cyan/Green) */
+  --primary: #D1441E !important;
+  --primary-foreground: #FFFBF5 !important;
+  --secondary: rgba(48, 36, 24, 0.052) !important;
+  --muted: rgba(48, 36, 24, 0.036) !important;
 
   --glass: #FFFFFF !important;
-  --glass-border: rgba(28, 22, 16, 0.12) !important;
-  --glass-highlight: rgba(255, 255, 255, 0.90) !important;
-  --scrim: rgba(22, 19, 16, 0.34) !important;
+  --glass-border: rgba(48, 36, 24, 0.115) !important;
+  --glass-highlight: rgba(255, 255, 255, 0.94) !important;
+  --scrim: rgba(24, 18, 12, 0.34) !important;
 
-  --onyx-frame: #F4F2ED !important;
-  --onyx-well: #F0EDE6 !important;
+  --onyx-frame: #EFE9DD !important;
+  --onyx-well: #EAE3D5 !important;
   --onyx-raised: #FFFFFF !important;
-  --onyx-selected: #ECE8DF !important;
-  --onyx-key: #F7F5F0 !important;
+  --onyx-selected: #FAF7F1 !important;
+  --onyx-key: #F5F0E6 !important;
 
   /* Zero Radial Glow Wash / Zero Haze */
   --home-glow: transparent !important;
-  --code-foreground: #1E1A16 !important;
-  --editor-selection-background: rgba(224, 78, 34, 0.16) !important;
-  --editor-comment-selection-background: rgba(224, 138, 30, 0.15) !important;
+  --code-foreground: #231D17 !important;
+  --editor-selection-background: rgba(209, 68, 30, 0.16) !important;
+  --editor-comment-selection-background: rgba(181, 123, 36, 0.16) !important;
 
-  /* Vivid Warm Persimmon, Gold & Crimson Semantic Palette (Zero Cyan/Green) */
-  --error: #C93A2B !important;
-  --warning: #C9962B !important;
-  --link: #D94E22 !important;
-  --success: #E08A1E !important;
+  /* Warm Mineral Semantic Palette (Zero Cyan/Green) */
+  --error: #BE3526 !important;
+  --warning: #B57B24 !important;
+  --link: #C94D22 !important;
+  --success: #B57B24 !important;
 
-  --ag-mineral-gold: #C9962B;
-  --ag-mineral-ochre: #E08A1E;
-  --ag-mineral-terracotta: #D94E22;
-  --ag-mineral-stone: #736B61;
-  --ag-mineral-vermilion: #E04E22;
-  --ag-mineral-gold-soft: rgba(201, 150, 43, 0.12);
-  --ag-mineral-terracotta-soft: rgba(217, 78, 34, 0.10);
-  --ag-mineral-stone-soft: rgba(115, 107, 97, 0.12);
-  --ag-mineral-vermilion-soft: rgba(224, 78, 34, 0.10);
+  --ag-mineral-gold: #B57B24;
+  --ag-mineral-ochre: #B57B24;
+  --ag-mineral-terracotta: #C94D22;
+  --ag-mineral-stone: #7C7164;
+  --ag-mineral-vermilion: #D1441E;
+  --ag-mineral-gold-soft: rgba(181, 123, 36, 0.12);
+  --ag-mineral-terracotta-soft: rgba(201, 77, 34, 0.10);
+  --ag-mineral-stone-soft: rgba(124, 113, 100, 0.12);
+  --ag-mineral-vermilion-soft: rgba(209, 68, 30, 0.10);
 
-  /* AgyTheme Semantic Accents & Razor-Sharp Typography Tokens */
-  --ag-accent: #E04E22;
-  --ag-accent-hover: #C43E16;
-  --ag-accent-soft: rgba(224, 78, 34, 0.09);
-  --ag-accent-border: rgba(224, 78, 34, 0.40);
-  --ag-focus-border: rgba(224, 78, 34, 0.38);
-  --ag-heading-fg: #110E0B;
-  --ag-body-ink: #2E2924;
-  --ag-strong-fg: #B85A14;
-  --ag-link-hover: #B83B14;
+  /* AgyTheme Semantic Accents & Sharp Walnut Ink Typography Tokens */
+  --ag-accent: #D1441E;
+  --ag-accent-hover: #B73815;
+  --ag-accent-soft: rgba(209, 68, 30, 0.09);
+  --ag-accent-border: rgba(209, 68, 30, 0.42);
+  --ag-focus-border: rgba(181, 123, 36, 0.42);
+  --ag-heading-fg: #140F0B;
+  --ag-body-ink: #3C342B;
+  --ag-strong-fg: #9F6818;
+  --ag-link-hover: #A83B15;
   --ag-canvas-glow: none;
   --ag-scene-opacity: 1;
 
-  /* Unified Porcelain-White Composer — Crisp Closed Hairline */
-  --ag-composer-tray-bg: #FFFFFF;
-  --ag-composer-tray-border: rgba(28, 22, 16, 0.10);
-  --ag-composer-card-bg: #FFFFFF;
-  --ag-composer-card-border: rgba(28, 22, 16, 0.10);
-  --ag-composer-card-highlight: rgba(255, 255, 255, 0.92);
-  --ag-composer-card-shadow: 0 3px 14px rgba(22, 19, 16, 0.05), 0 1px 2px rgba(22, 19, 16, 0.035);
-  --ag-composer-card-focus-border: rgba(224, 78, 34, 0.38);
-  --ag-composer-card-focus-shadow: 0 6px 22px rgba(22, 19, 16, 0.075), 0 0 0 1px rgba(224, 78, 34, 0.12);
-  --ag-composer-divider: rgba(28, 22, 16, 0.085);
-  --ag-composer-top-fg: #38322C;
-  --ag-composer-top-hover-bg: rgba(28, 22, 16, 0.05);
-  --ag-composer-top-hover-fg: #110E0B;
-  --ag-composer-ctrl-fg: #38322C;
-  --ag-composer-ctrl-hover-fg: #110E0B;
-  --ag-send-btn-bg: #E04E22;
-  --ag-send-btn-hover-bg: #C43E16;
-  --ag-send-btn-border: rgba(184, 59, 20, 0.85);
-  --ag-send-btn-highlight: rgba(255, 255, 255, 0.24);
-  --ag-send-btn-shadow: 0 2px 8px rgba(224, 78, 34, 0.28), 0 1px 2px rgba(22, 19, 16, 0.10);
-  --ag-cancel-btn-bg: rgba(28, 22, 16, 0.06);
-  --ag-cancel-btn-hover-bg: rgba(28, 22, 16, 0.11);
-  --ag-cancel-btn-fg: #2E2924;
-  --ag-cancel-btn-hover-fg: #110E0B;
+  /* 2-Tier Warm-Paper Composer — Recessed Xuan Well + Floating Porcelain Deck */
+  --ag-composer-tray-bg: #F1EBE0;
+  --ag-composer-tray-border: rgba(48, 36, 24, 0.092);
+  --ag-composer-tray-shadow: inset 0 2px 5px rgba(48, 36, 24, 0.075), 0 14px 32px -12px rgba(48, 36, 24, 0.14);
+  --ag-composer-tray-focus-border: rgba(181, 123, 36, 0.34);
+  --ag-composer-tray-focus-shadow: inset 0 2px 5px rgba(48, 36, 24, 0.088), 0 18px 38px -12px rgba(48, 36, 24, 0.17);
 
-  /* Sidebar, Header, Menus & Dialogs — Crisp Closed 1px Border Selection (Zero Single-Side Bar) */
-  --ag-header-bg: #FCFBF8;
-  --ag-header-border: rgba(28, 22, 16, 0.09);
-  --ag-sidebar-fg: #2E2924;
-  --ag-sidebar-row-fg: #38322C;
-  --ag-sidebar-header-fg: #736B61;
-  --ag-sidebar-header-title-fg: #110E0B;
-  --ag-sidebar-selected-fg: #110E0B;
-  --ag-sidebar-selected-bg: #ECE8DF;
-  --ag-sidebar-selected-sheen: none;
-  --ag-sidebar-selected-border: rgba(216, 78, 36, 0.22);
-  --ag-sidebar-selected-shadow: 0 1px 2px rgba(22, 19, 16, 0.045);
-  --ag-sidebar-hover-bg: rgba(28, 22, 16, 0.048);
-  --ag-sidebar-muted-fg: #736B61;
+  --ag-composer-card-bg: #FFFFFF;
+  --ag-composer-card-border: rgba(48, 36, 24, 0.095);
+  --ag-composer-card-highlight: rgba(255, 255, 255, 0.96);
+  --ag-composer-card-shadow: 0 2px 10px rgba(48, 36, 24, 0.055), 0 1px 2px rgba(48, 36, 24, 0.04);
+  --ag-composer-card-focus-border: rgba(181, 123, 36, 0.46);
+  --ag-composer-card-focus-shadow: 0 4px 16px rgba(48, 36, 24, 0.085), 0 0 0 1px rgba(181, 123, 36, 0.16);
+  --ag-composer-divider: rgba(48, 36, 24, 0.085);
+  --ag-composer-top-fg: #443B31;
+  --ag-composer-top-hover-bg: rgba(48, 36, 24, 0.052);
+  --ag-composer-top-hover-fg: #140F0B;
+  --ag-composer-ctrl-fg: #443B31;
+  --ag-composer-ctrl-hover-fg: #140F0B;
+
+  /* Carved Square Vermilion Stone Seal Send Button (朱砂方章) */
+  --ag-send-btn-bg: #D1441E;
+  --ag-send-btn-hover-bg: #B73815;
+  --ag-send-btn-border: #B73815;
+  --ag-send-btn-highlight: rgba(255, 248, 236, 0.48);
+  --ag-send-btn-shadow: inset 0 0 0 1.8px #B73815, inset 0 0 0 2.6px rgba(255, 248, 236, 0.48), 0 3px 10px -2px rgba(209, 68, 30, 0.42);
+  --ag-send-btn-hover-shadow: inset 0 0 0 1.8px #A62F10, inset 0 0 0 2.6px rgba(255, 248, 236, 0.58), 0 5px 14px -2px rgba(209, 68, 30, 0.52);
+  --ag-send-btn-active-shadow: inset 0 0 0 1.8px #8E280D, inset 0 0 0 2.6px rgba(255, 248, 236, 0.35), 0 1px 3px rgba(48, 36, 24, 0.24);
+  --ag-cancel-btn-bg: rgba(48, 36, 24, 0.06);
+  --ag-cancel-btn-hover-bg: rgba(48, 36, 24, 0.11);
+  --ag-cancel-btn-fg: #3C342B;
+  --ag-cancel-btn-hover-fg: #140F0B;
+
+  /* Sidebar, Header, Menus & Dialogs — Folded Xuan-Paper Slip Selection (Zero Single-Side Bar) */
+  --ag-header-bg: #FAF7F1;
+  --ag-header-border: rgba(48, 36, 24, 0.085);
+  --ag-sidebar-fg: #3C342B;
+  --ag-sidebar-row-fg: #443B31;
+  --ag-sidebar-header-fg: #7C7164;
+  --ag-sidebar-header-title-fg: #140F0B;
+  --ag-sidebar-selected-fg: #140F0B;
+  --ag-sidebar-selected-bg: #FAF7F1;
+  --ag-sidebar-selected-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0) 100%);
+  --ag-sidebar-selected-border: rgba(181, 123, 36, 0.26);
+  --ag-sidebar-selected-highlight: rgba(255, 255, 255, 0.94);
+  --ag-sidebar-selected-shadow: 0 2px 6px rgba(48, 36, 24, 0.065);
+  --ag-sidebar-hover-bg: rgba(48, 36, 24, 0.048);
+  --ag-sidebar-hover-border: rgba(48, 36, 24, 0.065);
+  --ag-sidebar-bracket: rgba(181, 123, 36, 0.48);
+  --ag-sidebar-bracket-hover: rgba(209, 68, 30, 0.72);
+  --ag-sidebar-muted-fg: #7C7164;
 
   --ag-menu-bg: #FFFFFF !important;
-  --ag-menu-border: rgba(28, 22, 16, 0.12);
-  --ag-menu-highlight: rgba(255, 255, 255, 0.94);
-  --ag-menu-shadow: 0 14px 36px rgba(22, 19, 16, 0.11), 0 3px 8px rgba(22, 19, 16, 0.05);
-  --ag-menu-hover-bg: rgba(28, 22, 16, 0.05);
-  --ag-menu-item-fg: #161310;
-  --ag-menu-header-fg: #736B61;
+  --ag-menu-border: rgba(48, 36, 24, 0.115);
+  --ag-menu-highlight: rgba(255, 255, 255, 0.96);
+  --ag-menu-shadow: 0 16px 38px rgba(48, 36, 24, 0.12), 0 3px 8px rgba(48, 36, 24, 0.055);
+  --ag-menu-hover-bg: rgba(48, 36, 24, 0.048);
+  --ag-menu-item-fg: #1C1611;
+  --ag-menu-header-fg: #7C7164;
 
   --ag-dialog-bg: #FFFFFF;
-  --ag-dialog-border: rgba(28, 22, 16, 0.12);
-  --ag-dialog-title-fg: #110E0B;
-  --ag-dialog-item-fg: #2E2924;
+  --ag-dialog-border: rgba(48, 36, 24, 0.115);
+  --ag-dialog-title-fg: #140F0B;
+  --ag-dialog-item-fg: #3C342B;
 
-  /* Editorial Markdown, Code Tablets & Chat Surfaces */
-  --ag-heading-rule: rgba(216, 78, 36, 0.28);
-  --ag-code-bg: rgba(224, 78, 34, 0.08);
-  --ag-code-border: rgba(224, 78, 34, 0.22);
-  --ag-inline-code-fg: #C44119;
-  --ag-pre-bg: #F5F2EB;
-  --ag-pre-border: rgba(28, 22, 16, 0.09);
-  --ag-pre-highlight: rgba(255, 255, 255, 0.70);
-  --ag-pre-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.70), 0 1px 3px rgba(22, 19, 16, 0.03);
-  --ag-quote-bg: #F6F3EC;
-  --ag-quote-border: rgba(28, 22, 16, 0.10);
-  --ag-quote-shadow: none;
-  --ag-quote-fg: #38322C;
-  --ag-hr-line: rgba(216, 78, 36, 0.24);
-  --ag-link-underline: rgba(217, 78, 34, 0.42);
-  --ag-table-head-bg: #F4F2ED;
-  --ag-table-rule-strong: rgba(28, 22, 16, 0.18);
-  --ag-table-row-hover: rgba(28, 22, 16, 0.025);
+  /* Editorial Markdown, Recessed Inkstone Code Tablets & Folded Paper Bubbles */
+  --ag-heading-rule: rgba(181, 123, 36, 0.30);
+  --ag-code-bg: rgba(181, 123, 36, 0.10);
+  --ag-code-border: rgba(181, 123, 36, 0.24);
+  --ag-inline-code-fg: #B8401B;
+  --ag-pre-bg: #EFEAE0;
+  --ag-pre-border: rgba(48, 36, 24, 0.095);
+  --ag-pre-highlight: rgba(255, 255, 255, 0.62);
+  --ag-pre-shadow: inset 0 2px 6px rgba(48, 36, 24, 0.068), inset 0 1px 0 rgba(48, 36, 24, 0.04);
+  --ag-quote-bg: #F4EFE5;
+  --ag-quote-border: rgba(48, 36, 24, 0.095);
+  --ag-quote-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --ag-quote-fg: #443B31;
+  --ag-hr-line: rgba(181, 123, 36, 0.26);
+  --ag-link-underline: rgba(201, 77, 34, 0.42);
+  --ag-table-head-bg: #F3EEE4;
+  --ag-table-rule-strong: rgba(48, 36, 24, 0.18);
+  --ag-table-row-hover: rgba(48, 36, 24, 0.025);
 
-  --ag-user-bubble-bg: #F2EFE8;
-  --ag-user-bubble-border: rgba(28, 22, 16, 0.09);
-  --ag-user-bubble-highlight: rgba(255, 255, 255, 0.80);
-  --ag-user-bubble-shadow: 0 2px 8px rgba(22, 19, 16, 0.04);
+  --ag-user-bubble-bg: #F2ECE0;
+  --ag-user-bubble-border: rgba(48, 36, 24, 0.095);
+  --ag-user-bubble-highlight: rgba(255, 255, 255, 0.84);
+  --ag-user-bubble-shadow: 0 2px 10px rgba(48, 36, 24, 0.05);
 
-  --ag-card-surface: #FAF8F3;
-  --ag-card-hover-border: rgba(216, 78, 36, 0.24);
-  --ag-thinking-bg: #F7F5F0;
-  --ag-thinking-border: rgba(28, 22, 16, 0.085);
+  --ag-card-surface: #F7F3EA;
+  --ag-card-hover-border: rgba(181, 123, 36, 0.26);
+  --ag-thinking-bg: #F5F0E6;
+  --ag-thinking-border: rgba(48, 36, 24, 0.085);
 
-  --ag-scrollbar-thumb: rgba(28, 22, 16, 0.16);
-  --ag-scrollbar-thumb-hover: rgba(216, 78, 36, 0.40);
+  --ag-scrollbar-thumb: rgba(48, 36, 24, 0.16);
+  --ag-scrollbar-thumb-hover: rgba(181, 123, 36, 0.42);
 
   /* Studio Tokens */
-  --ag-studio-bg: #FCFBF8;
-  --ag-studio-surface: #F4F2ED;
+  --ag-studio-bg: #FAF7F1;
+  --ag-studio-surface: #EFE9DD;
   --ag-studio-card: #FFFFFF;
-  --ag-studio-border: rgba(28, 22, 16, 0.09);
-  --ag-studio-ink: #161310;
-  --ag-studio-muted: #736B61;
+  --ag-studio-border: rgba(48, 36, 24, 0.085);
+  --ag-studio-ink: #1C1611;
+  --ag-studio-muted: #7C7164;
 }

@@ -1,11 +1,22 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const SCENE_ID = 'ag-washi-scene';
+const HOME_CANVAS_ID = 'ag-washi-home-canvas';
+const CREST_ID = 'ag-washi-composer-crest';
+const LEGACY_NODE_IDS = [
+  HOME_CANVAS_ID,
+  CREST_ID,
+  'ag-washi-scene',
+  'ag-washi-grain',
+  'ag-washi-fiber'
+];
 const SEAL_ATTR = 'data-ag-washi-seal-host';
-const COMPACT_W = 640;
 const MIN_SCENE_W = 260;
 const MIN_SCENE_H = 380;
+const CREST_W = 108;
+const CREST_H = 36;
 
 const HOME_ANCHOR_SELECTOR = '[data-testid="home-greeting"], [data-testid="home-splash-content"]';
+const COMPOSER_SELECTOR = '#antigravity\\.agentSidePanelInputBox, [id="antigravity.agentSidePanelInputBox"], .surface-composer';
+const COMPOSER_POPOVER_SELECTOR = '[role="listbox"], [role="menu"], [class*="bottom-full"], [data-radix-popper-content-wrapper], .bg-popover';
 const CHAT_MSG_SELECTOR = [
   '[data-testid="user-message-content"]',
   '.agy-user-bubble',
@@ -33,10 +44,12 @@ function isPluginContext() {
 const isPlugin = isPluginContext();
 
 let currentMode = safeCtx.mode === 'dark' ? 'dark' : 'light';
-let sceneEl = null;
-let sceneRefs = null;
+let homeCanvas = null;
+let crestEl = null;
+let crestRefs = null;
 let sealHost = null;
 let targetEl = null;
+let composerEl = null;
 let domObserver = null;
 let bodyAttrObserver = null;
 let rootAttrObserver = null;
@@ -46,32 +59,79 @@ let resizeHandler = null;
 let rafId = 0;
 let rafPending = false;
 let lastRectKey = '';
+let lastBakeKey = '';
+let lastCrestKey = '';
 let mounted = false;
 
-const SCENE_PALETTES = {
+const SCROLL_PALETTES = {
   dark: {
-    ridge: '#FFB44C',
-    ridgeOp: '0.38',
-    echo: '#FF8A5B',
-    echoOp: '0.24',
-    base: '#F5F1EB',
-    baseOp: '0.14',
-    seal: '#FF6B35',
-    sealOp: '0.78',
-    stem: '#FFB44C',
-    stemOp: '0.38'
+    mistRgb: [14, 12, 10],
+    farTop: 'rgba(218, 206, 188, 0.088)',
+    farMid: 'rgba(176, 162, 144, 0.036)',
+    midTop: 'rgba(196, 180, 158, 0.14)',
+    midMid: 'rgba(128, 114, 98, 0.058)',
+    midShadow: 'rgba(6, 5, 4, 0.44)',
+    cunfaLight: 'rgba(228, 214, 194, 0.165)',
+    cunfaDark: 'rgba(5, 4, 3, 0.50)',
+    nearTop: 'rgba(38, 32, 26, 0.80)',
+    nearMid: 'rgba(16, 14, 12, 0.92)',
+    nearEdge: 'rgba(222, 208, 188, 0.18)',
+    goldRgb: [228, 180, 104],
+    goldAlpha: 0.34,
+    moss: 'rgba(208, 194, 174, 0.22)',
+    branchCore: 'rgba(156, 142, 124, 0.48)',
+    branchDark: 'rgba(28, 23, 19, 0.82)',
+    branchRim: 'rgba(232, 220, 202, 0.24)',
+    petalMain: 'rgba(235, 94, 52, 0.88)',
+    petalSoft: 'rgba(240, 138, 91, 0.54)',
+    petalBud: 'rgba(217, 75, 36, 0.90)',
+    stamen: 'rgba(228, 180, 104, 0.92)',
+    sealColor: 'rgba(235, 94, 52, 0.80)',
+    sealPaperRgb: [14, 12, 10]
   },
   light: {
-    ridge: '#B85A14',
-    ridgeOp: '0.36',
-    echo: '#D94E22',
-    echoOp: '0.24',
-    base: '#161310',
-    baseOp: '0.14',
-    seal: '#E04E22',
-    sealOp: '0.76',
-    stem: '#C9962B',
-    stemOp: '0.38'
+    mistRgb: [250, 247, 241],
+    farTop: 'rgba(54, 43, 33, 0.095)',
+    farMid: 'rgba(74, 62, 48, 0.034)',
+    midTop: 'rgba(38, 30, 22, 0.165)',
+    midMid: 'rgba(62, 50, 38, 0.056)',
+    midShadow: 'rgba(26, 20, 14, 0.18)',
+    cunfaLight: 'rgba(250, 247, 241, 0.40)',
+    cunfaDark: 'rgba(28, 22, 16, 0.23)',
+    nearTop: 'rgba(34, 27, 20, 0.23)',
+    nearMid: 'rgba(56, 45, 34, 0.075)',
+    nearEdge: 'rgba(28, 22, 16, 0.26)',
+    goldRgb: [181, 123, 36],
+    goldAlpha: 0.36,
+    moss: 'rgba(34, 26, 18, 0.25)',
+    branchCore: 'rgba(46, 36, 26, 0.56)',
+    branchDark: 'rgba(24, 18, 12, 0.68)',
+    branchRim: 'rgba(104, 86, 68, 0.28)',
+    petalMain: 'rgba(209, 68, 30, 0.84)',
+    petalSoft: 'rgba(201, 77, 34, 0.48)',
+    petalBud: 'rgba(183, 56, 21, 0.88)',
+    stamen: 'rgba(181, 123, 36, 0.92)',
+    sealColor: 'rgba(209, 68, 30, 0.78)',
+    sealPaperRgb: [250, 247, 241]
+  }
+};
+
+const CREST_PALETTES = {
+  dark: {
+    twig: '#6E6356',
+    twigHighlight: '#A89A88',
+    petal: '#EB5E34',
+    petalInner: '#F08A5B',
+    bud: '#D94B24',
+    stamen: '#E4B468'
+  },
+  light: {
+    twig: '#3A2F24',
+    twigHighlight: '#7A6957',
+    petal: '#D1441E',
+    petalInner: '#E0643C',
+    bud: '#B73815',
+    stamen: '#B57B24'
   }
 };
 
@@ -88,6 +148,51 @@ function svgEl(tag, attrs) {
     }
   }
   return node;
+}
+
+/* Deterministic Mulberry32 PRNG — zero randomness jitter, reproducible Song craft */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function next() {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeNoise1D(rand, tableSize) {
+  const size = tableSize || 64;
+  const vals = new Float64Array(size);
+  for (let i = 0; i < size; i++) {
+    vals[i] = rand();
+  }
+  return function sample(t) {
+    const x = ((t % size) + size) % size;
+    const i0 = Math.floor(x);
+    const i1 = (i0 + 1) % size;
+    const f = x - i0;
+    const u = f * f * (3 - 2 * f);
+    return vals[i0] * (1 - u) + vals[i1] * u;
+  };
+}
+
+function fbm1D(noise, x, octaves) {
+  let val = 0;
+  let amp = 0.5;
+  let freq = 1;
+  let norm = 0;
+  for (let o = 0; o < octaves; o++) {
+    val += amp * noise(x * freq);
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2.04;
+  }
+  return norm > 0 ? val / norm : 0.5;
+}
+
+function rgbaStr(rgb, a) {
+  return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + a.toFixed(3) + ')';
 }
 
 function isElementVisible(el) {
@@ -151,6 +256,26 @@ function findMainContentTarget() {
   return null;
 }
 
+function findComposerElement() {
+  if (!doc || typeof doc.querySelector !== 'function') return null;
+  try {
+    const found = doc.querySelector(COMPOSER_SELECTOR);
+    if (found && isElementVisible(found)) return found;
+  } catch (e) {}
+  return null;
+}
+
+function hasOpenComposerPopover(composer) {
+  if (!composer || typeof composer.querySelectorAll !== 'function') return false;
+  try {
+    const pops = composer.querySelectorAll(COMPOSER_POPOVER_SELECTOR);
+    for (let i = 0; i < pops.length; i++) {
+      if (isElementVisible(pops[i])) return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
 function hasConversationMessages(scopeEl) {
   const scope = scopeEl || doc;
   if (!scope || typeof scope.querySelectorAll !== 'function') return false;
@@ -183,177 +308,684 @@ function isEmptyHomeScreen(mainTarget) {
   return hasVisibleHomeAnchor();
 }
 
-function buildSceneOverlay() {
+/* ============================================================================
+ * Procedural Song Dynasty Sumi-e Cunfa Canvas Engine (Baked Once Offscreen)
+ * Layers:
+ *   1. Far wet-ink mountain range (远山淡墨)
+ *   2. Valley cloud mist band 1 (云气留白)
+ *   3. Mid mountain + dry-brush Axe-Cut Cunfa (斧劈皴) + mineral-gold ridge (泥金勾勒)
+ *   4. Valley cloud mist band 2 + foreground rocky spurs + moss dots (近石点苔)
+ *   5. Gnarled right-edge ink-plum branch + 5-petal vermilion blossoms (寒梅探枝)
+ *   6. Carved cinnabar 宣墨 collector's seal (朱文鉴藏印)
+ * ============================================================================ */
+
+function buildMountainRidge(count, W, baseY, amp, peaks, noise, noiseScale, noiseAmp) {
+  const pts = new Array(count);
+  for (let i = 0; i < count; i++) {
+    const u = i / (count - 1);
+    const x = u * W;
+    let y = baseY;
+    for (let p = 0; p < peaks.length; p++) {
+      const pk = peaks[p];
+      const d = (u - pk.c) / pk.w;
+      const shape = Math.exp(-d * d * (pk.sharp || 1.6));
+      y -= pk.h * amp * shape;
+    }
+    const n = (fbm1D(noise, u * noiseScale, 4) - 0.5) * 2;
+    const edgeFade = Math.sin(Math.min(1, Math.max(0, u)) * Math.PI);
+    y += n * noiseAmp * (0.45 + 0.55 * edgeFade);
+    pts[i] = { x: x, y: y, u: u };
+  }
+  return pts;
+}
+
+function fillMountainPlane(c, pts, W, H, topColor, midColor, bottomY) {
+  let minY = H;
+  for (let i = 0; i < pts.length; i++) {
+    if (pts[i].y < minY) minY = pts[i].y;
+  }
+  const grad = c.createLinearGradient(0, minY, 0, bottomY);
+  grad.addColorStop(0, topColor);
+  grad.addColorStop(0.56, midColor);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+  c.beginPath();
+  c.moveTo(-4, bottomY + 4);
+  c.lineTo(-4, pts[0].y);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+    const my = (pts[i].y + pts[i + 1].y) * 0.5;
+    c.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+  }
+  const last = pts[pts.length - 1];
+  c.lineTo(last.x + 4, last.y);
+  c.lineTo(W + 4, bottomY + 4);
+  c.closePath();
+  c.fillStyle = grad;
+  c.fill();
+}
+
+function paintValleyMist(c, W, yCenter, bandH, mistRgb, peakAlpha, rand) {
+  const grad = c.createLinearGradient(0, yCenter - bandH, 0, yCenter + bandH);
+  grad.addColorStop(0, rgbaStr(mistRgb, 0));
+  grad.addColorStop(0.45, rgbaStr(mistRgb, peakAlpha));
+  grad.addColorStop(0.65, rgbaStr(mistRgb, peakAlpha * 0.78));
+  grad.addColorStop(1, rgbaStr(mistRgb, 0));
+  c.fillStyle = grad;
+  c.fillRect(0, yCenter - bandH, W, bandH * 2);
+
+  // Sculpted drifting silk cloud pillows (云气留白)
+  for (let i = 0; i < 5; i++) {
+    const cx = W * (0.12 + i * 0.19 + (rand() - 0.5) * 0.08);
+    const cy = yCenter + (rand() - 0.5) * bandH * 0.45;
+    const rx = W * (0.15 + rand() * 0.14);
+    const ry = bandH * (0.42 + rand() * 0.34);
+    c.save();
+    c.translate(cx, cy);
+    c.scale(1, ry / Math.max(1, rx));
+    const rg = c.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
+    rg.addColorStop(0, rgbaStr(mistRgb, peakAlpha * 0.82));
+    rg.addColorStop(0.55, rgbaStr(mistRgb, peakAlpha * 0.36));
+    rg.addColorStop(1, rgbaStr(mistRgb, 0));
+    c.fillStyle = rg;
+    c.beginPath();
+    c.arc(0, 0, rx, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+}
+
+/* Dry-Brush Axe-Cut Cunfa (斧劈皴) — angled chisel strokes along rocky leeward facets */
+function paintAxeCutCunfa(c, pts, H, pal, rand, densityScale) {
+  c.save();
+  // Clip strictly beneath the mountain contour so chisel strokes hug the cliff face
+  c.beginPath();
+  c.moveTo(pts[0].x, H + 4);
+  for (let i = 0; i < pts.length; i++) {
+    c.lineTo(pts[i].x, pts[i].y);
+  }
+  c.lineTo(pts[pts.length - 1].x, H + 4);
+  c.closePath();
+  c.clip();
+
+  const stride = Math.max(2, Math.round(3 / (densityScale || 1)));
+  for (let i = 2; i < pts.length - 2; i += stride) {
+    const p = pts[i];
+    const slope = (pts[i + 1].y - pts[i - 1].y) / Math.max(1, pts[i + 1].x - pts[i - 1].x);
+    // Concentrate Axe-Cut facets on steep cliffs & shoulders (Ma Yuan / Li Tang style)
+    const elevationWeight = Math.max(0, 1 - (p.y / H - 0.56) * 2.2);
+    if (rand() > 0.36 + Math.abs(slope) * 0.55 + elevationWeight * 0.35) continue;
+
+    const dir = slope >= -0.05 ? -1 : 1;
+    const baseAngle = dir < 0 ? (Math.PI * 0.68 + (rand() - 0.5) * 0.24) : (Math.PI * 0.32 + (rand() - 0.5) * 0.24);
+    const len = 18 + rand() * 44;
+    const width = 4.5 + rand() * 9.5;
+    const ox = p.x + (rand() - 0.5) * 6;
+    const oy = p.y + 2 + rand() * 26;
+    const dx = Math.cos(baseAngle) * len;
+    const dy = Math.sin(baseAngle) * len;
+    const nx = -Math.sin(baseAngle) * width;
+    const ny = Math.cos(baseAngle) * width;
+
+    // Tapered angular axe-head chisel stroke
+    c.beginPath();
+    c.moveTo(ox, oy);
+    c.lineTo(ox + nx * 0.85, oy + ny * 0.85);
+    c.lineTo(ox + dx + nx * 0.12, oy + dy + ny * 0.12);
+    c.lineTo(ox + dx * 0.94, oy + dy * 0.94);
+    c.closePath();
+    c.fillStyle = rand() > 0.38 ? pal.cunfaDark : pal.midShadow;
+    c.globalAlpha = 0.24 + rand() * 0.36;
+    c.fill();
+
+    // Dry-bristle split scratch streaks (飞白枯笔) inside the chisel cut
+    c.lineCap = 'round';
+    const bristles = 2 + Math.floor(rand() * 3);
+    for (let b = 0; b < bristles; b++) {
+      const f = 0.15 + (b / bristles) * 0.72;
+      const sx = ox + nx * f;
+      const sy = oy + ny * f;
+      const blen = 0.58 + rand() * 0.42;
+      c.beginPath();
+      c.moveTo(sx, sy);
+      c.lineTo(sx + dx * blen, sy + dy * blen);
+      c.strokeStyle = b === 0 ? pal.cunfaLight : pal.cunfaDark;
+      c.lineWidth = 0.65 + rand() * 0.7;
+      c.globalAlpha = 0.22 + rand() * 0.28;
+      c.stroke();
+    }
+  }
+  c.restore();
+}
+
+/* Subtle Mineral-Gold Ridge Calligraphy (泥金勾勒) */
+function paintGoldRidgeCalligraphy(c, pts, pal) {
+  c.save();
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const slope = (p2.y - p0.y) / Math.max(1, p2.x - p0.x);
+    // Sun-kissed crests & rising windward ridges catch fine Song mineral gold
+    const sunCatch = Math.max(0, 0.58 - slope * 0.95);
+    const edgeFade = Math.sin(p1.u * Math.PI);
+    const alpha = pal.goldAlpha * sunCatch * (0.28 + 0.72 * edgeFade);
+    if (alpha < 0.025) continue;
+
+    c.beginPath();
+    c.moveTo(p0.x, p0.y - 0.4);
+    c.lineTo(p1.x, p1.y - 0.4);
+    c.strokeStyle = rgbaStr(pal.goldRgb, Math.min(0.45, alpha));
+    c.lineWidth = 0.65 + sunCatch * 0.95;
+    c.stroke();
+  }
+  c.restore();
+}
+
+/* Calligraphic Moss Dots (米点苔) along rocky promontory crests */
+function paintMossDots(c, pts, pal, rand) {
+  c.save();
+  c.fillStyle = pal.moss;
+  for (let i = 3; i < pts.length - 3; i += 4) {
+    const p = pts[i];
+    if (p.u > 0.26 && p.u < 0.72) continue;
+    if (rand() > 0.44) continue;
+    const cluster = 2 + Math.floor(rand() * 3);
+    for (let k = 0; k < cluster; k++) {
+      const mx = p.x + (rand() - 0.5) * 14;
+      const my = p.y - 1.5 + rand() * 6;
+      c.save();
+      c.translate(mx, my);
+      c.rotate((rand() - 0.5) * 0.55);
+      c.beginPath();
+      c.ellipse(0, 0, 1.6 + rand() * 2.1, 0.8 + rand() * 0.9, 0, 0, Math.PI * 2);
+      c.globalAlpha = 0.45 + rand() * 0.45;
+      c.fill();
+      c.restore();
+    }
+  }
+  c.restore();
+}
+
+/* Five-Petal Vermilion Plum Blossom (朱砂五瓣寒梅) */
+function drawPlumBlossom(c, cx, cy, radius, rot, pal, rand) {
+  c.save();
+  c.translate(cx, cy);
+  c.rotate(rot);
+
+  for (let i = 0; i < 5; i++) {
+    const a = (i * Math.PI * 2) / 5 + (rand() - 0.5) * 0.14;
+    const dist = radius * (0.58 + rand() * 0.12);
+    const prx = radius * (0.46 + rand() * 0.08);
+    const pry = radius * (0.39 + rand() * 0.08);
+    c.save();
+    c.rotate(a);
+    c.beginPath();
+    c.ellipse(dist, 0, prx, pry, 0, 0, Math.PI * 2);
+    c.fillStyle = i % 2 === 0 ? pal.petalMain : pal.petalSoft;
+    c.fill();
+    c.restore();
+  }
+
+  // Warm Song gold stamen filaments & pollen tips
+  c.strokeStyle = pal.stamen;
+  c.fillStyle = pal.stamen;
+  c.lineWidth = 0.65;
+  for (let s = 0; s < 5; s++) {
+    const sa = (s * Math.PI * 2) / 5 + 0.3;
+    const sr = radius * 0.42;
+    const sx = Math.cos(sa) * sr;
+    const sy = Math.sin(sa) * sr;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(sx, sy);
+    c.stroke();
+    c.beginPath();
+    c.arc(sx, sy, 0.72, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
+}
+
+/* Gnarled Right-Edge Ink-Plum Branch (寒梅探枝) */
+function paintRightPlumBranch(c, W, H, pal, rand) {
+  const reach = W < 640 ? Math.min(W * 0.17, 118) : Math.min(W * 0.21, 224);
+  const startX = W + 8;
+  const startY = Math.max(76, Math.min(H * 0.22, 195));
+
+  const mainNodes = [
+    { x: startX, y: startY, w: 5.6 },
+    { x: startX - reach * 0.28, y: startY + 18, w: 4.1 },
+    { x: startX - reach * 0.52, y: startY + 9, w: 3.0 },
+    { x: startX - reach * 0.78, y: startY + 34, w: 1.9 },
+    { x: startX - reach * 0.98, y: startY + 26, w: 1.0 }
+  ];
+
+  const twigA = [
+    { x: mainNodes[1].x, y: mainNodes[1].y, w: 2.5 },
+    { x: mainNodes[1].x - reach * 0.16, y: mainNodes[1].y - 30, w: 1.5 },
+    { x: mainNodes[1].x - reach * 0.30, y: mainNodes[1].y - 44, w: 0.85 }
+  ];
+
+  const twigB = [
+    { x: mainNodes[2].x, y: mainNodes[2].y, w: 2.2 },
+    { x: mainNodes[2].x - reach * 0.10, y: mainNodes[2].y + 38, w: 1.3 },
+    { x: mainNodes[2].x - reach * 0.22, y: mainNodes[2].y + 58, w: 0.75 }
+  ];
+
+  const twigC = [
+    { x: mainNodes[3].x, y: mainNodes[3].y, w: 1.4 },
+    { x: mainNodes[3].x - reach * 0.10, y: mainNodes[3].y - 22, w: 0.75 }
+  ];
+
+  function strokeBranch(nodes) {
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    for (let i = 0; i < nodes.length - 1; i++) {
+      const a = nodes[i];
+      const b = nodes[i + 1];
+      const cx = (a.x + b.x) * 0.5 + (rand() - 0.5) * 6;
+      const cy = (a.y + b.y) * 0.5 + (rand() - 0.5) * 5;
+
+      // Shadowed dark core
+      c.beginPath();
+      c.moveTo(a.x, a.y);
+      c.quadraticCurveTo(cx, cy, b.x, b.y);
+      c.strokeStyle = pal.branchDark;
+      c.lineWidth = a.w;
+      c.stroke();
+
+      // Calligraphic bark body
+      c.beginPath();
+      c.moveTo(a.x, a.y - 0.4);
+      c.quadraticCurveTo(cx, cy - 0.4, b.x, b.y - 0.4);
+      c.strokeStyle = pal.branchCore;
+      c.lineWidth = Math.max(0.8, a.w * 0.72);
+      c.stroke();
+
+      // Whisper upper-edge catchlight
+      c.beginPath();
+      c.moveTo(a.x, a.y - a.w * 0.28);
+      c.quadraticCurveTo(cx, cy - a.w * 0.28, b.x, b.y - b.w * 0.28);
+      c.strokeStyle = pal.branchRim;
+      c.lineWidth = 0.65;
+      c.stroke();
+    }
+  }
+
+  c.save();
+  strokeBranch(mainNodes);
+  strokeBranch(twigA);
+  strokeBranch(twigB);
+  strokeBranch(twigC);
+
+  const blossoms = [
+    { x: twigA[1].x - 2, y: twigA[1].y - 3, r: 5.4 },
+    { x: twigA[2].x + 2, y: twigA[2].y + 2, r: 4.1 },
+    { x: mainNodes[2].x + 5, y: mainNodes[2].y - 6, r: 5.9 },
+    { x: twigB[1].x + 3, y: twigB[1].y - 2, r: 4.9 },
+    { x: twigB[2].x - 2, y: twigB[2].y - 3, r: 3.9 },
+    { x: mainNodes[3].x - 3, y: mainNodes[3].y + 5, r: 5.1 },
+    { x: twigC[1].x - 1, y: twigC[1].y + 1, r: 3.8 },
+    { x: mainNodes[4].x + 4, y: mainNodes[4].y - 3, r: 4.3 }
+  ];
+
+  for (let i = 0; i < blossoms.length; i++) {
+    const bl = blossoms[i];
+    drawPlumBlossom(c, bl.x, bl.y, bl.r, rand() * Math.PI * 2, pal, rand);
+  }
+
+  // Unopened vermilion buds (梅蕾)
+  const buds = [
+    { x: mainNodes[1].x - 10, y: mainNodes[1].y + 8, r: 2.0 },
+    { x: twigA[1].x + 11, y: twigA[1].y + 9, r: 1.8 },
+    { x: twigB[1].x - 9, y: twigB[1].y + 14, r: 1.9 },
+    { x: mainNodes[3].x + 12, y: mainNodes[3].y - 10, r: 1.7 }
+  ];
+  c.fillStyle = pal.petalBud;
+  for (let i = 0; i < buds.length; i++) {
+    c.beginPath();
+    c.arc(buds[i].x, buds[i].y, buds[i].r, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
+}
+
+/* Carved Cinnabar 宣墨 Collector's Seal (朱文鉴藏印) */
+function paintCinnabarSeal(c, W, H, pal, rand) {
+  if (W < 460 || H < 420) return;
+  const sw = 20;
+  const sh = 42;
+  const sx = Math.round(W - 44);
+  const sy = Math.round(Math.max(150, Math.min(H * 0.44, H - 200)));
+
+  c.save();
+  c.translate(sx, sy);
+
+  // Subtle carved outer vermilion border (slightly softened stone corners)
+  c.strokeStyle = pal.sealColor;
+  c.lineWidth = 1.45;
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+
+  c.beginPath();
+  c.moveTo(2.4, 0.8);
+  c.lineTo(sw - 2.4, 0.8);
+  c.lineTo(sw - 0.8, 2.4);
+  c.lineTo(sw - 0.8, sh - 2.4);
+  c.lineTo(sw - 2.4, sh - 0.8);
+  c.lineTo(2.4, sh - 0.8);
+  c.lineTo(0.8, sh - 2.4);
+  c.lineTo(0.8, 2.4);
+  c.closePath();
+  c.stroke();
+
+  // Seal-script glyph 1: 「宣」 (top half, y: 4..19)
+  c.lineWidth = 1.1;
+  c.beginPath();
+  // Roof dot & eaves 宀
+  c.moveTo(10, 3.8);
+  c.lineTo(10, 5.8);
+  c.moveTo(4.2, 7.6);
+  c.lineTo(4.2, 5.8);
+  c.lineTo(15.8, 5.8);
+  c.lineTo(15.8, 7.6);
+  // Top bar of 亘
+  c.moveTo(5.6, 8.6);
+  c.lineTo(14.4, 8.6);
+  // Central seal-scroll 日/回
+  c.moveTo(6.6, 11);
+  c.lineTo(13.4, 11);
+  c.lineTo(13.4, 15.6);
+  c.lineTo(6.6, 15.6);
+  c.closePath();
+  c.moveTo(6.8, 13.3);
+  c.lineTo(13.2, 13.3);
+  // Base bar of 宣
+  c.moveTo(4.6, 18.2);
+  c.lineTo(15.4, 18.2);
+  c.stroke();
+
+  // Whisper horizontal divider inside vertical collector's seal
+  c.beginPath();
+  c.moveTo(4.5, 20.9);
+  c.lineTo(15.5, 20.9);
+  c.lineWidth = 0.65;
+  c.stroke();
+
+  // Seal-script glyph 2: 「墨」 (bottom half, y: 23..39)
+  c.lineWidth = 1.08;
+  c.beginPath();
+  // Upper 黑 frame + center vertical
+  c.moveTo(5.4, 23.4);
+  c.lineTo(14.6, 23.4);
+  c.lineTo(14.6, 28.4);
+  c.lineTo(5.4, 28.4);
+  c.closePath();
+  c.moveTo(10, 23.4);
+  c.lineTo(10, 31.2);
+  c.moveTo(5.6, 26);
+  c.lineTo(14.4, 26);
+  // Middle bar + 灬 seal strokes
+  c.moveTo(5.2, 31.2);
+  c.lineTo(14.8, 31.2);
+  c.moveTo(5.6, 33.4);
+  c.lineTo(5.6, 34.4);
+  c.moveTo(8.5, 33.4);
+  c.lineTo(8.5, 34.4);
+  c.moveTo(11.5, 33.4);
+  c.lineTo(11.5, 34.4);
+  c.moveTo(14.4, 33.4);
+  c.lineTo(14.4, 34.4);
+  // Lower 土 earth base
+  c.moveTo(6.4, 36.3);
+  c.lineTo(13.6, 36.3);
+  c.moveTo(10, 34.8);
+  c.lineTo(10, 38.6);
+  c.moveTo(4.6, 38.6);
+  c.lineTo(15.4, 38.6);
+  c.stroke();
+
+  // Subtle carved-stone weathering specks (残破印意)
+  c.fillStyle = rgbaStr(pal.sealPaperRgb, 0.72);
+  for (let i = 0; i < 9; i++) {
+    const px = 0.6 + rand() * (sw - 1.2);
+    const py = 0.6 + rand() * (sh - 1.2);
+    c.fillRect(px, py, 0.9, 0.9);
+  }
+  c.restore();
+}
+
+function renderSongScroll(ctx2d, W, H, mode) {
+  const pal = mode === 'dark' ? SCROLL_PALETTES.dark : SCROLL_PALETTES.light;
+  const rand = mulberry32(mode === 'dark' ? 0x5069A127 : 0x5069A12B);
+  const farNoise = makeNoise1D(rand, 64);
+  const midNoise = makeNoise1D(rand, 64);
+  const nearNoise = makeNoise1D(rand, 64);
+  const steps = Math.max(72, Math.min(140, Math.round(W / 10)));
+
+  ctx2d.clearRect(0, 0, W, H);
+
+  // Plane 1: Distant wet-ink Song mountain range (远山淡墨)
+  const farPeaks = [
+    { c: 0.16, w: 0.15, h: 0.56, sharp: 1.35 },
+    { c: 0.34, w: 0.12, h: 0.30, sharp: 1.6 },
+    { c: 0.72, w: 0.17, h: 0.94, sharp: 1.55 },
+    { c: 0.89, w: 0.13, h: 0.52, sharp: 1.4 }
+  ];
+  const farPts = buildMountainRidge(steps, W, H * 0.78, H * 0.22, farPeaks, farNoise, 6.5, H * 0.022);
+  fillMountainPlane(ctx2d, farPts, W, H, pal.farTop, pal.farMid, H * 0.96);
+
+  // Valley cloud mist band 1 separating far range from mid peaks
+  paintValleyMist(ctx2d, W, H * 0.76, H * 0.085, pal.mistRgb, 0.78, rand);
+
+  // Plane 2: Mid-ground sculpted peaks with dry-brush Axe-Cut Cunfa (斧劈皴) + Song gold crest
+  const midPeaks = [
+    { c: 0.09, w: 0.14, h: 0.78, sharp: 1.9 },
+    { c: 0.24, w: 0.12, h: 0.44, sharp: 2.1 },
+    { c: 0.78, w: 0.16, h: 0.88, sharp: 2.0 },
+    { c: 0.94, w: 0.12, h: 0.62, sharp: 1.8 }
+  ];
+  const midPts = buildMountainRidge(steps, W, H * 0.86, H * 0.19, midPeaks, midNoise, 8.2, H * 0.026);
+  fillMountainPlane(ctx2d, midPts, W, H, pal.midTop, pal.midMid, H);
+  paintAxeCutCunfa(ctx2d, midPts, H, pal, rand, 1.0);
+  paintGoldRidgeCalligraphy(ctx2d, midPts, pal);
+
+  // Valley cloud mist band 2 (云气留白) keeping center horizon luminous & calm
+  paintValleyMist(ctx2d, W, H * 0.87, H * 0.075, pal.mistRgb, 0.72, rand);
+
+  // Plane 3: Foreground corner rocky promontories (近石坡崖) + dry-brush Cunfa + moss dots
+  const nearPeaks = [
+    { c: 0.03, w: 0.12, h: 0.92, sharp: 2.2 },
+    { c: 0.15, w: 0.09, h: 0.36, sharp: 2.0 },
+    { c: 0.87, w: 0.11, h: 0.48, sharp: 2.1 },
+    { c: 0.98, w: 0.10, h: 0.86, sharp: 2.2 }
+  ];
+  const nearPts = buildMountainRidge(steps, W, H * 0.965, H * 0.14, nearPeaks, nearNoise, 9.5, H * 0.018);
+  fillMountainPlane(ctx2d, nearPts, W, H, pal.nearTop, pal.nearMid, H + 4);
+  paintAxeCutCunfa(ctx2d, nearPts, H, pal, rand, 0.85);
+  paintMossDots(ctx2d, nearPts, pal, rand);
+
+  // Crisp subtle contour ink stroke along foreground spurs
+  ctx2d.save();
+  ctx2d.beginPath();
+  for (let i = 0; i < nearPts.length; i++) {
+    if (i === 0) ctx2d.moveTo(nearPts[i].x, nearPts[i].y);
+    else ctx2d.lineTo(nearPts[i].x, nearPts[i].y);
+  }
+  ctx2d.strokeStyle = pal.nearEdge;
+  ctx2d.lineWidth = 0.85;
+  ctx2d.stroke();
+  ctx2d.restore();
+
+  // Layer 5: Gnarled right-edge ink-plum branch with 5-petal vermilion blossoms
+  paintRightPlumBranch(ctx2d, W, H, pal, rand);
+
+  // Layer 6: Authentic carved cinnabar 宣墨 collector's seal
+  paintCinnabarSeal(ctx2d, W, H, pal, rand);
+}
+
+function bakeHomeCanvas(width, height, mode) {
+  if (!homeCanvas || !doc) return;
+  const dpr = width * height > 2200000 ? 1.5 : 2;
+  const bakeKey = mode + '|' + width + 'x' + height + '@' + dpr;
+  if (bakeKey === lastBakeKey) return;
+
+  try {
+    const pw = Math.max(1, Math.round(width * dpr));
+    const ph = Math.max(1, Math.round(height * dpr));
+    const offscreen = doc.createElement('canvas');
+    offscreen.width = pw;
+    offscreen.height = ph;
+    const offCtx = typeof offscreen.getContext === 'function' ? offscreen.getContext('2d') : null;
+    if (!offCtx) {
+      lastBakeKey = bakeKey;
+      return;
+    }
+
+    offCtx.save();
+    offCtx.scale(dpr, dpr);
+    renderSongScroll(offCtx, width, height, mode);
+    offCtx.restore();
+
+    if (homeCanvas.width !== pw) homeCanvas.width = pw;
+    if (homeCanvas.height !== ph) homeCanvas.height = ph;
+    const visCtx = typeof homeCanvas.getContext === 'function' ? homeCanvas.getContext('2d') : null;
+    if (visCtx) {
+      visCtx.clearRect(0, 0, pw, ph);
+      visCtx.drawImage(offscreen, 0, 0);
+    }
+    lastBakeKey = bakeKey;
+  } catch (e) {}
+}
+
+function buildHomeCanvas() {
+  const canvas = doc.createElement('canvas');
+  canvas.id = HOME_CANVAS_ID;
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.setAttribute('data-ag-scene-bg', 'true');
+  canvas.setAttribute('data-mode', currentMode);
+  canvas.setAttribute('data-empty-home', 'false');
+  return canvas;
+}
+
+/* ============================================================================
+ * Sculpted Ink-Plum Blossom Composer Crest (#ag-washi-composer-crest)
+ * Tiny razor-clean SVG: gnarled ink-plum twig + 3 five-petal vermilion blossoms
+ * ============================================================================ */
+
+function buildFivePetalFlower(cx, cy, r, rotDeg, petalEls, innerEls, stamenEls) {
+  const g = svgEl('g', {
+    transform: 'translate(' + cx + ' ' + cy + ') rotate(' + rotDeg + ')'
+  });
+  for (let i = 0; i < 5; i++) {
+    const ang = (i * 72 * Math.PI) / 180;
+    const px = (Math.cos(ang) * r * 0.62).toFixed(2);
+    const py = (Math.sin(ang) * r * 0.62).toFixed(2);
+    const petal = svgEl('ellipse', {
+      cx: px,
+      cy: py,
+      rx: (r * 0.48).toFixed(2),
+      ry: (r * 0.40).toFixed(2),
+      transform: 'rotate(' + (i * 72) + ' ' + px + ' ' + py + ')',
+      opacity: i % 2 === 0 ? '0.94' : '0.80'
+    });
+    if (i % 2 === 0) petalEls.push(petal);
+    else innerEls.push(petal);
+    g.appendChild(petal);
+  }
+  const core = svgEl('circle', { cx: '0', cy: '0', r: (r * 0.24).toFixed(2) });
+  stamenEls.push(core);
+  g.appendChild(core);
+  return g;
+}
+
+function buildComposerCrest() {
   const wrap = doc.createElement('div');
-  wrap.id = SCENE_ID;
+  wrap.id = CREST_ID;
   wrap.setAttribute('aria-hidden', 'true');
   wrap.setAttribute('data-ag-scene-bg', 'true');
+  wrap.setAttribute('data-ag-icon-ignore', 'true');
   wrap.setAttribute('data-mode', currentMode);
-  wrap.setAttribute('data-empty-home', 'false');
+  wrap.setAttribute('data-visible', 'false');
 
   const svg = svgEl('svg', {
-    class: 'ag-washi-horizon',
-    viewBox: '0 0 920 120',
-    preserveAspectRatio: 'xMidYMid meet',
+    viewBox: '0 0 108 36',
+    width: String(CREST_W),
+    height: String(CREST_H),
+    fill: 'none',
     'aria-hidden': 'true',
+    'data-ag-scene-bg': 'true',
+    'data-ag-icon-ignore': 'true',
     focusable: 'false'
   });
 
-  const defs = svgEl('defs');
-
-  // Horizontal ink-fade gradients for hairline horizon strokes (zero filled blobs)
-  const ridgeGrad = svgEl('linearGradient', { id: 'ag-ws-ridge-grad', x1: '0', y1: '0', x2: '1', y2: '0' });
-  const ridgeS0 = svgEl('stop', { offset: '0%', 'stop-opacity': '0' });
-  const ridgeS1 = svgEl('stop', { offset: '18%' });
-  const ridgeS2 = svgEl('stop', { offset: '78%' });
-  const ridgeS3 = svgEl('stop', { offset: '100%', 'stop-opacity': '0' });
-  ridgeGrad.appendChild(ridgeS0);
-  ridgeGrad.appendChild(ridgeS1);
-  ridgeGrad.appendChild(ridgeS2);
-  ridgeGrad.appendChild(ridgeS3);
-
-  const echoGrad = svgEl('linearGradient', { id: 'ag-ws-echo-grad', x1: '0', y1: '0', x2: '1', y2: '0' });
-  const echoS0 = svgEl('stop', { offset: '0%', 'stop-opacity': '0' });
-  const echoS1 = svgEl('stop', { offset: '22%' });
-  const echoS2 = svgEl('stop', { offset: '78%' });
-  const echoS3 = svgEl('stop', { offset: '100%', 'stop-opacity': '0' });
-  echoGrad.appendChild(echoS0);
-  echoGrad.appendChild(echoS1);
-  echoGrad.appendChild(echoS2);
-  echoGrad.appendChild(echoS3);
-
-  const baseGrad = svgEl('linearGradient', { id: 'ag-ws-base-grad', x1: '0', y1: '0', x2: '1', y2: '0' });
-  const baseS0 = svgEl('stop', { offset: '0%', 'stop-opacity': '0' });
-  const baseS1 = svgEl('stop', { offset: '20%' });
-  const baseS2 = svgEl('stop', { offset: '80%' });
-  const baseS3 = svgEl('stop', { offset: '100%', 'stop-opacity': '0' });
-  baseGrad.appendChild(baseS0);
-  baseGrad.appendChild(baseS1);
-  baseGrad.appendChild(baseS2);
-  baseGrad.appendChild(baseS3);
-
-  const stemGrad = svgEl('linearGradient', { id: 'ag-ws-stem-grad', x1: '0', y1: '0', x2: '0', y2: '1' });
-  const stemS0 = svgEl('stop', { offset: '0%' });
-  const stemS1 = svgEl('stop', { offset: '100%', 'stop-opacity': '0' });
-  stemGrad.appendChild(stemS0);
-  stemGrad.appendChild(stemS1);
-
-  defs.appendChild(ridgeGrad);
-  defs.appendChild(echoGrad);
-  defs.appendChild(baseGrad);
-  defs.appendChild(stemGrad);
-  svg.appendChild(defs);
-
-  // Single minimalist hairline distant ink horizon (一笔远山天际线)
-  const ridgeLine = svgEl('path', {
-    class: 'ag-ws-ridge',
-    fill: 'none',
-    stroke: 'url(#ag-ws-ridge-grad)',
-    'stroke-width': '1.05',
+  // Gnarled Song ink-plum twig hugging the top-right outer bevel of the composer
+  const twigMain = svgEl('path', {
+    d: 'M102 33.5 C91 27.5 83 25 72 24.2 C61 23.4 53 20.2 42 20.8 C32 21.3 24 18.8 14 19.6 M76 24.4 C70 19.4 64 15.2 55 12.6 M90 27 C93 21.5 96 17.5 98 13.5 M46 20.6 C41 16.5 38 14.2 33 13',
+    'stroke-width': '1.85',
     'stroke-linecap': 'round',
-    d: 'M28 84 C196 84 316 83 422 79 C506 75 562 56 622 44 C664 36 702 52 752 69 C798 82 844 84 892 84'
+    'stroke-linejoin': 'round'
   });
-
-  // Whisper-thin secondary ridge echo
-  const echoLine = svgEl('path', {
-    class: 'ag-ws-echo',
-    fill: 'none',
-    stroke: 'url(#ag-ws-echo-grad)',
-    'stroke-width': '0.65',
+  const twigFine = svgEl('path', {
+    d: 'M100 32.4 C90 26.8 82 24.2 72 23.5 C61 22.7 53 19.6 42 20.1',
+    'stroke-width': '0.7',
     'stroke-linecap': 'round',
-    d: 'M472 76 C532 69 586 58 640 60 C688 62 732 73 796 81'
+    opacity: '0.55'
   });
+  svg.appendChild(twigMain);
+  svg.appendChild(twigFine);
 
-  // Quiet hairline horizon datum beneath
-  const baseLine = svgEl('path', {
-    class: 'ag-ws-base',
-    fill: 'none',
-    stroke: 'url(#ag-ws-base-grad)',
-    'stroke-width': '0.6',
-    'stroke-linecap': 'round',
-    d: 'M148 94 L772 94'
-  });
+  const petalEls = [];
+  const innerEls = [];
+  const stamenEls = [];
+  const budEls = [];
 
-  // Tiny carved vermilion seal tucked delicately on the right shoulder (落款小印)
-  const sealGroup = svgEl('g', {
-    class: 'ag-ws-seal',
-    transform: 'translate(804 48)',
-    fill: 'none'
-  });
-  const sealFrame = svgEl('path', {
-    'stroke-width': '1.05',
-    'stroke-linejoin': 'round',
-    d: 'M3.2 1.2h9.6l2 2v9.6l-2 2H3.2l-2-2V3.2z'
-  });
-  const sealGlyph = svgEl('path', {
-    'stroke-width': '0.95',
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    d: 'M5 4.8h6M8 4.8v6.4M5.2 7.8h5.6M5.2 11.2h5.6'
-  });
-  const sealStem = svgEl('line', {
-    x1: '8',
-    y1: '18.2',
-    x2: '8',
-    y2: '33',
-    stroke: 'url(#ag-ws-stem-grad)',
-    'stroke-width': '0.75',
-    'stroke-linecap': 'round'
-  });
+  // Exactly 3 sculpted five-petal vermilion blossoms along the twig
+  svg.appendChild(buildFivePetalFlower(54, 12.2, 4.9, 14, petalEls, innerEls, stamenEls));
+  svg.appendChild(buildFivePetalFlower(88.5, 16.2, 4.3, -22, petalEls, innerEls, stamenEls));
+  svg.appendChild(buildFivePetalFlower(24.5, 18.2, 3.7, 32, petalEls, innerEls, stamenEls));
 
-  sealGroup.appendChild(sealFrame);
-  sealGroup.appendChild(sealGlyph);
-  sealGroup.appendChild(sealStem);
+  // Two delicate unopened buds
+  const bud1 = svgEl('circle', { cx: '72.5', cy: '18.2', r: '1.55' });
+  const bud2 = svgEl('circle', { cx: '35.5', cy: '13.2', r: '1.35' });
+  budEls.push(bud1, bud2);
+  svg.appendChild(bud1);
+  svg.appendChild(bud2);
 
-  svg.appendChild(ridgeLine);
-  svg.appendChild(echoLine);
-  svg.appendChild(baseLine);
-  svg.appendChild(sealGroup);
   wrap.appendChild(svg);
 
-  sceneRefs = {
-    ridgeS0, ridgeS1, ridgeS2, ridgeS3,
-    echoS0, echoS1, echoS2, echoS3,
-    baseS0, baseS1, baseS2, baseS3,
-    stemS0, stemS1,
-    sealGroup, sealFrame, sealGlyph
+  crestRefs = {
+    twigMain,
+    twigFine,
+    petalEls,
+    innerEls,
+    stamenEls,
+    budEls
   };
-  applyScenePalette(currentMode);
+  applyCrestPalette(currentMode);
   return wrap;
 }
 
-function applyScenePalette(mode) {
-  if (!sceneRefs) return;
-  const p = mode === 'dark' ? SCENE_PALETTES.dark : SCENE_PALETTES.light;
-
-  sceneRefs.ridgeS0.setAttribute('stop-color', p.ridge);
-  sceneRefs.ridgeS1.setAttribute('stop-color', p.ridge);
-  sceneRefs.ridgeS1.setAttribute('stop-opacity', p.ridgeOp);
-  sceneRefs.ridgeS2.setAttribute('stop-color', p.ridge);
-  sceneRefs.ridgeS2.setAttribute('stop-opacity', p.ridgeOp);
-  sceneRefs.ridgeS3.setAttribute('stop-color', p.ridge);
-
-  sceneRefs.echoS0.setAttribute('stop-color', p.echo);
-  sceneRefs.echoS1.setAttribute('stop-color', p.echo);
-  sceneRefs.echoS1.setAttribute('stop-opacity', p.echoOp);
-  sceneRefs.echoS2.setAttribute('stop-color', p.echo);
-  sceneRefs.echoS2.setAttribute('stop-opacity', p.echoOp);
-  sceneRefs.echoS3.setAttribute('stop-color', p.echo);
-
-  sceneRefs.baseS0.setAttribute('stop-color', p.base);
-  sceneRefs.baseS1.setAttribute('stop-color', p.base);
-  sceneRefs.baseS1.setAttribute('stop-opacity', p.baseOp);
-  sceneRefs.baseS2.setAttribute('stop-color', p.base);
-  sceneRefs.baseS2.setAttribute('stop-opacity', p.baseOp);
-  sceneRefs.baseS3.setAttribute('stop-color', p.base);
-
-  sceneRefs.stemS0.setAttribute('stop-color', p.stem);
-  sceneRefs.stemS0.setAttribute('stop-opacity', p.stemOp);
-  sceneRefs.stemS1.setAttribute('stop-color', p.stem);
-
-  sceneRefs.sealGroup.setAttribute('opacity', p.sealOp);
-  sceneRefs.sealFrame.setAttribute('stroke', p.seal);
-  sceneRefs.sealGlyph.setAttribute('stroke', p.seal);
+function applyCrestPalette(mode) {
+  if (!crestRefs) return;
+  const p = mode === 'dark' ? CREST_PALETTES.dark : CREST_PALETTES.light;
+  crestRefs.twigMain.setAttribute('stroke', p.twig);
+  crestRefs.twigFine.setAttribute('stroke', p.twigHighlight);
+  for (let i = 0; i < crestRefs.petalEls.length; i++) {
+    crestRefs.petalEls[i].setAttribute('fill', p.petal);
+  }
+  for (let i = 0; i < crestRefs.innerEls.length; i++) {
+    crestRefs.innerEls[i].setAttribute('fill', p.petalInner);
+  }
+  for (let i = 0; i < crestRefs.stamenEls.length; i++) {
+    crestRefs.stamenEls[i].setAttribute('fill', p.stamen);
+  }
+  for (let i = 0; i < crestRefs.budEls.length; i++) {
+    crestRefs.budEls[i].setAttribute('fill', p.bud);
+  }
 }
 
 function clearSealHost() {
@@ -389,36 +1021,95 @@ function syncHeroSeal() {
   } catch (e) {}
 }
 
-function rebindResizeObserver(nextTarget) {
-  if (targetEl === nextTarget) return;
-  if (resizeObserver && targetEl) {
-    try { resizeObserver.unobserve(targetEl); } catch (e) {}
+function rebindResizeObserver(nextTarget, nextComposer) {
+  if (targetEl !== nextTarget) {
+    if (resizeObserver && targetEl) {
+      try { resizeObserver.unobserve(targetEl); } catch (e) {}
+    }
+    targetEl = nextTarget;
+    if (resizeObserver && targetEl) {
+      try { resizeObserver.observe(targetEl); } catch (e) {}
+    }
   }
-  targetEl = nextTarget;
-  if (resizeObserver && targetEl) {
-    try { resizeObserver.observe(targetEl); } catch (e) {}
+  if (composerEl !== nextComposer) {
+    if (resizeObserver && composerEl) {
+      try { resizeObserver.unobserve(composerEl); } catch (e) {}
+    }
+    composerEl = nextComposer;
+    if (resizeObserver && composerEl) {
+      try { resizeObserver.observe(composerEl); } catch (e) {}
+    }
   }
 }
 
-function syncSceneLayout() {
-  if (!mounted || isPlugin || !sceneEl) return;
-
-  const hole = hasBrowserHoleActive();
+function syncComposerCrest(hole, studioOpen, composer) {
+  if (!crestEl) return;
   if (hole) {
-    sceneEl.setAttribute('data-empty-home', 'false');
-    sceneEl.style.display = 'none';
+    crestEl.setAttribute('data-visible', 'false');
+    crestEl.style.display = 'none';
+    return;
+  }
+  crestEl.style.display = '';
+
+  if (studioOpen || !composer || hasOpenComposerPopover(composer)) {
+    crestEl.setAttribute('data-visible', 'false');
     return;
   }
 
-  sceneEl.style.display = '';
+  let rect = null;
+  try {
+    if (typeof composer.getBoundingClientRect === 'function') {
+      rect = composer.getBoundingClientRect();
+    }
+  } catch (e) {}
 
+  if (!rect || rect.width < 180 || rect.height < 24 || rect.top < 26) {
+    crestEl.setAttribute('data-visible', 'false');
+    return;
+  }
+
+  const vw = win ? win.innerWidth : 0;
+  if (vw > 0 && rect.right > vw + 12) {
+    crestEl.setAttribute('data-visible', 'false');
+    return;
+  }
+
+  const x = Math.round(rect.right - CREST_W + 2);
+  const y = Math.round(rect.top - 26);
+  const crestKey = x + ',' + y;
+  if (crestKey !== lastCrestKey) {
+    lastCrestKey = crestKey;
+    crestEl.style.setProperty('--ag-washi-crest-x', x + 'px');
+    crestEl.style.setProperty('--ag-washi-crest-y', y + 'px');
+  }
+  crestEl.setAttribute('data-visible', 'true');
+}
+
+function syncSceneLayout() {
+  if (!mounted || isPlugin || !homeCanvas) return;
+
+  const hole = hasBrowserHoleActive();
+  const studioOpen = isStudioVisible();
   const nextTarget = targetEl && targetEl.isConnected
     ? targetEl
     : findMainContentTarget();
-  rebindResizeObserver(nextTarget);
+  const nextComposer = composerEl && composerEl.isConnected && isElementVisible(composerEl)
+    ? composerEl
+    : findComposerElement();
+  rebindResizeObserver(nextTarget, nextComposer);
 
-  if (!isEmptyHomeScreen(nextTarget)) {
-    sceneEl.setAttribute('data-empty-home', 'false');
+  syncComposerCrest(hole, studioOpen, nextComposer);
+
+  if (hole) {
+    homeCanvas.setAttribute('data-empty-home', 'false');
+    homeCanvas.style.display = 'none';
+    return;
+  }
+
+  homeCanvas.style.display = '';
+
+  if (studioOpen || !isEmptyHomeScreen(nextTarget)) {
+    homeCanvas.setAttribute('data-empty-home', 'false');
     return;
   }
 
@@ -440,20 +1131,21 @@ function syncSceneLayout() {
   }
 
   if (width < MIN_SCENE_W || height < MIN_SCENE_H) {
-    sceneEl.setAttribute('data-empty-home', 'false');
+    homeCanvas.setAttribute('data-empty-home', 'false');
     return;
   }
 
   const rectKey = top + ',' + left + ',' + width + ',' + height;
   if (rectKey !== lastRectKey) {
     lastRectKey = rectKey;
-    sceneEl.style.setProperty('--ag-washi-scene-top', top + 'px');
-    sceneEl.style.setProperty('--ag-washi-scene-left', left + 'px');
-    sceneEl.style.setProperty('--ag-washi-scene-w', width + 'px');
-    sceneEl.style.setProperty('--ag-washi-scene-h', height + 'px');
-    sceneEl.setAttribute('data-compact', width < COMPACT_W ? 'true' : 'false');
+    homeCanvas.style.setProperty('--ag-washi-scene-top', top + 'px');
+    homeCanvas.style.setProperty('--ag-washi-scene-left', left + 'px');
+    homeCanvas.style.setProperty('--ag-washi-scene-w', width + 'px');
+    homeCanvas.style.setProperty('--ag-washi-scene-h', height + 'px');
   }
-  sceneEl.setAttribute('data-empty-home', 'true');
+
+  bakeHomeCanvas(width, height, currentMode);
+  homeCanvas.setAttribute('data-empty-home', 'true');
 }
 
 function scheduleSceneSync() {
@@ -472,22 +1164,42 @@ function scheduleSceneSync() {
   }
 }
 
+function purgeLegacyNodes(keepHome, keepCrest) {
+  if (!doc || typeof doc.getElementById !== 'function') return;
+  for (let i = 0; i < LEGACY_NODE_IDS.length; i++) {
+    const id = LEGACY_NODE_IDS[i];
+    try {
+      const node = doc.getElementById(id);
+      if (!node) continue;
+      if (keepHome && node === keepHome) continue;
+      if (keepCrest && node === keepCrest) continue;
+      node.remove();
+    } catch (e) {}
+  }
+}
+
 function attachToBody() {
   if (!mounted || !doc || isPlugin) return;
   const hostBody = getBody();
   if (!hostBody) return;
 
-  const existingScene = doc.getElementById(SCENE_ID);
-  if (existingScene && existingScene !== sceneEl) {
-    try { existingScene.remove(); } catch (e) {}
+  if (!homeCanvas) {
+    homeCanvas = buildHomeCanvas();
   }
-  if (!sceneEl) {
-    sceneEl = buildSceneOverlay();
+  if (!crestEl) {
+    crestEl = buildComposerCrest();
   }
-  sceneEl.setAttribute('data-mode', currentMode);
-  applyScenePalette(currentMode);
-  if (sceneEl.parentNode !== hostBody) {
-    hostBody.appendChild(sceneEl);
+  purgeLegacyNodes(homeCanvas, crestEl);
+
+  homeCanvas.setAttribute('data-mode', currentMode);
+  crestEl.setAttribute('data-mode', currentMode);
+  applyCrestPalette(currentMode);
+
+  if (homeCanvas.parentNode !== hostBody) {
+    hostBody.appendChild(homeCanvas);
+  }
+  if (crestEl.parentNode !== hostBody) {
+    hostBody.appendChild(crestEl);
   }
 
   syncHeroSeal();
@@ -499,6 +1211,7 @@ function attachToBody() {
         scheduleSceneSync();
       });
       if (targetEl) resizeObserver.observe(targetEl);
+      if (composerEl) resizeObserver.observe(composerEl);
     } catch (e) {}
   }
 
@@ -565,11 +1278,15 @@ return {
 
   update(mode) {
     currentMode = mode === 'dark' ? 'dark' : 'light';
-    if (sceneEl) {
-      sceneEl.setAttribute('data-mode', currentMode);
-      applyScenePalette(currentMode);
+    lastBakeKey = '';
+    if (homeCanvas) {
+      homeCanvas.setAttribute('data-mode', currentMode);
     }
-    if (mounted && !isPlugin && (!sceneEl || !sceneEl.isConnected)) {
+    if (crestEl) {
+      crestEl.setAttribute('data-mode', currentMode);
+      applyCrestPalette(currentMode);
+    }
+    if (mounted && !isPlugin && (!homeCanvas || !homeCanvas.isConnected || !crestEl || !crestEl.isConnected)) {
       attachToBody();
     } else if (mounted && !isPlugin) {
       scheduleSceneSync();
@@ -596,7 +1313,10 @@ return {
       resizeObserver = null;
     }
     targetEl = null;
+    composerEl = null;
     lastRectKey = '';
+    lastBakeKey = '';
+    lastCrestKey = '';
     if (domObserver) {
       try { domObserver.disconnect(); } catch (e) {}
       domObserver = null;
@@ -610,16 +1330,15 @@ return {
       rootAttrObserver = null;
     }
     clearSealHost();
-    if (sceneEl) {
-      try { sceneEl.remove(); } catch (e) {}
-      sceneEl = null;
+    if (homeCanvas) {
+      try { homeCanvas.remove(); } catch (e) {}
+      homeCanvas = null;
     }
-    sceneRefs = null;
-    try {
-      if (doc && typeof doc.getElementById === 'function') {
-        const leftoverScene = doc.getElementById(SCENE_ID);
-        if (leftoverScene) leftoverScene.remove();
-      }
-    } catch (e) {}
+    if (crestEl) {
+      try { crestEl.remove(); } catch (e) {}
+      crestEl = null;
+    }
+    crestRefs = null;
+    purgeLegacyNodes(null, null);
   }
 };

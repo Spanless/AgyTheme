@@ -1,16 +1,16 @@
 {
   "id": "washi",
   "name": "宣纸朱砂",
-  "subtitle": "宋人案头 · 墨白朱印",
-  "description": "零滤镜通透瓷宣与沉墨双境、锐利宋版书格排版与鲜亮柿橙暖金，深色为沉墨柿橙，浅色为素瓷朱砂。",
+  "subtitle": "安缦松烟 · 宋版朱印",
+  "description": "安缦松烟黑漆与温润素宣双境，宋代斧劈皴水墨卷轴、雕印朱砂方章、二十三枚双色宋风器物图标与暖矿遥测仪表。",
   "order": 1,
-  "version": "5.0.0",
+  "version": "6.0.0",
   "accent": {
-    "dark": "#FF6B35",
-    "light": "#E04E22"
+    "dark": "#EB5E34",
+    "light": "#D1441E"
   },
   "swatches": {
-    "dark": ["#0C0B0A", "#121110", "#1A1816", "#FF6B35"],
-    "light": ["#F4F2ED", "#FCFBF8", "#FFFFFF", "#E04E22"]
+    "dark": ["#100E0C", "#0E0C0A", "#E4B468", "#EB5E34"],
+    "light": ["#EFE9DD", "#FAF7F1", "#B57B24", "#D1441E"]
   }
 }

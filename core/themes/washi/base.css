@@ -1,4 +1,4 @@
-/* 宣纸朱砂 (Washi) — Song Literati Desk & Paper-Ink Structural Craft
+/* 宣纸朱砂 (Washi) — Aman Kyoto Pine-Soot Lacquer & Song Woodblock Luxury Craft
  * Scoped strictly under html[data-ag-theme="washi"]
  */
 
@@ -63,59 +63,80 @@ html[data-ag-theme="washi"] .bg-sidebar:not([data-has-browser-hole="true"]) {
 }
 
 /* Preserve full native browser-hole transparency */
-html[data-ag-theme="washi"]:has([data-has-browser-hole="true"]) #ag-washi-scene,
-html[data-ag-theme="washi"] body[data-has-browser-hole="true"] #ag-washi-scene {
+html[data-ag-theme="washi"]:has([data-has-browser-hole="true"]) :is(#ag-washi-home-canvas, #ag-washi-composer-crest, #ag-washi-scene),
+html[data-ag-theme="washi"] body[data-has-browser-hole="true"] :is(#ag-washi-home-canvas, #ag-washi-composer-crest, #ag-washi-scene) {
   display: none !important;
   opacity: 0 !important;
   visibility: hidden !important;
 }
 
-/* Hide home centerpiece while Studio overlay covers the main sheet */
-html[data-ag-theme="washi"][data-ag-studio-open="true"] #ag-washi-scene {
+/* Hide home scroll & composer crest while Studio overlay covers the main sheet */
+html[data-ag-theme="washi"][data-ag-studio-open="true"] :is(#ag-washi-home-canvas, #ag-washi-composer-crest, #ag-washi-scene) {
   opacity: 0 !important;
   visibility: hidden !important;
 }
 
 /* ============================================================================
- * Empty Home Screen ONLY — Minimalist Hairline Ink Horizon & Tiny Carved Seal
- * Hidden cleanly (opacity: 0) whenever any conversation message is present
- * Kept strictly at z-index: 1 so composer, popovers, menus & dialogs sit above
+ * Empty Home Screen ONLY — Procedural Song Dynasty Sumi-e Cunfa Canvas
+ * Baked once offscreen per resize/mode (0% continuous CPU), fades to opacity: 0
+ * immediately when any conversation message exists, Studio opens, or browser-hole activates.
+ * Kept strictly at z-index: 1 so composer, popovers, menus & dialogs sit above.
  * ============================================================================ */
 
-html[data-ag-theme="washi"] #ag-washi-scene {
+html[data-ag-theme="washi"] #ag-washi-home-canvas {
   position: fixed !important;
   top: var(--ag-washi-scene-top, 0px) !important;
   left: var(--ag-washi-scene-left, 0px) !important;
   width: var(--ag-washi-scene-w, 100vw) !important;
   height: var(--ag-washi-scene-h, 100vh) !important;
   z-index: 1 !important;
+  display: block;
   overflow: hidden !important;
   pointer-events: none !important;
   user-select: none !important;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), visibility 240ms linear;
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1), visibility 280ms linear;
 }
 
-html[data-ag-theme="washi"] #ag-washi-scene[data-empty-home="true"] {
+html[data-ag-theme="washi"] #ag-washi-home-canvas[data-empty-home="true"] {
   opacity: var(--ag-scene-opacity, 1);
   visibility: visible;
 }
 
-html[data-ag-theme="washi"] #ag-washi-scene > svg.ag-washi-horizon {
-  position: absolute !important;
-  left: 50% !important;
-  bottom: clamp(18px, 4.2vh, 42px) !important;
-  transform: translateX(-50%) !important;
-  width: min(86%, 880px) !important;
-  height: auto !important;
-  display: block !important;
+/* ============================================================================
+ * Sculpted Ink-Plum Blossom Composer Crest (#ag-washi-composer-crest)
+ * Razor-clean pointer-events: none SVG perched on the top-right outer bevel of composer
+ * Sits cleanly at z-index: 12 (above composer rim, strictly below z-index: 60 popovers)
+ * ============================================================================ */
+
+html[data-ag-theme="washi"] #ag-washi-composer-crest {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 108px !important;
+  height: 36px !important;
+  transform: translate3d(var(--ag-washi-crest-x, -9999px), var(--ag-washi-crest-y, -9999px), 0) !important;
+  z-index: 12 !important;
+  overflow: visible !important;
   pointer-events: none !important;
+  user-select: none !important;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 220ms linear;
 }
 
-html[data-ag-theme="washi"] #ag-washi-scene[data-compact="true"] > svg.ag-washi-horizon {
-  width: 90% !important;
-  bottom: 16px !important;
+html[data-ag-theme="washi"] #ag-washi-composer-crest[data-visible="true"] {
+  opacity: 1;
+  visibility: visible;
+}
+
+html[data-ag-theme="washi"] #ag-washi-composer-crest > svg {
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  overflow: visible !important;
+  pointer-events: none !important;
 }
 
 /* ============================================================================
@@ -502,7 +523,9 @@ html[data-ag-theme="washi"] .bg-border {
 }
 
 /* ============================================================================
- * Unified Laid-Paper Composer (Popovers Preserved, Aged-Gold Focus Hairline)
+ * 2-Tier Lacquered Inkstone Composer (Popovers Preserved, Warm Gold Focus Bevel)
+ * Tier 1: Outer recessed pine-soot lacquer / warm-paper well
+ * Tier 2: Inner floating satin-lacquer beveled deck (ONLY editor card, never popovers)
  * ============================================================================ */
 
 html[data-ag-theme="washi"] :is(
@@ -513,10 +536,11 @@ html[data-ag-theme="washi"] :is(
 ) {
   position: relative;
   z-index: 10;
-  background-color: var(--ag-composer-card-bg) !important;
-  border: 1px solid var(--ag-composer-card-border) !important;
-  border-radius: var(--ag-radius-card, 9px) !important;
-  box-shadow: inset 0 1px 0 var(--ag-composer-card-highlight), var(--ag-composer-card-shadow) !important;
+  background-color: var(--ag-composer-tray-bg) !important;
+  border: 1px solid var(--ag-composer-tray-border) !important;
+  border-radius: 12px !important;
+  padding: 4px !important;
+  box-shadow: var(--ag-composer-tray-shadow) !important;
   outline: none !important;
   transition: border-color 180ms ease, box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
@@ -542,38 +566,45 @@ html[data-ag-theme="washi"] :is(
   .surface-composer,
   .surface-composer.bg-card-border
 ):focus-within {
-  border-color: var(--ag-composer-card-focus-border) !important;
-  box-shadow: inset 0 1px 0 var(--ag-composer-card-highlight), var(--ag-composer-card-focus-shadow) !important;
+  border-color: var(--ag-composer-tray-focus-border) !important;
+  box-shadow: var(--ag-composer-tray-focus-shadow) !important;
 }
 
-/* Flatten ONLY the inner editor card — never touch floating slash/mention popups */
+/* Tier 2: Floating satin-lacquer beveled deck — ONLY editor card, never touch floating slash/mention popups */
 html[data-ag-theme="washi"] body[data-agy-theme] .surface-composer > .surface-composer-card,
 html[data-ag-theme="washi"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer > .surface-composer-card,
 html[data-ag-theme="washi"] .surface-composer > .surface-composer-card,
 html[data-ag-theme="washi"] .surface-composer-card.bg-card,
 html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"] .surface-composer-card,
-html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]),
+html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]) {
+  background-color: var(--ag-composer-card-bg) !important;
+  border: 1px solid var(--ag-composer-card-border) !important;
+  border-radius: var(--ag-radius-card, 9px) !important;
+  box-shadow: inset 0 1px 0 var(--ag-composer-card-highlight), var(--ag-composer-card-shadow) !important;
+  outline: none !important;
+  transition: border-color 180ms ease, box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
 html[data-ag-theme="washi"] body[data-agy-theme] .surface-composer:focus-within > .surface-composer-card,
 html[data-ag-theme="washi"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer:focus-within > .surface-composer-card,
 html[data-ag-theme="washi"] .surface-composer:focus-within > .surface-composer-card,
 html[data-ag-theme="washi"] .surface-composer-card:focus-within,
-html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"]:focus-within .surface-composer-card {
-  background-color: transparent !important;
-  border: none !important;
-  border-radius: calc(var(--ag-radius-card, 9px) - 1px) !important;
-  box-shadow: none !important;
+html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"]:focus-within .surface-composer-card,
+html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"]:focus-within > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]) {
+  background-color: var(--ag-composer-card-bg) !important;
+  border: 1px solid var(--ag-composer-card-focus-border) !important;
+  border-radius: var(--ag-radius-card, 9px) !important;
+  box-shadow: inset 0 1px 0 var(--ag-composer-card-highlight), var(--ag-composer-card-focus-shadow) !important;
   outline: none !important;
 }
 
-/* Delicate horizontal hairline (乌丝栏) when top bar precedes inner editor card */
+/* Subtle recessed well separation when a top bar precedes the floating editor deck */
 html[data-ag-theme="washi"] :is(
   #antigravity\.agentSidePanelInputBox,
   [id="antigravity.agentSidePanelInputBox"],
   .surface-composer
-) > div:not(.surface-composer-card):not(.bg-card):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]):not([class*="absolute"]):not(:empty) + :is(.surface-composer-card, div.bg-card:has([data-lexical-editor="true"])) {
-  border-top: 1px solid var(--ag-composer-divider) !important;
-  border-top-left-radius: 0 !important;
-  border-top-right-radius: 0 !important;
+) > div:not(.surface-composer-card):not(.bg-card):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]):not([class*="absolute"]):not(:empty) + .surface-composer-card {
+  margin-top: 3px;
 }
 
 html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(.bg-card):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]):not([class*="absolute"]):not([data-radix-popper-content-wrapper]) :is(button, span, svg) {
@@ -586,44 +617,68 @@ html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"] > div:firs
   border-radius: 6px !important;
 }
 
-/* Composer toolbar controls — strictly exclude slash/mention popovers & muted descriptions */
+/* Composer toolbar controls — strictly exclude slash/mention popovers & muted descriptions (1-ID max specificity) */
 html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is(
   [class*="text-secondary-foreground"],
   button,
   span
-):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *):not([role="listbox"]):not([role="listbox"] *):not([role="menu"]):not([role="menu"] *):not([class*="bottom-full"]):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([data-select-popup]):not([data-select-popup] *):not(.agy-overlay):not(.agy-overlay *):not(.bg-popover):not(.bg-popover *):not(.surface-glass):not(.surface-glass *):not(:is(div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))) *):not([class*="text-muted"]) {
+):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *):not([role="listbox"]):not([role="listbox"] *):not([role="menu"]):not([role="menu"] *):not([role="option"]):not([role="option"] *):not([role="menuitem"]):not([role="menuitem"] *):not([class*="bottom-full"]):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([data-select-popup]):not([data-select-popup] *):not(.agy-overlay):not(.agy-overlay *):not(.bg-popover):not(.bg-popover *):not(.surface-glass):not(.surface-glass *):not(:is(div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))) *):not([class*="text-muted"]) {
   font-weight: 500 !important;
   letter-spacing: 0.005em !important;
 }
 
 html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is(
-  [class*="text-secondary-foreground"]:not(#ag-live-metrics-pill *):not(.ag-live-metrics-pill *),
+  [class*="text-secondary-foreground"]:not([id="ag-live-metrics-pill"] *):not(.ag-live-metrics-pill *),
   button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]),
-  span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(#ag-live-metrics-pill):not(#ag-live-metrics-pill *):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *),
+  span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not([id="ag-live-metrics-pill"]):not([id="ag-live-metrics-pill"] *):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *),
   svg:not([data-testid="voice-live-pill"] *):not([data-testid="send-button"] *):not(.agy-send-button *):not([data-testid="input-cancel-button"] *)
-):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *):not([role="listbox"]):not([role="listbox"] *):not([role="menu"]):not([role="menu"] *):not([class*="bottom-full"]):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([data-select-popup]):not([data-select-popup] *):not(.agy-overlay):not(.agy-overlay *):not(.bg-popover):not(.bg-popover *):not(.surface-glass):not(.surface-glass *):not(:is(div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))) *):not([class*="text-muted"]) {
+):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *):not([role="listbox"]):not([role="listbox"] *):not([role="menu"]):not([role="menu"] *):not([role="option"]):not([role="option"] *):not([role="menuitem"]):not([role="menuitem"] *):not([class*="bottom-full"]):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([data-select-popup]):not([data-select-popup] *):not(.agy-overlay):not(.agy-overlay *):not(.bg-popover):not(.bg-popover *):not(.surface-glass):not(.surface-glass *):not(:is(div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))) *):not([class*="text-muted"]) {
   color: var(--ag-composer-ctrl-fg) !important;
   opacity: 1 !important;
 }
 
-html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not([role="listbox"] *):not([role="menu"] *):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper] *):not(.bg-popover *):not(.surface-glass *):not(:is(div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))) *):hover,
-html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not([role="listbox"] *):not([role="menu"] *):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper] *):not(.bg-popover *):not(.surface-glass *):not(:is(div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))) *):hover :is(span, svg) {
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not([role="listbox"] *):not([role="menu"] *):not([role="option"]):not([role="option"] *):not([role="menuitem"]):not([role="menuitem"] *):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper] *):not(.bg-popover *):not(.surface-glass *):not(:is(div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))) *):hover,
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not([role="listbox"] *):not([role="menu"] *):not([role="option"]):not([role="option"] *):not([role="menuitem"]):not([role="menuitem"] *):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper] *):not(.bg-popover *):not(.surface-glass *):not(:is(div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))) *):hover :is(span, svg) {
   color: var(--ag-composer-ctrl-hover-fg) !important;
 }
 
-/* Sculpted Round Vermilion Seal Send Button (朱砂圆印 · 画眼) */
-html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button),
-html[data-ag-theme="washi"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button) {
+/* Carved Square Vermilion Stone Seal Send Button (朱砂方章 · 阳文雕印) */
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is(button[data-testid="send-button"], .agy-send-button),
+html[data-ag-theme="washi"] :is(button[data-testid="send-button"], .agy-send-button) {
+  background-color: var(--ag-send-btn-bg) !important;
+  color: var(--primary-foreground) !important;
+  border: 1px solid var(--ag-send-btn-border) !important;
+  border-radius: 5px !important;
+  box-shadow: var(--ag-send-btn-shadow) !important;
+  transition: background-color 150ms ease, box-shadow 170ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is(button[data-testid="send-button"], .agy-send-button):not(:disabled):hover,
+html[data-ag-theme="washi"] :is(button[data-testid="send-button"], .agy-send-button):not(:disabled):hover {
+  background-color: var(--ag-send-btn-hover-bg) !important;
+  box-shadow: var(--ag-send-btn-hover-shadow) !important;
+  opacity: 1 !important;
+}
+
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is(button[data-testid="send-button"], .agy-send-button):not(:disabled):active,
+html[data-ag-theme="washi"] :is(button[data-testid="send-button"], .agy-send-button):not(:disabled):active {
+  transform: scale(0.92) !important;
+  box-shadow: var(--ag-send-btn-active-shadow) !important;
+}
+
+/* Voice live pill — cohesive vermilion lacquer pill */
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox [data-testid="voice-live-pill"],
+html[data-ag-theme="washi"] [data-testid="voice-live-pill"] {
   background-color: var(--ag-send-btn-bg) !important;
   color: var(--primary-foreground) !important;
   border: 1px solid var(--ag-send-btn-border) !important;
   border-radius: 999px !important;
-  box-shadow: inset 0 1px 0 var(--ag-send-btn-highlight), var(--ag-send-btn-shadow) !important;
-  transition: background-color 160ms ease, box-shadow 180ms ease, transform 140ms ease !important;
+  box-shadow: inset 0 1px 0 var(--ag-send-btn-highlight), 0 3px 10px -2px rgba(217, 75, 36, 0.45) !important;
+  transition: background-color 150ms ease, box-shadow 170ms ease, transform 120ms ease !important;
 }
 
-html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):hover,
-html[data-ag-theme="washi"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):hover {
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox [data-testid="voice-live-pill"]:hover,
+html[data-ag-theme="washi"] [data-testid="voice-live-pill"]:hover {
   background-color: var(--ag-send-btn-hover-bg) !important;
   opacity: 1 !important;
 }
@@ -634,17 +689,22 @@ html[data-ag-theme="washi"] :is([data-testid="voice-live-pill"], button[data-tes
   fill: var(--primary-foreground) !important;
 }
 
-/* Cancel generation button — quiet sumi ink seal */
+/* Cancel generation button — quiet sumi ink square seal */
 html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox button[data-testid="input-cancel-button"] {
   background-color: var(--ag-cancel-btn-bg) !important;
   color: var(--ag-cancel-btn-fg) !important;
   border: 1px solid var(--border) !important;
-  border-radius: 999px !important;
+  border-radius: 5px !important;
+  transition: background-color 150ms ease, color 150ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox button[data-testid="input-cancel-button"]:hover {
   background-color: var(--ag-cancel-btn-hover-bg) !important;
   color: var(--ag-cancel-btn-hover-fg) !important;
+}
+
+html[data-ag-theme="washi"] #antigravity\.agentSidePanelInputBox button[data-testid="input-cancel-button"]:active {
+  transform: scale(0.92) !important;
 }
 
 /* Preserve voice live pill hidden/visible utility states */
@@ -663,7 +723,8 @@ html[data-ag-theme="washi"] [data-testid="voice-live-pill"] :is(.opacity-100, [c
 }
 
 /* ============================================================================
- * Sidebar — Tactile Paper-Slip Selection States (纸笺层级选中态 · 零单边色条)
+ * Sidebar — Sumi Ink-Bloom Hover, Folded Xuan-Paper Slip Selection & Song Corner Brackets
+ * ZERO single-side borders/bars/inset strips on ANY selected/active state
  * ============================================================================ */
 
 html[data-ag-theme="washi"] .bg-sidebar :is(a, button, [class*="truncate"], [class*="text-sm"], [class*="text-xs"]),
@@ -673,17 +734,37 @@ html[data-ag-theme="washi"] aside :is(a, button) {
   color: var(--ag-sidebar-fg) !important;
 }
 
-/* Complete closed 1px hairline on sidebar "+ 新建对话" action button */
+/* Secondary sidebar action ("+ 新建对话") — closed hairline + pure-CSS 4-corner Song micro-brackets */
 html[data-ag-theme="washi"] :is(
   .bg-sidebar a[class*="border"],
   .bg-sidebar button[class*="border"],
   aside a[class*="inline-flex items-center"][class*="border"]
 ) {
   background-color: transparent !important;
+  background-image:
+    linear-gradient(var(--ag-sidebar-bracket), var(--ag-sidebar-bracket)),
+    linear-gradient(var(--ag-sidebar-bracket), var(--ag-sidebar-bracket)),
+    linear-gradient(var(--ag-sidebar-bracket), var(--ag-sidebar-bracket)),
+    linear-gradient(var(--ag-sidebar-bracket), var(--ag-sidebar-bracket)),
+    linear-gradient(var(--ag-sidebar-bracket), var(--ag-sidebar-bracket)),
+    linear-gradient(var(--ag-sidebar-bracket), var(--ag-sidebar-bracket)),
+    linear-gradient(var(--ag-sidebar-bracket), var(--ag-sidebar-bracket)),
+    linear-gradient(var(--ag-sidebar-bracket), var(--ag-sidebar-bracket)) !important;
+  background-repeat: no-repeat !important;
+  background-size:
+    5px 1px, 1px 5px,
+    5px 1px, 1px 5px,
+    5px 1px, 1px 5px,
+    5px 1px, 1px 5px !important;
+  background-position:
+    left 3px top 3px, left 3px top 3px,
+    right 3px top 3px, right 3px top 3px,
+    left 3px bottom 3px, left 3px bottom 3px,
+    right 3px bottom 3px, right 3px bottom 3px !important;
   border: 1px solid var(--sidebar-border) !important;
   border-radius: var(--ag-radius-row, 7px) !important;
   box-shadow: none !important;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease !important;
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, color 160ms ease !important;
 }
 
 html[data-ag-theme="washi"] :is(
@@ -692,21 +773,31 @@ html[data-ag-theme="washi"] :is(
   aside a[class*="inline-flex items-center"][class*="border"]
 ):hover {
   background-color: var(--ag-sidebar-hover-bg) !important;
+  background-image:
+    linear-gradient(var(--ag-sidebar-bracket-hover), var(--ag-sidebar-bracket-hover)),
+    linear-gradient(var(--ag-sidebar-bracket-hover), var(--ag-sidebar-bracket-hover)),
+    linear-gradient(var(--ag-sidebar-bracket-hover), var(--ag-sidebar-bracket-hover)),
+    linear-gradient(var(--ag-sidebar-bracket-hover), var(--ag-sidebar-bracket-hover)),
+    linear-gradient(var(--ag-sidebar-bracket-hover), var(--ag-sidebar-bracket-hover)),
+    linear-gradient(var(--ag-sidebar-bracket-hover), var(--ag-sidebar-bracket-hover)),
+    linear-gradient(var(--ag-sidebar-bracket-hover), var(--ag-sidebar-bracket-hover)),
+    linear-gradient(var(--ag-sidebar-bracket-hover), var(--ag-sidebar-bracket-hover)) !important;
   border-color: var(--ag-sidebar-selected-border) !important;
   color: var(--ag-sidebar-selected-fg) !important;
 }
 
-/* Left-Sidebar Studio Entry (#ag-sidebar-studio-btn) — Tactile Paper Slip */
+/* Left-Sidebar Studio Entry (#ag-sidebar-studio-btn) — Folded Xuan-Paper Slip */
 html[data-ag-theme="washi"] #ag-sidebar-studio-btn {
   position: relative !important;
   border: 1px solid transparent !important;
   border-radius: var(--ag-radius-row, 7px) !important;
   color: var(--ag-sidebar-fg) !important;
-  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, color 150ms ease !important;
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, box-shadow 180ms ease, color 160ms ease !important;
 }
 
 html[data-ag-theme="washi"] #ag-sidebar-studio-btn:hover {
   background-color: var(--ag-sidebar-hover-bg) !important;
+  border-color: var(--ag-sidebar-hover-border) !important;
   color: var(--ag-sidebar-selected-fg) !important;
 }
 
@@ -715,7 +806,7 @@ html[data-ag-theme="washi"] #ag-sidebar-studio-btn[data-active="true"] {
   background-image: var(--ag-sidebar-selected-sheen) !important;
   border: 1px solid var(--ag-sidebar-selected-border) !important;
   color: var(--ag-sidebar-selected-fg) !important;
-  box-shadow: var(--ag-sidebar-selected-shadow) !important;
+  box-shadow: inset 0 1px 0 var(--ag-sidebar-selected-highlight), var(--ag-sidebar-selected-shadow) !important;
   font-weight: 500 !important;
 }
 
@@ -735,9 +826,14 @@ html[data-ag-theme="washi"] :is(
   color: var(--ag-sidebar-row-fg) !important;
 }
 
+html[data-ag-theme="washi"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row):not([data-selected="true"]) {
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, color 160ms ease;
+}
+
 html[data-ag-theme="washi"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row):not([data-selected="true"]):hover {
   background-color: var(--ag-sidebar-hover-bg) !important;
   border-radius: var(--ag-radius-row, 7px) !important;
+  box-shadow: inset 0 0 0 1px var(--ag-sidebar-hover-border) !important;
 }
 
 html[data-ag-theme="washi"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row):not([data-selected="true"]):hover span.truncate {
@@ -762,7 +858,7 @@ html[data-ag-theme="washi"] :is(button[data-testid="project-header"] span, butto
   color: var(--ag-sidebar-header-title-fg) !important;
 }
 
-/* Active sidebar row — Lifted warm-lacquer / layered-mulberry paper slip with closed 1px hairline */
+/* Active sidebar row — Satin-lifted folded Xuan-paper slip with closed border & subtle top catchlight (ZERO single-side bar) */
 html[data-ag-theme="washi"] body[data-agy-theme] .agy-sidebar-row[data-selected="true"],
 html[data-ag-theme="washi"] body[data-agy-theme][data-newux-theme="onyx"] .agy-sidebar-row[data-selected="true"],
 html[data-ag-theme="washi"] [data-testid="conversation-row-sidebar"][data-selected="true"],
@@ -772,7 +868,7 @@ html[data-ag-theme="washi"] .agy-sidebar-row[data-selected="true"] {
   background-image: var(--ag-sidebar-selected-sheen) !important;
   --row-bg: var(--ag-sidebar-selected-bg) !important;
   border-radius: var(--ag-radius-row, 7px) !important;
-  box-shadow: inset 0 0 0 1px var(--ag-sidebar-selected-border), var(--ag-sidebar-selected-shadow) !important;
+  box-shadow: inset 0 0 0 1px var(--ag-sidebar-selected-border), inset 0 1px 0 var(--ag-sidebar-selected-highlight), var(--ag-sidebar-selected-shadow) !important;
 }
 
 html[data-ag-theme="washi"] :is(
@@ -820,7 +916,7 @@ html[data-ag-theme="washi"] :is(
   box-shadow: none !important;
 }
 
-/* Keep floating popper wrappers strictly above #ag-washi-scene */
+/* Keep floating popper wrappers strictly above #ag-washi-home-canvas & #ag-washi-composer-crest */
 html[data-ag-theme="washi"] :is(
   [data-radix-popper-content-wrapper],
   [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]
