@@ -54,7 +54,7 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"] body:not([data-has-brows
   background-attachment: fixed;
 }
 
-/* Gentle warm lantern / sunlit paper luminance directly on main canvas */
+/* Pure single-tone top-edge ambient skylight falloff (纯色天光) — spotless reading field */
 html[data-ag-theme="washi"] body:not([data-has-browser-hole="true"]) .agy-sheet[data-sheet-inset] [data-main-content-body]:not([data-has-browser-hole="true"]) {
   background-image: var(--ag-canvas-glow);
   background-repeat: no-repeat;
@@ -65,23 +65,22 @@ html[data-ag-theme="washi"] .bg-sidebar:not([data-has-browser-hole="true"]) {
 }
 
 /* Preserve full native browser-hole transparency */
-html[data-ag-theme="washi"]:has([data-has-browser-hole="true"]) #ag-washi-grain,
 html[data-ag-theme="washi"]:has([data-has-browser-hole="true"]) #ag-washi-scene,
-html[data-ag-theme="washi"] body[data-has-browser-hole="true"] #ag-washi-grain,
 html[data-ag-theme="washi"] body[data-has-browser-hole="true"] #ag-washi-scene {
   display: none !important;
   opacity: 0 !important;
   visibility: hidden !important;
 }
 
-/* Hide canvas landscape backdrop while Studio overlay covers the main sheet */
+/* Hide home centerpiece while Studio overlay covers the main sheet */
 html[data-ag-theme="washi"][data-ag-studio-open="true"] #ag-washi-scene {
   opacity: 0 !important;
   visibility: hidden !important;
 }
 
 /* ============================================================================
- * 远山淡墨画卷 — Distant Song Ink-Wash Mountain Scene (#ag-washi-scene)
+ * Empty Home Screen ONLY — Minimalist Hairline Ink Horizon & Tiny Carved Seal
+ * Hidden cleanly (opacity: 0) whenever any conversation message is present
  * Kept strictly at z-index: 1 so composer, popovers, menus & dialogs sit above
  * ============================================================================ */
 
@@ -95,118 +94,30 @@ html[data-ag-theme="washi"] #ag-washi-scene {
   overflow: hidden !important;
   pointer-events: none !important;
   user-select: none !important;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), visibility 240ms linear;
+}
+
+html[data-ag-theme="washi"] #ag-washi-scene[data-empty-home="true"] {
   opacity: var(--ag-scene-opacity, 1);
-  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  visibility: visible;
 }
 
-html[data-ag-theme="washi"] #ag-washi-scene[data-mode="dark"] {
-  mix-blend-mode: screen !important;
-}
-
-html[data-ag-theme="washi"] #ag-washi-scene[data-mode="light"] {
-  mix-blend-mode: multiply !important;
-}
-
-html[data-ag-theme="washi"] #ag-washi-scene > svg.ag-washi-landscape {
+html[data-ag-theme="washi"] #ag-washi-scene > svg.ag-washi-horizon {
   position: absolute !important;
-  inset: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
+  left: 50% !important;
+  bottom: clamp(18px, 4.2vh, 42px) !important;
+  transform: translateX(-50%) !important;
+  width: min(86%, 880px) !important;
+  height: auto !important;
   display: block !important;
   pointer-events: none !important;
 }
 
-/* Dark mode: midnight misty ridges with whisper-soft lantern horizon */
-html[data-ag-theme="washi"] #ag-washi-scene[data-mode="dark"] .ag-ws-glow {
-  opacity: 0.86;
-}
-html[data-ag-theme="washi"] #ag-washi-scene[data-mode="dark"] .ag-ws-far {
-  opacity: 0.50;
-}
-html[data-ag-theme="washi"] #ag-washi-scene[data-mode="dark"] .ag-ws-mid {
-  opacity: 0.40;
-}
-html[data-ag-theme="washi"] #ag-washi-scene[data-mode="dark"] .ag-ws-mist {
-  opacity: 0.46;
-}
-html[data-ag-theme="washi"] #ag-washi-scene[data-mode="dark"] .ag-ws-ripple {
-  opacity: 0.20;
-}
-html[data-ag-theme="washi"] #ag-washi-scene[data-mode="dark"] .ag-ws-seal {
-  opacity: 0.22;
-}
-
-/* Light mode: whisper-pale celadon & diluted ink ridges for high ink contrast */
-html[data-ag-theme="washi"] #ag-washi-scene[data-mode="light"] .ag-ws-glow {
-  opacity: 0.78;
-}
-html[data-ag-theme="washi"] #ag-washi-scene[data-mode="light"] .ag-ws-far {
-  opacity: 0.46;
-}
-html[data-ag-theme="washi"] #ag-washi-scene[data-mode="light"] .ag-ws-mid {
-  opacity: 0.36;
-}
-html[data-ag-theme="washi"] #ag-washi-scene[data-mode="light"] .ag-ws-mist {
-  opacity: 0.48;
-}
-html[data-ag-theme="washi"] #ag-washi-scene[data-mode="light"] .ag-ws-ripple {
-  opacity: 0.18;
-}
-html[data-ag-theme="washi"] #ag-washi-scene[data-mode="light"] .ag-ws-seal {
-  opacity: 0.18;
-}
-
-/* Subtle carved corner red seal watermark (落款朱印) */
-html[data-ag-theme="washi"] #ag-washi-scene .ag-washi-seal-mark {
-  position: absolute !important;
-  top: 68px !important;
-  right: 28px !important;
-  width: 20px !important;
-  height: 52px !important;
-  pointer-events: none !important;
-}
-
-html[data-ag-theme="washi"] #ag-washi-scene[data-compact="true"] .ag-washi-seal-mark {
-  display: none !important;
-}
-
-/* ============================================================================
- * Washi Paper Fiber Materiality (#ag-washi-grain + Studio iframe fallback)
- * ============================================================================ */
-
-html[data-ag-theme="washi"] #ag-washi-grain {
-  position: fixed !important;
-  inset: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  z-index: 2147483000 !important;
-  pointer-events: none !important;
-  user-select: none !important;
-  background: transparent !important;
-  mix-blend-mode: var(--ag-washi-grain-blend, multiply) !important;
-  opacity: var(--ag-washi-grain-opacity, 0.038) !important;
-  contain: strict;
-}
-
-html[data-ag-theme="washi"] #ag-washi-grain > svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-/* Seamless tactile grain inside Studio iframe where hook.js is not mounted */
-html[data-ag-theme="washi"][data-ag-page-type="plugin"] body:not([data-has-browser-hole="true"]):not(:has(#ag-telemetry-dock)):not(:has(#ag-washi-grain))::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 2147483000;
-  pointer-events: none;
-  background-repeat: repeat;
-  background-size: 256px 256px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='w' x='0' y='0' width='256' height='256' filterUnits='userSpaceOnUse' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72 0.34' numOctaves='3' seed='17' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23w)'/%3E%3C/svg%3E");
-  mix-blend-mode: var(--ag-washi-grain-blend, multiply);
-  opacity: var(--ag-washi-grain-opacity, 0.038);
+html[data-ag-theme="washi"] #ag-washi-scene[data-compact="true"] > svg.ag-washi-horizon {
+  width: 90% !important;
+  bottom: 16px !important;
 }
 
 /* ============================================================================
@@ -327,9 +238,9 @@ html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .mar
   color: var(--foreground);
 }
 
-/* Links — Mineral indigo ink with dotted hairline turning solid vermilion on hover */
+/* Links — Warm gold ink with dotted hairline turning solid vermilion-orange on hover */
 html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) a {
-  color: var(--ag-mineral-indigo);
+  color: var(--link);
   text-decoration: underline;
   text-decoration-style: dotted;
   text-decoration-color: var(--ag-link-underline);
@@ -539,9 +450,9 @@ html[data-ag-theme="washi"] :is(
   border-radius: 8px;
 }
 
-/* Harmonize diff counters to Song mineral celadon & cinnabar */
+/* Harmonize diff counters to warm Song gold & vermilion-orange (zero green/cyan) */
 html[data-ag-theme="washi"] :is([data-testid="conversation-view"], .agy-card, [class*="diff"]) :is(.text-green-500, .text-green-400, .text-emerald-500, .text-emerald-400) {
-  color: var(--ag-mineral-celadon) !important;
+  color: var(--ag-mineral-gold) !important;
 }
 
 html[data-ag-theme="washi"] :is([data-testid="conversation-view"], .agy-card, [class*="diff"]) :is(.text-red-500, .text-red-400, .text-rose-500, .text-rose-400) {

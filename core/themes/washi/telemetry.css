@@ -3,7 +3,7 @@
  */
 
 /* ============================================================================
- * Light Mode Tokens — 温润生宣 (Mulberry Washi & Song Mineral Pigments)
+ * Light Mode Tokens — 旧楮素宣 (Aged Mulberry Washi & Warm Mineral Pigments)
  * ============================================================================ */
 
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
@@ -13,15 +13,15 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode=
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Shared Theme Chart Bridge Tokens */
-  --ag-theme-c-cache: #2E7D5E;
-  --ag-theme-c-fresh: #366384;
-  --ag-theme-c-think: #7F5A78;
-  --ag-theme-c-resp: #C8412F;
-  --ag-theme-c-mcp: #B57A29;
-  --ag-theme-c-wait: rgba(123, 112, 98, 0.34);
-  --ag-theme-c-cp: #386F7A;
-  --ag-theme-c-curve: #1C1712;
+  /* Shared Theme Chart Bridge Tokens — Cohesive Warm Song Mineral Palette (Zero Cyan/Green) */
+  --ag-theme-c-cache: #B87C32;
+  --ag-theme-c-fresh: #C26142;
+  --ag-theme-c-think: #A67554;
+  --ag-theme-c-resp: #8B7B68;
+  --ag-theme-c-mcp: #C44D31;
+  --ag-theme-c-wait: rgba(123, 113, 100, 0.34);
+  --ag-theme-c-cp: #9C8462;
+  --ag-theme-c-curve: #2C261F;
   --ag-theme-bar-radius: 2px;
   --ag-theme-pill-radius: 6px;
   --ag-theme-num-font: 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif;
@@ -30,53 +30,52 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode=
   --ag-dk-bar-radius: 2px;
   --ag-dk-pill-radius: 6px;
   --ag-dk-num-font: var(--ag-theme-num-font);
-  --ag-tt-bg: #FDFBF5;
-  --ag-dk-bg: #F4EEE2;
-  --ag-dk-glow: radial-gradient(ellipse 96% 40% at 50% 0%, rgba(255, 253, 246, 0.78) 0%, rgba(181, 122, 41, 0.032) 56%, transparent 86%);
-  --ag-dk-horizon: linear-gradient(180deg, transparent 80%, rgba(46, 125, 94, 0.04) 94%, rgba(28, 23, 18, 0.035) 100%);
-  --ag-tt-border: rgba(28, 23, 18, 0.11);
-  --ag-tt-border-strong: rgba(28, 23, 18, 0.17);
-  --ag-tt-shadow: 0 14px 36px -6px rgba(28, 23, 18, 0.14), 0 2px 8px -2px rgba(28, 23, 18, 0.06);
-  --ag-tt-surface: rgba(28, 23, 18, 0.042);
-  --ag-tt-surface-hover: rgba(148, 118, 82, 0.075);
-  --ag-tt-surface-active: rgba(28, 23, 18, 0.075);
-  --ag-tt-hairline: rgba(28, 23, 18, 0.09);
-  --ag-tt-ink: #1C1712;
-  --ag-tt-ink-2: #433A30;
-  --ag-tt-ink-3: #7B7062;
-  --ag-tt-ink-4: #A69A8B;
-  --ag-tt-track: rgba(28, 23, 18, 0.085);
-  --ag-tt-accent: #C8412F;
-  --ag-tt-accent-fg: #FDFBF5;
-  --ag-tt-accent-bg: rgba(200, 65, 47, 0.105);
-  --ag-c-wait: rgba(123, 112, 98, 0.34);
-  --ag-c-think: #7F5A78;
-  --ag-c-resp: #C8412F;
-  --ag-c-cache: #2E7D5E;
-  --ag-c-fresh: #366384;
-  --ag-c-mcp: #B57A29;
-  --ag-c-cp: #386F7A;
-  --ag-c-curve: #1C1712;
-  --ag-c-warn: #B57A29;
-  --ag-c-warn-bg: rgba(181, 122, 41, 0.12);
-  --ag-c-warn-border: rgba(181, 122, 41, 0.28);
-  --ag-c-crit: #C8412F;
-  --ag-c-crit-bg: rgba(200, 65, 47, 0.105);
-  --ag-c-crit-border: rgba(200, 65, 47, 0.28);
-  --ag-dk-card-bg: rgba(253, 251, 245, 0.72);
-  --ag-dk-card-hover-bg: #FDFBF5;
-  --ag-dk-slip-sheen: linear-gradient(180deg, rgba(255, 254, 250, 0.65) 0%, transparent 55%);
-  --ag-dk-slip-shadow: 0 1px 3px rgba(28, 23, 18, 0.055);
-  /* Recessed inkstone channel (墨池槽) + raised matte porcelain capsule */
-  --ag-dk-pill-tray-bg: rgba(28, 23, 18, 0.052);
-  --ag-dk-pill-tray-shadow: inset 0 0 3px rgba(28, 23, 18, 0.05);
-  --ag-dk-pill-active-bg: #FDFBF5;
-  --ag-dk-pill-active-border: rgba(28, 23, 18, 0.125);
-  --ag-dk-pill-active-shadow: 0 1px 3px rgba(28, 23, 18, 0.08);
+  --ag-tt-bg: #FAF7F1;
+  --ag-dk-bg: #EFE9DD;
+  --ag-dk-glow: radial-gradient(ellipse 72% 34% at 50% -12%, rgba(255, 252, 245, 0.56) 0%, rgba(255, 252, 245, 0.20) 48%, rgba(255, 252, 245, 0) 100%);
+  --ag-tt-border: rgba(66, 52, 38, 0.115);
+  --ag-tt-border-strong: rgba(66, 52, 38, 0.18);
+  --ag-tt-shadow: 0 14px 36px -6px rgba(44, 38, 31, 0.13), 0 2px 8px -2px rgba(44, 38, 31, 0.06);
+  --ag-tt-surface: rgba(66, 52, 38, 0.045);
+  --ag-tt-surface-hover: rgba(168, 111, 42, 0.075);
+  --ag-tt-surface-active: rgba(66, 52, 38, 0.08);
+  --ag-tt-hairline: rgba(66, 52, 38, 0.095);
+  --ag-tt-ink: #2C261F;
+  --ag-tt-ink-2: #453D34;
+  --ag-tt-ink-3: #7B7164;
+  --ag-tt-ink-4: #9A9082;
+  --ag-tt-track: rgba(66, 52, 38, 0.085);
+  --ag-tt-accent: #C44D31;
+  --ag-tt-accent-fg: #FFFBF5;
+  --ag-tt-accent-bg: rgba(196, 77, 49, 0.11);
+  --ag-c-wait: rgba(123, 113, 100, 0.34);
+  --ag-c-think: #A67554;
+  --ag-c-resp: #8B7B68;
+  --ag-c-cache: #B87C32;
+  --ag-c-fresh: #C26142;
+  --ag-c-mcp: #C44D31;
+  --ag-c-cp: #9C8462;
+  --ag-c-curve: #2C261F;
+  --ag-c-warn: #A86F2A;
+  --ag-c-warn-bg: rgba(168, 111, 42, 0.12);
+  --ag-c-warn-border: rgba(168, 111, 42, 0.28);
+  --ag-c-crit: #C44D31;
+  --ag-c-crit-bg: rgba(196, 77, 49, 0.11);
+  --ag-c-crit-border: rgba(196, 77, 49, 0.28);
+  --ag-dk-card-bg: rgba(249, 246, 239, 0.78);
+  --ag-dk-card-hover-bg: #F9F6EF;
+  --ag-dk-slip-sheen: linear-gradient(180deg, rgba(255, 252, 245, 0.50) 0%, transparent 55%);
+  --ag-dk-slip-shadow: 0 1px 3px rgba(44, 38, 31, 0.055);
+  /* Recessed inkstone channel (墨池槽) + raised matte paper capsule */
+  --ag-dk-pill-tray-bg: rgba(66, 52, 38, 0.055);
+  --ag-dk-pill-tray-shadow: inset 0 0 3px rgba(44, 38, 31, 0.05);
+  --ag-dk-pill-active-bg: #E3DCCD;
+  --ag-dk-pill-active-border: rgba(66, 52, 38, 0.18);
+  --ag-dk-pill-active-shadow: 0 1px 2px rgba(44, 38, 31, 0.06);
 }
 
 /* ============================================================================
- * Dark Mode Tokens — 松烟漆金 (Pine-Soot Lacquer & Lantern Gold Pigments)
+ * Dark Mode Tokens — 松烟暖金 (Eye-Care Pine-Soot Lacquer & Warm Mineral Pigments)
  * ============================================================================ */
 
 html[data-ag-theme="washi"][data-ag-theme-mode="dark"],
@@ -88,15 +87,15 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark
 html[data-ag-theme="washi"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="washi"] body.dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Shared Theme Chart Bridge Tokens */
-  --ag-theme-c-cache: #5E9E82;
-  --ag-theme-c-fresh: #6492B5;
-  --ag-theme-c-think: #A87B9C;
-  --ag-theme-c-resp: #D44A38;
-  --ag-theme-c-mcp: #D6A04E;
-  --ag-theme-c-wait: rgba(148, 138, 124, 0.36);
-  --ag-theme-c-cp: #68A4B0;
-  --ag-theme-c-curve: #F1EAE0;
+  /* Shared Theme Chart Bridge Tokens — Cohesive Warm Song Mineral Palette (Zero Cyan/Green) */
+  --ag-theme-c-cache: #D9A05B;
+  --ag-theme-c-fresh: #C87852;
+  --ag-theme-c-think: #B48466;
+  --ag-theme-c-resp: #A8947A;
+  --ag-theme-c-mcp: #D66443;
+  --ag-theme-c-wait: rgba(145, 134, 120, 0.36);
+  --ag-theme-c-cp: #C4A57B;
+  --ag-theme-c-curve: #E4DBCE;
   --ag-theme-bar-radius: 2px;
   --ag-theme-pill-radius: 6px;
   --ag-theme-num-font: 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif;
@@ -105,49 +104,48 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark
   --ag-dk-bar-radius: 2px;
   --ag-dk-pill-radius: 6px;
   --ag-dk-num-font: var(--ag-theme-num-font);
-  --ag-tt-bg: #24201A;
-  --ag-dk-bg: #181512;
-  --ag-dk-glow: radial-gradient(ellipse 96% 42% at 50% 0%, rgba(214, 160, 78, 0.068) 0%, rgba(212, 74, 56, 0.02) 54%, transparent 86%);
-  --ag-dk-horizon: linear-gradient(180deg, transparent 80%, rgba(94, 158, 130, 0.045) 94%, rgba(214, 160, 78, 0.035) 100%);
-  --ag-tt-border: rgba(246, 239, 226, 0.115);
-  --ag-tt-border-strong: rgba(246, 239, 226, 0.175);
-  --ag-tt-shadow: 0 22px 48px -8px rgba(0, 0, 0, 0.74), 0 4px 12px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(246, 239, 226, 0.06);
-  --ag-tt-surface: rgba(246, 239, 226, 0.046);
-  --ag-tt-surface-hover: rgba(214, 160, 78, 0.08);
-  --ag-tt-surface-active: rgba(246, 239, 226, 0.095);
-  --ag-tt-hairline: rgba(246, 239, 226, 0.088);
-  --ag-tt-ink: #F6EFE2;
-  --ag-tt-ink-2: #CFC5B6;
-  --ag-tt-ink-3: #948A7C;
-  --ag-tt-ink-4: #655D53;
-  --ag-tt-track: rgba(246, 239, 226, 0.09);
-  --ag-tt-accent: #D44A38;
-  --ag-tt-accent-fg: #FBF6EE;
-  --ag-tt-accent-bg: rgba(212, 74, 56, 0.16);
-  --ag-c-wait: rgba(148, 138, 124, 0.36);
-  --ag-c-think: #A87B9C;
-  --ag-c-resp: #D44A38;
-  --ag-c-cache: #5E9E82;
-  --ag-c-fresh: #6492B5;
-  --ag-c-mcp: #D6A04E;
-  --ag-c-cp: #68A4B0;
-  --ag-c-curve: #F1EAE0;
-  --ag-c-warn: #D6A04E;
-  --ag-c-warn-bg: rgba(214, 160, 78, 0.14);
-  --ag-c-warn-border: rgba(214, 160, 78, 0.28);
-  --ag-c-crit: #D44A38;
-  --ag-c-crit-bg: rgba(212, 74, 56, 0.15);
-  --ag-c-crit-border: rgba(212, 74, 56, 0.30);
-  --ag-dk-card-bg: rgba(35, 32, 26, 0.72);
-  --ag-dk-card-hover-bg: #27231D;
-  --ag-dk-slip-sheen: linear-gradient(180deg, rgba(246, 239, 226, 0.045) 0%, transparent 55%);
-  --ag-dk-slip-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  --ag-tt-bg: #24201B;
+  --ag-dk-bg: #1D1916;
+  --ag-dk-glow: radial-gradient(ellipse 72% 34% at 50% -12%, rgba(217, 160, 91, 0.058) 0%, rgba(217, 160, 91, 0.02) 48%, rgba(217, 160, 91, 0) 100%);
+  --ag-tt-border: rgba(232, 218, 198, 0.11);
+  --ag-tt-border-strong: rgba(232, 218, 198, 0.17);
+  --ag-tt-shadow: 0 22px 48px -8px rgba(0, 0, 0, 0.70), 0 4px 12px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(232, 218, 198, 0.055);
+  --ag-tt-surface: rgba(232, 218, 198, 0.048);
+  --ag-tt-surface-hover: rgba(217, 160, 91, 0.08);
+  --ag-tt-surface-active: rgba(232, 218, 198, 0.095);
+  --ag-tt-hairline: rgba(232, 218, 198, 0.09);
+  --ag-tt-ink: #E4DBCE;
+  --ag-tt-ink-2: #CAC0B2;
+  --ag-tt-ink-3: #918678;
+  --ag-tt-ink-4: #6E655A;
+  --ag-tt-track: rgba(232, 218, 198, 0.09);
+  --ag-tt-accent: #D66443;
+  --ag-tt-accent-fg: #FCF7F1;
+  --ag-tt-accent-bg: rgba(214, 100, 67, 0.16);
+  --ag-c-wait: rgba(145, 134, 120, 0.36);
+  --ag-c-think: #B48466;
+  --ag-c-resp: #A8947A;
+  --ag-c-cache: #D9A05B;
+  --ag-c-fresh: #C87852;
+  --ag-c-mcp: #D66443;
+  --ag-c-cp: #C4A57B;
+  --ag-c-curve: #E4DBCE;
+  --ag-c-warn: #D9A05B;
+  --ag-c-warn-bg: rgba(217, 160, 91, 0.14);
+  --ag-c-warn-border: rgba(217, 160, 91, 0.28);
+  --ag-c-crit: #D66443;
+  --ag-c-crit-bg: rgba(214, 100, 67, 0.15);
+  --ag-c-crit-border: rgba(214, 100, 67, 0.30);
+  --ag-dk-card-bg: rgba(40, 36, 31, 0.72);
+  --ag-dk-card-hover-bg: #2F2A24;
+  --ag-dk-slip-sheen: linear-gradient(180deg, rgba(232, 218, 198, 0.042) 0%, transparent 55%);
+  --ag-dk-slip-shadow: 0 2px 6px rgba(0, 0, 0, 0.26);
   /* Recessed inkstone channel (墨池槽) + raised matte lacquer capsule */
-  --ag-dk-pill-tray-bg: rgba(12, 10, 8, 0.44);
-  --ag-dk-pill-tray-shadow: inset 0 0 3px rgba(0, 0, 0, 0.34);
-  --ag-dk-pill-active-bg: #29251F;
-  --ag-dk-pill-active-border: rgba(246, 239, 226, 0.135);
-  --ag-dk-pill-active-shadow: 0 1px 4px rgba(0, 0, 0, 0.36);
+  --ag-dk-pill-tray-bg: rgba(12, 10, 8, 0.42);
+  --ag-dk-pill-tray-shadow: inset 0 0 3px rgba(0, 0, 0, 0.32);
+  --ag-dk-pill-active-bg: #2F2A24;
+  --ag-dk-pill-active-border: rgba(232, 218, 198, 0.17);
+  --ag-dk-pill-active-shadow: 0 1px 4px rgba(0, 0, 0, 0.34);
 }
 
 /* ============================================================================
@@ -156,50 +154,50 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark
 
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #342C24;
-  --ag-lm-ink-3: #7B7062;
-  --ag-lm-hover: rgba(28, 23, 18, 0.052);
-  --ag-lm-open: rgba(28, 23, 18, 0.075);
-  --ag-lm-sep: rgba(28, 23, 18, 0.15);
-  --ag-lm-ring-trk: rgba(28, 23, 18, 0.13);
-  --ag-lm-ring: #2E7D5E;
-  --ag-lm-warn: #B57A29;
-  --ag-lm-crit: #C8412F;
-  --ag-lm-cp: #386F7A;
-  --ag-lm-warn-bg: rgba(181, 122, 41, 0.13);
-  --ag-lm-crit-bg: rgba(200, 65, 47, 0.115);
-  --ag-lm-shim: rgba(52, 44, 36, 0.56);
-  --ag-lm-shim-hi: #C8412F;
-  --ag-lm-shim-cp: rgba(56, 111, 122, 0.56);
-  --ag-lm-shim-cp-hi: #386F7A;
-  --ag-lm-shim-slow: rgba(181, 122, 41, 0.58);
-  --ag-lm-shim-slow-hi: #B57A29;
-  --ag-lm-shim-err: rgba(200, 65, 47, 0.62);
-  --ag-lm-shim-err-hi: #C8412F;
+  --ag-lm-ink: #453D34;
+  --ag-lm-ink-3: #7B7164;
+  --ag-lm-hover: rgba(66, 52, 38, 0.055);
+  --ag-lm-open: rgba(66, 52, 38, 0.082);
+  --ag-lm-sep: rgba(66, 52, 38, 0.15);
+  --ag-lm-ring-trk: rgba(66, 52, 38, 0.13);
+  --ag-lm-ring: #B87C32;
+  --ag-lm-warn: #A86F2A;
+  --ag-lm-crit: #C44D31;
+  --ag-lm-cp: #8B7B68;
+  --ag-lm-warn-bg: rgba(168, 111, 42, 0.13);
+  --ag-lm-crit-bg: rgba(196, 77, 49, 0.115);
+  --ag-lm-shim: rgba(69, 61, 52, 0.56);
+  --ag-lm-shim-hi: #C44D31;
+  --ag-lm-shim-cp: rgba(139, 123, 104, 0.56);
+  --ag-lm-shim-cp-hi: #8B7B68;
+  --ag-lm-shim-slow: rgba(168, 111, 42, 0.58);
+  --ag-lm-shim-slow-hi: #A86F2A;
+  --ag-lm-shim-err: rgba(196, 77, 49, 0.62);
+  --ag-lm-shim-err-hi: #C44D31;
 }
 
 html[data-ag-theme="washi"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="washi"] body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #DFD6C7;
-  --ag-lm-ink-3: #948A7C;
-  --ag-lm-hover: rgba(246, 239, 226, 0.064);
-  --ag-lm-open: rgba(246, 239, 226, 0.092);
-  --ag-lm-sep: rgba(246, 239, 226, 0.15);
-  --ag-lm-ring-trk: rgba(246, 239, 226, 0.13);
-  --ag-lm-ring: #5E9E82;
-  --ag-lm-warn: #D6A04E;
-  --ag-lm-crit: #D44A38;
-  --ag-lm-cp: #68A4B0;
-  --ag-lm-warn-bg: rgba(214, 160, 78, 0.15);
-  --ag-lm-crit-bg: rgba(212, 74, 56, 0.15);
-  --ag-lm-shim: rgba(246, 239, 226, 0.56);
-  --ag-lm-shim-hi: #D44A38;
-  --ag-lm-shim-cp: rgba(104, 164, 176, 0.56);
-  --ag-lm-shim-cp-hi: #68A4B0;
-  --ag-lm-shim-slow: rgba(214, 160, 78, 0.58);
-  --ag-lm-shim-slow-hi: #D6A04E;
-  --ag-lm-shim-err: rgba(212, 74, 56, 0.62);
-  --ag-lm-shim-err-hi: #D44A38;
+  --ag-lm-ink: #CAC0B2;
+  --ag-lm-ink-3: #918678;
+  --ag-lm-hover: rgba(232, 218, 198, 0.064);
+  --ag-lm-open: rgba(232, 218, 198, 0.092);
+  --ag-lm-sep: rgba(232, 218, 198, 0.15);
+  --ag-lm-ring-trk: rgba(232, 218, 198, 0.13);
+  --ag-lm-ring: #D9A05B;
+  --ag-lm-warn: #D9A05B;
+  --ag-lm-crit: #D66443;
+  --ag-lm-cp: #A8947A;
+  --ag-lm-warn-bg: rgba(217, 160, 91, 0.15);
+  --ag-lm-crit-bg: rgba(214, 100, 67, 0.15);
+  --ag-lm-shim: rgba(228, 219, 206, 0.56);
+  --ag-lm-shim-hi: #D66443;
+  --ag-lm-shim-cp: rgba(168, 148, 122, 0.56);
+  --ag-lm-shim-cp-hi: #A8947A;
+  --ag-lm-shim-slow: rgba(217, 160, 91, 0.58);
+  --ag-lm-shim-slow-hi: #D9A05B;
+  --ag-lm-shim-err: rgba(214, 100, 67, 0.62);
+  --ag-lm-shim-err-hi: #D66443;
 }
 
 html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-row-mode="bottom"]:not([data-ag-probe="1"]) {
@@ -227,7 +225,7 @@ html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[da
 
 html[data-ag-theme="washi"] #ag-telemetry-dock {
   background-color: var(--ag-dk-bg) !important;
-  background-image: var(--ag-dk-glow), var(--ag-dk-horizon) !important;
+  background-image: var(--ag-dk-glow) !important;
   background-repeat: no-repeat !important;
   font-family: var(--ag-font-body) !important;
 }
