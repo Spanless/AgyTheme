@@ -1,6 +1,6 @@
 /* ==========================================================================
-   清水美术馆 (Monolith Editorial v2) — Telemetry Information Design Poster
-   Dieter Rams × Josef Müller-Brockmann Bauhaus Data System
+   清水美术馆 (Monolith Editorial v3) — Telemetry Information Design Poster
+   Dieter Rams / Braun Precision Instruments × Josef Müller-Brockmann Grid
    All selectors strictly scoped under html[data-ag-theme="monolith"]
    ========================================================================== */
 
@@ -14,7 +14,7 @@ html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark {
   --ag-theme-c-think: #E5A038;
   --ag-theme-c-resp: #EAE8E1;
   --ag-theme-c-mcp: #4DB8A4;
-  --ag-theme-c-wait: rgba(132, 131, 124, 0.36);
+  --ag-theme-c-wait: rgba(135, 134, 127, 0.36);
   --ag-theme-c-cp: #558BEE;
   --ag-theme-c-curve: #E5483B;
   --ag-theme-bar-radius: 0px;
@@ -27,7 +27,7 @@ html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-p
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
   --ag-lm-ink: #D8D6CE;
-  --ag-lm-ink-3: #84837C;
+  --ag-lm-ink-3: #87867F;
   --ag-lm-hover: rgba(245, 244, 239, 0.07);
   --ag-lm-open: rgba(245, 244, 239, 0.11);
   --ag-lm-sep: rgba(245, 244, 239, 0.15);
@@ -51,18 +51,22 @@ html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  --ag-tt-bg: #1D1E1C;
-  --ag-dk-bg: #121312;
+  --ag-tt-bg: #1F201E;
+  --ag-dk-bg: #111211;
+  --ag-dk-track-bg: rgba(245, 244, 239, 0.04);
+  --ag-dk-pill-active-bg: #242523;
+  --ag-dk-pill-active-border: rgba(245, 244, 239, 0.22);
+  --ag-dk-pill-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
   --ag-tt-border: rgba(245, 244, 239, 0.13);
   --ag-tt-border-strong: rgba(245, 244, 239, 0.22);
   --ag-tt-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.68), 0 1px 0 rgba(245, 244, 239, 0.06);
-  --ag-tt-surface: rgba(245, 244, 239, 0.045);
-  --ag-tt-surface-hover: rgba(245, 244, 239, 0.075);
-  --ag-tt-surface-active: rgba(245, 244, 239, 0.11);
+  --ag-tt-surface: rgba(245, 244, 239, 0.042);
+  --ag-tt-surface-hover: rgba(245, 244, 239, 0.072);
+  --ag-tt-surface-active: rgba(245, 244, 239, 0.105);
   --ag-tt-hairline: rgba(245, 244, 239, 0.10);
   --ag-tt-ink: #F5F4EF;
   --ag-tt-ink-2: #C2C0B8;
-  --ag-tt-ink-3: #84837C;
+  --ag-tt-ink-3: #87867F;
   --ag-tt-ink-4: #565550;
   --ag-tt-track: rgba(245, 244, 239, 0.09);
   --ag-tt-accent: #E5483B;
@@ -73,7 +77,7 @@ html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#
   --ag-c-think: #E5A038;
   --ag-c-resp: #EAE8E1;
   --ag-c-mcp: #4DB8A4;
-  --ag-c-wait: rgba(132, 131, 124, 0.36);
+  --ag-c-wait: rgba(135, 134, 127, 0.36);
   --ag-c-cp: #558BEE;
   --ag-c-curve: #E5483B;
   --ag-c-warn: #E5A038;
@@ -87,17 +91,17 @@ html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#
   --ag-dk-num-font: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Inter', -apple-system, sans-serif;
 }
 
-/* 2. Bauhaus / Swiss Theme Telemetry Bridge Tokens — Light (美术馆石灰岩) */
+/* 2. Bauhaus / Swiss Theme Telemetry Bridge Tokens — Light (清水美术馆日光展厅) */
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"],
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body {
   --ag-theme-c-cache: #2B5FD9;
   --ag-theme-c-fresh: #D13426;
-  --ag-theme-c-think: #C07A18;
+  --ag-theme-c-think: #B87414;
   --ag-theme-c-resp: #141514;
   --ag-theme-c-mcp: #1E7E6C;
-  --ag-theme-c-wait: rgba(108, 107, 100, 0.30);
+  --ag-theme-c-wait: rgba(104, 103, 96, 0.30);
   --ag-theme-c-cp: #2B5FD9;
   --ag-theme-c-curve: #D13426;
   --ag-theme-bar-radius: 0px;
@@ -109,24 +113,24 @@ html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body {
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #292A28;
-  --ag-lm-ink-3: #6C6B64;
+  --ag-lm-ink: #2A2B29;
+  --ag-lm-ink-3: #686760;
   --ag-lm-hover: rgba(17, 18, 17, 0.06);
   --ag-lm-open: rgba(17, 18, 17, 0.09);
   --ag-lm-sep: rgba(17, 18, 17, 0.16);
   --ag-lm-ring-trk: rgba(17, 18, 17, 0.14);
   --ag-lm-ring: #D13426;
-  --ag-lm-warn: #C07A18;
+  --ag-lm-warn: #B87414;
   --ag-lm-crit: #D13426;
   --ag-lm-cp: #2B5FD9;
-  --ag-lm-warn-bg: rgba(192, 122, 24, 0.12);
+  --ag-lm-warn-bg: rgba(184, 116, 20, 0.12);
   --ag-lm-crit-bg: rgba(209, 52, 38, 0.10);
-  --ag-lm-shim: rgba(41, 42, 40, 0.50);
+  --ag-lm-shim: rgba(42, 43, 41, 0.50);
   --ag-lm-shim-hi: #D13426;
   --ag-lm-shim-cp: rgba(43, 95, 217, 0.54);
   --ag-lm-shim-cp-hi: #2B5FD9;
-  --ag-lm-shim-slow: rgba(192, 122, 24, 0.54);
-  --ag-lm-shim-slow-hi: #C07A18;
+  --ag-lm-shim-slow: rgba(184, 116, 20, 0.54);
+  --ag-lm-shim-slow-hi: #B87414;
   --ag-lm-shim-err: rgba(209, 52, 38, 0.58);
   --ag-lm-shim-err-hi: #D13426;
 }
@@ -134,18 +138,22 @@ html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-met
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  --ag-tt-bg: #F7F5F0;
-  --ag-dk-bg: #E3E0D8;
+  --ag-tt-bg: #FAF8F3;
+  --ag-dk-bg: #E1DED6;
+  --ag-dk-track-bg: rgba(17, 18, 17, 0.055);
+  --ag-dk-pill-active-bg: #FAF8F3;
+  --ag-dk-pill-active-border: rgba(17, 18, 17, 0.22);
+  --ag-dk-pill-active-shadow: 0 1px 2px rgba(17, 18, 17, 0.12);
   --ag-tt-border: rgba(17, 18, 17, 0.14);
   --ag-tt-border-strong: rgba(17, 18, 17, 0.24);
-  --ag-tt-shadow: 0 10px 26px -8px rgba(17, 18, 17, 0.16), 0 1px 0 rgba(17, 18, 17, 0.06);
-  --ag-tt-surface: rgba(17, 18, 17, 0.045);
-  --ag-tt-surface-hover: rgba(17, 18, 17, 0.075);
-  --ag-tt-surface-active: rgba(17, 18, 17, 0.11);
+  --ag-tt-shadow: 0 12px 28px -8px rgba(17, 18, 17, 0.18), 0 1px 0 rgba(17, 18, 17, 0.06);
+  --ag-tt-surface: rgba(17, 18, 17, 0.042);
+  --ag-tt-surface-hover: rgba(17, 18, 17, 0.072);
+  --ag-tt-surface-active: rgba(17, 18, 17, 0.105);
   --ag-tt-hairline: rgba(17, 18, 17, 0.11);
   --ag-tt-ink: #111211;
   --ag-tt-ink-2: #3A3B37;
-  --ag-tt-ink-3: #6C6B64;
+  --ag-tt-ink-3: #686760;
   --ag-tt-ink-4: #96948B;
   --ag-tt-track: rgba(17, 18, 17, 0.10);
   --ag-tt-accent: #D13426;
@@ -153,15 +161,15 @@ html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-met
   --ag-tt-accent-bg: rgba(209, 52, 38, 0.10);
   --ag-c-cache: #2B5FD9;
   --ag-c-fresh: #D13426;
-  --ag-c-think: #C07A18;
+  --ag-c-think: #B87414;
   --ag-c-resp: #141514;
   --ag-c-mcp: #1E7E6C;
-  --ag-c-wait: rgba(108, 107, 100, 0.30);
+  --ag-c-wait: rgba(104, 103, 96, 0.30);
   --ag-c-cp: #2B5FD9;
   --ag-c-curve: #D13426;
-  --ag-c-warn: #C07A18;
-  --ag-c-warn-bg: rgba(192, 122, 24, 0.12);
-  --ag-c-warn-border: rgba(192, 122, 24, 0.26);
+  --ag-c-warn: #B87414;
+  --ag-c-warn-bg: rgba(184, 116, 20, 0.12);
+  --ag-c-warn-border: rgba(184, 116, 20, 0.26);
   --ag-c-crit: #D13426;
   --ag-c-crit-bg: rgba(209, 52, 38, 0.10);
   --ag-c-crit-border: rgba(209, 52, 38, 0.28);
@@ -177,6 +185,12 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock {
   border-radius: 0 !important;
 }
 
+html[data-ag-theme="monolith"] #ag-telemetry-dock-btn.is-active {
+  background-color: var(--ag-dk-pill-active-bg) !important;
+  color: var(--ag-tt-ink) !important;
+  box-shadow: inset 0 0 0 1px var(--ag-dk-pill-active-border) !important;
+}
+
 /* Crisp 1px structural section dividers */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-sec {
   border-bottom: 1px solid var(--ag-tt-border) !important;
@@ -186,7 +200,7 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-sec:last-child {
   border-bottom: none !important;
 }
 
-/* Tracked Swiss architectural section headers with 4px Signal Red square datum */
+/* Tracked Swiss architectural section headers with quiet 3px graphite index square */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-t {
   display: inline-flex;
   align-items: center;
@@ -201,9 +215,9 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-t {
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-t::before {
   content: "";
   display: inline-block;
-  width: 4px;
-  height: 4px;
-  background-color: var(--ag-tt-accent);
+  width: 3px;
+  height: 3px;
+  background-color: var(--ag-tt-ink-3);
   flex-shrink: 0;
 }
 
@@ -252,7 +266,7 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-fempty {
   ry: 0 !important;
 }
 
-/* Swiss Signal Red precision trend curve & crisp architectural grid */
+/* Precision trend curve & crisp architectural grid */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-svg {
   --ag-ctx-col: var(--ag-c-curve);
 }
@@ -290,40 +304,53 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-grid {
   stroke: var(--ag-tt-hairline);
 }
 
-/* 2px Segmented Tabs — Crisp Architectural Contrast + Signal Red Active Underline */
+/* Braun / Dieter Rams Machined Rectangular Detent Switch (Closed 1px Structural Hairline, ZERO Bottom Bar) */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-pills {
   border-radius: var(--ag-dk-pill-radius, 2px) !important;
-  border: 1px solid var(--ag-tt-border);
-  padding: 1px;
-  gap: 1px;
-  background-color: var(--ag-tt-surface);
+  border: 1px solid var(--ag-tt-border) !important;
+  padding: 2px;
+  gap: 2px;
+  background-color: var(--ag-dk-track-bg) !important;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-pills button {
-  border-radius: 1px !important;
+  border-radius: 1.5px !important;
   padding: 2.5px 8px;
   letter-spacing: 0.04em !important;
   font-weight: 500 !important;
+  font-variant-numeric: tabular-nums;
+  color: var(--ag-tt-ink-3) !important;
+  box-shadow: none !important;
+}
+
+html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-pills button:hover:not(.is-active) {
+  color: var(--ag-tt-ink) !important;
+  background-color: var(--ag-tt-surface-hover) !important;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-pills button.is-active {
-  background-color: var(--ag-tt-bg) !important;
+  background-color: var(--ag-dk-pill-active-bg) !important;
   color: var(--ag-tt-ink) !important;
   font-weight: 600 !important;
-  box-shadow: inset 0 -2px 0 var(--ag-tt-accent) !important;
+  box-shadow: inset 0 0 0 1px var(--ag-dk-pill-active-border), var(--ag-dk-pill-active-shadow) !important;
 }
 
-/* Timeline scrubber — razor-sharp 0px track */
+/* Timeline scrubber — razor-sharp 0px track & crisp typographic current-turn emphasis */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tlbar,
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tlthumb {
   border-radius: 0 !important;
 }
 
-html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tseg.is-cur::before {
-  background-color: var(--ag-tt-accent);
+html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tseg {
+  border-radius: 1px !important;
 }
 
-/* Geometric square swatches & crisp 2px data rows (zero pill bubbles) */
+html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tseg.is-cur .ag-dk-tlbl {
+  color: var(--ag-tt-ink) !important;
+  font-weight: 600 !important;
+}
+
+/* Geometric square swatches & machined 2px data rows (Complete Closed Hairlines, ZERO Left Bars) */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-csq,
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-fname i,
 html[data-ag-theme="monolith"] #ag-telemetry-hover .ag-hc-dot {
@@ -335,12 +362,15 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-crow {
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-crow.is-open {
-  box-shadow: inset 2px 0 0 var(--ag-tt-accent);
+  background-color: var(--ag-tt-surface-active) !important;
+  color: var(--ag-tt-ink) !important;
+  box-shadow: inset 0 0 0 1px var(--ag-tt-border-strong) !important;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-csub {
   border-radius: var(--ag-dk-pill-radius, 2px) !important;
-  border-left: 1px solid var(--ag-tt-border);
+  border: 1px solid var(--ag-tt-hairline) !important;
+  background-color: var(--ag-tt-surface);
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-frow {
@@ -352,8 +382,9 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="ca
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="fresh"] .ag-dk-frow[data-ag-fkey="fresh"],
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="think"] .ag-dk-frow[data-ag-fkey="think"],
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="resp"] .ag-dk-frow[data-ag-fkey="resp"] {
-  border-color: var(--ag-tt-border-strong);
-  box-shadow: inset 2px 0 0 var(--ag-tt-accent);
+  background-color: var(--ag-tt-surface-active) !important;
+  border-color: var(--ag-tt-border-strong) !important;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock :is(.ag-dk-fbadge, .ag-dk-pin) {

@@ -1,6 +1,6 @@
 /* ==========================================================================
-   清水美术馆 (Monolith Editorial v2)
-   Tadao Ando Fair-Faced Concrete × Swiss International Bauhaus
+   清水美术馆 (Monolith Editorial v3)
+   Tadao Ando Fair-Faced Concrete × Dieter Rams / Swiss International Design
    All selectors strictly scoped under html[data-ag-theme="monolith"]
    ========================================================================== */
 
@@ -28,7 +28,7 @@ html[data-ag-theme="monolith"] ::selection {
   background-color: var(--editor-selection-background);
 }
 
-/* Strip frosted-glass blur to enforce honest matte concrete/travertine materiality */
+/* Strip frosted-glass blur to enforce honest matte concrete/limestone materiality */
 html[data-ag-theme="monolith"] :is(.surface-glass, .agy-fastpick.surface-glass, .quick-input-widget.surface-glass, .agy-user-bubble) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -48,9 +48,9 @@ html[data-ag-theme="monolith"] :is(
   .agy-sidebar-row,
   [data-testid="conversation-row-sidebar"],
   .bg-sidebar a,
-  .bg-sidebar button,
+  .bg-sidebar button:not([role="switch"]),
   aside a,
-  aside button,
+  aside button:not([role="switch"]),
   #ag-sidebar-studio-btn,
   button[data-testid="project-header"],
   button[data-project-card="true"],
@@ -59,9 +59,12 @@ html[data-ag-theme="monolith"] :is(
   [role="listbox"],
   [role="option"],
   [role="dialog"],
+  [role="tab"],
   [data-select-popup],
   [data-radix-menu-content],
+  [data-radix-popover-content],
   [data-testid="model-selector-panel"],
+  .bg-popover,
   .agy-overlay,
   .agy-overlay-item,
   .agy-fastpick,
@@ -76,8 +79,8 @@ html[data-ag-theme="monolith"] :is(
   [data-testid="location-selector-trigger"],
   [data-testid="model-selector-trigger"],
   [data-testid="permissions-selector-trigger"],
-  [data-testid="home-splash-content"] button,
-  #antigravity\.agentSidePanelInputBox button,
+  [data-testid="home-splash-content"] button:not([role="switch"]),
+  #antigravity\.agentSidePanelInputBox button:not([role="switch"]),
   button[data-testid="send-button"],
   .agy-send-button,
   button[data-testid="input-cancel-button"],
@@ -122,7 +125,7 @@ html[data-ag-theme="monolith"] .agy-inset-shell [data-side-panel-body]::after {
   box-shadow: inset 0 0 0 1px var(--ag-hairline) !important;
 }
 
-/* 3. Flattened Single-Frame Architectural Drafting Composer */
+/* 3. Precision Architectural Drafting Desk Composer (Calm Focus + Solitary Signal Red Send Key) */
 html[data-ag-theme="monolith"] :is(
   #antigravity\.agentSidePanelInputBox,
   [id="antigravity.agentSidePanelInputBox"],
@@ -160,15 +163,16 @@ html[data-ag-theme="monolith"] body[data-agy-theme] :is(
   box-shadow: var(--ag-composer-card-focus-shadow) !important;
 }
 
-/* Flatten inner composer box completely so zero double-border remains */
+/* Flatten ONLY the inner editor card — NEVER generic > div.bg-card so slash-command / @-mention popups stay opaque */
 html[data-ag-theme="monolith"] .surface-composer > .surface-composer-card,
 html[data-ag-theme="monolith"] body[data-agy-theme] .surface-composer > .surface-composer-card,
 html[data-ag-theme="monolith"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer > .surface-composer-card,
 html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] .surface-composer-card,
-html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card,
+html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"]):not([role="menu"]),
 html[data-ag-theme="monolith"] .surface-composer:focus-within > .surface-composer-card,
 html[data-ag-theme="monolith"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer:focus-within > .surface-composer-card,
-html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"]:focus-within .surface-composer-card {
+html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"]:focus-within .surface-composer-card,
+html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"]:focus-within > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"]):not([role="menu"]) {
   background-color: transparent !important;
   border: none !important;
   border-radius: 0 !important;
@@ -189,54 +193,54 @@ html[data-ag-theme="monolith"] .surface-composer-card:not(.surface-composer .sur
   box-shadow: var(--ag-composer-card-focus-shadow) !important;
 }
 
-/* Hairline top context bar inside flattened composer */
-html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(:empty) {
+/* Hairline top context strip inside flattened composer (strictly excluding floating popovers/typeahead menus) */
+html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(:empty):not([role="listbox"]):not([role="menu"]):not([role="dialog"]):not([data-select-popup]):not([data-radix-menu-content]):not([data-radix-popover-content]):not([data-radix-popper-content-wrapper]):not([class*="bottom-full"]):not([class*="absolute"]):not([class*="fixed"]):not(.bg-card):not(.bg-popover):not(.surface-glass):not(:has([role="listbox"])):not(:has([role="menu"])):not(:has([role="option"])) {
   background-color: var(--ag-composer-top-bg) !important;
   border-radius: 0 !important;
 }
 
-html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(:empty) + .surface-composer-card,
-html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(:empty) + div.bg-card {
+html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(:empty):not([role="listbox"]):not([role="menu"]):not([role="dialog"]):not([data-select-popup]):not([data-radix-menu-content]):not([data-radix-popover-content]):not([data-radix-popper-content-wrapper]):not([class*="bottom-full"]):not([class*="absolute"]):not([class*="fixed"]):not(.bg-card):not(.bg-popover):not(.surface-glass):not(:has([role="listbox"])):not(:has([role="menu"])):not(:has([role="option"])) + .surface-composer-card,
+html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(:empty):not([role="listbox"]):not([role="menu"]):not([role="dialog"]):not([data-select-popup]):not([data-radix-menu-content]):not([data-radix-popover-content]):not([data-radix-popper-content-wrapper]):not([class*="bottom-full"]):not([class*="absolute"]):not([class*="fixed"]):not(.bg-card):not(.bg-popover):not(.surface-glass):not(:has([role="listbox"])):not(:has([role="menu"])):not(:has([role="option"])) + div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"]):not([role="menu"]) {
   border-top: 1px solid var(--ag-composer-top-border) !important;
 }
 
-html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card) :is(button, span, svg) {
+html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not([role="listbox"]):not([role="menu"]):not([role="dialog"]):not([data-select-popup]):not([data-radix-menu-content]):not([data-radix-popover-content]):not([data-radix-popper-content-wrapper]):not([class*="bottom-full"]):not([class*="absolute"]):not([class*="fixed"]):not(.bg-card):not(.bg-popover):not(.surface-glass):not(:has([role="listbox"])):not(:has([role="menu"])):not(:has([role="option"])) :is(button, span, svg):not([class*="text-muted"]) {
   color: var(--ag-composer-top-fg) !important;
   font-variant-numeric: tabular-nums;
 }
 
-html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card) button:is(:hover, :focus-visible, [data-state="open"], [aria-expanded="true"]) {
+html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not([role="listbox"]):not([role="menu"]):not([role="dialog"]):not([data-select-popup]):not([data-radix-menu-content]):not([data-radix-popover-content]):not([data-radix-popper-content-wrapper]):not([class*="bottom-full"]):not([class*="absolute"]):not([class*="fixed"]):not(.bg-card):not(.bg-popover):not(.surface-glass):not(:has([role="listbox"])):not(:has([role="menu"])):not(:has([role="option"])) button:is(:hover, :focus-visible, [data-state="open"], [aria-expanded="true"]) {
   background-color: var(--ag-composer-top-hover-bg) !important;
   color: var(--ag-composer-top-hover-fg) !important;
 }
 
-/* Composer controls typography & ink */
-html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox :is([class*="text-secondary-foreground"], button, span):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *) {
+/* Composer controls typography & ink — strictly excludes lexical editor AND all floating popovers/typeahead menus */
+html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox :is([class*="text-secondary-foreground"], button, span):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *):not([role="listbox"]):not([role="listbox"] *):not([role="menu"]):not([role="menu"] *):not([role="option"]):not([role="option"] *):not([role="menuitem"]):not([role="menuitem"] *):not([role="dialog"]):not([role="dialog"] *):not([data-select-popup]):not([data-select-popup] *):not([data-radix-menu-content]):not([data-radix-menu-content] *):not([data-radix-popover-content]):not([data-radix-popover-content] *):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([class*="bottom-full"]):not([class*="bottom-full"] *):not(.bg-popover):not(.bg-popover *):not(.surface-glass):not(.surface-glass *):not([id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) *):not([class*="text-muted"]) {
   font-weight: 500 !important;
   letter-spacing: 0.01em !important;
   font-variant-numeric: tabular-nums;
 }
 
 html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox :is(
-  [class*="text-secondary-foreground"]:not(#ag-live-metrics-pill *):not(.ag-live-metrics-pill *),
+  [class*="text-secondary-foreground"]:not([id="ag-live-metrics-pill"] *):not(.ag-live-metrics-pill *),
   button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]),
-  span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="send-button"] *):not([data-testid="input-cancel-button"] *):not(#ag-live-metrics-pill):not(#ag-live-metrics-pill *):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *),
+  span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="send-button"] *):not([data-testid="input-cancel-button"] *):not([id="ag-live-metrics-pill"]):not([id="ag-live-metrics-pill"] *):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *),
   svg:not([data-testid="voice-live-pill"] *):not([data-testid="send-button"] *):not(.agy-send-button *):not([data-testid="input-cancel-button"] *)
-):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *) {
+):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *):not([role="listbox"]):not([role="listbox"] *):not([role="menu"]):not([role="menu"] *):not([role="option"]):not([role="option"] *):not([role="menuitem"]):not([role="menuitem"] *):not([role="dialog"]):not([role="dialog"] *):not([data-select-popup]):not([data-select-popup] *):not([data-radix-menu-content]):not([data-radix-menu-content] *):not([data-radix-popover-content]):not([data-radix-popover-content] *):not([data-radix-popper-content-wrapper]):not([data-radix-popper-content-wrapper] *):not([class*="bottom-full"]):not([class*="bottom-full"] *):not(.bg-popover):not(.bg-popover *):not(.surface-glass):not(.surface-glass *):not([id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) *):not([class*="text-muted"]) {
   color: var(--ag-composer-ctrl-fg) !important;
   opacity: 1 !important;
 }
 
-html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):hover {
+html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not([role="option"]):not([role="menuitem"]):not([role="listbox"] *):not([role="menu"] *):not([class*="bottom-full"] *):not(.bg-popover *):not(.surface-glass *):not([id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) *):hover {
   background-color: var(--ag-composer-ctrl-hover-bg) !important;
   color: var(--ag-composer-ctrl-hover-fg) !important;
 }
 
-html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):hover :is(span, svg) {
+html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not([role="option"]):not([role="menuitem"]):not([role="listbox"] *):not([role="menu"] *):not([class*="bottom-full"] *):not(.bg-popover *):not(.surface-glass *):not([id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) *):hover :is(span, svg):not([class*="text-muted"]) {
   color: var(--ag-composer-ctrl-hover-fg) !important;
 }
 
-/* Cancel button — tactile Swiss signal outline */
+/* Cancel button — restrained Swiss signal outline */
 html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox button[data-testid="input-cancel-button"] {
   background-color: var(--ag-composer-cancel-bg) !important;
   color: var(--ag-composer-cancel-fg) !important;
@@ -249,7 +253,7 @@ html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox button[data-
   color: var(--ag-composer-cancel-hover-fg) !important;
 }
 
-/* Refined Swiss Signal Red 36px Rectangular Send Key (Dieter Rams Hardware Trigger) */
+/* Solitary Swiss Signal Red Machined Send Key (Dieter Rams / Braun Focal Hardware Trigger) */
 html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button),
 html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button) {
   background-color: var(--ag-send-btn-bg) !important;
@@ -288,6 +292,7 @@ html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox :is(button[d
 html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) {
   background-color: var(--ag-send-btn-disabled-bg) !important;
   border-color: var(--ag-send-btn-disabled-border) !important;
+  box-shadow: none !important;
   color: var(--ag-send-btn-disabled-fg) !important;
   opacity: 1 !important;
 }
@@ -307,7 +312,7 @@ html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-
   stroke: var(--ag-send-btn-disabled-fg) !important;
 }
 
-/* 4. Sidebar — Swiss Gallery Index (Elevated Concrete + 3px Signal Red Architectural Bar) */
+/* 4. Sidebar — Swiss Gallery Index (Machined Concrete Plinth Selection, ZERO Single-Side Bars) */
 html[data-ag-theme="monolith"] .bg-sidebar :is(a, button, [class*="truncate"], [class*="text-sm"], [class*="text-xs"]),
 html[data-ag-theme="monolith"] aside :is(a, button) {
   font-weight: 400 !important;
@@ -329,7 +334,7 @@ html[data-ag-theme="monolith"] :is(
 html[data-ag-theme="monolith"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row):not([data-selected="true"]):hover,
 html[data-ag-theme="monolith"] #ag-sidebar-studio-btn:not([data-active="true"]):not(.is-active):hover {
   background-color: var(--ag-sidebar-row-hover-bg) !important;
-  box-shadow: inset 2px 0 0 var(--ag-hairline-strong) !important;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="monolith"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row):not([data-selected="true"]):hover :is(span.truncate, a, svg),
@@ -337,11 +342,11 @@ html[data-ag-theme="monolith"] #ag-sidebar-studio-btn:not([data-active="true"]):
   color: var(--ag-sidebar-row-hover-fg) !important;
 }
 
-/* Wide-tracked architectural section headers (0.15em) */
+/* Wide-tracked architectural section headers (0.14em) */
 html[data-ag-theme="monolith"] .bg-sidebar :is([class*="text-[11px]"], [class*="uppercase"]):not([data-testid="conversation-row-sidebar"] *):not(.agy-sidebar-row *),
 html[data-ag-theme="monolith"] [data-project-label] {
   font-weight: 500 !important;
-  letter-spacing: 0.15em !important;
+  letter-spacing: 0.14em !important;
   text-transform: uppercase;
   color: var(--ag-sidebar-muted-fg) !important;
   font-variant-numeric: tabular-nums;
@@ -359,7 +364,7 @@ html[data-ag-theme="monolith"] :is(
 
 html[data-ag-theme="monolith"] :is(button[data-testid="project-header"] span, button[data-project-card="true"] span) {
   font-weight: 500 !important;
-  letter-spacing: 0.015em !important;
+  letter-spacing: 0.012em !important;
   color: var(--ag-sidebar-header-title-fg) !important;
 }
 
@@ -371,7 +376,7 @@ html[data-ag-theme="monolith"] :is(
   border-color: var(--ag-hairline-strong) !important;
 }
 
-/* Refined Elevated Concrete Active Sidebar Row + 3px Swiss Signal Red Bar (ZERO blinding slab!) */
+/* Machined Concrete Plinth Active Sidebar Row & Studio Button (Closed 1px Structural Frame, ZERO Edge Bar) */
 html[data-ag-theme="monolith"] .agy-sidebar-row[data-selected="true"],
 html[data-ag-theme="monolith"] body[data-agy-theme] .agy-sidebar-row[data-selected="true"],
 html[data-ag-theme="monolith"] body[data-agy-theme][data-newux-theme="onyx"] .agy-sidebar-row[data-selected="true"],
@@ -385,8 +390,9 @@ html[data-ag-theme="monolith"] #ag-sidebar-studio-btn.is-active {
   background-color: var(--ag-sidebar-selected-bg) !important;
   --row-bg: var(--ag-sidebar-selected-bg) !important;
   color: var(--ag-sidebar-selected-fg) !important;
+  border-color: transparent !important;
   border-radius: var(--ag-radius, 2px) !important;
-  box-shadow: inset 3px 0 0 var(--ag-sidebar-selected-bar), inset 0 0 0 1px var(--ag-sidebar-selected-border) !important;
+  box-shadow: inset 0 0 0 1px var(--ag-sidebar-selected-border) !important;
 }
 
 html[data-ag-theme="monolith"] :is(
@@ -399,11 +405,7 @@ html[data-ag-theme="monolith"] :is(
   #ag-sidebar-studio-btn.is-active
 ) :is(a, span, div, button, svg) {
   color: var(--ag-sidebar-selected-fg) !important;
-  font-weight: 500 !important;
-}
-
-html[data-ag-theme="monolith"] :is(#ag-sidebar-studio-btn[data-active="true"], #ag-sidebar-studio-btn.is-active) svg {
-  color: var(--ag-accent) !important;
+  font-weight: 550 !important;
 }
 
 html[data-ag-theme="monolith"] :is(
@@ -418,7 +420,16 @@ html[data-ag-theme="monolith"] :is(
   font-variant-numeric: tabular-nums;
 }
 
-/* 5. Swiss Exhibition Markdown Typography & Technical Documentation Craft */
+/* Machined Architectural Tabs — Complete Closed Frame, ZERO Bottom Underline Bar */
+html[data-ag-theme="monolith"] [role="tab"]:is([aria-selected="true"], [data-state="active"]) {
+  background-color: var(--ag-sidebar-selected-bg) !important;
+  color: var(--ag-sidebar-selected-fg) !important;
+  font-weight: 600 !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 0 0 1px var(--ag-sidebar-selected-border) !important;
+}
+
+/* 5. Exhibition Wall-Plaque Markdown Typography & Specimen Craft */
 html[data-ag-theme="monolith"] :is(
   [data-markdown-root],
   [data-testid="user-message-content"],
@@ -444,59 +455,32 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .
 }
 
 html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .markdown) :is(p, li, blockquote) {
-  line-height: 1.7 !important;
+  line-height: 1.72 !important;
 }
 
-/* H1 & H2 — Architectural titles with full-width 1px structural rule + Swiss Signal Red datum bar */
+/* H1 & H2 — Pure Swiss International architectural headings with crisp full-width 1px structural hairline */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) :is(h1, h2) {
-  position: relative;
-  font-weight: 500 !important;
-  letter-spacing: -0.015em !important;
+  font-weight: 550 !important;
+  letter-spacing: -0.018em !important;
   line-height: 1.28 !important;
   color: var(--ag-prose-heading-fg) !important;
   border-bottom: 1px solid var(--ag-hairline) !important;
   padding-bottom: 0.38em !important;
-  margin-top: 1.25em;
+  margin-top: 1.3em;
   margin-bottom: 0.65em;
 }
 
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) h1 {
-  letter-spacing: -0.02em !important;
+  letter-spacing: -0.022em !important;
 }
 
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) :is(h1, h2)::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  width: 24px;
-  height: 2px;
-  background-color: var(--ag-accent);
-  pointer-events: none;
-}
-
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) h1::after {
-  width: 32px;
-}
-
-/* H3 — Sharp editorial subhead anchored by a 6px × 6px Swiss Signal Red architectural square */
+/* H3 — Crisp typographic proportion without ornamental clutter */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) h3 {
   font-weight: 600 !important;
-  letter-spacing: -0.008em !important;
+  letter-spacing: -0.01em !important;
   color: var(--ag-prose-heading-fg) !important;
-  margin-top: 1.1em;
+  margin-top: 1.15em;
   margin-bottom: 0.45em;
-}
-
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) h3::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  background-color: var(--ag-accent);
-  margin-right: 0.55em;
-  vertical-align: 0.14em;
-  pointer-events: none;
 }
 
 html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .markdown) :is(h4, h5, h6, strong, b) {
@@ -520,14 +504,13 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) a:ho
   text-decoration-color: var(--ag-accent);
 }
 
-/* Blockquote — Swiss Exhibition Catalogue Callout */
+/* Blockquote — Architectural Exhibition Wall-Note (Matte Inset Concrete Plaque, Complete Closed 1px Frame) */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) blockquote {
   border: 1px solid var(--ag-blockquote-border) !important;
-  border-left: 2.5px solid var(--ag-accent) !important;
   border-radius: var(--ag-radius, 2px) !important;
   background-color: var(--ag-blockquote-bg) !important;
-  padding: 0.72em 1.05em !important;
-  margin: 0.9em 0 !important;
+  padding: 0.82em 1.15em !important;
+  margin: 1em 0 !important;
   color: var(--secondary-foreground) !important;
 }
 
@@ -539,36 +522,21 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) bloc
   margin-bottom: 0;
 }
 
-/* Horizontal Rule — Architectural datum line with crisp center Signal Red square notch */
+/* Horizontal Rule — Quiet 1px Architectural Datum Line */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) hr {
-  position: relative;
   border: none !important;
   border-top: 1px solid var(--ag-hairline-strong) !important;
   height: 1px;
-  margin: 1.5em 0 !important;
-  overflow: visible !important;
+  margin: 1.55em 0 !important;
 }
 
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) hr::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: -3px;
-  width: 5px;
-  height: 5px;
-  transform: translateX(-50%);
-  background-color: var(--ag-accent);
-  outline: 3px solid var(--background);
-  pointer-events: none;
-}
-
-/* Lists — Crisp Swiss Signal Red geometric square bullets & tabular ordered numerals */
+/* Lists — Clean Geometric Square Markers & Tabular Ordered Numerals */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) ul {
   list-style-type: square;
 }
 
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) ul li:not(:has(> input[type="checkbox"]))::marker {
-  color: var(--ag-accent);
+  color: var(--muted-foreground);
 }
 
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) ol li::marker {
@@ -577,23 +545,23 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) ol l
   font-variant-numeric: tabular-nums;
 }
 
-/* Museum Catalogue Technical Grid Tables */
+/* Bauhaus Exhibition Catalogue Technical Grid Tables */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) table {
   width: 100%;
   border-collapse: collapse !important;
   border: 1px solid var(--ag-hairline-strong) !important;
-  margin: 0.95em 0;
+  margin: 1em 0;
 }
 
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) :is(th, td) {
   border: 1px solid var(--ag-hairline) !important;
-  padding: 0.52em 0.82em;
+  padding: 0.56em 0.88em;
   font-variant-numeric: tabular-nums;
 }
 
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) thead th {
   background-color: var(--ag-table-head-bg) !important;
-  border-bottom: 1.5px solid var(--ag-hairline-strong) !important;
+  border-bottom: 1px solid var(--ag-hairline-strong) !important;
   font-weight: 600 !important;
   letter-spacing: 0.1em !important;
   text-transform: uppercase;
@@ -605,25 +573,24 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) tbod
   background-color: var(--ag-table-zebra-bg);
 }
 
-/* Inline Code — Crisp 2px technical index badge */
+/* Inline Code — Crisp 2px Technical Index Plate */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .markdown) :not(pre) > code {
   background-color: var(--ag-inline-code-bg) !important;
   border: 1px solid var(--ag-inline-code-border) !important;
   border-radius: var(--ag-radius, 2px) !important;
-  padding: 0.11em 0.38em;
+  padding: 0.12em 0.4em;
   font-size: 0.89em;
   color: var(--ag-inline-code-fg) !important;
   font-variant-numeric: tabular-nums;
 }
 
-/* Code Blocks — Printed Architectural Blueprint Sheet */
+/* Code Blocks — Recessed Concrete Specimen Plate (Complete Closed 1px Frame) */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) pre {
   background-color: var(--ag-code-block-bg) !important;
   border: 1px solid var(--ag-code-block-border) !important;
-  border-top: 2px solid var(--ag-code-block-top-bar) !important;
   border-radius: var(--ag-radius, 2px) !important;
-  padding: 0.95em 1.15em;
-  line-height: 1.58;
+  padding: 1em 1.2em;
+  line-height: 1.6;
   font-variant-numeric: tabular-nums;
 }
 
@@ -658,13 +625,10 @@ html[data-ag-theme="monolith"] :is(
   font-variant-numeric: tabular-nums;
 }
 
-/* 6. Architectural User Message Sheet, Tool Cards & Bauhaus Diff Surface */
+/* 6. Quiet Architectural User Sheet, Tool Cards & Bauhaus Diff Surface */
 html[data-ag-theme="monolith"] .agy-user-bubble {
   background-color: var(--ag-user-bubble-bg) !important;
-  background-image: linear-gradient(90deg, var(--ag-accent) 0 22px, transparent 22px) !important;
-  background-size: 100% 2px !important;
-  background-repeat: no-repeat !important;
-  background-position: 0 0 !important;
+  background-image: none !important;
   border: 1px solid var(--ag-user-bubble-border) !important;
   color: var(--ag-user-bubble-fg) !important;
   box-shadow: none !important;
@@ -682,20 +646,20 @@ html[data-ag-theme="monolith"] :is(
   box-shadow: none;
 }
 
-/* Bauhaus High-Contrast Diff Semantics (Steel Teal add · Swiss Signal Red remove) */
+/* Bauhaus High-Contrast Diff Semantics (Steel Teal add · Swiss Signal Red remove — Complete Closed Hairlines) */
 html[data-ag-theme="monolith"] :is([class*="diff-add"], [data-diff="add"], .line-insert) {
   background-color: var(--ag-diff-add-bg) !important;
-  border-left: 2px solid var(--ag-diff-add-border);
+  box-shadow: inset 0 0 0 1px var(--ag-diff-add-border);
   color: var(--ag-diff-add-fg);
 }
 
 html[data-ag-theme="monolith"] :is([class*="diff-del"], [class*="diff-remove"], [data-diff="remove"], .line-delete) {
   background-color: var(--ag-diff-del-bg) !important;
-  border-left: 2px solid var(--ag-diff-del-border);
+  box-shadow: inset 0 0 0 1px var(--ag-diff-del-border);
   color: var(--ag-diff-del-fg);
 }
 
-/* 7. Asymmetric Gallery Left-Aligned Welcome Composition */
+/* 7. Serene Asymmetric Gallery Welcome Composition (Pure Typography, Zero Decorative Stripe) */
 html[data-ag-theme="monolith"] [data-testid="home-greeting"] {
   box-sizing: border-box;
   text-align: left !important;
@@ -703,59 +667,124 @@ html[data-ag-theme="monolith"] [data-testid="home-greeting"] {
   justify-content: flex-start !important;
   width: 100%;
   max-width: 720px;
-  border-left: 2.5px solid var(--ag-accent);
-  padding-left: 20px;
 }
 
 html[data-ag-theme="monolith"] [data-testid="home-greeting"] :is(h1, h2, p, span) {
   font-weight: 300 !important;
-  letter-spacing: -0.02em !important;
+  letter-spacing: -0.024em !important;
   text-align: left !important;
 }
 
-/* 8. Menus, Popovers, Dialogs & Search Inputs — Crisp Architectural Hairlines */
+/* 8. Architectural Exhibition-Plaque Menus, Popovers, Composer Typeahead & Dialogs */
 html[data-ag-theme="monolith"] :is(
   [role="menu"],
   [role="listbox"],
   [data-select-popup],
   [data-radix-menu-content],
+  [data-radix-popover-content],
+  [data-radix-popper-content-wrapper] > [data-side],
   [data-testid="model-selector-panel"],
+  .bg-popover,
+  .surface-glass:not(.surface-composer):not(.surface-composer-card):not([data-has-browser-hole="true"]):not(.agy-user-bubble),
   .agy-overlay,
   .agy-fastpick,
-  .quick-input-widget
+  .quick-input-widget,
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  #antigravity\.agentSidePanelInputBox [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
+  #antigravity\.agentSidePanelInputBox :is([role="listbox"], [role="menu"], .bg-popover, .surface-glass:not(.surface-composer):not(.surface-composer-card):not([data-has-browser-hole="true"]):not(.agy-user-bubble))
 ) {
   background-color: var(--ag-menu-bg) !important;
+  color: var(--popover-foreground) !important;
   border: 1px solid var(--ag-menu-border) !important;
-  box-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.34) !important;
+  border-radius: var(--ag-radius, 2px) !important;
+  box-shadow: var(--ag-menu-shadow) !important;
+  isolation: isolate;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
+/* De-double nested listboxes/menus inside outer exhibition-plaque popup wrappers (zero double border/shadow) */
+html[data-ag-theme="monolith"] :is(
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  #antigravity\.agentSidePanelInputBox [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
+  [data-radix-popper-content-wrapper] > div,
+  [data-radix-popper-content-wrapper] > [data-side],
+  [data-select-popup],
+  .agy-overlay
+) :is([role="listbox"], [role="menu"]) {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Guarantee floating composer slash-command & @-mention popups always sit cleanly above canvas and backdrop */
+html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
+html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox [role="listbox"],
+html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox [role="menu"] {
+  z-index: 60 !important;
+}
+
+/* Preserve crisp primary item ink while NEVER stomping muted descriptions inside popovers/menus */
 html[data-ag-theme="monolith"] :is(
   [role="option"]:not([data-disabled]),
   [data-testid="title-menu-bar-option"],
-  [role="menu"] :is([role="menuitem"], .agy-overlay-item, [class*="truncate"], [class*="text-xs"], [class*="text-[13px]"], span),
-  .agy-overlay .agy-overlay-item
+  [role="menu"] :is([role="menuitem"], .agy-overlay-item, [class*="truncate"], [class*="text-xs"], [class*="text-[13px]"], span):not([class*="text-muted"]):not([class*="opacity-"]),
+  .agy-overlay .agy-overlay-item,
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], span):not([class*="text-muted"]):not([class*="opacity-"]),
+  #antigravity\.agentSidePanelInputBox [class*="bottom-full"]:not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], span):not([class*="text-muted"]):not([class*="opacity-"])
 ) {
   font-weight: 400 !important;
   letter-spacing: 0.004em !important;
   color: var(--ag-menu-item-fg) !important;
 }
 
+/* Preserve secondary muted hierarchy for slash-command & @-mention descriptions */
 html[data-ag-theme="monolith"] :is(
-  [role="menuitem"]:is(:hover, [data-highlighted]),
+  [role="menu"],
+  [role="listbox"],
+  [data-select-popup],
+  [data-radix-menu-content],
+  [data-radix-popover-content],
+  .bg-popover,
+  .agy-overlay,
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  #antigravity\.agentSidePanelInputBox [class*="bottom-full"]:not(:has([data-lexical-editor="true"]))
+) [class*="text-muted-foreground"] {
+  color: var(--muted-foreground) !important;
+  font-weight: 400 !important;
+}
+
+/* Machined Plinth Hover / Highlighted / Selected Menu & Typeahead Option (Complete Closed 1px Hairline, ZERO Left Bar) */
+html[data-ag-theme="monolith"] :is(
+  [role="menuitem"]:is(:hover, [data-highlighted], [aria-selected="true"]),
   [role="option"]:not([data-disabled]):is(:hover, [data-highlighted], [aria-selected="true"]),
-  .agy-overlay-item:is(:hover, [data-highlighted])
+  .agy-overlay-item:is(:hover, [data-highlighted], [aria-selected="true"]),
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"]):is(:hover, [data-highlighted], [aria-selected="true"], [data-selected="true"]),
+  #antigravity\.agentSidePanelInputBox [class*="bottom-full"]:not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"]):is(:hover, [data-highlighted], [aria-selected="true"], [data-selected="true"])
 ) {
   background-color: var(--ag-menu-item-hover-bg) !important;
   color: var(--ag-menu-item-hover-fg) !important;
-  box-shadow: inset 2.5px 0 0 var(--ag-accent) !important;
+  box-shadow: inset 0 0 0 1px var(--ag-menu-item-active-border) !important;
 }
 
 html[data-ag-theme="monolith"] :is(
-  [role="menuitem"]:is(:hover, [data-highlighted]),
+  [role="menuitem"]:is(:hover, [data-highlighted], [aria-selected="true"]),
   [role="option"]:not([data-disabled]):is(:hover, [data-highlighted], [aria-selected="true"]),
-  .agy-overlay-item:is(:hover, [data-highlighted])
-) :is(span, div, svg, kbd) {
+  .agy-overlay-item:is(:hover, [data-highlighted], [aria-selected="true"]),
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"]):is(:hover, [data-highlighted], [aria-selected="true"], [data-selected="true"]),
+  #antigravity\.agentSidePanelInputBox [class*="bottom-full"]:not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"]):is(:hover, [data-highlighted], [aria-selected="true"], [data-selected="true"])
+) :is(span, div, svg, kbd):not([class*="text-muted"]) {
   color: var(--ag-menu-item-hover-fg) !important;
+}
+
+html[data-ag-theme="monolith"] :is(
+  [role="menuitem"]:is(:hover, [data-highlighted], [aria-selected="true"]),
+  [role="option"]:not([data-disabled]):is(:hover, [data-highlighted], [aria-selected="true"]),
+  .agy-overlay-item:is(:hover, [data-highlighted], [aria-selected="true"]),
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"]):is(:hover, [data-highlighted], [aria-selected="true"], [data-selected="true"]),
+  #antigravity\.agentSidePanelInputBox [class*="bottom-full"]:not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"]):is(:hover, [data-highlighted], [aria-selected="true"], [data-selected="true"])
+) [class*="text-muted-foreground"] {
+  color: var(--ag-menu-item-hover-muted-fg) !important;
 }
 
 html[data-ag-theme="monolith"] :is(
@@ -763,7 +792,7 @@ html[data-ag-theme="monolith"] :is(
   .agy-overlay [class*="text-muted-foreground"]:not(.agy-overlay-item *)
 ) {
   font-weight: 500 !important;
-  letter-spacing: 0.15em !important;
+  letter-spacing: 0.14em !important;
   text-transform: uppercase;
   font-size: 10.5px;
   color: var(--ag-menu-header-fg) !important;
@@ -772,11 +801,12 @@ html[data-ag-theme="monolith"] :is(
 html[data-ag-theme="monolith"] [role="dialog"] {
   background-color: var(--ag-dialog-bg) !important;
   border: 1px solid var(--ag-dialog-border) !important;
-  box-shadow: 0 22px 60px -16px rgba(0, 0, 0, 0.42) !important;
+  box-shadow: var(--ag-dialog-shadow) !important;
+  isolation: isolate;
 }
 
 html[data-ag-theme="monolith"] [role="dialog"] :is(h2, h3) {
-  font-weight: 500 !important;
+  font-weight: 550 !important;
   letter-spacing: -0.015em !important;
   color: var(--ag-dialog-title-fg) !important;
 }
@@ -787,6 +817,7 @@ html[data-ag-theme="monolith"] [role="dialog"] :is(.agy-card, [class*="agy-card"
   color: var(--ag-dialog-item-fg) !important;
 }
 
+/* Calm architectural focus ring on search/text inputs (ZERO alarm red) */
 html[data-ag-theme="monolith"] :is(
   input[placeholder*="Search"],
   input[data-ag-orig-placeholder*="Search"],
@@ -795,8 +826,8 @@ html[data-ag-theme="monolith"] :is(
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"])[class*="focus:border-ring"]
 ):is(:focus, :focus-visible) {
   outline: none !important;
-  border-color: var(--ag-accent) !important;
-  box-shadow: 0 0 0 1px var(--ag-accent-muted) !important;
+  border-color: var(--ag-input-focus-border) !important;
+  box-shadow: var(--ag-input-focus-shadow) !important;
 }
 
 /* 9. Plugin Frame & Embedded Studio/Pane Support */
@@ -811,7 +842,7 @@ html[data-ag-theme="monolith"][data-ag-page-type="plugin"] :is(button:not([role=
   border-radius: var(--ag-radius, 2px) !important;
 }
 
-/* Ultra-Sharp 2px Architectural Scrollbar */
+/* Ultra-Sharp 4px Architectural Scrollbar */
 html[data-ag-theme="monolith"] ::-webkit-scrollbar {
   width: 4px;
   height: 4px;
@@ -831,11 +862,11 @@ html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb:hover {
 }
 
 html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb:active {
-  background: var(--ag-accent);
+  background: var(--foreground);
 }
 
-/* 10. Full-Scene Architectural Backdrop — Tadao Ando Fair-Faced Concrete, Tie-Rod Cones,
-       Diagonal Skylight Shaft, Mineral Micro-Grain & 11px Registration Crosshairs (+) */
+/* 10. Full-Scene Architectural Backdrop — Tadao Ando Fair-Faced Concrete, P-Con Tie-Rod Cones,
+       Diagonal Skylight Shaft, Mineral Micro-Grain & 4-Corner Drafting Crosshairs (+) */
 html[data-ag-theme="monolith"] body[data-has-browser-hole="true"] :is(#ag-monolith-overlay, #ag-monolith-beam-layer),
 html[data-ag-theme="monolith"]:has([data-has-browser-hole="true"]) :is(#ag-monolith-overlay, #ag-monolith-beam-layer),
 html[data-ag-theme="monolith"][data-ag-studio-open="true"] :is(#ag-monolith-overlay, #ag-monolith-beam-layer) {
@@ -848,7 +879,7 @@ html[data-ag-theme="monolith"] #ag-monolith-beam-layer {
   pointer-events: none !important;
   user-select: none !important;
   -webkit-user-select: none !important;
-  z-index: 2;
+  z-index: 1;
   overflow: hidden;
 }
 
@@ -865,7 +896,7 @@ html[data-ag-theme="monolith"] #ag-monolith-beam-layer[data-compact="true"] {
   display: none !important;
 }
 
-/* Fair-faced concrete shuttering seams (280×140 2:1 module) + recessed P-con tie-rod cone holes */
+/* Fair-faced concrete shuttering seams (280×140 2:1 Japanese 3×6 tatami panel) + recessed P-con tie-rod cones (1/6, 3/6, 5/6 × 1/4, 3/4) */
 html[data-ag-theme="monolith"] #ag-monolith-overlay .ag-monolith-formwork {
   position: absolute;
   inset: 0;
@@ -875,11 +906,11 @@ html[data-ag-theme="monolith"] #ag-monolith-overlay .ag-monolith-formwork {
 }
 
 html[data-ag-theme="monolith"] #ag-monolith-overlay[data-mode="dark"] .ag-monolith-formwork {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='140' viewBox='0 0 280 140'%3E%3Cpath d='M0 0.5H280M0.5 0V140' fill='none' stroke='rgba(245,244,239,0.042)' stroke-width='1'/%3E%3Cg fill='rgba(0,0,0,0.34)' stroke='rgba(245,244,239,0.075)' stroke-width='0.75'%3E%3Ccircle cx='46' cy='38' r='2.6'/%3E%3Ccircle cx='140' cy='38' r='2.6'/%3E%3Ccircle cx='234' cy='38' r='2.6'/%3E%3Ccircle cx='46' cy='102' r='2.6'/%3E%3Ccircle cx='140' cy='102' r='2.6'/%3E%3Ccircle cx='234' cy='102' r='2.6'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='140' viewBox='0 0 280 140'%3E%3Cpath d='M0 0.5H280M0.5 0V140' fill='none' stroke='rgba(0,0,0,0.28)' stroke-width='1'/%3E%3Cpath d='M0 1.5H280M1.5 0V140' fill='none' stroke='rgba(245,244,239,0.036)' stroke-width='1'/%3E%3Cg fill='rgba(0,0,0,0.34)' stroke='rgba(245,244,239,0.072)' stroke-width='0.75'%3E%3Ccircle cx='46.67' cy='35' r='2.5'/%3E%3Ccircle cx='140' cy='35' r='2.5'/%3E%3Ccircle cx='233.33' cy='35' r='2.5'/%3E%3Ccircle cx='46.67' cy='105' r='2.5'/%3E%3Ccircle cx='140' cy='105' r='2.5'/%3E%3Ccircle cx='233.33' cy='105' r='2.5'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 html[data-ag-theme="monolith"] #ag-monolith-overlay[data-mode="light"] .ag-monolith-formwork {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='140' viewBox='0 0 280 140'%3E%3Cpath d='M0 0.5H280M0.5 0V140' fill='none' stroke='rgba(17,18,17,0.052)' stroke-width='1'/%3E%3Cg fill='rgba(17,18,17,0.085)' stroke='rgba(255,254,250,0.48)' stroke-width='0.75'%3E%3Ccircle cx='46' cy='38' r='2.6'/%3E%3Ccircle cx='140' cy='38' r='2.6'/%3E%3Ccircle cx='234' cy='38' r='2.6'/%3E%3Ccircle cx='46' cy='102' r='2.6'/%3E%3Ccircle cx='140' cy='102' r='2.6'/%3E%3Ccircle cx='234' cy='102' r='2.6'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='140' viewBox='0 0 280 140'%3E%3Cpath d='M0 0.5H280M0.5 0V140' fill='none' stroke='rgba(17,18,17,0.048)' stroke-width='1'/%3E%3Cpath d='M0 1.5H280M1.5 0V140' fill='none' stroke='rgba(255,254,250,0.36)' stroke-width='1'/%3E%3Cg fill='rgba(17,18,17,0.075)' stroke='rgba(255,254,250,0.46)' stroke-width='0.75'%3E%3Ccircle cx='46.67' cy='35' r='2.5'/%3E%3Ccircle cx='140' cy='35' r='2.5'/%3E%3Ccircle cx='233.33' cy='35' r='2.5'/%3E%3Ccircle cx='46.67' cy='105' r='2.5'/%3E%3Ccircle cx='140' cy='105' r='2.5'/%3E%3Ccircle cx='233.33' cy='105' r='2.5'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 /* Tadao Ando Diagonal Architectural Skylight Shaft SVG Styles (CSP-safe, zero inline style) */
@@ -907,12 +938,7 @@ html[data-ag-theme="monolith"] #ag-monolith-beam-layer .ag-monolith-beam-edge-st
 }
 
 html[data-ag-theme="monolith"] #ag-monolith-beam-layer .ag-monolith-beam-louver {
-  opacity: 0.36;
-}
-
-html[data-ag-theme="monolith"] #ag-monolith-beam-layer .ag-monolith-beam-datum {
-  fill: var(--ag-accent);
-  opacity: 0.48;
+  opacity: var(--ag-beam-louver-opacity, 0.30);
 }
 
 /* Tactile mineral micro-grain */
@@ -920,13 +946,13 @@ html[data-ag-theme="monolith"] #ag-monolith-overlay .ag-monolith-grain {
   position: absolute;
   inset: 0;
   pointer-events: none !important;
-  opacity: var(--ag-grain-opacity, 0.038);
+  opacity: var(--ag-grain-opacity, 0.036);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23m)'/%3E%3C/svg%3E");
   background-repeat: repeat;
   background-size: 180px 180px;
 }
 
-/* Intentional 11px × 11px Architectural 4-Corner Registration Crosshairs (+) */
+/* Quiet 9px × 9px Architectural 4-Corner Registration Crosshairs (+) */
 html[data-ag-theme="monolith"] #ag-monolith-overlay .ag-monolith-crosshairs {
   position: absolute;
   inset: 0;
@@ -935,8 +961,8 @@ html[data-ag-theme="monolith"] #ag-monolith-overlay .ag-monolith-crosshairs {
 
 html[data-ag-theme="monolith"] #ag-monolith-overlay .ag-monolith-mark {
   position: absolute;
-  width: 11px;
-  height: 11px;
+  width: 9px;
+  height: 9px;
   pointer-events: none !important;
 }
 
@@ -948,26 +974,20 @@ html[data-ag-theme="monolith"] #ag-monolith-overlay .ag-monolith-mark::after {
   pointer-events: none !important;
 }
 
-/* Horizontal 11px hairline of + */
+/* Horizontal 9px hairline of + */
 html[data-ag-theme="monolith"] #ag-monolith-overlay .ag-monolith-mark::before {
-  top: 5px;
+  top: 4px;
   left: 0;
-  width: 11px;
+  width: 9px;
   height: 1px;
 }
 
-/* Vertical 11px hairline of + */
+/* Vertical 9px hairline of + */
 html[data-ag-theme="monolith"] #ag-monolith-overlay .ag-monolith-mark::after {
   top: 0;
-  left: 5px;
+  left: 4px;
   width: 1px;
-  height: 11px;
-}
-
-/* Subtle Swiss Signal Red datum signature on the top-left origin crosshair */
-html[data-ag-theme="monolith"] #ag-monolith-overlay .ag-monolith-mark-tl::before,
-html[data-ag-theme="monolith"] #ag-monolith-overlay .ag-monolith-mark-tl::after {
-  background-color: var(--ag-crosshair-accent);
+  height: 9px;
 }
 
 html[data-ag-theme="monolith"] #ag-monolith-overlay .ag-monolith-mark-tl {

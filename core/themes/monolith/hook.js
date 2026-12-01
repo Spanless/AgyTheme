@@ -1,10 +1,11 @@
-// 清水美术馆 (Monolith Editorial v2) runtime hook
+// 清水美术馆 (Monolith Editorial v3) runtime hook
 // Plain function body compiled into THEME_HOOKS["monolith"] = function(ctx) { ... }
-// Mounts non-intrusive pointer-events:none architectural backdrop layers:
-// 1. #ag-monolith-overlay: fair-faced concrete formwork seams + P-con tie-rod cones,
-//    tactile mineral micro-grain, and 4-corner 11px registration crosshairs (+).
+// Mounts non-intrusive pointer-events:none architectural backdrop layers at z-index: 1:
+// 1. #ag-monolith-overlay: fair-faced concrete formwork seams (2:1 JIS panel) + P-con tie-rod cones,
+//    tactile mineral micro-grain, and quiet 4-corner 9px registration crosshairs (+).
 // 2. #ag-monolith-beam-layer: top-level sibling Tadao Ando diagonal skylight shaft so
-//    mix-blend-mode composites directly against the document without stacking-context isolation.
+//    mix-blend-mode composites directly against the document without stacking-context isolation
+//    and never sits over floating popovers or washes out light-mode text.
 
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var OVERLAY_ID = 'ag-monolith-overlay';
@@ -90,7 +91,7 @@ function buildBeamLayer(mode) {
   wrap.style.position = 'fixed';
   wrap.style.pointerEvents = 'none';
   wrap.style.userSelect = 'none';
-  wrap.style.zIndex = '2';
+  wrap.style.zIndex = '1';
 
   if (typeof doc.createElementNS !== 'function') {
     return wrap;
@@ -114,53 +115,44 @@ function buildBeamLayer(mode) {
     y2: '88%'
   });
   beamGrad.appendChild(svgEl('stop', { offset: '0%', 'class': 'ag-monolith-beam-stop-start' }));
-  beamGrad.appendChild(svgEl('stop', { offset: '54%', 'class': 'ag-monolith-beam-stop-mid' }));
+  beamGrad.appendChild(svgEl('stop', { offset: '52%', 'class': 'ag-monolith-beam-stop-mid' }));
   beamGrad.appendChild(svgEl('stop', { offset: '100%', 'class': 'ag-monolith-beam-stop-end' }));
 
   var edgeGrad = svgEl('linearGradient', {
     id: 'ag-monolith-beam-edge-grad',
     x1: '100%',
     y1: '0%',
-    x2: '42%',
-    y2: '82%'
+    x2: '40%',
+    y2: '80%'
   });
   edgeGrad.appendChild(svgEl('stop', { offset: '0%', 'class': 'ag-monolith-beam-edge-start' }));
-  edgeGrad.appendChild(svgEl('stop', { offset: '72%', 'class': 'ag-monolith-beam-stop-end' }));
+  edgeGrad.appendChild(svgEl('stop', { offset: '70%', 'class': 'ag-monolith-beam-stop-end' }));
 
   defs.appendChild(beamGrad);
   defs.appendChild(edgeGrad);
   svg.appendChild(defs);
 
-  // Sweeping diagonal architectural skylight shaft cutting across the exhibition concrete wall
+  // Single sweeping Tadao Ando diagonal architectural skylight shaft across fair-faced concrete
   svg.appendChild(svgEl('polygon', {
-    points: '720,0 1200,0 1200,195 500,900 130,900',
+    points: '735,0 1200,0 1200,185 510,900 155,900',
     fill: 'url(#ag-monolith-beam-grad)'
   }));
 
-  // Secondary parallel louver light slit (Chichu Art Museum geometry)
+  // Restrained secondary parallel louver light slit (Chichu Art Museum geometry)
   svg.appendChild(svgEl('polygon', {
     'class': 'ag-monolith-beam-louver',
-    points: '945,0 1018,0 415,900 350,900',
+    points: '960,0 1024,0 426,900 370,900',
     fill: 'url(#ag-monolith-beam-grad)'
   }));
 
-  // Crisp architectural bevel edge along the leading light plane
+  // Razor-clean architectural bevel edge along the leading light plane
   svg.appendChild(svgEl('line', {
-    x1: '720',
+    x1: '735',
     y1: '0',
-    x2: '130',
+    x2: '155',
     y2: '900',
     stroke: 'url(#ag-monolith-beam-edge-grad)',
     'stroke-width': '1'
-  }));
-
-  // Subtle Swiss Signal Red skylight aperture datum tick at ceiling edge
-  svg.appendChild(svgEl('rect', {
-    'class': 'ag-monolith-beam-datum',
-    x: '720',
-    y: '0',
-    width: '52',
-    height: '2'
   }));
 
   wrap.appendChild(svg);
@@ -177,7 +169,7 @@ function buildOverlayNode(mode) {
   el.style.position = 'fixed';
   el.style.pointerEvents = 'none';
   el.style.userSelect = 'none';
-  el.style.zIndex = '2';
+  el.style.zIndex = '1';
 
   if (!isPluginFrame) {
     var formwork = doc.createElement('div');
