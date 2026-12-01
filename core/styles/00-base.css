@@ -30,6 +30,15 @@ body[data-agy-font] :where(.font-mono) {
 
 :root {
   --ag-chat-font-size: 15px;
+  --ag-menu-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.10);
+}
+
+:root,
+html,
+body,
+body[data-agy-theme] {
+  --popover: var(--ag-menu-bg, var(--card));
+  --popover-foreground: var(--ag-menu-item-fg, var(--foreground));
 }
 
 body,
@@ -182,15 +191,55 @@ html[data-ag-theme] #antigravity\.agentSidePanelInputBox [data-testid="voice-liv
   font-family: var(--font-sans) !important;
 }
 
+[id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+[id="antigravity.agentSidePanelInputBox"] > div[class*="bottom-full"],
+[id="antigravity.agentSidePanelInputBox"] div.bg-card[class*="bottom-full"],
+[id="antigravity.agentSidePanelInputBox"] :is([role="listbox"], [role="menu"]),
+[role="menu"],
+[role="listbox"],
+[data-select-popup],
+.agy-overlay,
+[data-radix-menu-content],
+[data-radix-popper-content-wrapper] > div,
+.agy-fastpick,
+.quick-input-widget {
+  background-color: var(--ag-menu-bg, var(--card)) !important;
+  border: 1px solid var(--ag-menu-border, var(--border)) !important;
+  box-shadow: var(--ag-menu-shadow) !important;
+  isolation: isolate;
+}
+
+[id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+[id="antigravity.agentSidePanelInputBox"] > div[class*="bottom-full"],
+[id="antigravity.agentSidePanelInputBox"] div.bg-card[class*="bottom-full"] {
+  z-index: 60;
+}
+
+:is(
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  [id="antigravity.agentSidePanelInputBox"] > div[class*="bottom-full"],
+  [id="antigravity.agentSidePanelInputBox"] div.bg-card[class*="bottom-full"],
+  [data-radix-popper-content-wrapper] > div,
+  [data-select-popup],
+  .agy-overlay,
+  .agy-fastpick,
+  .quick-input-widget
+) :is([role="listbox"], [role="menu"]) {
+  border: none !important;
+  box-shadow: none !important;
+}
+
 [role="option"]:not([data-disabled]),
 [data-testid="title-menu-bar-option"],
-[role="menu"] :is([role="menuitem"], .agy-overlay-item, [class*="truncate"], [class*="text-xs"], [class*="text-[13px]"], span),
+[role="menu"] :is([role="menuitem"], .agy-overlay-item, [class*="truncate"]:not([class*="text-muted"]), [class*="text-xs"]:not([class*="text-muted"]), [class*="text-[13px]"]:not([class*="text-muted"]), span:not([class*="text-muted"])),
 .agy-overlay .agy-overlay-item {
   color: var(--ag-menu-item-fg, var(--foreground));
 }
 
-[role="menu"] :is([class*="font-medium"], [class*="text-muted-foreground"], h2, h3, h4),
-.agy-overlay :is([class*="font-medium"], [class*="text-muted-foreground"]) {
+[role="menu"] :is([class*="font-medium"], [class*="text-muted-foreground"], [class*="text-muted"], h2, h3, h4),
+[role="listbox"] :is([class*="text-muted-foreground"], [class*="text-muted"]),
+[id="antigravity.agentSidePanelInputBox"] :is([role="listbox"], [role="menu"], [class*="bottom-full"]) :is([class*="text-muted-foreground"], [class*="text-muted"]),
+.agy-overlay :is([class*="font-medium"], [class*="text-muted-foreground"], [class*="text-muted"]) {
   color: var(--ag-menu-header-fg, var(--muted-foreground));
 }
 

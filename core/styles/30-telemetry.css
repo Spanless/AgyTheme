@@ -335,6 +335,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   --ag-tt-border: var(--border, rgba(15, 23, 42, 0.11));
   --ag-tt-border-strong: var(--card-border, var(--border, rgba(15, 23, 42, 0.15)));
   --ag-tt-shadow: 0 14px 34px -6px rgba(15, 23, 42, 0.15), 0 2px 8px -2px rgba(15, 23, 42, 0.06);
+  --ag-tt-pill-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   --ag-tt-surface: color-mix(in srgb, var(--foreground, #0F172A) 4.2%, transparent);
   --ag-tt-surface-hover: color-mix(in srgb, var(--foreground, #0F172A) 6.5%, transparent);
   --ag-tt-surface-active: color-mix(in srgb, var(--foreground, #0F172A) 10%, transparent);
@@ -372,6 +373,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   --ag-tt-border: var(--border, rgba(255, 255, 255, 0.095));
   --ag-tt-border-strong: var(--card-border, var(--border, rgba(255, 255, 255, 0.14)));
   --ag-tt-shadow: 0 22px 48px -8px rgba(0, 0, 0, 0.68), 0 4px 12px rgba(0, 0, 0, 0.38), inset 0 1px 0 color-mix(in srgb, var(--foreground, #FFFFFF) 5%, transparent);
+  --ag-tt-pill-shadow: 0 1px 3px rgba(0, 0, 0, 0.34);
   --ag-tt-surface: color-mix(in srgb, var(--foreground, #FFFFFF) 4.8%, transparent);
   --ag-tt-surface-hover: color-mix(in srgb, var(--foreground, #FFFFFF) 7.2%, transparent);
   --ag-tt-surface-active: color-mix(in srgb, var(--foreground, #FFFFFF) 11%, transparent);
@@ -740,13 +742,13 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   height: 28px;
   margin-right: 2px;
   padding: 0;
-  border: none !important;
+  border: 1px solid transparent !important;
   border-radius: var(--ag-dk-pill-radius, var(--ag-radius-sm, 7px));
   background: transparent !important;
   color: var(--ag-tt-ink-3) !important;
   cursor: pointer;
   flex: 0 0 auto;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
   -webkit-app-region: no-drag;
 }
 
@@ -762,8 +764,14 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   color: var(--ag-tt-ink) !important;
 }
 
+#ag-telemetry-dock-btn:focus-visible {
+  outline: none;
+  border-color: var(--ag-tt-accent) !important;
+}
+
 #ag-telemetry-dock-btn.is-active {
   background-color: var(--ag-tt-surface-active) !important;
+  border-color: var(--ag-tt-border-strong) !important;
   color: var(--ag-tt-ink) !important;
 }
 
@@ -915,13 +923,18 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   display: inline-flex;
   align-items: center;
   padding: 1px 6px;
-  border: none;
+  border: 1px solid color-mix(in srgb, var(--ag-tt-accent) 22%, transparent);
   border-radius: var(--ag-dk-pill-radius);
   background-color: var(--ag-tt-accent-bg);
   color: var(--ag-tt-accent);
   font-size: 10px;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+#ag-telemetry-dock .ag-dk-pin:hover {
+  border-color: color-mix(in srgb, var(--ag-tt-accent) 42%, transparent);
 }
 
 #ag-telemetry-dock .ag-dk-sec-ctx {
@@ -1066,7 +1079,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   gap: 8px;
   width: 100%;
   padding: 2.5px 6px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--ag-dk-pill-radius);
   background: transparent;
   color: var(--ag-tt-ink-2);
@@ -1075,7 +1088,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   line-height: 1.35;
   text-align: left;
   cursor: default;
-  transition: background-color 0.11s ease, color 0.11s ease;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
 #ag-telemetry-dock .ag-dk-crow.is-exp {
@@ -1084,11 +1097,18 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
 
 #ag-telemetry-dock .ag-dk-crow:hover {
   background-color: var(--ag-tt-surface);
+  border-color: var(--ag-tt-hairline);
   color: var(--ag-tt-ink);
+}
+
+#ag-telemetry-dock .ag-dk-crow:focus-visible {
+  outline: none;
+  border-color: var(--ag-tt-accent);
 }
 
 #ag-telemetry-dock .ag-dk-crow.is-open {
   background-color: var(--ag-tt-surface-hover);
+  border-color: var(--ag-tt-border);
   color: var(--ag-tt-ink);
 }
 
@@ -1225,34 +1245,44 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
 
 #ag-telemetry-dock .ag-dk-pills {
   display: inline-flex;
+  align-items: center;
   gap: 2px;
   padding: 2px;
+  border: 1px solid var(--ag-tt-border);
   border-radius: var(--ag-dk-pill-radius);
   background-color: var(--ag-tt-surface);
 }
 
 #ag-telemetry-dock .ag-dk-pills button {
-  padding: 2px 7px;
-  border: none;
-  border-radius: max(0px, calc(var(--ag-dk-pill-radius) - 1.5px));
+  padding: 2px 7.5px;
+  border: 1px solid transparent;
+  border-radius: max(0px, calc(var(--ag-dk-pill-radius) - 2px));
   background: transparent;
   font-family: inherit;
   font-size: 10px;
   font-weight: 500;
+  line-height: 1.35;
   color: var(--ag-tt-ink-3);
   cursor: pointer;
-  transition: background-color 0.12s, color 0.12s;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 #ag-telemetry-dock .ag-dk-pills button:hover {
   color: var(--ag-tt-ink);
+  background-color: var(--ag-tt-surface-hover);
+}
+
+#ag-telemetry-dock .ag-dk-pills button:focus-visible {
+  outline: none;
+  border-color: var(--ag-tt-accent);
 }
 
 #ag-telemetry-dock .ag-dk-pills button.is-active {
   background-color: var(--ag-tt-bg);
+  border-color: var(--ag-tt-border-strong);
   color: var(--ag-tt-ink);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--ag-tt-pill-shadow);
 }
 
 #ag-telemetry-dock .ag-dk-tlscroll {
@@ -1372,37 +1402,25 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
 
 #ag-telemetry-dock .ag-dk-tseg {
   position: absolute;
-  top: 0;
+  top: 2px;
   bottom: 0;
-  border-radius: 3px;
+  border-radius: max(3px, min(var(--ag-dk-bar-radius), 5px));
+  background-color: var(--ag-tt-surface);
+  border: 1px solid transparent;
   overflow: visible;
   cursor: default;
-  transition: background-color 0.12s;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
-#ag-telemetry-dock .ag-dk-tseg::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  border-radius: 1px;
-  background-color: var(--ag-tt-border-strong);
-  transition: background-color 0.12s;
-}
-
-#ag-telemetry-dock .ag-dk-tseg.is-cur::before {
-  background-color: var(--ag-tt-ink-3);
+#ag-telemetry-dock .ag-dk-tseg.is-cur {
+  background-color: var(--ag-tt-bg);
+  border-color: var(--ag-tt-border-strong);
 }
 
 #ag-telemetry-dock .ag-dk-tseg:hover {
   z-index: 2;
-  background-color: var(--ag-tt-surface);
-}
-
-#ag-telemetry-dock .ag-dk-tseg:hover::before {
-  background-color: var(--ag-tt-ink-2);
+  background-color: var(--ag-tt-surface-hover);
+  border-color: var(--ag-tt-border-strong);
 }
 
 #ag-telemetry-dock .ag-dk-tseg:hover .ag-dk-tlbl {
@@ -1411,7 +1429,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
 
 #ag-telemetry-dock .ag-dk-tlbl {
   position: absolute;
-  top: calc(50% + 1px);
+  top: 50%;
   transform: translate(-50%, -50%);
   font-size: 9.5px !important;
   font-weight: 550 !important;
@@ -1423,7 +1441,8 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
 }
 
 #ag-telemetry-dock .ag-dk-tseg.is-cur .ag-dk-tlbl {
-  color: var(--ag-tt-ink-2) !important;
+  color: var(--ag-tt-ink) !important;
+  font-weight: 600 !important;
 }
 
 #ag-telemetry-dock .ag-dk-sec-dist {
@@ -1600,6 +1619,11 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   border: 1px solid transparent;
   transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
   cursor: default;
+}
+
+#ag-telemetry-dock .ag-dk-frow:hover {
+  background-color: var(--ag-tt-surface-hover);
+  border-color: var(--ag-tt-border);
 }
 
 #ag-telemetry-dock .ag-dk-frow.is-zero {

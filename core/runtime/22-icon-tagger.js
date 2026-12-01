@@ -8,7 +8,11 @@
       '#ag-telemetry-dock, #ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-hover, ' +
       '#ag-studio-overlay, #ag-studio-iframe, [data-ag-scene-bg], [data-ag-icon-ignore], ' +
       '[data-markdown-root], .prose, .markdown, [data-testid="user-message-content"], ' +
-      '.monaco-editor, .monaco-diff-editor, .xterm';
+      '.monaco-editor, .monaco-diff-editor, .xterm, ' +
+      '[role="listbox"], [role="menu"], [role="option"], [role="menuitem"], ' +
+      '[data-radix-popper-content-wrapper], [data-radix-menu-content], ' +
+      '[data-select-popup], .agy-overlay, .agy-fastpick, .quick-input-widget, ' +
+      '[class*="bottom-full"]';
 
     const SIDEBAR_SELECTOR = '.bg-sidebar, aside, [data-testid="sidebar"]';
     const COMPOSER_SELECTOR =
@@ -276,8 +280,19 @@
         return '';
       }
 
-      const host = svg.closest('button, a, [role="button"], [role="menuitem"]');
+      const host = svg.closest('button, a, [role="button"]');
       const inComposer = Boolean(svg.closest(COMPOSER_SELECTOR));
+      if (inComposer) {
+        const bgCard = svg.closest('.bg-card');
+        if (
+          bgCard &&
+          !matchesSel(bgCard, '.surface-composer-card') &&
+          typeof bgCard.querySelector === 'function' &&
+          !bgCard.querySelector('[data-lexical-editor="true"]')
+        ) {
+          return '';
+        }
+      }
       const inSidebar = Boolean(svg.closest(SIDEBAR_SELECTOR));
       const inConvRow = Boolean(svg.closest('[data-testid="conversation-row-sidebar"]'));
       const inHeaderOrTopbar = Boolean(

@@ -32,7 +32,7 @@ html[data-ag-theme="classic"] body[data-agy-theme][data-newux-theme="onyx"] .sur
 html[data-ag-theme="classic"] :is(
   .surface-composer-card.bg-card,
   [id="antigravity.agentSidePanelInputBox"] .surface-composer-card,
-  [id="antigravity.agentSidePanelInputBox"] > div.bg-card
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"]):not([role="menu"])
 ) {
   background-color: transparent !important;
   border: none !important;
@@ -41,37 +41,106 @@ html[data-ag-theme="classic"] :is(
   outline: none !important;
 }
 
-html[data-ag-theme="classic"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card) {
+html[data-ag-theme="classic"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(.bg-card):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]):not([data-radix-popper-content-wrapper]):not(:has([role="listbox"])):not(:has([role="menu"])) {
   border-bottom: 1px solid var(--ag-composer-divider) !important;
 }
 
-html[data-ag-theme="classic"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card) :is(button, span, svg) {
+html[data-ag-theme="classic"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(.bg-card):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]):not([data-radix-popper-content-wrapper]):not(:has([role="listbox"])):not(:has([role="menu"])) :is(button, span, svg) {
   color: var(--ag-composer-top-fg) !important;
 }
 
-html[data-ag-theme="classic"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card) button:is(:hover, :focus-visible, [data-state="open"], [aria-expanded="true"]) {
+html[data-ag-theme="classic"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(.bg-card):not([role="listbox"]):not([role="menu"]):not([class*="bottom-full"]):not([data-radix-popper-content-wrapper]):not(:has([role="listbox"])):not(:has([role="menu"])) button:is(:hover, :focus-visible, [data-state="open"], [aria-expanded="true"]) {
   background-color: var(--ag-composer-top-hover-bg) !important;
   color: var(--ag-composer-top-hover-fg) !important;
 }
 
-html[data-ag-theme="classic"] #antigravity\.agentSidePanelInputBox :is([class*="text-secondary-foreground"], button, span):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *) {
+html[data-ag-theme="classic"] #antigravity\.agentSidePanelInputBox :is([class*="text-secondary-foreground"], button, span):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *):not([class*="text-muted"]):not([role="listbox"] *):not([role="menu"] *):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper] *):not([data-radix-menu-content] *):not([id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) *):not(.bg-popover *):not(.surface-glass *) {
   font-weight: 500;
   letter-spacing: 0.005em;
 }
 
 html[data-ag-theme="classic"] #antigravity\.agentSidePanelInputBox :is(
-  [class*="text-secondary-foreground"]:not(#ag-live-metrics-pill *):not(.ag-live-metrics-pill *),
+  [class*="text-secondary-foreground"]:not([id="ag-live-metrics-pill"] *):not(.ag-live-metrics-pill *),
   button:not([data-testid="send-button"]):not(.agy-send-button):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]),
-  span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not(#ag-live-metrics-pill):not(#ag-live-metrics-pill *):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *),
+  span:not([data-testid="voice-live-pill"]):not([data-testid="voice-live-pill"] *):not(.agy-send-button):not(.agy-send-button *):not([data-testid="input-cancel-button"] *):not([id="ag-live-metrics-pill"]):not([id="ag-live-metrics-pill"] *):not(.ag-live-metrics-pill):not(.ag-live-metrics-pill *),
   svg:not([data-testid="voice-live-pill"] *):not([data-testid="send-button"] *):not(.agy-send-button *):not([data-testid="input-cancel-button"] *)
-):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *) {
+):not([data-lexical-editor="true"]):not([data-lexical-editor="true"] *):not([class*="text-muted"]):not([role="listbox"] *):not([role="menu"] *):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper] *):not([data-radix-menu-content] *):not([id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) *):not(.bg-popover *):not(.surface-glass *) {
   color: var(--ag-composer-ctrl-fg) !important;
   opacity: 1 !important;
 }
 
-html[data-ag-theme="classic"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):hover,
-html[data-ag-theme="classic"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):hover :is(span, svg) {
+html[data-ag-theme="classic"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not([role="listbox"] *):not([role="menu"] *):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper] *):not([data-radix-menu-content] *):not([id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) *):not(.bg-popover *):not(.surface-glass *):hover,
+html[data-ag-theme="classic"] #antigravity\.agentSidePanelInputBox button:not([data-testid="send-button"]):not([data-testid="voice-start-button"]):not([data-testid="input-cancel-button"]):not([role="listbox"] *):not([role="menu"] *):not([class*="bottom-full"] *):not([data-radix-popper-content-wrapper] *):not([data-radix-menu-content] *):not([id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) *):not(.bg-popover *):not(.surface-glass *):hover :is(span, svg) {
   color: var(--ag-composer-ctrl-hover-fg) !important;
+}
+
+html[data-ag-theme="classic"] :is(
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  #antigravity\.agentSidePanelInputBox > div[class*="bottom-full"],
+  [id="antigravity.agentSidePanelInputBox"] > div[class*="bottom-full"],
+  #antigravity\.agentSidePanelInputBox div.bg-card[class*="bottom-full"],
+  [id="antigravity.agentSidePanelInputBox"] :is([role="listbox"], [role="menu"]),
+  [role="menu"],
+  [role="listbox"],
+  [data-select-popup],
+  div.bg-popover,
+  .agy-overlay,
+  [data-radix-menu-content],
+  [data-radix-popper-content-wrapper] > div,
+  .agy-fastpick,
+  .quick-input-widget,
+  .surface-glass:not([data-has-browser-hole="true"]):not(.surface-composer):not(.surface-composer-card):not(.agy-user-bubble)
+) {
+  background-color: var(--ag-menu-bg, var(--card)) !important;
+  border: 1px solid var(--ag-menu-border, var(--border)) !important;
+  box-shadow: var(--ag-menu-shadow) !important;
+  isolation: isolate;
+}
+
+html[data-ag-theme="classic"] :is(
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  #antigravity\.agentSidePanelInputBox > div[class*="bottom-full"],
+  #antigravity\.agentSidePanelInputBox div.bg-card[class*="bottom-full"],
+  [data-radix-popper-content-wrapper] > div,
+  [data-select-popup],
+  div.bg-popover,
+  .agy-overlay,
+  .agy-fastpick,
+  .quick-input-widget
+) :is([role="listbox"], [role="menu"]) {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+html[data-ag-theme="classic"] :is(
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  #antigravity\.agentSidePanelInputBox > div[class*="bottom-full"]
+) :is(button, span, svg):not([class*="text-muted"]) {
+  color: var(--ag-menu-item-fg) !important;
+}
+
+html[data-ag-theme="classic"] :is(
+  [role="menu"] [role="menuitem"],
+  [role="listbox"] [role="option"],
+  .agy-overlay .agy-overlay-item,
+  #antigravity\.agentSidePanelInputBox > div[class*="bottom-full"] :is(button, [role="option"], [role="menuitem"]),
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"])
+):is(:hover, [data-highlighted], [aria-selected="true"], [data-selected="true"]) {
+  background-color: var(--ag-menu-item-hover-bg) !important;
+  color: var(--ag-menu-item-hover-fg) !important;
+}
+
+html[data-ag-theme="classic"] :is(
+  [role="menu"],
+  [role="listbox"],
+  .bg-popover,
+  .agy-overlay,
+  #antigravity\.agentSidePanelInputBox > div[class*="bottom-full"],
+  #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
+) :is([class*="text-muted-foreground"], [class*="text-muted"]) {
+  color: var(--ag-menu-header-fg) !important;
+  font-weight: 400;
 }
 
 html[data-ag-theme="classic"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button),
@@ -149,7 +218,7 @@ html[data-ag-theme="classic"] :is([data-testid="conversation-row-sidebar"][data-
   background-color: var(--ag-sidebar-selected-bg) !important;
   --row-bg: var(--ag-sidebar-selected-bg) !important;
   border-radius: 8px !important;
-  box-shadow: none !important;
+  box-shadow: inset 0 0 0 1px var(--ag-sidebar-selected-border) !important;
 }
 
 html[data-ag-theme="classic"] :is(
@@ -166,7 +235,7 @@ html[data-ag-theme="classic"] :is(
 
 html[data-ag-theme="classic"] .bg-sidebar :is([class*="text-muted"], [class*="text-[11px]"], [class*="uppercase"]) {
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.015em;
   color: var(--ag-sidebar-muted-fg) !important;
 }
 
@@ -187,21 +256,27 @@ html[data-ag-theme="classic"] :is([data-markdown-root], [data-testid="user-messa
   font-weight: 600;
 }
 
-html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) :is(h1, h2) {
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) h1 {
+  letter-spacing: -0.025em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--ag-prose-heading-rule);
+}
+
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) h2 {
   letter-spacing: -0.02em;
-  padding-bottom: 0.28em;
+  padding-bottom: 0.26em;
   border-bottom: 1px solid var(--ag-prose-heading-rule);
 }
 
 html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) h3 {
-  letter-spacing: -0.012em;
+  letter-spacing: -0.014em;
 }
 
 html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) blockquote {
   background-color: var(--ag-blockquote-bg);
-  border-left: 2.5px solid var(--ag-blockquote-border);
-  border-radius: 0 8px 8px 0;
-  padding: 0.55em 0.9em;
+  border: 1px solid var(--ag-blockquote-border);
+  border-radius: 9px;
+  padding: 0.62em 0.96em;
   color: var(--ag-blockquote-fg);
 }
 
@@ -224,7 +299,7 @@ html[data-ag-theme="classic"] :is([data-markdown-root], .select-text, .prose, .m
 html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) hr {
   border: 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--ag-hr-color) 16%, var(--ag-hr-color) 84%, transparent);
+  background: linear-gradient(90deg, transparent, var(--ag-hr-color) 14%, var(--ag-hr-color) 86%, transparent);
 }
 
 html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) table {
@@ -234,7 +309,7 @@ html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) table
 
 html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) :is(th, td) {
   border: 1px solid var(--ag-table-border);
-  padding: 0.42em 0.72em;
+  padding: 0.44em 0.74em;
 }
 
 html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) thead th {
@@ -253,6 +328,7 @@ html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) :is(u
 
 html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) a {
   color: var(--link);
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 
@@ -265,8 +341,9 @@ html[data-ag-theme="classic"] .agy-user-bubble {
 
 html[data-ag-theme="classic"] #ag-sidebar-studio-btn[data-active="true"] {
   background-color: var(--ag-sidebar-selected-bg);
+  border-color: var(--ag-sidebar-selected-border);
   color: var(--ag-sidebar-selected-fg);
-  box-shadow: inset 2px 0 0 var(--ag-sidebar-active-indicator);
+  box-shadow: none;
 }
 
 html[data-ag-theme="classic"] ::-webkit-scrollbar {

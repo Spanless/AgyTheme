@@ -125,23 +125,29 @@
         '#' + STUDIO_ITEM_ID + '{list-style:none;margin:0;padding:0;}\n' +
         '#' + STUDIO_BTN_ID + '{' +
         'display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;margin:0;' +
-        'border:0;border-radius:var(--ag-radius-btn,6px);background:transparent;' +
+        'border:1px solid transparent;border-radius:var(--ag-radius-btn,6px);background:transparent;' +
         'color:var(--ag-sidebar-fg,var(--foreground,inherit));font-family:inherit;font-size:13px;' +
         'font-weight:500;line-height:1.2;letter-spacing:0;text-align:left;cursor:pointer;' +
-        'user-select:none;box-sizing:border-box;transition:background-color 0.14s ease,color 0.14s ease;' +
+        'user-select:none;box-sizing:border-box;transition:background-color 0.14s ease,color 0.14s ease,border-color 0.14s ease;' +
         '-webkit-app-region:no-drag;' +
         '}\n' +
         '#' + STUDIO_BTN_ID + ':hover{' +
         'background-color:var(--sidebar-muted,rgba(128,128,128,0.10));' +
+        'color:var(--ag-sidebar-row-hover-fg,var(--foreground,inherit));' +
+        '}\n' +
+        '#' + STUDIO_BTN_ID + ':focus-visible{' +
+        'outline:none;border-color:var(--ag-accent,var(--primary,rgba(128,128,128,0.42)));' +
         '}\n' +
         '#' + STUDIO_BTN_ID + '[data-active="true"]{' +
-        'background-color:var(--sidebar-secondary,rgba(128,128,128,0.16));' +
+        'background-color:var(--ag-sidebar-selected-bg,var(--sidebar-secondary,rgba(128,128,128,0.16)));' +
+        'border-color:var(--ag-sidebar-selected-border,var(--sidebar-border,var(--border,rgba(128,128,128,0.16))));' +
         'color:var(--ag-sidebar-selected-fg,var(--foreground,inherit));' +
         '}\n' +
         '#' + STUDIO_BTN_ID + ' .ag-sb-icon{' +
         'display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;' +
-        'flex-shrink:0;opacity:0.82;color:currentColor;' +
+        'flex-shrink:0;opacity:0.80;color:currentColor;transition:opacity 0.14s ease;' +
         '}\n' +
+        '#' + STUDIO_BTN_ID + ':hover .ag-sb-icon,' +
         '#' + STUDIO_BTN_ID + '[data-active="true"] .ag-sb-icon{opacity:1;}\n' +
         '#' + STUDIO_BTN_ID + ' .ag-sb-label{' +
         'flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' +
@@ -152,7 +158,7 @@
         'background-color:var(--ag-accent,var(--primary,#2B7FFF));opacity:0;transform:scale(0.6);' +
         'transition:opacity 0.16s ease,transform 0.16s ease,background-color 0.16s ease;' +
         '}\n' +
-        '#' + STUDIO_BTN_ID + '[data-active="true"] .ag-sb-dot{opacity:0.88;transform:scale(1);}\n' +
+        '#' + STUDIO_BTN_ID + '[data-active="true"] .ag-sb-dot{opacity:0.82;transform:scale(1);}\n' +
         '#' + STUDIO_BTN_ID + '[data-compact="true"]{justify-content:center;padding:0;gap:0;}\n' +
         '#' + STUDIO_BTN_ID + '[data-compact="true"] .ag-sb-label,' +
         '#' + STUDIO_BTN_ID + '[data-compact="true"] .ag-sb-dot{display:none;}\n' +
