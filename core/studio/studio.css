@@ -3,11 +3,31 @@
 :root {
   --st-bg: var(--ag-studio-bg, var(--background, #FFFFFF));
   --st-surface: var(--ag-studio-card, var(--ag-studio-surface, var(--card, #FFFFFF)));
-  --st-surface-active: color-mix(in srgb, var(--st-surface) 96%, #FFFFFF);
+  --st-surface-active: color-mix(in srgb, var(--st-surface) 97%, #FFFFFF);
+  --st-catchlight: rgba(255, 255, 255, 0.92);
+  --st-catchlight-soft: rgba(255, 255, 255, 0.68);
   --st-recessed: color-mix(in srgb, var(--st-ink) 4.8%, var(--st-bg));
-  --st-recessed-border: color-mix(in srgb, var(--st-ink) 8.5%, transparent);
-  --st-pill-border: color-mix(in srgb, var(--st-ink) 13%, transparent);
-  --st-pill-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 0.5px 1px rgba(0, 0, 0, 0.04);
+  --st-recessed-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-ink) 6.4%, var(--st-bg)) 0%,
+    color-mix(in srgb, var(--st-ink) 4.4%, var(--st-bg)) 52%,
+    color-mix(in srgb, var(--st-ink) 3.4%, var(--st-bg)) 100%
+  );
+  --st-recessed-border: color-mix(in srgb, var(--st-ink) 9.5%, transparent);
+  --st-recessed-shadow:
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.068),
+    inset 0 0.5px 1px rgba(0, 0, 0, 0.042);
+  --st-pill-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-surface) 99%, #FFFFFF) 0%,
+    var(--st-surface) 54%,
+    color-mix(in srgb, var(--st-surface) 95.5%, var(--st-ink)) 100%
+  );
+  --st-pill-border: color-mix(in srgb, var(--st-ink) 14%, transparent);
+  --st-pill-shadow:
+    inset 0 1px 0 var(--st-catchlight),
+    0 1.5px 3.5px rgba(0, 0, 0, 0.08),
+    0 0.5px 1px rgba(0, 0, 0, 0.05);
   --st-ink: var(--ag-studio-ink, var(--ag-studio-fg, var(--foreground, #111114)));
   --st-ink-2: var(--secondary-foreground, color-mix(in srgb, var(--st-ink) 80%, transparent));
   --st-ink-3: var(--ag-studio-muted, var(--ag-studio-ink-muted, var(--muted-foreground, #6B6E78)));
@@ -18,15 +38,66 @@
   --st-accent-fg: var(--primary-foreground, #FFFFFF);
   --st-hover: color-mix(in srgb, var(--st-ink) 4.5%, transparent);
   --st-track: color-mix(in srgb, var(--st-ink) 12%, var(--st-bg));
-  --st-sw-border: color-mix(in srgb, var(--st-ink) 14%, transparent);
-  --st-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.035), 0 4px 14px rgba(0, 0, 0, 0.028);
-  --st-card-hover-shadow: 0 10px 26px rgba(0, 0, 0, 0.075), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --st-track-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-ink) 15%, var(--st-bg)) 0%,
+    color-mix(in srgb, var(--st-ink) 11.5%, var(--st-bg)) 52%,
+    color-mix(in srgb, var(--st-ink) 9.5%, var(--st-bg)) 100%
+  );
+  --st-sw-border: color-mix(in srgb, var(--st-ink) 15%, transparent);
+  --st-sw-track-shadow:
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.12),
+    inset 0 0.5px 1px rgba(0, 0, 0, 0.06);
+  --st-sw-thumb-bg: linear-gradient(180deg, #FFFFFF 0%, #F7F7F9 54%, #ECEEF2 100%);
+  --st-sw-thumb-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 1.5px 3px rgba(0, 0, 0, 0.24),
+    0 0.5px 1px rgba(0, 0, 0, 0.12);
+  --st-btn-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-surface) 99%, #FFFFFF) 0%,
+    var(--st-surface) 52%,
+    color-mix(in srgb, var(--st-surface) 96%, var(--st-ink)) 100%
+  );
+  --st-btn-shadow:
+    inset 0 1px 0 var(--st-catchlight),
+    0 1px 2.5px rgba(0, 0, 0, 0.055);
+  --st-btn-primary-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-accent) 88%, #FFFFFF) 0%,
+    var(--st-accent) 52%,
+    color-mix(in srgb, var(--st-accent) 88%, #000000) 100%
+  );
+  --st-btn-primary-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 2px 7px -1px color-mix(in srgb, var(--st-accent) 34%, transparent);
+  --st-card-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-surface) 99%, #FFFFFF) 0%,
+    var(--st-surface) 56%,
+    color-mix(in srgb, var(--st-surface) 97%, var(--st-ink)) 100%
+  );
+  --st-card-shadow:
+    inset 0 1px 0 var(--st-catchlight-soft),
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 6px 18px -4px rgba(0, 0, 0, 0.06);
+  --st-card-hover-shadow:
+    inset 0 1px 0 var(--st-catchlight),
+    0 14px 32px -8px rgba(0, 0, 0, 0.11),
+    0 3px 8px -2px rgba(0, 0, 0, 0.055);
   --st-card-active-border: color-mix(in srgb, var(--st-accent) 72%, var(--st-border-strong));
   --st-card-active-shadow:
-    0 0 0 2px color-mix(in srgb, var(--st-accent) 13%, transparent),
-    0 8px 22px rgba(0, 0, 0, 0.06);
-  --st-card-active-foot: color-mix(in srgb, var(--st-accent) 4.5%, var(--st-surface));
-  --st-stage-frame: color-mix(in srgb, var(--st-ink) 7%, transparent);
+    inset 0 1px 0 var(--st-catchlight),
+    0 0 0 2px color-mix(in srgb, var(--st-accent) 15%, transparent),
+    0 12px 28px -6px rgba(0, 0, 0, 0.10);
+  --st-card-active-foot: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-accent) 6.5%, var(--st-surface)) 0%,
+    color-mix(in srgb, var(--st-accent) 4.2%, var(--st-surface)) 54%,
+    color-mix(in srgb, var(--st-accent) 3%, var(--st-surface)) 100%
+  );
+  --st-stage-frame: color-mix(in srgb, var(--st-ink) 7.5%, transparent);
+  --st-stage-top-glint: rgba(255, 255, 255, 0.45);
   --st-focus-ring: color-mix(in srgb, var(--st-accent) 55%, var(--st-ink));
   --st-warn: var(--warning, #C2610C);
   --st-err: var(--error, #D92D20);
@@ -48,10 +119,30 @@ body.dark {
   --st-bg: var(--ag-studio-bg, var(--background, #111113));
   --st-surface: var(--ag-studio-card, var(--ag-studio-surface, var(--card, #18181B)));
   --st-surface-active: color-mix(in srgb, var(--st-surface) 88%, var(--st-ink));
+  --st-catchlight: rgba(255, 255, 255, 0.14);
+  --st-catchlight-soft: rgba(255, 255, 255, 0.085);
   --st-recessed: color-mix(in srgb, #000000 32%, var(--st-bg));
-  --st-recessed-border: color-mix(in srgb, var(--st-ink) 10%, transparent);
-  --st-pill-border: color-mix(in srgb, var(--st-ink) 16%, transparent);
-  --st-pill-shadow: 0 1px 3px rgba(0, 0, 0, 0.36);
+  --st-recessed-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, #000000 44%, var(--st-bg)) 0%,
+    color-mix(in srgb, #000000 32%, var(--st-bg)) 52%,
+    color-mix(in srgb, #000000 22%, var(--st-bg)) 100%
+  );
+  --st-recessed-border: color-mix(in srgb, var(--st-ink) 11%, transparent);
+  --st-recessed-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.52),
+    inset 0 0.5px 1px rgba(0, 0, 0, 0.36);
+  --st-pill-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-surface) 84%, #FFFFFF) 0%,
+    color-mix(in srgb, var(--st-surface) 92%, #FFFFFF) 52%,
+    var(--st-surface) 100%
+  );
+  --st-pill-border: color-mix(in srgb, var(--st-ink) 16.5%, transparent);
+  --st-pill-shadow:
+    inset 0 1px 0 var(--st-catchlight),
+    0 2px 6px rgba(0, 0, 0, 0.44),
+    0 1px 2px rgba(0, 0, 0, 0.30);
   --st-ink: var(--ag-studio-ink, var(--ag-studio-fg, var(--foreground, #F4F4F6)));
   --st-ink-2: var(--secondary-foreground, color-mix(in srgb, var(--st-ink) 84%, transparent));
   --st-ink-3: var(--ag-studio-muted, var(--ag-studio-ink-muted, var(--muted-foreground, #8B8D98)));
@@ -62,26 +153,82 @@ body.dark {
   --st-accent-fg: var(--primary-foreground, #FFFFFF);
   --st-hover: color-mix(in srgb, var(--st-ink) 6%, transparent);
   --st-track: color-mix(in srgb, #000000 34%, var(--st-surface));
-  --st-sw-border: color-mix(in srgb, var(--st-ink) 15%, transparent);
-  --st-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.24), 0 6px 18px rgba(0, 0, 0, 0.18);
-  --st-card-hover-shadow: 0 12px 30px rgba(0, 0, 0, 0.38), 0 2px 8px rgba(0, 0, 0, 0.26);
+  --st-track-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, #000000 48%, var(--st-surface)) 0%,
+    color-mix(in srgb, #000000 34%, var(--st-surface)) 54%,
+    color-mix(in srgb, #000000 24%, var(--st-surface)) 100%
+  );
+  --st-sw-border: color-mix(in srgb, var(--st-ink) 16%, transparent);
+  --st-sw-track-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.56),
+    inset 0 0.5px 1px rgba(0, 0, 0, 0.34);
+  --st-sw-thumb-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-surface-active) 88%, #FFFFFF) 0%,
+    var(--st-surface-active) 54%,
+    color-mix(in srgb, var(--st-surface-active) 88%, #000000) 100%
+  );
+  --st-sw-thumb-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 2px 4px rgba(0, 0, 0, 0.48);
+  --st-btn-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-surface) 93%, #FFFFFF) 0%,
+    var(--st-surface) 52%,
+    color-mix(in srgb, var(--st-surface) 92%, #000000) 100%
+  );
+  --st-btn-shadow:
+    inset 0 1px 0 var(--st-catchlight-soft),
+    0 2px 5px rgba(0, 0, 0, 0.30);
+  --st-btn-primary-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-accent) 88%, #FFFFFF) 0%,
+    var(--st-accent) 52%,
+    color-mix(in srgb, var(--st-accent) 84%, #000000) 100%
+  );
+  --st-btn-primary-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    0 3px 10px -2px rgba(0, 0, 0, 0.48);
+  --st-card-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-surface) 95%, #FFFFFF) 0%,
+    var(--st-surface) 52%,
+    color-mix(in srgb, var(--st-surface) 93%, #000000) 100%
+  );
+  --st-card-shadow:
+    inset 0 1px 0 var(--st-catchlight-soft),
+    0 2px 4px rgba(0, 0, 0, 0.28),
+    0 10px 26px -6px rgba(0, 0, 0, 0.36);
+  --st-card-hover-shadow:
+    inset 0 1px 0 var(--st-catchlight),
+    0 18px 40px -10px rgba(0, 0, 0, 0.56),
+    0 4px 12px -2px rgba(0, 0, 0, 0.36);
   --st-card-active-border: color-mix(in srgb, var(--st-accent) 76%, var(--st-border-strong));
   --st-card-active-shadow:
-    0 0 0 2px color-mix(in srgb, var(--st-accent) 16%, transparent),
-    0 10px 26px rgba(0, 0, 0, 0.30);
-  --st-card-active-foot: color-mix(in srgb, var(--st-accent) 6.5%, var(--st-surface));
-  --st-stage-frame: color-mix(in srgb, var(--st-ink) 9%, transparent);
+    inset 0 1px 0 var(--st-catchlight),
+    0 0 0 2px color-mix(in srgb, var(--st-accent) 20%, transparent),
+    0 16px 36px -8px rgba(0, 0, 0, 0.48);
+  --st-card-active-foot: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-accent) 8.5%, var(--st-surface)) 0%,
+    color-mix(in srgb, var(--st-accent) 6%, var(--st-surface)) 54%,
+    color-mix(in srgb, var(--st-accent) 4.2%, var(--st-surface)) 100%
+  );
+  --st-stage-frame: color-mix(in srgb, var(--st-ink) 9.5%, transparent);
+  --st-stage-top-glint: rgba(255, 255, 255, 0.11);
   --st-warn: var(--warning, #FBBF24);
   --st-err: var(--error, #FB7185);
   --st-ok: var(--success, #34D399);
 }
 
 html[data-ag-theme="monolith"] {
-  --st-radius-card: var(--ag-radius-card, var(--ag-radius, 4px));
-  --st-radius-btn: var(--ag-radius-btn, var(--ag-radius, 4px));
-  --st-radius-seg: 6px;
-  --st-radius-pill: 4px;
-  --st-radius-sw: 4px;
+  --st-radius-card: var(--ag-radius-card, 10px);
+  --st-radius-btn: var(--ag-radius-btn, 6px);
+  --st-radius-seg: 8px;
+  --st-radius-pill: 6px;
+  --st-radius-sw: 999px;
+  --st-font-display: var(--ag-font-display, Georgia, "Songti SC", "STSong", serif);
 }
 
 html[data-ag-theme="eclipse"] {
@@ -187,7 +334,8 @@ button:focus-visible {
   padding: 3px;
   border-radius: var(--st-radius-seg);
   border: 1px solid var(--st-recessed-border);
-  background: var(--st-recessed);
+  background: var(--st-recessed-bg);
+  box-shadow: var(--st-recessed-shadow);
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
@@ -215,7 +363,7 @@ button:focus-visible {
   app-region: no-drag;
   transition:
     color 0.16s ease,
-    background-color 0.16s ease,
+    background 0.16s ease,
     border-color 0.16s ease,
     box-shadow 0.16s ease;
 }
@@ -227,11 +375,11 @@ button:focus-visible {
 
 .ag-st-tab:hover:not(.is-active) {
   color: var(--st-ink-2);
-  background: color-mix(in srgb, var(--st-ink) 3.5%, transparent);
+  background: color-mix(in srgb, var(--st-ink) 3.8%, transparent);
 }
 
 .ag-st-tab.is-active {
-  background: var(--st-surface-active);
+  background: var(--st-pill-bg);
   border-color: var(--st-pill-border);
   color: var(--st-ink);
   font-weight: 500;
@@ -288,6 +436,7 @@ button:focus-visible {
   color: var(--st-ink);
   background: var(--st-hover);
   border-color: var(--st-hairline);
+  box-shadow: inset 0 1px 0 var(--st-catchlight-soft);
 }
 
 .ag-st-back:hover > svg {
@@ -370,7 +519,7 @@ button:focus-visible {
   padding: 0;
   border: 1px solid var(--st-border);
   border-radius: var(--st-radius-card);
-  background: var(--st-surface);
+  background: var(--st-card-bg);
   box-shadow: var(--st-card-shadow);
   text-align: left;
   overflow: hidden;
@@ -379,7 +528,7 @@ button:focus-visible {
     border-color 0.22s ease,
     box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.2s ease;
+    background 0.2s ease;
 }
 
 .ag-st-card:hover {
@@ -438,7 +587,9 @@ button:focus-visible {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  box-shadow: inset 0 0 0 1px var(--st-stage-frame);
+  box-shadow:
+    inset 0 0 0 1px var(--st-stage-frame),
+    inset 0 1px 0 var(--st-stage-top-glint);
 }
 
 /* Shared Miniature Two-Column Studio Shell (Rail + Canvas) */
@@ -519,6 +670,7 @@ button:focus-visible {
   display: block;
   width: 6.5px;
   border-radius: var(--p-bar-radius, 2px) var(--p-bar-radius, 2px) 0 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
   transform-origin: bottom center;
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
 }
@@ -547,7 +699,7 @@ button:focus-visible {
 }
 
 /* ------------------------------------------------------------
-   Artwork 1: Washi (宣纸朱砂) — Crystal-Clear Ink/Porcelain, Paper Slip & Seal
+   Artwork 1: Washi (宣纸朱砂) — Aman Pine-Soot Lacquer & Song Woodblock
    ------------------------------------------------------------ */
 
 .ag-st-stage[data-preview="washi"] {
@@ -557,7 +709,7 @@ button:focus-visible {
 .ag-st-washi-compose {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   padding-top: 4px;
 }
 
@@ -569,7 +721,7 @@ button:focus-visible {
 
 .ag-st-washi-chars {
   font-family: var(--st-font-serif);
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 400;
   line-height: 1;
   letter-spacing: 0.2em;
@@ -584,35 +736,49 @@ button:focus-visible {
   width: 18px;
   height: 18px;
   border-radius: 3px;
-  background: var(--p-accent);
-  color: var(--p-accent-fg, #FFFFFF);
+  background: var(--p-send-bg, var(--p-accent));
+  color: var(--p-accent-fg, #FFFBF5);
   font-family: var(--st-font-serif);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 500;
   line-height: 1;
   letter-spacing: 0;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
-  transform: rotate(-1.5deg);
+  box-shadow:
+    inset 0 0 0 1px var(--p-accent),
+    inset 0 0 0 1.8px var(--p-send-ring, rgba(255, 248, 236, 0.45)),
+    0 2px 6px -1px rgba(209, 68, 30, 0.36);
+  transform: rotate(-1.2deg);
 }
 
 .ag-st-washi-rule {
-  width: 84px;
+  width: 82px;
   height: 1px;
-  background: linear-gradient(90deg, var(--p-ink-soft) 0%, transparent 100%);
-  opacity: 0.85;
+  background: linear-gradient(90deg, var(--p-gold, var(--p-ink-soft)) 0%, transparent 100%);
+  opacity: 0.62;
+}
+
+/* 2-Tier Lacquered Inkstone Mini Composer + Carved Square Vermilion Seal Key */
+
+.ag-st-washi-well {
+  width: 60%;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--p-well);
+  border: 1px solid var(--p-line);
+  box-shadow: var(--p-well-shadow);
 }
 
 .ag-st-washi-slip {
-  width: 58%;
-  height: 22px;
-  border-radius: 6px;
+  width: 100%;
+  height: 20px;
+  border-radius: 5px;
   background: var(--p-composer);
-  border: 1px solid var(--p-line);
-  padding: 0 5px 0 9px;
+  border: 1px solid var(--p-deck-border, var(--p-line));
+  padding: 0 4px 0 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--p-deck-shadow);
 }
 
 .ag-st-washi-slip > span {
@@ -625,29 +791,43 @@ button:focus-visible {
 
 .ag-st-washi-slip > i {
   display: block;
-  width: 13px;
-  height: 13px;
-  border-radius: 3px;
-  background: var(--p-accent);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26);
+  width: 12px;
+  height: 12px;
+  border-radius: 2.5px;
+  background: var(--p-send-bg, var(--p-accent));
+  box-shadow:
+    inset 0 0 0 1px var(--p-accent),
+    inset 0 0 0 1.7px var(--p-send-ring, rgba(255, 248, 236, 0.48)),
+    0 1.5px 4px -1px rgba(209, 68, 30, 0.44);
 }
 
 /* ------------------------------------------------------------
-   Artwork 2: Eclipse (日蚀暗房) — Pitch Obsidian & Crisp Jewel Solar Gold
+   Artwork 2: Eclipse (日蚀暗房) — Zeiss Apochromatic Optics & Sapphire Chassis
    ------------------------------------------------------------ */
 
 .ag-st-stage[data-preview="eclipse"] {
   background: var(--p-canvas);
 }
 
-.ag-st-eclipse-prism {
-  width: 58%;
-  height: 23px;
-  border-radius: 8px;
-  background: var(--p-composer);
+/* 2-Tier Machined Sapphire Mini Composer + Champagne-Titanium Key */
+
+.ag-st-eclipse-well {
+  width: 60%;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--p-well);
   border: 1px solid var(--p-line);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-  padding: 0 5px 0 9px;
+  box-shadow: var(--p-well-shadow);
+}
+
+.ag-st-eclipse-prism {
+  width: 100%;
+  height: 20px;
+  border-radius: 7px;
+  background: var(--p-composer);
+  border: 1px solid var(--p-deck-border, var(--p-line));
+  box-shadow: var(--p-deck-shadow);
+  padding: 0 4px 0 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -664,15 +844,17 @@ button:focus-visible {
 
 .ag-st-eclipse-prism > i {
   display: block;
-  width: 13px;
-  height: 13px;
-  border-radius: 4px;
-  background: var(--p-accent);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  width: 12px;
+  height: 12px;
+  border-radius: 3.5px;
+  background: var(--p-send-bg, var(--p-accent));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 1px 3px rgba(0, 0, 0, 0.34);
 }
 
 /* ------------------------------------------------------------
-   Artwork 3: Monolith (瑞士画册) — Swiss Editorial Graphic Design
+   Artwork 3: Monolith (印象油画) — Musée d'Orsay Impasto Oil Atelier
    ------------------------------------------------------------ */
 
 .ag-st-stage[data-preview="monolith"] {
@@ -682,41 +864,43 @@ button:focus-visible {
 .ag-st-mono-plaque {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding-top: 2px;
-}
-
-.ag-st-mono-index {
-  font-family: var(--st-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 9.5px;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  color: var(--p-ink-muted);
-  line-height: 1;
+  gap: 6px;
+  padding-top: 4px;
 }
 
 .ag-st-mono-title {
-  font-family: var(--st-font-sans);
-  font-size: 18px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  font-family: Georgia, "Songti SC", "STSong", serif;
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.16em;
   color: var(--p-ink);
-  line-height: 1.15;
+  line-height: 1.05;
 }
 
 .ag-st-mono-datum {
-  width: 64px;
+  width: 68px;
   height: 1px;
-  background: var(--p-line-strong, var(--p-line));
+  background: linear-gradient(90deg, var(--p-gilt, var(--p-line-strong)) 0%, transparent 100%);
+}
+
+/* 2-Tier Museum Gilt-Bevel Mini Composer + Crimson Palette-Knife Key */
+
+.ag-st-mono-well {
+  width: 60%;
+  padding: 2px;
+  border-radius: 7.5px;
+  background: var(--p-well);
+  border: 1px solid var(--p-gilt-frame, var(--p-line));
+  box-shadow: var(--p-well-shadow);
 }
 
 .ag-st-mono-draft {
-  width: 58%;
-  height: 22px;
-  border-radius: 4px;
+  width: 100%;
+  height: 20px;
+  border-radius: 5.5px;
   background: var(--p-composer);
-  border: 1px solid var(--p-line);
+  border: 1px solid var(--p-deck-border, var(--p-line));
+  box-shadow: var(--p-deck-shadow);
   padding: 0 4px 0 8px;
   display: flex;
   align-items: center;
@@ -726,17 +910,20 @@ button:focus-visible {
 .ag-st-mono-draft > span {
   display: block;
   width: 46%;
-  height: 2px;
+  height: 2.5px;
   border-radius: 1px;
   background: var(--p-ink-muted);
 }
 
 .ag-st-mono-draft > i {
   display: block;
-  width: 15px;
-  height: 11px;
-  border-radius: 2px;
-  background: var(--p-signal, #F04438);
+  width: 14px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--p-send-bg, var(--p-signal, #EB4C3E));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 232, 0.42),
+    0 1.5px 4px -1px rgba(220, 59, 46, 0.45);
 }
 
 .ag-st-stage[data-preview="monolith"] .ag-st-tele-bars {
@@ -794,7 +981,7 @@ button:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--p-deck-shadow, 0 3px 10px rgba(0, 0, 0, 0.06));
 }
 
 .ag-st-cls-island > span {
@@ -811,6 +998,7 @@ button:focus-visible {
   height: 13px;
   border-radius: 4px;
   background: var(--p-send, var(--p-accent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 /* Museum Placard Footer: Name Left, Crisp Closed Active Badge Right */
@@ -821,8 +1009,9 @@ button:focus-visible {
   justify-content: space-between;
   gap: 12px;
   padding: 13px 16px;
-  background: var(--st-surface);
-  transition: background-color 0.2s ease;
+  background: var(--st-card-bg);
+  box-shadow: inset 0 1px 0 var(--st-catchlight-soft);
+  transition: background 0.2s ease;
 }
 
 .ag-st-card.is-active .ag-st-card-foot,
@@ -847,8 +1036,14 @@ button:focus-visible {
   gap: 5px;
   padding: 2px 8px 2px 6px;
   border-radius: var(--st-radius-pill);
-  border: 1px solid color-mix(in srgb, var(--st-accent) 30%, transparent);
-  background: color-mix(in srgb, var(--st-accent) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--st-accent) 32%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-accent) 13%, transparent) 0%,
+    color-mix(in srgb, var(--st-accent) 9%, transparent) 55%,
+    color-mix(in srgb, var(--st-accent) 6.5%, transparent) 100%
+  );
+  box-shadow: inset 0 1px 0 var(--st-catchlight-soft);
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.04em;
@@ -1009,7 +1204,8 @@ button:focus-visible {
   padding: 2px;
   border-radius: var(--st-radius-seg);
   border: 1px solid var(--st-recessed-border);
-  background: var(--st-recessed);
+  background: var(--st-recessed-bg);
+  box-shadow: var(--st-recessed-shadow);
   gap: 2px;
 }
 
@@ -1026,7 +1222,7 @@ button:focus-visible {
   letter-spacing: 0.02em;
   cursor: pointer;
   transition:
-    background-color 0.16s ease,
+    background 0.16s ease,
     border-color 0.16s ease,
     color 0.16s ease,
     box-shadow 0.16s ease;
@@ -1034,18 +1230,18 @@ button:focus-visible {
 
 .ag-st-seg button:hover:not(.is-on) {
   color: var(--st-ink-2);
-  background: color-mix(in srgb, var(--st-ink) 3.5%, transparent);
+  background: color-mix(in srgb, var(--st-ink) 3.8%, transparent);
 }
 
 .ag-st-seg button.is-on {
-  background: var(--st-surface-active);
+  background: var(--st-pill-bg);
   border-color: var(--st-pill-border);
   color: var(--st-ink);
   font-weight: 500;
   box-shadow: var(--st-pill-shadow);
 }
 
-/* Dieter Rams Tactile Toggle Switch (Closed Hairline Track + Explicit Thumb) */
+/* Dieter Rams Tactile Toggle Switch (Closed Hairline Track + Satin Thumb) */
 
 .ag-st-sw {
   position: relative;
@@ -1056,12 +1252,14 @@ button:focus-visible {
   padding: 2px;
   border: 1px solid var(--st-sw-border);
   border-radius: var(--st-radius-sw);
-  background: var(--st-track);
+  background: var(--st-track-bg);
+  box-shadow: var(--st-sw-track-shadow);
   cursor: pointer;
   flex-shrink: 0;
   transition:
-    background-color 0.18s ease,
+    background 0.18s ease,
     border-color 0.18s ease,
+    box-shadow 0.18s ease,
     opacity 0.16s ease;
 }
 
@@ -1070,21 +1268,38 @@ button:focus-visible {
   width: 14px;
   height: 14px;
   border-radius: max(1px, calc(var(--st-radius-sw) - 2px));
-  background: var(--st-surface-active);
-  box-shadow: 0 1px 2.5px rgba(0, 0, 0, 0.22);
+  background: var(--st-sw-thumb-bg);
+  box-shadow: var(--st-sw-thumb-shadow);
   pointer-events: none;
   transition:
     transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.18s ease;
+    background 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .ag-st-sw.is-on {
-  background: var(--st-accent);
-  border-color: color-mix(in srgb, var(--st-accent) 80%, var(--st-ink));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-accent) 90%, #000000) 0%,
+    var(--st-accent) 52%,
+    color-mix(in srgb, var(--st-accent) 92%, #FFFFFF) 100%
+  );
+  border-color: color-mix(in srgb, var(--st-accent) 82%, var(--st-ink));
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.20),
+    0 1px 4px color-mix(in srgb, var(--st-accent) 26%, transparent);
 }
 
 .ag-st-sw.is-on .ag-st-sw-thumb {
-  background: var(--st-accent-fg);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-accent-fg) 96%, #FFFFFF) 0%,
+    var(--st-accent-fg) 56%,
+    color-mix(in srgb, var(--st-accent-fg) 90%, #000000) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 1.5px 3px rgba(0, 0, 0, 0.28);
   transform: translateX(16px);
 }
 
@@ -1103,7 +1318,8 @@ button:focus-visible {
   padding: 0 12px;
   border-radius: var(--st-radius-btn);
   border: 1px solid var(--st-border-strong);
-  background: transparent;
+  background: var(--st-btn-bg);
+  box-shadow: var(--st-btn-shadow);
   color: var(--st-ink);
   font-size: 12px;
   font-weight: 500;
@@ -1111,14 +1327,18 @@ button:focus-visible {
   cursor: pointer;
   white-space: nowrap;
   transition:
-    background-color 0.15s ease,
+    background 0.15s ease,
     border-color 0.15s ease,
+    box-shadow 0.15s ease,
     opacity 0.15s ease,
     transform 0.12s ease;
 }
 
 .ag-st-btn:hover:not(:disabled) {
-  background: var(--st-hover);
+  border-color: color-mix(in srgb, var(--st-ink) 28%, transparent);
+  box-shadow:
+    inset 0 1px 0 var(--st-catchlight),
+    0 2px 6px rgba(0, 0, 0, 0.10);
 }
 
 .ag-st-btn:active:not(:disabled) {
@@ -1127,22 +1347,31 @@ button:focus-visible {
 
 .ag-st-btn.is-primary {
   border-color: color-mix(in srgb, var(--st-accent) 82%, var(--st-ink));
-  background: var(--st-accent);
+  background: var(--st-btn-primary-bg);
+  box-shadow: var(--st-btn-primary-shadow);
   color: var(--st-accent-fg);
 }
 
 .ag-st-btn.is-primary:hover:not(:disabled) {
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .ag-st-btn.is-warn {
   border-color: color-mix(in srgb, var(--st-warn) 82%, #111111);
-  background: var(--st-warn);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--st-warn) 90%, #FFFFFF) 0%,
+    var(--st-warn) 54%,
+    color-mix(in srgb, var(--st-warn) 88%, #000000) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 2px 6px rgba(0, 0, 0, 0.18);
   color: #111111;
 }
 
 .ag-st-btn.is-warn:hover:not(:disabled) {
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .ag-st-btn:disabled {
@@ -1166,19 +1395,22 @@ button:focus-visible {
   transition:
     color 0.15s ease,
     background-color 0.15s ease,
-    border-color 0.15s ease;
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .ag-st-text-btn:hover {
   color: var(--st-ink);
   background: var(--st-hover);
   border-color: var(--st-hairline);
+  box-shadow: inset 0 1px 0 var(--st-catchlight-soft);
 }
 
 .ag-st-text-btn.is-confirm {
   color: var(--st-warn);
   border-color: color-mix(in srgb, var(--st-warn) 36%, transparent);
   background: color-mix(in srgb, var(--st-warn) 8%, transparent);
+  box-shadow: inset 0 1px 0 var(--st-catchlight-soft);
   font-weight: 500;
 }
 
@@ -1239,7 +1471,7 @@ button:focus-visible {
   padding: 8px 14px;
   border-radius: var(--st-radius-btn);
   border: 1px solid var(--st-border-strong);
-  background: var(--st-surface);
+  background: var(--st-card-bg);
   box-shadow: var(--st-card-hover-shadow);
   color: var(--st-ink);
   font-size: 12px;
