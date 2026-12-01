@@ -4,11 +4,14 @@
     if (IS_SWARM_PLUGIN_FRAME) return;
 
     const ICON_ATTR = 'data-ag-icon';
-    const EXCLUDE_SELECTOR =
-      '#ag-telemetry-dock, #ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-hover, ' +
-      '#ag-studio-overlay, #ag-studio-iframe, [data-ag-scene-bg], [data-ag-icon-ignore], ' +
+    const FAST_SKIP_ANCESTOR =
       '[data-markdown-root], .prose, .markdown, [data-testid="user-message-content"], ' +
       '.monaco-editor, .monaco-diff-editor, .xterm, ' +
+      '#ag-telemetry-dock, #ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-hover, ' +
+      '#ag-studio-overlay, #ag-studio-iframe, [data-ag-scene-bg]';
+    const EXCLUDE_SELECTOR =
+      FAST_SKIP_ANCESTOR +
+      ', [data-ag-icon-ignore], ' +
       '[role="listbox"], [role="menu"], [role="option"], [role="menuitem"], ' +
       '[data-radix-popper-content-wrapper], [data-radix-menu-content], ' +
       '[data-select-popup], .agy-overlay, .agy-fastpick, .quick-input-widget, ' +
@@ -464,26 +467,72 @@
       return matchByPathSig(getSig(), inComposer, inSidebar, inHeaderOrTopbar);
     }
 
-    function scanIcons(root) {
+    const classifiedSvgs = typeof WeakSet === 'function' ? new WeakSet() : null;
+    const dirtyRoots = new Set();
+
+    function isSvgElement(node) {
+      return Boolean(node && (node.tagName === 'svg' || node.tagName === 'SVG'));
+    }
+
+    function hasFastSkipAncestor(el) {
+      if (!el || typeof el.closest !== 'function') return false;
       try {
+        return Boolean(el.closest(FAST_SKIP_ANCESTOR));
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function containsSvg(node) {
+      if (isSvgElement(node)) return true;
+      if (typeof node.querySelector === 'function') {
+        try {
+          return Boolean(node.querySelector('svg'));
+        } catch (e) {
+          return false;
+        }
+      }
+      if (typeof node.querySelectorAll === 'function') {
+        try {
+          return node.querySelectorAll('svg').length > 0;
+        } catch (e) {
+          return false;
+        }
+      }
+      return false;
+    }
+
+    function tagSingleSvg(svg, force) {
+      if (!svg) return;
+      if (!force && classifiedSvgs && classifiedSvgs.has(svg)) return;
+      const next = classifySvg(svg);
+      const prev = attrVal(svg, ICON_ATTR);
+      if (next) {
+        if (prev !== next) {
+          try {
+            svg.setAttribute(ICON_ATTR, next);
+          } catch (e) {}
+        }
+      } else if (prev) {
+        try {
+          svg.removeAttribute(ICON_ATTR);
+        } catch (e) {}
+      }
+      if (classifiedSvgs) classifiedSvgs.add(svg);
+    }
+
+    function scanIcons(root, force) {
+      const forceRescan = force !== false;
+      try {
+        if (isSvgElement(root)) {
+          tagSingleSvg(root, forceRescan);
+          return;
+        }
         const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
         if (!scope || typeof scope.querySelectorAll !== 'function') return;
         const svgs = scope.querySelectorAll('svg');
         for (let i = 0; i < svgs.length; i++) {
-          const svg = svgs[i];
-          const next = classifySvg(svg);
-          const prev = attrVal(svg, ICON_ATTR);
-          if (next) {
-            if (prev !== next) {
-              try {
-                svg.setAttribute(ICON_ATTR, next);
-              } catch (e) {}
-            }
-          } else if (prev) {
-            try {
-              svg.removeAttribute(ICON_ATTR);
-            } catch (e) {}
-          }
+          tagSingleSvg(svgs[i], forceRescan);
         }
       } catch (e) {}
     }
@@ -492,24 +541,45 @@
     let timerId = 0;
     let disposed = false;
 
-    function scheduleScan() {
+    function flushDirtyRoots() {
+      rafId = 0;
+      timerId = 0;
+      if (disposed || dirtyRoots.size === 0) return;
+      const roots = Array.from(dirtyRoots);
+      const rootSet = new Set(roots);
+      dirtyRoots.clear();
+      for (let i = 0; i < roots.length; i++) {
+        const r = roots[i];
+        if (!r || r.isConnected === false) continue;
+        let covered = false;
+        for (let p = r.parentNode; p; p = p.parentNode) {
+          if (rootSet.has(p)) {
+            covered = true;
+            break;
+          }
+        }
+        if (covered) continue;
+        if (hasFastSkipAncestor(r)) continue;
+        if (isSvgElement(r)) {
+          tagSingleSvg(r, false);
+        } else if (typeof r.querySelectorAll === 'function') {
+          scanIcons(r, false);
+        }
+      }
+    }
+
+    function scheduleFlush() {
       if (disposed || rafId || timerId) return;
-      const run = () => {
-        rafId = 0;
-        timerId = 0;
-        if (disposed) return;
-        scanIcons(document);
-      };
       if (typeof requestAnimationFrame === 'function') {
         rafId = requestAnimationFrame(() => {
           rafId = 0;
           if (disposed) return;
           if (!timerId) {
-            timerId = setTimeout(run, 80);
+            timerId = setTimeout(flushDirtyRoots, 80);
           }
         });
       } else {
-        timerId = setTimeout(run, 80);
+        timerId = setTimeout(flushDirtyRoots, 80);
       }
     }
 
@@ -517,12 +587,30 @@
       if (disposed || !document.body || typeof MutationObserver !== 'function') return;
       try {
         const obs = new MutationObserver((records) => {
+          let queued = false;
           for (let i = 0; i < records.length; i++) {
             const rec = records[i];
-            if (rec.type === 'childList' && (rec.addedNodes.length > 0 || rec.removedNodes.length > 0)) {
-              scheduleScan();
-              return;
+            if (!rec || rec.type !== 'childList' || !rec.addedNodes || rec.addedNodes.length === 0) {
+              continue;
             }
+            const target = rec.target;
+            if (target && (target.nodeType === 1 || typeof target.closest === 'function') && hasFastSkipAncestor(target)) {
+              continue;
+            }
+            for (let j = 0; j < rec.addedNodes.length; j++) {
+              const node = rec.addedNodes[j];
+              if (!node) continue;
+              if (typeof node.nodeType === 'number' && node.nodeType !== 1) continue;
+              if (!node.tagName) continue;
+              if (matchesSel(node, FAST_SKIP_ANCESTOR)) continue;
+              if (containsSvg(node)) {
+                dirtyRoots.add(node);
+                queued = true;
+              }
+            }
+          }
+          if (queued) {
+            scheduleFlush();
           }
         });
         obs.observe(document.body, { childList: true, subtree: true });
@@ -534,6 +622,7 @@
 
     function cleanup() {
       disposed = true;
+      dirtyRoots.clear();
       if (rafId && typeof cancelAnimationFrame === 'function') {
         try {
           cancelAnimationFrame(rafId);

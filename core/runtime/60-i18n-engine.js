@@ -74,10 +74,16 @@
     }
 
     const CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR =
-      'code, pre, kbd, samp, style, script, noscript, [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-dock-btn, #ag-telemetry-dock, #ag-telemetry-hover';
+      'code, pre, kbd, samp, style, script, noscript, [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [data-lexical-editor="true"], [contenteditable="true"], [data-testid="code-block"], .view-lines, .shiki, #ag-studio-overlay, #ag-studio-iframe, [data-ag-scene-bg], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-dock-btn, #ag-telemetry-dock, #ag-telemetry-hover';
     const TEXT_IMMUTABLE_EXCLUDE_SELECTOR = 'textarea, input, ' + CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR;
 
     const mergedExcludeParts = splitTopLevelSelectors(DEFAULT_EXCLUDE_I18N);
+    const immutableExcludeParts = splitTopLevelSelectors(CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR);
+    for (let i = 0; i < immutableExcludeParts.length; i++) {
+      if (!mergedExcludeParts.includes(immutableExcludeParts[i])) {
+        mergedExcludeParts.push(immutableExcludeParts[i]);
+      }
+    }
     const userExcludeParts = splitTopLevelSelectors(SELECTORS.excludeI18n);
     for (let i = 0; i < userExcludeParts.length; i++) {
       if (!mergedExcludeParts.includes(userExcludeParts[i])) {
@@ -903,6 +909,9 @@
     const walkerFilter = {
       acceptNode(node) {
         if (node.nodeType === 1) {
+          if (immutableTextExclCache.get(node) === true) {
+            return NodeFilter.FILTER_REJECT;
+          }
           if (node.matches && node.matches(EXCLUDE_SELECTOR)) {
             if (node.isConnected && node.matches(TEXT_IMMUTABLE_EXCLUDE_SELECTOR)) {
               immutableTextExclCache.set(node, true);
@@ -970,6 +979,7 @@
       scanAndTranslate(document.body);
     }
 
+    const MAX_FLUSH_ROOTS = 200;
     const dirtyRoots = new Set();
     let pending = false;
     let fallbackTimer = null;
@@ -982,33 +992,45 @@
       }
       if (dirtyRoots.size === 0) return;
 
-      if (dirtyRoots.size > 200) {
-        dirtyRoots.clear();
-        try {
-          scanAndTranslate(document.body);
-        } catch (e) {}
-        return;
-      }
-
       const roots = Array.from(dirtyRoots);
       const rootSet = new Set(roots);
       dirtyRoots.clear();
 
+      const coalesced = [];
+      const batchSafeSet = new Set();
       for (let i = 0; i < roots.length; i++) {
         const r = roots[i];
-        if (!r || !r.isConnected) continue;
+        if (!r || r.isConnected === false) continue;
+        if (r.nodeType === 1 && immutableTextExclCache.get(r) === true) continue;
+        if (r.nodeType === 3 && r.parentElement && immutableTextExclCache.get(r.parentElement) === true) continue;
         let covered = false;
         for (let p = r.parentNode; p; p = p.parentNode) {
           if (rootSet.has(p)) {
             covered = true;
             break;
           }
+          if (p.nodeType === 1 && immutableTextExclCache.get(p) === true) {
+            covered = true;
+            break;
+          }
         }
-        if (!covered) {
-          try {
-            scanAndTranslate(r);
-          } catch (e) {}
+        if (covered) continue;
+        if (r.nodeType === 1 && isExcludedElement(r, batchSafeSet)) continue;
+        if (r.nodeType === 3 && r.parentElement && isExcludedElement(r.parentElement, batchSafeSet)) continue;
+        coalesced.push(r);
+      }
+
+      const limit = coalesced.length > MAX_FLUSH_ROOTS ? MAX_FLUSH_ROOTS : coalesced.length;
+      for (let i = 0; i < limit; i++) {
+        try {
+          scanAndTranslate(coalesced[i]);
+        } catch (e) {}
+      }
+      if (coalesced.length > MAX_FLUSH_ROOTS) {
+        for (let i = MAX_FLUSH_ROOTS; i < coalesced.length; i++) {
+          dirtyRoots.add(coalesced[i]);
         }
+        scheduleFlush();
       }
     }
 
@@ -1025,23 +1047,40 @@
         const m = mutations[i];
         if (m.type === 'characterData') {
           const t = m.target;
-          if (t && t.parentElement && !isExcludedElement(t.parentElement, batchSafeSet)) {
+          const parent = t && t.parentElement;
+          if (!parent) continue;
+          if (immutableTextExclCache.get(parent) === true) continue;
+          if (!isExcludedElement(parent, batchSafeSet)) {
             dirtyRoots.add(t);
           }
         } else if (m.type === 'attributes') {
           const el = m.target;
-          if (el && el.nodeType === 1 && canTranslateElementAttrs(el, batchSafeSet)) {
-            try {
-              translateElementAttrs(el);
-            } catch (e) {}
+          if (el && el.nodeType === 1) {
+            if (immutableContainerExclCache.get(el) === true) continue;
+            if (canTranslateElementAttrs(el, batchSafeSet)) {
+              try {
+                translateElementAttrs(el);
+              } catch (e) {}
+            }
           }
-        } else if (m.type === 'childList' && m.addedNodes.length > 0) {
-          if (m.target && m.target.nodeType === 1 && isExcludedElement(m.target, batchSafeSet)) {
-            continue;
+        } else if (m.type === 'childList' && m.addedNodes && m.addedNodes.length > 0) {
+          const target = m.target;
+          if (target && target.nodeType === 1) {
+            if (immutableTextExclCache.get(target) === true || isExcludedElement(target, batchSafeSet)) {
+              continue;
+            }
           }
           for (let j = 0; j < m.addedNodes.length; j++) {
             const n = m.addedNodes[j];
-            if (n.nodeType === 1 || n.nodeType === 3) {
+            if (!n) continue;
+            if (n.nodeType === 1) {
+              if (immutableTextExclCache.get(n) === true) continue;
+              if (n.matches && n.matches(CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR)) {
+                if (n.isConnected) immutableTextExclCache.set(n, true);
+                continue;
+              }
+              dirtyRoots.add(n);
+            } else if (n.nodeType === 3) {
               dirtyRoots.add(n);
             }
           }
@@ -1051,6 +1090,17 @@
         scheduleFlush();
       }
     });
+
+    if (Array.isArray(window.__ag_cleanup_fns)) {
+      window.__ag_cleanup_fns.push(() => {
+        dirtyRoots.clear();
+        pending = false;
+        if (fallbackTimer) {
+          try { clearTimeout(fallbackTimer); } catch (e) {}
+          fallbackTimer = null;
+        }
+      });
+    }
 
     if (document.body) {
       window.__ag_i18n_observer.observe(document.body, I18N_OBS_OPTS);

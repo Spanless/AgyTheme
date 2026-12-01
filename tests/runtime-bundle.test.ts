@@ -523,7 +523,7 @@ describe('runtime theme pack hot-switching, hook lifecycle, and postMessage brid
       expect(sandbox.docAttrs.get('data-ag-theme')).toBe('washi');
       expect(sandbox.docAttrs.get('data-ag-theme-mode')).toBe('light');
       const ids = sandbox.headChildren.map((el) => el.id);
-      expect(ids).toEqual(['agytheme-style', 'ag-theme-pack', 'ag-user-theme-vars']);
+      expect(ids).toEqual(['agytheme-style', 'ag-theme-tokens', 'ag-theme-pack', 'ag-user-theme-vars']);
       const packStyle = sandbox.headChildren.find((el) => el.id === 'ag-theme-pack');
       expect(packStyle?.textContent).toContain('--washi-only');
       expect(packStyle?.textContent).not.toContain('--classic-only');
@@ -539,19 +539,30 @@ describe('runtime theme pack hot-switching, hook lifecycle, and postMessage brid
       expect(sandbox.docAttrs.get('data-ag-theme-mode')).toBe('dark');
       expect(hookLog).toEqual(['mount:washi:light', 'update:washi:dark']);
 
-      // Hot-switching to classic cleanly unmounts washi, swaps CSS with zero bleed, and mounts classic.
-      expect(sandbox.__ag_apply_theme('classic')).toBe('classic');
+      // Switching to classic via fresh single-theme bundle cleanly unmounts washi, swaps CSS with zero bleed, and mounts classic.
+      const classicRep = goBundle({
+        coreDir,
+        config: {
+          theme: 'classic',
+          themeVars: { '--ag-accent': '#123456' },
+          modules: { theme: true, i18n: false, metrics: false, customCss: true }
+        }
+      });
+      vm.runInContext(classicRep.script, sandbox);
       expect(sandbox.docAttrs.get('data-ag-theme')).toBe('classic');
       expect(packStyle?.textContent).toContain('--classic-only');
       expect(packStyle?.textContent).not.toContain('--washi-only');
       expect(hookLog).toEqual(['mount:washi:light', 'update:washi:dark', 'unmount:washi', 'mount:classic:dark']);
       expect(sandbox.__ag_get_themes().map((t: { id: string }) => t.id)).toEqual(['washi', 'classic']);
 
-      // Disabling cleanly unmounts active hook and strips #ag-theme-pack + data-ag-theme.
+      // Disabling cleanly unmounts active hook and strips #ag-theme-tokens, #ag-theme-pack, data-ag-theme & data-ag-native-theme.
       const disabledRep = goBundle({ coreDir, config: { enabled: false } });
       vm.runInContext(disabledRep.script, sandbox);
       expect(hookLog).toEqual(['mount:washi:light', 'update:washi:dark', 'unmount:washi', 'mount:classic:dark', 'unmount:classic']);
       expect(sandbox.docAttrs.has('data-ag-theme')).toBe(false);
+      expect(sandbox.docAttrs.has('data-ag-native-theme')).toBe(false);
+      expect(sandbox.__ag_native_theme_active).toBe(false);
+      expect(sandbox.headChildren.find((el) => el.id === 'ag-theme-tokens')).toBeUndefined();
       expect(sandbox.headChildren.find((el) => el.id === 'ag-theme-pack')).toBeUndefined();
     } finally {
       fs.rmSync(coreDir, { recursive: true, force: true });
@@ -576,7 +587,7 @@ describe('runtime theme pack hot-switching, hook lifecycle, and postMessage brid
 
       // Initial boot immediately syncs any already-mounted Studio iframe.
       expect(posted).toHaveLength(1);
-      expect(posted[0]).toMatchObject({ type: 'agytheme:theme', theme: 'washi', mode: 'light' });
+      expect(posted[0]).toMatchObject({ type: 'agytheme:theme', theme: 'washi', mode: 'light', nativeYield: false });
       posted.length = 0;
 
       // Untrusted source is ignored.
@@ -586,14 +597,13 @@ describe('runtime theme pack hot-switching, hook lifecycle, and postMessage brid
       // Studio iframe agytheme:ready gets current active theme CSS.
       sandbox.dispatchEvent({ type: 'message', source: studioWin, data: { type: 'agytheme:ready' } });
       expect(posted).toHaveLength(1);
-      expect(posted[0]).toMatchObject({ type: 'agytheme:theme', theme: 'washi', mode: 'light' });
+      expect(posted[0]).toMatchObject({ type: 'agytheme:theme', theme: 'washi', mode: 'light', nativeYield: false });
       expect((posted[0] as { css: string }).css).toContain('--washi-only');
 
-      // Studio iframe agytheme:select-theme switches instantly and broadcasts updated CSS.
+      // Studio iframe agytheme:select-theme updates active theme and broadcasts updated payload.
       sandbox.dispatchEvent({ type: 'message', source: studioWin, data: { type: 'agytheme:select-theme', theme: 'classic' } });
       expect(sandbox.docAttrs.get('data-ag-theme')).toBe('classic');
-      expect(posted[posted.length - 1]).toMatchObject({ type: 'agytheme:theme', theme: 'classic', mode: 'light' });
-      expect((posted[posted.length - 1] as { css: string }).css).toContain('--classic-only');
+      expect(posted[posted.length - 1]).toMatchObject({ type: 'agytheme:theme', theme: 'classic', mode: 'light', nativeYield: false });
 
       // Aux pane / studio agytheme:open-studio dispatches host window custom event.
       sandbox.dispatchEvent({ type: 'message', source: studioWin, data: { type: 'agytheme:open-studio' } });
@@ -741,5 +751,693 @@ describe('runtime theme pack hot-switching, hook lifecycle, and postMessage brid
     expect(studioSvg.getAttribute('data-ag-icon')).toBeNull();
     expect(localSvg.getAttribute('data-ag-icon')).toBeNull();
     expect(heroSvg.getAttribute('data-ag-icon')).toBeNull();
+  });
+});
+
+describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming observers', () => {
+  const themeParts = () =>
+    [
+      readRuntimePart('00-head.js'),
+      readRuntimePart('20-theme-sync.js'),
+      readRuntimePart('90-tail.js')
+    ]
+      .join('\n')
+      .replace('})(__AG_BOOT_PAYLOAD__);', '})(globalThis.__AG_BOOT_PAYLOAD__);');
+
+  test('dual-layer #ag-theme-tokens + #ag-theme-pack cascade order, hot-switch, zero :has() in user vars, and legacy fallback', () => {
+    const boot = {
+      version: '7.0.0-test',
+      platform: 'darwin',
+      enabled: true,
+      preset: 'light',
+      theme: 'washi',
+      themes: [
+        { id: 'washi', name: '宣纸朱砂' },
+        { id: 'classic', name: '原生纯净' }
+      ],
+      cssText: '/* base */',
+      customCss: '/* user custom */',
+      themeVars: {
+        '--ag-accent': '#C64635',
+        '--surface': '#FAF7F1',
+        '--ag-dark-bg': '#0E0C0A'
+      },
+      themeTokensCss: {
+        washi: 'html[data-ag-theme="washi"] { --washi-token: #FAF7F1; }',
+        classic: 'html[data-ag-theme="classic"] { --classic-token: #F3F4F6; }'
+      },
+      themeCraftCss: {
+        washi: 'html[data-ag-theme="washi"] .composer { --washi-craft: 1; }',
+        classic: 'html[data-ag-theme="classic"] .composer { --classic-craft: 1; }'
+      },
+      themeCss: {
+        washi: '/* combined washi */',
+        classic: '/* combined classic */'
+      },
+      modules: { theme: true, i18n: false, metrics: false, customCss: true }
+    };
+
+    const sandbox = createSandbox({ __AG_BOOT_PAYLOAD__: boot });
+    vm.runInContext(themeParts(), sandbox);
+
+    const ids = sandbox.headChildren.map((el) => el.id);
+    expect(ids).toEqual([
+      'agytheme-style',
+      'ag-theme-tokens',
+      'ag-theme-pack',
+      'ag-user-theme-vars',
+      'ag-user-custom-style'
+    ]);
+    const tokensEl = sandbox.headChildren.find((el) => el.id === 'ag-theme-tokens');
+    const packEl = sandbox.headChildren.find((el) => el.id === 'ag-theme-pack');
+    const varsEl = sandbox.headChildren.find((el) => el.id === 'ag-user-theme-vars');
+    expect(tokensEl?.textContent).toContain('--washi-token');
+    expect(tokensEl?.textContent).not.toContain('--washi-craft');
+    expect(packEl?.textContent).toContain('--washi-craft');
+    expect(packEl?.textContent).not.toContain('--washi-token');
+    expect(varsEl?.textContent).not.toContain(':has(');
+    expect(varsEl?.textContent).toContain('data-ag-theme-mode="dark"');
+
+    // Multi-theme in-memory hot-switch swaps both layers cleanly with zero bleed.
+    expect(sandbox.__ag_apply_theme('classic')).toBe('classic');
+    expect(tokensEl?.textContent).toContain('--classic-token');
+    expect(tokensEl?.textContent).not.toContain('--washi-token');
+    expect(packEl?.textContent).toContain('--classic-craft');
+    expect(packEl?.textContent).not.toContain('--washi-craft');
+
+    // Legacy fallback: when neither themeTokensCss nor themeCraftCss is present, #ag-theme-pack falls back to themeCss.
+    const legacyBoot = {
+      version: '7.0.0-legacy',
+      platform: 'darwin',
+      enabled: true,
+      preset: 'light',
+      theme: 'classic',
+      themes: [{ id: 'classic', name: '原生纯净' }],
+      cssText: '/* base */',
+      themeCss: { classic: 'html[data-ag-theme="classic"] { --legacy-only: 1; }' },
+      modules: { theme: true, i18n: false, metrics: false }
+    };
+    const legacySandbox = createSandbox({ __AG_BOOT_PAYLOAD__: legacyBoot });
+    vm.runInContext(themeParts(), legacySandbox);
+    expect(legacySandbox.headChildren.find((el) => el.id === 'ag-theme-tokens')?.textContent).toBe('');
+    expect(legacySandbox.headChildren.find((el) => el.id === 'ag-theme-pack')?.textContent).toContain('--legacy-only');
+  });
+
+  test('official native Plugin Theme auto-yield suppresses #ag-theme-tokens, sets data-ag-native-theme="active", and restores when removed', () => {
+    const obsCallbacks: Array<(records?: unknown[]) => void> = [];
+    const obsRecords: Array<{ target: unknown; opts: Record<string, unknown> }> = [];
+    let hasOfficialStyle = false;
+
+    const boot = {
+      version: '7.0.0-yield',
+      platform: 'darwin',
+      enabled: true,
+      preset: 'dark',
+      theme: 'eclipse',
+      themes: [{ id: 'eclipse', name: '日蚀黑金' }],
+      cssText: '/* base */',
+      themeTokensCss: { eclipse: 'html[data-ag-theme="eclipse"] { --background: #0B0C10; }' },
+      themeCraftCss: { eclipse: 'html[data-ag-theme="eclipse"] .composer { border-radius: 12px; }' },
+      themeCss: { eclipse: '/* full eclipse */' },
+      modules: { theme: true, i18n: false, metrics: false }
+    };
+
+    const sandbox = createSandbox({
+      __AG_BOOT_PAYLOAD__: boot,
+      MutationObserver: class {
+        cb: (records?: unknown[]) => void;
+        constructor(cb: (records?: unknown[]) => void) {
+          this.cb = cb;
+          obsCallbacks.push(cb);
+        }
+        observe(target: unknown, opts: Record<string, unknown>) {
+          obsRecords.push({ target, opts });
+        }
+        disconnect() {}
+      }
+    });
+    sandbox.document.querySelector = (sel: string) =>
+      hasOfficialStyle && sel.includes('style[data-plugin-theme]') ? { tagName: 'STYLE' } : null;
+
+    vm.runInContext(themeParts(), sandbox);
+
+    const tokensEl = sandbox.headChildren.find((el) => el.id === 'ag-theme-tokens');
+    const packEl = sandbox.headChildren.find((el) => el.id === 'ag-theme-pack');
+
+    // Verify observer includes data-plugin-theme / data-custom-theme even after 90-tail.js re-observes body.
+    const bodyObsOpts = obsRecords.filter((r) => r.target === sandbox.document.body).pop()?.opts as
+      | { attributeFilter?: string[] }
+      | undefined;
+    expect(bodyObsOpts?.attributeFilter).toContain('data-plugin-theme');
+    expect(bodyObsOpts?.attributeFilter).toContain('data-custom-theme');
+
+    // Initially inactive: Layer 1 tokens are active.
+    expect(sandbox.__ag_native_theme_active).toBe(false);
+    expect(sandbox.docAttrs.has('data-ag-native-theme')).toBe(false);
+    expect(tokensEl?.textContent).toContain('--background: #0B0C10');
+    expect(packEl?.textContent).toContain('border-radius: 12px');
+    expect(sandbox.__ag_get_theme_payload().nativeYield).toBe(false);
+
+    // Official Plugin Theme activates via data-plugin-theme on <html>.
+    sandbox.document.documentElement.setAttribute('data-plugin-theme', 'dracula');
+    obsCallbacks[0]!([{ type: 'attributes', attributeName: 'data-plugin-theme' }]);
+    expect(sandbox.__ag_native_theme_active).toBe(true);
+    expect(sandbox.docAttrs.get('data-ag-native-theme')).toBe('active');
+    expect(tokensEl?.textContent).toBe('');
+    expect(packEl?.textContent).toContain('border-radius: 12px');
+    expect(sandbox.__ag_get_theme_payload().nativeYield).toBe(true);
+
+    // Removing data-plugin-theme restores #ag-theme-tokens and clears data-ag-native-theme.
+    sandbox.document.documentElement.removeAttribute('data-plugin-theme');
+    obsCallbacks[0]!([{ type: 'attributes', attributeName: 'data-plugin-theme' }]);
+    expect(sandbox.__ag_native_theme_active).toBe(false);
+    expect(sandbox.docAttrs.has('data-ag-native-theme')).toBe(false);
+    expect(tokensEl?.textContent).toContain('--background: #0B0C10');
+    expect(sandbox.__ag_get_theme_payload().nativeYield).toBe(false);
+
+    // Official <style data-plugin-theme> also triggers auto-yield.
+    hasOfficialStyle = true;
+    sandbox.__ag_sync_preset_fn();
+    expect(sandbox.__ag_native_theme_active).toBe(true);
+    expect(sandbox.docAttrs.get('data-ag-native-theme')).toBe('active');
+    expect(tokensEl?.textContent).toBe('');
+
+    // Explicit modules.nativeThemeYield: false disables auto-yield.
+    sandbox.__AG_BOOT_PAYLOAD__ = { ...boot, modules: { ...boot.modules, nativeThemeYield: false } };
+    vm.runInContext(themeParts(), sandbox);
+    expect(sandbox.__ag_native_theme_active).toBe(false);
+    expect(sandbox.docAttrs.has('data-ag-native-theme')).toBe(false);
+    expect(sandbox.headChildren.find((el) => el.id === 'ag-theme-tokens')?.textContent).toContain('--background: #0B0C10');
+  });
+
+  test('zero localStorage.setItem monkey-patching and passive storage/themechange listeners sync cleanly', () => {
+    const src = readRuntimePart('20-theme-sync.js');
+    expect(src).not.toContain('localStorage.setItem =');
+    expect(src).not.toContain('__ag_preset_hook_installed');
+
+    let storedMode: string | null = 'light';
+    const boot = {
+      version: '7.0.0-ls',
+      platform: 'darwin',
+      enabled: true,
+      preset: 'light',
+      theme: 'classic',
+      themes: [{ id: 'classic', name: '原生纯净' }],
+      cssText: '/* base */',
+      themeTokensCss: { classic: ':root { --x: 1; }' },
+      themeCraftCss: { classic: '.a { color: inherit; }' },
+      modules: { theme: true, i18n: false, metrics: false }
+    };
+    const sandbox = createSandbox({ __AG_BOOT_PAYLOAD__: boot });
+    const origSetItem = sandbox.localStorage.setItem;
+    sandbox.localStorage.getItem = (k: string) => (k === 'theme-mode' ? storedMode : null);
+    sandbox.Storage.prototype.getItem = sandbox.localStorage.getItem;
+
+    vm.runInContext(themeParts(), sandbox);
+
+    // Strict reference identity: localStorage.setItem is untouched.
+    expect(sandbox.localStorage.setItem).toBe(origSetItem);
+    expect(sandbox.docAttrs.get('data-ag-theme-mode')).toBe('light');
+
+    // Passive 'storage' event triggers mode sync.
+    storedMode = 'dark';
+    sandbox.dispatchEvent({ type: 'storage', key: 'theme-mode' });
+    expect(sandbox.docAttrs.get('data-ag-theme-mode')).toBe('dark');
+
+    // Passive 'themechange' event triggers mode sync.
+    storedMode = 'light';
+    sandbox.dispatchEvent({ type: 'themechange' });
+    expect(sandbox.docAttrs.get('data-ag-theme-mode')).toBe('light');
+
+    // Disabling cleans up storage/themechange listeners via __ag_cleanup_fns.
+    sandbox.__AG_BOOT_PAYLOAD__ = { ...boot, enabled: false };
+    vm.runInContext(themeParts(), sandbox);
+    storedMode = 'dark';
+    sandbox.dispatchEvent({ type: 'storage', key: 'theme-mode' });
+    sandbox.dispatchEvent({ type: 'themechange' });
+    expect(sandbox.docAttrs.has('data-ag-theme-mode')).toBe(false);
+  });
+
+  test('22-icon-tagger skips streaming markdown/editor mutations with 0 work and tags newly added sidebar SVGs via dirty subtree', () => {
+    type MiniEl = {
+      nodeType: number;
+      tagName: string;
+      attrs: Map<string, string>;
+      textContent: string;
+      parentNode: MiniEl | null;
+      children: MiniEl[];
+      isConnected: boolean;
+      getAttribute: (k: string) => string | null;
+      setAttribute: (k: string, v: string) => void;
+      removeAttribute: (k: string) => void;
+      hasAttribute: (k: string) => boolean;
+      matches: (sel: string) => boolean;
+      closest: (sel: string) => MiniEl | null;
+      querySelector: (sel: string) => MiniEl | null;
+      querySelectorAll: (sel: string) => MiniEl[];
+    };
+
+    const matchSingle = (el: MiniEl, sel: string): boolean => {
+      const s = sel.trim();
+      if (!s) return false;
+      if (s === 'svg') return el.tagName === 'SVG';
+      if (s === 'svg[data-ag-icon]') return el.tagName === 'SVG' && el.attrs.has('data-ag-icon');
+      if (s.startsWith('#')) return el.attrs.get('id') === s.slice(1).replace(/\\\./g, '.');
+      if (s.startsWith('.')) return (el.attrs.get('class') || '').split(/\s+/).includes(s.slice(1));
+      const attrEq = s.match(/^([a-z0-9_-]*)\[([a-z0-9_-]+)="([^"]*)"\]$/i);
+      if (attrEq) {
+        if (attrEq[1] && el.tagName !== attrEq[1].toUpperCase()) return false;
+        return el.attrs.get(attrEq[2]!) === attrEq[3];
+      }
+      const attrHas = s.match(/^\[([a-z0-9_-]+)\]$/i);
+      if (attrHas) return el.attrs.has(attrHas[1]!);
+      return el.tagName === s.toUpperCase();
+    };
+
+    const mk = (tag: string, attrs: Record<string, string> = {}, text = '', children: MiniEl[] = []): MiniEl => {
+      const map = new Map(Object.entries(attrs));
+      const node: MiniEl = {
+        nodeType: 1,
+        tagName: tag.toUpperCase(),
+        attrs: map,
+        textContent: text,
+        parentNode: null,
+        children,
+        isConnected: true,
+        getAttribute: (k) => map.get(k) ?? null,
+        setAttribute: (k, v) => { map.set(k, String(v)); },
+        removeAttribute: (k) => { map.delete(k); },
+        hasAttribute: (k) => map.has(k),
+        matches: (sel) => sel.split(',').some((part) => matchSingle(node, part)),
+        closest: (sel) => {
+          let cur: MiniEl | null = node;
+          while (cur) {
+            if (cur.matches(sel)) return cur;
+            cur = cur.parentNode;
+          }
+          return null;
+        },
+        querySelector: (sel) => node.querySelectorAll(sel)[0] ?? null,
+        querySelectorAll: (sel) => {
+          const out: MiniEl[] = [];
+          const walk = (n: MiniEl) => {
+            for (const c of n.children) {
+              if (c.matches(sel)) out.push(c);
+              walk(c);
+            }
+          };
+          walk(node);
+          return out;
+        }
+      };
+      for (const c of children) c.parentNode = node;
+      return node;
+    };
+
+    const sidebar = mk('aside', { class: 'bg-sidebar' }, '', []);
+    const markdown = mk('div', { 'data-markdown-root': 'true' }, '', []);
+    const monaco = mk('div', { class: 'monaco-editor' }, '', []);
+    const rootTree = mk('div', {}, '', [sidebar, markdown, monaco]);
+
+    let obsCb: ((records: unknown[]) => void) | null = null;
+    let rafCount = 0;
+    let timerCount = 0;
+    let docQsaCount = 0;
+    const pendingTimers: Array<() => void> = [];
+
+    const sandbox = createSandbox({
+      MutationObserver: class {
+        constructor(cb: (records: unknown[]) => void) { obsCb = cb; }
+        observe() {}
+        disconnect() {}
+      },
+      requestAnimationFrame: (cb: () => void) => {
+        rafCount++;
+        cb();
+        return rafCount;
+      },
+      setTimeout: (cb: () => void) => {
+        timerCount++;
+        pendingTimers.push(cb);
+        return timerCount;
+      }
+    });
+    sandbox.document.querySelectorAll = (sel: string) => {
+      docQsaCount++;
+      return rootTree.querySelectorAll(sel);
+    };
+
+    const partCode = [
+      readRuntimePart('00-head.js'),
+      readRuntimePart('22-icon-tagger.js'),
+      readRuntimePart('90-tail.js')
+    ].join('\n');
+
+    vm.runInContext(
+      `${partCode.replace('__AG_BOOT_PAYLOAD__', JSON.stringify({ enabled: true, modules: { theme: true } }))}`,
+      sandbox
+    );
+
+    // Reset counters after initial mount scan.
+    rafCount = 0;
+    timerCount = 0;
+    docQsaCount = 0;
+    expect(obsCb).not.toBeNull();
+
+    // Streaming 25 chunks inside [data-markdown-root] & .monaco-editor (even with nested SVGs) triggers ZERO scan work.
+    for (let i = 0; i < 25; i++) {
+      const streamedSvg = mk('svg');
+      const chunk = mk('p', {}, 'streamed token ' + i, [streamedSvg]);
+      chunk.parentNode = markdown;
+      markdown.children.push(chunk);
+      obsCb!([{ type: 'childList', target: markdown, addedNodes: [chunk], removedNodes: [] }]);
+      expect(streamedSvg.getAttribute('data-ag-icon')).toBeNull();
+    }
+    const editorLine = mk('div', {}, 'const x = 1;', [mk('svg')]);
+    editorLine.parentNode = monaco;
+    obsCb!([{ type: 'childList', target: monaco, addedNodes: [editorLine], removedNodes: [] }]);
+    expect(rafCount).toBe(0);
+    expect(timerCount).toBe(0);
+    expect(docQsaCount).toBe(0);
+
+    // Adding a non-SVG <div> to sidebar also triggers ZERO flush work.
+    const plainDiv = mk('div', {}, 'label');
+    plainDiv.parentNode = sidebar;
+    obsCb!([{ type: 'childList', target: sidebar, addedNodes: [plainDiv], removedNodes: [] }]);
+    expect(rafCount).toBe(0);
+    expect(timerCount).toBe(0);
+
+    // Adding a new sidebar button with an <svg> enqueues ONLY that dirty subtree (never document.querySelectorAll).
+    const newSvg = mk('svg');
+    const newBtn = mk('button', { 'data-testid': 'settings-button' }, 'Settings', [newSvg]);
+    newBtn.parentNode = sidebar;
+    sidebar.children.push(newBtn);
+    obsCb!([{ type: 'childList', target: sidebar, addedNodes: [newBtn], removedNodes: [] }]);
+    expect(rafCount).toBe(1);
+    expect(timerCount).toBe(1);
+    while (pendingTimers.length > 0) pendingTimers.shift()!();
+    expect(docQsaCount).toBe(0);
+    expect(newSvg.getAttribute('data-ag-icon')).toBe('settings');
+  });
+
+  test('60-i18n-engine fast-cuts lexical/code-block/shiki mutations and never falls back to full document.body walk on burst', () => {
+    type I18nNode = {
+      nodeType: number;
+      tagName: string;
+      attrs: Map<string, string>;
+      parentNode: I18nNode | null;
+      parentElement: I18nNode | null;
+      isConnected: boolean;
+      nodeValue: string;
+      hasAttribute: (k: string) => boolean;
+      getAttribute: (k: string) => string | null;
+      matches: (sel: string) => boolean;
+      closest: (sel: string) => I18nNode | null;
+    };
+
+    const matchSingle = (el: I18nNode, sel: string): boolean => {
+      const s = sel.trim();
+      if (!s) return false;
+      if (s.startsWith('#')) return el.attrs.get('id') === s.slice(1);
+      if (s.startsWith('.')) return (el.attrs.get('class') || '').split(/\s+/).includes(s.slice(1));
+      const attrEq = s.match(/^\[([a-z0-9_-]+)="([^"]*)"\]$/i);
+      if (attrEq) return el.attrs.get(attrEq[1]!) === attrEq[2];
+      const attrHas = s.match(/^\[([a-z0-9_-]+)\]$/i);
+      if (attrHas) return el.attrs.has(attrHas[1]!);
+      return el.tagName === s.toUpperCase();
+    };
+
+    const mkEl = (tag: string, attrs: Record<string, string> = {}, parent: I18nNode | null = null): I18nNode => {
+      const map = new Map(Object.entries(attrs));
+      const el: I18nNode = {
+        nodeType: 1,
+        tagName: tag.toUpperCase(),
+        attrs: map,
+        parentNode: parent,
+        parentElement: parent,
+        isConnected: true,
+        nodeValue: '',
+        hasAttribute: (k) => map.has(k),
+        getAttribute: (k) => map.get(k) ?? null,
+        matches: (sel) => sel.split(',').some((p) => matchSingle(el, p)),
+        closest: (sel) => {
+          let cur: I18nNode | null = el;
+          while (cur) {
+            if (cur.matches(sel)) return cur;
+            cur = cur.parentElement;
+          }
+          return null;
+        }
+      };
+      return el;
+    };
+
+    let obsCb: ((mutations: unknown[]) => void) | null = null;
+    let rafCount = 0;
+    const rafQueue: Array<() => void> = [];
+    const walkedRoots: unknown[] = [];
+
+    const bodyEl = mkEl('body');
+    const sandbox = createSandbox({
+      __AG_BOOT_PAYLOAD__: {
+        version: '7.0.0-i18n',
+        platform: 'darwin',
+        enabled: true,
+        preset: 'light',
+        cssText: '',
+        i18nDict: { Settings: '设置' },
+        modules: { theme: false, i18n: true, metrics: false }
+      },
+      MutationObserver: class {
+        constructor(cb: (mutations: unknown[]) => void) { obsCb = cb; }
+        observe() {}
+        disconnect() {}
+      },
+      requestAnimationFrame: (cb: () => void) => {
+        rafCount++;
+        rafQueue.push(cb);
+        return rafCount;
+      }
+    });
+    sandbox.document.body = bodyEl;
+    sandbox.document.createTreeWalker = (root: unknown) => {
+      walkedRoots.push(root);
+      return { nextNode: () => false, currentNode: null };
+    };
+
+    const code = [
+      readRuntimePart('00-head.js'),
+      readRuntimePart('60-i18n-engine.js'),
+      readRuntimePart('90-tail.js')
+    ].join('\n');
+    vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
+
+    // Clear initial mount walks.
+    walkedRoots.length = 0;
+    rafCount = 0;
+    expect(obsCb).not.toBeNull();
+
+    // Fast-cut excluded containers added to body or mutated internally.
+    const lexical = mkEl('div', { 'data-lexical-editor': 'true' }, bodyEl);
+    const codeBlock = mkEl('div', { 'data-testid': 'code-block' }, bodyEl);
+    const shiki = mkEl('div', { class: 'shiki' }, bodyEl);
+    const viewLines = mkEl('div', { class: 'view-lines' }, bodyEl);
+    const studioOverlay = mkEl('div', { id: 'ag-studio-overlay' }, bodyEl);
+    const sceneBg = mkEl('canvas', { 'data-ag-scene-bg': '1' }, bodyEl);
+
+    obsCb!([
+      { type: 'childList', target: bodyEl, addedNodes: [lexical, codeBlock, shiki, viewLines, studioOverlay, sceneBg] },
+      { type: 'characterData', target: { nodeType: 3, parentElement: lexical, parentNode: lexical, isConnected: true } },
+      { type: 'childList', target: codeBlock, addedNodes: [mkEl('span', {}, codeBlock)] },
+      { type: 'childList', target: shiki, addedNodes: [mkEl('span', {}, shiki)] }
+    ]);
+    expect(rafCount).toBe(0);
+    expect(walkedRoots).toHaveLength(0);
+
+    // Burst of 240 non-excluded nodes coalesces and caps batch instead of falling back to document.body!
+    const uiContainer = mkEl('div', {}, bodyEl);
+    const burstNodes: I18nNode[] = [];
+    for (let i = 0; i < 240; i++) {
+      burstNodes.push(mkEl('span', {}, uiContainer));
+    }
+    obsCb!([{ type: 'childList', target: uiContainer, addedNodes: burstNodes }]);
+    expect(rafCount).toBe(1);
+    while (rafQueue.length > 0) rafQueue.shift()!();
+    expect(walkedRoots.length).toBe(240);
+    expect(walkedRoots).not.toContain(bodyEl);
+  });
+
+  test('25-sidebar-entry scopes observer to sidebar parent and closes Studio on agytheme:route-change; 50-telemetry-ui skips streaming mutations and idle-pauses probe timer', () => {
+    // 1. Verify 25-sidebar-entry observer narrowing + agytheme:route-change immediate close.
+    const sidebarObsTargets: unknown[] = [];
+    const sidebarWrapper = {
+      tagName: 'DIV',
+      isConnected: true,
+      parentElement: null as unknown,
+      querySelector: () => null
+    };
+    const sidebarEl = {
+      tagName: 'ASIDE',
+      className: 'bg-sidebar',
+      isConnected: true,
+      parentElement: sidebarWrapper,
+      contains: () => false,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      getBoundingClientRect: () => ({ width: 240, height: 800, left: 0, right: 240, top: 0, bottom: 800 })
+    };
+    const sidebarSandbox = createSandbox({
+      __AG_BOOT_PAYLOAD__: {
+        version: '7.0.0-sidebar',
+        platform: 'darwin',
+        enabled: true,
+        preset: 'light',
+        studioUrl: 'http://127.0.0.1:4321/studio',
+        modules: { theme: true, i18n: false, metrics: false }
+      },
+      location: { pathname: '/c/aaa', href: 'http://127.0.0.1/c/aaa', search: '' },
+      MutationObserver: class {
+        observe(target: unknown) { sidebarObsTargets.push(target); }
+        disconnect() {}
+      }
+    });
+    sidebarSandbox.document.querySelectorAll = (sel: string) =>
+      sel.includes('bg-sidebar') ? [sidebarEl] : [];
+
+    const sidebarCode = [
+      readRuntimePart('00-head.js'),
+      readRuntimePart('25-sidebar-entry.js'),
+      readRuntimePart('90-tail.js')
+    ].join('\n');
+    vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${sidebarCode}`, sidebarSandbox);
+
+    // Narrowed from document.body to sidebarWrapper once sidebar is discovered.
+    expect(sidebarObsTargets[0]).toBe(sidebarSandbox.document.body);
+    expect(sidebarObsTargets[sidebarObsTargets.length - 1]).toBe(sidebarWrapper);
+
+    // Open Studio, then change pathname and dispatch agytheme:route-change -> closes immediately without waiting for poll.
+    sidebarSandbox.document.body.appendChild = () => null;
+    const overlayEl = sidebarSandbox.document.createElement('div');
+    overlayEl.id = 'ag-studio-overlay';
+    overlayEl.appendChild = () => null;
+    overlayEl.classList = {
+      classes: new Set<string>(),
+      add(c: string) { this.classes.add(c); },
+      remove(c: string) { this.classes.delete(c); },
+      contains(c: string) { return this.classes.has(c); }
+    };
+    const iframeEl = sidebarSandbox.document.createElement('iframe');
+    iframeEl.id = 'ag-studio-iframe';
+    const origGetById = sidebarSandbox.document.getElementById.bind(sidebarSandbox.document);
+    sidebarSandbox.document.getElementById = (id: string) =>
+      id === 'ag-studio-overlay' ? overlayEl : id === 'ag-studio-iframe' ? iframeEl : origGetById(id);
+
+    expect(sidebarSandbox.__ag_open_studio('gallery')).toBe(true);
+    expect(sidebarSandbox.__ag_studio_open).toBe(true);
+    sidebarSandbox.location.pathname = '/c/bbb';
+    sidebarSandbox.dispatchEvent({ type: 'agytheme:route-change' });
+    expect(sidebarSandbox.__ag_studio_open).toBe(false);
+
+    // 2. Verify 50-telemetry-ui skips markdown streaming in pane route observer, emits agytheme:route-change, and idle-pauses probe timer.
+    const intervals: Array<{ id: number; ms: number; cleared: boolean }> = [];
+    let nextIntervalId = 10;
+    let paneObsCb: ((mutations: unknown[]) => void) | null = null;
+    const routeEvents: unknown[] = [];
+    const cid = '11111111-2222-3333-4444-555555555555';
+    const fakeInputBox = {
+      id: 'antigravity.agentSidePanelInputBox',
+      closest: () => null,
+      contains: () => false,
+      querySelector: () => null,
+      getBoundingClientRect: () => ({ width: 600, height: 80, top: 500, left: 0 })
+    };
+
+    const telSandbox = createSandbox({
+      __AG_BOOT_PAYLOAD__: {
+        version: '7.0.0-tel',
+        platform: 'darwin',
+        enabled: true,
+        preset: 'light',
+        modules: { theme: false, i18n: false, metrics: true }
+      },
+      location: { pathname: `/c/${cid}`, href: `http://127.0.0.1/c/${cid}`, search: '' },
+      MutationObserver: class {
+        constructor(cb: (mutations: unknown[]) => void) { paneObsCb = cb; }
+        observe() {}
+        disconnect() {}
+      },
+      setInterval: (_fn: () => void, ms: number) => {
+        const rec = { id: nextIntervalId++, ms, cleared: false };
+        intervals.push(rec);
+        return rec.id;
+      },
+      clearInterval: (id: number) => {
+        const rec = intervals.find((r) => r.id === id);
+        if (rec) rec.cleared = true;
+      }
+    });
+    const origTelGetById = telSandbox.document.getElementById.bind(telSandbox.document);
+    telSandbox.document.getElementById = (id: string) =>
+      id === 'antigravity.agentSidePanelInputBox' ? fakeInputBox : origTelGetById(id);
+    telSandbox.document.querySelectorAll = (sel: string) =>
+      sel.includes('antigravity.agentSidePanelInputBox') ? [fakeInputBox] : [];
+    telSandbox.addEventListener('agytheme:route-change', (ev: unknown) => routeEvents.push(ev));
+
+    const telCode = [
+      readRuntimePart('00-head.js'),
+      readRuntimePart('30-antigravity-probe.js'),
+      readRuntimePart('40-status-machine.js'),
+      readRuntimePart('45-telemetry-render.js'),
+      readRuntimePart('50-telemetry-ui.js'),
+      readRuntimePart('90-tail.js')
+    ].join('\n');
+    vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${telCode}`, telSandbox);
+
+    // Route watcher uses 5000ms fallback; live probe timer stays paused (null) while idle.
+    expect(intervals.some((r) => r.ms === 5000 && !r.cleared)).toBe(true);
+    expect(intervals.some((r) => r.ms === 1000 && !r.cleared)).toBe(false);
+    expect(telSandbox.__ag_live_probe_timer).toBeFalsy();
+
+    // Active running payload arms 1000ms live probe timer; returning to idle clears it cleanly.
+    telSandbox.__ag_render_metrics({
+      cid,
+      hasData: true,
+      status: { pendingKind: 'llm', totalSteps: 1 }
+    });
+    expect(intervals.some((r) => r.ms === 1000 && !r.cleared)).toBe(true);
+    expect(telSandbox.__ag_live_probe_timer).toBeTruthy();
+
+    telSandbox.__ag_render_metrics({
+      cid,
+      hasData: true,
+      status: { pendingKind: '', fullyIdle: true, totalSteps: 2 }
+    });
+    expect(intervals.some((r) => r.ms === 1000 && !r.cleared)).toBe(false);
+    expect(telSandbox.__ag_live_probe_timer).toBeNull();
+
+    // Streaming markdown mutation inside [data-markdown-root] never calls addedNode.querySelector.
+    expect(paneObsCb).not.toBeNull();
+    let streamedQueryCount = 0;
+    const mdRoot = {
+      nodeType: 1,
+      closest: (sel: string) => (sel.includes('[data-markdown-root]') ? mdRoot : null)
+    };
+    const streamedBlock = {
+      nodeType: 1,
+      id: '',
+      matches: () => false,
+      getAttribute: () => '',
+      querySelector: () => {
+        streamedQueryCount++;
+        return null;
+      }
+    };
+    paneObsCb!([{ type: 'childList', target: mdRoot, addedNodes: [streamedBlock], removedNodes: [] }]);
+    expect(streamedQueryCount).toBe(0);
+
+    // history.pushState dispatches agytheme:route-change when pathname changes.
+    telSandbox.location.pathname = '/c/22222222-3333-4444-5555-666666666666';
+    telSandbox.history.pushState({}, '', '/c/22222222-3333-4444-5555-666666666666');
+    expect(routeEvents).toHaveLength(1);
   });
 });

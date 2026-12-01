@@ -30,6 +30,8 @@
   const DEFAULT_THEME = typeof boot.theme === 'string' ? boot.theme.trim() : '';
   const THEMES = Array.isArray(boot.themes) ? boot.themes : [];
   const THEME_CSS = boot.themeCss && typeof boot.themeCss === 'object' ? boot.themeCss : {};
+  const THEME_TOKENS_CSS = boot.themeTokensCss && typeof boot.themeTokensCss === 'object' ? boot.themeTokensCss : {};
+  const THEME_CRAFT_CSS = boot.themeCraftCss && typeof boot.themeCraftCss === 'object' ? boot.themeCraftCss : {};
   const STUDIO_URL = !IS_SWARM_PLUGIN_FRAME && typeof boot.studioUrl === 'string' ? boot.studioUrl : '';
   const DEFAULT_PRESET = boot.preset || 'light';
   const DEFAULT_EXCLUDE_I18N =
@@ -185,12 +187,12 @@
       }
       if (lightDecls.length > 0) {
         blocks.push(
-          `html[data-ag-os]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)), html[data-ag-os]:not([data-ag-theme-mode="dark"]) body:not(.dark), html[data-ag-os][data-ag-theme]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)), html[data-ag-os][data-ag-theme]:not([data-ag-theme-mode="dark"]) body:not(.dark) { ${lightDecls.join(' ')} }`
+          `html[data-ag-os]:not([data-ag-theme-mode="dark"]), html[data-ag-os]:not([data-ag-theme-mode="dark"]) body:not(.dark), html[data-ag-os][data-ag-theme]:not([data-ag-theme-mode="dark"]), html[data-ag-os][data-ag-theme]:not([data-ag-theme-mode="dark"]) body:not(.dark) { ${lightDecls.join(' ')} }`
         );
       }
       if (darkDecls.length > 0) {
         blocks.push(
-          `html[data-ag-os]:not([data-ag-disabled])[data-ag-theme-mode="dark"], html[data-ag-os]:not([data-ag-disabled])[data-ag-theme-mode="dark"] body, html[data-ag-os][data-ag-theme]:not([data-ag-disabled])[data-ag-theme-mode="dark"], html[data-ag-os][data-ag-theme]:not([data-ag-disabled])[data-ag-theme-mode="dark"] body, html[data-ag-os]:not([data-ag-disabled]):has(> body.dark), html[data-ag-os]:not([data-ag-disabled]) body.dark { ${darkDecls.join(' ')} }`
+          `html[data-ag-os]:not([data-ag-disabled])[data-ag-theme-mode="dark"], html[data-ag-os]:not([data-ag-disabled])[data-ag-theme-mode="dark"] body, html[data-ag-os][data-ag-theme]:not([data-ag-disabled])[data-ag-theme-mode="dark"], html[data-ag-os][data-ag-theme]:not([data-ag-disabled])[data-ag-theme-mode="dark"] body, html[data-ag-os]:not([data-ag-disabled]) body.dark { ${darkDecls.join(' ')} }`
         );
       }
       const nextCss = blocks.join('\n');
@@ -214,6 +216,7 @@
     }
     for (const id of [
       'agytheme-style',
+      'ag-theme-tokens',
       'ag-theme-pack',
       'ag-user-theme-vars',
       'ag-user-custom-style',
@@ -269,9 +272,10 @@
     window.__ag_get_themes = null;
     window.__ag_get_theme_payload = null;
     window.__ag_theme_css = null;
+    window.__ag_native_theme_active = false;
     window.__ag_body_ready = false;
     applyThemeVars({});
-    for (const attr of ['data-ag-theme', 'data-ag-preset', 'data-ag-theme-mode', 'data-ag-page-type', 'data-ag-os', 'data-ag-custom-font-size']) {
+    for (const attr of ['data-ag-theme', 'data-ag-preset', 'data-ag-theme-mode', 'data-ag-native-theme', 'data-ag-page-type', 'data-ag-os', 'data-ag-custom-font-size']) {
       document.documentElement.removeAttribute(attr);
     }
     restoreAllTranslations(document.body);
@@ -309,12 +313,13 @@
       try { window.removeEventListener('message', window.__ag_theme_msg_fn); } catch (e) {}
       window.__ag_theme_msg_fn = null;
     }
-    for (const id of ['ag-theme-pack', 'ag-sidebar-studio-btn', 'ag-studio-overlay']) {
+    for (const id of ['ag-theme-tokens', 'ag-theme-pack', 'ag-sidebar-studio-btn', 'ag-studio-overlay']) {
       const el = document.getElementById(id);
       if (el) el.remove();
     }
+    window.__ag_native_theme_active = false;
     applyThemeVars({});
-    for (const attr of ['data-ag-theme', 'data-ag-preset', 'data-ag-theme-mode', 'data-ag-custom-font-size']) {
+    for (const attr of ['data-ag-theme', 'data-ag-preset', 'data-ag-theme-mode', 'data-ag-native-theme', 'data-ag-custom-font-size']) {
       document.documentElement.removeAttribute(attr);
     }
   }
@@ -333,7 +338,7 @@
     userStyle.remove();
   }
 
-  const ORDERED_STYLE_IDS = ['agytheme-style', 'ag-theme-pack', 'ag-user-theme-vars', 'ag-user-custom-style'];
+  const ORDERED_STYLE_IDS = ['agytheme-style', 'ag-theme-tokens', 'ag-theme-pack', 'ag-user-theme-vars', 'ag-user-custom-style'];
 
   function ensureStylesAtEndOfHead() {
     const h = document.head || document.getElementsByTagName('head')[0];

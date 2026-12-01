@@ -56,6 +56,7 @@
     let pendingTab = '';
     let nativeNavDetected = false;
     let sidebarObs = null;
+    let observedSidebarParent = null;
     let sidebarRo = null;
     let observedSidebar = null;
     let sheetRo = null;
@@ -106,10 +107,13 @@
         } else if (document.body && document.body.classList && document.body.classList.contains('dark')) {
           mode = 'dark';
         }
+        const tokens = document.getElementById('ag-theme-tokens');
         const pack = document.getElementById('ag-theme-pack');
-        if (pack && typeof pack.textContent === 'string') css = pack.textContent;
+        const tokCss = tokens && typeof tokens.textContent === 'string' ? tokens.textContent : '';
+        const packCss = pack && typeof pack.textContent === 'string' ? pack.textContent : '';
+        css = tokCss && packCss ? tokCss + '\n' + packCss : tokCss || packCss;
       } catch (e) {}
-      return { type: 'agytheme:theme', theme, mode, css };
+      return { type: 'agytheme:theme', theme, mode, css, nativeYield: Boolean(window.__ag_native_theme_active) };
     }
 
     function ensureHostStyle() {
@@ -341,6 +345,33 @@
       return looksLikeNavRow(prev) || looksLikeNavRow(next);
     }
 
+    function syncSidebarObserverTarget(target) {
+      if (!sidebarObs || !target) return;
+      if (observedSidebarParent === target) return;
+      try {
+        sidebarObs.disconnect();
+        sidebarObs.observe(target, { childList: true, subtree: true });
+        observedSidebarParent = target;
+      } catch (e) {}
+    }
+
+    function pickSidebarObserverTarget(sidebar) {
+      if (!sidebar) return document.body;
+      const p = sidebar.parentElement;
+      if (p && p !== document.body) {
+        let sharesChatPane = false;
+        try {
+          if (typeof p.querySelector === 'function') {
+            sharesChatPane = Boolean(
+              p.querySelector('[data-main-content-body], [data-markdown-root], main')
+            );
+          }
+        } catch (e) {}
+        if (!sharesChatPane) return p;
+      }
+      return sidebar;
+    }
+
     function ensureSidebarEntry() {
       const url = resolveStudioUrl();
       if (!url) {
@@ -349,7 +380,22 @@
         return;
       }
       const sidebar = findSidebarRoot();
-      if (!sidebar) return;
+      if (!sidebar) {
+        if (
+          observedSidebarParent &&
+          observedSidebarParent !== document.body &&
+          observedSidebarParent.isConnected === false &&
+          document.body
+        ) {
+          syncSidebarObserverTarget(document.body);
+        }
+        return;
+      }
+
+      const nextObsTarget = pickSidebarObserverTarget(sidebar);
+      if (nextObsTarget) {
+        syncSidebarObserverTarget(nextObsTarget);
+      }
 
       if (sidebar !== observedSidebar && typeof ResizeObserver === 'function') {
         if (sidebarRo) {
@@ -357,6 +403,15 @@
         }
         try {
           sidebarRo = new ResizeObserver(() => {
+            if (
+              observedSidebarParent &&
+              observedSidebarParent !== document.body &&
+              observedSidebarParent.isConnected === false &&
+              document.body
+            ) {
+              syncSidebarObserverTarget(document.body);
+              scheduleEnsure();
+            }
             syncButtonState();
             if (window.__ag_studio_open) syncOverlayBounds();
           });
@@ -569,7 +624,7 @@
         if (cur !== lastOpenPath) {
           closeStudio();
         }
-      }, 260);
+      }, 600);
     }
 
     function stopRouteWatcher() {
@@ -687,6 +742,23 @@
       pushThemeToPanes();
     };
 
+    const onRouteNavigate = () => {
+      if (
+        observedSidebarParent &&
+        observedSidebarParent !== document.body &&
+        observedSidebarParent.isConnected === false &&
+        document.body
+      ) {
+        syncSidebarObserverTarget(document.body);
+        scheduleEnsure();
+      }
+      if (!window.__ag_studio_open) return;
+      const cur = (window.location && window.location.pathname) || '';
+      if (cur !== lastOpenPath) {
+        closeStudio();
+      }
+    };
+
     const onMessage = (e) => {
       const d = e && e.data;
       if (!d || typeof d !== 'object' || typeof d.type !== 'string' || d.type.indexOf('agytheme:') !== 0) return;
@@ -767,6 +839,8 @@
     window.addEventListener('resize', onResize);
     window.addEventListener('agytheme:open-studio', onOpenStudioEvent);
     window.addEventListener('agytheme:theme-changed', onThemeChangedEvent);
+    window.addEventListener('popstate', onRouteNavigate, { passive: true });
+    window.addEventListener('agytheme:route-change', onRouteNavigate, { passive: true });
     if (document.addEventListener) {
       document.addEventListener('click', onDocClick, true);
     }
@@ -774,13 +848,23 @@
     if (typeof MutationObserver === 'function' && document.body) {
       try {
         sidebarObs = new MutationObserver(() => {
+          if (
+            observedSidebarParent &&
+            observedSidebarParent !== document.body &&
+            observedSidebarParent.isConnected === false &&
+            document.body
+          ) {
+            syncSidebarObserverTarget(document.body);
+            scheduleEnsure();
+            return;
+          }
           if (nativeNavDetected) return;
           const btn = document.getElementById(STUDIO_BTN_ID);
           if (!btn || !btn.isConnected) {
             scheduleEnsure();
           }
         });
-        sidebarObs.observe(document.body, { childList: true, subtree: true });
+        syncSidebarObserverTarget(document.body);
       } catch (e) {}
     }
 
@@ -822,6 +906,7 @@
         try { sidebarObs.disconnect(); } catch (e) {}
         sidebarObs = null;
       }
+      observedSidebarParent = null;
       if (sidebarRo) {
         try { sidebarRo.disconnect(); } catch (e) {}
         sidebarRo = null;
@@ -837,6 +922,8 @@
       window.removeEventListener('resize', onResize);
       window.removeEventListener('agytheme:open-studio', onOpenStudioEvent);
       window.removeEventListener('agytheme:theme-changed', onThemeChangedEvent);
+      window.removeEventListener('popstate', onRouteNavigate);
+      window.removeEventListener('agytheme:route-change', onRouteNavigate);
       if (document.removeEventListener) {
         document.removeEventListener('click', onDocClick, true);
       }

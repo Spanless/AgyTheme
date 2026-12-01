@@ -1068,6 +1068,8 @@
           ps.roRaf = 0;
         }
         ps.cid = '';
+        ps.waitTracker = null;
+        ps.lastSnap = null;
         ps.layoutSig = '';
         ps.rowMode = '';
       }
@@ -1224,8 +1226,53 @@
     return snap;
   }
 
+  function needsLiveProbeTimer() {
+    if (!MODULES.metrics || document.hidden) return false;
+    const keys = Object.keys(paneStates);
+    for (let i = 0; i < keys.length; i++) {
+      const ps = paneStates[keys[i]];
+      if (!ps) continue;
+      const snap = ps.lastSnap;
+      if (
+        snap &&
+        (snap.shouldStartWaitTimer ||
+          snap.isExecuting ||
+          snap.isStreamUnconnected ||
+          snap.visualState === 'running' ||
+          snap.visualState === 'slow')
+      ) {
+        return true;
+      }
+      const wt = ps.waitTracker;
+      if (wt && (wt.waitStartMs > 0 || wt.unconnStartMs > 0 || wt.isStreaming)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function syncLiveProbeTimer() {
+    if (needsLiveProbeTimer()) {
+      if (!window.__ag_live_probe_timer) {
+        window.__ag_live_probe_timer = setInterval(() => {
+          if (document.hidden) {
+            syncLiveProbeTimer();
+            return;
+          }
+          applyPendingWaitVisuals();
+        }, 1000);
+      }
+    } else if (window.__ag_live_probe_timer) {
+      try { clearInterval(window.__ag_live_probe_timer); } catch (e) {}
+      window.__ag_live_probe_timer = null;
+    }
+  }
+
   function applyPendingWaitVisuals() {
-    if (!MODULES.metrics) return null;
+    if (!MODULES.metrics) {
+      syncLiveProbeTimer();
+      return null;
+    }
     const now = Date.now();
     const panes = discoverConversationPanes();
     pruneStalePills(panes);
@@ -1236,10 +1283,14 @@
     }
     syncDockToggleButton();
     postPaneStates();
+    syncLiveProbeTimer();
     return mainSnap;
   }
 
   window.__ag_refresh_wait_ui = applyPendingWaitVisuals;
+
+  const PANE_ROUTE_SKIP_SELECTOR =
+    '[data-markdown-root], .monaco-editor, .monaco-diff-editor, .xterm, [data-testid="user-message-content"], [data-ag-scene-bg], #ag-studio-overlay';
 
   function ensurePaneRouteObserver() {
     if (!MODULES.metrics || !document.body || typeof MutationObserver === 'undefined') return;
@@ -1262,11 +1313,20 @@
           }
           continue;
         }
+        if (
+          m.target &&
+          m.target.nodeType === 1 &&
+          m.target.closest &&
+          m.target.closest(PANE_ROUTE_SKIP_SELECTOR)
+        ) {
+          continue;
+        }
         const checkList = (nodes) => {
           if (!nodes || nodes.length === 0) return;
           for (let j = 0; j < nodes.length; j++) {
             const n = nodes[j];
             if (n.nodeType !== 1) continue;
+            if (n.matches && n.matches(PANE_ROUTE_SKIP_SELECTOR)) continue;
             const tid = n.getAttribute ? n.getAttribute('data-testid') || '' : '';
             if (
               n.id === SELECTORS.inputBoxId ||
@@ -1355,7 +1415,27 @@
     applyPendingWaitVisuals();
   };
 
+  let lastDispatchedRoutePath = (window.location && window.location.pathname) || '';
+  function emitRouteChangeIfNeeded() {
+    const curPath = (window.location && window.location.pathname) || '';
+    if (curPath === lastDispatchedRoutePath) return;
+    lastDispatchedRoutePath = curPath;
+    try {
+      const ev =
+        typeof CustomEvent === 'function'
+          ? new CustomEvent('agytheme:route-change', { detail: { pathname: curPath } })
+          : typeof Event === 'function'
+          ? new Event('agytheme:route-change')
+          : null;
+      if (ev && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(ev);
+      }
+    } catch (e) {}
+  }
+  window.__ag_emit_route_change = emitRouteChangeIfNeeded;
+
   function checkRouteAndMountMetrics() {
+    emitRouteChangeIfNeeded();
     if (!MODULES.metrics) return;
     const mainCid = extractCascadeId();
     const panes = discoverConversationPanes();
@@ -1410,21 +1490,28 @@
     const origReplace = history.replaceState;
     history.pushState = function () {
       const res = origPush.apply(this, arguments);
+      if (typeof window.__ag_emit_route_change === 'function') window.__ag_emit_route_change();
       setTimeout(() => window.__ag_on_route_change && window.__ag_on_route_change(), 40);
       return res;
     };
     history.replaceState = function () {
       const res = origReplace.apply(this, arguments);
+      if (typeof window.__ag_emit_route_change === 'function') window.__ag_emit_route_change();
       setTimeout(() => window.__ag_on_route_change && window.__ag_on_route_change(), 40);
       return res;
     };
   }
 
-  const _onPopState = () => setTimeout(() => checkRouteAndMountMetrics(), 40);
+  const _onPopState = () => {
+    emitRouteChangeIfNeeded();
+    setTimeout(() => checkRouteAndMountMetrics(), 40);
+  };
   const _onVisibility = () => {
     if (!document.hidden) {
       window.__ag_visible_since = Date.now();
       applyPendingWaitVisuals();
+    } else {
+      syncLiveProbeTimer();
     }
   };
   const _onNetworkChange = () => applyPendingWaitVisuals();
@@ -1472,10 +1559,8 @@
     if (!window.__ag_visible_since) window.__ag_visible_since = Date.now();
     window.__ag_metrics_route_watcher = setInterval(() => {
       if (!document.hidden) checkRouteAndMountMetrics();
-    }, 2000);
-    window.__ag_live_probe_timer = setInterval(() => {
-      if (!document.hidden) applyPendingWaitVisuals();
-    }, 1000);
+    }, 5000);
+    syncLiveProbeTimer();
   } else {
     try {
       const btn = dockButtonEl();
