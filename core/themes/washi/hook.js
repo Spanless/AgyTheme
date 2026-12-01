@@ -44,7 +44,6 @@ function isPluginContext() {
 const isPlugin = isPluginContext();
 
 let currentMode = safeCtx.mode === 'dark' ? 'dark' : 'light';
-let homeCanvas = null;
 let crestEl = null;
 let crestRefs = null;
 let sealHost = null;
@@ -58,80 +57,82 @@ let dclHandler = null;
 let resizeHandler = null;
 let rafId = 0;
 let rafPending = false;
-let lastRectKey = '';
 let lastBakeKey = '';
+let lastBakedUrl = '';
+let artApplied = false;
+let appliedArtUrl = '';
 let lastCrestKey = '';
 let mounted = false;
 
 const SCROLL_PALETTES = {
   dark: {
-    mistRgb: [14, 12, 10],
-    farTop: 'rgba(218, 206, 188, 0.088)',
-    farMid: 'rgba(176, 162, 144, 0.036)',
-    midTop: 'rgba(196, 180, 158, 0.14)',
-    midMid: 'rgba(128, 114, 98, 0.058)',
-    midShadow: 'rgba(6, 5, 4, 0.44)',
-    cunfaLight: 'rgba(228, 214, 194, 0.165)',
-    cunfaDark: 'rgba(5, 4, 3, 0.50)',
-    nearTop: 'rgba(38, 32, 26, 0.80)',
-    nearMid: 'rgba(16, 14, 12, 0.92)',
-    nearEdge: 'rgba(222, 208, 188, 0.18)',
-    goldRgb: [228, 180, 104],
-    goldAlpha: 0.34,
-    moss: 'rgba(208, 194, 174, 0.22)',
-    branchCore: 'rgba(156, 142, 124, 0.48)',
-    branchDark: 'rgba(28, 23, 19, 0.82)',
-    branchRim: 'rgba(232, 220, 202, 0.24)',
-    petalMain: 'rgba(235, 94, 52, 0.88)',
-    petalSoft: 'rgba(240, 138, 91, 0.54)',
-    petalBud: 'rgba(217, 75, 36, 0.90)',
-    stamen: 'rgba(228, 180, 104, 0.92)',
-    sealColor: 'rgba(235, 94, 52, 0.80)',
-    sealPaperRgb: [14, 12, 10]
+    mistRgb: [17, 17, 19],
+    farTop: 'rgba(214, 216, 224, 0.095)',
+    farMid: 'rgba(156, 160, 172, 0.035)',
+    midTop: 'rgba(198, 200, 210, 0.145)',
+    midMid: 'rgba(116, 120, 132, 0.055)',
+    midShadow: 'rgba(8, 8, 10, 0.48)',
+    cunfaLight: 'rgba(228, 230, 238, 0.165)',
+    cunfaDark: 'rgba(6, 6, 8, 0.54)',
+    nearTop: 'rgba(38, 39, 46, 0.84)',
+    nearMid: 'rgba(17, 17, 19, 0.94)',
+    nearEdge: 'rgba(220, 222, 232, 0.20)',
+    goldRgb: [242, 190, 66],
+    goldAlpha: 0.42,
+    moss: 'rgba(206, 208, 218, 0.22)',
+    branchCore: 'rgba(154, 152, 160, 0.52)',
+    branchDark: 'rgba(24, 24, 29, 0.86)',
+    branchRim: 'rgba(232, 230, 236, 0.26)',
+    petalMain: 'rgba(242, 92, 59, 0.92)',
+    petalSoft: 'rgba(247, 150, 107, 0.58)',
+    petalBud: 'rgba(217, 70, 38, 0.94)',
+    stamen: 'rgba(242, 190, 66, 0.96)',
+    sealColor: 'rgba(242, 92, 59, 0.86)',
+    sealPaperRgb: [17, 17, 19]
   },
   light: {
     mistRgb: [250, 247, 241],
-    farTop: 'rgba(54, 43, 33, 0.095)',
-    farMid: 'rgba(74, 62, 48, 0.034)',
-    midTop: 'rgba(38, 30, 22, 0.165)',
-    midMid: 'rgba(62, 50, 38, 0.056)',
-    midShadow: 'rgba(26, 20, 14, 0.18)',
-    cunfaLight: 'rgba(250, 247, 241, 0.40)',
-    cunfaDark: 'rgba(28, 22, 16, 0.23)',
-    nearTop: 'rgba(34, 27, 20, 0.23)',
-    nearMid: 'rgba(56, 45, 34, 0.075)',
-    nearEdge: 'rgba(28, 22, 16, 0.26)',
-    goldRgb: [181, 123, 36],
-    goldAlpha: 0.36,
-    moss: 'rgba(34, 26, 18, 0.25)',
-    branchCore: 'rgba(46, 36, 26, 0.56)',
-    branchDark: 'rgba(24, 18, 12, 0.68)',
-    branchRim: 'rgba(104, 86, 68, 0.28)',
-    petalMain: 'rgba(209, 68, 30, 0.84)',
-    petalSoft: 'rgba(201, 77, 34, 0.48)',
-    petalBud: 'rgba(183, 56, 21, 0.88)',
-    stamen: 'rgba(181, 123, 36, 0.92)',
-    sealColor: 'rgba(209, 68, 30, 0.78)',
+    farTop: 'rgba(42, 38, 34, 0.095)',
+    farMid: 'rgba(66, 60, 54, 0.032)',
+    midTop: 'rgba(30, 27, 24, 0.165)',
+    midMid: 'rgba(54, 48, 42, 0.055)',
+    midShadow: 'rgba(20, 18, 16, 0.19)',
+    cunfaLight: 'rgba(250, 247, 241, 0.42)',
+    cunfaDark: 'rgba(22, 19, 16, 0.24)',
+    nearTop: 'rgba(28, 25, 22, 0.23)',
+    nearMid: 'rgba(48, 42, 36, 0.072)',
+    nearEdge: 'rgba(20, 18, 16, 0.28)',
+    goldRgb: [201, 138, 20],
+    goldAlpha: 0.38,
+    moss: 'rgba(26, 22, 18, 0.26)',
+    branchCore: 'rgba(40, 35, 30, 0.58)',
+    branchDark: 'rgba(20, 18, 16, 0.72)',
+    branchRim: 'rgba(98, 88, 78, 0.28)',
+    petalMain: 'rgba(217, 62, 30, 0.88)',
+    petalSoft: 'rgba(224, 100, 60, 0.50)',
+    petalBud: 'rgba(184, 48, 20, 0.90)',
+    stamen: 'rgba(201, 138, 20, 0.95)',
+    sealColor: 'rgba(217, 62, 30, 0.82)',
     sealPaperRgb: [250, 247, 241]
   }
 };
 
 const CREST_PALETTES = {
   dark: {
-    twig: '#6E6356',
-    twigHighlight: '#A89A88',
-    petal: '#EB5E34',
-    petalInner: '#F08A5B',
-    bud: '#D94B24',
-    stamen: '#E4B468'
+    twig: '#7B7880',
+    twigHighlight: '#B8B3AA',
+    petal: '#F25C3B',
+    petalInner: '#F7966B',
+    bud: '#D94626',
+    stamen: '#F2BE42'
   },
   light: {
-    twig: '#3A2F24',
-    twigHighlight: '#7A6957',
-    petal: '#D1441E',
-    petalInner: '#E0643C',
-    bud: '#B73815',
-    stamen: '#B57B24'
+    twig: '#38332D',
+    twigHighlight: '#7A7267',
+    petal: '#D93E1E',
+    petalInner: '#ED6A47',
+    bud: '#B83014',
+    stamen: '#C98A14'
   }
 };
 
@@ -213,6 +214,9 @@ function isElementVisible(el) {
 }
 
 function hasBrowserHoleActive() {
+  if (rootEl && typeof rootEl.getAttribute === 'function' && rootEl.getAttribute('data-has-browser-hole') === 'true') {
+    return true;
+  }
   const hostBody = getBody();
   if (hostBody && typeof hostBody.getAttribute === 'function' && hostBody.getAttribute('data-has-browser-hole') === 'true') {
     return true;
@@ -758,6 +762,28 @@ function paintCinnabarSeal(c, W, H, pal, rand) {
   c.restore();
 }
 
+/* Soft tonal center-greeting clearing (留白护字) keeping hero greeting razor-sharp */
+function paintCenterGreetingClearing(c, W, H, pal) {
+  const cx = W * 0.5;
+  const cy = H * 0.42;
+  const rx = Math.min(W * 0.36, 420);
+  const ry = Math.min(H * 0.27, 240);
+  if (rx <= 1 || ry <= 1) return;
+  c.save();
+  c.translate(cx, cy);
+  c.scale(1, ry / rx);
+  const rg = c.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
+  rg.addColorStop(0, rgbaStr(pal.mistRgb, 0.86));
+  rg.addColorStop(0.46, rgbaStr(pal.mistRgb, 0.68));
+  rg.addColorStop(0.76, rgbaStr(pal.mistRgb, 0.26));
+  rg.addColorStop(1, rgbaStr(pal.mistRgb, 0));
+  c.fillStyle = rg;
+  c.beginPath();
+  c.arc(0, 0, rx, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+}
+
 function renderSongScroll(ctx2d, W, H, mode) {
   const pal = mode === 'dark' ? SCROLL_PALETTES.dark : SCROLL_PALETTES.light;
   const rand = mulberry32(mode === 'dark' ? 0x5069A127 : 0x5069A12B);
@@ -823,52 +849,80 @@ function renderSongScroll(ctx2d, W, H, mode) {
   // Layer 5: Gnarled right-edge ink-plum branch with 5-petal vermilion blossoms
   paintRightPlumBranch(ctx2d, W, H, pal, rand);
 
-  // Layer 6: Authentic carved cinnabar 宣墨 collector's seal
+  // Layer 6: Soft tonal center-greeting clearing so empty-home hero text stays razor-sharp
+  paintCenterGreetingClearing(ctx2d, W, H, pal);
+
+  // Layer 7: Authentic carved cinnabar 宣墨 collector's seal
   paintCinnabarSeal(ctx2d, W, H, pal, rand);
 }
 
-function bakeHomeCanvas(width, height, mode) {
-  if (!homeCanvas || !doc) return;
-  const dpr = width * height > 2200000 ? 1.5 : 2;
-  const bakeKey = mode + '|' + width + 'x' + height + '@' + dpr;
-  if (bakeKey === lastBakeKey) return;
+function bakeHomeArtDataUrl(width, height, mode) {
+  if (!doc || typeof doc.createElement !== 'function') return '';
+  const bw = Math.min(1440, Math.max(MIN_SCENE_W, Math.round(width / 32) * 32));
+  const bh = Math.min(960, Math.max(MIN_SCENE_H, Math.round(height / 32) * 32));
+  const dpr = bw * bh > 1100000 ? 1.5 : 2;
+  const bakeKey = mode + '|' + bw + 'x' + bh + '@' + dpr;
+  if (bakeKey === lastBakeKey && lastBakedUrl) return lastBakedUrl;
 
   try {
-    const pw = Math.max(1, Math.round(width * dpr));
-    const ph = Math.max(1, Math.round(height * dpr));
-    const offscreen = doc.createElement('canvas');
-    offscreen.width = pw;
-    offscreen.height = ph;
-    const offCtx = typeof offscreen.getContext === 'function' ? offscreen.getContext('2d') : null;
-    if (!offCtx) {
-      lastBakeKey = bakeKey;
-      return;
-    }
+    const pw = Math.max(1, Math.round(bw * dpr));
+    const ph = Math.max(1, Math.round(bh * dpr));
+    const bufferCanvas = doc.createElement('canvas');
+    bufferCanvas.width = pw;
+    bufferCanvas.height = ph;
+    const offCtx = typeof bufferCanvas.getContext === 'function' ? bufferCanvas.getContext('2d') : null;
+    if (!offCtx) return '';
 
     offCtx.save();
     offCtx.scale(dpr, dpr);
-    renderSongScroll(offCtx, width, height, mode);
+    renderSongScroll(offCtx, bw, bh, mode);
     offCtx.restore();
 
-    if (homeCanvas.width !== pw) homeCanvas.width = pw;
-    if (homeCanvas.height !== ph) homeCanvas.height = ph;
-    const visCtx = typeof homeCanvas.getContext === 'function' ? homeCanvas.getContext('2d') : null;
-    if (visCtx) {
-      visCtx.clearRect(0, 0, pw, ph);
-      visCtx.drawImage(offscreen, 0, 0);
-    }
+    if (typeof bufferCanvas.toDataURL !== 'function') return '';
+    const dataUrl = bufferCanvas.toDataURL('image/png');
+    if (!dataUrl || typeof dataUrl !== 'string' || dataUrl.indexOf('data:image/') !== 0) return '';
+
     lastBakeKey = bakeKey;
-  } catch (e) {}
+    lastBakedUrl = dataUrl;
+    return dataUrl;
+  } catch (e) {
+    return '';
+  }
 }
 
-function buildHomeCanvas() {
-  const canvas = doc.createElement('canvas');
-  canvas.id = HOME_CANVAS_ID;
-  canvas.setAttribute('aria-hidden', 'true');
-  canvas.setAttribute('data-ag-scene-bg', 'true');
-  canvas.setAttribute('data-mode', currentMode);
-  canvas.setAttribute('data-empty-home', 'false');
-  return canvas;
+function clearHomeArt() {
+  if (!rootEl || !rootEl.style) {
+    artApplied = false;
+    appliedArtUrl = '';
+    return;
+  }
+  try {
+    const hasProp = typeof rootEl.style.getPropertyValue === 'function'
+      ? Boolean(rootEl.style.getPropertyValue('--ag-home-art-bg'))
+      : false;
+    if (artApplied || hasProp) {
+      rootEl.style.removeProperty('--ag-home-art-bg');
+      rootEl.style.removeProperty('--ag-home-art-size');
+      rootEl.style.removeProperty('--ag-home-art-pos');
+    }
+  } catch (e) {}
+  artApplied = false;
+  appliedArtUrl = '';
+}
+
+function applyHomeArt(dataUrl) {
+  if (!rootEl || !rootEl.style || !dataUrl) {
+    clearHomeArt();
+    return;
+  }
+  if (artApplied && appliedArtUrl === dataUrl) return;
+  try {
+    rootEl.style.setProperty('--ag-home-art-bg', 'url("' + dataUrl + '")');
+    rootEl.style.setProperty('--ag-home-art-size', 'cover');
+    rootEl.style.setProperty('--ag-home-art-pos', 'center center');
+    artApplied = true;
+    appliedArtUrl = dataUrl;
+  } catch (e) {}
 }
 
 /* ============================================================================
@@ -1086,7 +1140,7 @@ function syncComposerCrest(hole, studioOpen, composer) {
 }
 
 function syncSceneLayout() {
-  if (!mounted || isPlugin || !homeCanvas) return;
+  if (!mounted || isPlugin) return;
 
   const hole = hasBrowserHoleActive();
   const studioOpen = isStudioVisible();
@@ -1100,21 +1154,11 @@ function syncSceneLayout() {
 
   syncComposerCrest(hole, studioOpen, nextComposer);
 
-  if (hole) {
-    homeCanvas.setAttribute('data-empty-home', 'false');
-    homeCanvas.style.display = 'none';
+  if (hole || studioOpen || !isEmptyHomeScreen(nextTarget)) {
+    clearHomeArt();
     return;
   }
 
-  homeCanvas.style.display = '';
-
-  if (studioOpen || !isEmptyHomeScreen(nextTarget)) {
-    homeCanvas.setAttribute('data-empty-home', 'false');
-    return;
-  }
-
-  let top = 0;
-  let left = 0;
   let width = win ? win.innerWidth : 0;
   let height = win ? win.innerHeight : 0;
 
@@ -1122,8 +1166,6 @@ function syncSceneLayout() {
     try {
       const rect = nextTarget.getBoundingClientRect();
       if (rect && rect.width > 0 && rect.height > 0) {
-        top = Math.round(rect.top);
-        left = Math.round(rect.left);
         width = Math.round(rect.width);
         height = Math.round(rect.height);
       }
@@ -1131,21 +1173,12 @@ function syncSceneLayout() {
   }
 
   if (width < MIN_SCENE_W || height < MIN_SCENE_H) {
-    homeCanvas.setAttribute('data-empty-home', 'false');
+    clearHomeArt();
     return;
   }
 
-  const rectKey = top + ',' + left + ',' + width + ',' + height;
-  if (rectKey !== lastRectKey) {
-    lastRectKey = rectKey;
-    homeCanvas.style.setProperty('--ag-washi-scene-top', top + 'px');
-    homeCanvas.style.setProperty('--ag-washi-scene-left', left + 'px');
-    homeCanvas.style.setProperty('--ag-washi-scene-w', width + 'px');
-    homeCanvas.style.setProperty('--ag-washi-scene-h', height + 'px');
-  }
-
-  bakeHomeCanvas(width, height, currentMode);
-  homeCanvas.setAttribute('data-empty-home', 'true');
+  const dataUrl = bakeHomeArtDataUrl(width, height, currentMode);
+  applyHomeArt(dataUrl);
 }
 
 function scheduleSceneSync() {
@@ -1164,14 +1197,13 @@ function scheduleSceneSync() {
   }
 }
 
-function purgeLegacyNodes(keepHome, keepCrest) {
+function purgeLegacyNodes(keepCrest) {
   if (!doc || typeof doc.getElementById !== 'function') return;
   for (let i = 0; i < LEGACY_NODE_IDS.length; i++) {
     const id = LEGACY_NODE_IDS[i];
     try {
       const node = doc.getElementById(id);
       if (!node) continue;
-      if (keepHome && node === keepHome) continue;
       if (keepCrest && node === keepCrest) continue;
       node.remove();
     } catch (e) {}
@@ -1183,21 +1215,14 @@ function attachToBody() {
   const hostBody = getBody();
   if (!hostBody) return;
 
-  if (!homeCanvas) {
-    homeCanvas = buildHomeCanvas();
-  }
   if (!crestEl) {
     crestEl = buildComposerCrest();
   }
-  purgeLegacyNodes(homeCanvas, crestEl);
+  purgeLegacyNodes(crestEl);
 
-  homeCanvas.setAttribute('data-mode', currentMode);
   crestEl.setAttribute('data-mode', currentMode);
   applyCrestPalette(currentMode);
 
-  if (homeCanvas.parentNode !== hostBody) {
-    hostBody.appendChild(homeCanvas);
-  }
   if (crestEl.parentNode !== hostBody) {
     hostBody.appendChild(crestEl);
   }
@@ -1248,7 +1273,7 @@ function attachToBody() {
       });
       rootAttrObserver.observe(rootEl, {
         attributes: true,
-        attributeFilter: ['data-ag-studio-open']
+        attributeFilter: ['data-ag-studio-open', 'data-has-browser-hole']
       });
     } catch (e) {}
   }
@@ -1279,14 +1304,12 @@ return {
   update(mode) {
     currentMode = mode === 'dark' ? 'dark' : 'light';
     lastBakeKey = '';
-    if (homeCanvas) {
-      homeCanvas.setAttribute('data-mode', currentMode);
-    }
+    lastBakedUrl = '';
     if (crestEl) {
       crestEl.setAttribute('data-mode', currentMode);
       applyCrestPalette(currentMode);
     }
-    if (mounted && !isPlugin && (!homeCanvas || !homeCanvas.isConnected || !crestEl || !crestEl.isConnected)) {
+    if (mounted && !isPlugin && (!crestEl || !crestEl.isConnected)) {
       attachToBody();
     } else if (mounted && !isPlugin) {
       scheduleSceneSync();
@@ -1314,8 +1337,8 @@ return {
     }
     targetEl = null;
     composerEl = null;
-    lastRectKey = '';
     lastBakeKey = '';
+    lastBakedUrl = '';
     lastCrestKey = '';
     if (domObserver) {
       try { domObserver.disconnect(); } catch (e) {}
@@ -1329,16 +1352,13 @@ return {
       try { rootAttrObserver.disconnect(); } catch (e) {}
       rootAttrObserver = null;
     }
+    clearHomeArt();
     clearSealHost();
-    if (homeCanvas) {
-      try { homeCanvas.remove(); } catch (e) {}
-      homeCanvas = null;
-    }
     if (crestEl) {
       try { crestEl.remove(); } catch (e) {}
       crestEl = null;
     }
     crestRefs = null;
-    purgeLegacyNodes(null, null);
+    purgeLegacyNodes(null);
   }
 };

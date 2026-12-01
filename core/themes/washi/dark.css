@@ -1,6 +1,6 @@
-/* 宣纸朱砂 (Washi) — Dark Mode: 安缦松烟黑漆 (Aman Kyoto Pine-Soot Lacquer, Song Gold & Carved Vermilion)
+/* 宣纸朱砂 (Washi) — Dark Mode: 松烟玄漆 (True Pine-Soot Obsidian Ink, Song Imperial Gold & Vivid Seal Vermilion)
  * Scoped strictly under html[data-ag-theme="washi"][data-ag-theme-mode="dark"]
- * and html[data-ag-theme="washi"] body.dark
+ * and html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body.dark
  */
 
 html[data-ag-theme="washi"][data-ag-theme-mode="dark"],
@@ -13,185 +13,187 @@ html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body[data-agy-them
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body[data-agy-theme][data-newux-theme="onyx"].dark,
 html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"],
 html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body {
-  /* Core Host Surfaces — Monolithic Aman Pine-Soot Lacquer (#0E0C0A ground < #100E0C shell < #12100D sidebar < #1A1713 card) */
-  --background: #0E0C0A !important;
-  --content: #0E0C0A !important;
-  --foreground: #F5F0E8 !important;
-  --secondary-foreground: #D8CFC2 !important;
-  --muted-foreground: #8E8477 !important;
-  --placeholder: #625A50 !important;
+  /* Core Host Surfaces — 100% Solid Opaque Pine-Soot Obsidian (#111113 ground < #131316 shell < #151518 sidebar < #1D1D21 card) */
+  --background: #111113 !important;
+  --content: #111113 !important;
+  --foreground: #FAF8F5 !important;
+  --secondary-foreground: #E5E0D8 !important;
+  --muted-foreground: #ABA49A !important;
+  --placeholder: #857E75 !important;
 
-  --sidebar: #12100D !important;
-  --shell: #100E0C !important;
-  --vscode-sideBar-background: #12100D !important;
-  --sidebar-secondary: #211D18 !important;
-  --sidebar-muted: rgba(255, 236, 210, 0.042) !important;
-  --sidebar-border: rgba(255, 236, 210, 0.078) !important;
+  --sidebar: #151518 !important;
+  --shell: #131316 !important;
+  --vscode-sideBar-background: #151518 !important;
+  --sidebar-secondary: #252429 !important;
+  --sidebar-muted: rgba(250, 248, 245, 0.05) !important;
+  --sidebar-border: rgba(250, 248, 245, 0.09) !important;
 
-  --border: rgba(255, 236, 210, 0.078) !important;
-  --card: #1A1713 !important;
-  --card-border: rgba(255, 236, 210, 0.092) !important;
-  --card-edge: rgba(255, 236, 210, 0.078) !important;
-  --sash-line: rgba(255, 236, 210, 0.078) !important;
+  --border: rgba(250, 248, 245, 0.10) !important;
+  --card: #1D1D21 !important;
+  --card-border: rgba(250, 248, 245, 0.12) !important;
+  --card-edge: rgba(250, 248, 245, 0.095) !important;
+  --sash-line: rgba(250, 248, 245, 0.095) !important;
 
-  /* 100% Opaque Floating Woodblock Popover Host Tokens */
-  --popover: #191612 !important;
-  --popover-foreground: #F5F0E8 !important;
+  /* 100% Solid Opaque Floating Woodblock Popover Host Tokens */
+  --popover: #222227 !important;
+  --popover-foreground: #FAF8F5 !important;
 
-  /* Signature Pigments — Seal Vermilion-Orange & Song Mineral Gold (ZERO Cyan/Green) */
-  --primary: #EB5E34 !important;
-  --primary-foreground: #FFFBF5 !important;
-  --secondary: rgba(255, 236, 210, 0.062) !important;
-  --muted: rgba(255, 236, 210, 0.038) !important;
+  /* Signature Pigments — Vivid Seal Vermilion & Song Imperial Gold (ZERO Cyan/Green) */
+  --primary: #F25C3B !important;
+  --primary-foreground: #FFFFFF !important;
+  --secondary: rgba(250, 248, 245, 0.075) !important;
+  --muted: rgba(250, 248, 245, 0.048) !important;
 
-  --glass: #191612 !important;
-  --glass-border: rgba(255, 236, 210, 0.115) !important;
-  --glass-highlight: rgba(255, 240, 218, 0.06) !important;
-  --scrim: rgba(6, 5, 4, 0.76) !important;
+  --glass: #222227 !important;
+  --glass-border: rgba(250, 248, 245, 0.14) !important;
+  --glass-highlight: rgba(250, 248, 245, 0.08) !important;
+  --scrim: rgba(7, 7, 9, 0.78) !important;
 
-  --onyx-frame: #100E0C !important;
-  --onyx-well: #0B0908 !important;
-  --onyx-raised: #1A1713 !important;
-  --onyx-selected: #211D18 !important;
-  --onyx-key: #24201A !important;
+  --onyx-frame: #131316 !important;
+  --onyx-well: #0D0D10 !important;
+  --onyx-raised: #1D1D21 !important;
+  --onyx-selected: #252429 !important;
+  --onyx-key: #27272D !important;
 
-  /* Zero Radial Glow Wash / Zero Haze */
+  /* Zero Radial Glow Wash / Zero Sepia Haze */
   --home-glow: transparent !important;
-  --code-foreground: #EAE2D6 !important;
-  --editor-selection-background: rgba(235, 94, 52, 0.24) !important;
-  --editor-comment-selection-background: rgba(228, 180, 104, 0.18) !important;
+  --code-foreground: #F2EDE6 !important;
+  --editor-selection-background: rgba(242, 92, 59, 0.28) !important;
+  --editor-comment-selection-background: rgba(242, 190, 66, 0.22) !important;
 
-  /* Warm Mineral Semantic Palette (Zero Cyan/Green) */
-  --error: #E05246 !important;
-  --warning: #E4B468 !important;
-  --link: #F08A5B !important;
-  --success: #D99B4E !important;
+  /* High-Contrast Song Mineral Semantic Palette (Zero Cyan/Green) */
+  --error: #F05A50 !important;
+  --warning: #F2BE42 !important;
+  --link: #F7966B !important;
+  --success: #F2BE42 !important;
 
-  --ag-mineral-gold: #E4B468;
-  --ag-mineral-ochre: #E4B468;
-  --ag-mineral-terracotta: #F08A5B;
-  --ag-mineral-stone: #8E8477;
-  --ag-mineral-vermilion: #EB5E34;
-  --ag-mineral-gold-soft: rgba(228, 180, 104, 0.14);
-  --ag-mineral-terracotta-soft: rgba(240, 138, 91, 0.14);
-  --ag-mineral-stone-soft: rgba(142, 132, 119, 0.14);
-  --ag-mineral-vermilion-soft: rgba(235, 94, 52, 0.15);
+  --ag-mineral-gold: #F2BE42;
+  --ag-mineral-ochre: #F2BE42;
+  --ag-mineral-terracotta: #F7966B;
+  --ag-mineral-stone: #ABA49A;
+  --ag-mineral-vermilion: #F25C3B;
+  --ag-mineral-gold-soft: rgba(242, 190, 66, 0.16);
+  --ag-mineral-terracotta-soft: rgba(247, 150, 107, 0.16);
+  --ag-mineral-stone-soft: rgba(171, 164, 154, 0.16);
+  --ag-mineral-vermilion-soft: rgba(242, 92, 59, 0.18);
 
-  /* AgyTheme Semantic Accents & Effortless Ink Typography Tokens */
-  --ag-accent: #EB5E34;
-  --ag-accent-hover: #F27047;
-  --ag-accent-soft: rgba(235, 94, 52, 0.14);
-  --ag-accent-border: rgba(235, 94, 52, 0.46);
-  --ag-focus-border: rgba(228, 180, 104, 0.42);
-  --ag-heading-fg: #F8F4EC;
-  --ag-body-ink: #D8CFC2;
-  --ag-strong-fg: #E4B468;
-  --ag-link-hover: #F7A57E;
+  /* AgyTheme Semantic Accents & Razor-Sharp Ink Typography Tokens */
+  --ag-accent: #F25C3B;
+  --ag-accent-hover: #FF7152;
+  --ag-accent-soft: rgba(242, 92, 59, 0.16);
+  --ag-accent-border: rgba(242, 92, 59, 0.52);
+  --ag-focus-border: rgba(242, 190, 66, 0.52);
+  --ag-heading-fg: #FFFFFF;
+  --ag-body-ink: #E5E0D8;
+  --ag-strong-fg: #F2BE42;
+  --ag-link-hover: #FFB28E;
   --ag-canvas-glow: none;
   --ag-scene-opacity: 1;
 
-  /* 2-Tier Lacquered Inkstone Composer — Recessed Black-Lacquer Well + Satin Beveled Deck */
-  --ag-composer-tray-bg: #13110E;
-  --ag-composer-tray-border: rgba(255, 236, 210, 0.082);
-  --ag-composer-tray-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75), 0 22px 46px -14px rgba(0, 0, 0, 0.90);
-  --ag-composer-tray-focus-border: rgba(228, 180, 104, 0.30);
-  --ag-composer-tray-focus-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.80), 0 24px 52px -12px rgba(0, 0, 0, 0.94);
+  /* 2-Tier Obsidian Inkstone Composer — 100% Solid Opaque Well, Context Strip & Deck */
+  --ag-composer-tray-bg: #151518;
+  --ag-composer-tray-border: rgba(250, 248, 245, 0.11);
+  --ag-composer-tray-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.72), 0 22px 46px -14px rgba(0, 0, 0, 0.90);
+  --ag-composer-tray-focus-border: rgba(242, 190, 66, 0.36);
+  --ag-composer-tray-focus-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.78), 0 24px 52px -12px rgba(0, 0, 0, 0.94);
+  --ag-composer-top-bg: #1B1B20;
 
-  --ag-composer-card-bg: #1A1713;
-  --ag-composer-card-border: rgba(255, 236, 210, 0.095);
-  --ag-composer-card-highlight: rgba(255, 240, 218, 0.078);
+  --ag-composer-card-bg: #1F1F24;
+  --ag-composer-card-border: rgba(250, 248, 245, 0.125);
+  --ag-composer-card-highlight: rgba(250, 248, 245, 0.085);
   --ag-composer-card-shadow: 0 4px 14px rgba(0, 0, 0, 0.46), 0 1px 2px rgba(0, 0, 0, 0.36);
-  --ag-composer-card-focus-border: rgba(228, 180, 104, 0.46);
-  --ag-composer-card-focus-shadow: 0 8px 24px rgba(0, 0, 0, 0.54), 0 0 0 1px rgba(228, 180, 104, 0.14);
-  --ag-composer-divider: rgba(255, 236, 210, 0.078);
-  --ag-composer-top-fg: #C8BEB0;
-  --ag-composer-top-hover-bg: rgba(255, 236, 210, 0.06);
-  --ag-composer-top-hover-fg: #F8F4EC;
-  --ag-composer-ctrl-fg: #CFC5B7;
-  --ag-composer-ctrl-hover-fg: #F8F4EC;
+  --ag-composer-card-focus-border: rgba(242, 190, 66, 0.54);
+  --ag-composer-card-focus-shadow: 0 8px 24px rgba(0, 0, 0, 0.54), 0 0 0 1px rgba(242, 190, 66, 0.18);
+  --ag-composer-divider: rgba(250, 248, 245, 0.10);
+  --ag-composer-top-fg: #E5E0D8;
+  --ag-composer-top-hover-bg: rgba(250, 248, 245, 0.08);
+  --ag-composer-top-hover-fg: #FFFFFF;
+  --ag-composer-ctrl-fg: #E5E0D8;
+  --ag-composer-ctrl-hover-fg: #FFFFFF;
 
   /* Carved Square Vermilion Stone Seal Send Button (朱砂方章) */
-  --ag-send-btn-bg: #EB5E34;
-  --ag-send-btn-hover-bg: #F27047;
-  --ag-send-btn-border: #D94B24;
-  --ag-send-btn-highlight: rgba(255, 248, 236, 0.45);
-  --ag-send-btn-shadow: inset 0 0 0 1.8px #D94B24, inset 0 0 0 2.6px rgba(255, 248, 236, 0.45), 0 3px 10px -2px rgba(217, 75, 36, 0.55);
-  --ag-send-btn-hover-shadow: inset 0 0 0 1.8px #E2572F, inset 0 0 0 2.6px rgba(255, 248, 236, 0.58), 0 5px 14px -2px rgba(235, 94, 52, 0.65);
-  --ag-send-btn-active-shadow: inset 0 0 0 1.8px #B83A18, inset 0 0 0 2.6px rgba(255, 248, 236, 0.36), 0 1px 4px rgba(0, 0, 0, 0.58);
-  --ag-cancel-btn-bg: rgba(255, 236, 210, 0.08);
-  --ag-cancel-btn-hover-bg: rgba(255, 236, 210, 0.14);
-  --ag-cancel-btn-fg: #D8CFC2;
-  --ag-cancel-btn-hover-fg: #F8F4EC;
+  --ag-send-btn-bg: #F25C3B;
+  --ag-send-btn-hover-bg: #FF7152;
+  --ag-send-btn-border: #D94626;
+  --ag-send-btn-highlight: rgba(255, 250, 245, 0.48);
+  --ag-send-btn-shadow: inset 0 0 0 1.8px #D94626, inset 0 0 0 2.6px rgba(255, 250, 245, 0.48), 0 3px 10px -2px rgba(217, 70, 38, 0.58);
+  --ag-send-btn-hover-shadow: inset 0 0 0 1.8px #E65232, inset 0 0 0 2.6px rgba(255, 250, 245, 0.60), 0 5px 14px -2px rgba(242, 92, 59, 0.68);
+  --ag-send-btn-active-shadow: inset 0 0 0 1.8px #BD381B, inset 0 0 0 2.6px rgba(255, 250, 245, 0.36), 0 1px 4px rgba(0, 0, 0, 0.58);
+  --ag-cancel-btn-bg: rgba(250, 248, 245, 0.09);
+  --ag-cancel-btn-hover-bg: rgba(250, 248, 245, 0.16);
+  --ag-cancel-btn-fg: #E5E0D8;
+  --ag-cancel-btn-hover-fg: #FFFFFF;
 
-  /* Sidebar, Header, Menus & Dialogs — Folded Xuan-Paper Slip Selection (Zero Single-Side Bar) */
-  --ag-header-bg: #0E0C0A;
-  --ag-header-border: rgba(255, 236, 210, 0.078);
-  --ag-sidebar-fg: #D8CFC2;
-  --ag-sidebar-row-fg: #C8BEB0;
-  --ag-sidebar-header-fg: #8E8477;
-  --ag-sidebar-header-title-fg: #F8F4EC;
-  --ag-sidebar-selected-fg: #F8F4EC;
-  --ag-sidebar-selected-bg: #211D18;
-  --ag-sidebar-selected-sheen: linear-gradient(180deg, rgba(255, 240, 218, 0.042) 0%, rgba(255, 240, 218, 0) 100%);
-  --ag-sidebar-selected-border: rgba(228, 180, 104, 0.25);
-  --ag-sidebar-selected-highlight: rgba(255, 242, 222, 0.08);
-  --ag-sidebar-selected-shadow: 0 2px 10px rgba(0, 0, 0, 0.38);
-  --ag-sidebar-hover-bg: rgba(255, 236, 210, 0.052);
-  --ag-sidebar-hover-border: rgba(255, 236, 210, 0.06);
-  --ag-sidebar-bracket: rgba(228, 180, 104, 0.50);
-  --ag-sidebar-bracket-hover: rgba(235, 94, 52, 0.78);
-  --ag-sidebar-muted-fg: #8E8477;
+  /* Sidebar, Header, Menus & Dialogs — Folded Slip Selection (Zero Single-Side Bar) */
+  --ag-header-bg: #111113;
+  --ag-header-border: rgba(250, 248, 245, 0.095);
+  --ag-sidebar-fg: #E5E0D8;
+  --ag-sidebar-row-fg: #DFDAD1;
+  --ag-sidebar-header-fg: #A19A90;
+  --ag-sidebar-header-title-fg: #FFFFFF;
+  --ag-sidebar-selected-fg: #FFFFFF;
+  --ag-sidebar-selected-bg: #252429;
+  --ag-sidebar-selected-sheen: linear-gradient(180deg, rgba(250, 248, 245, 0.055) 0%, rgba(250, 248, 245, 0) 100%);
+  --ag-sidebar-selected-border: rgba(242, 190, 66, 0.32);
+  --ag-sidebar-selected-highlight: rgba(250, 248, 245, 0.09);
+  --ag-sidebar-selected-shadow: 0 2px 10px rgba(0, 0, 0, 0.42);
+  --ag-sidebar-hover-bg: rgba(250, 248, 245, 0.065);
+  --ag-sidebar-hover-border: rgba(250, 248, 245, 0.085);
+  --ag-sidebar-bracket: rgba(242, 190, 66, 0.58);
+  --ag-sidebar-bracket-hover: rgba(242, 92, 59, 0.88);
+  --ag-sidebar-muted-fg: #A19A90;
 
-  --ag-menu-bg: #191612 !important;
-  --ag-menu-border: rgba(255, 236, 210, 0.115);
-  --ag-menu-highlight: rgba(255, 240, 218, 0.062);
-  --ag-menu-shadow: 0 20px 48px rgba(0, 0, 0, 0.70), 0 4px 12px rgba(0, 0, 0, 0.42);
-  --ag-menu-hover-bg: rgba(255, 236, 210, 0.068);
-  --ag-menu-item-fg: #F5F0E8;
-  --ag-menu-header-fg: #8E8477;
+  --ag-menu-bg: #222227 !important;
+  --ag-menu-border: rgba(250, 248, 245, 0.14);
+  --ag-menu-highlight: rgba(250, 248, 245, 0.08);
+  --ag-menu-shadow: 0 20px 48px rgba(0, 0, 0, 0.72), 0 4px 12px rgba(0, 0, 0, 0.44);
+  --ag-menu-hover-bg: rgba(250, 248, 245, 0.085);
+  --ag-menu-item-fg: #FAF8F5;
+  --ag-menu-header-fg: #ABA49A;
 
-  --ag-dialog-bg: #191612;
-  --ag-dialog-border: rgba(255, 236, 210, 0.115);
-  --ag-dialog-title-fg: #F8F4EC;
-  --ag-dialog-item-fg: #D8CFC2;
+  --ag-dialog-bg: #222227;
+  --ag-dialog-border: rgba(250, 248, 245, 0.14);
+  --ag-dialog-title-fg: #FFFFFF;
+  --ag-dialog-item-fg: #E5E0D8;
 
-  /* Editorial Markdown, Recessed Inkstone Code Tablets & Folded Paper Bubbles */
-  --ag-heading-rule: rgba(228, 180, 104, 0.34);
-  --ag-code-bg: rgba(228, 180, 104, 0.13);
-  --ag-code-border: rgba(228, 180, 104, 0.26);
-  --ag-inline-code-fg: #ECC27A;
-  --ag-pre-bg: #090806;
-  --ag-pre-border: rgba(255, 236, 210, 0.078);
-  --ag-pre-highlight: rgba(255, 236, 210, 0.028);
+  /* Editorial Markdown, Recessed Obsidian Code Tablets & Solid Paper Bubbles */
+  --ag-heading-rule: rgba(242, 190, 66, 0.40);
+  --ag-code-bg: rgba(242, 190, 66, 0.14);
+  --ag-code-border: rgba(242, 190, 66, 0.30);
+  --ag-inline-code-fg: #F7CE68;
+  --ag-codeblock-bg: #0D0D10;
+  --ag-pre-bg: #0D0D10;
+  --ag-pre-border: rgba(250, 248, 245, 0.10);
+  --ag-pre-highlight: rgba(250, 248, 245, 0.035);
   --ag-pre-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(0, 0, 0, 0.50);
-  --ag-quote-bg: #15120F;
-  --ag-quote-border: rgba(228, 180, 104, 0.15);
-  --ag-quote-shadow: inset 0 1px 0 rgba(255, 240, 218, 0.035);
-  --ag-quote-fg: #CFC6B8;
-  --ag-hr-line: rgba(228, 180, 104, 0.28);
-  --ag-link-underline: rgba(240, 138, 91, 0.46);
-  --ag-table-head-bg: rgba(255, 236, 210, 0.038);
-  --ag-table-rule-strong: rgba(228, 180, 104, 0.24);
-  --ag-table-row-hover: rgba(255, 236, 210, 0.028);
+  --ag-quote-bg: #17171B;
+  --ag-quote-border: rgba(242, 190, 66, 0.22);
+  --ag-quote-shadow: inset 0 1px 0 rgba(250, 248, 245, 0.045);
+  --ag-quote-fg: #E0DBD3;
+  --ag-hr-line: rgba(242, 190, 66, 0.34);
+  --ag-link-underline: rgba(247, 150, 107, 0.52);
+  --ag-table-head-bg: #18181C;
+  --ag-table-rule-strong: rgba(242, 190, 66, 0.30);
+  --ag-table-row-hover: rgba(250, 248, 245, 0.036);
 
-  --ag-user-bubble-bg: #1B1713;
-  --ag-user-bubble-border: rgba(255, 236, 210, 0.095);
-  --ag-user-bubble-highlight: rgba(255, 240, 218, 0.068);
-  --ag-user-bubble-shadow: 0 4px 14px rgba(0, 0, 0, 0.34);
+  --ag-user-bubble-bg: #1D1D22;
+  --ag-user-bubble-border: rgba(250, 248, 245, 0.12);
+  --ag-user-bubble-highlight: rgba(250, 248, 245, 0.08);
+  --ag-user-bubble-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
 
-  --ag-card-surface: #15120F;
-  --ag-card-hover-border: rgba(228, 180, 104, 0.25);
-  --ag-thinking-bg: #13110E;
-  --ag-thinking-border: rgba(255, 236, 210, 0.078);
+  --ag-card-surface: #1A1A1E;
+  --ag-card-hover-border: rgba(242, 190, 66, 0.32);
+  --ag-thinking-bg: #17171B;
+  --ag-thinking-border: rgba(250, 248, 245, 0.10);
 
-  --ag-scrollbar-thumb: rgba(255, 236, 210, 0.15);
-  --ag-scrollbar-thumb-hover: rgba(228, 180, 104, 0.44);
+  --ag-scrollbar-thumb: rgba(250, 248, 245, 0.18);
+  --ag-scrollbar-thumb-hover: rgba(242, 190, 66, 0.50);
 
   /* Studio Tokens */
-  --ag-studio-bg: #0E0C0A;
-  --ag-studio-surface: #100E0C;
-  --ag-studio-card: #1A1713;
-  --ag-studio-border: rgba(255, 236, 210, 0.078);
-  --ag-studio-ink: #F5F0E8;
-  --ag-studio-muted: #8E8477;
+  --ag-studio-bg: #111113;
+  --ag-studio-surface: #151518;
+  --ag-studio-card: #1D1D21;
+  --ag-studio-border: rgba(250, 248, 245, 0.10);
+  --ag-studio-ink: #FAF8F5;
+  --ag-studio-muted: #ABA49A;
 }
