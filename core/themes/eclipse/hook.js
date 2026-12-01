@@ -1,19 +1,29 @@
-/* 日蚀暗房 (Eclipse Darkroom) — Runtime Hook
+/* 日蚀暗房 (Eclipse Optics v6.0.0) — Runtime Hook
    Plain function body compiled as THEME_HOOKS["eclipse"] = function(ctx) { ... }
-   Mounts ONLY the crisp jewel-like empty-home-screen Solar Eclipse Gold Ring
-   (zero grain, zero fog halo, zero blur) and stays opacity: 0 on active chat,
-   Studio open, or [data-has-browser-hole="true"]. */
+   Renders ONE museum-grade 3-band apochromatic curved HDR solar-eclipse horizon SVG
+   (#ag-eclipse-horizon, data-ag-scene-bg="true", pointer-events: none, z-index: 1)
+   with silky feGaussianBlur corona and top-seam astronomical azimuth vernier ticks.
+   Zero starbursts, zero star-dot confetti, zero procedural noise filters, zero rAF loops.
+   Full presence on Empty Home (with subtle occultation dome), ultra-restrained at top
+   edge during Active Chat (zero dome), strictly hidden on browser-hole & Studio open. */
 
 const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
 const doc = (safeCtx.root && safeCtx.root.ownerDocument) || (typeof document !== 'undefined' ? document : null);
 const rootEl = safeCtx.root || (doc ? doc.documentElement : null);
-const STAGE_ID = 'ag-eclipse-stage';
-const CORONA_ID = 'ag-eclipse-corona';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const HORIZON_ID = 'ag-eclipse-horizon';
+const LEGACY_IDS = [
+  'ag-eclipse-scene',
+  'ag-eclipse-grain',
+  'ag-eclipse-stage',
+  'ag-eclipse-corona',
+  HORIZON_ID
+];
 
 let currentMode = safeCtx.mode === 'dark' ? 'dark' : 'light';
 let mounted = false;
-let stageEl = null;
-let coronaEl = null;
+let horizonEl = null;
 let domObserver = null;
 let bodyAttrObserver = null;
 let rootAttrObserver = null;
@@ -23,8 +33,8 @@ let reducedMotionMql = null;
 let reducedMotionHandler = null;
 let resizeHandler = null;
 let dclHandler = null;
-let rafId = null;
-let timerId = null;
+let syncRafId = null;
+let syncTimerId = null;
 
 function isPluginContext() {
   if (safeCtx.isPluginFrame) return true;
@@ -34,6 +44,24 @@ function isPluginContext() {
 
 function getBody() {
   return safeCtx.body || (doc ? doc.body : null);
+}
+
+function createSvgEl(tag, attrs) {
+  if (!doc) return null;
+  const el =
+    typeof doc.createElementNS === 'function'
+      ? doc.createElementNS(SVG_NS, tag)
+      : typeof doc.createElement === 'function'
+      ? doc.createElement(tag)
+      : null;
+  if (!el) return null;
+  if (attrs) {
+    const keys = Object.keys(attrs);
+    for (let i = 0; i < keys.length; i++) {
+      el.setAttribute(keys[i], String(attrs[keys[i]]));
+    }
+  }
+  return el;
 }
 
 function isReducedMotion() {
@@ -46,8 +74,9 @@ function isReducedMotion() {
 }
 
 function applyReducedMotionState() {
-  const reduced = isReducedMotion() ? 'true' : 'false';
-  if (stageEl) stageEl.setAttribute('data-reduced-motion', reduced);
+  if (horizonEl) {
+    horizonEl.setAttribute('data-reduced-motion', isReducedMotion() ? 'true' : 'false');
+  }
 }
 
 function isElementVisible(el) {
@@ -66,10 +95,11 @@ function isElementVisible(el) {
 }
 
 function findHomeAnchor() {
-  if (!doc) return null;
+  if (!doc || typeof doc.querySelector !== 'function') return null;
   const primary = doc.querySelector('[data-testid="home-greeting"], [data-testid="home-splash-content"]');
   if (primary && isElementVisible(primary)) return primary;
 
+  if (typeof doc.querySelectorAll !== 'function') return null;
   const candidates = doc.querySelectorAll('[data-testid*="home"]');
   for (let i = 0; i < candidates.length; i++) {
     const el = candidates[i];
@@ -80,46 +110,11 @@ function findHomeAnchor() {
   return null;
 }
 
-function findSplashVisualCenter(anchorEl, stageRect) {
-  let targetEl = anchorEl;
-  try {
-    const splashRoot =
-      (anchorEl && anchorEl.closest && anchorEl.closest('[data-testid="home-splash-content"]')) ||
-      (doc ? doc.querySelector('[data-testid="home-splash-content"]') : null) ||
-      anchorEl;
-    if (splashRoot && splashRoot.querySelectorAll) {
-      const svgs = splashRoot.querySelectorAll('svg');
-      for (let i = 0; i < svgs.length; i++) {
-        const s = svgs[i];
-        if (!isElementVisible(s)) continue;
-        if (s.closest && s.closest('button, a, [id="antigravity.agentSidePanelInputBox"]')) continue;
-        const r = s.getBoundingClientRect();
-        if (r.width >= 24 && r.width <= 260 && r.height >= 24 && r.height <= 260) {
-          targetEl = s;
-          break;
-        }
-      }
-    }
-  } catch (e) {}
-
-  try {
-    const r = targetEl.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) {
-      const cx = r.left + r.width / 2 - stageRect.left;
-      const isHeading = targetEl === anchorEl;
-      const cy = isHeading
-        ? r.top - stageRect.top + Math.min(r.height * 0.25, 22)
-        : r.top + r.height / 2 - stageRect.top;
-      return { cx: cx, cy: cy };
-    }
-  } catch (e) {}
-  return { cx: stageRect.width * 0.5, cy: stageRect.height * 0.34 };
-}
-
 function isStudioVisible() {
   if (rootEl && rootEl.getAttribute && rootEl.getAttribute('data-ag-studio-open') === 'true') {
     return true;
   }
+  if (!doc || typeof doc.getElementById !== 'function') return false;
   const studioOverlay = doc.getElementById('ag-studio-overlay');
   if (studioOverlay && isElementVisible(studioOverlay)) return true;
   const studioIframe = doc.getElementById('ag-studio-iframe');
@@ -127,42 +122,288 @@ function isStudioVisible() {
   return false;
 }
 
-function applyStageBounds(targetEl, rect) {
-  if (!targetEl) return;
-  targetEl.style.setProperty('--ag-eclipse-stage-top', Math.round(rect.top) + 'px');
-  targetEl.style.setProperty('--ag-eclipse-stage-left', Math.round(rect.left) + 'px');
-  targetEl.style.setProperty('--ag-eclipse-stage-w', Math.round(rect.width) + 'px');
-  targetEl.style.setProperty('--ag-eclipse-stage-h', Math.round(rect.height) + 'px');
+function applyHorizonBounds(targetEl, rect) {
+  if (!targetEl || !targetEl.style) return;
+  const top = Math.round(rect.top);
+  const left = Math.round(rect.left);
+  const width = Math.round(rect.width);
+  const maxH = Math.max(0, Math.min(240, Math.round(rect.height)));
+  targetEl.style.setProperty('--ag-eclipse-stage-top', top + 'px');
+  targetEl.style.setProperty('--ag-eclipse-stage-left', left + 'px');
+  targetEl.style.setProperty('--ag-eclipse-stage-w', width + 'px');
+  targetEl.style.setProperty('--ag-eclipse-horizon-h', maxH + 'px');
+}
+
+function syncStopPalette() {
+  if (!horizonEl || typeof horizonEl.querySelectorAll !== 'function') return;
+  const isDark = currentMode === 'dark';
+  const coreColor = '#FFFDF8';
+  const amberColor = isDark ? '#E8B872' : '#A87932';
+  const sapphireColor = isDark ? '#9BB6E4' : '#3B67B0';
+  const vernierColor = isDark ? '#CFD3DC' : '#1E222B';
+  const domeColor = isDark ? '#040508' : '#0F1116';
+  const domeTopOpacity = isDark ? '0.74' : '0.048';
+  const domeMidOpacity = isDark ? '0.24' : '0.014';
+
+  const setColor = function (sel, color, opacity) {
+    const nodes = horizonEl.querySelectorAll(sel);
+    for (let i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute('stop-color', color);
+      if (opacity !== undefined) nodes[i].setAttribute('stop-opacity', opacity);
+    }
+  };
+
+  setColor('.ag-eh-stop-core', coreColor);
+  setColor('.ag-eh-stop-amber', amberColor);
+  setColor('.ag-eh-stop-sapphire', sapphireColor);
+  setColor('.ag-eh-stop-vernier', vernierColor);
+  setColor('.ag-eh-stop-dome-top', domeColor, domeTopOpacity);
+  setColor('.ag-eh-stop-dome-mid', domeColor, domeMidOpacity);
+  setColor('.ag-eh-stop-dome-end', domeColor, '0');
+}
+
+function buildHorizonSvg() {
+  const svg = createSvgEl('svg', {
+    class: 'ag-eclipse-horizon-svg',
+    viewBox: '0 0 1440 240',
+    preserveAspectRatio: 'xMidYMin slice',
+    focusable: 'false',
+    'aria-hidden': 'true'
+  });
+  if (!svg) return null;
+
+  const defs = createSvgEl('defs');
+
+  // Helper to construct smooth horizontal edge-fading gradients
+  function addLinearGrad(id, coords, stops) {
+    const g = createSvgEl('linearGradient', coords);
+    if (!g) return;
+    g.setAttribute('id', id);
+    for (let i = 0; i < stops.length; i++) {
+      const s = createSvgEl('stop', stops[i]);
+      if (s) g.appendChild(s);
+    }
+    defs.appendChild(g);
+  }
+
+  addLinearGrad(
+    'ag-eh-grad-sapphire',
+    { x1: '0%', y1: '0%', x2: '100%', y2: '0%' },
+    [
+      { offset: '0%', class: 'ag-eh-stop-sapphire', 'stop-color': '#9BB6E4', 'stop-opacity': '0' },
+      { offset: '16%', class: 'ag-eh-stop-sapphire', 'stop-color': '#9BB6E4', 'stop-opacity': '0.36' },
+      { offset: '50%', class: 'ag-eh-stop-sapphire', 'stop-color': '#9BB6E4', 'stop-opacity': '0.94' },
+      { offset: '84%', class: 'ag-eh-stop-sapphire', 'stop-color': '#9BB6E4', 'stop-opacity': '0.36' },
+      { offset: '100%', class: 'ag-eh-stop-sapphire', 'stop-color': '#9BB6E4', 'stop-opacity': '0' }
+    ]
+  );
+
+  addLinearGrad(
+    'ag-eh-grad-amber',
+    { x1: '0%', y1: '0%', x2: '100%', y2: '0%' },
+    [
+      { offset: '0%', class: 'ag-eh-stop-amber', 'stop-color': '#E8B872', 'stop-opacity': '0' },
+      { offset: '22%', class: 'ag-eh-stop-amber', 'stop-color': '#E8B872', 'stop-opacity': '0.42' },
+      { offset: '50%', class: 'ag-eh-stop-amber', 'stop-color': '#E8B872', 'stop-opacity': '1' },
+      { offset: '78%', class: 'ag-eh-stop-amber', 'stop-color': '#E8B872', 'stop-opacity': '0.42' },
+      { offset: '100%', class: 'ag-eh-stop-amber', 'stop-color': '#E8B872', 'stop-opacity': '0' }
+    ]
+  );
+
+  addLinearGrad(
+    'ag-eh-grad-core',
+    { x1: '0%', y1: '0%', x2: '100%', y2: '0%' },
+    [
+      { offset: '0%', class: 'ag-eh-stop-core', 'stop-color': '#FFFDF8', 'stop-opacity': '0' },
+      { offset: '26%', class: 'ag-eh-stop-core', 'stop-color': '#FFFDF8', 'stop-opacity': '0.28' },
+      { offset: '44%', class: 'ag-eh-stop-core', 'stop-color': '#FFFDF8', 'stop-opacity': '0.92' },
+      { offset: '50%', class: 'ag-eh-stop-core', 'stop-color': '#FFFDF8', 'stop-opacity': '1' },
+      { offset: '56%', class: 'ag-eh-stop-core', 'stop-color': '#FFFDF8', 'stop-opacity': '0.92' },
+      { offset: '74%', class: 'ag-eh-stop-core', 'stop-color': '#FFFDF8', 'stop-opacity': '0.28' },
+      { offset: '100%', class: 'ag-eh-stop-core', 'stop-color': '#FFFDF8', 'stop-opacity': '0' }
+    ]
+  );
+
+  addLinearGrad(
+    'ag-eh-grad-vernier',
+    { x1: '0%', y1: '0%', x2: '100%', y2: '0%' },
+    [
+      { offset: '0%', class: 'ag-eh-stop-vernier', 'stop-color': '#CFD3DC', 'stop-opacity': '0' },
+      { offset: '18%', class: 'ag-eh-stop-vernier', 'stop-color': '#CFD3DC', 'stop-opacity': '0.68' },
+      { offset: '50%', class: 'ag-eh-stop-vernier', 'stop-color': '#CFD3DC', 'stop-opacity': '1' },
+      { offset: '82%', class: 'ag-eh-stop-vernier', 'stop-color': '#CFD3DC', 'stop-opacity': '0.68' },
+      { offset: '100%', class: 'ag-eh-stop-vernier', 'stop-color': '#CFD3DC', 'stop-opacity': '0' }
+    ]
+  );
+
+  addLinearGrad(
+    'ag-eh-grad-dome',
+    { x1: '0%', y1: '0%', x2: '0%', y2: '100%' },
+    [
+      { offset: '0%', class: 'ag-eh-stop-dome-top', 'stop-color': '#040508', 'stop-opacity': '0.74' },
+      { offset: '44%', class: 'ag-eh-stop-dome-mid', 'stop-color': '#040508', 'stop-opacity': '0.24' },
+      { offset: '100%', class: 'ag-eh-stop-dome-end', 'stop-color': '#040508', 'stop-opacity': '0' }
+    ]
+  );
+
+  // Silky feGaussianBlur optical corona filters (zero procedural noise filters)
+  const wideFilter = createSvgEl('filter', {
+    id: 'ag-eh-blur-wide',
+    x: '-12%',
+    y: '-80%',
+    width: '124%',
+    height: '260%'
+  });
+  const wideBlur = createSvgEl('feGaussianBlur', { stdDeviation: '14' });
+  if (wideFilter && wideBlur) {
+    wideFilter.appendChild(wideBlur);
+    defs.appendChild(wideFilter);
+  }
+
+  const tightFilter = createSvgEl('filter', {
+    id: 'ag-eh-blur-tight',
+    x: '-10%',
+    y: '-60%',
+    width: '120%',
+    height: '220%'
+  });
+  const tightBlur = createSvgEl('feGaussianBlur', { stdDeviation: '4.5' });
+  if (tightFilter && tightBlur) {
+    tightFilter.appendChild(tightBlur);
+    defs.appendChild(tightFilter);
+  }
+
+  svg.appendChild(defs);
+
+  // Layer 1: Whisper-quiet (opacity: 0.14) astronomical azimuth vernier ticks tucked along top header seam
+  const vernierGroup = createSvgEl('g', {
+    class: 'ag-eh-vernier',
+    opacity: '0.14',
+    fill: 'none',
+    stroke: 'url(#ag-eh-grad-vernier)',
+    'stroke-linecap': 'butt'
+  });
+  if (vernierGroup) {
+    const seam = createSvgEl('path', {
+      d: 'M 96 0.5 L 1344 0.5',
+      'stroke-width': '0.6'
+    });
+    if (seam) vernierGroup.appendChild(seam);
+
+    let ticksPath = '';
+    for (let deg = -50; deg <= 50; deg++) {
+      const x = 720 + deg * 12;
+      const absDeg = Math.abs(deg);
+      const len = absDeg % 10 === 0 ? 8.5 : absDeg % 5 === 0 ? 5.5 : 3.2;
+      ticksPath += 'M' + x + ' 0.5V' + len + ' ';
+    }
+    const ticks = createSvgEl('path', {
+      d: ticksPath.trim(),
+      'stroke-width': '0.8'
+    });
+    if (ticks) vernierGroup.appendChild(ticks);
+    svg.appendChild(vernierGroup);
+  }
+
+  // Layer 2: Silky feGaussianBlur HDR outer sapphire & inner champagne corona along the curved limb
+  const coronaGroup = createSvgEl('g', {
+    class: 'ag-eh-corona',
+    fill: 'none',
+    'stroke-linecap': 'round'
+  });
+  if (coronaGroup) {
+    const sapphireHalo = createSvgEl('path', {
+      d: 'M -40 125.5 Q 720 -20.5 1480 125.5',
+      stroke: 'url(#ag-eh-grad-sapphire)',
+      'stroke-width': '9.5',
+      opacity: '0.56',
+      filter: 'url(#ag-eh-blur-wide)'
+    });
+    const amberHalo = createSvgEl('path', {
+      d: 'M -40 127.5 Q 720 -18.5 1480 127.5',
+      stroke: 'url(#ag-eh-grad-amber)',
+      'stroke-width': '4.4',
+      opacity: '0.68',
+      filter: 'url(#ag-eh-blur-tight)'
+    });
+    const zenithHalo = createSvgEl('path', {
+      d: 'M 320 75 Q 720 33 1120 75',
+      stroke: 'url(#ag-eh-grad-core)',
+      'stroke-width': '3.0',
+      opacity: '0.52',
+      filter: 'url(#ag-eh-blur-tight)'
+    });
+    if (sapphireHalo) coronaGroup.appendChild(sapphireHalo);
+    if (amberHalo) coronaGroup.appendChild(amberHalo);
+    if (zenithHalo) coronaGroup.appendChild(zenithHalo);
+    svg.appendChild(coronaGroup);
+  }
+
+  // Layer 3: Subtle dark occultation dome beneath the arc (Empty Home ONLY; hidden in Active Chat)
+  const domePath = createSvgEl('path', {
+    class: 'ag-eh-dome',
+    d: 'M -40 128 Q 720 -18 1480 128 L 1480 240 L -40 240 Z',
+    fill: 'url(#ag-eh-grad-dome)'
+  });
+  if (domePath) svg.appendChild(domePath);
+
+  // Layer 4: Razor-sharp 3-band apochromatic HDR arc
+  // 1.6px sapphire-silver outer corona | 1.35px tungsten-white core | 1.0px warm champagne-amber inner chromosphere
+  const bandsGroup = createSvgEl('g', {
+    class: 'ag-eh-bands',
+    fill: 'none',
+    'stroke-linecap': 'round'
+  });
+  if (bandsGroup) {
+    const outerSapphire = createSvgEl('path', {
+      d: 'M -40 125.8 Q 720 -20.2 1480 125.8',
+      stroke: 'url(#ag-eh-grad-sapphire)',
+      'stroke-width': '1.6'
+    });
+    const innerAmber = createSvgEl('path', {
+      d: 'M -40 128.2 Q 720 -17.8 1480 128.2',
+      stroke: 'url(#ag-eh-grad-amber)',
+      'stroke-width': '1.0'
+    });
+    const tungstenCore = createSvgEl('path', {
+      d: 'M -40 127 Q 720 -19 1480 127',
+      stroke: 'url(#ag-eh-grad-core)',
+      'stroke-width': '1.35'
+    });
+    if (outerSapphire) bandsGroup.appendChild(outerSapphire);
+    if (innerAmber) bandsGroup.appendChild(innerAmber);
+    if (tungstenCore) bandsGroup.appendChild(tungstenCore);
+    svg.appendChild(bandsGroup);
+  }
+
+  return svg;
 }
 
 function syncVisualLayers() {
-  if (!mounted || !doc || !stageEl || !coronaEl) return;
+  if (!mounted || !doc || !horizonEl) return;
 
   const hasBrowserHole =
-    Boolean(doc.querySelector('[data-has-browser-hole="true"]')) ||
+    Boolean(typeof doc.querySelector === 'function' && doc.querySelector('[data-has-browser-hole="true"]')) ||
     Boolean(rootEl && rootEl.getAttribute && rootEl.getAttribute('data-has-browser-hole') === 'true');
   if (hasBrowserHole || isStudioVisible()) {
-    stageEl.setAttribute('data-visible', 'false');
+    horizonEl.setAttribute('data-state', 'hidden');
     return;
   }
 
   const homeAnchor = findHomeAnchor();
-  const activeConv = doc.querySelector(
-    '[data-testid="conversation-view"][data-cascade-id], [data-testid="user-message-content"]'
-  );
+  const activeConv =
+    typeof doc.querySelector === 'function'
+      ? doc.querySelector('[data-testid="conversation-view"][data-cascade-id], [data-testid="user-message-content"]')
+      : null;
   const isConvActive = Boolean(activeConv && isElementVisible(activeConv));
   const isHome = Boolean(homeAnchor && !isConvActive);
 
-  if (!isHome) {
-    stageEl.setAttribute('data-visible', 'false');
-    return;
-  }
-
   const mainPanel =
     (homeAnchor && homeAnchor.closest && homeAnchor.closest('[data-main-content-body]')) ||
-    doc.querySelector('[data-main-content-body]') ||
+    (typeof doc.querySelector === 'function' && doc.querySelector('[data-main-content-body]')) ||
     (homeAnchor && homeAnchor.closest && homeAnchor.closest('main')) ||
-    doc.querySelector('main');
+    (typeof doc.querySelector === 'function' && doc.querySelector('main')) ||
+    null;
 
   if (resizeObserver && mainPanel && mainPanel !== observedMainEl) {
     try {
@@ -182,43 +423,39 @@ function syncVisualLayers() {
     }
   }
 
-  applyStageBounds(stageEl, stageRect);
-
-  const pos = findSplashVisualCenter(homeAnchor, stageRect);
-  coronaEl.style.setProperty('--ag-eclipse-cx', Math.round(pos.cx) + 'px');
-  coronaEl.style.setProperty('--ag-eclipse-cy', Math.round(pos.cy) + 'px');
-  stageEl.setAttribute('data-visible', 'true');
+  applyHorizonBounds(horizonEl, stageRect);
+  horizonEl.setAttribute('data-state', isHome ? 'home' : 'chat');
 }
 
 function scheduleSync() {
   if (!mounted) return;
-  if (rafId !== null || timerId !== null) return;
+  if (syncRafId !== null || syncTimerId !== null) return;
   if (typeof requestAnimationFrame === 'function') {
     let executed = false;
     const id = requestAnimationFrame(function () {
       executed = true;
-      rafId = null;
+      syncRafId = null;
       syncVisualLayers();
     });
-    if (!executed) rafId = id;
+    if (!executed) syncRafId = id;
   } else {
     let executed = false;
     const id = setTimeout(function () {
       executed = true;
-      timerId = null;
+      syncTimerId = null;
       syncVisualLayers();
     }, 16);
-    if (!executed) timerId = id;
+    if (!executed) syncTimerId = id;
   }
 }
 
 function isIgnoredMutationTarget(node) {
   if (!node || node.nodeType !== 1) return false;
-  if (node === stageEl) return true;
+  if (node === horizonEl) return true;
   if (node.closest) {
     return Boolean(
       node.closest(
-        '#' + STAGE_ID +
+        '#' + HORIZON_ID +
         ', [data-markdown-root], [data-lexical-editor="true"]' +
         ', [role="listbox"], [role="menu"], [data-radix-popper-content-wrapper], [class*="bottom-full"]' +
         ', #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-telemetry-dock'
@@ -229,13 +466,17 @@ function isIgnoredMutationTarget(node) {
 }
 
 function removeInjectedNodes() {
-  if (stageEl && stageEl.parentNode) {
-    try { stageEl.parentNode.removeChild(stageEl); } catch (e) {}
+  if (horizonEl && horizonEl.parentNode) {
+    try { horizonEl.parentNode.removeChild(horizonEl); } catch (e) {}
   }
   if (doc) {
-    const staleStage = doc.getElementById(STAGE_ID);
-    if (staleStage && staleStage.parentNode) {
-      try { staleStage.parentNode.removeChild(staleStage); } catch (e) {}
+    if (typeof doc.getElementById === 'function') {
+      for (let i = 0; i < LEGACY_IDS.length; i++) {
+        const stale = doc.getElementById(LEGACY_IDS[i]);
+        if (stale && stale.parentNode) {
+          try { stale.parentNode.removeChild(stale); } catch (e) {}
+        }
+      }
     }
     if (typeof doc.querySelectorAll === 'function') {
       const staleNodes = doc.querySelectorAll('[data-ag-theme-node="eclipse"]');
@@ -246,8 +487,7 @@ function removeInjectedNodes() {
       }
     }
   }
-  stageEl = null;
-  coronaEl = null;
+  horizonEl = null;
 }
 
 function mountLayers() {
@@ -257,34 +497,19 @@ function mountLayers() {
 
   removeInjectedNodes();
 
-  stageEl = doc.createElement('div');
-  stageEl.id = STAGE_ID;
-  stageEl.setAttribute('aria-hidden', 'true');
-  stageEl.setAttribute('data-ag-theme-node', 'eclipse');
-  stageEl.setAttribute('data-ag-scene-bg', 'true');
-  stageEl.setAttribute('data-mode', currentMode);
-  stageEl.setAttribute('data-visible', 'false');
+  horizonEl = doc.createElement('div');
+  horizonEl.id = HORIZON_ID;
+  horizonEl.setAttribute('aria-hidden', 'true');
+  horizonEl.setAttribute('data-ag-theme-node', 'eclipse');
+  horizonEl.setAttribute('data-ag-scene-bg', 'true');
+  horizonEl.setAttribute('data-mode', currentMode);
+  horizonEl.setAttribute('data-state', 'hidden');
 
-  coronaEl = doc.createElement('div');
-  coronaEl.id = CORONA_ID;
+  const svg = buildHorizonSvg();
+  if (svg) horizonEl.appendChild(svg);
 
-  const orbitEl = doc.createElement('div');
-  orbitEl.className = 'ag-eclipse-corona-orbit';
-
-  const discEl = doc.createElement('div');
-  discEl.className = 'ag-eclipse-corona-disc';
-
-  const crescentEl = doc.createElement('div');
-  crescentEl.className = 'ag-eclipse-corona-crescent';
-
-  discEl.appendChild(crescentEl);
-
-  coronaEl.appendChild(orbitEl);
-  coronaEl.appendChild(discEl);
-  stageEl.appendChild(coronaEl);
-
-  bodyEl.appendChild(stageEl);
-
+  bodyEl.appendChild(horizonEl);
+  syncStopPalette();
   applyReducedMotionState();
 
   if (typeof MutationObserver !== 'undefined') {
@@ -353,15 +578,15 @@ function mountLayers() {
 function unmount() {
   mounted = false;
 
-  if (rafId !== null) {
+  if (syncRafId !== null) {
     try {
-      if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(syncRafId);
     } catch (e) {}
-    rafId = null;
+    syncRafId = null;
   }
-  if (timerId !== null) {
-    try { clearTimeout(timerId); } catch (e) {}
-    timerId = null;
+  if (syncTimerId !== null) {
+    try { clearTimeout(syncTimerId); } catch (e) {}
+    syncTimerId = null;
   }
 
   if (dclHandler && typeof window !== 'undefined') {
@@ -429,7 +654,10 @@ function update(mode) {
   if (mode === 'dark' || mode === 'light') {
     currentMode = mode;
   }
-  if (stageEl) stageEl.setAttribute('data-mode', currentMode);
+  if (horizonEl) {
+    horizonEl.setAttribute('data-mode', currentMode);
+    syncStopPalette();
+  }
   if (mounted && !isPluginContext()) {
     applyReducedMotionState();
     scheduleSync();

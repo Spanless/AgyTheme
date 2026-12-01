@@ -1,6 +1,6 @@
 /* ==========================================================================
-   日蚀暗房 (Eclipse Darkroom) — Dark Mode: 纯黑曜石 × 太阳金 × 暗房绯红 × 暮紫
-   Zero-Filter Pitch-Clean Obsidian Ground · Razor-Sharp Typography · Jewel Accents
+   日蚀暗房 (Eclipse Optics v6.0.0) — Dark Mode: 暗曜蓝宝石 × 香槟钛金 × 蓝宝石银
+   Zeiss Apochromatic Luxury Industrial Optics · Monolithic Satin Obsidian Chassis
    Scoped strictly under html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] & body.dark
    ========================================================================== */
 
@@ -10,223 +10,223 @@ html[data-ag-theme="eclipse"]:has(> body.dark),
 html[data-ag-theme="eclipse"] body.dark,
 html[data-ag-theme="eclipse"] body.theme-dark,
 html[data-ag-theme="eclipse"] body[data-agy-theme].dark {
-  /* ---- Standard Host Palette Tokens (Pitch Obsidian: shell/sidebar #09090B < canvas #0E0E11 < card/popover #17171B < selected #222128) ---- */
-  --background: #0E0E11 !important;
-  --content: #0E0E11 !important;
-  --foreground: #F5F3F7 !important;
-  --secondary-foreground: #DEDCE3 !important;
-  --muted-foreground: #8E8B99 !important;
-  --placeholder: #625F6E !important;
+  /* ---- Monolithic Satin Obsidian Chassis Tokens ---- */
+  --background: #090A0D !important;
+  --content: #090A0D !important;
+  --foreground: #F3F4F6 !important;
+  --secondary-foreground: #CFD3DC !important;
+  --muted-foreground: #7A808E !important;
+  --placeholder: #555B68 !important;
 
-  /* 100% opaque popover surface tokens so slash-command & mention popups never bleed through */
-  --popover: #17171B !important;
-  --popover-foreground: #F5F3F7 !important;
+  /* 100% opaque sapphire obsidian popover surfaces */
+  --popover: #0E1016 !important;
+  --popover-foreground: #F3F4F6 !important;
 
-  --sidebar: #09090B !important;
-  --shell: #09090B !important;
-  --vscode-sideBar-background: #09090B !important;
-  --sidebar-secondary: rgba(255, 176, 46, 0.12) !important;
-  --sidebar-muted: rgba(255, 255, 255, 0.045) !important;
-  --sidebar-border: rgba(255, 255, 255, 0.09) !important;
+  --sidebar: #0C0D11 !important;
+  --shell: #0B0C10 !important;
+  --vscode-sideBar-background: #0C0D11 !important;
+  --sidebar-secondary: rgba(230, 194, 136, 0.11) !important;
+  --sidebar-muted: rgba(255, 255, 255, 0.038) !important;
+  --sidebar-border: rgba(255, 255, 255, 0.068) !important;
 
-  --border: rgba(255, 255, 255, 0.09) !important;
-  --card: #17171B !important;
-  --card-border: rgba(255, 255, 255, 0.09) !important;
-  --card-edge: rgba(255, 255, 255, 0.09) !important;
-  --sash-line: rgba(255, 255, 255, 0.09) !important;
+  --border: rgba(255, 255, 255, 0.068) !important;
+  --card: #14161D !important;
+  --card-border: rgba(255, 255, 255, 0.068) !important;
+  --card-edge: rgba(255, 255, 255, 0.068) !important;
+  --sash-line: rgba(255, 255, 255, 0.068) !important;
 
-  --primary: #FFB02E !important;
-  --primary-foreground: #110D06 !important;
-  --secondary: rgba(255, 255, 255, 0.065) !important;
-  --muted: rgba(255, 255, 255, 0.045) !important;
+  --primary: #E6C288 !important;
+  --primary-foreground: #0B0C0F !important;
+  --secondary: rgba(255, 255, 255, 0.055) !important;
+  --muted: rgba(255, 255, 255, 0.038) !important;
 
-  --glass: #17171B !important;
-  --glass-border: rgba(255, 255, 255, 0.11) !important;
-  --glass-highlight: rgba(255, 255, 255, 0.06) !important;
-  --scrim: rgba(4, 4, 6, 0.78) !important;
+  --glass: #14161D !important;
+  --glass-border: rgba(255, 255, 255, 0.095) !important;
+  --glass-highlight: rgba(255, 255, 255, 0.14) !important;
+  --scrim: rgba(4, 5, 8, 0.80) !important;
 
-  --onyx-frame: #09090B !important;
-  --onyx-well: #09090B !important;
-  --onyx-raised: #17171B !important;
-  --onyx-selected: #222128 !important;
-  --onyx-key: #1D1C22 !important;
+  --onyx-frame: #0B0C10 !important;
+  --onyx-well: #090A0D !important;
+  --onyx-raised: #14161D !important;
+  --onyx-selected: #1A1D26 !important;
+  --onyx-key: #161820 !important;
   --home-glow: transparent !important;
 
-  --code-foreground: #DEDCE3 !important;
-  --error: #FF6482 !important;
-  --warning: #FB923C !important;
-  --link: #FF6482 !important;
-  --success: #FFB02E !important;
-  --editor-selection-background: rgba(255, 176, 46, 0.24) !important;
-  --editor-comment-selection-background: rgba(167, 139, 250, 0.22) !important;
+  --code-foreground: #CFD3DC !important;
+  --error: #D96B52 !important;
+  --warning: #D99B4E !important;
+  --link: #9BB6E4 !important;
+  --success: #E6C288 !important;
+  --editor-selection-background: rgba(230, 194, 136, 0.22) !important;
+  --editor-comment-selection-background: rgba(155, 182, 228, 0.18) !important;
 
-  /* ---- AgyTheme Vivid Solar Gold, Darkroom Crimson & Dusk-Violet Tokens ---- */
-  --ag-accent: #FFB02E;
-  --ag-accent-fg: #110D06;
-  --ag-accent-soft: rgba(255, 176, 46, 0.14);
-  --ag-accent-ring: rgba(255, 176, 46, 0.36);
-  --ag-focus-border: rgba(255, 176, 46, 0.42);
-  --ag-focus-shadow: 0 0 0 2px rgba(255, 176, 46, 0.16);
-  --ag-eclipse-corona: #FFB02E;
-  --ag-eclipse-crimson: #FF6482;
-  --ag-eclipse-violet: #A78BFA;
-  --ag-eclipse-amber: #FB923C;
+  /* ---- Zeiss Apochromatic Signature Tokens (Warm Champagne-Titanium & Optical Sapphire-Silver) ---- */
+  --ag-accent: #E6C288;
+  --ag-accent-fg: #0B0C0F;
+  --ag-accent-soft: rgba(230, 194, 136, 0.11);
+  --ag-accent-ring: rgba(230, 194, 136, 0.34);
+  --ag-focus-border: rgba(230, 194, 136, 0.44);
+  --ag-focus-shadow: 0 0 0 1px rgba(230, 194, 136, 0.18), 0 0 0 3px rgba(230, 194, 136, 0.08);
+  --ag-eclipse-champagne: #E6C288;
+  --ag-eclipse-sapphire: #9BB6E4;
+  --ag-eclipse-platinum: #D8DDE8;
+  --ag-eclipse-tungsten: #FFFDF8;
 
-  --ag-surface-specular: rgba(255, 255, 255, 0.06);
-  --ag-card-glass-bg: #17171B;
-  --ag-card-specular: 0 4px 16px -8px rgba(0, 0, 0, 0.56);
-  --ag-card-hover-border: rgba(255, 176, 46, 0.26);
+  /* Machined Surface & Bevel Materiality */
+  --ag-surface-specular: rgba(255, 255, 255, 0.12);
+  --ag-card-glass-bg: #14161D;
+  --ag-card-specular: inset 0 1px 0 rgba(255, 255, 255, 0.075), 0 6px 20px -10px rgba(0, 0, 0, 0.68);
+  --ag-card-hover-border: rgba(230, 194, 136, 0.28);
 
-  /* Zero haze / zero filter / zero radial glow washes */
+  /* Clean monolithic grounds (zero murky radial washes) */
   --ag-canvas-bg: none;
   --ag-sidebar-bg-glow: none;
 
-  /* Razor-Sharp Monograph Markdown */
-  --ag-heading-fg: #FAFAFC;
-  --ag-strong-fg: #FFB02E;
-  --ag-md-h-line-start: rgba(255, 176, 46, 0.34);
-  --ag-md-h-line-mid: rgba(255, 100, 130, 0.20);
-  --ag-md-h3-fg: #FAFAFC;
-  --ag-quote-bg: #151419;
-  --ag-quote-border: rgba(255, 176, 46, 0.18);
-  --ag-quote-shadow: none;
-  --ag-pre-bg: #0A0A0D;
-  --ag-pre-border: rgba(255, 255, 255, 0.09);
-  --ag-pre-shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.65);
-  --ag-code-bg: rgba(167, 139, 250, 0.15);
-  --ag-code-fg: #C4B5FD;
-  --ag-code-border: rgba(167, 139, 250, 0.30);
-  --ag-hr-bg: linear-gradient(90deg, transparent 0%, rgba(255, 100, 130, 0.26) 24%, rgba(255, 176, 46, 0.48) 50%, rgba(167, 139, 250, 0.26) 76%, transparent 100%);
+  /* Darkroom Optical Film-Plate Markdown & Crisp Monograph Ink */
+  --ag-heading-fg: #F6F7FA;
+  --ag-strong-fg: #E6C288;
+  --ag-md-h-line-start: rgba(230, 194, 136, 0.34);
+  --ag-md-h-line-mid: rgba(155, 182, 228, 0.20);
+  --ag-md-h3-fg: #F6F7FA;
+  --ag-quote-bg: #111319;
+  --ag-quote-border: rgba(230, 194, 136, 0.18);
+  --ag-quote-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --ag-pre-bg: #06070A;
+  --ag-pre-border: rgba(255, 255, 255, 0.08);
+  --ag-pre-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04);
+  --ag-code-bg: rgba(230, 194, 136, 0.11);
+  --ag-code-fg: #E6C288;
+  --ag-code-border: rgba(230, 194, 136, 0.24);
+  --ag-hr-bg: linear-gradient(90deg, transparent 0%, rgba(155, 182, 228, 0.22) 24%, rgba(230, 194, 136, 0.45) 50%, rgba(155, 182, 228, 0.22) 76%, transparent 100%);
   --ag-hr-glow: none;
-  --ag-link-underline: rgba(255, 100, 130, 0.40);
-  --ag-link-hover-fg: #FF859D;
+  --ag-link-underline: rgba(155, 182, 228, 0.38);
+  --ag-link-hover-fg: #B8CDF0;
   --ag-link-hover-glow: none;
-  --ag-table-border: rgba(255, 255, 255, 0.10);
-  --ag-table-grid: rgba(255, 255, 255, 0.07);
-  --ag-table-head-bg: #151419;
-  --ag-table-row-hover: rgba(255, 176, 46, 0.06);
-  --ag-kbd-bg: #1C1B22;
-  --ag-kbd-border: rgba(255, 255, 255, 0.14);
-  --ag-kbd-shadow: 0 1px 2px rgba(0, 0, 0, 0.50);
+  --ag-table-border: rgba(255, 255, 255, 0.085);
+  --ag-table-grid: rgba(255, 255, 255, 0.06);
+  --ag-table-head-bg: #111319;
+  --ag-table-row-hover: rgba(230, 194, 136, 0.055);
+  --ag-kbd-bg: linear-gradient(180deg, #1E212B 0%, #151720 100%);
+  --ag-kbd-border: rgba(255, 255, 255, 0.13);
+  --ag-kbd-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 0, 0, 0.55);
 
-  /* Crisp Solid Obsidian Console Composer (#17171B, Zero Blur) */
-  --ag-composer-tray-bg: #17171B;
-  --ag-composer-tray-border: rgba(255, 255, 255, 0.10);
-  --ag-composer-card-bg: #17171B;
-  --ag-composer-card-border: rgba(255, 255, 255, 0.10);
-  --ag-composer-card-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.72), 0 2px 8px -2px rgba(0, 0, 0, 0.44);
-  --ag-composer-card-focus-border: rgba(255, 176, 46, 0.38);
-  --ag-composer-card-focus-shadow: 0 0 0 1px rgba(255, 176, 46, 0.16), 0 18px 42px -12px rgba(0, 0, 0, 0.80);
-  --ag-composer-divider: rgba(255, 255, 255, 0.09);
-  --ag-composer-top-fg: #C5C2CE;
-  --ag-composer-top-hover-bg: rgba(255, 176, 46, 0.12);
-  --ag-composer-top-hover-fg: #FAFAFC;
-  --ag-composer-ctrl-fg: #C5C2CE;
-  --ag-composer-ctrl-hover-bg: rgba(255, 176, 46, 0.12);
-  --ag-composer-ctrl-hover-fg: #FAFAFC;
+  /* 2-Tier Machined Sapphire Composer: Recessed Anodized Well + Floating Smoked-Sapphire Deck */
+  --ag-composer-tray-bg: linear-gradient(180deg, #07080B 0%, #0C0D12 100%);
+  --ag-composer-tray-border: rgba(255, 255, 255, 0.082);
+  --ag-composer-tray-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(0, 0, 0, 0.52), 0 22px 46px -14px rgba(0, 0, 0, 0.90), 0 4px 12px -2px rgba(0, 0, 0, 0.54);
+  --ag-composer-tray-focus-border: rgba(230, 194, 136, 0.28);
+  --ag-composer-tray-focus-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.78), 0 26px 52px -14px rgba(0, 0, 0, 0.94), 0 0 0 1px rgba(230, 194, 136, 0.12);
 
-  /* Vivid Solar Gold Optical Shutter Send Button */
-  --ag-send-btn-bg: linear-gradient(160deg, #FFC04D 0%, #FFB02E 60%, #E89614 100%);
-  --ag-send-btn-fg: #110D06;
-  --ag-send-btn-hover-bg: linear-gradient(160deg, #FFCA66 0%, #FFBA42 60%, #F0A020 100%);
-  --ag-send-btn-border: rgba(255, 214, 130, 0.45);
-  --ag-send-btn-shadow: 0 4px 12px -4px rgba(255, 176, 46, 0.34), 0 1px 4px rgba(0, 0, 0, 0.45);
-  --ag-send-btn-hover-shadow: 0 6px 16px -4px rgba(255, 176, 46, 0.44), 0 2px 6px rgba(0, 0, 0, 0.55);
-  --ag-cancel-btn-bg: rgba(255, 255, 255, 0.09);
-  --ag-cancel-btn-fg: #F5F3F7;
-  --ag-cancel-btn-hover-bg: rgba(255, 255, 255, 0.16);
-  --ag-cancel-btn-hover-fg: #FAFAFC;
+  --ag-composer-card-bg: linear-gradient(180deg, #1B1E28 0%, #14161E 48%, #11131A 100%);
+  --ag-composer-card-border: rgba(255, 255, 255, 0.095);
+  --ag-composer-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), inset 0 -1px 0 rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.48);
+  --ag-composer-card-focus-border: rgba(230, 194, 136, 0.44);
+  --ag-composer-card-focus-shadow: inset 0 1px 0 rgba(246, 225, 186, 0.26), inset 0 -1px 0 rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(230, 194, 136, 0.18), 0 4px 12px rgba(0, 0, 0, 0.56);
+  --ag-composer-divider: rgba(255, 255, 255, 0.068);
+  --ag-composer-top-fg: #B8BECA;
+  --ag-composer-top-hover-bg: rgba(230, 194, 136, 0.11);
+  --ag-composer-top-hover-fg: #F6F7FA;
+  --ag-composer-ctrl-fg: #B8BECA;
+  --ag-composer-ctrl-hover-bg: rgba(230, 194, 136, 0.11);
+  --ag-composer-ctrl-hover-fg: #F6F7FA;
 
-  /* Sidebar Selected Plate: #222128 with Complete Closed 1px Solar Gold Hairline (Zero Side Bars) */
-  --ag-sidebar-fg: #D4D1DC;
-  --ag-sidebar-row-fg: #C0BDC9;
-  --ag-sidebar-row-hover-bg: rgba(255, 255, 255, 0.05);
-  --ag-sidebar-row-hover-fg: #FAFAFC;
-  --ag-sidebar-header-fg: #8E8B99;
-  --ag-sidebar-header-title-fg: #E5E3EB;
-  --ag-sidebar-selected-bg: #222128;
-  --ag-sidebar-selected-fg: #FAFAFC;
-  --ag-sidebar-selected-border: rgba(255, 179, 64, 0.26);
-  --ag-sidebar-selected-shadow: inset 0 0 0 1px rgba(255, 179, 64, 0.26);
-  --ag-sidebar-muted-fg: #8E8B99;
+  /* Jewel-Machined 8px Satin Champagne-Titanium Send Key (Zero Neon Outer Glow) */
+  --ag-send-btn-bg: linear-gradient(180deg, #F0D2A2 0%, #E6C288 52%, #D9AE6C 100%);
+  --ag-send-btn-fg: #0B0C0F;
+  --ag-send-btn-hover-bg: linear-gradient(180deg, #F6DCBA 0%, #ECCB96 52%, #DFB778 100%);
+  --ag-send-btn-border: rgba(255, 241, 214, 0.42);
+  --ag-send-btn-shadow: inset 0 1px 0 rgba(255, 250, 238, 0.58), inset 0 -1px 0 rgba(120, 82, 24, 0.35), 0 2px 6px rgba(0, 0, 0, 0.52), 0 1px 2px rgba(0, 0, 0, 0.40);
+  --ag-send-btn-hover-shadow: inset 0 1px 0 rgba(255, 252, 244, 0.72), inset 0 -1px 0 rgba(120, 82, 24, 0.40), 0 4px 10px -2px rgba(0, 0, 0, 0.62), 0 1px 3px rgba(0, 0, 0, 0.45);
+  --ag-cancel-btn-bg: linear-gradient(180deg, #212430 0%, #171A23 100%);
+  --ag-cancel-btn-fg: #F3F4F6;
+  --ag-cancel-btn-border: rgba(255, 255, 255, 0.11);
+  --ag-cancel-btn-hover-bg: linear-gradient(180deg, #282C3A 0%, #1D202B 100%);
+  --ag-cancel-btn-hover-fg: #F6F7FA;
 
-  /* 100% Opaque Obsidian Menus, Popovers, Dialogs & User Bubbles */
-  --ag-menu-bg: #17171B !important;
-  --ag-menu-border: rgba(255, 179, 64, 0.22);
-  --ag-menu-shadow: 0 20px 48px -12px rgba(0, 0, 0, 0.86), 0 4px 14px -2px rgba(0, 0, 0, 0.56);
-  --ag-menu-item-fg: #F5F3F7;
-  --ag-menu-item-hover-bg: #222128;
-  --ag-menu-item-active-border: rgba(255, 179, 64, 0.26);
-  --ag-menu-header-fg: #8E8B99;
+  /* Satin-Machined Sidebar Rows & Complete Closed 1px Hairline Active Plate (Zero Single-Side Bars) */
+  --ag-sidebar-fg: #CFD3DC;
+  --ag-sidebar-row-fg: #B8BECA;
+  --ag-sidebar-row-hover-bg: rgba(255, 255, 255, 0.044);
+  --ag-sidebar-row-hover-fg: #F6F7FA;
+  --ag-sidebar-header-fg: #7A808E;
+  --ag-sidebar-header-title-fg: #E2E5EC;
+  --ag-sidebar-selected-bg: #1A1D26;
+  --ag-sidebar-selected-grad: linear-gradient(180deg, #222633 0%, #1A1D26 52%, #151820 100%);
+  --ag-sidebar-selected-fg: #F6F7FA;
+  --ag-sidebar-selected-border: rgba(230, 194, 136, 0.24);
+  --ag-sidebar-selected-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), inset 0 -1px 0 rgba(0, 0, 0, 0.36), 0 4px 12px -4px rgba(0, 0, 0, 0.62), 0 1px 3px rgba(0, 0, 0, 0.42);
+  --ag-sidebar-muted-fg: #7A808E;
 
-  --ag-dialog-bg: #17171B !important;
-  --ag-dialog-border: rgba(255, 255, 255, 0.12);
-  --ag-dialog-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.90), 0 6px 18px rgba(0, 0, 0, 0.54);
-  --ag-dialog-title-fg: #FAFAFC;
-  --ag-dialog-item-fg: #DEDCE3;
+  /* 100% Opaque Sapphire Popovers, Dialogs & Smoked-Crystal User Bubbles */
+  --ag-menu-bg: #0E1016 !important;
+  --ag-menu-border: rgba(255, 255, 255, 0.105);
+  --ag-menu-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 24px 52px -12px rgba(0, 0, 0, 0.90), 0 6px 16px -4px rgba(0, 0, 0, 0.60);
+  --ag-menu-item-fg: #F3F4F6;
+  --ag-menu-item-hover-bg: #181B24;
+  --ag-menu-item-active-grad: linear-gradient(180deg, #222633 0%, #1A1D26 54%, #151820 100%);
+  --ag-menu-item-active-border: rgba(230, 194, 136, 0.26);
+  --ag-menu-item-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(0, 0, 0, 0.34), 0 2px 6px rgba(0, 0, 0, 0.42);
+  --ag-menu-header-fg: #7A808E;
 
-  --ag-bubble-bg: #17171B;
-  --ag-bubble-border: rgba(255, 176, 46, 0.20);
-  --ag-bubble-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.50);
+  --ag-dialog-bg: #0E1016 !important;
+  --ag-dialog-border: rgba(255, 255, 255, 0.105);
+  --ag-dialog-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 28px 64px -12px rgba(0, 0, 0, 0.92), 0 8px 20px -4px rgba(0, 0, 0, 0.62);
+  --ag-dialog-title-fg: #F6F7FA;
+  --ag-dialog-item-fg: #CFD3DC;
 
-  /* Custom Ultra-Thin Crisp Scrollbars */
-  --ag-scrollbar-thumb: rgba(255, 255, 255, 0.16);
-  --ag-scrollbar-thumb-hover: rgba(255, 176, 46, 0.42);
+  --ag-bubble-bg: linear-gradient(180deg, #1A1D27 0%, #141720 55%, #11131B 100%);
+  --ag-bubble-border: rgba(230, 194, 136, 0.20);
+  --ag-bubble-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(0, 0, 0, 0.42), 0 8px 22px -10px rgba(0, 0, 0, 0.72), 0 2px 6px -2px rgba(0, 0, 0, 0.44);
+
+  /* Custom Ultra-Thin Optical Scrollbars */
+  --ag-scrollbar-thumb: rgba(255, 255, 255, 0.14);
+  --ag-scrollbar-thumb-hover: rgba(230, 194, 136, 0.42);
   --ag-scrollbar-track: transparent;
 
   /* Studio Tokens */
-  --ag-studio-bg: #0E0E11;
-  --ag-studio-surface: #17171B;
-  --ag-studio-surface-hover: #222128;
-  --ag-studio-border: rgba(255, 255, 255, 0.09);
-  --ag-studio-hairline: rgba(255, 255, 255, 0.07);
-  --ag-studio-ink: #F5F3F7;
-  --ag-studio-ink-muted: #8E8B99;
-  --ag-studio-accent: #FFB02E;
-  --ag-studio-accent-soft: rgba(255, 176, 46, 0.15);
+  --ag-studio-bg: #090A0D;
+  --ag-studio-surface: #14161D;
+  --ag-studio-surface-hover: #1A1D26;
+  --ag-studio-border: rgba(255, 255, 255, 0.068);
+  --ag-studio-hairline: rgba(255, 255, 255, 0.055);
+  --ag-studio-ink: #F3F4F6;
+  --ag-studio-ink-muted: #7A808E;
+  --ag-studio-accent: #E6C288;
+  --ag-studio-accent-soft: rgba(230, 194, 136, 0.12);
 
-  /* Empty-Home Jewel Solar Eclipse Gold Ring Tokens (Zero Blurry Fog Halo) */
-  --ag-eclipse-hero-emblem: linear-gradient(145deg, #FFE08A 0%, #FFB02E 52%, #FF6482 100%);
-  --ag-eclipse-corona-disc-bg: #0A0A0D;
-  --ag-eclipse-corona-ring-border: rgba(255, 176, 46, 0.36);
-  --ag-eclipse-corona-disc-shadow: 0 0 0 1px rgba(255, 176, 46, 0.14), 0 0 14px -4px rgba(255, 176, 46, 0.28);
-  --ag-eclipse-corona-orbit-border: rgba(255, 176, 46, 0.14);
-  --ag-eclipse-corona-crescent: conic-gradient(
-    from 0deg at 50% 50%,
-    #FFF0B8 0deg,
-    #FFD066 20deg,
-    #FFB02E 50deg,
-    rgba(255, 100, 130, 0.42) 86deg,
-    transparent 118deg,
-    transparent 242deg,
-    rgba(255, 100, 130, 0.42) 274deg,
-    #FFB02E 310deg,
-    #FFD066 340deg,
-    #FFF0B8 360deg
-  );
+  /* 3-Band Apochromatic HDR Eclipse Horizon Tokens */
+  --ag-horizon-core: #FFFDF8;
+  --ag-horizon-amber: #E8B872;
+  --ag-horizon-sapphire: #9BB6E4;
+  --ag-horizon-corona-opacity: 0.72;
+  --ag-horizon-chat-opacity: 0.36;
+  --ag-horizon-dome-color: #040508;
+  --ag-horizon-dome-top-opacity: 0.74;
+  --ag-horizon-dome-mid-opacity: 0.24;
+  --ag-horizon-vernier: #CFD3DC;
 }
 
 /* ---- Plugin Frame / Studio & Telemetry Iframe Surface ---- */
 html[data-ag-theme="eclipse"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"],
 html[data-ag-theme="eclipse"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body,
 html[data-ag-theme="eclipse"][data-ag-page-type="plugin"] body.dark {
-  --background: #0E0E11 !important;
-  --content: #0E0E11 !important;
-  --card: #17171B !important;
-  --popover: #17171B !important;
-  --popover-foreground: #F5F3F7 !important;
-  --foreground: #F5F3F7 !important;
-  --secondary-foreground: #DEDCE3 !important;
-  --muted-foreground: #8E8B99 !important;
-  --placeholder: #625F6E !important;
-  --primary: #FFB02E !important;
-  --primary-foreground: #110D06 !important;
-  --secondary: rgba(255, 255, 255, 0.065) !important;
-  --muted: rgba(255, 255, 255, 0.045) !important;
-  --border: rgba(255, 255, 255, 0.09) !important;
-  --error: #FF6482 !important;
-  --warning: #FB923C !important;
-  --link: #FF6482 !important;
-  --success: #FFB02E !important;
-  color: #F5F3F7;
+  --background: #090A0D !important;
+  --content: #090A0D !important;
+  --card: #14161D !important;
+  --popover: #0E1016 !important;
+  --popover-foreground: #F3F4F6 !important;
+  --foreground: #F3F4F6 !important;
+  --secondary-foreground: #CFD3DC !important;
+  --muted-foreground: #7A808E !important;
+  --placeholder: #555B68 !important;
+  --primary: #E6C288 !important;
+  --primary-foreground: #0B0C0F !important;
+  --secondary: rgba(255, 255, 255, 0.055) !important;
+  --muted: rgba(255, 255, 255, 0.038) !important;
+  --border: rgba(255, 255, 255, 0.068) !important;
+  --error: #D96B52 !important;
+  --warning: #D99B4E !important;
+  --link: #9BB6E4 !important;
+  --success: #E6C288 !important;
+  color: #F3F4F6;
 }

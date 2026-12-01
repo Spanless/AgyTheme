@@ -1,182 +1,183 @@
 /* ==========================================================================
-   日蚀暗房 (Eclipse Darkroom) — Vivid Jewel Telemetry & Live Metrics
-   Zero-Glow Solid Obsidian / Gallery Dock · Solar Gold · Dusk-Violet · Crimson · Amber
+   日蚀暗房 (Eclipse Optics v6.0.0) — Swiss Chronometer Telemetry & Live Metrics
+   Solid Monolithic Dock · Satin Beveled Segmented Switches · Platinum-Silver-Sapphire Bars
+   with ONE Singular Warm Champagne-Titanium / Burnished Bronze Peak & Curve
    Scoped strictly under html[data-ag-theme="eclipse"]
    ========================================================================== */
 
-/* ---- Shared Telemetry Geometry & Typography Tokens ---- */
+/* ---- Shared Chronometer Geometry & Typography Tokens ---- */
 html[data-ag-theme="eclipse"],
 html[data-ag-theme="eclipse"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  --ag-theme-bar-radius: 3px;
-  --ag-theme-pill-radius: 999px;
+  --ag-theme-bar-radius: 2.5px;
+  --ag-theme-pill-radius: 7px;
   --ag-theme-num-font: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', sans-serif;
-  --ag-dk-bar-radius: 3px;
-  --ag-dk-pill-radius: 999px;
+  --ag-dk-bar-radius: 2.5px;
+  --ag-dk-pill-radius: 7px;
   --ag-dk-num-font: var(--ag-theme-num-font);
 }
 
-/* ---- Dark Mode: Pitch Obsidian Dock × Vivid Gold / Violet / Crimson / Amber ---- */
+/* ---- Dark Mode: Monolithic #0B0C10 Dock · Platinum-Silver-Sapphire + Singular #E6C288 Champagne Peak ---- */
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"],
 html[data-ag-theme="eclipse"]:has(> body.dark),
 html[data-ag-theme="eclipse"] body.dark,
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="eclipse"] body.dark :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Theme-bridge chart series tokens (Solar Gold, Dusk-Violet, Darkroom Crimson, Solar Amber) */
-  --ag-theme-c-cache: #FFB02E;
-  --ag-theme-c-fresh: #A78BFA;
-  --ag-theme-c-think: #A78BFA;
-  --ag-theme-c-resp: #FB923C;
-  --ag-theme-c-mcp: #FF6482;
-  --ag-theme-c-wait: rgba(142, 139, 153, 0.34);
-  --ag-theme-c-cp: #FFB02E;
-  --ag-theme-c-curve: #FF6482;
+  /* Theme-bridge chart series tokens (Platinum, Sapphire-Silver, Slate-Sapphire + ONE Champagne-Titanium Peak & Curve) */
+  --ag-theme-c-cache: #9BB6E4;
+  --ag-theme-c-fresh: #CBD2DF;
+  --ag-theme-c-think: #6D82A8;
+  --ag-theme-c-resp: #E6C288;
+  --ag-theme-c-mcp: #8A93A5;
+  --ag-theme-c-wait: rgba(122, 128, 142, 0.34);
+  --ag-theme-c-cp: #E6C288;
+  --ag-theme-c-curve: #E6C288;
 
   /* Direct telemetry surface & chart tokens */
-  --ag-c-cache: #FFB02E;
-  --ag-c-fresh: #A78BFA;
-  --ag-c-think: #A78BFA;
-  --ag-c-resp: #FB923C;
-  --ag-c-mcp: #FF6482;
-  --ag-c-wait: rgba(142, 139, 153, 0.34);
-  --ag-c-cp: #FFB02E;
-  --ag-c-curve: #FF6482;
-  --ag-c-warn: #FB923C;
-  --ag-c-warn-bg: rgba(251, 146, 60, 0.14);
-  --ag-c-warn-border: rgba(251, 146, 60, 0.32);
-  --ag-c-crit: #FF6482;
-  --ag-c-crit-bg: rgba(255, 100, 130, 0.14);
-  --ag-c-crit-border: rgba(255, 100, 130, 0.32);
+  --ag-c-cache: #9BB6E4;
+  --ag-c-fresh: #CBD2DF;
+  --ag-c-think: #6D82A8;
+  --ag-c-resp: #E6C288;
+  --ag-c-mcp: #8A93A5;
+  --ag-c-wait: rgba(122, 128, 142, 0.34);
+  --ag-c-cp: #E6C288;
+  --ag-c-curve: #E6C288;
+  --ag-c-warn: #D99B4E;
+  --ag-c-warn-bg: rgba(217, 155, 78, 0.13);
+  --ag-c-warn-border: rgba(217, 155, 78, 0.30);
+  --ag-c-crit: #D96B52;
+  --ag-c-crit-bg: rgba(217, 107, 82, 0.13);
+  --ag-c-crit-border: rgba(217, 107, 82, 0.30);
 
-  /* Clean solid dock ground (zero radial glow wash) */
-  --ag-dk-bg: #0B0B0E;
+  /* Solid monolithic obsidian dock ground */
+  --ag-dk-bg: #0B0C10;
   --ag-dk-atmosphere: none;
-  --ag-tt-bg: #17171B;
-  --ag-tt-border: rgba(255, 255, 255, 0.09);
-  --ag-tt-border-strong: rgba(255, 179, 64, 0.26);
-  --ag-tt-shadow: 0 20px 48px -10px rgba(0, 0, 0, 0.86), 0 4px 14px -2px rgba(0, 0, 0, 0.56);
-  --ag-tt-surface: rgba(255, 255, 255, 0.04);
-  --ag-tt-surface-hover: rgba(255, 176, 46, 0.09);
-  --ag-tt-surface-active: #222128;
-  --ag-tt-hairline: rgba(255, 255, 255, 0.09);
-  --ag-tt-ink: #FAFAFC;
-  --ag-tt-ink-2: #DEDCE3;
-  --ag-tt-ink-3: #8E8B99;
-  --ag-tt-ink-4: #625F6E;
-  --ag-tt-track: rgba(255, 255, 255, 0.09);
-  --ag-tt-accent: #FFB02E;
-  --ag-tt-accent-fg: #110D06;
-  --ag-tt-accent-bg: rgba(255, 176, 46, 0.14);
+  --ag-tt-bg: #0E1016;
+  --ag-tt-border: rgba(255, 255, 255, 0.068);
+  --ag-tt-border-strong: rgba(230, 194, 136, 0.26);
+  --ag-tt-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 22px 50px -12px rgba(0, 0, 0, 0.90), 0 4px 14px -2px rgba(0, 0, 0, 0.58);
+  --ag-tt-surface: rgba(255, 255, 255, 0.032);
+  --ag-tt-surface-hover: rgba(230, 194, 136, 0.08);
+  --ag-tt-surface-active: #1A1D26;
+  --ag-tt-hairline: rgba(255, 255, 255, 0.068);
+  --ag-tt-ink: #F6F7FA;
+  --ag-tt-ink-2: #CFD3DC;
+  --ag-tt-ink-3: #7A808E;
+  --ag-tt-ink-4: #555B68;
+  --ag-tt-track: rgba(255, 255, 255, 0.08);
+  --ag-tt-accent: #E6C288;
+  --ag-tt-accent-fg: #0B0C0F;
+  --ag-tt-accent-bg: rgba(230, 194, 136, 0.12);
 
-  /* Precision Detent Segmented Controls (complete closed 1px hairline) */
-  --ag-dk-trough-bg: #141418;
-  --ag-dk-trough-shadow: none;
-  --ag-dk-pill-active-bg: #222128;
-  --ag-dk-pill-active-border: rgba(255, 179, 64, 0.26);
-  --ag-dk-pill-active-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-  --ag-dk-pill-active-fg: #FAFAFC;
-  --ag-dk-row-hover-border: rgba(255, 179, 64, 0.26);
+  /* Satin Beveled Chronometer Segmented Switches (complete closed 1px hairline) */
+  --ag-dk-trough-bg: #07080B;
+  --ag-dk-trough-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.72), 0 1px 0 rgba(255, 255, 255, 0.04);
+  --ag-dk-pill-active-bg: linear-gradient(180deg, #222633 0%, #1A1D26 52%, #151820 100%);
+  --ag-dk-pill-active-border: rgba(230, 194, 136, 0.26);
+  --ag-dk-pill-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.38), 0 2px 6px rgba(0, 0, 0, 0.50);
+  --ag-dk-pill-active-fg: #F6F7FA;
+  --ag-dk-row-hover-border: rgba(230, 194, 136, 0.24);
 }
 
-/* ---- Light Mode: Pure Gallery Dock × Vivid Amber / Violet / Crimson / Orange ---- */
+/* ---- Light Mode: Monolithic #F3F4F6 Dock · Titanium-Cobalt-Silver + Singular #A87932 Bronze Peak ---- */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Theme-bridge chart series tokens (Amber Gold, Royal Violet, Crimson, Burnt Orange) */
-  --ag-theme-c-cache: #D97706;
-  --ag-theme-c-fresh: #7C3AED;
-  --ag-theme-c-think: #7C3AED;
-  --ag-theme-c-resp: #EA580C;
-  --ag-theme-c-mcp: #E11D48;
-  --ag-theme-c-wait: rgba(109, 106, 120, 0.26);
-  --ag-theme-c-cp: #D97706;
-  --ag-theme-c-curve: #E11D48;
+  /* Theme-bridge chart series tokens (Cobalt, Titanium, Steel-Sapphire + ONE Burnished Bronze Peak & Curve) */
+  --ag-theme-c-cache: #3B67B0;
+  --ag-theme-c-fresh: #697386;
+  --ag-theme-c-think: #5C7CA8;
+  --ag-theme-c-resp: #A87932;
+  --ag-theme-c-mcp: #8C94A4;
+  --ag-theme-c-wait: rgba(118, 124, 138, 0.26);
+  --ag-theme-c-cp: #A87932;
+  --ag-theme-c-curve: #A87932;
 
   /* Direct telemetry surface & chart tokens */
-  --ag-c-cache: #D97706;
-  --ag-c-fresh: #7C3AED;
-  --ag-c-think: #7C3AED;
-  --ag-c-resp: #EA580C;
-  --ag-c-mcp: #E11D48;
-  --ag-c-wait: rgba(109, 106, 120, 0.26);
-  --ag-c-cp: #D97706;
-  --ag-c-curve: #E11D48;
-  --ag-c-warn: #EA580C;
-  --ag-c-warn-bg: rgba(234, 88, 12, 0.10);
-  --ag-c-warn-border: rgba(234, 88, 12, 0.26);
-  --ag-c-crit: #E11D48;
-  --ag-c-crit-bg: rgba(225, 29, 72, 0.10);
-  --ag-c-crit-border: rgba(225, 29, 72, 0.26);
+  --ag-c-cache: #3B67B0;
+  --ag-c-fresh: #697386;
+  --ag-c-think: #5C7CA8;
+  --ag-c-resp: #A87932;
+  --ag-c-mcp: #8C94A4;
+  --ag-c-wait: rgba(118, 124, 138, 0.26);
+  --ag-c-cp: #A87932;
+  --ag-c-curve: #A87932;
+  --ag-c-warn: #B56B1F;
+  --ag-c-warn-bg: rgba(181, 107, 31, 0.10);
+  --ag-c-warn-border: rgba(181, 107, 31, 0.26);
+  --ag-c-crit: #B84333;
+  --ag-c-crit-bg: rgba(184, 67, 51, 0.10);
+  --ag-c-crit-border: rgba(184, 67, 51, 0.26);
 
-  /* Clean solid dock ground (zero radial glow wash) */
-  --ag-dk-bg: #F7F6F9;
+  /* Solid monolithic alabaster dock ground */
+  --ag-dk-bg: #F3F4F6;
   --ag-dk-atmosphere: none;
   --ag-tt-bg: #FFFFFF;
-  --ag-tt-border: rgba(18, 16, 24, 0.09);
-  --ag-tt-border-strong: rgba(217, 119, 6, 0.24);
-  --ag-tt-shadow: 0 16px 38px -8px rgba(18, 16, 24, 0.14), 0 2px 8px -2px rgba(18, 16, 24, 0.07);
-  --ag-tt-surface: rgba(18, 16, 24, 0.035);
-  --ag-tt-surface-hover: rgba(217, 119, 6, 0.08);
-  --ag-tt-surface-active: #ECEAEF;
-  --ag-tt-hairline: rgba(18, 16, 24, 0.09);
-  --ag-tt-ink: #0B0A0F;
-  --ag-tt-ink-2: #2B2933;
-  --ag-tt-ink-3: #6D6A78;
-  --ag-tt-ink-4: #928F9E;
-  --ag-tt-track: rgba(18, 16, 24, 0.085);
-  --ag-tt-accent: #D97706;
+  --ag-tt-border: rgba(15, 17, 22, 0.075);
+  --ag-tt-border-strong: rgba(168, 121, 50, 0.26);
+  --ag-tt-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 18px 40px -10px rgba(15, 17, 22, 0.15), 0 3px 10px -2px rgba(15, 17, 22, 0.07);
+  --ag-tt-surface: rgba(15, 17, 22, 0.03);
+  --ag-tt-surface-hover: rgba(168, 121, 50, 0.07);
+  --ag-tt-surface-active: #E8E9EE;
+  --ag-tt-hairline: rgba(15, 17, 22, 0.075);
+  --ag-tt-ink: #0D0F13;
+  --ag-tt-ink-2: #363A44;
+  --ag-tt-ink-3: #767C8A;
+  --ag-tt-ink-4: #999FAA;
+  --ag-tt-track: rgba(15, 17, 22, 0.08);
+  --ag-tt-accent: #A87932;
   --ag-tt-accent-fg: #FFFFFF;
-  --ag-tt-accent-bg: rgba(217, 119, 6, 0.11);
+  --ag-tt-accent-bg: rgba(168, 121, 50, 0.10);
 
-  /* Precision Detent Segmented Controls (complete closed 1px hairline) */
-  --ag-dk-trough-bg: #ECEAEF;
-  --ag-dk-trough-shadow: none;
-  --ag-dk-pill-active-bg: #FFFFFF;
-  --ag-dk-pill-active-border: rgba(217, 119, 6, 0.24);
-  --ag-dk-pill-active-shadow: 0 1px 3px rgba(18, 16, 24, 0.09);
-  --ag-dk-pill-active-fg: #0B0A0F;
-  --ag-dk-row-hover-border: rgba(217, 119, 6, 0.24);
+  /* Satin Beveled Chronometer Segmented Switches (complete closed 1px hairline) */
+  --ag-dk-trough-bg: #E6E7EC;
+  --ag-dk-trough-shadow: inset 0 1px 3px rgba(15, 17, 22, 0.08), 0 1px 0 rgba(255, 255, 255, 0.85);
+  --ag-dk-pill-active-bg: linear-gradient(180deg, #FFFFFF 0%, #FAFBFD 55%, #F4F5F8 100%);
+  --ag-dk-pill-active-border: rgba(168, 121, 50, 0.24);
+  --ag-dk-pill-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(15, 17, 22, 0.04), 0 2px 5px -1px rgba(15, 17, 22, 0.10), 0 1px 2px rgba(15, 17, 22, 0.06);
+  --ag-dk-pill-active-fg: #0D0F13;
+  --ag-dk-row-hover-border: rgba(168, 121, 50, 0.24);
 }
 
 /* ---- Live Metrics Pill Tokens (Composer Footer Integration) ---- */
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="eclipse"] body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #DEDCE3;
-  --ag-lm-ink-3: #8E8B99;
-  --ag-lm-hover: rgba(255, 176, 46, 0.11);
-  --ag-lm-open: rgba(255, 176, 46, 0.17);
-  --ag-lm-sep: rgba(255, 255, 255, 0.14);
-  --ag-lm-ring-trk: rgba(255, 255, 255, 0.14);
-  --ag-lm-ring: #FFB02E;
-  --ag-lm-warn: #FB923C;
-  --ag-lm-crit: #FF6482;
-  --ag-lm-cp: #FFB02E;
-  --ag-lm-shim: rgba(222, 220, 227, 0.56);
-  --ag-lm-shim-hi: #FFB02E;
+  --ag-lm-ink: #CFD3DC;
+  --ag-lm-ink-3: #7A808E;
+  --ag-lm-hover: rgba(230, 194, 136, 0.10);
+  --ag-lm-open: rgba(230, 194, 136, 0.16);
+  --ag-lm-sep: rgba(255, 255, 255, 0.12);
+  --ag-lm-ring-trk: rgba(255, 255, 255, 0.12);
+  --ag-lm-ring: #E6C288;
+  --ag-lm-warn: #D99B4E;
+  --ag-lm-crit: #D96B52;
+  --ag-lm-cp: #E6C288;
+  --ag-lm-shim: rgba(207, 211, 220, 0.56);
+  --ag-lm-shim-hi: #E6C288;
 }
 
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #2B2933;
-  --ag-lm-ink-3: #6D6A78;
-  --ag-lm-hover: rgba(217, 119, 6, 0.09);
-  --ag-lm-open: rgba(217, 119, 6, 0.14);
-  --ag-lm-sep: rgba(18, 16, 24, 0.14);
-  --ag-lm-ring-trk: rgba(18, 16, 24, 0.12);
-  --ag-lm-ring: #D97706;
-  --ag-lm-warn: #EA580C;
-  --ag-lm-crit: #E11D48;
-  --ag-lm-cp: #D97706;
-  --ag-lm-shim: rgba(43, 41, 51, 0.54);
-  --ag-lm-shim-hi: #D97706;
+  --ag-lm-ink: #363A44;
+  --ag-lm-ink-3: #767C8A;
+  --ag-lm-hover: rgba(168, 121, 50, 0.085);
+  --ag-lm-open: rgba(168, 121, 50, 0.14);
+  --ag-lm-sep: rgba(15, 17, 22, 0.12);
+  --ag-lm-ring-trk: rgba(15, 17, 22, 0.11);
+  --ag-lm-ring: #A87932;
+  --ag-lm-warn: #B56B1F;
+  --ag-lm-crit: #B84333;
+  --ag-lm-cp: #A87932;
+  --ag-lm-shim: rgba(54, 58, 68, 0.54);
+  --ag-lm-shim-hi: #A87932;
 }
 
-/* ---- Telemetry Dock: Solid Zero-Glow Instrument Surface ---- */
+/* ---- Telemetry Dock: Solid Monolithic Swiss Chronometer Surface ---- */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock {
   background-color: var(--ag-dk-bg) !important;
   background-image: var(--ag-dk-atmosphere) !important;
   background-repeat: no-repeat !important;
 }
 
-/* Crisp section dividers */
+/* Calibrated section dividers */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-sec {
   border-bottom: 1px solid var(--ag-tt-hairline) !important;
   box-shadow: none !important;
@@ -186,14 +187,14 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-sec:last-child {
   border-bottom: none !important;
 }
 
-/* Sharp calibrated section titles */
+/* Engraved chronometer section headers */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-t {
   font-weight: 500 !important;
-  letter-spacing: 0.05em !important;
+  letter-spacing: 0.055em !important;
   color: var(--ag-tt-ink-3) !important;
 }
 
-/* Razor-crisp tabular hero percentages & totals */
+/* Razor-crisp tabular hero figures */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cpct {
   font-family: var(--ag-theme-num-font) !important;
   font-weight: 500 !important;
@@ -221,11 +222,11 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-ftotal b u {
   font-weight: 500 !important;
 }
 
-/* Crisp stacked context gauge */
+/* Calibrated stacked context gauge */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cbar {
   border-radius: 999px !important;
   background-color: var(--ag-tt-track) !important;
-  box-shadow: inset 0 0 0 1px var(--ag-tt-hairline);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.20), inset 0 0 0 1px var(--ag-tt-hairline);
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cbar > i:first-child {
@@ -238,9 +239,9 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cbar > i:last-child {
   border-bottom-right-radius: 999px;
 }
 
-/* Precision Detent Segmented Controls (本轮/整场, 耗时/缓存读/输出) */
+/* Satin Beveled Chronometer Segmented Switches (本轮/整场, 耗时/缓存读/输出) */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills {
-  border-radius: var(--ag-theme-pill-radius, 999px) !important;
+  border-radius: 9px !important;
   padding: 2.5px !important;
   gap: 2px !important;
   background-color: var(--ag-dk-trough-bg) !important;
@@ -249,7 +250,7 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills {
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills button {
-  border-radius: var(--ag-theme-pill-radius, 999px) !important;
+  border-radius: var(--ag-theme-pill-radius, 7px) !important;
   padding: 2.5px 9px !important;
   border: 1px solid transparent !important;
   background: transparent !important;
@@ -274,7 +275,7 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fbadge {
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fbadge.is-good {
-  border-color: color-mix(in srgb, var(--ag-c-cache) 42%, transparent) !important;
+  border-color: color-mix(in srgb, var(--ag-tt-accent) 44%, transparent) !important;
   box-shadow: none;
 }
 
@@ -313,18 +314,18 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fname i {
   border-radius: 50% !important;
 }
 
-/* SVG timeline curve & bar polish */
+/* SVG timeline curve & stepped bar precision */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-u-svg {
   --ag-ctx-col: var(--ag-c-curve);
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-u-line {
   stroke-width: 1.75;
-  opacity: 0.94;
+  opacity: 0.96;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-u-area {
-  fill-opacity: 0.10;
+  fill-opacity: 0.11;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-tlbar {
@@ -334,17 +335,17 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-tlbar {
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-tlthumb {
   border-radius: 999px !important;
   background-color: var(--ag-tt-accent) !important;
-  opacity: 0.68;
+  opacity: 0.72;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-tlbar:hover .ag-dk-tlthumb,
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-tlbar.is-dragging .ag-dk-tlthumb {
-  opacity: 0.95;
+  opacity: 0.96;
 }
 
-/* ---- 100% Opaque Zero-Blur Hover Tooltips & Popovers ---- */
+/* ---- 100% Opaque Sapphire Hover Tooltips & Popovers ---- */
 html[data-ag-theme="eclipse"] :is(#ag-telemetry-hover, #ag-live-metrics-tooltip) {
-  border-radius: 8px !important;
+  border-radius: 9px !important;
   background-color: var(--ag-tt-bg) !important;
   border: 1px solid var(--ag-tt-border-strong) !important;
   box-shadow: var(--ag-tt-shadow) !important;
@@ -360,7 +361,7 @@ html[data-ag-theme="eclipse"] #ag-live-metrics-tooltip .ag-cp-big {
 }
 
 html[data-ag-theme="eclipse"] #ag-live-metrics-tooltip .ag-mp-open {
-  border-radius: 999px !important;
+  border-radius: 7px !important;
   border: 1px solid var(--ag-tt-hairline);
 }
 
@@ -371,7 +372,7 @@ html[data-ag-theme="eclipse"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[
 }
 
 html[data-ag-theme="eclipse"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) :is(#ag-live-metrics-text, .ag-live-metrics-text) {
-  border-radius: 999px !important;
+  border-radius: 7px !important;
   padding: 0 8px 0 7px !important;
 }
 
@@ -379,7 +380,7 @@ html[data-ag-theme="eclipse"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) 
   filter: none;
 }
 
-/* Telemetry dock toggle button — complete closed 1px plate on active */
+/* Telemetry dock toggle button — satin beveled complete closed 1px plate on active */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock-btn {
   border-radius: 8px !important;
   border: 1px solid transparent !important;
