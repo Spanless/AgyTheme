@@ -1,6 +1,6 @@
 /* ==========================================================================
-   日蚀暗房 (Eclipse Darkroom) — Structural Geometry, Optics & Editorial Craft
-   Zero-Blue-Light Obsidian & Molten Corona-Gold Optical Darkroom
+   日蚀暗房 (Eclipse Darkroom) — Structural Geometry & Razor-Sharp Typography
+   Zero-Filter Pitch-Clean Ground · Vivid Solar Gold, Crimson & Dusk-Violet
    Scoped strictly under html[data-ag-theme="eclipse"]
    ========================================================================== */
 
@@ -21,13 +21,13 @@ html[data-ag-theme="eclipse"] body[data-agy-font] :where(.font-mono) {
   --font-mono: 'SF Mono', 'Fira Code', Menlo, Monaco, ui-monospace, SFMono-Regular, 'PingFang SC', Consolas, monospace !important;
   --editor-font-family: var(--font-mono) !important;
   --default-mono-font-family: var(--font-mono) !important;
-  --font-weight-light: 300 !important;
+  --font-weight-light: 400 !important;
   --font-weight-normal: 400 !important;
   --font-weight-medium: 500 !important;
   --font-weight-semibold: 600 !important;
   --font-weight-bold: 600 !important;
-  --agy-gsf-h1-wght: 400 !important;
-  --agy-gsf-h3-wght: 500 !important;
+  --agy-gsf-h1-wght: 600 !important;
+  --agy-gsf-h3-wght: 600 !important;
   --agy-gsf-bold-wght: 600 !important;
   --agy-gsf-italic: italic !important;
   --agy-gsf-slnt: 0 !important;
@@ -44,7 +44,7 @@ html[data-ag-theme="eclipse"] body[data-agy-font="google-sans"] {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* ---- Pure Ambient Edge Skylight Canvas (纯色天光) & Shell Surfaces ---- */
+/* ---- Zero-Filter Pitch-Clean Canvas & Shell Surfaces ---- */
 /* Preserve [data-has-browser-hole="true"] transparency so native BrowserView never gets covered */
 html[data-ag-theme="eclipse"]:not([data-ag-page-type="plugin"]) body:not([data-has-browser-hole="true"]):not(:has(> #ag-telemetry-dock)),
 html[data-ag-theme="eclipse"]:not([data-ag-page-type="plugin"]) body[data-agy-font]:not([data-has-browser-hole="true"]):not(:has(> #ag-telemetry-dock)),
@@ -52,11 +52,11 @@ html[data-ag-theme="eclipse"]:not([data-ag-page-type="plugin"]) body[data-agy-fo
   background-color: var(--background) !important;
   background-image: var(--ag-canvas-bg) !important;
   background-repeat: no-repeat !important;
-  background-attachment: fixed !important;
 }
 
 html[data-ag-theme="eclipse"][data-ag-page-type="plugin"] body:not([data-has-browser-hole="true"]) {
   background-color: var(--background) !important;
+  background-image: none !important;
 }
 
 html[data-ag-theme="eclipse"] body:not([data-has-browser-hole="true"]) .agy-sheet[data-sheet-inset] [data-main-content-body]:not([data-has-browser-hole="true"]) {
@@ -82,16 +82,17 @@ html[data-ag-theme="eclipse"] .agy-inset-shell [data-side-panel-body]:not([data-
   box-shadow: inset 0 0 0 1px var(--card-edge) !important;
 }
 
-/* ---- Sculptural Light-Weight Welcome Heading ---- */
+/* ---- Razor-Sharp Welcome Heading ---- */
 html[data-ag-theme="eclipse"] [data-testid="home-greeting"],
 html[data-ag-theme="eclipse"] [data-testid="home-greeting"] :is(h1, h2, h3, p, span),
 html[data-ag-theme="eclipse"] [data-testid="home-splash-content"] :is(h1, h2, [class*="text-2xl"], [class*="text-3xl"], [class*="text-4xl"]) {
-  font-weight: 300 !important;
-  letter-spacing: 0.025em !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.012em !important;
+  color: var(--ag-heading-fg);
   font-variation-settings: normal !important;
 }
 
-/* ---- Astronomical Observatory Monograph Markdown ---- */
+/* ---- Razor-Sharp Monograph Markdown ---- */
 html[data-ag-theme="eclipse"] :is(
   [data-markdown-root],
   [data-testid="user-message-content"],
@@ -109,7 +110,7 @@ html[data-ag-theme="eclipse"] :is(
 ),
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(p, li, blockquote, h1, h2, h3, h4, h5, h6, td, th) {
   font-family: var(--font-sans) !important;
-  letter-spacing: 0.006em !important;
+  letter-spacing: 0.004em !important;
 }
 
 html[data-ag-theme="eclipse"] :is([data-markdown-root], [data-testid="user-message-content"], .prose, .markdown) {
@@ -117,15 +118,15 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], [data-testid="user-messa
 }
 
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .select-text, .prose, .markdown) :is(p, li, blockquote) {
-  line-height: 1.74;
+  line-height: 1.72;
   font-weight: 400;
 }
 
-/* Light-weight sculptural h1/h2 with whisper-quiet calibrated meridian hairline */
+/* Crisp editorial h1/h2 with hairline divider */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) h1 {
-  font-weight: 400 !important;
-  letter-spacing: 0.016em !important;
-  color: var(--foreground) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+  color: var(--ag-heading-fg) !important;
   padding-bottom: 0.42em;
   border-bottom: none !important;
   background-image: linear-gradient(90deg, var(--ag-md-h-line-start) 0%, var(--ag-md-h-line-mid) 44%, transparent 96%);
@@ -135,9 +136,9 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) h1 {
 }
 
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) h2 {
-  font-weight: 500 !important;
-  letter-spacing: 0.011em !important;
-  color: var(--foreground) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.006em !important;
+  color: var(--ag-heading-fg) !important;
   padding-bottom: 0.34em;
   border-bottom: none !important;
   background-image: linear-gradient(90deg, var(--ag-md-h-line-start) 0%, var(--ag-md-h-line-mid) 34%, transparent 88%);
@@ -146,28 +147,38 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) h2 {
   background-size: 100% 1px;
 }
 
-/* Clean typographic h3 monograph section heading (zero side bars) */
+/* Clean typographic h3 heading (zero side bars) */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) h3 {
-  font-weight: 500 !important;
-  letter-spacing: 0.014em !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
   color: var(--ag-md-h3-fg) !important;
   border: 0 !important;
   padding-left: 0 !important;
   background: none !important;
 }
 
-html[data-ag-theme="eclipse"] :is([data-markdown-root], [data-testid="user-message-content"], .select-text, .prose, .markdown) :is(h4, h5, h6, strong, b) {
+html[data-ag-theme="eclipse"] :is([data-markdown-root], [data-testid="user-message-content"], .select-text, .prose, .markdown) :is(h4, h5, h6) {
   font-weight: 600 !important;
-  color: var(--foreground);
+  color: var(--ag-heading-fg) !important;
 }
 
-/* Blockquote: Recessed optical-slate monograph quotation frame with complete closed 1px hairline */
+/* Vivid Solar Gold / Amber bold emphasis */
+html[data-ag-theme="eclipse"] :is([data-markdown-root], [data-testid="user-message-content"], .select-text, .prose, .markdown) :is(strong, b) {
+  font-weight: 600 !important;
+  color: var(--ag-strong-fg) !important;
+}
+
+html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) a :is(strong, b) {
+  color: inherit !important;
+}
+
+/* Blockquote: Clean closed-border editorial quotation frame (8px radius) */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) blockquote {
   margin: 0.95em 0;
   padding: 0.78em 1.12em;
   background: var(--ag-quote-bg) !important;
   border: 1px solid var(--ag-quote-border) !important;
-  border-radius: 10px !important;
+  border-radius: 8px !important;
   box-shadow: var(--ag-quote-shadow) !important;
   color: var(--secondary-foreground);
 }
@@ -180,11 +191,11 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) block
   margin-bottom: 0;
 }
 
-/* Pre code blocks: Quiet matte darkroom optical specimen chamber */
+/* Pre code blocks: Pitch-clean specimen chamber (8px radius) */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) pre {
   background-color: var(--ag-pre-bg) !important;
   border: 1px solid var(--ag-pre-border) !important;
-  border-radius: 12px !important;
+  border-radius: 8px !important;
   box-shadow: var(--ag-pre-shadow) !important;
   line-height: 1.65;
   overflow-x: auto;
@@ -198,14 +209,14 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) pre >
   border-radius: 0 !important;
 }
 
-/* Inline code: Translucent coated optical chips */
+/* Inline code: Vivid Dusk-Violet jewel pills */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .select-text, .prose, .markdown) :not(pre) > code {
   background-color: var(--ag-code-bg) !important;
   border: 1px solid var(--ag-code-border) !important;
   border-radius: 6px !important;
   box-shadow: none !important;
   padding: 0.12em 0.42em;
-  color: var(--code-foreground) !important;
+  color: var(--ag-code-fg) !important;
   letter-spacing: 0 !important;
 }
 
@@ -244,12 +255,12 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) a:hov
   text-shadow: var(--ag-link-hover-glow);
 }
 
-/* Frosted specimen tables with razor-thin optical gridlines */
+/* Crisp specimen tables with clean 8px radius */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) table {
   border-collapse: separate;
   border-spacing: 0;
   border: 1px solid var(--ag-table-border);
-  border-radius: 10px;
+  border-radius: 8px;
   overflow: hidden;
   width: 100%;
   font-variant-numeric: tabular-nums;
@@ -305,17 +316,17 @@ html[data-ag-theme="eclipse"] :is(table, td, th, time, [class*="tabular"]) {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- User Message Optical Glass Capsules ---- */
+/* ---- User Message Solid Capsules (Zero Blur, 8px Radius) ---- */
 html[data-ag-theme="eclipse"] .agy-user-bubble {
   background: var(--ag-bubble-bg) !important;
   border: 1px solid var(--ag-bubble-border) !important;
-  border-radius: 15px !important;
+  border-radius: 8px !important;
   box-shadow: var(--ag-bubble-shadow) !important;
-  backdrop-filter: blur(14px) saturate(118%) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(118%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
-/* ---- Sculpted Optical Glass Tool / Diff / Review Cards ---- */
+/* ---- Crisp Tool / Diff / Review Cards (Zero Blur) ---- */
 html[data-ag-theme="eclipse"] :is(
   .agy-card,
   [class*="agy-card"],
@@ -325,8 +336,8 @@ html[data-ag-theme="eclipse"] :is(
   background-color: var(--ag-card-glass-bg) !important;
   border-color: var(--card-border) !important;
   box-shadow: var(--ag-card-specular) !important;
-  backdrop-filter: blur(12px) saturate(114%);
-  -webkit-backdrop-filter: blur(12px) saturate(114%);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   transition: border-color 180ms ease, box-shadow 200ms ease;
 }
 
@@ -334,8 +345,8 @@ html[data-ag-theme="eclipse"] :is(.agy-card, [class*="agy-card"]):hover {
   border-color: var(--ag-card-hover-border) !important;
 }
 
-/* ---- Precision-Milled Matte Darkroom Console Composer ---- */
-/* Collapse Antigravity's double-box (tray + inner editor card) into ONE serene optical console */
+/* ---- Precision Solid Console Composer (Zero Blur, Clean 8px Radius) ---- */
+/* Collapse Antigravity's double-box (tray + inner editor card) into ONE crisp console */
 html[data-ag-theme="eclipse"] :is(
   #antigravity\.agentSidePanelInputBox,
   [id="antigravity.agentSidePanelInputBox"],
@@ -344,10 +355,10 @@ html[data-ag-theme="eclipse"] :is(
 ) {
   background: var(--ag-composer-card-bg) !important;
   border: 1px solid var(--ag-composer-card-border) !important;
-  border-radius: 16px !important;
+  border-radius: 8px !important;
   box-shadow: var(--ag-composer-card-shadow) !important;
-  backdrop-filter: blur(20px) saturate(120%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   outline: none !important;
   transition: border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
               box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -390,7 +401,7 @@ html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox > div.bg-card
   background-color: transparent !important;
   background-image: none !important;
   border: 0 solid transparent !important;
-  border-radius: 15px !important;
+  border-radius: 8px !important;
   box-shadow: none !important;
   outline: none !important;
   backdrop-filter: none !important;
@@ -410,10 +421,10 @@ html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox:focus-within 
 html[data-ag-theme="eclipse"] .surface-composer-card.bg-card:not(.surface-composer .surface-composer-card):not([id="antigravity.agentSidePanelInputBox"] .surface-composer-card) {
   background: var(--ag-composer-card-bg) !important;
   border: 1px solid var(--ag-composer-card-border) !important;
-  border-radius: 16px !important;
+  border-radius: 8px !important;
   box-shadow: var(--ag-composer-card-shadow) !important;
-  backdrop-filter: blur(20px) saturate(120%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 html[data-ag-theme="eclipse"] .surface-composer-card.bg-card:not(.surface-composer .surface-composer-card):not([id="antigravity.agentSidePanelInputBox"] .surface-composer-card):focus-within {
@@ -538,13 +549,13 @@ html[data-ag-theme="eclipse"] aside [data-testid="conversation-row-sidebar"]:not
 
 html[data-ag-theme="eclipse"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row, #ag-sidebar-studio-btn):not([data-selected="true"]):not([data-active="true"]) {
   border: 0 solid transparent !important;
-  border-radius: 9px !important;
-  transition: background 180ms ease, color 160ms ease, box-shadow 180ms ease !important;
+  border-radius: 8px !important;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 180ms ease !important;
 }
 
 html[data-ag-theme="eclipse"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row, #ag-sidebar-studio-btn):not([data-selected="true"]):not([data-active="true"]):hover {
-  background-color: transparent !important;
-  background-image: var(--ag-sidebar-row-hover-bg) !important;
+  background-color: var(--ag-sidebar-row-hover-bg) !important;
+  background-image: none !important;
 }
 
 html[data-ag-theme="eclipse"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row):not([data-selected="true"]):hover span.truncate,
@@ -552,7 +563,7 @@ html[data-ag-theme="eclipse"] #ag-sidebar-studio-btn:not([data-active="true"]):h
   color: var(--ag-sidebar-row-hover-fg) !important;
 }
 
-/* Active sidebar row & Studio button: smoked optical-glass lens plate with complete closed 1px coated hairline */
+/* Active sidebar row & Studio button: crisp solid plate with complete closed 1px hairline (zero single-side bars) */
 html[data-ag-theme="eclipse"] body[data-agy-theme] .agy-sidebar-row[data-selected="true"],
 html[data-ag-theme="eclipse"] body[data-agy-theme][data-newux-theme="onyx"] .agy-sidebar-row[data-selected="true"],
 html[data-ag-theme="eclipse"] [data-testid="conversation-row-sidebar"][data-selected="true"],
@@ -560,11 +571,11 @@ html[data-ag-theme="eclipse"] .agy-sidebar-row[data-selected="true"],
 html[data-ag-theme="eclipse"] .bg-sidebar [data-active="true"],
 html[data-ag-theme="eclipse"] .bg-sidebar [aria-selected="true"],
 html[data-ag-theme="eclipse"] #ag-sidebar-studio-btn[data-active="true"] {
-  background-color: transparent !important;
-  --row-bg: transparent !important;
-  background-image: var(--ag-sidebar-selected-bg) !important;
+  background-color: var(--ag-sidebar-selected-bg) !important;
+  --row-bg: var(--ag-sidebar-selected-bg) !important;
+  background-image: none !important;
   border: 0 solid transparent !important;
-  border-radius: 9px !important;
+  border-radius: 8px !important;
   box-shadow: var(--ag-sidebar-selected-shadow) !important;
 }
 
@@ -619,7 +630,7 @@ html[data-ag-theme="eclipse"] .bg-border {
   background-color: var(--border) !important;
 }
 
-/* ---- Menus, Listboxes, Radix Popovers, Typeahead Popups & Dialogs (Authoritative Opaque Optical Glass) ---- */
+/* ---- Menus, Listboxes, Radix Popovers, Typeahead Popups & Dialogs (100% Opaque, Zero Blur) ---- */
 html[data-ag-theme="eclipse"] :is(
   [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
   #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
@@ -640,8 +651,8 @@ html[data-ag-theme="eclipse"] :is(
   background-color: var(--ag-menu-bg) !important;
   border: 1px solid var(--ag-menu-border) !important;
   box-shadow: var(--ag-menu-shadow) !important;
-  backdrop-filter: blur(24px) saturate(125%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(125%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   isolation: isolate !important;
 }
 
@@ -653,7 +664,7 @@ html[data-ag-theme="eclipse"] :is(
   #antigravity\.agentSidePanelInputBox > div[class*="bottom-full"]
 ) {
   z-index: 60 !important;
-  border-radius: 12px !important;
+  border-radius: 8px !important;
   color: var(--popover-foreground);
 }
 
@@ -706,7 +717,7 @@ html[data-ag-theme="eclipse"] :is(
 ) :is([role="menuitem"], [role="option"], .agy-overlay-item, button):is(:hover, [data-highlighted], [aria-selected="true"], [data-selected="true"]) {
   background-color: var(--ag-menu-item-hover-bg) !important;
   border: 0 solid transparent !important;
-  border-radius: 7px !important;
+  border-radius: 6px !important;
 }
 
 html[data-ag-theme="eclipse"] :is(
@@ -737,7 +748,10 @@ html[data-ag-theme="eclipse"] [role="dialog"] {
   font-family: var(--font-sans) !important;
   background-color: var(--ag-dialog-bg) !important;
   border: 1px solid var(--ag-dialog-border) !important;
+  border-radius: 8px !important;
   box-shadow: var(--ag-dialog-shadow) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   isolation: isolate !important;
 }
 
@@ -794,26 +808,15 @@ html[data-ag-theme="eclipse"] ::-webkit-scrollbar-corner {
   background: transparent;
 }
 
-/* ---- Empty-Home-Only Visual Focal Point: Jewel Solar Eclipse Gold Corona Ring ---- */
-/* Strictly z-index: 0, zero grain, zero starfield/lines behind chat, fades to opacity: 0 on active chat */
-@keyframes ag-eclipse-halo-breathe {
+/* ---- Empty-Home-Only Visual Focal Point: Crisp Jewel Solar Eclipse Gold Ring ---- */
+/* Strictly z-index: 0, zero grain, zero blurry fog halo, stays opacity: 0 on active chat/Studio/browser-hole */
+@keyframes ag-eclipse-orbit-breathe {
   0%, 100% {
-    transform: translate(-50%, -50%) scale(0.988);
-    opacity: 0.86;
+    transform: translate(-50%, -50%) scale(0.992);
+    opacity: 0.72;
   }
   50% {
-    transform: translate(-50%, -50%) scale(1.018);
-    opacity: 1;
-  }
-}
-
-@keyframes ag-eclipse-breathe {
-  0%, 100% {
-    transform: translate(-50%, -50%) scale(0.985);
-    opacity: 0.82;
-  }
-  50% {
-    transform: translate(-50%, -50%) scale(1.022);
+    transform: translate(-50%, -50%) scale(1.012);
     opacity: 1;
   }
 }
@@ -830,7 +833,7 @@ html[data-ag-theme="eclipse"] #ag-eclipse-stage {
   user-select: none !important;
   contain: layout style !important;
   opacity: 0 !important;
-  transition: opacity 360ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-eclipse-stage[data-visible="true"] {
@@ -847,28 +850,17 @@ html[data-ag-theme="eclipse"] #ag-eclipse-corona {
   pointer-events: none !important;
 }
 
-html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-halo {
+html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-orbit {
   position: absolute !important;
   left: 0 !important;
   top: 0 !important;
-  width: 520px !important;
-  height: 520px !important;
+  width: 252px !important;
+  height: 252px !important;
   border-radius: 50% !important;
-  background: var(--ag-eclipse-corona-halo) !important;
+  border: 1px solid var(--ag-eclipse-corona-orbit-border) !important;
+  background: transparent !important;
   transform: translate(-50%, -50%) !important;
-  animation: ag-eclipse-halo-breathe 16s ease-in-out infinite !important;
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-bloom {
-  position: absolute !important;
-  left: 0 !important;
-  top: 0 !important;
-  width: 248px !important;
-  height: 248px !important;
-  border-radius: 50% !important;
-  background: var(--ag-eclipse-corona-bloom) !important;
-  transform: translate(-50%, -50%) !important;
-  animation: ag-eclipse-breathe 12s ease-in-out infinite !important;
+  animation: ag-eclipse-orbit-breathe 14s ease-in-out infinite !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-disc {
@@ -884,38 +876,27 @@ html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-disc {
   transform: translate(-50%, -50%) !important;
 }
 
-html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-crescent-glow {
-  position: absolute !important;
-  inset: -1.5px !important;
-  border-radius: 50% !important;
-  background: var(--ag-eclipse-corona-crescent) !important;
-  -webkit-mask: radial-gradient(circle at 50% calc(50% + 1.8px), transparent 95.6px, #000 97.2px) !important;
-  mask: radial-gradient(circle at 50% calc(50% + 1.8px), transparent 95.6px, #000 97.2px) !important;
-  filter: blur(4px) !important;
-  opacity: var(--ag-eclipse-corona-crescent-glow-opacity, 0.72) !important;
-}
-
 html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-crescent {
   position: absolute !important;
   inset: -1.5px !important;
   border-radius: 50% !important;
   background: var(--ag-eclipse-corona-crescent) !important;
-  -webkit-mask: radial-gradient(circle at 50% calc(50% + 1.8px), transparent 96.0px, #000 97.2px) !important;
-  mask: radial-gradient(circle at 50% calc(50% + 1.8px), transparent 96.0px, #000 97.2px) !important;
+  -webkit-mask: radial-gradient(circle at 50% calc(50% + 1.8px), transparent 95.8px, #000 97.2px) !important;
+  mask: radial-gradient(circle at 50% calc(50% + 1.8px), transparent 95.8px, #000 97.2px) !important;
 }
 
 /* Strictly respect prefers-reduced-motion (both CSS media query and JS attribute) */
-html[data-ag-theme="eclipse"] #ag-eclipse-stage[data-reduced-motion="true"] :is(.ag-eclipse-corona-halo, .ag-eclipse-corona-bloom) {
+html[data-ag-theme="eclipse"] #ag-eclipse-stage[data-reduced-motion="true"] .ag-eclipse-corona-orbit {
   animation: none !important;
   transform: translate(-50%, -50%) scale(1) !important;
-  opacity: 0.92 !important;
+  opacity: 0.90 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-ag-theme="eclipse"] #ag-eclipse-corona :is(.ag-eclipse-corona-halo, .ag-eclipse-corona-bloom) {
+  html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-orbit {
     animation: none !important;
     transform: translate(-50%, -50%) scale(1) !important;
-    opacity: 0.92 !important;
+    opacity: 0.90 !important;
   }
 
   html[data-ag-theme="eclipse"] #ag-eclipse-stage {

@@ -1,7 +1,8 @@
 /* 日蚀暗房 (Eclipse Darkroom) — Runtime Hook
    Plain function body compiled as THEME_HOOKS["eclipse"] = function(ctx) { ... }
-   Mounts ONLY the empty-home-screen Solar Eclipse Gold Corona Ring (zero grain,
-   zero starfield/meridian layers) and fades to opacity: 0 on active conversation. */
+   Mounts ONLY the crisp jewel-like empty-home-screen Solar Eclipse Gold Ring
+   (zero grain, zero fog halo, zero blur) and stays opacity: 0 on active chat,
+   Studio open, or [data-has-browser-hole="true"]. */
 
 const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
 const doc = (safeCtx.root && safeCtx.root.ownerDocument) || (typeof document !== 'undefined' ? document : null);
@@ -137,7 +138,9 @@ function applyStageBounds(targetEl, rect) {
 function syncVisualLayers() {
   if (!mounted || !doc || !stageEl || !coronaEl) return;
 
-  const hasBrowserHole = Boolean(doc.querySelector('[data-has-browser-hole="true"]'));
+  const hasBrowserHole =
+    Boolean(doc.querySelector('[data-has-browser-hole="true"]')) ||
+    Boolean(rootEl && rootEl.getAttribute && rootEl.getAttribute('data-has-browser-hole') === 'true');
   if (hasBrowserHole || isStudioVisible()) {
     stageEl.setAttribute('data-visible', 'false');
     return;
@@ -265,26 +268,18 @@ function mountLayers() {
   coronaEl = doc.createElement('div');
   coronaEl.id = CORONA_ID;
 
-  const haloEl = doc.createElement('div');
-  haloEl.className = 'ag-eclipse-corona-halo';
-
-  const bloomEl = doc.createElement('div');
-  bloomEl.className = 'ag-eclipse-corona-bloom';
+  const orbitEl = doc.createElement('div');
+  orbitEl.className = 'ag-eclipse-corona-orbit';
 
   const discEl = doc.createElement('div');
   discEl.className = 'ag-eclipse-corona-disc';
 
-  const crescentGlowEl = doc.createElement('div');
-  crescentGlowEl.className = 'ag-eclipse-corona-crescent-glow';
-
   const crescentEl = doc.createElement('div');
   crescentEl.className = 'ag-eclipse-corona-crescent';
 
-  discEl.appendChild(crescentGlowEl);
   discEl.appendChild(crescentEl);
 
-  coronaEl.appendChild(haloEl);
-  coronaEl.appendChild(bloomEl);
+  coronaEl.appendChild(orbitEl);
   coronaEl.appendChild(discEl);
   stageEl.appendChild(coronaEl);
 
