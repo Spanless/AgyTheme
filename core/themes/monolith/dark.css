@@ -1,5 +1,6 @@
-/* 瑞士画册 (Monolith Swiss Editorial v5) — Dark: 极净暗黑画册 (Zero-Filter Deep Neutral & Vivid Swiss/Bauhaus)
-   Pure deep neutral darks (#0B0B0D shell / #111113 canvas / #18181B card), razor-sharp ink (#F4F4F6), International Red (#F04438) */
+/* 印象油画 (Monolith Impasto Atelier v6) — Dark: 奥赛星夜展厅 (Musée d'Orsay Nocturne Impasto Gallery)
+   Seamless deep museum navy-obsidian chassis (#0E1017 shell / #101219 sidebar / #0D0F14 canvas / #171B26 card / #151924 popover),
+   gallery ink (#FAF7F0 headings / #F6F2E9 foreground / #D6D4CE prose), Alizarin Vermilion (#EB4C3E), Cadmium Gold (#F2B84B), Ultramarine (#629AF8) */
 
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"],
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body,
@@ -7,199 +8,212 @@ html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.theme-dark,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark {
-  /* Pure deep neutral dark surfaces (shell #0B0B0D < canvas #111113 < card/popover #18181B) */
-  --background: #111113 !important;
-  --content: #111113 !important;
-  --foreground: #F4F4F6 !important;
-  --secondary-foreground: #DCDCE2 !important;
-  --muted-foreground: #8B8D98 !important;
-  --placeholder: #62646E !important;
+  /* Monolithic deep museum navy-obsidian chassis */
+  --background: #0D0F14 !important;
+  --content: #0D0F14 !important;
+  --foreground: #F6F2E9 !important;
+  --secondary-foreground: #D6D4CE !important;
+  --muted-foreground: #858B9C !important;
+  --placeholder: #5C6170 !important;
 
-  /* Shell & sidebar structural column */
-  --sidebar: #0B0B0D !important;
-  --shell: #0B0B0D !important;
-  --vscode-sideBar-background: #0B0B0D !important;
-  --sidebar-secondary: #232328 !important;
-  --sidebar-muted: rgba(255, 255, 255, 0.04) !important;
-  --sidebar-border: rgba(255, 255, 255, 0.09) !important;
+  /* Shell & gallery sidebar column */
+  --sidebar: #101219 !important;
+  --shell: #0E1017 !important;
+  --vscode-sideBar-background: #101219 !important;
+  --sidebar-secondary: #1A1F2D !important;
+  --sidebar-muted: rgba(246, 226, 184, 0.04) !important;
+  --sidebar-border: rgba(246, 226, 184, 0.085) !important;
 
-  /* Crisp 1px structural hairlines, solid cards & 100% opaque popovers */
-  --border: rgba(255, 255, 255, 0.09) !important;
-  --card: #18181B !important;
-  --card-border: rgba(255, 255, 255, 0.11) !important;
-  --card-edge: rgba(255, 255, 255, 0.09) !important;
-  --sash-line: rgba(255, 255, 255, 0.09) !important;
-  --popover: #18181B !important;
-  --popover-foreground: #F4F4F6 !important;
+  /* Antique-gilt structural seam hairlines, satin cards & 100% opaque popovers */
+  --border: rgba(246, 226, 184, 0.085) !important;
+  --card: #171B26 !important;
+  --card-border: rgba(246, 226, 184, 0.115) !important;
+  --card-edge: rgba(246, 226, 184, 0.085) !important;
+  --sash-line: rgba(246, 226, 184, 0.085) !important;
+  --popover: #151924 !important;
+  --popover-foreground: #F6F2E9 !important;
 
-  /* Vivid unfiltered International Red primary */
-  --primary: #F04438 !important;
-  --primary-foreground: #FFFFFF !important;
-  --secondary: rgba(255, 255, 255, 0.06) !important;
-  --muted: rgba(255, 255, 255, 0.035) !important;
+  /* Authentic museum oil pigment primary — Alizarin Vermilion */
+  --primary: #EB4C3E !important;
+  --primary-foreground: #FFFDF9 !important;
+  --secondary: rgba(246, 226, 184, 0.065) !important;
+  --muted: rgba(246, 226, 184, 0.036) !important;
 
-  /* Clean opaque surfaces (zero frosted blur, zero glow haze) */
-  --glass: #18181B !important;
-  --glass-border: rgba(255, 255, 255, 0.15) !important;
-  --glass-highlight: rgba(255, 255, 255, 0.04) !important;
-  --scrim: rgba(0, 0, 0, 0.72) !important;
-  --onyx-frame: #0B0B0D !important;
-  --onyx-well: #0B0B0D !important;
-  --onyx-raised: #18181B !important;
-  --onyx-selected: #232328 !important;
-  --onyx-key: #232328 !important;
+  /* Solid opaque museum plates (zero frosted blur, zero glow haze) */
+  --glass: #151924 !important;
+  --glass-border: rgba(246, 226, 184, 0.15) !important;
+  --glass-highlight: rgba(250, 238, 208, 0.06) !important;
+  --scrim: rgba(4, 5, 10, 0.76) !important;
+  --onyx-frame: #0E1017 !important;
+  --onyx-well: #0B0D13 !important;
+  --onyx-raised: #171B26 !important;
+  --onyx-selected: #1C2130 !important;
+  --onyx-key: #1C2130 !important;
   --home-glow: transparent !important;
 
-  /* Code, selection & vivid unfiltered Swiss/Bauhaus semantic accents */
-  --code-foreground: #F4F4F6 !important;
-  --editor-selection-background: rgba(240, 68, 56, 0.24) !important;
-  --editor-comment-selection-background: rgba(245, 183, 39, 0.18) !important;
-  --error: #F04438 !important;
-  --warning: #F5B727 !important;
-  --link: #5B9BFF !important;
-  --success: #34D399 !important;
+  /* Code, selection & museum oil pigment semantic accents */
+  --code-foreground: #F6F2E9 !important;
+  --editor-selection-background: rgba(98, 154, 248, 0.24) !important;
+  --editor-comment-selection-background: rgba(242, 184, 75, 0.18) !important;
+  --error: #EB4C3E !important;
+  --warning: #F2B84B !important;
+  --link: #629AF8 !important;
+  --success: #3EC896 !important;
 
-  /* Swiss Editorial Graphic Design tokens */
-  --ag-accent: #F04438;
-  --ag-accent-hover: #FF5A4E;
-  --ag-accent-fg: #FFFFFF;
-  --ag-accent-muted: rgba(240, 68, 56, 0.14);
-  --ag-accent-border: rgba(240, 68, 56, 0.36);
-  --ag-link-hover: #7CB0FF;
-  --ag-ochre: #F5B727;
-  --ag-radius: 4px;
-  --ag-hairline: rgba(255, 255, 255, 0.09);
-  --ag-hairline-strong: rgba(255, 255, 255, 0.16);
+  /* Musée d'Orsay Impasto Atelier design tokens */
+  --ag-accent: #EB4C3E;
+  --ag-accent-hover: #F86252;
+  --ag-accent-fg: #FFFDF9;
+  --ag-accent-muted: rgba(235, 76, 62, 0.14);
+  --ag-accent-border: rgba(235, 76, 62, 0.36);
+  --ag-link-hover: #84B3FF;
+  --ag-gold: #F2B84B;
+  --ag-ochre: #F2B84B;
+  --ag-radius: 6px;
+  --ag-composer-outer-radius: 10px;
+  --ag-composer-inner-radius: 7px;
+  --ag-send-radius: 6px;
+  --ag-hairline: rgba(246, 226, 184, 0.085);
+  --ag-hairline-strong: rgba(246, 226, 184, 0.165);
+  --ag-gilt-edge: rgba(242, 184, 75, 0.36);
 
-  /* Empty-Home-Only Swiss Proportion Centerpiece (zero radial skylight wash) */
-  --ag-home-circle-stroke: rgba(255, 255, 255, 0.10);
-  --ag-home-circle-inner-stroke: rgba(255, 255, 255, 0.05);
-  --ag-home-horizon-stroke: rgba(255, 255, 255, 0.10);
-  --ag-home-dot-fill: #F04438;
-  --ag-home-dot-ring: rgba(240, 68, 56, 0.32);
+  /* 2-Tier Museum Gilt-Framed Composer — recessed dark-walnut/gilt outer well + floating satin gallery deck */
+  --ag-composer-tray-bg: #0A0C12;
+  --ag-composer-tray-border: rgba(246, 226, 184, 0.14);
+  --ag-composer-tray-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75), 0 22px 46px -14px rgba(0, 0, 0, 0.90);
+  --ag-composer-tray-focus-border: rgba(242, 184, 75, 0.34);
+  --ag-composer-tray-focus-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.78), 0 24px 50px -14px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(242, 184, 75, 0.14);
+  --ag-composer-card-bg: #171B26;
+  --ag-composer-card-border: rgba(246, 226, 184, 0.125);
+  --ag-composer-card-shadow: inset 0 1px 0 rgba(250, 238, 206, 0.11), 0 2px 8px -2px rgba(0, 0, 0, 0.56);
+  --ag-composer-card-focus-border: rgba(242, 184, 75, 0.44);
+  --ag-composer-card-focus-shadow: inset 0 1px 0 rgba(252, 235, 188, 0.18), 0 4px 14px -3px rgba(0, 0, 0, 0.66);
+  --ag-composer-top-bg: rgba(246, 226, 184, 0.032);
+  --ag-composer-top-border: rgba(246, 226, 184, 0.09);
+  --ag-composer-top-fg: #D6D4CE;
+  --ag-composer-top-hover-bg: rgba(246, 226, 184, 0.08);
+  --ag-composer-top-hover-fg: #FAF7F0;
+  --ag-composer-ctrl-fg: #D6D4CE;
+  --ag-composer-ctrl-hover-bg: rgba(246, 226, 184, 0.085);
+  --ag-composer-ctrl-hover-fg: #FAF7F0;
+  --ag-composer-cancel-bg: rgba(235, 76, 62, 0.14);
+  --ag-composer-cancel-fg: #FF877B;
+  --ag-composer-cancel-hover-bg: rgba(235, 76, 62, 0.24);
+  --ag-composer-cancel-hover-fg: #FFFDF9;
 
-  /* Editorial specimen composer (crisp neutral focus, vivid International Red Send key) */
-  --ag-composer-tray-bg: #18181B;
-  --ag-composer-tray-border: rgba(255, 255, 255, 0.11);
-  --ag-composer-card-bg: #18181B;
-  --ag-composer-card-border: rgba(255, 255, 255, 0.11);
-  --ag-composer-card-shadow: 0 1px 0 rgba(0, 0, 0, 0.30), 0 6px 18px -12px rgba(0, 0, 0, 0.50);
-  --ag-composer-card-focus-border: rgba(255, 255, 255, 0.28);
-  --ag-composer-card-focus-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 22px -12px rgba(0, 0, 0, 0.58);
-  --ag-composer-top-bg: rgba(255, 255, 255, 0.025);
-  --ag-composer-top-border: rgba(255, 255, 255, 0.09);
-  --ag-composer-top-fg: #DCDCE2;
-  --ag-composer-top-hover-bg: rgba(255, 255, 255, 0.07);
-  --ag-composer-top-hover-fg: #FAFAFC;
-  --ag-composer-ctrl-fg: #DCDCE2;
-  --ag-composer-ctrl-hover-bg: rgba(255, 255, 255, 0.075);
-  --ag-composer-ctrl-hover-fg: #FAFAFC;
-  --ag-composer-cancel-bg: rgba(240, 68, 56, 0.14);
-  --ag-composer-cancel-fg: #FF7B70;
-  --ag-composer-cancel-hover-bg: rgba(240, 68, 56, 0.24);
-  --ag-composer-cancel-hover-fg: #FFFFFF;
-  --ag-send-btn-bg: #F04438;
-  --ag-send-btn-fg: #FFFFFF;
-  --ag-send-btn-hover-bg: #FF5A4E;
-  --ag-send-btn-border: #F04438;
-  --ag-send-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.38);
-  --ag-send-btn-disabled-bg: rgba(255, 255, 255, 0.05);
-  --ag-send-btn-disabled-border: rgba(255, 255, 255, 0.10);
-  --ag-send-btn-disabled-fg: #62646E;
-  --ag-input-focus-border: rgba(255, 255, 255, 0.28);
-  --ag-input-focus-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  /* Sculpted Impasto Vermilion Palette-Knife Send Key */
+  --ag-send-btn-bg: linear-gradient(160deg, #F86252 0%, #DC3C2E 100%);
+  --ag-send-btn-bg-solid: #EB4C3E;
+  --ag-send-btn-fg: #FFFDF9;
+  --ag-send-btn-hover-bg: linear-gradient(160deg, #FF7464 0%, #E74638 100%);
+  --ag-send-btn-active-bg: linear-gradient(160deg, #D93B2D 0%, #C22D20 100%);
+  --ag-send-btn-border: #F26B5D;
+  --ag-send-btn-hover-border: #FF8274;
+  --ag-send-btn-shadow: inset 0 1px 0 rgba(255, 248, 234, 0.42), inset 0 -1px 0 rgba(122, 18, 12, 0.45), 0 4px 12px -3px rgba(235, 76, 62, 0.44), 0 1px 2px rgba(0, 0, 0, 0.55);
+  --ag-send-btn-hover-shadow: inset 0 1px 0 rgba(255, 250, 240, 0.50), inset 0 -1px 0 rgba(122, 18, 12, 0.42), 0 6px 16px -3px rgba(248, 98, 82, 0.50), 0 1px 3px rgba(0, 0, 0, 0.58);
+  --ag-send-btn-active-shadow: inset 0 2px 4px rgba(102, 14, 10, 0.56), 0 1px 2px rgba(0, 0, 0, 0.48);
+  --ag-send-btn-disabled-bg: rgba(246, 226, 184, 0.05);
+  --ag-send-btn-disabled-border: rgba(246, 226, 184, 0.11);
+  --ag-send-btn-disabled-fg: #5C6170;
+  --ag-input-focus-border: rgba(242, 184, 75, 0.40);
+  --ag-input-focus-shadow: 0 0 0 1px rgba(242, 184, 75, 0.14);
 
-  /* Sidebar — deep neutral index with closed 1px hairline selection */
-  --ag-sidebar-fg: #DCDCE2;
-  --ag-sidebar-row-fg: #D0D0D8;
-  --ag-sidebar-row-hover-bg: rgba(255, 255, 255, 0.055);
-  --ag-sidebar-row-hover-fg: #FAFAFC;
-  --ag-sidebar-header-fg: #9D9FA9;
-  --ag-sidebar-header-title-fg: #FAFAFC;
-  --ag-sidebar-selected-bg: #232328;
-  --ag-sidebar-selected-border: rgba(255, 255, 255, 0.16);
-  --ag-sidebar-selected-fg: #FAFAFC;
-  --ag-sidebar-selected-muted-fg: #A3A5B0;
-  --ag-sidebar-muted-fg: #8B8D98;
+  /* Sidebar — Gallery Raking-Light Hover & Double-Bevel Exhibition Plaque Selection (ZERO single-side bars) */
+  --ag-sidebar-fg: #D6D4CE;
+  --ag-sidebar-row-fg: #C9C7C0;
+  --ag-sidebar-row-hover-bg: linear-gradient(132deg, rgba(246, 226, 184, 0.09) 0%, rgba(246, 226, 184, 0.03) 56%, rgba(246, 226, 184, 0.008) 100%);
+  --ag-sidebar-row-hover-fg: #FAF7F0;
+  --ag-sidebar-header-fg: #9DA3B4;
+  --ag-sidebar-header-title-fg: #FAF7F0;
+  --ag-sidebar-selected-bg: #1A1F2D;
+  --ag-sidebar-selected-sheen: linear-gradient(180deg, rgba(246, 226, 184, 0.075) 0%, rgba(246, 226, 184, 0.015) 100%);
+  --ag-sidebar-selected-border: rgba(242, 184, 75, 0.34);
+  --ag-sidebar-selected-inner-bevel: rgba(250, 238, 208, 0.09);
+  --ag-sidebar-selected-drop: 0 3px 10px -4px rgba(0, 0, 0, 0.62);
+  --ag-sidebar-selected-fg: #FAF7F0;
+  --ag-sidebar-selected-muted-fg: #A3A9B8;
+  --ag-sidebar-muted-fg: #858B9C;
 
-  /* 100% opaque solid menus, popovers & dialogs */
-  --ag-menu-bg: #18181B !important;
-  --ag-menu-border: rgba(255, 255, 255, 0.15);
-  --ag-menu-shadow: 0 16px 38px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(0, 0, 0, 0.36);
-  --ag-menu-item-fg: #E6E6EC;
-  --ag-menu-item-hover-bg: #232328;
-  --ag-menu-item-hover-fg: #FAFAFC;
-  --ag-menu-item-hover-muted-fg: #A8AAB5;
-  --ag-menu-item-active-border: rgba(255, 255, 255, 0.16);
-  --ag-menu-header-fg: #8B8D98;
-  --ag-dialog-bg: #18181B !important;
-  --ag-dialog-border: rgba(255, 255, 255, 0.16);
-  --ag-dialog-shadow: 0 22px 58px -16px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(0, 0, 0, 0.42);
-  --ag-dialog-title-fg: #FAFAFC;
-  --ag-dialog-item-fg: #DCDCE2;
+  /* 100% opaque solid museum plate menus, popovers & dialogs */
+  --ag-menu-bg: #151924 !important;
+  --ag-menu-border: rgba(246, 226, 184, 0.155);
+  --ag-menu-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(0, 0, 0, 0.42);
+  --ag-menu-item-fg: #EAE6DC;
+  --ag-menu-item-hover-bg: #1F2536;
+  --ag-menu-item-hover-fg: #FAF7F0;
+  --ag-menu-item-hover-muted-fg: #A8AEBD;
+  --ag-menu-item-active-border: rgba(242, 184, 75, 0.30);
+  --ag-menu-header-fg: #858B9C;
+  --ag-dialog-bg: #151924 !important;
+  --ag-dialog-border: rgba(246, 226, 184, 0.165);
+  --ag-dialog-shadow: 0 26px 64px -16px rgba(0, 0, 0, 0.84), 0 0 0 1px rgba(0, 0, 0, 0.48);
+  --ag-dialog-title-fg: #FAF7F0;
+  --ag-dialog-item-fg: #D6D4CE;
 
-  /* Razor-sharp Swiss typography, specimen code, quote, tool & vivid diff tokens */
-  --ag-prose-fg: #DCDCE2;
-  --ag-prose-heading-fg: #FAFAFC;
-  --ag-prose-strong-fg: #FFFFFF;
-  --ag-inline-code-bg: rgba(240, 68, 56, 0.14);
-  --ag-inline-code-border: rgba(240, 68, 56, 0.30);
-  --ag-inline-code-fg: #FF7B70;
-  --ag-pre-bg: #0D0D10;
-  --ag-code-block-bg: #0D0D10;
-  --ag-code-block-border: rgba(255, 255, 255, 0.10);
-  --ag-quote-bg: #161619;
-  --ag-blockquote-bg: #161619;
-  --ag-blockquote-border: rgba(255, 255, 255, 0.11);
-  --ag-table-head-bg: rgba(255, 255, 255, 0.04);
-  --ag-table-zebra-bg: rgba(255, 255, 255, 0.018);
-  --ag-user-bubble-bg: #18181B;
-  --ag-user-bubble-border: rgba(255, 255, 255, 0.10);
-  --ag-user-bubble-fg: #F4F4F6;
-  --ag-tool-card-bg: #151518;
-  --ag-tool-card-border: rgba(255, 255, 255, 0.09);
-  --ag-tool-card-header-bg: rgba(255, 255, 255, 0.03);
-  --ag-diff-add-bg: rgba(52, 211, 153, 0.11);
-  --ag-diff-add-border: rgba(52, 211, 153, 0.30);
-  --ag-diff-add-fg: #6EE7B7;
-  --ag-diff-del-bg: rgba(240, 68, 56, 0.13);
-  --ag-diff-del-border: rgba(240, 68, 56, 0.34);
-  --ag-diff-del-fg: #FF8A80;
+  /* Gallery typography, Cadmium Gold inline code, recessed specimen blocks & tinted gallery user bubbles */
+  --ag-prose-fg: #D6D4CE;
+  --ag-prose-heading-fg: #FAF7F0;
+  --ag-prose-strong-fg: #FAF7F0;
+  --ag-inline-code-bg: rgba(242, 184, 75, 0.12);
+  --ag-inline-code-border: rgba(242, 184, 75, 0.26);
+  --ag-inline-code-fg: #F2C264;
+  --ag-pre-bg: #090B10;
+  --ag-code-block-bg: #090B10;
+  --ag-code-block-border: rgba(246, 226, 184, 0.11);
+  --ag-code-block-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.65);
+  --ag-quote-bg: #131620;
+  --ag-blockquote-bg: #131620;
+  --ag-blockquote-border: rgba(242, 184, 75, 0.22);
+  --ag-table-head-bg: rgba(246, 226, 184, 0.045);
+  --ag-table-zebra-bg: rgba(246, 226, 184, 0.018);
+  --ag-user-bubble-bg: #151A26;
+  --ag-user-bubble-border: rgba(246, 226, 184, 0.13);
+  --ag-user-bubble-fg: #F6F2E9;
+  --ag-user-bubble-shadow: inset 0 1px 0 rgba(250, 238, 206, 0.08), 0 6px 18px -10px rgba(0, 0, 0, 0.56);
+  --ag-tool-card-bg: #131722;
+  --ag-tool-card-border: rgba(246, 226, 184, 0.095);
+  --ag-tool-card-header-bg: rgba(246, 226, 184, 0.032);
+  --ag-diff-add-bg: rgba(62, 200, 150, 0.11);
+  --ag-diff-add-border: rgba(62, 200, 150, 0.30);
+  --ag-diff-add-fg: #7AE8BE;
+  --ag-diff-del-bg: rgba(235, 76, 62, 0.13);
+  --ag-diff-del-border: rgba(235, 76, 62, 0.34);
+  --ag-diff-del-fg: #FF9084;
 
   /* Studio page harmonization tokens */
-  --ag-studio-bg: #111113;
-  --ag-studio-surface: #18181B;
-  --ag-studio-surface-hover: #232328;
-  --ag-studio-border: rgba(255, 255, 255, 0.09);
-  --ag-studio-border-strong: rgba(255, 255, 255, 0.16);
-  --ag-studio-hairline: rgba(255, 255, 255, 0.09);
-  --ag-studio-fg: #F4F4F6;
-  --ag-studio-muted: #8B8D98;
-  --ag-studio-accent: #F04438;
-  --ag-studio-accent-fg: #FFFFFF;
-  --ag-studio-active-bg: #232328;
-  --ag-studio-active-fg: #FAFAFC;
+  --ag-studio-bg: #0D0F14;
+  --ag-studio-surface: #171B26;
+  --ag-studio-surface-hover: #1F2536;
+  --ag-studio-border: rgba(246, 226, 184, 0.085);
+  --ag-studio-border-strong: rgba(246, 226, 184, 0.165);
+  --ag-studio-hairline: rgba(246, 226, 184, 0.085);
+  --ag-studio-fg: #F6F2E9;
+  --ag-studio-muted: #858B9C;
+  --ag-studio-accent: #EB4C3E;
+  --ag-studio-accent-fg: #FFFDF9;
+  --ag-studio-active-bg: #1A1F2D;
+  --ag-studio-active-fg: #FAF7F0;
 }
 
 /* Plugin & iframe frame dark overrides */
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"],
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body,
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="light"]) body.dark {
-  --background: #111113 !important;
-  --content: #111113 !important;
-  --card: #18181B !important;
-  --popover: #18181B !important;
-  --popover-foreground: #F4F4F6 !important;
-  --foreground: #F4F4F6 !important;
-  --muted-foreground: #8B8D98 !important;
-  --primary: #F04438 !important;
-  --primary-foreground: #FFFFFF !important;
-  --secondary: rgba(255, 255, 255, 0.06) !important;
-  --muted: rgba(255, 255, 255, 0.035) !important;
-  --placeholder: #62646E !important;
-  --border: rgba(255, 255, 255, 0.09) !important;
-  --link: #5B9BFF !important;
-  --success: #34D399 !important;
-  --warning: #F5B727 !important;
-  --error: #F04438 !important;
+  --background: #0D0F14 !important;
+  --content: #0D0F14 !important;
+  --card: #171B26 !important;
+  --popover: #151924 !important;
+  --popover-foreground: #F6F2E9 !important;
+  --foreground: #F6F2E9 !important;
+  --muted-foreground: #858B9C !important;
+  --primary: #EB4C3E !important;
+  --primary-foreground: #FFFDF9 !important;
+  --secondary: rgba(246, 226, 184, 0.065) !important;
+  --muted: rgba(246, 226, 184, 0.036) !important;
+  --placeholder: #5C6170 !important;
+  --border: rgba(246, 226, 184, 0.085) !important;
+  --link: #629AF8 !important;
+  --success: #3EC896 !important;
+  --warning: #F2B84B !important;
+  --error: #EB4C3E !important;
 }

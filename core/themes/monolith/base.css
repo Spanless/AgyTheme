@@ -1,7 +1,9 @@
 /* ==========================================================================
-   瑞士画册 (Monolith Swiss Editorial v5)
-   Zero-Filter Crystal-Clear Ground · Razor-Sharp Typography · Vivid Swiss/Bauhaus Accents
-   Crisp 1px Hairline Grid · 4px Radius · Zero Radial Glow / Zero Blur Haze
+   印象油画 (Monolith Impasto Atelier v6)
+   Musée d'Orsay Nocturne & Giverny Dawn Impasto Oil Painting Atelier
+   2-Tier Museum Gilt-Framed Composer · Palette-Knife Vermilion Send Key
+   Gallery Raking-Light Hover · Double-Bevel Exhibition Plaque Selection
+   Zero Blur Haze · Zero Single-Side Active Bars · 100% Opaque Popovers
    All selectors strictly scoped under html[data-ag-theme="monolith"]
    ========================================================================== */
 
@@ -29,19 +31,14 @@ html[data-ag-theme="monolith"] ::selection {
   background-color: var(--editor-selection-background);
 }
 
-/* Strip frosted-glass blur to keep crisp opaque print-plate materiality */
+/* Keep solid museum plate materiality without frosted blur haze */
 html[data-ag-theme="monolith"] :is(.surface-glass, .agy-fastpick.surface-glass, .quick-input-widget.surface-glass, .agy-user-bubble) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
-/* 2. Geometric Discipline — Clean 4px Modern Swiss Graphic Radii */
+/* 2. Refined Museum Geometry — 6px Gallery Bevel Radii */
 html[data-ag-theme="monolith"] :is(
-  #antigravity\.agentSidePanelInputBox,
-  [id="antigravity.agentSidePanelInputBox"],
-  .surface-composer,
-  .surface-composer.bg-card-border,
-  .surface-composer-card,
   .agy-card,
   [class*="agy-card"],
   .agy-user-bubble,
@@ -82,30 +79,27 @@ html[data-ag-theme="monolith"] :is(
   [data-testid="permissions-selector-trigger"],
   [data-testid="home-splash-content"] button:not([role="switch"]),
   #antigravity\.agentSidePanelInputBox button:not([role="switch"]),
-  button[data-testid="send-button"],
-  .agy-send-button,
   button[data-testid="input-cancel-button"],
   [data-testid="voice-live-pill"],
   pre,
   :not(pre) > code,
   kbd,
-  #ag-telemetry-dock,
   #ag-live-metrics-tooltip,
   #ag-telemetry-hover,
   #ag-telemetry-dock-btn
 ) {
-  border-radius: var(--ag-radius, 4px) !important;
+  border-radius: var(--ag-radius, 6px) !important;
 }
 
-/* Snap bubbly Tailwind containers (rounded-md..rounded-3xl) to 4px while preserving circular avatars/dots/switches */
+/* Harmonize generic rounded containers while preserving circular avatars, dots, switches & composer tiers */
 html[data-ag-theme="monolith"] :is(
   [class*="rounded-md"],
   [class*="rounded-lg"],
   [class*="rounded-xl"],
   [class*="rounded-2xl"],
   [class*="rounded-3xl"]
-):not(img):not(svg):not([role="switch"]):not([data-ag-dot]) {
-  border-radius: var(--ag-radius, 4px) !important;
+):not(img):not(svg):not([role="switch"]):not([data-ag-dot]):not(.surface-composer):not(.surface-composer-card):not([id="antigravity.agentSidePanelInputBox"]) {
+  border-radius: var(--ag-radius, 6px) !important;
 }
 
 /* Structural inset shell & main canvas frame hairlines */
@@ -118,7 +112,7 @@ html[data-ag-theme="monolith"] .agy-sheet[data-sheet-inset] [data-main-content-b
 html[data-ag-theme="monolith"] .agy-sheet[data-sheet-inset] [data-main-content-body]::after,
 html[data-ag-theme="monolith"] .agy-inset-shell [data-side-panel-body],
 html[data-ag-theme="monolith"] .agy-inset-shell [data-side-panel-body]::after {
-  border-radius: var(--ag-radius, 4px) !important;
+  border-radius: var(--ag-radius, 6px) !important;
 }
 
 html[data-ag-theme="monolith"] .agy-sheet[data-sheet-inset] [data-main-content-body]::after,
@@ -126,7 +120,7 @@ html[data-ag-theme="monolith"] .agy-inset-shell [data-side-panel-body]::after {
   box-shadow: inset 0 0 0 1px var(--ag-hairline) !important;
 }
 
-/* 3. Swiss Editorial Composer (Calm Neutral Focus Ring + Solitary International Red Send Button) */
+/* 3. 2-Tier Museum Gilt-Framed Composer (Recessed Walnut/Gilt Well + Floating Satin Gallery Deck) */
 html[data-ag-theme="monolith"] :is(
   #antigravity\.agentSidePanelInputBox,
   [id="antigravity.agentSidePanelInputBox"],
@@ -139,13 +133,13 @@ html[data-ag-theme="monolith"] body[data-agy-theme] :is(
   .surface-composer,
   .surface-composer.bg-card-border
 ) {
-  background-color: var(--ag-composer-card-bg) !important;
-  border: 1px solid var(--ag-composer-card-border) !important;
-  border-radius: var(--ag-radius, 4px) !important;
-  box-shadow: var(--ag-composer-card-shadow) !important;
-  padding: 0 !important;
+  background-color: var(--ag-composer-tray-bg) !important;
+  border: 1px solid var(--ag-composer-tray-border) !important;
+  border-radius: var(--ag-composer-outer-radius, 10px) !important;
+  box-shadow: var(--ag-composer-tray-shadow) !important;
+  padding: 4px !important;
   outline: none !important;
-  transition: border-color 140ms ease, box-shadow 140ms ease !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease !important;
 }
 
 html[data-ag-theme="monolith"] :is(
@@ -160,32 +154,38 @@ html[data-ag-theme="monolith"] body[data-agy-theme] :is(
   .surface-composer,
   .surface-composer.bg-card-border
 ):focus-within {
-  border-color: var(--ag-composer-card-focus-border) !important;
-  box-shadow: var(--ag-composer-card-focus-shadow) !important;
+  border-color: var(--ag-composer-tray-focus-border) !important;
+  box-shadow: var(--ag-composer-tray-focus-shadow) !important;
 }
 
-/* Flatten ONLY the inner editor card — NEVER generic > div.bg-card so slash-command / @-mention popups stay opaque */
+/* Inner Tier 2: Floating satin gallery deck — ONLY editor card (NEVER generic > div.bg-card so `/` & `@` popovers stay opaque) */
 html[data-ag-theme="monolith"] .surface-composer > .surface-composer-card,
 html[data-ag-theme="monolith"] body[data-agy-theme] .surface-composer > .surface-composer-card,
 html[data-ag-theme="monolith"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer > .surface-composer-card,
 html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] .surface-composer-card,
-html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"]):not([role="menu"]),
+html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"]):not([role="menu"]) {
+  background-color: var(--ag-composer-card-bg) !important;
+  border: 1px solid var(--ag-composer-card-border) !important;
+  border-radius: var(--ag-composer-inner-radius, 7px) !important;
+  box-shadow: var(--ag-composer-card-shadow) !important;
+  outline: none !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease !important;
+}
+
+/* Antique-gold focus highlight on inner floating gallery deck */
 html[data-ag-theme="monolith"] .surface-composer:focus-within > .surface-composer-card,
 html[data-ag-theme="monolith"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer:focus-within > .surface-composer-card,
 html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"]:focus-within .surface-composer-card,
 html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"]:focus-within > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"]):not([role="menu"]) {
-  background-color: transparent !important;
-  border: none !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  outline: none !important;
+  border-color: var(--ag-composer-card-focus-border) !important;
+  box-shadow: var(--ag-composer-card-focus-shadow) !important;
 }
 
 /* Standalone composer card (e.g. side-question composer outside .surface-composer) */
 html[data-ag-theme="monolith"] .surface-composer-card:not(.surface-composer .surface-composer-card):not([id="antigravity.agentSidePanelInputBox"] .surface-composer-card) {
   background-color: var(--ag-composer-card-bg) !important;
   border: 1px solid var(--ag-composer-card-border) !important;
-  border-radius: var(--ag-radius, 4px) !important;
+  border-radius: var(--ag-composer-inner-radius, 7px) !important;
   box-shadow: var(--ag-composer-card-shadow) !important;
 }
 
@@ -194,15 +194,11 @@ html[data-ag-theme="monolith"] .surface-composer-card:not(.surface-composer .sur
   box-shadow: var(--ag-composer-card-focus-shadow) !important;
 }
 
-/* Hairline top context strip inside flattened composer (strictly excluding floating popovers/typeahead menus) */
+/* Recessed top context strip inside outer gallery well (strictly excluding floating popovers/typeahead menus) */
 html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(:empty):not([role="listbox"]):not([role="menu"]):not([role="dialog"]):not([data-select-popup]):not([data-radix-menu-content]):not([data-radix-popover-content]):not([data-radix-popper-content-wrapper]):not([class*="bottom-full"]):not([class*="absolute"]):not([class*="fixed"]):not(.bg-card):not(.bg-popover):not(.surface-glass):not(:has([role="listbox"])):not(:has([role="menu"])):not(:has([role="option"])) {
   background-color: var(--ag-composer-top-bg) !important;
-  border-radius: 0 !important;
-}
-
-html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(:empty):not([role="listbox"]):not([role="menu"]):not([role="dialog"]):not([data-select-popup]):not([data-radix-menu-content]):not([data-radix-popover-content]):not([data-radix-popper-content-wrapper]):not([class*="bottom-full"]):not([class*="absolute"]):not([class*="fixed"]):not(.bg-card):not(.bg-popover):not(.surface-glass):not(:has([role="listbox"])):not(:has([role="menu"])):not(:has([role="option"])) + .surface-composer-card,
-html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not(:empty):not([role="listbox"]):not([role="menu"]):not([role="dialog"]):not([data-select-popup]):not([data-radix-menu-content]):not([data-radix-popover-content]):not([data-radix-popper-content-wrapper]):not([class*="bottom-full"]):not([class*="absolute"]):not([class*="fixed"]):not(.bg-card):not(.bg-popover):not(.surface-glass):not(:has([role="listbox"])):not(:has([role="menu"])):not(:has([role="option"])) + div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"]):not([role="menu"]) {
-  border-top: 1px solid var(--ag-composer-top-border) !important;
+  border-radius: 6px !important;
+  margin-bottom: 3px;
 }
 
 html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card):not([role="listbox"]):not([role="menu"]):not([role="dialog"]):not([data-select-popup]):not([data-radix-menu-content]):not([data-radix-popover-content]):not([data-radix-popper-content-wrapper]):not([class*="bottom-full"]):not([class*="absolute"]):not([class*="fixed"]):not(.bg-card):not(.bg-popover):not(.surface-glass):not(:has([role="listbox"])):not(:has([role="menu"])):not(:has([role="option"])) :is(button, span, svg):not([class*="text-muted"]) {
@@ -241,7 +237,7 @@ html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox button:not([
   color: var(--ag-composer-ctrl-hover-fg) !important;
 }
 
-/* Cancel button — restrained Swiss signal outline */
+/* Cancel button — restrained Alizarin outline */
 html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox button[data-testid="input-cancel-button"] {
   background-color: var(--ag-composer-cancel-bg) !important;
   color: var(--ag-composer-cancel-fg) !important;
@@ -254,23 +250,33 @@ html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox button[data-
   color: var(--ag-composer-cancel-hover-fg) !important;
 }
 
-/* Solitary International Swiss Red Primary Send Button */
+/* Sculpted Impasto Vermilion Palette-Knife Send Key (6px Beveled Painterly Crimson Key + Tactile Press Physics) */
 html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button),
 html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button) {
-  background-color: var(--ag-send-btn-bg) !important;
+  background-color: var(--ag-send-btn-bg-solid) !important;
+  background-image: var(--ag-send-btn-bg) !important;
   color: var(--ag-send-btn-fg) !important;
   border: 1px solid var(--ag-send-btn-border) !important;
-  border-radius: var(--ag-radius, 4px) !important;
+  border-radius: var(--ag-send-radius, 6px) !important;
   box-shadow: var(--ag-send-btn-shadow) !important;
   min-width: 36px !important;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease !important;
+  transition: transform 95ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 130ms ease, border-color 130ms ease, background-image 130ms ease !important;
 }
 
 html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):not(:disabled):not([aria-disabled="true"]):hover,
 html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):not(:disabled):not([aria-disabled="true"]):hover {
-  background-color: var(--ag-send-btn-hover-bg) !important;
-  border-color: var(--ag-send-btn-hover-bg) !important;
+  background-image: var(--ag-send-btn-hover-bg) !important;
+  border-color: var(--ag-send-btn-hover-border) !important;
+  box-shadow: var(--ag-send-btn-hover-shadow) !important;
+  transform: translateY(-0.5px);
   opacity: 1 !important;
+}
+
+html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):not(:disabled):not([aria-disabled="true"]):active,
+html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):not(:disabled):not([aria-disabled="true"]):active {
+  background-image: var(--ag-send-btn-active-bg) !important;
+  box-shadow: var(--ag-send-btn-active-shadow) !important;
+  transform: translateY(0.5px) scale(0.975);
 }
 
 html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button) *,
@@ -288,19 +294,26 @@ html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-
   stroke: var(--ag-send-btn-fg) !important;
 }
 
-/* Quiet neutral disabled send key */
+/* Quiet museum-neutral disabled send key */
 html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]),
 html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) {
   background-color: var(--ag-send-btn-disabled-bg) !important;
+  background-image: none !important;
   border-color: var(--ag-send-btn-disabled-border) !important;
   box-shadow: none !important;
   color: var(--ag-send-btn-disabled-fg) !important;
+  transform: none !important;
   opacity: 1 !important;
 }
 
 html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) *,
 html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) * {
   color: var(--ag-send-btn-disabled-fg) !important;
+}
+
+html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) svg[data-ag-icon="send"],
+html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) svg[data-ag-icon="send"] {
+  opacity: 0.42 !important;
 }
 
 html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) :is(svg:not([data-ag-icon]), path):not([fill="none"]),
@@ -313,7 +326,7 @@ html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-
   stroke: var(--ag-send-btn-disabled-fg) !important;
 }
 
-/* 4. Sidebar — Swiss Editorial Index (Closed 1px Structural Frame Selection, ZERO Single-Side Bars) */
+/* 4. Sidebar — Gallery Raking-Light Hover & Double-Bevel Exhibition Plaque Selection (ZERO Single-Side Bars) */
 html[data-ag-theme="monolith"] .bg-sidebar :is(a, button, [class*="truncate"], [class*="text-sm"], [class*="text-xs"]),
 html[data-ag-theme="monolith"] aside :is(a, button) {
   font-weight: 400 !important;
@@ -332,9 +345,11 @@ html[data-ag-theme="monolith"] :is(
   color: var(--ag-sidebar-row-fg) !important;
 }
 
+/* Upper-left museum gallery raking-light illumination sweep on hover */
 html[data-ag-theme="monolith"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row):not([data-selected="true"]):hover,
 html[data-ag-theme="monolith"] #ag-sidebar-studio-btn:not([data-active="true"]):not(.is-active):hover {
-  background-color: var(--ag-sidebar-row-hover-bg) !important;
+  background-color: transparent !important;
+  background-image: var(--ag-sidebar-row-hover-bg) !important;
   box-shadow: none !important;
 }
 
@@ -343,11 +358,11 @@ html[data-ag-theme="monolith"] #ag-sidebar-studio-btn:not([data-active="true"]):
   color: var(--ag-sidebar-row-hover-fg) !important;
 }
 
-/* Wide-tracked Swiss catalogue section headers */
+/* Wide-tracked gallery exhibition catalogue section headers */
 html[data-ag-theme="monolith"] .bg-sidebar :is([class*="text-[11px]"], [class*="uppercase"]):not([data-testid="conversation-row-sidebar"] *):not(.agy-sidebar-row *),
 html[data-ag-theme="monolith"] [data-project-label] {
   font-weight: 500 !important;
-  letter-spacing: 0.14em !important;
+  letter-spacing: 0.13em !important;
   text-transform: uppercase;
   color: var(--ag-sidebar-muted-fg) !important;
   font-variant-numeric: tabular-nums;
@@ -377,7 +392,7 @@ html[data-ag-theme="monolith"] :is(
   border-color: var(--ag-hairline-strong) !important;
 }
 
-/* Active Sidebar Row & Studio Button — Complete Closed 1px Hairline, ZERO Single-Side Edge Bars */
+/* Active Sidebar Row & Studio Button — Closed Double-Bevel Exhibition Plaque (ZERO Single-Side Edge Bars) */
 html[data-ag-theme="monolith"] .agy-sidebar-row[data-selected="true"],
 html[data-ag-theme="monolith"] body[data-agy-theme] .agy-sidebar-row[data-selected="true"],
 html[data-ag-theme="monolith"] body[data-agy-theme][data-newux-theme="onyx"] .agy-sidebar-row[data-selected="true"],
@@ -389,11 +404,12 @@ html[data-ag-theme="monolith"] .bg-sidebar [aria-current="page"],
 html[data-ag-theme="monolith"] #ag-sidebar-studio-btn[data-active="true"],
 html[data-ag-theme="monolith"] #ag-sidebar-studio-btn.is-active {
   background-color: var(--ag-sidebar-selected-bg) !important;
+  background-image: var(--ag-sidebar-selected-sheen) !important;
   --row-bg: var(--ag-sidebar-selected-bg) !important;
   color: var(--ag-sidebar-selected-fg) !important;
   border-color: transparent !important;
-  border-radius: var(--ag-radius, 4px) !important;
-  box-shadow: inset 0 0 0 1px var(--ag-sidebar-selected-border) !important;
+  border-radius: var(--ag-radius, 6px) !important;
+  box-shadow: inset 0 0 0 1px var(--ag-sidebar-selected-border), inset 0 0 0 2px var(--ag-sidebar-selected-inner-bevel), var(--ag-sidebar-selected-drop) !important;
 }
 
 html[data-ag-theme="monolith"] :is(
@@ -421,16 +437,17 @@ html[data-ag-theme="monolith"] :is(
   font-variant-numeric: tabular-nums;
 }
 
-/* Active Tabs — Complete Closed 1px Frame, ZERO Single-Side Underline Bar */
+/* Active Tabs — Closed Satin-Gilt Plaque Frame, ZERO Single-Side Underline Bar */
 html[data-ag-theme="monolith"] [role="tab"]:is([aria-selected="true"], [data-state="active"]) {
   background-color: var(--ag-sidebar-selected-bg) !important;
+  background-image: var(--ag-sidebar-selected-sheen) !important;
   color: var(--ag-sidebar-selected-fg) !important;
   font-weight: 600 !important;
   border-color: transparent !important;
-  box-shadow: inset 0 0 0 1px var(--ag-sidebar-selected-border) !important;
+  box-shadow: inset 0 0 0 1px var(--ag-sidebar-selected-border), inset 0 0 0 2px var(--ag-sidebar-selected-inner-bevel) !important;
 }
 
-/* 5. Swiss Editorial Typography, Tight-Tracked Headings & Specimen Code Craft */
+/* 5. Musée d'Orsay Typography — Serif Display Headings + Ultra-Clean Sans Prose */
 html[data-ag-theme="monolith"] :is(
   [data-markdown-root],
   [data-testid="user-message-content"],
@@ -463,29 +480,31 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .
   line-height: 1.72 !important;
 }
 
-/* H1 & H2 — Tight-tracked Swiss display headings (-0.02em) with crisp editorial horizontal rules */
+/* H1 & H2 — Refined Exhibition Serif Display Headings with Delicate Gilt-Hairline Rule */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) :is(h1, h2) {
+  font-family: Georgia, 'Songti SC', 'Noto Serif SC', 'Times New Roman', serif !important;
   font-weight: 600 !important;
-  letter-spacing: -0.02em !important;
-  line-height: 1.26 !important;
+  letter-spacing: -0.015em !important;
+  line-height: 1.28 !important;
   color: var(--ag-prose-heading-fg) !important;
   border-bottom: 1px solid var(--ag-hairline) !important;
-  padding-bottom: 0.4em !important;
-  margin-top: 1.35em;
-  margin-bottom: 0.68em;
+  padding-bottom: 0.42em !important;
+  margin-top: 1.38em;
+  margin-bottom: 0.7em;
 }
 
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) h1 {
-  letter-spacing: -0.024em !important;
+  letter-spacing: -0.02em !important;
 }
 
-/* H3 — Tight Swiss subheading proportion */
+/* H3 — Curated Exhibition Serif Subheading */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) h3 {
+  font-family: Georgia, 'Songti SC', 'Noto Serif SC', 'Times New Roman', serif !important;
   font-weight: 600 !important;
-  letter-spacing: -0.015em !important;
+  letter-spacing: -0.01em !important;
   color: var(--ag-prose-heading-fg) !important;
-  margin-top: 1.18em;
-  margin-bottom: 0.45em;
+  margin-top: 1.2em;
+  margin-bottom: 0.46em;
 }
 
 html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .markdown) :is(h4, h5, h6) {
@@ -500,7 +519,7 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .
   color: var(--ag-prose-strong-fg) !important;
 }
 
-/* Editorial Links — Vivid Unfiltered Swiss Cobalt Ink & Hairline Underline */
+/* Editorial Links — Authentic Museum Ultramarine / Cobalt Ink */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) a {
   color: var(--link) !important;
   text-decoration: underline;
@@ -515,13 +534,13 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) a:ho
   text-decoration-color: var(--ag-link-hover);
 }
 
-/* Blockquote — Crisp Closed-Hairline Swiss Callout Plate (4px Radius, ZERO Left Bar) */
+/* Blockquote — Closed Antique-Gold Gallery Citation Plaque (ZERO Left Bar) */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) blockquote {
   border: 1px solid var(--ag-blockquote-border) !important;
-  border-radius: var(--ag-radius, 4px) !important;
+  border-radius: var(--ag-radius, 6px) !important;
   background-color: var(--ag-quote-bg, var(--ag-blockquote-bg)) !important;
-  padding: 0.84em 1.15em !important;
-  margin: 1em 0 !important;
+  padding: 0.88em 1.2em !important;
+  margin: 1.05em 0 !important;
   color: var(--secondary-foreground) !important;
   box-shadow: none !important;
 }
@@ -534,7 +553,7 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) bloc
   margin-bottom: 0;
 }
 
-/* Horizontal Rule — Quiet 1px Editorial Datum Line */
+/* Horizontal Rule — Quiet Gilt Hairline Divider */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) hr {
   border: none !important;
   border-top: 1px solid var(--ag-hairline-strong) !important;
@@ -542,22 +561,18 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) hr {
   margin: 1.55em 0 !important;
 }
 
-/* Lists — Clean Geometric Square Markers & Tabular Ordered Numerals in Vivid International Red */
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) ul {
-  list-style-type: square;
-}
-
+/* Lists — Refined Alizarin Vermilion Markers & Tabular Numerals */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) ul li:not(:has(> input[type="checkbox"]))::marker {
   color: var(--ag-accent);
 }
 
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) ol li::marker {
-  color: var(--ag-accent);
+  color: var(--ag-gold);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-/* Swiss Editorial Grid Tables */
+/* Exhibition Catalogue Tables */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) table {
   width: 100%;
   border-collapse: collapse !important;
@@ -585,25 +600,25 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) tbod
   background-color: var(--ag-table-zebra-bg);
 }
 
-/* Inline Code — Vivid International Red 4px Specimen Pill */
+/* Inline Code — Cadmium Gold / Ochre Exhibition Pill */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .markdown) :not(pre) > code {
   background-color: var(--ag-inline-code-bg) !important;
   border: 1px solid var(--ag-inline-code-border) !important;
-  border-radius: var(--ag-radius, 4px) !important;
-  padding: 0.12em 0.42em;
+  border-radius: 5px !important;
+  padding: 0.12em 0.44em;
   font-size: 0.89em;
   color: var(--ag-inline-code-fg) !important;
   font-variant-numeric: tabular-nums;
 }
 
-/* Code Blocks — Crisp Swiss Specimen Code Plate (Closed 1px Frame, 4px Radius, Zero Muddy Shadows) */
+/* Recessed Exhibition Specimen Code Blocks (#090B10 dark / #EFECE4 light) */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) pre {
   background-color: var(--ag-pre-bg, var(--ag-code-block-bg)) !important;
   border: 1px solid var(--ag-code-block-border) !important;
-  border-radius: var(--ag-radius, 4px) !important;
-  box-shadow: none !important;
-  padding: 1em 1.2em;
-  line-height: 1.6;
+  border-radius: var(--ag-radius, 6px) !important;
+  box-shadow: var(--ag-code-block-shadow) !important;
+  padding: 1.05em 1.25em;
+  line-height: 1.62;
   font-variant-numeric: tabular-nums;
 }
 
@@ -613,13 +628,13 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) pre 
   padding: 0 !important;
 }
 
-/* Crisp Editorial Keycap <kbd> */
+/* Museum Plaque Keycap <kbd> */
 html[data-ag-theme="monolith"] kbd {
   background-color: var(--secondary);
   color: var(--foreground);
   border: 1px solid var(--ag-hairline-strong);
   box-shadow: 0 1px 0 var(--ag-hairline);
-  padding: 0.08em 0.4em;
+  padding: 0.08em 0.42em;
   font-size: 0.86em;
   font-variant-numeric: tabular-nums;
 }
@@ -639,16 +654,16 @@ html[data-ag-theme="monolith"] :is(
   font-variant-numeric: tabular-nums;
 }
 
-/* 6. Clean Gallery User Sheet, Tool Cards & Archival Proof-Sheet Diffs */
+/* 6. Tinted Gallery User Bubbles, Tool Cards & Mineral Diff Semantics */
 html[data-ag-theme="monolith"] .agy-user-bubble {
   background-color: var(--ag-user-bubble-bg) !important;
   background-image: none !important;
   border: 1px solid var(--ag-user-bubble-border) !important;
   color: var(--ag-user-bubble-fg) !important;
-  box-shadow: none !important;
+  box-shadow: var(--ag-user-bubble-shadow) !important;
 }
 
-/* Tool & Execution Spec Cards */
+/* Tool & Execution Cards */
 html[data-ag-theme="monolith"] :is(
   .agy-card,
   [class*="agy-card"],
@@ -660,7 +675,7 @@ html[data-ag-theme="monolith"] :is(
   box-shadow: none;
 }
 
-/* Archival Swiss Proof-Sheet Diff Semantics (Graphite Add · International Red Remove — Complete Closed Hairlines) */
+/* Gallery Diff Semantics (Viridian Add · Alizarin Remove — Complete Closed Hairlines) */
 html[data-ag-theme="monolith"] :is([class*="diff-add"], [data-diff="add"], .line-insert) {
   background-color: var(--ag-diff-add-bg) !important;
   box-shadow: inset 0 0 0 1px var(--ag-diff-add-border);
@@ -673,23 +688,21 @@ html[data-ag-theme="monolith"] :is([class*="diff-del"], [class*="diff-remove"], 
   color: var(--ag-diff-del-fg);
 }
 
-/* 7. Swiss Editorial Welcome Typography */
+/* 7. Musée d'Orsay Exhibition Welcome Typography */
 html[data-ag-theme="monolith"] [data-testid="home-greeting"] {
   box-sizing: border-box;
-  text-align: left !important;
-  align-items: flex-start !important;
-  justify-content: flex-start !important;
-  width: 100%;
-  max-width: 720px;
+  position: relative;
+  z-index: 2;
 }
 
-html[data-ag-theme="monolith"] [data-testid="home-greeting"] :is(h1, h2, p, span) {
-  font-weight: 400 !important;
-  letter-spacing: -0.024em !important;
-  text-align: left !important;
+html[data-ag-theme="monolith"] [data-testid="home-greeting"] :is(h1, h2) {
+  font-family: Georgia, 'Songti SC', 'Noto Serif SC', 'Times New Roman', serif !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.02em !important;
+  color: var(--ag-prose-heading-fg) !important;
 }
 
-/* 8. 100% Opaque Swiss Gallery Plate Menus, Popovers, Composer Typeahead & Dialogs */
+/* 8. 100% Opaque Museum Plate Menus, Popovers, Composer Typeahead & Dialogs */
 html[data-ag-theme="monolith"] :is(
   [role="menu"],
   [role="listbox"],
@@ -710,7 +723,7 @@ html[data-ag-theme="monolith"] :is(
   background-color: var(--ag-menu-bg) !important;
   color: var(--popover-foreground) !important;
   border: 1px solid var(--ag-menu-border) !important;
-  border-radius: var(--ag-radius, 4px) !important;
+  border-radius: var(--ag-radius, 6px) !important;
   box-shadow: var(--ag-menu-shadow) !important;
   isolation: isolate;
   backdrop-filter: none !important;
@@ -730,7 +743,7 @@ html[data-ag-theme="monolith"] :is(
   box-shadow: none !important;
 }
 
-/* Guarantee floating composer slash-command & @-mention popups always sit cleanly above canvas and backdrop */
+/* Guarantee floating composer slash-command & @-mention popups always sit cleanly above canvas and crest */
 html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
 html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
 html[data-ag-theme="monolith"] #antigravity\.agentSidePanelInputBox [role="listbox"],
@@ -768,7 +781,7 @@ html[data-ag-theme="monolith"] :is(
   font-weight: 400 !important;
 }
 
-/* Hover / Highlighted / Selected Menu & Typeahead Option — Complete Closed 1px Hairline, ZERO Left Bar */
+/* Hover / Highlighted / Selected Menu & Typeahead Option — Complete Closed Gilt Hairline, ZERO Left Bar */
 html[data-ag-theme="monolith"] :is(
   [role="menuitem"]:is(:hover, [data-highlighted], [aria-selected="true"]),
   [role="option"]:not([data-disabled]):is(:hover, [data-highlighted], [aria-selected="true"]),
@@ -806,7 +819,7 @@ html[data-ag-theme="monolith"] :is(
   .agy-overlay [class*="text-muted-foreground"]:not(.agy-overlay-item *)
 ) {
   font-weight: 500 !important;
-  letter-spacing: 0.14em !important;
+  letter-spacing: 0.13em !important;
   text-transform: uppercase;
   font-size: 10.5px;
   color: var(--ag-menu-header-fg) !important;
@@ -822,8 +835,9 @@ html[data-ag-theme="monolith"] [role="dialog"] {
 }
 
 html[data-ag-theme="monolith"] [role="dialog"] :is(h2, h3) {
+  font-family: Georgia, 'Songti SC', 'Noto Serif SC', 'Times New Roman', serif !important;
   font-weight: 600 !important;
-  letter-spacing: -0.018em !important;
+  letter-spacing: -0.015em !important;
   color: var(--ag-dialog-title-fg) !important;
 }
 
@@ -833,7 +847,7 @@ html[data-ag-theme="monolith"] [role="dialog"] :is(.agy-card, [class*="agy-card"
   color: var(--ag-dialog-item-fg) !important;
 }
 
-/* Calm neutral graphite/silver focus ring on search/text inputs (ZERO alarm red) */
+/* Antique-gold focus ring on search/text inputs */
 html[data-ag-theme="monolith"] :is(
   input[placeholder*="Search"],
   input[data-ag-orig-placeholder*="Search"],
@@ -855,13 +869,13 @@ html[data-ag-theme="monolith"][data-ag-page-type="plugin"] body:not([data-has-br
 }
 
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"] :is(button:not([role="switch"]), input, select, textarea, .card, [role="dialog"]) {
-  border-radius: var(--ag-radius, 4px) !important;
+  border-radius: var(--ag-radius, 6px) !important;
 }
 
-/* Ultra-Clean 4px Scrollbar */
+/* Discreet Gallery Scrollbar */
 html[data-ag-theme="monolith"] ::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
 }
 
 html[data-ag-theme="monolith"] ::-webkit-scrollbar-track {
@@ -870,7 +884,7 @@ html[data-ag-theme="monolith"] ::-webkit-scrollbar-track {
 
 html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb {
   background: var(--ag-hairline-strong);
-  border-radius: 2px;
+  border-radius: 3px;
 }
 
 html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb:hover {
@@ -878,101 +892,62 @@ html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb:hover {
 }
 
 html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb:active {
-  background: var(--foreground);
+  background: var(--ag-gold);
 }
 
-/* 10. Empty-Home-Only Swiss Graphic Proportion Centerpiece (Circle + Hairline Horizon + Solitary Red Focal Dot)
-       ZERO skylight wash, ZERO radial glow gradients, ZERO noise, ZERO blur haze */
-html[data-ag-theme="monolith"] body[data-has-browser-hole="true"] #ag-monolith-home-stage,
-html[data-ag-theme="monolith"]:has([data-has-browser-hole="true"]) #ag-monolith-home-stage,
-html[data-ag-theme="monolith"][data-ag-studio-open="true"] #ag-monolith-home-stage {
+/* 10. Procedural Multi-Bristle Impasto Canvas (#ag-oil-stage-canvas) & Composer Crest (#ag-oil-composer-crest)
+       Baked ONCE offscreen per resize/mode · 0% continuous CPU · Strictly hidden on browser-hole & Studio */
+html[data-ag-theme="monolith"] body[data-has-browser-hole="true"] :is(#ag-oil-stage-canvas, #ag-oil-composer-crest),
+html[data-ag-theme="monolith"]:has([data-has-browser-hole="true"]) :is(#ag-oil-stage-canvas, #ag-oil-composer-crest),
+html[data-ag-theme="monolith"][data-ag-studio-open="true"] :is(#ag-oil-stage-canvas, #ag-oil-composer-crest) {
   display: none !important;
   opacity: 0 !important;
 }
 
-/* Empty Home Screen ONLY: Swiss Graphic Proportion Circle + Hairline Horizon + Solitary Red Focal Dot */
-html[data-ag-theme="monolith"] #ag-monolith-home-stage {
+html[data-ag-theme="monolith"] #ag-oil-stage-canvas {
   position: fixed;
   pointer-events: none !important;
   user-select: none !important;
   -webkit-user-select: none !important;
   z-index: 1;
-  overflow: hidden;
+  display: block;
   contain: layout paint style;
   opacity: 0;
-  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-html[data-ag-theme="monolith"] #ag-monolith-home-stage[data-visible="true"] {
+html[data-ag-theme="monolith"] #ag-oil-stage-canvas[data-visible="true"] {
   opacity: 1;
 }
 
-html[data-ag-theme="monolith"] #ag-monolith-home-stage[data-compact="true"] {
+html[data-ag-theme="monolith"] #ag-oil-stage-canvas[data-compact="true"] {
   opacity: 0;
 }
 
-html[data-ag-theme="monolith"] #ag-monolith-home-stage[data-reduced-motion="true"] {
+html[data-ag-theme="monolith"] #ag-oil-composer-crest {
+  position: fixed;
+  pointer-events: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  z-index: 18;
+  overflow: visible;
+  contain: layout style;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+html[data-ag-theme="monolith"] #ag-oil-composer-crest[data-visible="true"] {
+  opacity: 1;
+}
+
+html[data-ag-theme="monolith"] #ag-oil-stage-canvas[data-reduced-motion="true"],
+html[data-ag-theme="monolith"] #ag-oil-composer-crest[data-reduced-motion="true"] {
   transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-ag-theme="monolith"] #ag-monolith-home-stage {
+  html[data-ag-theme="monolith"] #ag-oil-stage-canvas,
+  html[data-ag-theme="monolith"] #ag-oil-composer-crest {
     transition: none !important;
   }
-}
-
-/* Razor-sharp 1px Hairline Horizon aligned with greeting datum */
-html[data-ag-theme="monolith"] #ag-monolith-home-stage .ag-monolith-horizon {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: var(--ag-monolith-cy, 38%);
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--ag-home-horizon-stroke) 12%,
-    var(--ag-home-horizon-stroke) 88%,
-    transparent 100%
-  );
-  pointer-events: none !important;
-}
-
-/* Swiss Graphic Proportion Circle + Golden-Ratio Harmonic Ring + Solitary Red Focal Dot */
-html[data-ag-theme="monolith"] #ag-monolith-home-stage .ag-monolith-emblem {
-  position: absolute;
-  left: var(--ag-monolith-cx, 50%);
-  top: var(--ag-monolith-cy, 38%);
-  width: clamp(220px, 34vmin, 320px);
-  height: clamp(220px, 34vmin, 320px);
-  transform: translate(-50%, -50%);
-  display: block;
-  overflow: visible;
-  pointer-events: none !important;
-}
-
-html[data-ag-theme="monolith"] #ag-monolith-home-stage .ag-monolith-ring-outer {
-  fill: none;
-  stroke: var(--ag-home-circle-stroke);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-html[data-ag-theme="monolith"] #ag-monolith-home-stage .ag-monolith-ring-inner {
-  fill: none;
-  stroke: var(--ag-home-circle-inner-stroke);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-html[data-ag-theme="monolith"] #ag-monolith-home-stage .ag-monolith-dot-ring {
-  fill: none;
-  stroke: var(--ag-home-dot-ring);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-html[data-ag-theme="monolith"] #ag-monolith-home-stage .ag-monolith-dot {
-  fill: var(--ag-home-dot-fill);
-  stroke: none;
 }

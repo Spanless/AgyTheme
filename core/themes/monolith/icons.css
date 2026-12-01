@@ -1,11 +1,11 @@
 /* ==========================================================================
-   瑞士画册 (Monolith Swiss Editorial v4) — Swiss 90° Geometric Icon Pack
-   React-safe CSS Mask replacement (zero DOM mutation, pure currentColor inheritance)
-   stroke-linecap="square" · stroke-linejoin="miter" · optical 14-16px grid precision
+   印象油画 (Monolith Impasto Atelier v6) — 23 Multi-Tone Painter's Atelier Icons
+   React-safe CSS Background SVG replacement (zero DOM mutation, zero monochrome masks)
+   Dual-palette fine-art studio iconography: Light (吉维尼晨曦) & Dark (奥赛星夜)
    All selectors strictly scoped under html[data-ag-theme="monolith"]
    ========================================================================== */
 
-/* Hide original React SVG child shapes ONLY for keys covered by this icon pack */
+/* Hide original React SVG child shapes ONLY for the 23 keys covered by this icon pack */
 html[data-ag-theme="monolith"] svg:is(
   [data-ag-icon="sidebar-toggle"],
   [data-ag-icon="nav-back"],
@@ -34,7 +34,7 @@ html[data-ag-theme="monolith"] svg:is(
   opacity: 0 !important;
 }
 
-/* Shared mask host styling */
+/* Shared multi-tone background host styling — strictly clears mask-image so full pigment colors render cleanly */
 html[data-ag-theme="monolith"] svg:is(
   [data-ag-icon="sidebar-toggle"],
   [data-ag-icon="nav-back"],
@@ -60,162 +60,297 @@ html[data-ag-theme="monolith"] svg:is(
   [data-ag-icon="stop"],
   [data-ag-icon="hero-logo"]
 ) {
-  background-color: currentColor !important;
+  background-color: transparent !important;
+  background-size: contain !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
   fill: none !important;
   stroke: none !important;
   border-radius: 0 !important;
-  -webkit-mask-position: center !important;
-  -webkit-mask-size: contain !important;
-  -webkit-mask-repeat: no-repeat !important;
-  mask-position: center !important;
-  mask-size: contain !important;
-  mask-repeat: no-repeat !important;
 }
 
-/* --- Sidebar Topbar --- */
+/* ==========================================================================
+   LIGHT COLORWAY — 吉维尼晨曦画廊 (Ink #2D2A24 · Ochre #D48F18 · Alizarin #DC3B2E · Cobalt #2563EB · Violet #7C3AED)
+   ========================================================================== */
 
-/* 1. sidebar-toggle: Architectural split-frame with left index column (exact mirror of panel-right) */
+/* 1. sidebar-toggle: Gallery framed canvas with gilded left index rail */
 html[data-ag-theme="monolith"] svg[data-ag-icon="sidebar-toggle"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='3' y='4' width='18' height='16'/%3E%3Cpath d='M9.5 4V20'/%3E%3Crect x='5.2' y='7.5' width='2.1' height='9' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='3' y='4' width='18' height='16'/%3E%3Cpath d='M9.5 4V20'/%3E%3Crect x='5.2' y='7.5' width='2.1' height='9' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='3' y='4' width='6.5' height='16' rx='1.5' fill='%232563EB' fill-opacity='0.14'/%3E%3Crect x='3' y='4' width='18' height='16' rx='2' stroke='%232D2A24' stroke-width='1.75'/%3E%3Cpath d='M9.5 4V20' stroke='%232D2A24' stroke-width='1.65'/%3E%3Crect x='5.2' y='7.5' width='2.2' height='9' rx='1' fill='%23D48F18'/%3E%3C/svg%3E") !important;
 }
 
-/* 2. nav-back: Razor-sharp Swiss directional arrow left (clean miter apex) */
+/* 2. nav-back: Studio mahlstick directional arrow left */
 html[data-ag-theme="monolith"] svg[data-ag-icon="nav-back"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M19 12H6.5M11.5 6.5L6 12L11.5 17.5'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M19 12H6.5M11.5 6.5L6 12L11.5 17.5'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H7' stroke='%232D2A24' stroke-width='1.85'/%3E%3Cpath d='M11.5 6.8L6 12L11.5 17.2' stroke='%23D48F18' stroke-width='2.05'/%3E%3C/svg%3E") !important;
 }
 
-/* 3. nav-forward: Razor-sharp Swiss directional arrow right (exact mirror of nav-back) */
+/* 3. nav-forward: Studio mahlstick directional arrow right */
 html[data-ag-theme="monolith"] svg[data-ag-icon="nav-forward"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M5 12H17.5M12.5 6.5L18 12L12.5 17.5'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M5 12H17.5M12.5 6.5L18 12L12.5 17.5'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12H17' stroke='%232D2A24' stroke-width='1.85'/%3E%3Cpath d='M12.5 6.8L18 12L12.5 17.2' stroke='%23D48F18' stroke-width='2.05'/%3E%3C/svg%3E") !important;
 }
 
-/* 4. search: Clean chamfered Bauhaus octagonal loupe */
+/* 4. search: Framed gallery magnifier with brass rim & cobalt glass lens */
 html[data-ag-theme="monolith"] svg[data-ag-icon="search"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M4 7L7 4H14L17 7V14L14 17H7L4 14Z'/%3E%3Cpath d='M15.8 15.8L20 20'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M4 7L7 4H14L17 7V14L14 17H7L4 14Z'/%3E%3Cpath d='M15.8 15.8L20 20'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Ccircle cx='10.5' cy='10.5' r='6.2' fill='%232563EB' fill-opacity='0.14' stroke='%23D48F18' stroke-width='1.9'/%3E%3Cpath d='M7.8 8.3A3.6 3.6 0 0 1 11.4 7' stroke='%23FFFFFF' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M15.2 15.2L20 20' stroke='%232D2A24' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='10.5' cy='10.5' r='4.3' stroke='%232D2A24' stroke-opacity='0.32' stroke-width='0.9'/%3E%3C/svg%3E") !important;
 }
 
-/* --- Sidebar Navigation & Rows --- */
-
-/* 5. new-chat: Open architectural sheet with sharp Swiss + cross */
+/* 5. new-chat: Wet-tip oil brush loaded with Alizarin Red pigment */
 html[data-ag-theme="monolith"] svg[data-ag-icon="new-chat"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M12 4.5H4V19.5H19.5V12'/%3E%3Cpath d='M17.5 3.5V9.5M14.5 6.5H20.5'/%3E%3Cpath d='M8 11.5H13.5M8 15.5H11.5'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M12 4.5H4V19.5H19.5V12'/%3E%3Cpath d='M17.5 3.5V9.5M14.5 6.5H20.5'/%3E%3Cpath d='M8 11.5H13.5M8 15.5H11.5'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M19.8 4.2C20.5 4.9 20.4 6 19.6 6.8L12.6 13.8L10.2 11.4L17.2 4.4C18 3.6 19.1 3.5 19.8 4.2Z' fill='%232D2A24'/%3E%3Cpath d='M12.8 13.6L10.4 11.2L8.6 13L11 15.4L12.8 13.6Z' fill='%23D48F18'/%3E%3Cpath d='M8.8 13.2C6.4 13.4 4.8 15.4 4.2 19.8C8.6 19.2 10.6 17.6 10.8 15.2L8.8 13.2Z' fill='%23DC3B2E'/%3E%3Cpath d='M6.3 17.7C6.8 16.4 7.7 15.5 8.8 15' stroke='%23FFFDF8' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E") !important;
 }
 
-/* 6. automation: Braun AB1 square precision clock dial (clean separation between ticks & hands) */
+/* 6. automation: Van Gogh starry swirl in Cobalt & Cadmium Ochre */
 html[data-ag-theme="monolith"] svg[data-ag-icon="automation"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='3.5' y='3.5' width='17' height='17'/%3E%3Cpath d='M12 3.5V5.5M20.5 12H18.5M12 20.5V18.5M3.5 12H5.5' stroke-linecap='butt'/%3E%3Cpath d='M12 8.5V12H15.5'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='3.5' y='3.5' width='17' height='17'/%3E%3Cpath d='M12 3.5V5.5M20.5 12H18.5M12 20.5V18.5M3.5 12H5.5' stroke-linecap='butt'/%3E%3Cpath d='M12 8.5V12H15.5'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cpath d='M12.2 12.2C12.2 10.6 13.8 9.7 15 10.7C16.7 12.1 16 15.2 13.5 16.2C10.2 17.5 6.7 15 6.4 11.3C6 6.8 10 3.5 14.5 4.2C18.5 4.8 20.8 8.6 19.8 12.8' stroke='%232563EB' stroke-width='1.85'/%3E%3Cpath d='M9.2 18.8C12.5 20.2 16.4 19.4 18.8 16.8' stroke='%23D48F18' stroke-width='1.75'/%3E%3Ccircle cx='12.3' cy='12.1' r='2' fill='%23D48F18'/%3E%3Ccircle cx='5.4' cy='5.6' r='1.2' fill='%23D48F18'/%3E%3Ccircle cx='19.2' cy='5.4' r='1' fill='%23DC3B2E'/%3E%3C/svg%3E") !important;
 }
 
-/* 7. skills: Modular 2x2 Bauhaus grid with optically identical 7.8x7.8 solid key block */
+/* 7. skills: Oil colorist's 2x2 mineral pigment swatch chart */
 html[data-ag-theme="monolith"] svg[data-ag-icon="skills"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='4' y='4' width='6' height='6'/%3E%3Crect x='13.1' y='3.1' width='7.8' height='7.8' fill='black' stroke='none'/%3E%3Crect x='4' y='14' width='6' height='6'/%3E%3Crect x='14' y='14' width='6' height='6'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='4' y='4' width='6' height='6'/%3E%3Crect x='13.1' y='3.1' width='7.8' height='7.8' fill='black' stroke='none'/%3E%3Crect x='4' y='14' width='6' height='6'/%3E%3Crect x='14' y='14' width='6' height='6'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='3.8' y='3.8' width='7' height='7' rx='1.6' fill='%232563EB'/%3E%3Crect x='13.2' y='3.8' width='7' height='7' rx='1.6' fill='%23D48F18'/%3E%3Crect x='3.8' y='13.2' width='7' height='7' rx='1.6' fill='%23DC3B2E'/%3E%3Crect x='13.2' y='13.2' width='7' height='7' rx='1.6' fill='%237C3AED' fill-opacity='0.22' stroke='%232D2A24' stroke-width='1.65'/%3E%3C/svg%3E") !important;
 }
 
-/* 8. studio: Mondrian / Swiss exhibition gallery floorplan grid */
+/* 8. studio: Classic painter's palette with red, gold & blue oil pigment daubs */
 html[data-ag-theme="monolith"] svg[data-ag-icon="studio"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='3.5' y='3.5' width='17' height='17'/%3E%3Cpath d='M10.5 3.5V20.5M10.5 13H20.5'/%3E%3Crect x='13.4' y='6.1' width='4.4' height='4.3' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='3.5' y='3.5' width='17' height='17'/%3E%3Cpath d='M10.5 3.5V20.5M10.5 13H20.5'/%3E%3Crect x='13.4' y='6.1' width='4.4' height='4.3' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M12 3.4C7 3.4 3.2 7.2 3.2 12.1C3.2 16.9 7 20.4 11.7 20.4C13.3 20.4 14.3 19.3 14.3 18C14.3 17.2 14 16.7 14 16.1C14 15.2 14.8 14.6 15.8 14.6H17.4C19.5 14.6 20.8 13.1 20.8 10.9C20.8 6.5 16.8 3.4 12 3.4Z' fill='%23F3ECE0' stroke='%232D2A24' stroke-width='1.65'/%3E%3Ccircle cx='7.8' cy='10.2' r='1.65' fill='%23DC3B2E'/%3E%3Ccircle cx='11.6' cy='7.4' r='1.65' fill='%23D48F18'/%3E%3Ccircle cx='16.1' cy='8.8' r='1.65' fill='%232563EB'/%3E%3Ccircle cx='8.4' cy='15' r='1.45' fill='%23168A57'/%3E%3Ccircle cx='11.5' cy='16.7' r='1.2' fill='%23FAF8F4' stroke='%232D2A24' stroke-width='1.1'/%3E%3C/svg%3E") !important;
 }
 
-/* 9. folder: Sharp 90-degree architectural dossier tab */
+/* 9. folder: Gilt-framed landscape canvas painting */
 html[data-ag-theme="monolith"] svg[data-ag-icon="folder"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M3 5.5H9.5L11.5 8H21V19.5H3Z'/%3E%3Cpath d='M3 11.8H21'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M3 5.5H9.5L11.5 8H21V19.5H3Z'/%3E%3Cpath d='M3 11.8H21'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='2.8' y='4.2' width='18.4' height='15.6' rx='2' fill='%23FAF8F4' stroke='%23D48F18' stroke-width='2'/%3E%3Crect x='4.6' y='6' width='14.8' height='12' rx='0.8' fill='%232563EB' fill-opacity='0.18'/%3E%3Ccircle cx='15.6' cy='9.2' r='1.8' fill='%23D48F18'/%3E%3Cpath d='M4.6 15.6L9.4 11.2L13.2 14.6L15.6 12.6L19.4 16V18H4.6V15.6Z' fill='%23168A57'/%3E%3Crect x='4.6' y='6' width='14.8' height='12' rx='0.8' stroke='%232D2A24' stroke-opacity='0.55' stroke-width='1'/%3E%3C/svg%3E") !important;
 }
 
-/* 10. filter: Pure stepped Swiss geometric datum bars */
+/* 10. filter: Stepped impasto pigment datum bars */
 html[data-ag-theme="monolith"] svg[data-ag-icon="filter"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M3.5 6.5H20.5M6.5 12H17.5M9.5 17.5H14.5'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M3.5 6.5H20.5M6.5 12H17.5M9.5 17.5H14.5'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cpath d='M3.8 6.5H20.2' stroke='%232563EB' stroke-width='2.3'/%3E%3Cpath d='M6.8 12H17.2' stroke='%23D48F18' stroke-width='2.3'/%3E%3Cpath d='M9.8 17.5H14.2' stroke='%23DC3B2E' stroke-width='2.3'/%3E%3C/svg%3E") !important;
 }
 
-/* 11. pin: Sharp architectural plumb-line thumbtack */
+/* 11. pin: Brass gallery tack with Alizarin jewel cap */
 html[data-ag-theme="monolith"] svg[data-ag-icon="pin"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M7 4H17M9 4V10.5L6 13.5H18L15 10.5V4M12 13.5V20.5'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M7 4H17M9 4V10.5L6 13.5H18L15 10.5V4M12 13.5V20.5'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 14V20.5' stroke='%232D2A24' stroke-width='1.9'/%3E%3Cpath d='M7.5 4.2H16.5L15 10.2L17.8 13.8H6.2L9 10.2L7.5 4.2Z' fill='%23D48F18' stroke='%232D2A24' stroke-width='1.45'/%3E%3Ccircle cx='12' cy='7.4' r='1.5' fill='%23DC3B2E'/%3E%3C/svg%3E") !important;
 }
 
-/* 12. settings: Precision Bauhaus octagonal control dial */
+/* 12. settings: Crossed artist palette knives */
 html[data-ag-theme="monolith"] svg[data-ag-icon="settings"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M8.5 5H15.5L19 8.5V15.5L15.5 19H8.5L5 15.5V8.5Z'/%3E%3Crect x='10' y='10' width='4' height='4'/%3E%3Cpath d='M12 2.5V5M12 19V21.5M2.5 12H5M19 12H21.5'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M8.5 5H15.5L19 8.5V15.5L15.5 19H8.5L5 15.5V8.5Z'/%3E%3Crect x='10' y='10' width='4' height='4'/%3E%3Cpath d='M12 2.5V5M12 19V21.5M2.5 12H5M19 12H21.5'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 19.5L9.8 14.2' stroke='%23DC3B2E' stroke-width='2.4'/%3E%3Cpath d='M19.5 19.5L14.2 14.2' stroke='%23D48F18' stroke-width='2.4'/%3E%3Cpath d='M9.6 14.4L12.6 11.4L19.4 4.6C17.4 4.2 15.2 4.8 13.8 6.4L9.6 11.6V14.4Z' fill='%232563EB' fill-opacity='0.24' stroke='%232D2A24' stroke-width='1.55'/%3E%3Cpath d='M14.4 14.4L11.4 11.4L4.6 4.6C6.6 4.2 8.8 4.8 10.2 6.4L14.4 11.6V14.4Z' fill='%23F3ECE0' stroke='%232D2A24' stroke-width='1.55'/%3E%3Ccircle cx='12' cy='12' r='1.4' fill='%23D48F18'/%3E%3C/svg%3E") !important;
 }
 
-/* --- Header & Toolbar --- */
-
-/* 13. telemetry: Dieter Rams bar-column equalizer on datum baseline */
+/* 13. telemetry: 4 museum impasto pigment bars on datum line */
 html[data-ag-theme="monolith"] svg[data-ag-icon="telemetry"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M3 20H21'/%3E%3Crect x='3.5' y='12.6' width='2.8' height='5' fill='black' stroke='none'/%3E%3Crect x='8.3' y='7.6' width='2.8' height='10' fill='black' stroke='none'/%3E%3Crect x='13.1' y='10.6' width='2.8' height='7' fill='black' stroke='none'/%3E%3Crect x='17.9' y='3.6' width='2.8' height='14' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M3 20H21'/%3E%3Crect x='3.5' y='12.6' width='2.8' height='5' fill='black' stroke='none'/%3E%3Crect x='8.3' y='7.6' width='2.8' height='10' fill='black' stroke='none'/%3E%3Crect x='13.1' y='10.6' width='2.8' height='7' fill='black' stroke='none'/%3E%3Crect x='17.9' y='3.6' width='2.8' height='14' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M3 20H21' stroke='%232D2A24' stroke-width='1.7' stroke-linecap='round'/%3E%3Crect x='3.6' y='12.2' width='3.1' height='5.6' rx='1' fill='%232563EB'/%3E%3Crect x='8.3' y='7.4' width='3.1' height='10.4' rx='1' fill='%23D48F18'/%3E%3Crect x='13' y='10' width='3.1' height='7.8' rx='1' fill='%237C3AED'/%3E%3Crect x='17.7' y='4.2' width='3.1' height='13.6' rx='1' fill='%23DC3B2E'/%3E%3C/svg%3E") !important;
 }
 
-/* 14. panel-right: Architectural split-frame with right inspector column (exact mirror of sidebar-toggle) */
+/* 14. panel-right: Gallery framed canvas with gilded right inspector rail */
 html[data-ag-theme="monolith"] svg[data-ag-icon="panel-right"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='3' y='4' width='18' height='16'/%3E%3Cpath d='M14.5 4V20'/%3E%3Crect x='16.7' y='7.5' width='2.1' height='9' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='3' y='4' width='18' height='16'/%3E%3Cpath d='M14.5 4V20'/%3E%3Crect x='16.7' y='7.5' width='2.1' height='9' fill='black' stroke='none'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='14.5' y='4' width='6.5' height='16' rx='1.5' fill='%232563EB' fill-opacity='0.14'/%3E%3Crect x='3' y='4' width='18' height='16' rx='2' stroke='%232D2A24' stroke-width='1.75'/%3E%3Cpath d='M14.5 4V20' stroke='%232D2A24' stroke-width='1.65'/%3E%3Crect x='16.6' y='7.5' width='2.2' height='9' rx='1' fill='%23D48F18'/%3E%3C/svg%3E") !important;
 }
 
-/* 15. more: Three solid Bauhaus squares */
+/* 15. more: Three museum oil pigment daubs (Cobalt · Ochre · Alizarin) */
 html[data-ag-theme="monolith"] svg[data-ag-icon="more"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Crect x='3.4' y='10.2' width='3.6' height='3.6'/%3E%3Crect x='10.2' y='10.2' width='3.6' height='3.6'/%3E%3Crect x='17' y='10.2' width='3.6' height='3.6'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Crect x='3.4' y='10.2' width='3.6' height='3.6'/%3E%3Crect x='10.2' y='10.2' width='3.6' height='3.6'/%3E%3Crect x='17' y='10.2' width='3.6' height='3.6'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Ccircle cx='5.4' cy='12' r='2.1' fill='%232563EB'/%3E%3Ccircle cx='12' cy='12' r='2.1' fill='%23D48F18'/%3E%3Ccircle cx='18.6' cy='12' r='2.1' fill='%23DC3B2E'/%3E%3C/svg%3E") !important;
 }
 
-/* --- Composer Controls --- */
-
-/* 16. local: Dieter Rams minimalist workstation plinth (crisp non-colliding prompt glyph) */
+/* 16. local: Atelier A-frame artist easel with framed canvas */
 html[data-ag-theme="monolith"] svg[data-ag-icon="local"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='3.5' y='4.5' width='17' height='11.5'/%3E%3Cpath d='M12 16V19.5M7.5 19.5H16.5'/%3E%3Cpath d='M7.2 8.5L9.8 10.5L7.2 12.5' stroke-width='1.75'/%3E%3Cpath d='M12.4 12.5H16.2' stroke-width='1.75' stroke-linecap='butt'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='3.5' y='4.5' width='17' height='11.5'/%3E%3Cpath d='M12 16V19.5M7.5 19.5H16.5'/%3E%3Cpath d='M7.2 8.5L9.8 10.5L7.2 12.5' stroke-width='1.75'/%3E%3Cpath d='M12.4 12.5H16.2' stroke-width='1.75' stroke-linecap='butt'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.8V5.5M8.2 16.2L5.8 21M15.8 16.2L18.2 21M12 16.2V19.6' stroke='%232D2A24' stroke-width='1.65'/%3E%3Crect x='4.8' y='5.5' width='14.4' height='10.5' rx='1.5' fill='%23FAF8F4' stroke='%23D48F18' stroke-width='1.75'/%3E%3Cpath d='M7.2 12.6C9.2 10.2 11.4 10.6 13.8 11.8C15.1 12.4 16.2 11.8 17 11' stroke='%232563EB' stroke-width='1.8'/%3E%3Ccircle cx='15.4' cy='8.6' r='1.2' fill='%23DC3B2E'/%3E%3C/svg%3E") !important;
 }
 
-/* 17. branch: 90-degree orthogonal circuit with optically matched square nodes */
+/* 17. branch: Oil-glaze pigment branch fork */
 html[data-ag-theme="monolith"] svg[data-ag-icon="branch"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='5' y='4' width='4' height='4'/%3E%3Crect x='5' y='16' width='4' height='4'/%3E%3Crect x='14.1' y='3.1' width='5.8' height='5.8' fill='black' stroke='none'/%3E%3Cpath d='M7 8V16M7 13.5H17V8.8'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='5' y='4' width='4' height='4'/%3E%3Crect x='5' y='16' width='4' height='4'/%3E%3Crect x='14.1' y='3.1' width='5.8' height='5.8' fill='black' stroke='none'/%3E%3Cpath d='M7 8V16M7 13.5H17V8.8'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 8.4V15.6M7 14C7 11.5 17 12.5 17 8.8' stroke='%232D2A24' stroke-width='1.85'/%3E%3Ccircle cx='7' cy='6' r='2.3' fill='%232563EB'/%3E%3Ccircle cx='7' cy='18' r='2.3' fill='%23D48F18'/%3E%3Ccircle cx='17' cy='6.4' r='2.5' fill='%23DC3B2E'/%3E%3C/svg%3E") !important;
 }
 
-/* 18. attach: Razor-sharp Swiss architectural + cross */
+/* 18. attach: Brass gallery clasp & archival pin */
 html[data-ag-theme="monolith"] svg[data-ag-icon="attach"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M12 4.5V19.5M4.5 12H19.5'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M12 4.5V19.5M4.5 12H19.5'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4.8V19.2' stroke='%23D48F18' stroke-width='2.15'/%3E%3Cpath d='M4.8 12H19.2' stroke='%232D2A24' stroke-width='2.15'/%3E%3Ccircle cx='12' cy='12' r='2.1' fill='%23DC3B2E'/%3E%3C/svg%3E") !important;
 }
 
-/* 19. shield: Geometric architectural chevron shield with datum cross */
+/* 19. shield: Gilt curator seal crest shield */
 html[data-ag-theme="monolith"] svg[data-ag-icon="shield"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M12 3.2L19.5 6V12.8L12 20.5L4.5 12.8V6Z'/%3E%3Cpath d='M12 7.5V15.5M8.5 11.5H15.5'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M12 3.2L19.5 6V12.8L12 20.5L4.5 12.8V6Z'/%3E%3Cpath d='M12 7.5V15.5M8.5 11.5H15.5'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linejoin='round'%3E%3Cpath d='M12 3.2L19.4 6V12.4C19.4 16.4 16.1 19.2 12 20.8C7.9 19.2 4.6 16.4 4.6 12.4V6L12 3.2Z' fill='%232563EB' fill-opacity='0.14' stroke='%23D48F18' stroke-width='1.85'/%3E%3Cpath d='M9 11.8L11.2 14L15.4 9.5' stroke='%23DC3B2E' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") !important;
 }
 
-/* 20. mic: Clean Dieter Rams Braun rectangular condenser microphone */
+/* 20. mic: Paris salon antique-brass studio microphone */
 html[data-ag-theme="monolith"] svg[data-ag-icon="mic"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='9' y='3.5' width='6' height='9'/%3E%3Cpath d='M5.5 10.5V16H18.5V10.5M12 16V20.5M8 20.5H16'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='9' y='3.5' width='6' height='9'/%3E%3Cpath d='M5.5 10.5V16H18.5V10.5M12 16V20.5M8 20.5H16'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3.5' width='6' height='9.5' rx='3' fill='%23D48F18' fill-opacity='0.28' stroke='%23D48F18' stroke-width='1.8'/%3E%3Cpath d='M5.8 11.2A6.2 6.2 0 0 0 18.2 11.2M12 17.4V20.5M8.5 20.5H15.5' stroke='%232D2A24' stroke-width='1.75'/%3E%3Ccircle cx='12' cy='7.4' r='1.1' fill='%23DC3B2E'/%3E%3C/svg%3E") !important;
 }
 
-/* 21. send: Bold Swiss International upward launch arrow (clean miter apex) */
+/* 21. send: Angled steel palette knife with brass ferrule & walnut handle (high contrast on vermilion key) */
 html[data-ag-theme="monolith"] svg[data-ag-icon="send"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.15' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M12 19V6.5M6 12L12 6L18 12'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.15' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M12 19V6.5M6 12L12 6L18 12'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linejoin='round'%3E%3Cpath d='M4.6 19.4L9.2 14.8' stroke='%233D1F16' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M8.8 15.2L10.8 13.2' stroke='%23F7D07A' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M10.4 13.6L14.2 6.6C15.5 4.8 18 4.2 19.6 4.4C19.8 6 19.2 8.5 17.4 9.8L10.4 13.6Z' fill='%23FFFFFF' stroke='%23592019' stroke-opacity='0.35' stroke-width='0.9'/%3E%3Cpath d='M12.2 11.4L17.4 6.4' stroke='%23F7D07A' stroke-opacity='0.75' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E") !important;
 }
 
-/* 22. stop: Solid Braun square stop key */
+/* 22. stop: Sculpted artist pigment pastel block */
 html[data-ag-theme="monolith"] svg[data-ag-icon="stop"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Crect x='6' y='6' width='12' height='12'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Crect x='6' y='6' width='12' height='12'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='5.8' y='5.8' width='12.4' height='12.4' rx='2.2' fill='%23DC3B2E' stroke='%23D48F18' stroke-width='1.7'/%3E%3Cpath d='M8.4 8.6H15.6' stroke='%23FFFDF8' stroke-opacity='0.65' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") !important;
 }
 
-/* --- Hero Empty State --- */
-
-/* 23. hero-logo: Swiss International Editorial Modular Grid Cross Emblem */
+/* 23. hero-logo: Musée d'Orsay Impasto Atelier Medallion (48x48) */
 html[data-ag-theme="monolith"] svg[data-ag-icon="hero-logo"] {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='black'%3E%3Crect x='6' y='6' width='15.5' height='13'/%3E%3Crect x='26.5' y='6' width='15.5' height='13'/%3E%3Crect x='6' y='24' width='15.5' height='17.5'/%3E%3Crect x='26.5' y='24' width='15.5' height='17.5'/%3E%3Crect x='3' y='44' width='42' height='1.8'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='black'%3E%3Crect x='6' y='6' width='15.5' height='13'/%3E%3Crect x='26.5' y='6' width='15.5' height='13'/%3E%3Crect x='6' y='24' width='15.5' height='17.5'/%3E%3Crect x='26.5' y='24' width='15.5' height='17.5'/%3E%3Crect x='3' y='44' width='42' height='1.8'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none'%3E%3Crect x='4' y='4' width='40' height='40' rx='9' fill='%23F5F1E7' stroke='%23D48F18' stroke-width='2.2'/%3E%3Crect x='7.2' y='7.2' width='33.6' height='33.6' rx='6.2' stroke='%232D2A24' stroke-opacity='0.22' stroke-width='1.1'/%3E%3Cpath d='M11 26C16 17 24 15 31 19C34.5 21 36.5 24 37 28' stroke='%232563EB' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M12 31.5C18 28.5 27 29.5 36 26.5' stroke='%23D48F18' stroke-width='3.8' stroke-linecap='round'/%3E%3Cpath d='M16 18.5C21 13.5 29 13 34.5 16' stroke='%23DC3B2E' stroke-width='3.4' stroke-linecap='round'/%3E%3Ccircle cx='31.5' cy='15.5' r='3.1' fill='%23D48F18'/%3E%3Cpath d='M14 24.5C18.5 18.5 24.5 17 29.5 19.5' stroke='%23FFFDF8' stroke-opacity='0.75' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+}
+
+/* ==========================================================================
+   DARK COLORWAY — 奥赛星夜展厅 (Ink #EAE4D7 · Gold #F2B84B · Vermilion #EB4C3E · Ultramarine #629AF8 · Violet #A78BFA)
+   ========================================================================== */
+
+/* 1. sidebar-toggle (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="sidebar-toggle"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="sidebar-toggle"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="sidebar-toggle"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='3' y='4' width='6.5' height='16' rx='1.5' fill='%23629AF8' fill-opacity='0.18'/%3E%3Crect x='3' y='4' width='18' height='16' rx='2' stroke='%23EAE4D7' stroke-width='1.75'/%3E%3Cpath d='M9.5 4V20' stroke='%23EAE4D7' stroke-width='1.65'/%3E%3Crect x='5.2' y='7.5' width='2.2' height='9' rx='1' fill='%23F2B84B'/%3E%3C/svg%3E") !important;
+}
+
+/* 2. nav-back (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="nav-back"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="nav-back"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="nav-back"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H7' stroke='%23EAE4D7' stroke-width='1.85'/%3E%3Cpath d='M11.5 6.8L6 12L11.5 17.2' stroke='%23F2B84B' stroke-width='2.05'/%3E%3C/svg%3E") !important;
+}
+
+/* 3. nav-forward (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="nav-forward"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="nav-forward"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="nav-forward"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12H17' stroke='%23EAE4D7' stroke-width='1.85'/%3E%3Cpath d='M12.5 6.8L18 12L12.5 17.2' stroke='%23F2B84B' stroke-width='2.05'/%3E%3C/svg%3E") !important;
+}
+
+/* 4. search (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="search"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="search"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="search"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Ccircle cx='10.5' cy='10.5' r='6.2' fill='%23629AF8' fill-opacity='0.22' stroke='%23F2B84B' stroke-width='1.9'/%3E%3Cpath d='M7.8 8.3A3.6 3.6 0 0 1 11.4 7' stroke='%23FFFDF9' stroke-width='1.35' stroke-linecap='round'/%3E%3Cpath d='M15.2 15.2L20 20' stroke='%23EAE4D7' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='10.5' cy='10.5' r='4.3' stroke='%23EAE4D7' stroke-opacity='0.30' stroke-width='0.9'/%3E%3C/svg%3E") !important;
+}
+
+/* 5. new-chat (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="new-chat"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="new-chat"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="new-chat"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M19.8 4.2C20.5 4.9 20.4 6 19.6 6.8L12.6 13.8L10.2 11.4L17.2 4.4C18 3.6 19.1 3.5 19.8 4.2Z' fill='%23EAE4D7'/%3E%3Cpath d='M12.8 13.6L10.4 11.2L8.6 13L11 15.4L12.8 13.6Z' fill='%23F2B84B'/%3E%3Cpath d='M8.8 13.2C6.4 13.4 4.8 15.4 4.2 19.8C8.6 19.2 10.6 17.6 10.8 15.2L8.8 13.2Z' fill='%23EB4C3E'/%3E%3Cpath d='M6.3 17.7C6.8 16.4 7.7 15.5 8.8 15' stroke='%23FFFDF9' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+}
+
+/* 6. automation (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="automation"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="automation"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="automation"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cpath d='M12.2 12.2C12.2 10.6 13.8 9.7 15 10.7C16.7 12.1 16 15.2 13.5 16.2C10.2 17.5 6.7 15 6.4 11.3C6 6.8 10 3.5 14.5 4.2C18.5 4.8 20.8 8.6 19.8 12.8' stroke='%23629AF8' stroke-width='1.85'/%3E%3Cpath d='M9.2 18.8C12.5 20.2 16.4 19.4 18.8 16.8' stroke='%23F2B84B' stroke-width='1.75'/%3E%3Ccircle cx='12.3' cy='12.1' r='2' fill='%23F2B84B'/%3E%3Ccircle cx='5.4' cy='5.6' r='1.2' fill='%23F2B84B'/%3E%3Ccircle cx='19.2' cy='5.4' r='1' fill='%23EB4C3E'/%3E%3C/svg%3E") !important;
+}
+
+/* 7. skills (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="skills"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="skills"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="skills"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='3.8' y='3.8' width='7' height='7' rx='1.6' fill='%23629AF8'/%3E%3Crect x='13.2' y='3.8' width='7' height='7' rx='1.6' fill='%23F2B84B'/%3E%3Crect x='3.8' y='13.2' width='7' height='7' rx='1.6' fill='%23EB4C3E'/%3E%3Crect x='13.2' y='13.2' width='7' height='7' rx='1.6' fill='%23A78BFA' fill-opacity='0.24' stroke='%23EAE4D7' stroke-width='1.65'/%3E%3C/svg%3E") !important;
+}
+
+/* 8. studio (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="studio"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="studio"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="studio"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M12 3.4C7 3.4 3.2 7.2 3.2 12.1C3.2 16.9 7 20.4 11.7 20.4C13.3 20.4 14.3 19.3 14.3 18C14.3 17.2 14 16.7 14 16.1C14 15.2 14.8 14.6 15.8 14.6H17.4C19.5 14.6 20.8 13.1 20.8 10.9C20.8 6.5 16.8 3.4 12 3.4Z' fill='%23252B3B' stroke='%23EAE4D7' stroke-width='1.65'/%3E%3Ccircle cx='7.8' cy='10.2' r='1.65' fill='%23EB4C3E'/%3E%3Ccircle cx='11.6' cy='7.4' r='1.65' fill='%23F2B84B'/%3E%3Ccircle cx='16.1' cy='8.8' r='1.65' fill='%23629AF8'/%3E%3Ccircle cx='8.4' cy='15' r='1.45' fill='%233EC896'/%3E%3Ccircle cx='11.5' cy='16.7' r='1.2' fill='%230D0F14' stroke='%23EAE4D7' stroke-width='1.1'/%3E%3C/svg%3E") !important;
+}
+
+/* 9. folder (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="folder"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="folder"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="folder"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='2.8' y='4.2' width='18.4' height='15.6' rx='2' fill='%23171B26' stroke='%23F2B84B' stroke-width='1.9'/%3E%3Crect x='4.6' y='6' width='14.8' height='12' rx='0.8' fill='%23629AF8' fill-opacity='0.24'/%3E%3Ccircle cx='15.6' cy='9.2' r='1.8' fill='%23F2B84B'/%3E%3Cpath d='M4.6 15.6L9.4 11.2L13.2 14.6L15.6 12.6L19.4 16V18H4.6V15.6Z' fill='%233EC896'/%3E%3Crect x='4.6' y='6' width='14.8' height='12' rx='0.8' stroke='%23EAE4D7' stroke-opacity='0.45' stroke-width='1'/%3E%3C/svg%3E") !important;
+}
+
+/* 10. filter (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="filter"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="filter"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="filter"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cpath d='M3.8 6.5H20.2' stroke='%23629AF8' stroke-width='2.3'/%3E%3Cpath d='M6.8 12H17.2' stroke='%23F2B84B' stroke-width='2.3'/%3E%3Cpath d='M9.8 17.5H14.2' stroke='%23EB4C3E' stroke-width='2.3'/%3E%3C/svg%3E") !important;
+}
+
+/* 11. pin (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="pin"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="pin"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="pin"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 14V20.5' stroke='%23EAE4D7' stroke-width='1.9'/%3E%3Cpath d='M7.5 4.2H16.5L15 10.2L17.8 13.8H6.2L9 10.2L7.5 4.2Z' fill='%23F2B84B' stroke='%23EAE4D7' stroke-width='1.35'/%3E%3Ccircle cx='12' cy='7.4' r='1.5' fill='%23EB4C3E'/%3E%3C/svg%3E") !important;
+}
+
+/* 12. settings (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="settings"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="settings"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="settings"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 19.5L9.8 14.2' stroke='%23EB4C3E' stroke-width='2.4'/%3E%3Cpath d='M19.5 19.5L14.2 14.2' stroke='%23F2B84B' stroke-width='2.4'/%3E%3Cpath d='M9.6 14.4L12.6 11.4L19.4 4.6C17.4 4.2 15.2 4.8 13.8 6.4L9.6 11.6V14.4Z' fill='%23629AF8' fill-opacity='0.32' stroke='%23EAE4D7' stroke-width='1.55'/%3E%3Cpath d='M14.4 14.4L11.4 11.4L4.6 4.6C6.6 4.2 8.8 4.8 10.2 6.4L14.4 11.6V14.4Z' fill='%23283044' stroke='%23EAE4D7' stroke-width='1.55'/%3E%3Ccircle cx='12' cy='12' r='1.4' fill='%23F2B84B'/%3E%3C/svg%3E") !important;
+}
+
+/* 13. telemetry (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="telemetry"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="telemetry"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="telemetry"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M3 20H21' stroke='%23EAE4D7' stroke-width='1.7' stroke-linecap='round'/%3E%3Crect x='3.6' y='12.2' width='3.1' height='5.6' rx='1' fill='%23629AF8'/%3E%3Crect x='8.3' y='7.4' width='3.1' height='10.4' rx='1' fill='%23F2B84B'/%3E%3Crect x='13' y='10' width='3.1' height='7.8' rx='1' fill='%23A78BFA'/%3E%3Crect x='17.7' y='4.2' width='3.1' height='13.6' rx='1' fill='%23EB4C3E'/%3E%3C/svg%3E") !important;
+}
+
+/* 14. panel-right (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="panel-right"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="panel-right"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="panel-right"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='14.5' y='4' width='6.5' height='16' rx='1.5' fill='%23629AF8' fill-opacity='0.18'/%3E%3Crect x='3' y='4' width='18' height='16' rx='2' stroke='%23EAE4D7' stroke-width='1.75'/%3E%3Cpath d='M14.5 4V20' stroke='%23EAE4D7' stroke-width='1.65'/%3E%3Crect x='16.6' y='7.5' width='2.2' height='9' rx='1' fill='%23F2B84B'/%3E%3C/svg%3E") !important;
+}
+
+/* 15. more (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="more"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="more"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="more"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Ccircle cx='5.4' cy='12' r='2.1' fill='%23629AF8'/%3E%3Ccircle cx='12' cy='12' r='2.1' fill='%23F2B84B'/%3E%3Ccircle cx='18.6' cy='12' r='2.1' fill='%23EB4C3E'/%3E%3C/svg%3E") !important;
+}
+
+/* 16. local (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="local"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="local"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="local"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.8V5.5M8.2 16.2L5.8 21M15.8 16.2L18.2 21M12 16.2V19.6' stroke='%23EAE4D7' stroke-width='1.65'/%3E%3Crect x='4.8' y='5.5' width='14.4' height='10.5' rx='1.5' fill='%23171B26' stroke='%23F2B84B' stroke-width='1.75'/%3E%3Cpath d='M7.2 12.6C9.2 10.2 11.4 10.6 13.8 11.8C15.1 12.4 16.2 11.8 17 11' stroke='%23629AF8' stroke-width='1.8'/%3E%3Ccircle cx='15.4' cy='8.6' r='1.2' fill='%23EB4C3E'/%3E%3C/svg%3E") !important;
+}
+
+/* 17. branch (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="branch"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="branch"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="branch"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 8.4V15.6M7 14C7 11.5 17 12.5 17 8.8' stroke='%23EAE4D7' stroke-width='1.85'/%3E%3Ccircle cx='7' cy='6' r='2.3' fill='%23629AF8'/%3E%3Ccircle cx='7' cy='18' r='2.3' fill='%23F2B84B'/%3E%3Ccircle cx='17' cy='6.4' r='2.5' fill='%23EB4C3E'/%3E%3C/svg%3E") !important;
+}
+
+/* 18. attach (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="attach"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="attach"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="attach"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4.8V19.2' stroke='%23F2B84B' stroke-width='2.15'/%3E%3Cpath d='M4.8 12H19.2' stroke='%23EAE4D7' stroke-width='2.15'/%3E%3Ccircle cx='12' cy='12' r='2.1' fill='%23EB4C3E'/%3E%3C/svg%3E") !important;
+}
+
+/* 19. shield (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="shield"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="shield"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="shield"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linejoin='round'%3E%3Cpath d='M12 3.2L19.4 6V12.4C19.4 16.4 16.1 19.2 12 20.8C7.9 19.2 4.6 16.4 4.6 12.4V6L12 3.2Z' fill='%23629AF8' fill-opacity='0.20' stroke='%23F2B84B' stroke-width='1.85'/%3E%3Cpath d='M9 11.8L11.2 14L15.4 9.5' stroke='%23EB4C3E' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+}
+
+/* 20. mic (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="mic"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="mic"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="mic"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3.5' width='6' height='9.5' rx='3' fill='%23F2B84B' fill-opacity='0.24' stroke='%23F2B84B' stroke-width='1.8'/%3E%3Cpath d='M5.8 11.2A6.2 6.2 0 0 0 18.2 11.2M12 17.4V20.5M8.5 20.5H15.5' stroke='%23EAE4D7' stroke-width='1.75'/%3E%3Ccircle cx='12' cy='7.4' r='1.1' fill='%23EB4C3E'/%3E%3C/svg%3E") !important;
+}
+
+/* 21. send (Dark): Angled titanium palette knife with antique-gold ferrule & mahogany handle */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="send"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="send"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="send"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linejoin='round'%3E%3Cpath d='M4.6 19.4L9.2 14.8' stroke='%23331912' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M8.8 15.2L10.8 13.2' stroke='%23FAD47E' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M10.4 13.6L14.2 6.6C15.5 4.8 18 4.2 19.6 4.4C19.8 6 19.2 8.5 17.4 9.8L10.4 13.6Z' fill='%23FFFDF9' stroke='%234A1912' stroke-opacity='0.30' stroke-width='0.9'/%3E%3Cpath d='M12.2 11.4L17.4 6.4' stroke='%23FAD47E' stroke-opacity='0.82' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+}
+
+/* 22. stop (Dark) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="stop"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="stop"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="stop"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='5.8' y='5.8' width='12.4' height='12.4' rx='2.2' fill='%23EB4C3E' stroke='%23F2B84B' stroke-width='1.7'/%3E%3Cpath d='M8.4 8.6H15.6' stroke='%23FFFDF9' stroke-opacity='0.72' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+}
+
+/* 23. hero-logo (Dark): Musée d'Orsay Starry Nocturne Medallion (48x48) */
+html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] svg[data-ag-icon="hero-logo"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark) svg[data-ag-icon="hero-logo"],
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="hero-logo"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none'%3E%3Crect x='4' y='4' width='40' height='40' rx='9' fill='%23151924' stroke='%23F2B84B' stroke-width='2.2'/%3E%3Crect x='7.2' y='7.2' width='33.6' height='33.6' rx='6.2' stroke='%23F6E2B8' stroke-opacity='0.22' stroke-width='1.1'/%3E%3Cpath d='M11 26C16 17 24 15 31 19C34.5 21 36.5 24 37 28' stroke='%23629AF8' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M12 31.5C18 28.5 27 29.5 36 26.5' stroke='%23F2B84B' stroke-width='3.8' stroke-linecap='round'/%3E%3Cpath d='M16 18.5C21 13.5 29 13 34.5 16' stroke='%23EB4C3E' stroke-width='3.4' stroke-linecap='round'/%3E%3Ccircle cx='31.5' cy='15.5' r='3.1' fill='%23F2B84B'/%3E%3Cpath d='M14 24.5C18.5 18.5 24.5 17 29.5 19.5' stroke='%23FFFDF9' stroke-opacity='0.78' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") !important;
 }
