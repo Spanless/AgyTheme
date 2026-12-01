@@ -49,16 +49,6 @@ body[data-agy-font="google-sans"] {
   color: var(--foreground) !important;
 }
 
-body:not([data-has-browser-hole="true"]),
-body[data-agy-font]:not([data-has-browser-hole="true"]),
-body[data-agy-font="google-sans"]:not([data-has-browser-hole="true"]) {
-  background-color: var(--background) !important;
-}
-
-.bg-sidebar:not([data-has-browser-hole="true"]) {
-  background-color: var(--sidebar) !important;
-}
-
 body[data-agy-font] :where(.font-sans, h1, h2, h3, h4, h5, h6, b, strong, i, em, .italic) {
   --agy-gsf-bold-wght: 600 !important;
   font-variation-settings: normal !important;
@@ -131,49 +121,6 @@ pre *,
   letter-spacing: normal;
 }
 
-.agy-inset-shell {
-  --card-edge: var(--card-border) !important;
-  --sash-line: var(--card-border) !important;
-}
-
-.agy-sheet[data-sheet-inset] [data-main-content-body]::after,
-.agy-inset-shell [data-side-panel-body]::after {
-  box-shadow: inset 0 0 0 1px var(--card-edge, var(--card-border)) !important;
-}
-
-input[placeholder*="Search"],
-input[data-ag-orig-placeholder*="Search"],
-[data-testid="new-tab-search-input"],
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"])[class*="focus:border-primary"],
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"])[class*="focus:border-ring"] {
-  --nux-focus-ring: transparent !important;
-}
-
-input[placeholder*="Search"]:is(:focus, :focus-visible),
-input[data-ag-orig-placeholder*="Search"]:is(:focus, :focus-visible),
-[data-testid="new-tab-search-input"]:is(:focus, :focus-visible),
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"])[class*="focus:border-primary"]:is(:focus, :focus-visible),
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"])[class*="focus:border-ring"]:is(:focus, :focus-visible) {
-  outline: none !important;
-  outline-offset: 0 !important;
-  border-color: var(--ag-accent, var(--primary)) !important;
-  box-shadow: none !important;
-}
-
-html[data-ag-theme] #antigravity\.agentSidePanelInputBox [data-testid="voice-live-pill"] :is(.opacity-0, [class*="opacity-0"], [class*="opacity-0"] *),
-[data-testid="voice-live-pill"] :is(.opacity-0, [class*="opacity-0"], [class*="opacity-0"] *) {
-  opacity: 0 !important;
-  visibility: hidden !important;
-  display: none !important;
-}
-
-html[data-ag-theme] #antigravity\.agentSidePanelInputBox [data-testid="voice-live-pill"] :is(.opacity-100, [class*="opacity-100"]),
-[data-testid="voice-live-pill"] :is(.opacity-100, [class*="opacity-100"]) {
-  opacity: 1 !important;
-  visibility: visible !important;
-  display: flex !important;
-}
-
 [role="menu"],
 [role="menuitem"],
 [role="listbox"],
@@ -189,64 +136,4 @@ html[data-ag-theme] #antigravity\.agentSidePanelInputBox [data-testid="voice-liv
 [data-side],
 [role="dialog"] {
   font-family: var(--font-sans) !important;
-}
-
-[id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
-[id="antigravity.agentSidePanelInputBox"] > div[class*="bottom-full"],
-[id="antigravity.agentSidePanelInputBox"] div.bg-card[class*="bottom-full"],
-[id="antigravity.agentSidePanelInputBox"] :is([role="listbox"], [role="menu"]),
-[role="menu"],
-[role="listbox"],
-[data-select-popup],
-.agy-overlay,
-[data-radix-menu-content],
-[data-radix-popper-content-wrapper] > div,
-.agy-fastpick,
-.quick-input-widget {
-  background-color: var(--ag-menu-bg, var(--card)) !important;
-  border: 1px solid var(--ag-menu-border, var(--border)) !important;
-  box-shadow: var(--ag-menu-shadow) !important;
-  isolation: isolate;
-}
-
-[id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
-[id="antigravity.agentSidePanelInputBox"] > div[class*="bottom-full"],
-[id="antigravity.agentSidePanelInputBox"] div.bg-card[class*="bottom-full"] {
-  z-index: 60;
-}
-
-:is(
-  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
-  [id="antigravity.agentSidePanelInputBox"] > div[class*="bottom-full"],
-  [id="antigravity.agentSidePanelInputBox"] div.bg-card[class*="bottom-full"],
-  [data-radix-popper-content-wrapper] > div,
-  [data-select-popup],
-  .agy-overlay,
-  .agy-fastpick,
-  .quick-input-widget
-) :is([role="listbox"], [role="menu"]) {
-  border: none !important;
-  box-shadow: none !important;
-}
-
-[role="option"]:not([data-disabled]),
-[data-testid="title-menu-bar-option"],
-[role="menu"] :is([role="menuitem"], .agy-overlay-item, [class*="truncate"]:not([class*="text-muted"]), [class*="text-xs"]:not([class*="text-muted"]), [class*="text-[13px]"]:not([class*="text-muted"]), span:not([class*="text-muted"])),
-.agy-overlay .agy-overlay-item {
-  color: var(--ag-menu-item-fg, var(--foreground));
-}
-
-[role="menu"] :is([class*="font-medium"], [class*="text-muted-foreground"], [class*="text-muted"], h2, h3, h4),
-[role="listbox"] :is([class*="text-muted-foreground"], [class*="text-muted"]),
-[id="antigravity.agentSidePanelInputBox"] :is([role="listbox"], [role="menu"], [class*="bottom-full"]) :is([class*="text-muted-foreground"], [class*="text-muted"]),
-.agy-overlay :is([class*="font-medium"], [class*="text-muted-foreground"], [class*="text-muted"]) {
-  color: var(--ag-menu-header-fg, var(--muted-foreground));
-}
-
-[role="dialog"] :is(h2, h3) {
-  color: var(--ag-dialog-title-fg, var(--foreground));
-}
-
-[role="dialog"] :is(.agy-card, [class*="agy-card"], [class*="divide-border"]) span.text-sm {
-  color: var(--ag-dialog-item-fg, var(--secondary-foreground));
 }

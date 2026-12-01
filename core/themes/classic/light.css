@@ -1,5 +1,9 @@
-html[data-ag-theme="classic"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
-html[data-ag-theme="classic"]:not([data-ag-theme-mode="dark"]) body:not(.dark) {
+html[data-ag-theme="classic"][data-ag-theme-mode="light"],
+html[data-ag-theme="classic"][data-ag-theme-mode="light"] body,
+html[data-ag-theme="classic"]:not([data-ag-theme-mode="dark"]),
+html[data-ag-theme="classic"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
+html[data-ag-theme="classic"] body.light,
+html[data-ag-theme="classic"] body.theme-light {
   --background: #FAFAFA !important;
   --content: #FAFAFA !important;
   --foreground: #111214 !important;

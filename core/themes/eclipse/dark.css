@@ -6,10 +6,9 @@
 
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"],
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] body,
-html[data-ag-theme="eclipse"]:has(> body.dark),
-html[data-ag-theme="eclipse"] body.dark,
-html[data-ag-theme="eclipse"] body.theme-dark,
-html[data-ag-theme="eclipse"] body[data-agy-theme].dark {
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark,
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark,
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark {
   /* ---- Monolithic Satin Obsidian Chassis Tokens ---- */
   --background: #090A0D !important;
   --content: #090A0D !important;

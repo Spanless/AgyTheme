@@ -2,10 +2,16 @@
  * Scoped strictly under html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"])
  */
 
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
+html[data-ag-theme="washi"][data-ag-theme-mode="light"],
+html[data-ag-theme="washi"][data-ag-theme-mode="light"] body,
+html[data-ag-theme="washi"][data-ag-theme-mode="light"] body[data-agy-theme],
+html[data-ag-theme="washi"][data-ag-theme-mode="light"] body[data-agy-theme][data-newux-theme="onyx"],
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]),
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body[data-agy-theme]:not(.dark):not(.theme-dark),
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body[data-agy-theme][data-newux-theme="onyx"]:not(.dark):not(.theme-dark),
+html[data-ag-theme="washi"] body.light,
+html[data-ag-theme="washi"] body.theme-light,
 html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]),
 html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) body {
   /* Core Host Surfaces — Fine Porcelain-Washi (#EFE9DD shell < #F3EEE4 sidebar < #FAF7F1 canvas < #FFFFFF card) */

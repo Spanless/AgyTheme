@@ -4,7 +4,6 @@
 
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"],
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body,
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark),
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.theme-dark,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark {

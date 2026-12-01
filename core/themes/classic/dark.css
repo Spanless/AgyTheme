@@ -1,9 +1,8 @@
 html[data-ag-theme="classic"][data-ag-theme-mode="dark"],
 html[data-ag-theme="classic"][data-ag-theme-mode="dark"] body,
-html[data-ag-theme="classic"]:has(> body.dark),
-html[data-ag-theme="classic"] body.dark,
-html[data-ag-theme="classic"] body.theme-dark,
-html[data-ag-theme="classic"] body[data-agy-theme].dark {
+html[data-ag-theme="classic"]:not([data-ag-theme-mode="light"]) body.dark,
+html[data-ag-theme="classic"]:not([data-ag-theme-mode="light"]) body.theme-dark,
+html[data-ag-theme="classic"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark {
   --background: #1B1B1E !important;
   --content: #1B1B1E !important;
   --foreground: #F2F3F5 !important;

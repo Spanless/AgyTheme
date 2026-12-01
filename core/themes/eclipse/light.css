@@ -4,8 +4,12 @@
    Scoped strictly under html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"])
    ========================================================================== */
 
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) {
+html[data-ag-theme="eclipse"][data-ag-theme-mode="light"],
+html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] body,
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]),
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
+html[data-ag-theme="eclipse"] body.light,
+html[data-ag-theme="eclipse"] body.theme-light {
   /* ---- Monolithic Ceramic Alabaster Chassis Tokens ---- */
   --background: #F7F7F8 !important;
   --content: #F7F7F8 !important;

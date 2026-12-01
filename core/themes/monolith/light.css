@@ -2,10 +2,12 @@
    Seamless primed-gesso linen gallery (#ECE9E0 shell / #F2EFE8 sidebar / #FAF8F4 canvas / #FFFFFF card & popover),
    gallery ink (#11100E headings / #171512 foreground / #36332D prose), Alizarin Red (#DC3B2E), Cadmium Ochre (#D48F18), Cobalt (#2563EB) */
 
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"],
-html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body {
+html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body,
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]),
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
+html[data-ag-theme="monolith"] body.light,
+html[data-ag-theme="monolith"] body.theme-light {
   /* Seamless primed-gesso linen gallery chassis */
   --background: #FAF8F4 !important;
   --content: #FAF8F4 !important;
