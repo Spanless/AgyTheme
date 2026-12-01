@@ -707,62 +707,62 @@
 
     const p = dark
       ? {
-          shell: '#12100D',
-          canvas: '#0E0C0A',
-          well: '#090806',
+          shell: '#151518',
+          canvas: '#111113',
+          well: '#151518',
           wellShadow: 'inset 0 1.5px 4px rgba(0, 0, 0, 0.72), 0 6px 14px -4px rgba(0, 0, 0, 0.65)',
-          composer: 'linear-gradient(180deg, #211D18 0%, #1A1713 54%, #15120F 100%)',
-          deckBorder: 'rgba(255, 236, 210, 0.11)',
-          deckShadow: 'inset 0 1px 0 rgba(255, 240, 218, 0.12)',
-          ink: '#F8F4EC',
-          inkSoft: 'rgba(245, 240, 232, 0.24)',
-          inkMuted: 'rgba(216, 207, 194, 0.34)',
-          accent: '#EB5E34',
-          sendBg: 'linear-gradient(180deg, #F47248 0%, #EB5E34 52%, #D14720 100%)',
-          sendRing: 'rgba(255, 248, 236, 0.48)',
-          gold: '#E4B468',
+          composer: '#1F1F24',
+          deckBorder: 'rgba(250, 248, 245, 0.13)',
+          deckShadow: 'inset 0 1px 0 rgba(255, 246, 232, 0.10)',
+          ink: '#FAF8F5',
+          inkSoft: 'rgba(250, 248, 245, 0.28)',
+          inkMuted: 'rgba(171, 164, 154, 0.44)',
+          accent: '#F25C3B',
+          sendBg: 'linear-gradient(180deg, #FF7152 0%, #F25C3B 52%, #D44424 100%)',
+          sendRing: 'rgba(255, 248, 236, 0.50)',
+          gold: '#F2BE42',
           accentFg: '#FFFBF5',
-          line: 'rgba(255, 236, 210, 0.078)',
-          selBg: 'linear-gradient(180deg, #24201A 0%, #1D1A15 54%, #181511 100%)',
-          selBorder: 'rgba(228, 180, 104, 0.24)',
-          selShadow: 'inset 0 1px 0 rgba(255, 240, 218, 0.09), 0 2px 6px rgba(0, 0, 0, 0.44)',
-          selInk: '#F8F4EC',
-          teleRule: 'rgba(255, 236, 210, 0.14)',
-          mtnFar: '#26211B',
-          mtnNear: '#1C1813',
-          twig: '#4A3F33',
-          blossom: '#EB5E34',
-          stamen: '#E4B468',
-          bars: ['#C9B9A2', '#E4B468', '#F08A5B', '#EB5E34']
+          line: 'rgba(250, 248, 245, 0.095)',
+          selBg: '#252429',
+          selBorder: 'rgba(242, 190, 66, 0.30)',
+          selShadow: 'inset 0 1px 0 rgba(255, 246, 232, 0.09), 0 2px 6px rgba(0, 0, 0, 0.46)',
+          selInk: '#FAF8F5',
+          teleRule: 'rgba(250, 248, 245, 0.15)',
+          mtnFar: '#23232A',
+          mtnNear: '#1A1A20',
+          twig: '#4C4B54',
+          blossom: '#F25C3B',
+          stamen: '#F2BE42',
+          bars: ['#4F8FF7', '#F2BE42', '#E87084', '#F25C3B']
         }
       : {
-          shell: '#F3EEE4',
-          canvas: '#FAF7F1',
-          well: '#ECE5D8',
+          shell: '#F5F0E6',
+          canvas: '#FAF8F3',
+          well: '#ECE6D9',
           wellShadow: 'inset 0 1.5px 3px rgba(48, 36, 24, 0.10), 0 4px 10px -3px rgba(48, 36, 24, 0.08)',
-          composer: 'linear-gradient(180deg, #FFFFFF 0%, #FDFBF7 56%, #F6F1E8 100%)',
-          deckBorder: 'rgba(48, 36, 24, 0.095)',
+          composer: '#FFFFFF',
+          deckBorder: 'rgba(48, 36, 24, 0.11)',
           deckShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.96)',
-          ink: '#140F0B',
-          inkSoft: 'rgba(28, 22, 17, 0.20)',
-          inkMuted: 'rgba(60, 52, 43, 0.30)',
-          accent: '#D1441E',
-          sendBg: 'linear-gradient(180deg, #DF532B 0%, #D1441E 52%, #B83715 100%)',
-          sendRing: 'rgba(255, 248, 236, 0.50)',
-          gold: '#B57B24',
+          ink: '#141210',
+          inkSoft: 'rgba(20, 18, 16, 0.22)',
+          inkMuted: 'rgba(102, 94, 84, 0.38)',
+          accent: '#D93E1E',
+          sendBg: 'linear-gradient(180deg, #EC5232 0%, #D93E1E 52%, #BC3014 100%)',
+          sendRing: 'rgba(255, 248, 236, 0.52)',
+          gold: '#C98A14',
           accentFg: '#FFFBF5',
-          line: 'rgba(48, 36, 24, 0.085)',
-          selBg: 'linear-gradient(180deg, #FFFFFF 0%, #FAF6EE 56%, #EFE9DC 100%)',
-          selBorder: 'rgba(181, 123, 36, 0.25)',
-          selShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1.5px 4px rgba(48, 36, 24, 0.06)',
-          selInk: '#140F0B',
-          teleRule: 'rgba(48, 36, 24, 0.14)',
+          line: 'rgba(48, 36, 24, 0.10)',
+          selBg: '#FFFFFF',
+          selBorder: 'rgba(201, 138, 20, 0.30)',
+          selShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 1.5px 4px rgba(48, 36, 24, 0.07)',
+          selInk: '#141210',
+          teleRule: 'rgba(48, 36, 24, 0.15)',
           mtnFar: '#DED5C5',
           mtnNear: '#E9E1D3',
           twig: '#4F4236',
-          blossom: '#D1441E',
-          stamen: '#B57B24',
-          bars: ['#A3937F', '#B57B24', '#D96B38', '#D1441E']
+          blossom: '#D93E1E',
+          stamen: '#C98A14',
+          bars: ['#2B60C8', '#C98A14', '#C44560', '#D93E1E']
         };
 
     stage.style.setProperty('--p-shell', p.shell);
@@ -867,56 +867,56 @@
 
     const p = dark
       ? {
-          shell: '#0C0D11',
-          canvas: '#090A0D',
-          well: '#06070A',
-          wellShadow: 'inset 0 1.5px 4px rgba(0, 0, 0, 0.78), 0 8px 18px -6px rgba(0, 0, 0, 0.76)',
-          composer: 'linear-gradient(180deg, #1B1E28 0%, #14161D 52%, #101218 100%)',
-          deckBorder: 'rgba(255, 255, 255, 0.10)',
-          deckShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.14)',
-          ink: '#F6F7FA',
-          inkMuted: 'rgba(207, 211, 220, 0.34)',
-          accent: '#E6C288',
-          sendBg: 'linear-gradient(180deg, #F0D2A2 0%, #E6C288 50%, #D4A660 100%)',
-          line: 'rgba(255, 255, 255, 0.068)',
-          selBg: 'linear-gradient(180deg, #1E212B 0%, #171A22 54%, #13161D 100%)',
-          selBorder: 'rgba(230, 194, 136, 0.24)',
-          selShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 2px 6px rgba(0, 0, 0, 0.45)',
-          selInk: '#F6F7FA',
-          teleRule: 'rgba(255, 255, 255, 0.12)',
-          domeTop: '#050608',
-          domeOp: '0.88',
+          shell: '#11141C',
+          canvas: '#0C0E13',
+          well: '#12161F',
+          wellShadow: 'inset 0 1.5px 4px rgba(0, 0, 0, 0.76), 0 8px 18px -6px rgba(0, 0, 0, 0.76)',
+          composer: '#1B212E',
+          deckBorder: 'rgba(248, 250, 252, 0.13)',
+          deckShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.12)',
+          ink: '#F8FAFC',
+          inkMuted: 'rgba(162, 172, 190, 0.44)',
+          accent: '#F2C97D',
+          sendBg: 'linear-gradient(180deg, #F8D89A 0%, #F2C97D 50%, #D9A84E 100%)',
+          line: 'rgba(248, 250, 252, 0.09)',
+          selBg: '#222938',
+          selBorder: 'rgba(242, 201, 125, 0.30)',
+          selShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 2px 6px rgba(0, 0, 0, 0.46)',
+          selInk: '#F8FAFC',
+          teleRule: 'rgba(248, 250, 252, 0.14)',
+          domeTop: '#07090E',
+          domeOp: '0.86',
           tungsten: '#FFFDF8',
-          champagne: '#E6C288',
-          sapphire: '#9BB6E4',
-          tick: '#CFD3DC',
-          bars: ['#6F7788', '#AEB7C8', '#9BB6E4', '#E6C288']
+          champagne: '#F2C97D',
+          sapphire: '#5B9CF6',
+          tick: '#E2E7F0',
+          bars: ['#4D94FF', '#F2C464', '#E2E8F0', '#F28444']
         }
       : {
-          shell: '#F1F2F4',
-          canvas: '#F7F7F8',
-          well: '#E8EAEE',
-          wellShadow: 'inset 0 1.5px 3px rgba(15, 17, 22, 0.09), 0 4px 10px -3px rgba(15, 17, 22, 0.07)',
-          composer: 'linear-gradient(180deg, #FFFFFF 0%, #FCFCFD 56%, #F5F6F8 100%)',
-          deckBorder: 'rgba(15, 17, 22, 0.095)',
+          shell: '#F2F4F7',
+          canvas: '#F8F9FB',
+          well: '#E8ECF2',
+          wellShadow: 'inset 0 1.5px 3px rgba(15, 18, 24, 0.09), 0 4px 10px -3px rgba(15, 18, 24, 0.08)',
+          composer: '#FFFFFF',
+          deckBorder: 'rgba(15, 18, 24, 0.11)',
           deckShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.96)',
-          ink: '#0D0F13',
-          inkMuted: 'rgba(54, 58, 68, 0.28)',
-          accent: '#A87932',
-          sendBg: 'linear-gradient(180deg, #C99A52 0%, #A87932 52%, #8F6424 100%)',
-          line: 'rgba(15, 17, 22, 0.078)',
-          selBg: 'linear-gradient(180deg, #FFFFFF 0%, #F8F9FB 56%, #EFF1F4 100%)',
-          selBorder: 'rgba(168, 121, 50, 0.26)',
-          selShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1.5px 4px rgba(15, 17, 22, 0.06)',
-          selInk: '#0D0F13',
-          teleRule: 'rgba(15, 17, 22, 0.13)',
+          ink: '#0F1218',
+          inkMuted: 'rgba(98, 107, 124, 0.38)',
+          accent: '#C48A18',
+          sendBg: 'linear-gradient(180deg, #D99E2C 0%, #C48A18 52%, #A67210 100%)',
+          line: 'rgba(15, 18, 24, 0.095)',
+          selBg: '#FFFFFF',
+          selBorder: 'rgba(196, 138, 24, 0.30)',
+          selShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1.5px 4px rgba(15, 18, 24, 0.07)',
+          selInk: '#0F1218',
+          teleRule: 'rgba(15, 18, 24, 0.14)',
           domeTop: '#E5E8EF',
           domeOp: '0.62',
           tungsten: '#FFFFFF',
-          champagne: '#B8863B',
-          sapphire: '#3B67B0',
-          tick: '#363A44',
-          bars: ['#A0A7B4', '#666E7E', '#3B67B0', '#A87932']
+          champagne: '#C48A18',
+          sapphire: '#2563EB',
+          tick: '#343A46',
+          bars: ['#2563EB', '#C48A18', '#475569', '#DC6424']
         };
 
     stage.style.setProperty('--p-shell', p.shell);
@@ -1026,66 +1026,72 @@
 
     const p = dark
       ? {
-          shell: '#101219',
-          canvas: '#0D0F14',
-          well: '#080A0F',
-          wellShadow: 'inset 0 1.5px 4px rgba(0, 0, 0, 0.76), 0 8px 18px -6px rgba(0, 0, 0, 0.72)',
-          composer: 'linear-gradient(180deg, #1E2331 0%, #171B26 52%, #131620 100%)',
-          deckBorder: 'rgba(242, 184, 75, 0.20)',
-          deckShadow: 'inset 0 1px 0 rgba(250, 240, 216, 0.13)',
-          ink: '#FAF7F0',
-          inkMuted: 'rgba(214, 212, 206, 0.34)',
-          gilt: '#F2B84B',
-          giltFrame: 'rgba(242, 184, 75, 0.24)',
-          signal: '#EB4C3E',
-          sendBg: 'linear-gradient(160deg, #F86252 0%, #EB4C3E 52%, #D43426 100%)',
-          line: 'rgba(246, 226, 184, 0.088)',
-          lineStrong: 'rgba(242, 184, 75, 0.32)',
-          selBg: 'linear-gradient(180deg, #212636 0%, #1A1E2B 54%, #151824 100%)',
-          selBorder: 'rgba(242, 184, 75, 0.28)',
-          selShadow: 'inset 0 1px 0 rgba(250, 240, 216, 0.12), 0 2px 6px rgba(0, 0, 0, 0.46)',
-          selInk: '#FAF7F0',
+          shell: '#11151E',
+          canvas: '#0C0E14',
+          well: '#111520',
+          wellShadow: 'inset 0 1.5px 4px rgba(0, 0, 0, 0.74), 0 8px 18px -6px rgba(0, 0, 0, 0.74)',
+          composer: '#1C2232',
+          deckBorder: 'rgba(245, 191, 62, 0.26)',
+          deckShadow: 'inset 0 1px 0 rgba(250, 240, 216, 0.12)',
+          ink: '#F8FAFC',
+          inkMuted: 'rgba(162, 172, 194, 0.46)',
+          gilt: '#F5BF3E',
+          giltFrame: 'rgba(245, 191, 62, 0.30)',
+          signal: '#F25547',
+          sendBg: 'linear-gradient(160deg, #FF6C5E 0%, #F25547 52%, #D6392B 100%)',
+          line: 'rgba(246, 226, 184, 0.105)',
+          lineStrong: 'rgba(245, 191, 62, 0.36)',
+          selBg: '#22293B',
+          selBorder: 'rgba(245, 191, 62, 0.34)',
+          selShadow: 'inset 0 1px 0 rgba(250, 240, 216, 0.11), 0 2px 6px rgba(0, 0, 0, 0.46)',
+          selInk: '#F8FAFC',
           teleRule: 'rgba(246, 226, 184, 0.16)',
-          shadow: '#05060A',
-          ultraDeep: '#1E3A8A',
-          ultra: '#4B8DF8',
-          gold: '#F2B84B',
-          goldHi: '#FCE5A6',
-          red: '#EB4C3E',
-          violet: '#A78BFA',
-          cream: '#FFF8E8',
-          bars: ['#4B8DF8', '#F2B84B', '#A78BFA', '#EB4C3E']
+          washBlue: '#254C9E',
+          washGold: '#F5BF3E',
+          washWarm: '#F25547',
+          ultraDeep: '#1C3985',
+          ultra: '#4E94FF',
+          gold: '#F5BF3E',
+          goldHi: '#FDE69E',
+          red: '#F25547',
+          violet: '#9D8BF9',
+          sienna: '#F28C38',
+          cream: '#FFFDF8',
+          bars: ['#4E94FF', '#F5BF3E', '#9D8BF9', '#F25547']
         }
       : {
-          shell: '#F2EFE8',
+          shell: '#F4F0E8',
           canvas: '#FAF8F4',
-          well: '#EAE5DA',
+          well: '#ECE7DC',
           wellShadow: 'inset 0 1.5px 3px rgba(38, 32, 22, 0.10), 0 4px 10px -3px rgba(38, 32, 22, 0.08)',
-          composer: 'linear-gradient(180deg, #FFFFFF 0%, #FDFBF8 56%, #F5F1E9 100%)',
-          deckBorder: 'rgba(212, 143, 24, 0.24)',
+          composer: '#FFFFFF',
+          deckBorder: 'rgba(212, 139, 18, 0.28)',
           deckShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.96)',
-          ink: '#11100E',
-          inkMuted: 'rgba(54, 51, 45, 0.30)',
-          gilt: '#D48F18',
-          giltFrame: 'rgba(212, 143, 24, 0.28)',
-          signal: '#DC3B2E',
-          sendBg: 'linear-gradient(160deg, #EA4B3E 0%, #DC3B2E 52%, #C42B1E 100%)',
-          line: 'rgba(38, 32, 22, 0.088)',
-          lineStrong: 'rgba(212, 143, 24, 0.30)',
-          selBg: 'linear-gradient(180deg, #FFFFFF 0%, #FAF7F1 56%, #EFEAE0 100%)',
-          selBorder: 'rgba(212, 143, 24, 0.28)',
+          ink: '#111318',
+          inkMuted: 'rgba(88, 96, 114, 0.40)',
+          gilt: '#D48B12',
+          giltFrame: 'rgba(212, 139, 18, 0.30)',
+          signal: '#D93629',
+          sendBg: 'linear-gradient(160deg, #EC4C3F 0%, #D93629 52%, #BC281C 100%)',
+          line: 'rgba(38, 32, 22, 0.105)',
+          lineStrong: 'rgba(212, 139, 18, 0.34)',
+          selBg: '#FFFFFF',
+          selBorder: 'rgba(212, 139, 18, 0.32)',
           selShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 1.5px 4px rgba(38, 32, 22, 0.07)',
-          selInk: '#11100E',
-          teleRule: 'rgba(38, 32, 22, 0.14)',
-          shadow: '#B9AE9A',
+          selInk: '#111318',
+          teleRule: 'rgba(38, 32, 22, 0.15)',
+          washBlue: '#79ACE6',
+          washGold: '#F2C15A',
+          washWarm: '#E69B84',
           ultraDeep: '#1D4ED8',
           ultra: '#2563EB',
-          gold: '#D48F18',
-          goldHi: '#F4C562',
-          red: '#DC3B2E',
-          violet: '#7C3AED',
+          gold: '#D48B12',
+          goldHi: '#F5C760',
+          red: '#D93629',
+          violet: '#6D50E8',
+          sienna: '#D96B16',
           cream: '#FFFDF8',
-          bars: ['#2563EB', '#D48F18', '#7C3AED', '#DC3B2E']
+          bars: ['#2563EB', '#D48B12', '#6D50E8', '#D93629']
         };
 
     stage.style.setProperty('--p-shell', p.shell);
@@ -1111,38 +1117,49 @@
     stage.style.setProperty('--p-stroke-radius', '2px');
     stage.style.setProperty('--p-tele-rule', p.teleRule);
 
-    const op = dark ? 0.92 : 0.84;
-    const shOp = dark ? 0.44 : 0.22;
-    const hiOp = dark ? 0.52 : 0.72;
+    const gid = dark ? 'md' : 'ml';
+    const op = dark ? 0.90 : 0.82;
+    const hiOp = dark ? 0.50 : 0.68;
 
-    // Musée d'Orsay sculpted layered impasto oil brushstrokes (Ultramarine / Cadmium Gold / Alizarin Red / Imperial Violet) + gilt-bevel framing
+    // Musée d'Orsay wet underpainting imprimatura washes + overlapping curved impasto oil ribbons (pure radial gradients & crisp vector strokes)
     const svg =
       '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-      '<rect x="88" y="8" width="224" height="184" rx="5" fill="none" stroke="' + p.gilt + '" stroke-opacity="' + (dark ? '0.18' : '0.22') + '" stroke-width="0.8"/>' +
-      '<rect x="91" y="11" width="218" height="178" rx="3.5" fill="none" stroke="' + p.gilt + '" stroke-opacity="' + (dark ? '0.07' : '0.10') + '" stroke-width="0.6"/>' +
-      // Deep Ultramarine sweeping celestial understroke
-      '<path d="M168 38 C196 18 238 22 268 42 C286 54 298 62 308 58" fill="none" stroke="' + p.ultraDeep + '" stroke-opacity="' + (dark ? '0.52' : '0.24') + '" stroke-width="14" stroke-linecap="round"/>' +
-      // Stroke 1: Ultramarine impasto swirl with cast shadow + raking bristle ridge
-      '<path d="M174 44 C202 25 240 28 268 48 C282 58 295 62 304 56" fill="none" stroke="' + p.shadow + '" stroke-opacity="' + shOp + '" stroke-width="9.5" stroke-linecap="round" transform="translate(1.2 1.8)"/>' +
-      '<path d="M174 44 C202 25 240 28 268 48 C282 58 295 62 304 56" fill="none" stroke="' + p.ultra + '" stroke-opacity="' + op + '" stroke-width="9" stroke-linecap="round"/>' +
-      '<path d="M179 41 C204 25 238 28 265 46" fill="none" stroke="' + p.cream + '" stroke-opacity="' + (hiOp * 0.62) + '" stroke-width="1.35" stroke-linecap="round"/>' +
-      // Stroke 2: Imperial Violet counter-arc
-      '<path d="M196 64 C222 48 256 50 284 68 C293 74 301 77 307 75" fill="none" stroke="' + p.shadow + '" stroke-opacity="' + shOp + '" stroke-width="8" stroke-linecap="round" transform="translate(1.1 1.6)"/>' +
-      '<path d="M196 64 C222 48 256 50 284 68 C293 74 301 77 307 75" fill="none" stroke="' + p.violet + '" stroke-opacity="' + (op * 0.90) + '" stroke-width="7.5" stroke-linecap="round"/>' +
-      '<path d="M202 61 C224 48 254 50 280 65" fill="none" stroke="' + p.cream + '" stroke-opacity="' + (hiOp * 0.56) + '" stroke-width="1.15" stroke-linecap="round"/>' +
-      // Stroke 3: Luminous Cadmium Gold impasto centerpiece swirl
-      '<path d="M164 84 C194 68 232 68 264 85 C280 94 294 96 306 90" fill="none" stroke="' + p.shadow + '" stroke-opacity="' + shOp + '" stroke-width="9.5" stroke-linecap="round" transform="translate(1.2 1.8)"/>' +
-      '<path d="M164 84 C194 68 232 68 264 85 C280 94 294 96 306 90" fill="none" stroke="' + p.gold + '" stroke-opacity="0.95" stroke-width="8.8" stroke-linecap="round"/>' +
-      '<path d="M170 81 C196 67 230 68 260 83" fill="none" stroke="' + p.goldHi + '" stroke-opacity="0.88" stroke-width="2.6" stroke-linecap="round"/>' +
-      '<path d="M174 79 C198 67 228 68 254 80" fill="none" stroke="' + p.cream + '" stroke-opacity="' + hiOp + '" stroke-width="1.2" stroke-linecap="round"/>' +
-      // Stroke 4: Bold Alizarin Vermilion palette-knife accent dab
-      '<path d="M214 102 C238 94 264 96 290 107" fill="none" stroke="' + p.shadow + '" stroke-opacity="' + shOp + '" stroke-width="7.2" stroke-linecap="round" transform="translate(1 1.5)"/>' +
-      '<path d="M214 102 C238 94 264 96 290 107" fill="none" stroke="' + p.red + '" stroke-opacity="0.94" stroke-width="6.6" stroke-linecap="round"/>' +
-      '<path d="M219 100 C240 93 262 95 284 104" fill="none" stroke="' + p.cream + '" stroke-opacity="' + (hiOp * 0.72) + '" stroke-width="1.15" stroke-linecap="round"/>' +
-      // Shimmering horizontal impasto reflection dashes
-      '<path d="M180 118 Q204 114 226 118" fill="none" stroke="' + p.ultra + '" stroke-opacity="' + (dark ? '0.58' : '0.48') + '" stroke-width="4" stroke-linecap="round"/>' +
-      '<path d="M238 122 Q262 119 286 123" fill="none" stroke="' + p.gold + '" stroke-opacity="' + (dark ? '0.68' : '0.56') + '" stroke-width="3.6" stroke-linecap="round"/>' +
-      '<path d="M204 132 Q226 129 248 133" fill="none" stroke="' + p.violet + '" stroke-opacity="' + (dark ? '0.48' : '0.40') + '" stroke-width="3" stroke-linecap="round"/>' +
+      '<defs>' +
+      '<radialGradient id="ag-' + gid + '-wb" cx="0.72" cy="0.28" r="0.52">' +
+      '<stop offset="0%" stop-color="' + p.washGold + '" stop-opacity="' + (dark ? '0.32' : '0.30') + '"/>' +
+      '<stop offset="48%" stop-color="' + p.washBlue + '" stop-opacity="' + (dark ? '0.36' : '0.24') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.canvas + '" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '<radialGradient id="ag-' + gid + '-ww" cx="0.82" cy="0.62" r="0.44">' +
+      '<stop offset="0%" stop-color="' + p.washWarm + '" stop-opacity="' + (dark ? '0.22' : '0.20') + '"/>' +
+      '<stop offset="56%" stop-color="' + p.washBlue + '" stop-opacity="' + (dark ? '0.20' : '0.14') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.canvas + '" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '</defs>' +
+      '<rect x="80" y="0" width="240" height="200" fill="url(#ag-' + gid + '-wb)"/>' +
+      '<rect x="80" y="0" width="240" height="200" fill="url(#ag-' + gid + '-ww)"/>' +
+      '<rect x="88" y="8" width="224" height="184" rx="5" fill="none" stroke="' + p.gilt + '" stroke-opacity="' + (dark ? '0.22' : '0.24') + '" stroke-width="0.8"/>' +
+      '<rect x="91" y="11" width="218" height="178" rx="3.5" fill="none" stroke="' + p.gilt + '" stroke-opacity="' + (dark ? '0.09' : '0.11') + '" stroke-width="0.6"/>' +
+      // Broad wet imprimatura celestial sweep
+      '<path d="M156 42 C192 16 242 20 278 44 C294 55 304 61 314 57" fill="none" stroke="' + p.ultraDeep + '" stroke-opacity="' + (dark ? '0.62' : '0.26') + '" stroke-width="18" stroke-linecap="round"/>' +
+      // Ribbon 1: Sweeping Ultramarine impasto current
+      '<path d="M168 44 C198 24 240 27 272 48 C286 58 298 61 308 55" fill="none" stroke="' + p.ultra + '" stroke-opacity="' + op + '" stroke-width="9.5" stroke-linecap="round"/>' +
+      '<path d="M174 41 C202 24 238 27 268 46" fill="none" stroke="' + p.cream + '" stroke-opacity="' + (hiOp * 0.58) + '" stroke-width="1.35" stroke-linecap="round"/>' +
+      // Ribbon 2: Cobalt Violet counter-arc
+      '<path d="M190 64 C218 46 256 48 286 68 C295 74 303 77 310 74" fill="none" stroke="' + p.violet + '" stroke-opacity="' + (op * 0.88) + '" stroke-width="8" stroke-linecap="round"/>' +
+      '<path d="M196 61 C222 46 254 48 282 65" fill="none" stroke="' + p.cream + '" stroke-opacity="' + (hiOp * 0.52) + '" stroke-width="1.15" stroke-linecap="round"/>' +
+      // Ribbon 3: Luminous Cadmium Gold celestial swirl
+      '<path d="M158 84 C192 66 234 66 268 85 C284 94 298 96 310 89" fill="none" stroke="' + p.gold + '" stroke-opacity="0.94" stroke-width="9.2" stroke-linecap="round"/>' +
+      '<path d="M165 81 C195 66 232 67 264 83" fill="none" stroke="' + p.goldHi + '" stroke-opacity="0.88" stroke-width="2.8" stroke-linecap="round"/>' +
+      '<path d="M170 79 C197 66 229 67 258 80" fill="none" stroke="' + p.cream + '" stroke-opacity="' + hiOp + '" stroke-width="1.2" stroke-linecap="round"/>' +
+      // Ribbon 4: Bold Alizarin Crimson + Burnt Sienna twilight horizon stroke
+      '<path d="M206 102 C234 93 264 95 294 107" fill="none" stroke="' + p.sienna + '" stroke-opacity="0.72" stroke-width="8.5" stroke-linecap="round"/>' +
+      '<path d="M212 101 C238 93 266 95 292 106" fill="none" stroke="' + p.red + '" stroke-opacity="0.94" stroke-width="6.2" stroke-linecap="round"/>' +
+      '<path d="M218 99 C240 93 264 94 286 103" fill="none" stroke="' + p.cream + '" stroke-opacity="' + (hiOp * 0.68) + '" stroke-width="1.1" stroke-linecap="round"/>' +
+      // Shimmering Impressionist horizontal reflections
+      '<path d="M174 118 Q202 114 230 118" fill="none" stroke="' + p.ultra + '" stroke-opacity="' + (dark ? '0.64' : '0.50') + '" stroke-width="4.4" stroke-linecap="round"/>' +
+      '<path d="M234 122 Q262 119 290 123" fill="none" stroke="' + p.gold + '" stroke-opacity="' + (dark ? '0.74' : '0.58') + '" stroke-width="4" stroke-linecap="round"/>' +
+      '<path d="M198 132 Q226 129 254 133" fill="none" stroke="' + p.violet + '" stroke-opacity="' + (dark ? '0.54' : '0.42') + '" stroke-width="3.2" stroke-linecap="round"/>' +
       '</svg>';
 
     stage.innerHTML = svg;

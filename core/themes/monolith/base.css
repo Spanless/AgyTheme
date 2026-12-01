@@ -25,8 +25,8 @@ html[data-ag-theme="monolith"] :is(
   [data-testid="new-tab-search-input"], [data-testid="branch-pill-trigger"], [data-testid="project-branch-picker"],
   [data-testid="project-selector-trigger"], [data-testid="location-selector-trigger"],
   [data-testid="model-selector-trigger"], [data-testid="permissions-selector-trigger"],
-  [data-testid="home-splash-content"] button:not([role="switch"]),
-  [id="antigravity.agentSidePanelInputBox"] button:not([role="switch"]),
+  [data-testid="home-splash-content"] button:not([role="switch"], :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden]),
+  [id="antigravity.agentSidePanelInputBox"] button:not([role="switch"], :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden]),
   button[data-testid="input-cancel-button"], [data-testid="voice-live-pill"],
   pre, :not(pre) > code, kbd, [id="ag-live-metrics-tooltip"], [id="ag-telemetry-hover"], [id="ag-telemetry-dock-btn"]
 ),
@@ -48,7 +48,7 @@ html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] > div:f
   margin-bottom: 3px;
 }
 
-html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] :is(.surface-composer-card, div.bg-card:has([data-lexical-editor="true"])) button:not([data-testid="send-button"], .agy-send-button, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], [role="option"], [role="menuitem"], [role="listbox"] *, [role="menu"] *, [class*="bottom-full"] *, .bg-popover *, .surface-glass *):hover {
+html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] :is(.surface-composer-card, div.bg-card:has([data-lexical-editor="true"])) button:not([data-testid="send-button"], .agy-send-button, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], [role="option"], [role="menuitem"], [role="listbox"] *, [role="menu"] *, [class*="bottom-full"] *, .bg-popover *, .surface-glass *, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden]):hover {
   background-color: var(--ag-composer-ctrl-hover-bg) !important;
 }
 
@@ -285,19 +285,7 @@ html[data-ag-theme="monolith"] ::-webkit-scrollbar { width: 5px; height: 5px; }
 html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb { border-radius: 3px; border: 0; }
 html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb:active { background: var(--ag-gold); }
 
-/* 5. Procedural Multi-Bristle Impasto Canvas (#ag-oil-stage-canvas) & Composer Crest (#ag-oil-composer-crest) */
-html[data-ag-theme="monolith"] #ag-oil-stage-canvas {
-  position: fixed;
-  z-index: 1;
-  display: block;
-  contain: layout paint style;
-  opacity: 0;
-  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-html[data-ag-theme="monolith"] #ag-oil-stage-canvas[data-visible="true"] { opacity: 1; }
-html[data-ag-theme="monolith"] #ag-oil-stage-canvas[data-compact="true"] { opacity: 0; }
-
+/* 5. Sculpted Impasto Composer Crest (#ag-oil-composer-crest) — Behind-UI oil painting paints via --ag-home-art-bg */
 html[data-ag-theme="monolith"] #ag-oil-composer-crest {
   position: fixed;
   z-index: 18;

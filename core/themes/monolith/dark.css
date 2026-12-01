@@ -1,218 +1,220 @@
-/* 印象油画 (Monolith Impasto Atelier v6) — Dark: 奥赛星夜展厅 (Musée d'Orsay Nocturne Impasto Gallery)
-   Seamless deep museum navy-obsidian chassis (#0E1017 shell / #101219 sidebar / #0D0F14 canvas / #171B26 card / #151924 popover),
-   gallery ink (#FAF7F0 headings / #F6F2E9 foreground / #D6D4CE prose), Alizarin Vermilion (#EB4C3E), Cadmium Gold (#F2B84B), Ultramarine (#629AF8) */
+/* 印象油画 (Monolith Impasto Atelier v8) — Dark: 奥赛星夜展厅 (Musée d'Orsay Nocturne Impasto Gallery)
+   100% solid opaque museum navy-obsidian chassis (#0E1118 shell / #11151E sidebar / #0C0E14 canvas / #181D2A card / #1E2434 popover),
+   crisp gallery ink (#F8FAFC primary >18:1 / #E2E6F0 secondary >15:1 / #A2ACC2 muted >8.4:1 / #7F8AA0 placeholder >5.5:1),
+   vivid Musée d'Orsay oil pigments: Alizarin Crimson (#F25547), Cadmium Gold (#F5BF3E), Ultramarine (#5C9DFF) */
 
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"],
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.theme-dark,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark {
-  /* Monolithic deep museum navy-obsidian chassis */
-  --background: #0D0F14 !important;
-  --content: #0D0F14 !important;
-  --foreground: #F6F2E9 !important;
-  --secondary-foreground: #D6D4CE !important;
-  --muted-foreground: #858B9C !important;
-  --placeholder: #5C6170 !important;
+  /* 100% solid opaque museum navy-obsidian chassis & high-contrast ink */
+  --background: #0C0E14 !important;
+  --content: #0C0E14 !important;
+  --foreground: #F8FAFC !important;
+  --secondary-foreground: #E2E6F0 !important;
+  --muted-foreground: #A2ACC2 !important;
+  --placeholder: #7F8AA0 !important;
 
   /* Shell & gallery sidebar column */
-  --sidebar: #101219 !important;
-  --shell: #0E1017 !important;
-  --vscode-sideBar-background: #101219 !important;
-  --sidebar-secondary: #1A1F2D !important;
-  --sidebar-muted: rgba(246, 226, 184, 0.04) !important;
-  --sidebar-border: rgba(246, 226, 184, 0.085) !important;
+  --sidebar: #11151E !important;
+  --shell: #0E1118 !important;
+  --vscode-sideBar-background: #11151E !important;
+  --sidebar-secondary: #1B2130 !important;
+  --sidebar-muted: rgba(246, 226, 184, 0.055) !important;
+  --sidebar-border: rgba(246, 226, 184, 0.105) !important;
 
-  /* Antique-gilt structural seam hairlines, satin cards & 100% opaque popovers */
-  --border: rgba(246, 226, 184, 0.085) !important;
-  --card: #171B26 !important;
-  --card-border: rgba(246, 226, 184, 0.115) !important;
-  --card-edge: rgba(246, 226, 184, 0.085) !important;
-  --sash-line: rgba(246, 226, 184, 0.085) !important;
-  --popover: #151924 !important;
-  --popover-foreground: #F6F2E9 !important;
+  /* Antique-gilt structural seam hairlines, 100% solid satin cards & popovers */
+  --border: rgba(246, 226, 184, 0.105) !important;
+  --card: #181D2A !important;
+  --card-border: rgba(246, 226, 184, 0.14) !important;
+  --card-edge: rgba(246, 226, 184, 0.105) !important;
+  --sash-line: rgba(246, 226, 184, 0.105) !important;
+  --popover: #1E2434 !important;
+  --popover-foreground: #F8FAFC !important;
 
-  /* Authentic museum oil pigment primary — Alizarin Vermilion */
-  --primary: #EB4C3E !important;
+  /* Authentic museum oil pigment primary — Alizarin Crimson */
+  --primary: #F25547 !important;
   --primary-foreground: #FFFDF9 !important;
-  --secondary: rgba(246, 226, 184, 0.065) !important;
-  --muted: rgba(246, 226, 184, 0.036) !important;
+  --secondary: rgba(246, 226, 184, 0.08) !important;
+  --muted: rgba(246, 226, 184, 0.048) !important;
 
-  /* Solid opaque museum plates (zero frosted blur, zero glow haze) */
-  --glass: #151924 !important;
-  --glass-border: rgba(246, 226, 184, 0.15) !important;
-  --glass-highlight: rgba(250, 238, 208, 0.06) !important;
-  --scrim: rgba(4, 5, 10, 0.76) !important;
-  --onyx-frame: #0E1017 !important;
-  --onyx-well: #0B0D13 !important;
-  --onyx-raised: #171B26 !important;
-  --onyx-selected: #1C2130 !important;
-  --onyx-key: #1C2130 !important;
+  /* 100% solid opaque museum plates (zero translucent bleed, zero frosted blur) */
+  --glass: #1E2434 !important;
+  --glass-border: rgba(246, 226, 184, 0.17) !important;
+  --glass-highlight: rgba(250, 238, 208, 0.075) !important;
+  --scrim: rgba(4, 5, 10, 0.78) !important;
+  --onyx-frame: #0E1118 !important;
+  --onyx-well: #111520 !important;
+  --onyx-raised: #181D2A !important;
+  --onyx-selected: #22293B !important;
+  --onyx-key: #1E2434 !important;
   --home-glow: transparent !important;
 
-  /* Code, selection & museum oil pigment semantic accents */
-  --code-foreground: #F6F2E9 !important;
-  --editor-selection-background: rgba(98, 154, 248, 0.24) !important;
-  --editor-comment-selection-background: rgba(242, 184, 75, 0.18) !important;
-  --error: #EB4C3E !important;
-  --warning: #F2B84B !important;
-  --link: #629AF8 !important;
-  --success: #3EC896 !important;
+  /* Code, selection & vivid Musée d'Orsay oil pigment semantic accents */
+  --code-foreground: #F8FAFC !important;
+  --editor-selection-background: rgba(92, 157, 255, 0.26) !important;
+  --editor-comment-selection-background: rgba(245, 191, 62, 0.20) !important;
+  --error: #F25547 !important;
+  --warning: #F5BF3E !important;
+  --link: #5C9DFF !important;
+  --success: #3ED29C !important;
 
   /* Musée d'Orsay Impasto Atelier design tokens */
-  --ag-accent: #EB4C3E;
-  --ag-accent-hover: #F86252;
+  --ag-accent: #F25547;
+  --ag-accent-hover: #FF6C5E;
   --ag-accent-fg: #FFFDF9;
-  --ag-accent-muted: rgba(235, 76, 62, 0.14);
-  --ag-accent-border: rgba(235, 76, 62, 0.36);
-  --ag-link-hover: #84B3FF;
-  --ag-gold: #F2B84B;
-  --ag-ochre: #F2B84B;
+  --ag-accent-muted: rgba(242, 85, 71, 0.16);
+  --ag-accent-border: rgba(242, 85, 71, 0.42);
+  --ag-link-hover: #85B8FF;
+  --ag-gold: #F5BF3E;
+  --ag-ochre: #F5BF3E;
   --ag-radius: 6px;
   --ag-composer-outer-radius: 10px;
   --ag-composer-inner-radius: 7px;
   --ag-send-radius: 6px;
-  --ag-hairline: rgba(246, 226, 184, 0.085);
-  --ag-hairline-strong: rgba(246, 226, 184, 0.165);
-  --ag-gilt-edge: rgba(242, 184, 75, 0.36);
+  --ag-hairline: rgba(246, 226, 184, 0.105);
+  --ag-hairline-strong: rgba(246, 226, 184, 0.19);
+  --ag-gilt-edge: rgba(245, 191, 62, 0.42);
 
-  /* 2-Tier Museum Gilt-Framed Composer — recessed dark-walnut/gilt outer well + floating satin gallery deck */
-  --ag-composer-tray-bg: #0A0C12;
-  --ag-composer-tray-border: rgba(246, 226, 184, 0.14);
-  --ag-composer-tray-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75), 0 22px 46px -14px rgba(0, 0, 0, 0.90);
-  --ag-composer-tray-focus-border: rgba(242, 184, 75, 0.34);
-  --ag-composer-tray-focus-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.78), 0 24px 50px -14px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(242, 184, 75, 0.14);
-  --ag-composer-card-bg: #171B26;
-  --ag-composer-card-border: rgba(246, 226, 184, 0.125);
-  --ag-composer-card-shadow: inset 0 1px 0 rgba(250, 238, 206, 0.11), 0 2px 8px -2px rgba(0, 0, 0, 0.56);
-  --ag-composer-card-focus-border: rgba(242, 184, 75, 0.44);
+  /* 2-Tier 100% Solid Opaque Museum Gilt-Framed Composer — zero background bleed */
+  --ag-composer-tray-bg: #111520;
+  --ag-composer-tray-border: rgba(246, 226, 184, 0.17);
+  --ag-composer-tray-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.72), 0 22px 46px -14px rgba(0, 0, 0, 0.90);
+  --ag-composer-tray-focus-border: rgba(245, 191, 62, 0.42);
+  --ag-composer-tray-focus-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.76), 0 24px 50px -14px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(245, 191, 62, 0.18);
+  --ag-composer-card-bg: #1C2232;
+  --ag-composer-card-border: rgba(246, 226, 184, 0.155);
+  --ag-composer-card-shadow: inset 0 1px 0 rgba(250, 238, 206, 0.12), 0 2px 8px -2px rgba(0, 0, 0, 0.56);
+  --ag-composer-card-focus-border: rgba(245, 191, 62, 0.50);
   --ag-composer-card-focus-shadow: inset 0 1px 0 rgba(252, 235, 188, 0.18), 0 4px 14px -3px rgba(0, 0, 0, 0.66);
-  --ag-composer-top-bg: rgba(246, 226, 184, 0.032);
-  --ag-composer-top-border: rgba(246, 226, 184, 0.09);
-  --ag-composer-top-fg: #D6D4CE;
-  --ag-composer-top-hover-bg: rgba(246, 226, 184, 0.08);
-  --ag-composer-top-hover-fg: #FAF7F0;
-  --ag-composer-ctrl-fg: #D6D4CE;
-  --ag-composer-ctrl-hover-bg: rgba(246, 226, 184, 0.085);
-  --ag-composer-ctrl-hover-fg: #FAF7F0;
-  --ag-composer-cancel-bg: rgba(235, 76, 62, 0.14);
-  --ag-composer-cancel-fg: #FF877B;
-  --ag-composer-cancel-hover-bg: rgba(235, 76, 62, 0.24);
+  --ag-composer-top-bg: #171D2B;
+  --ag-composer-top-border: rgba(246, 226, 184, 0.12);
+  --ag-composer-top-fg: #E2E6F0;
+  --ag-composer-top-hover-bg: #222A3D;
+  --ag-composer-top-hover-fg: #F8FAFC;
+  --ag-composer-ctrl-fg: #E2E6F0;
+  --ag-composer-ctrl-hover-bg: rgba(246, 226, 184, 0.10);
+  --ag-composer-ctrl-hover-fg: #F8FAFC;
+  --ag-composer-cancel-bg: rgba(242, 85, 71, 0.16);
+  --ag-composer-cancel-fg: #FF948A;
+  --ag-composer-cancel-hover-bg: rgba(242, 85, 71, 0.26);
   --ag-composer-cancel-hover-fg: #FFFDF9;
 
-  /* Sculpted Impasto Vermilion Palette-Knife Send Key */
-  --ag-send-btn-bg: linear-gradient(160deg, #F86252 0%, #DC3C2E 100%);
-  --ag-send-btn-bg-solid: #EB4C3E;
+  /* Sculpted Impasto Alizarin Crimson Palette-Knife Send Key */
+  --ag-send-btn-bg: linear-gradient(160deg, #FF6C5E 0%, #E04234 100%);
+  --ag-send-btn-bg-solid: #F25547;
   --ag-send-btn-fg: #FFFDF9;
-  --ag-send-btn-hover-bg: linear-gradient(160deg, #FF7464 0%, #E74638 100%);
-  --ag-send-btn-active-bg: linear-gradient(160deg, #D93B2D 0%, #C22D20 100%);
-  --ag-send-btn-border: #F26B5D;
-  --ag-send-btn-hover-border: #FF8274;
-  --ag-send-btn-shadow: inset 0 1px 0 rgba(255, 248, 234, 0.42), inset 0 -1px 0 rgba(122, 18, 12, 0.45), 0 4px 12px -3px rgba(235, 76, 62, 0.44), 0 1px 2px rgba(0, 0, 0, 0.55);
-  --ag-send-btn-hover-shadow: inset 0 1px 0 rgba(255, 250, 240, 0.50), inset 0 -1px 0 rgba(122, 18, 12, 0.42), 0 6px 16px -3px rgba(248, 98, 82, 0.50), 0 1px 3px rgba(0, 0, 0, 0.58);
+  --ag-send-btn-hover-bg: linear-gradient(160deg, #FF7D70 0%, #EE4F41 100%);
+  --ag-send-btn-active-bg: linear-gradient(160deg, #DE4032 0%, #C73022 100%);
+  --ag-send-btn-border: #FA7265;
+  --ag-send-btn-hover-border: #FF8A7E;
+  --ag-send-btn-shadow: inset 0 1px 0 rgba(255, 248, 234, 0.44), inset 0 -1px 0 rgba(122, 18, 12, 0.45), 0 4px 12px -3px rgba(242, 85, 71, 0.46), 0 1px 2px rgba(0, 0, 0, 0.55);
+  --ag-send-btn-hover-shadow: inset 0 1px 0 rgba(255, 250, 240, 0.52), inset 0 -1px 0 rgba(122, 18, 12, 0.42), 0 6px 16px -3px rgba(255, 108, 94, 0.52), 0 1px 3px rgba(0, 0, 0, 0.58);
   --ag-send-btn-active-shadow: inset 0 2px 4px rgba(102, 14, 10, 0.56), 0 1px 2px rgba(0, 0, 0, 0.48);
-  --ag-send-btn-disabled-bg: rgba(246, 226, 184, 0.05);
-  --ag-send-btn-disabled-border: rgba(246, 226, 184, 0.11);
-  --ag-send-btn-disabled-fg: #5C6170;
-  --ag-input-focus-border: rgba(242, 184, 75, 0.40);
-  --ag-input-focus-shadow: 0 0 0 1px rgba(242, 184, 75, 0.14);
+  --ag-send-btn-disabled-bg: #151A28;
+  --ag-send-btn-disabled-border: rgba(246, 226, 184, 0.14);
+  --ag-send-btn-disabled-fg: #7F8AA0;
+  --ag-input-focus-border: rgba(245, 191, 62, 0.46);
+  --ag-input-focus-shadow: 0 0 0 1px rgba(245, 191, 62, 0.16);
 
   /* Sidebar — Gallery Raking-Light Hover & Double-Bevel Exhibition Plaque Selection (ZERO single-side bars) */
-  --ag-sidebar-fg: #D6D4CE;
-  --ag-sidebar-row-fg: #C9C7C0;
-  --ag-sidebar-row-hover-bg: linear-gradient(132deg, rgba(246, 226, 184, 0.09) 0%, rgba(246, 226, 184, 0.03) 56%, rgba(246, 226, 184, 0.008) 100%);
-  --ag-sidebar-row-hover-fg: #FAF7F0;
-  --ag-sidebar-header-fg: #9DA3B4;
-  --ag-sidebar-header-title-fg: #FAF7F0;
-  --ag-sidebar-selected-bg: #1A1F2D;
-  --ag-sidebar-selected-sheen: linear-gradient(180deg, rgba(246, 226, 184, 0.075) 0%, rgba(246, 226, 184, 0.015) 100%);
-  --ag-sidebar-selected-border: rgba(242, 184, 75, 0.34);
-  --ag-sidebar-selected-inner-bevel: rgba(250, 238, 208, 0.09);
+  --ag-sidebar-fg: #E2E6F0;
+  --ag-sidebar-row-fg: #DCE2EE;
+  --ag-sidebar-row-hover-bg: linear-gradient(132deg, rgba(246, 226, 184, 0.105) 0%, rgba(246, 226, 184, 0.038) 56%, rgba(246, 226, 184, 0.01) 100%);
+  --ag-sidebar-row-hover-fg: #F8FAFC;
+  --ag-sidebar-header-fg: #A2ACC2;
+  --ag-sidebar-header-title-fg: #F8FAFC;
+  --ag-sidebar-selected-bg: #22293B;
+  --ag-sidebar-selected-sheen: linear-gradient(180deg, rgba(246, 226, 184, 0.08) 0%, rgba(246, 226, 184, 0.018) 100%);
+  --ag-sidebar-selected-border: rgba(245, 191, 62, 0.40);
+  --ag-sidebar-selected-inner-bevel: rgba(250, 238, 208, 0.10);
   --ag-sidebar-selected-drop: 0 3px 10px -4px rgba(0, 0, 0, 0.62);
-  --ag-sidebar-selected-fg: #FAF7F0;
-  --ag-sidebar-selected-muted-fg: #A3A9B8;
-  --ag-sidebar-muted-fg: #858B9C;
+  --ag-sidebar-selected-fg: #F8FAFC;
+  --ag-sidebar-selected-muted-fg: #B2BCD0;
+  --ag-sidebar-muted-fg: #9AA4BA;
 
   /* 100% opaque solid museum plate menus, popovers & dialogs */
-  --ag-menu-bg: #151924 !important;
-  --ag-menu-border: rgba(246, 226, 184, 0.155);
-  --ag-menu-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(0, 0, 0, 0.42);
-  --ag-menu-item-fg: #EAE6DC;
-  --ag-menu-item-hover-bg: #1F2536;
-  --ag-menu-item-hover-fg: #FAF7F0;
-  --ag-menu-item-hover-muted-fg: #A8AEBD;
-  --ag-menu-item-active-border: rgba(242, 184, 75, 0.30);
-  --ag-menu-header-fg: #858B9C;
-  --ag-dialog-bg: #151924 !important;
-  --ag-dialog-border: rgba(246, 226, 184, 0.165);
+  --ag-menu-bg: #1E2434 !important;
+  --ag-menu-border: rgba(246, 226, 184, 0.18);
+  --ag-menu-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.80), 0 0 0 1px rgba(0, 0, 0, 0.44);
+  --ag-menu-item-fg: #EEF2F8;
+  --ag-menu-item-hover-bg: #283044;
+  --ag-menu-item-hover-fg: #F8FAFC;
+  --ag-menu-item-hover-muted-fg: #B8C2D6;
+  --ag-menu-item-active-border: rgba(245, 191, 62, 0.36);
+  --ag-menu-header-fg: #9AA4BA;
+  --ag-dialog-bg: #1E2434 !important;
+  --ag-dialog-border: rgba(246, 226, 184, 0.19);
   --ag-dialog-shadow: 0 26px 64px -16px rgba(0, 0, 0, 0.84), 0 0 0 1px rgba(0, 0, 0, 0.48);
-  --ag-dialog-title-fg: #FAF7F0;
-  --ag-dialog-item-fg: #D6D4CE;
+  --ag-dialog-title-fg: #F8FAFC;
+  --ag-dialog-item-fg: #E2E6F0;
 
-  /* Gallery typography, Cadmium Gold inline code, recessed specimen blocks & tinted gallery user bubbles */
-  --ag-prose-fg: #D6D4CE;
-  --ag-prose-heading-fg: #FAF7F0;
-  --ag-prose-strong-fg: #FAF7F0;
-  --ag-inline-code-bg: rgba(242, 184, 75, 0.12);
-  --ag-inline-code-border: rgba(242, 184, 75, 0.26);
-  --ag-inline-code-fg: #F2C264;
-  --ag-pre-bg: #090B10;
-  --ag-code-block-bg: #090B10;
-  --ag-code-block-border: rgba(246, 226, 184, 0.11);
+  /* Gallery typography, Cadmium Gold inline code, recessed specimen blocks & 100% solid gallery user bubbles */
+  --ag-prose-fg: #E2E6F0;
+  --ag-prose-heading-fg: #F8FAFC;
+  --ag-prose-strong-fg: #F8FAFC;
+  --ag-inline-code-bg: rgba(245, 191, 62, 0.14);
+  --ag-inline-code-border: rgba(245, 191, 62, 0.30);
+  --ag-inline-code-fg: #F7CB5C;
+  --ag-pre-bg: #090B11;
+  --ag-code-block-bg: #090B11;
+  --ag-codeblock-bg: #090B11;
+  --ag-code-block-border: rgba(246, 226, 184, 0.13);
   --ag-code-block-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.65);
-  --ag-quote-bg: #131620;
-  --ag-blockquote-bg: #131620;
-  --ag-blockquote-border: rgba(242, 184, 75, 0.22);
-  --ag-table-head-bg: rgba(246, 226, 184, 0.045);
-  --ag-table-zebra-bg: rgba(246, 226, 184, 0.018);
-  --ag-user-bubble-bg: #151A26;
-  --ag-user-bubble-border: rgba(246, 226, 184, 0.13);
-  --ag-user-bubble-fg: #F6F2E9;
-  --ag-user-bubble-shadow: inset 0 1px 0 rgba(250, 238, 206, 0.08), 0 6px 18px -10px rgba(0, 0, 0, 0.56);
-  --ag-tool-card-bg: #131722;
-  --ag-tool-card-border: rgba(246, 226, 184, 0.095);
-  --ag-tool-card-header-bg: rgba(246, 226, 184, 0.032);
-  --ag-diff-add-bg: rgba(62, 200, 150, 0.11);
-  --ag-diff-add-border: rgba(62, 200, 150, 0.30);
-  --ag-diff-add-fg: #7AE8BE;
-  --ag-diff-del-bg: rgba(235, 76, 62, 0.13);
-  --ag-diff-del-border: rgba(235, 76, 62, 0.34);
-  --ag-diff-del-fg: #FF9084;
+  --ag-quote-bg: #141925;
+  --ag-blockquote-bg: #141925;
+  --ag-blockquote-border: rgba(245, 191, 62, 0.28);
+  --ag-table-head-bg: #151A27;
+  --ag-table-zebra-bg: #111520;
+  --ag-user-bubble-bg: #191F2E;
+  --ag-user-bubble-border: rgba(246, 226, 184, 0.155);
+  --ag-user-bubble-fg: #F8FAFC;
+  --ag-user-bubble-shadow: inset 0 1px 0 rgba(250, 238, 206, 0.09), 0 6px 18px -10px rgba(0, 0, 0, 0.56);
+  --ag-tool-card-bg: #161B28;
+  --ag-tool-card-border: rgba(246, 226, 184, 0.12);
+  --ag-tool-card-header-bg: #1C2232;
+  --ag-diff-add-bg: rgba(62, 210, 156, 0.13);
+  --ag-diff-add-border: rgba(62, 210, 156, 0.34);
+  --ag-diff-add-fg: #7EEBC2;
+  --ag-diff-del-bg: rgba(242, 85, 71, 0.15);
+  --ag-diff-del-border: rgba(242, 85, 71, 0.38);
+  --ag-diff-del-fg: #FF9A90;
 
   /* Studio page harmonization tokens */
-  --ag-studio-bg: #0D0F14;
-  --ag-studio-surface: #171B26;
-  --ag-studio-surface-hover: #1F2536;
-  --ag-studio-border: rgba(246, 226, 184, 0.085);
-  --ag-studio-border-strong: rgba(246, 226, 184, 0.165);
-  --ag-studio-hairline: rgba(246, 226, 184, 0.085);
-  --ag-studio-fg: #F6F2E9;
-  --ag-studio-muted: #858B9C;
-  --ag-studio-accent: #EB4C3E;
+  --ag-studio-bg: #0C0E14;
+  --ag-studio-surface: #181D2A;
+  --ag-studio-surface-hover: #22293B;
+  --ag-studio-border: rgba(246, 226, 184, 0.105);
+  --ag-studio-border-strong: rgba(246, 226, 184, 0.19);
+  --ag-studio-hairline: rgba(246, 226, 184, 0.105);
+  --ag-studio-fg: #F8FAFC;
+  --ag-studio-muted: #A2ACC2;
+  --ag-studio-accent: #F25547;
   --ag-studio-accent-fg: #FFFDF9;
-  --ag-studio-active-bg: #1A1F2D;
-  --ag-studio-active-fg: #FAF7F0;
+  --ag-studio-active-bg: #22293B;
+  --ag-studio-active-fg: #F8FAFC;
 }
 
 /* Plugin & iframe frame dark overrides */
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"],
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body,
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="light"]) body.dark {
-  --background: #0D0F14 !important;
-  --content: #0D0F14 !important;
-  --card: #171B26 !important;
-  --popover: #151924 !important;
-  --popover-foreground: #F6F2E9 !important;
-  --foreground: #F6F2E9 !important;
-  --muted-foreground: #858B9C !important;
-  --primary: #EB4C3E !important;
+  --background: #0C0E14 !important;
+  --content: #0C0E14 !important;
+  --card: #181D2A !important;
+  --popover: #1E2434 !important;
+  --popover-foreground: #F8FAFC !important;
+  --foreground: #F8FAFC !important;
+  --muted-foreground: #A2ACC2 !important;
+  --primary: #F25547 !important;
   --primary-foreground: #FFFDF9 !important;
-  --secondary: rgba(246, 226, 184, 0.065) !important;
-  --muted: rgba(246, 226, 184, 0.036) !important;
-  --placeholder: #5C6170 !important;
-  --border: rgba(246, 226, 184, 0.085) !important;
-  --link: #629AF8 !important;
-  --success: #3EC896 !important;
-  --warning: #F2B84B !important;
-  --error: #EB4C3E !important;
+  --secondary: rgba(246, 226, 184, 0.08) !important;
+  --muted: rgba(246, 226, 184, 0.048) !important;
+  --placeholder: #7F8AA0 !important;
+  --border: rgba(246, 226, 184, 0.105) !important;
+  --link: #5C9DFF !important;
+  --success: #3ED29C !important;
+  --warning: #F5BF3E !important;
+  --error: #F25547 !important;
 }

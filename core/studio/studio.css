@@ -746,7 +746,7 @@ button:focus-visible {
   box-shadow:
     inset 0 0 0 1px var(--p-accent),
     inset 0 0 0 1.8px var(--p-send-ring, rgba(255, 248, 236, 0.45)),
-    0 2px 6px -1px rgba(209, 68, 30, 0.36);
+    0 2px 6px -1px rgba(242, 92, 59, 0.38);
   transform: rotate(-1.2deg);
 }
 
@@ -798,7 +798,7 @@ button:focus-visible {
   box-shadow:
     inset 0 0 0 1px var(--p-accent),
     inset 0 0 0 1.7px var(--p-send-ring, rgba(255, 248, 236, 0.48)),
-    0 1.5px 4px -1px rgba(209, 68, 30, 0.44);
+    0 1.5px 4px -1px rgba(242, 92, 59, 0.44);
 }
 
 /* ------------------------------------------------------------
@@ -920,10 +920,10 @@ button:focus-visible {
   width: 14px;
   height: 12px;
   border-radius: 3px;
-  background: var(--p-send-bg, var(--p-signal, #EB4C3E));
+  background: var(--p-send-bg, var(--p-signal, #F25547));
   box-shadow:
-    inset 0 1px 0 rgba(255, 248, 232, 0.42),
-    0 1.5px 4px -1px rgba(220, 59, 46, 0.45);
+    inset 0 1px 0 rgba(255, 248, 232, 0.44),
+    0 1.5px 4px -1px rgba(242, 85, 71, 0.46);
 }
 
 .ag-st-stage[data-preview="monolith"] .ag-st-tele-bars {
