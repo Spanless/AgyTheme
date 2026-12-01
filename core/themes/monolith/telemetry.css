@@ -1,22 +1,22 @@
 /* ==========================================================================
-   瑞士画册 (Monolith Swiss Editorial v4) — Swiss Information-Design Telemetry
-   Edward Tufte / Josef Müller-Brockmann Pure Data Palette (ZERO Cyan / ZERO Blue)
+   瑞士画册 (Monolith Swiss Editorial v5) — Vivid Swiss/Bauhaus Telemetry
+   Clean Solid Dock Surfaces · Vivid Unfiltered Bauhaus Primary Data Palette
    All selectors strictly scoped under html[data-ag-theme="monolith"]
    ========================================================================== */
 
-/* 1. Swiss Information-Design Telemetry Bridge Tokens — Dark (暗夜画册 · 哑光炭黑红) */
+/* 1. Vivid Swiss/Bauhaus Telemetry Bridge Tokens — Dark */
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"],
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]):has(> body.dark),
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark {
-  --ag-theme-c-cache: #C8C8CE;
-  --ag-theme-c-fresh: #E5483B;
-  --ag-theme-c-think: #D4A55E;
-  --ag-theme-c-resp: #7E7E86;
-  --ag-theme-c-mcp: #A4A4AC;
-  --ag-theme-c-wait: rgba(126, 126, 134, 0.34);
-  --ag-theme-c-cp: #C8C8CE;
-  --ag-theme-c-curve: #E5483B;
+  --ag-theme-c-cache: #4B8DF8;
+  --ag-theme-c-fresh: #F04438;
+  --ag-theme-c-think: #F5B727;
+  --ag-theme-c-resp: #A78BFA;
+  --ag-theme-c-mcp: #F04438;
+  --ag-theme-c-wait: rgba(139, 141, 152, 0.34);
+  --ag-theme-c-cp: #4B8DF8;
+  --ag-theme-c-curve: #F04438;
   --ag-theme-bar-radius: 0px;
   --ag-theme-pill-radius: 4px;
   --ag-theme-num-font: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Inter', -apple-system, sans-serif;
@@ -26,84 +26,84 @@ html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark {
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #C4C4CA;
-  --ag-lm-ink-3: #82828A;
-  --ag-lm-hover: rgba(234, 234, 239, 0.065);
-  --ag-lm-open: rgba(234, 234, 239, 0.105);
-  --ag-lm-sep: rgba(234, 234, 239, 0.14);
-  --ag-lm-ring-trk: rgba(234, 234, 239, 0.13);
-  --ag-lm-ring: #E5483B;
-  --ag-lm-warn: #D4A55E;
-  --ag-lm-crit: #E5483B;
-  --ag-lm-cp: #C8C8CE;
-  --ag-lm-warn-bg: rgba(212, 165, 94, 0.14);
-  --ag-lm-crit-bg: rgba(229, 72, 59, 0.14);
-  --ag-lm-shim: rgba(200, 200, 206, 0.48);
-  --ag-lm-shim-hi: #E5483B;
-  --ag-lm-shim-cp: rgba(200, 200, 206, 0.50);
-  --ag-lm-shim-cp-hi: #E8E8EC;
-  --ag-lm-shim-slow: rgba(212, 165, 94, 0.52);
-  --ag-lm-shim-slow-hi: #E5BC7C;
-  --ag-lm-shim-err: rgba(229, 72, 59, 0.56);
-  --ag-lm-shim-err-hi: #FF786C;
+  --ag-lm-ink: #DCDCE2;
+  --ag-lm-ink-3: #8B8D98;
+  --ag-lm-hover: rgba(255, 255, 255, 0.065);
+  --ag-lm-open: rgba(255, 255, 255, 0.105);
+  --ag-lm-sep: rgba(255, 255, 255, 0.12);
+  --ag-lm-ring-trk: rgba(255, 255, 255, 0.13);
+  --ag-lm-ring: #4B8DF8;
+  --ag-lm-warn: #F5B727;
+  --ag-lm-crit: #F04438;
+  --ag-lm-cp: #A78BFA;
+  --ag-lm-warn-bg: rgba(245, 183, 39, 0.14);
+  --ag-lm-crit-bg: rgba(240, 68, 56, 0.14);
+  --ag-lm-shim: rgba(75, 141, 248, 0.56);
+  --ag-lm-shim-hi: #8AB8FF;
+  --ag-lm-shim-cp: rgba(167, 139, 250, 0.56);
+  --ag-lm-shim-cp-hi: #D4C5FF;
+  --ag-lm-shim-slow: rgba(245, 183, 39, 0.56);
+  --ag-lm-shim-slow-hi: #FCD56C;
+  --ag-lm-shim-err: rgba(240, 68, 56, 0.58);
+  --ag-lm-shim-err-hi: #FF7B70;
 }
 
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  --ag-tt-bg: #1D1D20;
-  --ag-dk-bg: #111113;
-  --ag-dk-track-bg: rgba(234, 234, 239, 0.04);
-  --ag-dk-pill-active-bg: #252529;
-  --ag-dk-pill-active-border: rgba(234, 234, 239, 0.22);
+  --ag-tt-bg: #18181B;
+  --ag-dk-bg: #0E0E10;
+  --ag-dk-track-bg: rgba(255, 255, 255, 0.04);
+  --ag-dk-pill-active-bg: #232328;
+  --ag-dk-pill-active-border: rgba(255, 255, 255, 0.16);
   --ag-dk-pill-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.36);
-  --ag-tt-border: rgba(234, 234, 239, 0.10);
-  --ag-tt-border-strong: rgba(234, 234, 239, 0.22);
-  --ag-tt-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.64), 0 1px 0 rgba(234, 234, 239, 0.05);
-  --ag-tt-surface: rgba(234, 234, 239, 0.038);
-  --ag-tt-surface-hover: rgba(234, 234, 239, 0.068);
-  --ag-tt-surface-active: rgba(234, 234, 239, 0.095);
-  --ag-tt-hairline: rgba(234, 234, 239, 0.10);
-  --ag-tt-ink: #E8E8EC;
-  --ag-tt-ink-2: #C4C4CA;
-  --ag-tt-ink-3: #82828A;
-  --ag-tt-ink-4: #5E5E66;
-  --ag-tt-track: rgba(234, 234, 239, 0.085);
-  --ag-tt-accent: #E5483B;
+  --ag-tt-border: rgba(255, 255, 255, 0.09);
+  --ag-tt-border-strong: rgba(255, 255, 255, 0.16);
+  --ag-tt-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --ag-tt-surface: rgba(255, 255, 255, 0.035);
+  --ag-tt-surface-hover: rgba(255, 255, 255, 0.065);
+  --ag-tt-surface-active: #232328;
+  --ag-tt-hairline: rgba(255, 255, 255, 0.09);
+  --ag-tt-ink: #FAFAFC;
+  --ag-tt-ink-2: #DCDCE2;
+  --ag-tt-ink-3: #8B8D98;
+  --ag-tt-ink-4: #62646E;
+  --ag-tt-track: rgba(255, 255, 255, 0.085);
+  --ag-tt-accent: #F04438;
   --ag-tt-accent-fg: #FFFFFF;
-  --ag-tt-accent-bg: rgba(229, 72, 59, 0.14);
-  --ag-c-cache: #C8C8CE;
-  --ag-c-fresh: #E5483B;
-  --ag-c-think: #D4A55E;
-  --ag-c-resp: #7E7E86;
-  --ag-c-mcp: #A4A4AC;
-  --ag-c-wait: rgba(126, 126, 134, 0.34);
-  --ag-c-cp: #C8C8CE;
-  --ag-c-curve: #E5483B;
-  --ag-c-warn: #D4A55E;
-  --ag-c-warn-bg: rgba(212, 165, 94, 0.13);
-  --ag-c-warn-border: rgba(212, 165, 94, 0.28);
-  --ag-c-crit: #E5483B;
-  --ag-c-crit-bg: rgba(229, 72, 59, 0.13);
-  --ag-c-crit-border: rgba(229, 72, 59, 0.30);
+  --ag-tt-accent-bg: rgba(240, 68, 56, 0.14);
+  --ag-c-cache: #4B8DF8;
+  --ag-c-fresh: #F04438;
+  --ag-c-think: #F5B727;
+  --ag-c-resp: #A78BFA;
+  --ag-c-mcp: #F04438;
+  --ag-c-wait: rgba(139, 141, 152, 0.34);
+  --ag-c-cp: #4B8DF8;
+  --ag-c-curve: #F04438;
+  --ag-c-warn: #F5B727;
+  --ag-c-warn-bg: rgba(245, 183, 39, 0.14);
+  --ag-c-warn-border: rgba(245, 183, 39, 0.30);
+  --ag-c-crit: #F04438;
+  --ag-c-crit-bg: rgba(240, 68, 56, 0.14);
+  --ag-c-crit-border: rgba(240, 68, 56, 0.32);
   --ag-dk-bar-radius: 0px;
   --ag-dk-pill-radius: 4px;
   --ag-dk-num-font: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Inter', -apple-system, sans-serif;
 }
 
-/* 2. Swiss Information-Design Telemetry Bridge Tokens — Light (瑞士画册 · 纯净白红) */
+/* 2. Vivid Swiss/Bauhaus Telemetry Bridge Tokens — Light */
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"],
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body {
-  --ag-theme-c-cache: #242428;
-  --ag-theme-c-fresh: #DC3B2E;
-  --ag-theme-c-think: #B08438;
-  --ag-theme-c-resp: #8C8C92;
-  --ag-theme-c-mcp: #5C5C62;
-  --ag-theme-c-wait: rgba(140, 140, 146, 0.28);
-  --ag-theme-c-cp: #242428;
-  --ag-theme-c-curve: #DC3B2E;
+  --ag-theme-c-cache: #2563EB;
+  --ag-theme-c-fresh: #E03126;
+  --ag-theme-c-think: #E09F1F;
+  --ag-theme-c-resp: #7C3AED;
+  --ag-theme-c-mcp: #E03126;
+  --ag-theme-c-wait: rgba(107, 110, 120, 0.28);
+  --ag-theme-c-cp: #2563EB;
+  --ag-theme-c-curve: #E03126;
   --ag-theme-bar-radius: 0px;
   --ag-theme-pill-radius: 4px;
   --ag-theme-num-font: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Inter', -apple-system, sans-serif;
@@ -113,76 +113,84 @@ html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body {
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #36363A;
-  --ag-lm-ink-3: #74747A;
-  --ag-lm-hover: rgba(22, 22, 24, 0.055);
-  --ag-lm-open: rgba(22, 22, 24, 0.085);
-  --ag-lm-sep: rgba(22, 22, 24, 0.14);
-  --ag-lm-ring-trk: rgba(22, 22, 24, 0.12);
-  --ag-lm-ring: #DC3B2E;
-  --ag-lm-warn: #B08438;
-  --ag-lm-crit: #DC3B2E;
-  --ag-lm-cp: #242428;
-  --ag-lm-warn-bg: rgba(176, 132, 56, 0.11);
-  --ag-lm-crit-bg: rgba(220, 59, 46, 0.10);
-  --ag-lm-shim: rgba(54, 54, 58, 0.48);
-  --ag-lm-shim-hi: #DC3B2E;
-  --ag-lm-shim-cp: rgba(36, 36, 40, 0.50);
-  --ag-lm-shim-cp-hi: #161618;
-  --ag-lm-shim-slow: rgba(176, 132, 56, 0.52);
-  --ag-lm-shim-slow-hi: #B08438;
-  --ag-lm-shim-err: rgba(220, 59, 46, 0.56);
-  --ag-lm-shim-err-hi: #DC3B2E;
+  --ag-lm-ink: #27272A;
+  --ag-lm-ink-3: #6B6E78;
+  --ag-lm-hover: rgba(17, 17, 20, 0.055);
+  --ag-lm-open: rgba(17, 17, 20, 0.085);
+  --ag-lm-sep: rgba(17, 17, 20, 0.12);
+  --ag-lm-ring-trk: rgba(17, 17, 20, 0.12);
+  --ag-lm-ring: #2563EB;
+  --ag-lm-warn: #E09F1F;
+  --ag-lm-crit: #E03126;
+  --ag-lm-cp: #7C3AED;
+  --ag-lm-warn-bg: rgba(224, 159, 31, 0.12);
+  --ag-lm-crit-bg: rgba(224, 49, 38, 0.09);
+  --ag-lm-shim: rgba(37, 99, 235, 0.52);
+  --ag-lm-shim-hi: #2563EB;
+  --ag-lm-shim-cp: rgba(124, 58, 237, 0.52);
+  --ag-lm-shim-cp-hi: #7C3AED;
+  --ag-lm-shim-slow: rgba(224, 159, 31, 0.54);
+  --ag-lm-shim-slow-hi: #E09F1F;
+  --ag-lm-shim-err: rgba(224, 49, 38, 0.56);
+  --ag-lm-shim-err-hi: #E03126;
 }
 
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
   --ag-tt-bg: #FFFFFF;
-  --ag-dk-bg: #F2F1EE;
-  --ag-dk-track-bg: rgba(22, 22, 24, 0.045);
+  --ag-dk-bg: #F7F7F9;
+  --ag-dk-track-bg: rgba(17, 17, 20, 0.04);
   --ag-dk-pill-active-bg: #FFFFFF;
-  --ag-dk-pill-active-border: rgba(22, 22, 24, 0.22);
-  --ag-dk-pill-active-shadow: 0 1px 2px rgba(22, 22, 24, 0.08);
-  --ag-tt-border: rgba(22, 22, 24, 0.11);
-  --ag-tt-border-strong: rgba(22, 22, 24, 0.22);
-  --ag-tt-shadow: 0 10px 26px -8px rgba(22, 22, 24, 0.14), 0 1px 0 rgba(22, 22, 24, 0.05);
-  --ag-tt-surface: rgba(22, 22, 24, 0.036);
-  --ag-tt-surface-hover: rgba(22, 22, 24, 0.062);
-  --ag-tt-surface-active: #EAE8E3;
-  --ag-tt-hairline: rgba(22, 22, 24, 0.11);
-  --ag-tt-ink: #161618;
-  --ag-tt-ink-2: #36363A;
-  --ag-tt-ink-3: #74747A;
-  --ag-tt-ink-4: #9A9AA0;
-  --ag-tt-track: rgba(22, 22, 24, 0.09);
-  --ag-tt-accent: #DC3B2E;
+  --ag-dk-pill-active-border: rgba(17, 17, 20, 0.16);
+  --ag-dk-pill-active-shadow: 0 1px 2px rgba(17, 17, 20, 0.07);
+  --ag-tt-border: rgba(17, 17, 20, 0.09);
+  --ag-tt-border-strong: rgba(17, 17, 20, 0.16);
+  --ag-tt-shadow: 0 10px 26px -8px rgba(17, 17, 20, 0.14), 0 1px 0 rgba(17, 17, 20, 0.05);
+  --ag-tt-surface: rgba(17, 17, 20, 0.032);
+  --ag-tt-surface-hover: rgba(17, 17, 20, 0.058);
+  --ag-tt-surface-active: #EAECEF;
+  --ag-tt-hairline: rgba(17, 17, 20, 0.09);
+  --ag-tt-ink: #09090B;
+  --ag-tt-ink-2: #27272A;
+  --ag-tt-ink-3: #6B6E78;
+  --ag-tt-ink-4: #90939E;
+  --ag-tt-track: rgba(17, 17, 20, 0.085);
+  --ag-tt-accent: #E03126;
   --ag-tt-accent-fg: #FFFFFF;
-  --ag-tt-accent-bg: rgba(220, 59, 46, 0.095);
-  --ag-c-cache: #242428;
-  --ag-c-fresh: #DC3B2E;
-  --ag-c-think: #B08438;
-  --ag-c-resp: #8C8C92;
-  --ag-c-mcp: #5C5C62;
-  --ag-c-wait: rgba(140, 140, 146, 0.28);
-  --ag-c-cp: #242428;
-  --ag-c-curve: #DC3B2E;
-  --ag-c-warn: #B08438;
-  --ag-c-warn-bg: rgba(176, 132, 56, 0.11);
-  --ag-c-warn-border: rgba(176, 132, 56, 0.26);
-  --ag-c-crit: #DC3B2E;
-  --ag-c-crit-bg: rgba(220, 59, 46, 0.095);
-  --ag-c-crit-border: rgba(220, 59, 46, 0.28);
+  --ag-tt-accent-bg: rgba(224, 49, 38, 0.09);
+  --ag-c-cache: #2563EB;
+  --ag-c-fresh: #E03126;
+  --ag-c-think: #E09F1F;
+  --ag-c-resp: #7C3AED;
+  --ag-c-mcp: #E03126;
+  --ag-c-wait: rgba(107, 110, 120, 0.28);
+  --ag-c-cp: #2563EB;
+  --ag-c-curve: #E03126;
+  --ag-c-warn: #E09F1F;
+  --ag-c-warn-bg: rgba(224, 159, 31, 0.12);
+  --ag-c-warn-border: rgba(224, 159, 31, 0.28);
+  --ag-c-crit: #E03126;
+  --ag-c-crit-bg: rgba(224, 49, 38, 0.09);
+  --ag-c-crit-border: rgba(224, 49, 38, 0.28);
   --ag-dk-bar-radius: 0px;
   --ag-dk-pill-radius: 4px;
   --ag-dk-num-font: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Inter', -apple-system, sans-serif;
 }
 
-/* 3. Swiss Information-Design Poster Layout (#ag-telemetry-dock) */
+/* 3. Swiss Information-Design Poster Layout (#ag-telemetry-dock — clean solid ground, zero glow wash) */
 html[data-ag-theme="monolith"] #ag-telemetry-dock {
   background-color: var(--ag-dk-bg) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-color: var(--ag-tt-border) !important;
   border-radius: 0 !important;
+}
+
+/* Distinct 4-color Swiss/Bauhaus context breakdown (msg violet · mcp red · tools blue · sys yellow) */
+html[data-ag-theme="monolith"] #ag-telemetry-dock i.ag-c-ctx-msg {
+  background-color: var(--ag-c-resp) !important;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock-btn.is-active {
@@ -285,15 +293,15 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-svg[data-level="compacte
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-line {
   stroke: var(--ag-ctx-col) !important;
-  stroke-width: 1.65;
+  stroke-width: 1.75;
   stroke-linecap: square;
   stroke-linejoin: miter;
-  opacity: 0.92;
+  opacity: 0.96;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-area {
   fill: var(--ag-ctx-col) !important;
-  fill-opacity: 0.08;
+  fill-opacity: 0.10;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-dot {
@@ -393,7 +401,7 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock :is(.ag-dk-fbadge, .ag-dk-pin)
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-fbadge.is-good {
-  border-color: color-mix(in srgb, var(--ag-c-cache) 34%, transparent) !important;
+  border-color: color-mix(in srgb, var(--ag-c-cache) 38%, transparent) !important;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-fbadge.is-warn {
@@ -422,6 +430,9 @@ html[data-ag-theme="monolith"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)
 html[data-ag-theme="monolith"] :is(#ag-live-metrics-tooltip, #ag-telemetry-hover) {
   border-radius: var(--ag-dk-pill-radius, 4px) !important;
   border-color: var(--ag-tt-border-strong) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 html[data-ag-theme="monolith"] #ag-live-metrics-tooltip .ag-tt-live-chip,

@@ -1,7 +1,7 @@
 /* ==========================================================================
-   瑞士画册 (Monolith Swiss Editorial v4)
-   Modern Swiss International Graphic Design — Clean White/Red & Matte Carbon/Red
-   Pure Ambient Edge Skylight (纯色天光) · Crisp 1px Hairline Grid · 4px Radius
+   瑞士画册 (Monolith Swiss Editorial v5)
+   Zero-Filter Crystal-Clear Ground · Razor-Sharp Typography · Vivid Swiss/Bauhaus Accents
+   Crisp 1px Hairline Grid · 4px Radius · Zero Radial Glow / Zero Blur Haze
    All selectors strictly scoped under html[data-ag-theme="monolith"]
    ========================================================================== */
 
@@ -455,6 +455,10 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .
   color: var(--ag-prose-fg);
 }
 
+html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .markdown) :is(p, li) {
+  color: var(--ag-prose-fg);
+}
+
 html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .markdown) :is(p, li, blockquote) {
   line-height: 1.72 !important;
 }
@@ -484,32 +488,38 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) h3 {
   margin-bottom: 0.45em;
 }
 
-html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .markdown) :is(h4, h5, h6, strong, b) {
+html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .markdown) :is(h4, h5, h6) {
   font-weight: 600 !important;
   letter-spacing: 0 !important;
   color: var(--ag-prose-heading-fg) !important;
 }
 
-/* Editorial Links — Clean Graphite Ink + Swiss Red Hairline Underline (Zero Blue) */
+html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .markdown) :is(strong, b) {
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  color: var(--ag-prose-strong-fg) !important;
+}
+
+/* Editorial Links — Vivid Unfiltered Swiss Cobalt Ink & Hairline Underline */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) a {
-  color: var(--ag-prose-heading-fg);
+  color: var(--link) !important;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
-  text-decoration-color: color-mix(in srgb, var(--ag-accent) 48%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--link) 42%, transparent);
   transition: color 120ms ease, text-decoration-color 120ms ease;
 }
 
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) a:hover {
-  color: var(--ag-accent);
-  text-decoration-color: var(--ag-accent);
+  color: var(--ag-link-hover) !important;
+  text-decoration-color: var(--ag-link-hover);
 }
 
 /* Blockquote — Crisp Closed-Hairline Swiss Callout Plate (4px Radius, ZERO Left Bar) */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) blockquote {
   border: 1px solid var(--ag-blockquote-border) !important;
   border-radius: var(--ag-radius, 4px) !important;
-  background-color: var(--ag-blockquote-bg) !important;
+  background-color: var(--ag-quote-bg, var(--ag-blockquote-bg)) !important;
   padding: 0.84em 1.15em !important;
   margin: 1em 0 !important;
   color: var(--secondary-foreground) !important;
@@ -532,18 +542,18 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) hr {
   margin: 1.55em 0 !important;
 }
 
-/* Lists — Clean Geometric Square Markers & Tabular Ordered Numerals */
+/* Lists — Clean Geometric Square Markers & Tabular Ordered Numerals in Vivid International Red */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) ul {
   list-style-type: square;
 }
 
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) ul li:not(:has(> input[type="checkbox"]))::marker {
-  color: var(--muted-foreground);
+  color: var(--ag-accent);
 }
 
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) ol li::marker {
-  color: var(--muted-foreground);
-  font-weight: 500;
+  color: var(--ag-accent);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -575,7 +585,7 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) tbod
   background-color: var(--ag-table-zebra-bg);
 }
 
-/* Inline Code — Clean 4px Specimen Index Plate */
+/* Inline Code — Vivid International Red 4px Specimen Pill */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .markdown) :not(pre) > code {
   background-color: var(--ag-inline-code-bg) !important;
   border: 1px solid var(--ag-inline-code-border) !important;
@@ -588,7 +598,7 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .
 
 /* Code Blocks — Crisp Swiss Specimen Code Plate (Closed 1px Frame, 4px Radius, Zero Muddy Shadows) */
 html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) pre {
-  background-color: var(--ag-code-block-bg) !important;
+  background-color: var(--ag-pre-bg, var(--ag-code-block-bg)) !important;
   border: 1px solid var(--ag-code-block-border) !important;
   border-radius: var(--ag-radius, 4px) !important;
   box-shadow: none !important;
@@ -605,7 +615,8 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) pre 
 
 /* Crisp Editorial Keycap <kbd> */
 html[data-ag-theme="monolith"] kbd {
-  background-color: var(--ag-inline-code-bg);
+  background-color: var(--secondary);
+  color: var(--foreground);
   border: 1px solid var(--ag-hairline-strong);
   box-shadow: 0 1px 0 var(--ag-hairline);
   padding: 0.08em 0.4em;
@@ -806,6 +817,8 @@ html[data-ag-theme="monolith"] [role="dialog"] {
   border: 1px solid var(--ag-dialog-border) !important;
   box-shadow: var(--ag-dialog-shadow) !important;
   isolation: isolate;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 html[data-ag-theme="monolith"] [role="dialog"] :is(h2, h3) {
@@ -868,15 +881,16 @@ html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb:active {
   background: var(--foreground);
 }
 
-/* 10. Pure Ambient Edge Skylight (纯色天光) & Empty-Home Swiss Graphic Proportion Centerpiece
-       ZERO concrete noise, ZERO formwork seams, ZERO tie-hole dots, ZERO diagonal beam */
-html[data-ag-theme="monolith"] body[data-has-browser-hole="true"] :is(#ag-monolith-skylight, #ag-monolith-home-stage),
-html[data-ag-theme="monolith"]:has([data-has-browser-hole="true"]) :is(#ag-monolith-skylight, #ag-monolith-home-stage),
-html[data-ag-theme="monolith"][data-ag-studio-open="true"] :is(#ag-monolith-skylight, #ag-monolith-home-stage) {
+/* 10. Empty-Home-Only Swiss Graphic Proportion Centerpiece (Circle + Hairline Horizon + Solitary Red Focal Dot)
+       ZERO skylight wash, ZERO radial glow gradients, ZERO noise, ZERO blur haze */
+html[data-ag-theme="monolith"] body[data-has-browser-hole="true"] #ag-monolith-home-stage,
+html[data-ag-theme="monolith"]:has([data-has-browser-hole="true"]) #ag-monolith-home-stage,
+html[data-ag-theme="monolith"][data-ag-studio-open="true"] #ag-monolith-home-stage {
   display: none !important;
+  opacity: 0 !important;
 }
 
-html[data-ag-theme="monolith"] #ag-monolith-skylight,
+/* Empty Home Screen ONLY: Swiss Graphic Proportion Circle + Hairline Horizon + Solitary Red Focal Dot */
 html[data-ag-theme="monolith"] #ag-monolith-home-stage {
   position: fixed;
   pointer-events: none !important;
@@ -885,24 +899,6 @@ html[data-ag-theme="monolith"] #ag-monolith-home-stage {
   z-index: 1;
   overflow: hidden;
   contain: layout paint style;
-}
-
-/* Active Chat & Home: whisper-quiet pure single-tone top-edge skylight fading cleanly to 0% before text column */
-html[data-ag-theme="monolith"] #ag-monolith-skylight {
-  background: radial-gradient(
-    ellipse 68% 34% at 50% -12%,
-    var(--ag-skylight-glow) 0%,
-    transparent 100%
-  );
-  transition: opacity 220ms ease;
-}
-
-html[data-ag-theme="monolith"] #ag-monolith-skylight[data-hidden="true"] {
-  opacity: 0;
-}
-
-/* Empty Home Screen ONLY: Swiss Graphic Proportion Circle + Hairline Horizon + Solitary Red Focal Dot */
-html[data-ag-theme="monolith"] #ag-monolith-home-stage {
   opacity: 0;
   transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -915,14 +911,12 @@ html[data-ag-theme="monolith"] #ag-monolith-home-stage[data-compact="true"] {
   opacity: 0;
 }
 
-html[data-ag-theme="monolith"] #ag-monolith-home-stage[data-reduced-motion="true"],
-html[data-ag-theme="monolith"] #ag-monolith-skylight[data-reduced-motion="true"] {
+html[data-ag-theme="monolith"] #ag-monolith-home-stage[data-reduced-motion="true"] {
   transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-ag-theme="monolith"] #ag-monolith-home-stage,
-  html[data-ag-theme="monolith"] #ag-monolith-skylight {
+  html[data-ag-theme="monolith"] #ag-monolith-home-stage {
     transition: none !important;
   }
 }

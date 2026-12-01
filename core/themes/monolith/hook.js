@@ -1,16 +1,14 @@
-// 瑞士画册 (Monolith Swiss Editorial v4) runtime hook
+// 瑞士画册 (Monolith Swiss Editorial v5) runtime hook
 // Plain function body compiled into THEME_HOOKS["monolith"] = function(ctx) { ... }
-// Mounts two non-intrusive pointer-events:none layers with data-ag-scene-bg="true" at z-index: 1:
-// 1. #ag-monolith-skylight: whisper-quiet single-tone top-edge ambient skylight falloff (纯色天光),
-//    fading cleanly to 0% before reaching the text column over a 100% spotless canvas.
-// 2. #ag-monolith-home-stage: empty home screen ONLY Swiss Graphic Proportion Circle +
-//    Hairline Horizon + Solitary Red Focal Dot behind the greeting, smoothly fading to
-//    opacity: 0 the instant any conversation begins.
-// Strictly hidden whenever [data-has-browser-hole="true"] or [data-ag-studio-open="true"] is active.
+// Mounts ONLY the empty-home-only non-intrusive pointer-events:none layer (#ag-monolith-home-stage)
+// with data-ag-scene-bg="true" at z-index: 1:
+// - Swiss Geometric Proportion Circle + Hairline Horizon + Solitary Red Focal Dot behind the greeting.
+// - Zero skylight wash, zero radial glow, zero noise overlays over active conversations.
+// - Strictly opacity: 0 during active conversation, Studio open, or [data-has-browser-hole="true"].
 
 var SVG_NS = 'http://www.w3.org/2000/svg';
-var SKYLIGHT_ID = 'ag-monolith-skylight';
 var HOME_STAGE_ID = 'ag-monolith-home-stage';
+var LEGACY_SKYLIGHT_ID = 'ag-monolith-skylight';
 var LEGACY_OVERLAY_ID = 'ag-monolith-overlay';
 var LEGACY_BEAM_ID = 'ag-monolith-beam-layer';
 var LAYER_ATTR = 'data-ag-monolith-layer';
@@ -25,7 +23,6 @@ var isPluginFrame = Boolean(
   (rootEl && typeof rootEl.getAttribute === 'function' && rootEl.getAttribute('data-ag-page-type') === 'plugin')
 );
 
-var skylightEl = null;
 var homeStageEl = null;
 var targetEl = null;
 var resizeObs = null;
@@ -54,7 +51,6 @@ function isReducedMotion() {
 
 function applyReducedMotionState() {
   var reduced = isReducedMotion() ? 'true' : 'false';
-  if (skylightEl) skylightEl.setAttribute('data-reduced-motion', reduced);
   if (homeStageEl) homeStageEl.setAttribute('data-reduced-motion', reduced);
 }
 
@@ -219,17 +215,6 @@ function svgEl(tag, attrs) {
   return node;
 }
 
-function buildSkylightLayer(mode) {
-  var el = doc.createElement('div');
-  el.id = SKYLIGHT_ID;
-  el.setAttribute(LAYER_ATTR, 'true');
-  el.setAttribute('data-ag-scene-bg', 'true');
-  el.setAttribute('aria-hidden', 'true');
-  el.setAttribute('data-mode', mode === 'dark' ? 'dark' : 'light');
-  el.setAttribute('data-hidden', 'false');
-  return el;
-}
-
 function buildHomeStageLayer(mode) {
   var el = doc.createElement('div');
   el.id = HOME_STAGE_ID;
@@ -315,15 +300,11 @@ function applyLayerRect(layer, rect) {
 }
 
 function syncLayout() {
-  if (!mounted || !skylightEl) return;
+  if (!mounted || !homeStageEl) return;
 
   if (hasAnyBrowserHole() || isStudioVisible()) {
-    skylightEl.style.display = 'none';
-    skylightEl.setAttribute('data-hidden', 'true');
-    if (homeStageEl) {
-      homeStageEl.style.display = 'none';
-      homeStageEl.setAttribute('data-visible', 'false');
-    }
+    homeStageEl.style.display = 'none';
+    homeStageEl.setAttribute('data-visible', 'false');
     lastIsHome = false;
     return;
   }
@@ -349,12 +330,6 @@ function syncLayout() {
 
   var stageRect = rect || { top: 0, left: 0, width: vw, height: vh };
   var isCompact = stageRect.width < COMPACT_MIN_W || stageRect.height < COMPACT_MIN_H;
-
-  skylightEl.style.display = '';
-  skylightEl.setAttribute('data-hidden', 'false');
-  applyLayerRect(skylightEl, rect);
-
-  if (!homeStageEl) return;
 
   homeStageEl.style.display = '';
   applyLayerRect(homeStageEl, rect);
@@ -395,10 +370,10 @@ function scheduleSync() {
 
 function isIgnoredMutationTarget(node) {
   if (!node || node.nodeType !== 1) return false;
-  if (node === skylightEl || node === homeStageEl) return true;
+  if (node === homeStageEl) return true;
   if (typeof node.closest === 'function') {
     var selector =
-      '#' + SKYLIGHT_ID + ', #' + HOME_STAGE_ID +
+      '#' + HOME_STAGE_ID +
       ', [data-lexical-editor="true"], [role="listbox"], [role="menu"]' +
       ', [data-radix-popper-content-wrapper], [class*="bottom-full"]' +
       ', #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-telemetry-dock';
@@ -414,7 +389,7 @@ function isIgnoredMutationTarget(node) {
 
 function removeStaleLayers() {
   if (!doc) return;
-  var ids = [SKYLIGHT_ID, HOME_STAGE_ID, LEGACY_OVERLAY_ID, LEGACY_BEAM_ID];
+  var ids = [HOME_STAGE_ID, LEGACY_SKYLIGHT_ID, LEGACY_OVERLAY_ID, LEGACY_BEAM_ID];
   for (var j = 0; j < ids.length; j++) {
     try {
       var existing = typeof doc.getElementById === 'function' ? doc.getElementById(ids[j]) : null;
@@ -472,11 +447,6 @@ function unmount() {
   resizeHandler = null;
   targetEl = null;
 
-  if (skylightEl && skylightEl.parentNode) {
-    try { skylightEl.parentNode.removeChild(skylightEl); } catch (e) {}
-  }
-  skylightEl = null;
-
   if (homeStageEl && homeStageEl.parentNode) {
     try { homeStageEl.parentNode.removeChild(homeStageEl); } catch (e) {}
   }
@@ -494,10 +464,8 @@ function mount() {
   mounted = true;
   var initialMode = (ctx && ctx.mode) || (rootEl && rootEl.getAttribute && rootEl.getAttribute('data-ag-theme-mode')) || 'light';
 
-  skylightEl = buildSkylightLayer(initialMode);
   homeStageEl = buildHomeStageLayer(initialMode);
   applyReducedMotionState();
-  body.appendChild(skylightEl);
   body.appendChild(homeStageEl);
 
   if (typeof ResizeObserver !== 'undefined') {
@@ -578,12 +546,9 @@ function mount() {
 }
 
 function update(mode) {
-  if (!mounted || !skylightEl) return;
+  if (!mounted || !homeStageEl) return;
   var nextMode = mode === 'dark' ? 'dark' : 'light';
-  skylightEl.setAttribute('data-mode', nextMode);
-  if (homeStageEl) {
-    homeStageEl.setAttribute('data-mode', nextMode);
-  }
+  homeStageEl.setAttribute('data-mode', nextMode);
   scheduleSync();
 }
 
