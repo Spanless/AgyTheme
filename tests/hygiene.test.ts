@@ -33,7 +33,28 @@ test('neutral base CSS, telemetry CSS, and runtime JS follow theme pack architec
   expect(telemetryCss).toContain('var(--ag-theme-c-mcp');
   expect(telemetryCss).toContain('var(--ag-theme-c-curve');
   expect(telemetryCss).toContain('var(--ag-theme-bar-radius');
+  expect(telemetryCss).toContain('#ag-telemetry-dock-btn');
   expect(telemetryCss).not.toContain('.ag-dk-hrow');
+  expect(telemetryCss).not.toMatch(/^#ag-telemetry-dock(\s|\{)/m);
+  expect(telemetryCss).not.toMatch(/^#ag-telemetry-hover(\s|\{)/m);
+  expect(telemetryCss).not.toContain('@container ag-dock');
+
+  const dockCss = fs.readFileSync(path.join(ROOT_DIR, 'core', 'pane', 'dock.css'), 'utf8');
+  expect(dockCss).toContain('#ag-telemetry-dock {');
+  expect(dockCss).toContain('#ag-telemetry-hover {');
+  expect(dockCss).toContain('@container ag-dock');
+  expect(dockCss).not.toContain('.ag-dk-hrow');
+
+  const hostRenderJs = readRuntimePart('45-telemetry-render.js');
+  expect(hostRenderJs).toContain('function renderPillMetrics');
+  expect(hostRenderJs).toContain('function renderContextPanel');
+  expect(hostRenderJs).not.toContain('renderDockBody');
+  expect(hostRenderJs).not.toContain('renderDockUnifiedChart');
+
+  const dockRenderJs = fs.readFileSync(path.join(ROOT_DIR, 'core', 'pane', 'dock-render.js'), 'utf8');
+  expect(dockRenderJs).toContain('function renderDockBody');
+  expect(dockRenderJs).toContain('function renderDockUnifiedChart');
+  expect(dockRenderJs).toContain('function renderDockContextHover');
 
   const js = sortedFiles(RUNTIME_DIR, '.js').map(readRuntimePart).join('\n');
   expect(js).toContain('data-ag-theme');
@@ -177,10 +198,15 @@ test('docs, assets and pane postMessage contract stay synchronized', () => {
   expect(paneJs).toContain('agytheme:theme');
   expect(paneJs).toContain('getComputedStyle');
   expect(paneJs).toContain('ag-dock-alert');
+  expect(paneJs).toContain('/api/themes/css');
   expect(paneJs).not.toContain('ag-dock-model');
   expect(paneJs).not.toContain('ag-dock-settings-btn');
   expect(paneJs).not.toContain('ag-dk-hrow');
   expect(paneJs).not.toContain('ag-settings-overlay');
+
+  const studioJs = fs.readFileSync(path.join(ROOT_DIR, 'core', 'studio', 'studio.js'), 'utf8');
+  expect(studioJs).toContain('/api/themes/css');
+  expect(studioJs).toContain('scope=studio');
 
   const paneCss = fs.readFileSync(path.join(ROOT_DIR, 'core', 'pane', 'pane.css'), 'utf8');
   expect(paneCss).not.toContain('#ag-dock-settings-btn');

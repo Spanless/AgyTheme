@@ -125,6 +125,18 @@ func (a *API) handle(w http.ResponseWriter, r *http.Request) bool {
 		}
 		writeJSON(w, http.StatusOK, a.readThemes())
 		return true
+	case "/api/themes/css":
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", "GET")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return true
+		}
+		q := r.URL.Query()
+		css := a.readThemeCSS(q.Get("theme"), q.Get("scope"))
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.WriteString(w, css)
+		return true
 	case "/api/update/check":
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
@@ -297,6 +309,40 @@ func (a *API) readThemes() themesView {
 	return themesView{
 		Active: bundle.ResolveThemeID(rawTheme, packs),
 		Themes: manifests,
+	}
+}
+
+func (a *API) readThemeCSS(requested, scope string) string {
+	packs := a.themeSource().DiscoverThemes()
+	if len(packs) == 0 {
+		return ""
+	}
+	want := strings.TrimSpace(requested)
+	if want == "" {
+		raw := map[string]any{}
+		shared.ReadJSONFile(filepath.Join(a.RootDir, "user", "config.json"), &raw)
+		want, _ = raw["theme"].(string)
+	}
+	id := bundle.ResolveThemeID(want, packs)
+	var pack bundle.ThemePack
+	found := false
+	for _, p := range packs {
+		if p.Manifest.ID == id {
+			pack = p
+			found = true
+			break
+		}
+	}
+	if !found {
+		return ""
+	}
+	switch strings.ToLower(strings.TrimSpace(scope)) {
+	case "pane":
+		return pack.PaneCSS()
+	case "studio", "tokens":
+		return pack.TokenCSS()
+	default:
+		return pack.HostCSS()
 	}
 }
 

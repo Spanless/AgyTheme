@@ -135,6 +135,15 @@ func TestRebuildFullBundle(t *testing.T) {
 	if boot.Version != pv || boot.Preset != PresetDark || len(boot.I18nDict) < 2500 || !strings.Contains(boot.CSSText, ".ag-lm-ring-arc") {
 		t.Errorf("boot: version=%s preset=%s dict=%d", boot.Version, boot.Preset, len(boot.I18nDict))
 	}
+	if strings.Contains(boot.CSSText, "#ag-telemetry-dock {") || strings.Contains(boot.CSSText, "#ag-telemetry-hover {") {
+		t.Error("host boot.CSSText must not include sidecar dock/hover body rules")
+	}
+	if strings.Contains(script, "function renderDockBody") || strings.Contains(script, "function renderDockUnifiedChart") {
+		t.Error("host script must not include sidecar dock-render.js functions")
+	}
+	if len(boot.ThemeCSS) != 0 || len(boot.ThemeTokensCSS) != 1 || len(boot.ThemeCraftCSS) != 1 {
+		t.Errorf("embedded bundle must inject only 1 active theme via dual-layer maps without duplicate ThemeCSS, got css=%d tokens=%d craft=%d", len(boot.ThemeCSS), len(boot.ThemeTokensCSS), len(boot.ThemeCraftCSS))
+	}
 	for _, m := range []string{"theme", "i18n", "metrics", "deadlockHealer", "zoomShortcuts"} {
 		if boot.Modules[m] != true {
 			t.Errorf("module %s should be on: %v", m, boot.Modules[m])
@@ -237,12 +246,15 @@ func TestThemeDiscoveryOrderingFallbackAndStaticHookCompilation(t *testing.T) {
 		writeCore(f, src.read(f))
 	}
 	writeCore("themes/zeta/theme.json", `{"id":"zeta","name":"Zeta","order":2,"version":"1.0.0","accent":{"dark":"#111","light":"#222"},"swatches":{"dark":["#111"],"light":["#222"]}}`)
+	writeCore("themes/zeta/light.css", `html[data-ag-theme="zeta"]:not([data-ag-theme-mode="dark"]) { --zeta-light: #fff; }`)
+	writeCore("themes/zeta/dark.css", `html[data-ag-theme="zeta"][data-ag-theme-mode="dark"] { --zeta-dark: #000; }`)
 	writeCore("themes/zeta/base.css", `html[data-ag-theme="zeta"] { --x: 1; }`)
 	writeCore("themes/zeta/telemetry.css", `html[data-ag-theme="zeta"] { --ag-theme-c-cache: #12AB34; }`)
 	writeCore("themes/zeta/icons.css", `html[data-ag-theme="zeta"] svg[data-ag-icon="new-chat"] > * { opacity: 0; }`)
 	writeCore("themes/zeta/hook.js", `return { mount() { ctx.root.setAttribute("data-zeta", "1"); }, unmount() {} };`)
 	writeCore("themes/alpha/theme.json", `{"id":"alpha","name":"Alpha","order":1,"version":"1.0.0","accent":{"dark":"#333","light":"#444"},"swatches":{"dark":["#333"],"light":["#444"]}}`)
 	writeCore("themes/alpha/light.css", `html[data-ag-theme="alpha"] { --y: 2; }`)
+	writeCore("themes/alpha/hook.js", `return { mount() { ctx.root.setAttribute("data-alpha", "1"); }, unmount() {} };`)
 	writeCore("themes/classic/theme.json", `{"id":"classic","name":"Classic","order":4,"version":"1.0.0","accent":{"dark":"#555","light":"#666"},"swatches":{"dark":["#555"],"light":["#666"]}}`)
 	writeCore("themes/classic/base.css", `html[data-ag-theme="classic"] { --z: 3; }`)
 	writeCore("themes/broken/theme.json", `{not json`)
@@ -260,6 +272,29 @@ func TestThemeDiscoveryOrderingFallbackAndStaticHookCompilation(t *testing.T) {
 	}
 	if packs[0].TelemetryCSS != "" || packs[0].IconsCSS != "" {
 		t.Fatalf("expected missing optional telemetry.css/icons.css to stay empty for alpha, got telemetry=%q icons=%q", packs[0].TelemetryCSS, packs[0].IconsCSS)
+	}
+	// Verify ThemePack layer split helpers: TokenCSS, CraftCSS, HostCSS, PaneCSS, and backward-compatible CombinedCSS.
+	tokCSS := packs[1].TokenCSS()
+	if !strings.Contains(tokCSS, "--zeta-light") || !strings.Contains(tokCSS, "--zeta-dark") ||
+		strings.Contains(tokCSS, "--x: 1") || strings.Contains(tokCSS, "--ag-theme-c-cache") || strings.Contains(tokCSS, `data-ag-icon`) {
+		t.Fatalf("TokenCSS should contain only light.css + dark.css, got:\n%s", tokCSS)
+	}
+	craftCSS := packs[1].CraftCSS()
+	if !strings.Contains(craftCSS, "--x: 1") || !strings.Contains(craftCSS, `data-ag-icon="new-chat"`) ||
+		strings.Contains(craftCSS, "--zeta-light") || strings.Contains(craftCSS, "--ag-theme-c-cache") {
+		t.Fatalf("CraftCSS should contain only base.css + icons.css (no telemetry.css), got:\n%s", craftCSS)
+	}
+	hostCSS := packs[1].HostCSS()
+	if !strings.Contains(hostCSS, "--zeta-light") || !strings.Contains(hostCSS, "--zeta-dark") ||
+		!strings.Contains(hostCSS, "--x: 1") || !strings.Contains(hostCSS, `data-ag-icon="new-chat"`) ||
+		strings.Contains(hostCSS, "--ag-theme-c-cache") {
+		t.Fatalf("HostCSS should contain TokenCSS + CraftCSS without telemetry.css, got:\n%s", hostCSS)
+	}
+	paneCSS := packs[1].PaneCSS()
+	if !strings.Contains(paneCSS, "--zeta-light") || !strings.Contains(paneCSS, "--zeta-dark") ||
+		!strings.Contains(paneCSS, "--ag-theme-c-cache: #12AB34") ||
+		strings.Contains(paneCSS, "--x: 1") || strings.Contains(paneCSS, `data-ag-icon`) {
+		t.Fatalf("PaneCSS should contain TokenCSS + telemetry.css without host craft, got:\n%s", paneCSS)
 	}
 	combined := packs[1].CombinedCSS()
 	idxBase := strings.Index(combined, "--x: 1")
@@ -291,18 +326,33 @@ func TestThemeDiscoveryOrderingFallbackAndStaticHookCompilation(t *testing.T) {
 	if boot.StudioURL != "http://127.0.0.1:4321/studio?token=abc" {
 		t.Fatalf("unexpected studioUrl: %q", boot.StudioURL)
 	}
-	if !strings.Contains(boot.ThemeCSS["zeta"], `html[data-ag-theme="zeta"]`) || !strings.Contains(boot.ThemeCSS["zeta"], `--ag-theme-c-cache: #12AB34`) || !strings.Contains(boot.ThemeCSS["zeta"], `data-ag-icon="new-chat"`) || strings.Contains(boot.ThemeCSS["zeta"], `alpha`) {
-		t.Fatalf("themeCss should isolate themes and include telemetry.css/icons.css cleanly: %+v", boot.ThemeCSS)
+	// Active-theme-only host injection: ONLY zeta is present in ThemeTokensCSS/ThemeCraftCSS (ThemeCSS omitted to avoid duplicating host CSS), and telemetry.css is excluded.
+	if len(boot.ThemeCSS) != 0 || len(boot.ThemeTokensCSS) != 1 || len(boot.ThemeCraftCSS) != 1 {
+		t.Fatalf("expected active-theme-only dual-layer maps with empty ThemeCSS, got css=%d tokens=%d craft=%d", len(boot.ThemeCSS), len(boot.ThemeTokensCSS), len(boot.ThemeCraftCSS))
 	}
-	if strings.Contains(boot.ThemeCSS["alpha"], `--ag-theme-c-cache`) || strings.Contains(boot.ThemeCSS["alpha"], `data-ag-icon`) {
-		t.Fatalf("themeCss should not leak zeta telemetry.css/icons.css into alpha: %+v", boot.ThemeCSS)
+	if _, leaked := boot.ThemeTokensCSS["alpha"]; leaked {
+		t.Fatalf("inactive theme alpha must not be injected into boot.ThemeTokensCSS")
+	}
+	if _, leaked := boot.ThemeCraftCSS["classic"]; leaked {
+		t.Fatalf("inactive theme classic must not be injected into boot.ThemeCraftCSS")
+	}
+	if !strings.Contains(boot.ThemeTokensCSS["zeta"], "--zeta-light") || !strings.Contains(boot.ThemeTokensCSS["zeta"], "--zeta-dark") ||
+		strings.Contains(boot.ThemeTokensCSS["zeta"], "--x: 1") || strings.Contains(boot.ThemeTokensCSS["zeta"], "--ag-theme-c-cache") {
+		t.Fatalf("boot.ThemeTokensCSS[zeta] should contain only tokens: %q", boot.ThemeTokensCSS["zeta"])
+	}
+	if !strings.Contains(boot.ThemeCraftCSS["zeta"], "--x: 1") || !strings.Contains(boot.ThemeCraftCSS["zeta"], `data-ag-icon="new-chat"`) ||
+		strings.Contains(boot.ThemeCraftCSS["zeta"], "--zeta-light") || strings.Contains(boot.ThemeCraftCSS["zeta"], "--ag-theme-c-cache") {
+		t.Fatalf("boot.ThemeCraftCSS[zeta] should contain only craft CSS (no telemetry.css): %q", boot.ThemeCraftCSS["zeta"])
 	}
 	if !strings.Contains(script, `THEME_HOOKS["zeta"] = function(ctx) {`) || strings.Contains(script, hooksPlaceholder) {
-		t.Fatalf("hook.js should compile statically without placeholder")
+		t.Fatalf("active hook.js should compile statically without placeholder")
+	}
+	if strings.Contains(script, `THEME_HOOKS["alpha"]`) || strings.Contains(script, `data-alpha`) {
+		t.Fatalf("inactive theme hook must not be compiled into host bundle")
 	}
 
-	// Feature mapping covers themes/* (including telemetry.css/icons.css), icon tagger, and optional sidebar entry.
-	for _, rel := range []string{"runtime/22-icon-tagger.js", "runtime/25-sidebar-entry.js", "themes/classic/base.css", "themes/classic/telemetry.css", "themes/classic/icons.css"} {
+	// Feature mapping covers themes/* (including telemetry.css/icons.css), icon tagger, optional theme skeleton, and sidebar entry.
+	for _, rel := range []string{"styles/10-theme-skeleton.css", "runtime/22-icon-tagger.js", "runtime/25-sidebar-entry.js", "themes/classic/base.css", "themes/classic/telemetry.css", "themes/classic/icons.css"} {
 		if feat, ok := FeatureOfCoreFile(rel); !ok || feat != "theme" {
 			t.Fatalf("expected %s to belong to theme feature, got (%q, %v)", rel, feat, ok)
 		}

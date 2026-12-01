@@ -12,6 +12,9 @@
     settings: null,
     doctor: null,
     themeReqSeq: 0,
+    themeCssCache: Object.create(null),
+    themeCssReqSeq: 0,
+    themeCssPendingId: '',
     settingsInFlight: false,
     doctorInFlight: false,
     userCheckedUpdate: false,
@@ -225,6 +228,83 @@
     }
   }
 
+  function setThemePackStyle(css) {
+    if (typeof css !== 'string') return;
+    const root = document.documentElement;
+    let styleEl = document.getElementById('ag-theme-pack');
+    if (!styleEl && css) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'ag-theme-pack';
+      (document.head || root).appendChild(styleEl);
+    }
+    if (styleEl && styleEl.textContent !== css) {
+      styleEl.textContent = css;
+    }
+  }
+
+  function fetchStudioThemeCss(themeId, fallbackCss) {
+    const id = typeof themeId === 'string' ? themeId.trim() : '';
+    if (!id) {
+      if (typeof fallbackCss === 'string') setThemePackStyle(fallbackCss);
+      syncAccentContrast();
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(st.themeCssCache, id)) {
+      setThemePackStyle(st.themeCssCache[id]);
+      syncAccentContrast();
+      return;
+    }
+    if (typeof fallbackCss === 'string' && fallbackCss) {
+      setThemePackStyle(fallbackCss);
+      syncAccentContrast();
+    }
+    if (typeof fetch !== 'function') {
+      syncAccentContrast();
+      return;
+    }
+    if (st.themeCssPendingId === id) {
+      syncAccentContrast();
+      return;
+    }
+    const seq = ++st.themeCssReqSeq;
+    st.themeCssPendingId = id;
+    const headers = { 'X-AgyTheme-UI': '1' };
+    if (urlToken) {
+      headers['x-sidecar-token'] = urlToken;
+    }
+    fetch('/api/themes/css?theme=' + encodeURIComponent(id) + '&scope=studio', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text();
+      })
+      .then((css) => {
+        if (typeof css === 'string' && css.trim()) {
+          st.themeCssCache[id] = css;
+          if (seq !== st.themeCssReqSeq) return;
+          if (st.activeTheme && st.activeTheme !== id) return;
+          setThemePackStyle(css);
+          syncAccentContrast();
+        } else if (seq === st.themeCssReqSeq && typeof fallbackCss === 'string' && fallbackCss) {
+          setThemePackStyle(fallbackCss);
+          syncAccentContrast();
+        }
+      })
+      .catch(() => {
+        if (seq !== st.themeCssReqSeq) return;
+        if (typeof fallbackCss === 'string' && fallbackCss) {
+          setThemePackStyle(fallbackCss);
+        }
+        syncAccentContrast();
+      })
+      .finally(() => {
+        if (st.themeCssPendingId === id) st.themeCssPendingId = '';
+      });
+  }
+
   function applyThemePack(d) {
     if (!d || typeof d !== 'object') return;
     const root = document.documentElement;
@@ -232,8 +312,9 @@
     if (d.mode === 'dark' || d.mode === 'light') {
       setMode(d.mode);
     }
+    let nextTheme = st.activeTheme;
     if (typeof d.theme === 'string') {
-      const nextTheme = d.theme.trim();
+      nextTheme = d.theme.trim();
       if (nextTheme) {
         if (root.getAttribute('data-ag-theme') !== nextTheme) root.setAttribute('data-ag-theme', nextTheme);
         if (st.activeTheme !== nextTheme) {
@@ -241,21 +322,19 @@
           syncGalleryActiveState();
         }
       } else {
+        st.activeTheme = '';
         root.removeAttribute('data-ag-theme');
       }
     }
-    if (typeof d.css === 'string') {
-      let styleEl = document.getElementById('ag-theme-pack');
-      if (!styleEl && d.css) {
-        styleEl = document.createElement('style');
-        styleEl.id = 'ag-theme-pack';
-        (document.head || root).appendChild(styleEl);
-      }
-      if (styleEl && styleEl.textContent !== d.css) {
-        styleEl.textContent = d.css;
-      }
+    const fallbackCss = typeof d.css === 'string' ? d.css : '';
+    if (nextTheme) {
+      fetchStudioThemeCss(nextTheme, fallbackCss);
+    } else if (typeof d.css === 'string') {
+      setThemePackStyle(d.css);
+      syncAccentContrast();
+    } else {
+      syncAccentContrast();
     }
-    syncAccentContrast();
   }
 
   function clearConfirmTimers() {
@@ -1252,7 +1331,11 @@
   function selectTheme(id) {
     if (!id) return;
     st.activeTheme = id;
+    if (document.documentElement) {
+      document.documentElement.setAttribute('data-ag-theme', id);
+    }
     syncGalleryActiveState();
+    fetchStudioThemeCss(id, '');
     postToHost({ type: 'agytheme:select-theme', theme: id });
 
     const seq = ++st.themeReqSeq;
@@ -1456,8 +1539,11 @@
     } else if (!st.activeTheme && st.themes.length > 0) {
       st.activeTheme = String(st.themes[0].id || '');
     }
-    if (st.activeTheme && !document.documentElement.getAttribute('data-ag-theme')) {
-      document.documentElement.setAttribute('data-ag-theme', st.activeTheme);
+    if (st.activeTheme) {
+      if (!document.documentElement.getAttribute('data-ag-theme')) {
+        document.documentElement.setAttribute('data-ag-theme', st.activeTheme);
+      }
+      fetchStudioThemeCss(st.activeTheme, '');
     }
     const nextSig = themesSignature(st.themes);
     if (nextSig !== st.themesSig) {
@@ -1479,6 +1565,12 @@
         if (td && Array.isArray(td.themes) && td.themes.length > 0) {
           st.themes = td.themes;
           if (!st.activeTheme && typeof td.active === 'string') st.activeTheme = td.active;
+          if (st.activeTheme) {
+            if (!document.documentElement.getAttribute('data-ag-theme')) {
+              document.documentElement.setAttribute('data-ag-theme', st.activeTheme);
+            }
+            fetchStudioThemeCss(st.activeTheme, '');
+          }
           st.themesSig = themesSignature(st.themes);
           renderGallery();
           return true;

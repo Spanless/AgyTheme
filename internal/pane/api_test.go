@@ -381,3 +381,123 @@ func TestThemesAndSettingsThemeSelectionAPI(t *testing.T) {
 		t.Fatalf("expected expanded module toggles persisted, got %+v", view.Config.Modules)
 	}
 }
+
+func TestThemesCSSAPI(t *testing.T) {
+	coreDir := t.TempDir()
+	writeFile := func(rel, content string) {
+		p := filepath.Join(coreDir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeTheme := func(id, name string, order int) {
+		manifest := map[string]any{
+			"id": id, "name": name, "subtitle": "sub", "description": "desc",
+			"order": order, "version": "1.0.0",
+			"accent":   map[string]string{"dark": "#111", "light": "#222"},
+			"swatches": map[string][]string{"dark": {"#111"}, "light": {"#222"}},
+		}
+		writeFile("themes/"+id+"/theme.json", string(shared.MarshalPretty(manifest, "  ")))
+		writeFile("themes/"+id+"/light.css", `html[data-ag-theme="`+id+`"] { --tok-light: `+id+`; }`)
+		writeFile("themes/"+id+"/dark.css", `html[data-ag-theme="`+id+`"] { --tok-dark: `+id+`; }`)
+		writeFile("themes/"+id+"/base.css", `html[data-ag-theme="`+id+`"] { --craft-base: `+id+`; }`)
+		writeFile("themes/"+id+"/icons.css", `html[data-ag-theme="`+id+`"] { --craft-icons: `+id+`; }`)
+		writeFile("themes/"+id+"/telemetry.css", `html[data-ag-theme="`+id+`"] { --pane-telemetry: `+id+`; }`)
+	}
+	writeTheme("washi", "宣纸朱砂", 1)
+	writeTheme("eclipse", "日蚀暗房", 2)
+	writeTheme("classic", "原生纯净", 4)
+
+	rootDir := t.TempDir()
+	userDir := filepath.Join(rootDir, "user")
+	if err := os.MkdirAll(userDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(userDir, "config.json"), []byte(`{"theme":"eclipse"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	api := &API{
+		RootDir:   rootDir,
+		PluginDir: t.TempDir(),
+		Source:    bundle.DirSource(coreDir),
+	}
+	h := NewHandlerWithAPI(bundle.NewPanePage(bundle.EmbeddedSource()), token, api)
+
+	// Unauthenticated request must be rejected.
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/themes/css?theme=washi&scope=pane", nil)
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("unauthenticated GET /api/themes/css: got %d, want 403", rec.Code)
+	}
+
+	// Non-GET method must return 405 Method Not Allowed.
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/themes/css?theme=washi&scope=pane", nil)
+	req.Header.Set("x-sidecar-token", token)
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != "GET" {
+		t.Fatalf("POST /api/themes/css: got %d allow=%q", rec.Code, rec.Header().Get("Allow"))
+	}
+
+	fetchCSS := func(query string) string {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/themes/css"+query, nil)
+		req.Header.Set("x-sidecar-token", token)
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /api/themes/css%s: status %d body=%s", query, rec.Code, rec.Body.String())
+		}
+		if ct := rec.Header().Get("Content-Type"); ct != "text/css; charset=utf-8" {
+			t.Fatalf("Content-Type=%q, want text/css; charset=utf-8", ct)
+		}
+		if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
+			t.Fatalf("Cache-Control=%q, want no-store", cc)
+		}
+		return rec.Body.String()
+	}
+
+	// scope=pane -> TokenCSS + telemetry.css (NO base.css / icons.css)
+	paneBody := fetchCSS("?theme=washi&scope=pane")
+	if !strings.Contains(paneBody, "--tok-light: washi") || !strings.Contains(paneBody, "--tok-dark: washi") ||
+		!strings.Contains(paneBody, "--pane-telemetry: washi") ||
+		strings.Contains(paneBody, "--craft-base") || strings.Contains(paneBody, "--craft-icons") {
+		t.Fatalf("unexpected pane scope CSS:\n%s", paneBody)
+	}
+
+	// scope=studio & scope=tokens -> TokenCSS only
+	for _, sc := range []string{"studio", "tokens"} {
+		body := fetchCSS("?theme=washi&scope=" + sc)
+		if !strings.Contains(body, "--tok-light: washi") || !strings.Contains(body, "--tok-dark: washi") ||
+			strings.Contains(body, "--craft-base") || strings.Contains(body, "--craft-icons") || strings.Contains(body, "--pane-telemetry") {
+			t.Fatalf("unexpected %s scope CSS:\n%s", sc, body)
+		}
+	}
+
+	// scope=host (and default omitted scope) -> HostCSS (TokenCSS + CraftCSS, NO telemetry.css)
+	for _, q := range []string{"?theme=washi&scope=host", "?theme=washi"} {
+		body := fetchCSS(q)
+		if !strings.Contains(body, "--tok-light: washi") || !strings.Contains(body, "--tok-dark: washi") ||
+			!strings.Contains(body, "--craft-base: washi") || !strings.Contains(body, "--craft-icons: washi") ||
+			strings.Contains(body, "--pane-telemetry") {
+			t.Fatalf("unexpected host scope CSS for %s:\n%s", q, body)
+		}
+	}
+
+	// Missing theme resolves to active config theme (eclipse).
+	activeBody := fetchCSS("?scope=pane")
+	if !strings.Contains(activeBody, "--pane-telemetry: eclipse") {
+		t.Fatalf("missing theme should resolve to active config theme eclipse, got:\n%s", activeBody)
+	}
+
+	// Unknown theme resolves via ResolveThemeID fallback (classic).
+	fallbackBody := fetchCSS("?theme=nonexistent&scope=pane")
+	if !strings.Contains(fallbackBody, "--pane-telemetry: classic") {
+		t.Fatalf("unknown theme should fall back to classic via ResolveThemeID, got:\n%s", fallbackBody)
+	}
+}

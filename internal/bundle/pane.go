@@ -6,8 +6,8 @@ import (
 )
 
 var (
-	paneStyles    = []string{"styles/30-telemetry.css", "pane/pane.css"}
-	paneScripts   = []string{"runtime/45-telemetry-render.js", "pane/pane.js"}
+	paneStyles    = []string{"styles/30-telemetry.css", "pane/dock.css", "pane/pane.css"}
+	paneScripts   = []string{"runtime/45-telemetry-render.js", "pane/dock-render.js", "pane/pane.js"}
 	studioStyles  = []string{"studio/studio.css"}
 	studioScripts = []string{"studio/studio.js"}
 )

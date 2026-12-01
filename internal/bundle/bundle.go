@@ -320,14 +320,38 @@ type ThemePack struct {
 	Files        []string
 }
 
-func (p ThemePack) CombinedCSS() string {
-	parts := make([]string, 0, 5)
-	for _, s := range []string{p.BaseCSS, p.LightCSS, p.DarkCSS, p.TelemetryCSS, p.IconsCSS} {
+func joinCSS(parts ...string) string {
+	out := make([]string, 0, len(parts))
+	for _, s := range parts {
 		if strings.TrimSpace(s) != "" {
-			parts = append(parts, s)
+			out = append(out, s)
 		}
 	}
-	return strings.Join(parts, "\n\n")
+	return strings.Join(out, "\n\n")
+}
+
+// TokenCSS returns Layer 1 native :root & --ag-* theme tokens (light.css + dark.css).
+func (p ThemePack) TokenCSS() string {
+	return joinCSS(p.LightCSS, p.DarkCSS)
+}
+
+// CraftCSS returns Layer 2 host structural & artistic craft rules (base.css + icons.css, excluding pane telemetry.css).
+func (p ThemePack) CraftCSS() string {
+	return joinCSS(p.BaseCSS, p.IconsCSS)
+}
+
+// HostCSS returns the host-window theme stylesheet (TokenCSS + CraftCSS, excluding pane-only telemetry.css).
+func (p ThemePack) HostCSS() string {
+	return joinCSS(p.TokenCSS(), p.CraftCSS())
+}
+
+// PaneCSS returns the sidecar telemetry pane stylesheet (TokenCSS + telemetry.css).
+func (p ThemePack) PaneCSS() string {
+	return joinCSS(p.TokenCSS(), p.TelemetryCSS)
+}
+
+func (p ThemePack) CombinedCSS() string {
+	return joinCSS(p.BaseCSS, p.LightCSS, p.DarkCSS, p.TelemetryCSS, p.IconsCSS)
 }
 
 func isValidThemeID(id string) bool {
@@ -468,6 +492,15 @@ func compileThemeHooks(packs []ThemePack) string {
 	return b.String()
 }
 
+func compileActiveThemeHook(packs []ThemePack, themeID string) string {
+	for _, p := range packs {
+		if p.Manifest.ID == themeID {
+			return compileThemeHooks([]ThemePack{p})
+		}
+	}
+	return ""
+}
+
 type Options struct {
 	RootDir   string
 	Source    Source
@@ -548,6 +581,8 @@ type BootPayload struct {
 	Theme              string            `json:"theme"`
 	Themes             []ThemeManifest   `json:"themes,omitempty"`
 	ThemeCSS           map[string]string `json:"themeCss,omitempty"`
+	ThemeTokensCSS     map[string]string `json:"themeTokensCss,omitempty"`
+	ThemeCraftCSS      map[string]string `json:"themeCraftCss,omitempty"`
 	Preset             string            `json:"preset"`
 	TelemetryLayout    string            `json:"telemetryLayout"`
 	TelemetryCacheMode string            `json:"telemetryCacheMode"`
@@ -803,15 +838,26 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	}
 	var themeManifests []ThemeManifest
 	var themeCSS map[string]string
+	var themeTokensCSS map[string]string
+	var themeCraftCSS map[string]string
 	hooksCode := ""
 	if cfg.ModuleOn("theme") && len(themePacks) > 0 {
 		themeManifests = make([]ThemeManifest, 0, len(themePacks))
-		themeCSS = make(map[string]string, len(themePacks))
-		for _, p := range themePacks {
-			themeManifests = append(themeManifests, p.Manifest)
-			themeCSS[p.Manifest.ID] = p.CombinedCSS()
+		var activePack *ThemePack
+		for i := range themePacks {
+			themeManifests = append(themeManifests, themePacks[i].Manifest)
+			if themePacks[i].Manifest.ID == themeID {
+				activePack = &themePacks[i]
+			}
 		}
-		hooksCode = compileThemeHooks(themePacks)
+		if activePack == nil {
+			activePack = &themePacks[0]
+		}
+		activeID := activePack.Manifest.ID
+		themeTokensCSS = map[string]string{activeID: activePack.TokenCSS()}
+		themeCraftCSS = map[string]string{activeID: activePack.CraftCSS()}
+		// Leave themeCSS nil when dual-layer maps are populated to avoid duplicating the active theme CSS in bootJSON.
+		hooksCode = compileActiveThemeHook(themePacks, activeID)
 	}
 
 	runtimeParts := make([]string, 0, len(runtimeFiles))
@@ -829,6 +875,8 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	dictJSON, _ := json.Marshal(merged)
 	themesJSON, _ := json.Marshal(themeManifests)
 	themeCSSJSON, _ := json.Marshal(themeCSS)
+	themeTokensCSSJSON, _ := json.Marshal(themeTokensCSS)
+	themeCraftCSSJSON, _ := json.Marshal(themeCraftCSS)
 	// Exclude telemetryLayout/telemetryCacheMode from patchVersion so switching them uses lightweight live patching instead of full re-injection.
 	cfgJSON, _ := json.Marshal(map[string]any{
 		"theme": themeID, "preset": preset, "modules": modules, "themeVars": themeVars, "selectors": selectors,
@@ -841,6 +889,8 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	h.Write([]byte(baseCSS))
 	h.Write(themesJSON)
 	h.Write(themeCSSJSON)
+	h.Write(themeTokensCSSJSON)
+	h.Write(themeCraftCSSJSON)
 	h.Write([]byte(customCSS))
 	h.Write(dictJSON)
 	h.Write([]byte(customJS))
@@ -860,6 +910,8 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		Theme:              themeID,
 		Themes:             themeManifests,
 		ThemeCSS:           themeCSS,
+		ThemeTokensCSS:     themeTokensCSS,
+		ThemeCraftCSS:      themeCraftCSS,
 		Preset:             preset,
 		TelemetryLayout:    telemetryLayout,
 		TelemetryCacheMode: telemetryCacheMode,

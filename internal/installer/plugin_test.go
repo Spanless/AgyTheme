@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -17,8 +18,21 @@ func TestStagePluginAndSidecar(t *testing.T) {
 	if err != nil || json.Unmarshal(raw, &manifest) != nil {
 		t.Fatalf("plugin.json unreadable: %v %s", err, raw)
 	}
-	if manifest["name"] != PluginName || manifest["version"] != "9.9.9" || manifest["logo"] != "assets/logo.svg" {
+	if manifest["$schema"] != PluginSchema || manifest["name"] != PluginName || manifest["version"] != "9.9.9" || manifest["logo"] != "assets/logo.svg" {
 		t.Fatalf("manifest %v", manifest)
+	}
+	if !strings.HasPrefix(strings.TrimSpace(string(raw)), "{\n  \"$schema\": \""+PluginSchema+"\"") {
+		t.Fatalf("$schema must be the first key in plugin.json, got:\n%s", raw)
+	}
+	allowedKeys := map[string]bool{
+		"$schema": true, "name": true, "displayName": true, "version": true,
+		"description": true, "author": true, "homepage": true, "repository": true,
+		"logo": true, "suggestedPrompts": true, "disabled": true,
+	}
+	for k := range manifest {
+		if !allowedKeys[k] {
+			t.Fatalf("unexpected non-schema top-level key %q in plugin.json", k)
+		}
 	}
 	for _, rel := range []string{"README.md", "assets/logo.svg", "skills/agytheme/SKILL.md"} {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel))); err != nil {

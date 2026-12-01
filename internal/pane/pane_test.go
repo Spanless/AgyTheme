@@ -47,7 +47,7 @@ func TestServesThePanelToTheHost(t *testing.T) {
 	if h.Get("Content-Security-Policy") == "" || h.Get("Cache-Control") != "no-store" {
 		t.Fatalf("headers %v", h)
 	}
-	for _, part := range []string{"#ag-telemetry-dock", "function renderDockBody", "agytheme:ready"} {
+	for _, part := range []string{"#ag-telemetry-dock", "#ag-telemetry-hover", "function renderDockBody", "function renderDockUnifiedChart", "agytheme:ready", "/api/themes/css"} {
 		if !strings.Contains(body, part) {
 			t.Errorf("page lacks %q", part)
 		}
@@ -90,7 +90,9 @@ func TestServesNothingElse(t *testing.T) {
 func TestInlinedSourcesCannotCloseTheirElement(t *testing.T) {
 	dir := sourceDir(t, map[string]string{
 		"runtime/45-telemetry-render.js": "var a = '</script><b>x</b>';",
+		"pane/dock-render.js":            "var b = '</script><i>y</i>';",
 		"styles/30-telemetry.css":        "/* </style> */",
+		"pane/dock.css":                  "/* </style> */",
 	})
 	srv := serve(t, bundle.DirSource(dir))
 
@@ -164,8 +166,8 @@ func sourceDir(t *testing.T, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	all := map[string]string{
-		"runtime/45-telemetry-render.js": "", "pane/pane.js": "",
-		"styles/30-telemetry.css": "", "pane/pane.css": "",
+		"runtime/45-telemetry-render.js": "", "pane/dock-render.js": "", "pane/pane.js": "",
+		"styles/30-telemetry.css": "", "pane/dock.css": "", "pane/pane.css": "",
 	}
 	for k, v := range files {
 		all[k] = v

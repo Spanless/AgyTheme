@@ -22,6 +22,9 @@
     chartRo: null,
     activeTheme: '',
     themeTokens: null,
+    themeCssCache: Object.create(null),
+    themeCssReqSeq: 0,
+    themeCssPendingId: '',
     metricsEs: null,
     metricsStreamCid: ''
   };
@@ -174,6 +177,96 @@
     }
   }
 
+  function setThemePackStyle(css) {
+    if (typeof css !== 'string') return;
+    const root = document.documentElement;
+    let el = document.getElementById('ag-theme-pack');
+    if (!el && css) {
+      el = document.createElement('style');
+      el.id = 'ag-theme-pack';
+      (document.head || root).appendChild(el);
+    }
+    if (el && el.textContent !== css) {
+      el.textContent = css;
+    }
+  }
+
+  function fetchThemeCss(themeId, fallbackCss) {
+    const id = typeof themeId === 'string' ? themeId.trim() : '';
+    const cacheKey = id || '__active__';
+    if (Object.prototype.hasOwnProperty.call(st.themeCssCache, cacheKey)) {
+      setThemePackStyle(st.themeCssCache[cacheKey]);
+      readThemeTokens();
+      repaintChartsForTheme();
+      return;
+    }
+    if (typeof fallbackCss === 'string' && fallbackCss) {
+      setThemePackStyle(fallbackCss);
+    }
+    if (typeof fetch !== 'function') {
+      readThemeTokens();
+      repaintChartsForTheme();
+      return;
+    }
+    if (st.themeCssPendingId === cacheKey) {
+      readThemeTokens();
+      repaintChartsForTheme();
+      return;
+    }
+    const seq = ++st.themeCssReqSeq;
+    st.themeCssPendingId = cacheKey;
+    const headers = { 'X-AgyTheme-UI': '1' };
+    if (urlToken) {
+      headers['x-sidecar-token'] = urlToken;
+    }
+    const q = id ? 'theme=' + encodeURIComponent(id) + '&scope=pane' : 'scope=pane';
+    fetch('/api/themes/css?' + q, { method: 'GET', credentials: 'same-origin', headers })
+      .then((res) => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text();
+      })
+      .then((css) => {
+        if (typeof css === 'string' && css.trim()) {
+          st.themeCssCache[cacheKey] = css;
+          if (seq !== st.themeCssReqSeq) return;
+          if (id && st.activeTheme && st.activeTheme !== id) return;
+          setThemePackStyle(css);
+          readThemeTokens();
+          repaintChartsForTheme();
+        } else if (seq === st.themeCssReqSeq && typeof fallbackCss === 'string' && fallbackCss) {
+          setThemePackStyle(fallbackCss);
+          readThemeTokens();
+          repaintChartsForTheme();
+        }
+      })
+      .catch(() => {
+        if (seq !== st.themeCssReqSeq) return;
+        if (typeof fallbackCss === 'string' && fallbackCss) {
+          setThemePackStyle(fallbackCss);
+        }
+        readThemeTokens();
+        repaintChartsForTheme();
+      })
+      .finally(() => {
+        if (st.themeCssPendingId === cacheKey) st.themeCssPendingId = '';
+      });
+  }
+
+  function bootInitialTheme() {
+    if (typeof fetch !== 'function') return;
+    apiFetch('/api/settings', 'GET', undefined, 5000)
+      .then((data) => {
+        if (st.activeTheme) return;
+        const cfgTheme = data && data.config && typeof data.config.theme === 'string' ? data.config.theme.trim() : '';
+        if (!cfgTheme) return;
+        const root = document.documentElement;
+        st.activeTheme = cfgTheme;
+        if (root.getAttribute('data-ag-theme') !== cfgTheme) root.setAttribute('data-ag-theme', cfgTheme);
+        fetchThemeCss(cfgTheme, '');
+      })
+      .catch(() => {});
+  }
+
   function applyThemePack(d) {
     if (!d || typeof d !== 'object') return;
     const root = document.documentElement;
@@ -181,8 +274,9 @@
     if (d.mode === 'dark' || d.mode === 'light') {
       setTheme(d.mode);
     }
+    let nextTheme = st.activeTheme;
     if (typeof d.theme === 'string') {
-      const nextTheme = d.theme.trim();
+      nextTheme = d.theme.trim();
       st.activeTheme = nextTheme;
       if (nextTheme) {
         if (root.getAttribute('data-ag-theme') !== nextTheme) root.setAttribute('data-ag-theme', nextTheme);
@@ -190,18 +284,17 @@
         root.removeAttribute('data-ag-theme');
       }
     }
-    if (typeof d.css === 'string') {
-      let el = document.getElementById('ag-theme-pack');
-      if (!el && d.css) {
-        el = document.createElement('style');
-        el.id = 'ag-theme-pack';
-        (document.head || root).appendChild(el);
-      }
-      if (el && el.textContent !== d.css) {
-        el.textContent = d.css;
-      }
+    const fallbackCss = typeof d.css === 'string' ? d.css : '';
+    if (nextTheme) {
+      fetchThemeCss(nextTheme, fallbackCss);
+    } else if (typeof d.css === 'string') {
+      setThemePackStyle(d.css);
+      readThemeTokens();
+      repaintChartsForTheme();
+    } else {
+      readThemeTokens();
+      repaintChartsForTheme();
     }
-    repaintChartsForTheme();
   }
 
   function buildDom() {
@@ -902,6 +995,7 @@
   }
   render(true);
   postToHost({ type: 'agytheme:ready' });
+  bootInitialTheme();
   window.addEventListener('beforeunload', closeMetricsStream);
   window.addEventListener('pagehide', closeMetricsStream);
   document.addEventListener('visibilitychange', ensureMetricsStream);

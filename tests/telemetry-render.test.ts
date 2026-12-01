@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
+import fs from 'node:fs';
+import path from 'node:path';
 import vm from 'node:vm';
-import { readRuntimePart } from './helpers.ts';
+import { ROOT_DIR, readRuntimePart } from './helpers.ts';
 
 type Call = Record<string, number | string | boolean>;
 type View = Record<string, any>;
@@ -26,6 +28,8 @@ type Render = {
   renderDockContextHover(view: View, tipKey: string): string;
 };
 
+const DOCK_RENDER_PATH = path.join(ROOT_DIR, 'core', 'pane', 'dock-render.js');
+
 function loadRender(): Render {
   const ctx: { __exports?: Render } = {};
   vm.createContext(ctx);
@@ -33,6 +37,8 @@ function loadRender(): Render {
     readRuntimePart('40-status-machine.js') +
       '\n' +
       readRuntimePart('45-telemetry-render.js') +
+      '\n' +
+      fs.readFileSync(DOCK_RENDER_PATH, 'utf8') +
       '\nthis.__exports = { tmFmtTok, tmFmtSec, tmFmtShortSec, tmFmtClock, tmFmtPct, tmFmtTps, renderPillMetrics, renderContextRing, contextRingLabel, renderDetailPanel, renderContextPanel, renderDockBody, renderDockUnifiedChart, renderDockTurnAxis, renderDockStepHover, renderDockTurnHover, renderDockFlowHover, renderDockContextHover };',
     ctx
   );
@@ -413,5 +419,24 @@ describe('side-pane telemetry renderers', () => {
       R.renderDockFlowHover(v, 'session', '');
     const text = textOf(combined).replaceAll(String(v.last.model), '');
     expect(text.match(/[A-Za-z]{2,}/g)).toBeNull();
+  });
+
+  test('host 45-telemetry-render.js runs standalone without dock-render.js', () => {
+    const ctx: { __exports?: Record<string, unknown> } = {};
+    vm.createContext(ctx);
+    vm.runInContext(
+      readRuntimePart('40-status-machine.js') +
+        '\n' +
+        readRuntimePart('45-telemetry-render.js') +
+        '\nthis.__exports = { renderPillMetrics, renderContextRing, contextRingLabel, renderDetailPanel, renderContextPanel, hasDockBody: typeof renderDockBody === "function", hasDockChart: typeof renderDockUnifiedChart === "function" };',
+      ctx
+    );
+    const exp = ctx.__exports!;
+    expect(exp.hasDockBody).toBe(false);
+    expect(exp.hasDockChart).toBe(false);
+    const v = fixture();
+    expect(typeof (exp.renderPillMetrics as (view: View) => string)(v)).toBe('string');
+    expect(typeof (exp.renderDetailPanel as (view: View) => string)(v)).toBe('string');
+    expect(typeof (exp.renderContextPanel as (view: View) => string)(v)).toBe('string');
   });
 });

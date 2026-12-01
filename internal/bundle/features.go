@@ -20,7 +20,7 @@ var FeatureGroups = []FeatureGroup{
 		ID:                "theme",
 		ConfigKeys:        []string{"theme"},
 		CoreFiles:         []string{"styles/00-base.css", "runtime/20-theme-sync.js", "runtime/22-icon-tagger.js"},
-		OptionalCoreFiles: []string{"runtime/25-sidebar-entry.js"},
+		OptionalCoreFiles: []string{"styles/10-theme-skeleton.css", "runtime/25-sidebar-entry.js"},
 		CorePrefixes:      []string{"themes/"},
 		Aliases:           []string{"theme", "style", "styles", "css", "dark", "light"},
 	},

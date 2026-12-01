@@ -16,8 +16,9 @@ import (
 )
 
 const (
-	PluginName = "agytheme"
-	SidecarID  = "agytheme"
+	PluginName   = "agytheme"
+	SidecarID    = "agytheme"
+	PluginSchema = "https://antigravity.google/schemas/v1/plugin.json"
 )
 
 func DefaultPluginsDir() string {
@@ -46,6 +47,7 @@ type PluginFiles struct {
 
 func PluginManifest(version string) []byte {
 	m := shared.NewOrderedMap()
+	m.Set("$schema", PluginSchema)
 	m.Set("name", PluginName)
 	m.Set("displayName", "AgyTheme")
 	m.Set("version", version)
