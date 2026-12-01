@@ -1,16 +1,16 @@
 {
   "id": "eclipse",
   "name": "日蚀暗房",
-  "subtitle": "天光穹顶 · 光学棱镜",
-  "description": "以天文台穹顶星轨、Skyspace 天光漫射与蔡司暗房光学诠释失重感，暗色深邃星辉，浅色晴空澄澈。",
+  "subtitle": "黑曜熔金 · 安全灯暗房",
+  "description": "零短波蓝光的黑曜石墨与熔金日冕光学暗房，暗色沉静护眼如胶片安全灯，浅色温润如银盐巴莱塔相纸与徕卡黄铜。",
   "order": 2,
-  "version": "3.0.0",
+  "version": "4.0.0",
   "accent": {
-    "dark": "#E8BE82",
-    "light": "#2B67D9"
+    "dark": "#DCA154",
+    "light": "#B07528"
   },
   "swatches": {
-    "dark": ["#080A0F", "#0D1119", "#6BA8FF", "#E8BE82"],
-    "light": ["#EAF0F8", "#F6F9FF", "#C47A2E", "#2B67D9"]
+    "dark": ["#131110", "#1D1A18", "#DCA154", "#C97B59"],
+    "light": ["#E4DED4", "#F1ECE3", "#B07528", "#B5573C"]
   }
 }

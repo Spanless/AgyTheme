@@ -1,6 +1,6 @@
 /* ==========================================================================
-   日蚀暗房 (Eclipse Optics) — Swiss Observatory Telemetry & Live Metrics
-   Precision Anodized Zeiss Barrel Detents & Optical Instrument Clarity
+   日蚀暗房 (Eclipse Darkroom) — Optical Darkroom Telemetry & Live Metrics
+   Zero-Blue-Light Corona Gold / Copper / Silver / Ruby Instrument Spectrum
    Scoped strictly under html[data-ag-theme="eclipse"]
    ========================================================================== */
 
@@ -15,163 +15,169 @@ html[data-ag-theme="eclipse"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, 
   --ag-dk-num-font: var(--ag-theme-num-font);
 }
 
-/* ---- Dark Mode: 暗房日蚀 Observatory Spectrum ---- */
+/* ---- Dark Mode: 日冕安全灯 Optical Darkroom Spectrum ---- */
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"],
 html[data-ag-theme="eclipse"]:has(> body.dark),
 html[data-ag-theme="eclipse"] body.dark,
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="eclipse"] body.dark :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Theme-bridge chart series tokens */
-  --ag-theme-c-cache: #46D6B5;
-  --ag-theme-c-fresh: #6BA8FF;
-  --ag-theme-c-think: #AE8DF8;
-  --ag-theme-c-resp: #E8BE82;
-  --ag-theme-c-mcp: #EFA05C;
-  --ag-theme-c-wait: rgba(125, 138, 163, 0.36);
-  --ag-theme-c-cp: #6BA8FF;
-  --ag-theme-c-curve: #F4F7FF;
+  /* Theme-bridge chart series tokens (pure optical darkroom: corona gold, copper, warm silver, ruby) */
+  --ag-theme-c-cache: #DCA154;
+  --ag-theme-c-fresh: #C48454;
+  --ag-theme-c-think: #A89682;
+  --ag-theme-c-resp: #E8C284;
+  --ag-theme-c-mcp: #D46E52;
+  --ag-theme-c-wait: rgba(142, 132, 118, 0.36);
+  --ag-theme-c-cp: #DCA154;
+  --ag-theme-c-curve: #E5DDD0;
 
   /* Direct telemetry surface & chart tokens */
-  --ag-c-cache: #46D6B5;
-  --ag-c-fresh: #6BA8FF;
-  --ag-c-think: #AE8DF8;
-  --ag-c-resp: #E8BE82;
-  --ag-c-mcp: #EFA05C;
-  --ag-c-wait: rgba(125, 138, 163, 0.36);
-  --ag-c-cp: #6BA8FF;
-  --ag-c-curve: #F4F7FF;
-  --ag-c-warn: #EFA05C;
-  --ag-c-warn-bg: rgba(239, 160, 92, 0.12);
-  --ag-c-warn-border: rgba(239, 160, 92, 0.26);
-  --ag-c-crit: #EE727B;
-  --ag-c-crit-bg: rgba(238, 114, 123, 0.12);
-  --ag-c-crit-border: rgba(238, 114, 123, 0.26);
+  --ag-c-cache: #DCA154;
+  --ag-c-fresh: #C48454;
+  --ag-c-think: #A89682;
+  --ag-c-resp: #E8C284;
+  --ag-c-mcp: #D46E52;
+  --ag-c-wait: rgba(142, 132, 118, 0.36);
+  --ag-c-cp: #DCA154;
+  --ag-c-curve: #E5DDD0;
+  --ag-c-warn: #C97B59;
+  --ag-c-warn-bg: rgba(201, 123, 89, 0.14);
+  --ag-c-warn-border: rgba(201, 123, 89, 0.30);
+  --ag-c-crit: #D46E52;
+  --ag-c-crit-bg: rgba(212, 110, 82, 0.14);
+  --ag-c-crit-border: rgba(212, 110, 82, 0.30);
 
-  --ag-dk-bg: #0B0F17;
-  --ag-dk-atmosphere:
-    radial-gradient(ellipse 110% 42% at 50% -14%, rgba(96, 156, 248, 0.10) 0%, transparent 72%),
-    radial-gradient(ellipse 90% 34% at 50% 110%, rgba(232, 190, 130, 0.068) 0%, transparent 74%);
-  --ag-tt-bg: rgba(17, 22, 34, 0.98);
-  --ag-tt-border: rgba(182, 210, 255, 0.115);
-  --ag-tt-border-strong: rgba(190, 214, 255, 0.165);
-  --ag-tt-shadow: 0 22px 50px -10px rgba(2, 5, 12, 0.86), 0 4px 14px -2px rgba(2, 5, 12, 0.54);
-  --ag-tt-surface: rgba(178, 206, 255, 0.048);
-  --ag-tt-surface-hover: rgba(152, 190, 255, 0.082);
-  --ag-tt-surface-active: rgba(196, 218, 255, 0.11);
-  --ag-tt-hairline: rgba(178, 206, 255, 0.082);
-  --ag-tt-ink: #F4F7FF;
-  --ag-tt-ink-2: #BAC6DC;
-  --ag-tt-ink-3: #7D8AA3;
-  --ag-tt-ink-4: #525E76;
-  --ag-tt-track: rgba(178, 206, 255, 0.085);
-  --ag-tt-accent: #E8BE82;
-  --ag-tt-accent-fg: #090C12;
-  --ag-tt-accent-bg: rgba(232, 190, 130, 0.13);
+  --ag-dk-bg: #161413;
+  --ag-dk-atmosphere: radial-gradient(
+    ellipse 90% 30% at 50% -12%,
+    rgba(220, 161, 84, 0.095) 0%,
+    rgba(220, 161, 84, 0.025) 56%,
+    transparent 100%
+  );
+  --ag-tt-bg: #221E1B;
+  --ag-tt-border: rgba(226, 204, 174, 0.12);
+  --ag-tt-border-strong: rgba(226, 186, 126, 0.22);
+  --ag-tt-shadow: 0 22px 50px -10px rgba(6, 4, 3, 0.86), 0 4px 14px -2px rgba(6, 4, 3, 0.54);
+  --ag-tt-surface: rgba(229, 221, 208, 0.045);
+  --ag-tt-surface-hover: rgba(220, 161, 84, 0.085);
+  --ag-tt-surface-active: #2D2823;
+  --ag-tt-hairline: rgba(226, 204, 174, 0.09);
+  --ag-tt-ink: #E5DDD0;
+  --ag-tt-ink-2: #C7BEB0;
+  --ag-tt-ink-3: #8E8476;
+  --ag-tt-ink-4: #6B6257;
+  --ag-tt-track: rgba(226, 204, 174, 0.10);
+  --ag-tt-accent: #DCA154;
+  --ag-tt-accent-fg: #16130F;
+  --ag-tt-accent-bg: rgba(220, 161, 84, 0.14);
 
-  /* Precision Anodized Zeiss Barrel Detent */
-  --ag-dk-trough-bg: rgba(6, 9, 15, 0.72);
-  --ag-dk-trough-shadow: inset 0 0 4px rgba(2, 4, 10, 0.44);
-  --ag-dk-pill-active-bg: linear-gradient(180deg, #252E42 0%, #1B2233 100%);
-  --ag-dk-pill-active-border: rgba(210, 226, 255, 0.18);
-  --ag-dk-pill-active-shadow: 0 2px 6px -1px rgba(2, 5, 12, 0.58);
-  --ag-dk-pill-active-fg: #F4F7FF;
-  --ag-dk-row-hover-border: rgba(186, 212, 255, 0.16);
+  /* Precision Anodized Darkroom Barrel Detent (complete closed 1px hairline) */
+  --ag-dk-trough-bg: rgba(14, 12, 11, 0.72);
+  --ag-dk-trough-shadow: inset 0 0 4px rgba(6, 4, 3, 0.45);
+  --ag-dk-pill-active-bg: linear-gradient(180deg, #332D28 0%, #2B2621 100%);
+  --ag-dk-pill-active-border: rgba(226, 186, 126, 0.26);
+  --ag-dk-pill-active-shadow: 0 2px 6px -1px rgba(6, 4, 3, 0.58);
+  --ag-dk-pill-active-fg: #F0E8DC;
+  --ag-dk-row-hover-border: rgba(226, 186, 126, 0.22);
 }
 
-/* ---- Light Mode: 晴空天光 Daylight Observatory Spectrum ---- */
+/* ---- Light Mode: 银盐巴莱塔 × 徕卡黄铜 Optical Spectrum ---- */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)),
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Theme-bridge chart series tokens */
-  --ag-theme-c-cache: #0F9A83;
-  --ag-theme-c-fresh: #2B67D9;
-  --ag-theme-c-think: #6858C8;
-  --ag-theme-c-resp: #C47A2E;
-  --ag-theme-c-mcp: #D27322;
-  --ag-theme-c-wait: rgba(98, 113, 138, 0.28);
-  --ag-theme-c-cp: #2B67D9;
-  --ag-theme-c-curve: #0E182A;
+  /* Theme-bridge chart series tokens (pure optical darkroom: brass, copper, warm graphite, crimson) */
+  --ag-theme-c-cache: #B57B2E;
+  --ag-theme-c-fresh: #B46A44;
+  --ag-theme-c-think: #867A6B;
+  --ag-theme-c-resp: #C9954A;
+  --ag-theme-c-mcp: #B8563E;
+  --ag-theme-c-wait: rgba(123, 112, 98, 0.28);
+  --ag-theme-c-cp: #B57B2E;
+  --ag-theme-c-curve: #29241E;
 
   /* Direct telemetry surface & chart tokens */
-  --ag-c-cache: #0F9A83;
-  --ag-c-fresh: #2B67D9;
-  --ag-c-think: #6858C8;
-  --ag-c-resp: #C47A2E;
-  --ag-c-mcp: #D27322;
-  --ag-c-wait: rgba(98, 113, 138, 0.28);
-  --ag-c-cp: #2B67D9;
-  --ag-c-curve: #0E182A;
-  --ag-c-warn: #D27322;
-  --ag-c-warn-bg: rgba(210, 115, 34, 0.10);
-  --ag-c-warn-border: rgba(210, 115, 34, 0.24);
-  --ag-c-crit: #CE3B4D;
-  --ag-c-crit-bg: rgba(206, 59, 77, 0.095);
-  --ag-c-crit-border: rgba(206, 59, 77, 0.24);
+  --ag-c-cache: #B57B2E;
+  --ag-c-fresh: #B46A44;
+  --ag-c-think: #867A6B;
+  --ag-c-resp: #C9954A;
+  --ag-c-mcp: #B8563E;
+  --ag-c-wait: rgba(123, 112, 98, 0.28);
+  --ag-c-cp: #B57B2E;
+  --ag-c-curve: #29241E;
+  --ag-c-warn: #B5573C;
+  --ag-c-warn-bg: rgba(181, 87, 60, 0.11);
+  --ag-c-warn-border: rgba(181, 87, 60, 0.26);
+  --ag-c-crit: #B8563E;
+  --ag-c-crit-bg: rgba(184, 86, 62, 0.11);
+  --ag-c-crit-border: rgba(184, 86, 62, 0.26);
 
-  --ag-dk-bg: #F2F6FD;
-  --ag-dk-atmosphere:
-    radial-gradient(ellipse 110% 42% at 50% -14%, rgba(92, 154, 248, 0.125) 0%, transparent 72%),
-    radial-gradient(ellipse 90% 34% at 50% 110%, rgba(232, 188, 130, 0.115) 0%, transparent 74%);
-  --ag-tt-bg: rgba(253, 254, 255, 0.985);
-  --ag-tt-border: rgba(14, 24, 42, 0.10);
-  --ag-tt-border-strong: rgba(14, 24, 42, 0.13);
-  --ag-tt-shadow: 0 18px 40px -8px rgba(14, 24, 42, 0.15), 0 2px 8px -2px rgba(14, 24, 42, 0.065);
-  --ag-tt-surface: rgba(14, 24, 42, 0.036);
-  --ag-tt-surface-hover: rgba(47, 111, 228, 0.068);
-  --ag-tt-surface-active: rgba(47, 111, 228, 0.105);
-  --ag-tt-hairline: rgba(14, 24, 42, 0.072);
-  --ag-tt-ink: #0E182A;
-  --ag-tt-ink-2: #3A4B66;
-  --ag-tt-ink-3: #62718A;
-  --ag-tt-ink-4: #92A0B6;
-  --ag-tt-track: rgba(14, 24, 42, 0.075);
-  --ag-tt-accent: #2B67D9;
-  --ag-tt-accent-fg: #FFFFFF;
-  --ag-tt-accent-bg: rgba(47, 111, 228, 0.105);
+  --ag-dk-bg: #EBE5DC;
+  --ag-dk-atmosphere: radial-gradient(
+    ellipse 90% 30% at 50% -12%,
+    rgba(176, 117, 40, 0.085) 0%,
+    rgba(176, 117, 40, 0.020) 56%,
+    transparent 100%
+  );
+  --ag-tt-bg: #FAF7F1;
+  --ag-tt-border: rgba(41, 36, 30, 0.11);
+  --ag-tt-border-strong: rgba(138, 98, 42, 0.20);
+  --ag-tt-shadow: 0 18px 40px -8px rgba(41, 36, 30, 0.16), 0 2px 8px -2px rgba(41, 36, 30, 0.08);
+  --ag-tt-surface: rgba(41, 36, 30, 0.04);
+  --ag-tt-surface-hover: rgba(176, 117, 40, 0.075);
+  --ag-tt-surface-active: #DFD8CB;
+  --ag-tt-hairline: rgba(41, 36, 30, 0.085);
+  --ag-tt-ink: #29241E;
+  --ag-tt-ink-2: #443C33;
+  --ag-tt-ink-3: #7B7062;
+  --ag-tt-ink-4: #998E7E;
+  --ag-tt-track: rgba(41, 36, 30, 0.09);
+  --ag-tt-accent: #B07528;
+  --ag-tt-accent-fg: #FFFBF4;
+  --ag-tt-accent-bg: rgba(176, 117, 40, 0.12);
 
-  /* Precision Machined Crystal Detent */
-  --ag-dk-trough-bg: rgba(14, 24, 42, 0.052);
-  --ag-dk-trough-shadow: inset 0 0 3px rgba(14, 24, 42, 0.05);
-  --ag-dk-pill-active-bg: linear-gradient(180deg, #FFFFFF 0%, #F3F7FF 100%);
-  --ag-dk-pill-active-border: rgba(47, 111, 228, 0.22);
-  --ag-dk-pill-active-shadow: 0 1px 4px rgba(14, 24, 42, 0.095);
-  --ag-dk-pill-active-fg: #163B8A;
-  --ag-dk-row-hover-border: rgba(47, 111, 228, 0.18);
+  /* Precision Machined Leica Brass Detent (complete closed 1px hairline) */
+  --ag-dk-trough-bg: rgba(41, 36, 30, 0.06);
+  --ag-dk-trough-shadow: inset 0 0 3px rgba(41, 36, 30, 0.06);
+  --ag-dk-pill-active-bg: linear-gradient(180deg, #FAF7F1 0%, #F2ECE1 100%);
+  --ag-dk-pill-active-border: rgba(138, 98, 42, 0.26);
+  --ag-dk-pill-active-shadow: 0 1px 4px rgba(41, 36, 30, 0.10);
+  --ag-dk-pill-active-fg: #29241E;
+  --ag-dk-row-hover-border: rgba(138, 98, 42, 0.22);
 }
 
 /* ---- Live Metrics Pill Tokens (Composer Footer Integration) ---- */
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="eclipse"] body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #D5DFF0;
-  --ag-lm-ink-3: #7D8AA3;
-  --ag-lm-hover: rgba(152, 190, 255, 0.095);
-  --ag-lm-open: rgba(196, 218, 255, 0.14);
-  --ag-lm-sep: rgba(178, 206, 255, 0.16);
-  --ag-lm-ring-trk: rgba(178, 206, 255, 0.15);
-  --ag-lm-ring: #6BA8FF;
-  --ag-lm-warn: #EFA05C;
-  --ag-lm-crit: #EE727B;
-  --ag-lm-cp: #6BA8FF;
-  --ag-lm-shim: rgba(206, 215, 231, 0.54);
-  --ag-lm-shim-hi: #E8BE82;
+  --ag-lm-ink: #D5CCC0;
+  --ag-lm-ink-3: #8E8476;
+  --ag-lm-hover: rgba(220, 161, 84, 0.10);
+  --ag-lm-open: rgba(220, 161, 84, 0.16);
+  --ag-lm-sep: rgba(226, 204, 174, 0.18);
+  --ag-lm-ring-trk: rgba(226, 204, 174, 0.16);
+  --ag-lm-ring: #DCA154;
+  --ag-lm-warn: #C97B59;
+  --ag-lm-crit: #D46E52;
+  --ag-lm-cp: #DCA154;
+  --ag-lm-shim: rgba(199, 190, 176, 0.54);
+  --ag-lm-shim-hi: #DCA154;
 }
 
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #27344A;
-  --ag-lm-ink-3: #62718A;
-  --ag-lm-hover: rgba(47, 111, 228, 0.072);
-  --ag-lm-open: rgba(47, 111, 228, 0.115);
-  --ag-lm-sep: rgba(14, 24, 42, 0.14);
-  --ag-lm-ring-trk: rgba(14, 24, 42, 0.12);
-  --ag-lm-ring: #2B67D9;
-  --ag-lm-warn: #D27322;
-  --ag-lm-crit: #CE3B4D;
-  --ag-lm-cp: #2B67D9;
-  --ag-lm-shim: rgba(39, 52, 74, 0.54);
-  --ag-lm-shim-hi: #2B67D9;
+  --ag-lm-ink: #443C33;
+  --ag-lm-ink-3: #7B7062;
+  --ag-lm-hover: rgba(176, 117, 40, 0.085);
+  --ag-lm-open: rgba(176, 117, 40, 0.14);
+  --ag-lm-sep: rgba(41, 36, 30, 0.16);
+  --ag-lm-ring-trk: rgba(41, 36, 30, 0.14);
+  --ag-lm-ring: #B07528;
+  --ag-lm-warn: #B5573C;
+  --ag-lm-crit: #B8563E;
+  --ag-lm-cp: #B07528;
+  --ag-lm-shim: rgba(68, 60, 51, 0.54);
+  --ag-lm-shim-hi: #B07528;
 }
 
-/* ---- Telemetry Dock: Serene Swiss Observatory Optical Instrument ---- */
+/* ---- Telemetry Dock: Serene Optical Darkroom Instrument ---- */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock {
   background-color: var(--ag-dk-bg) !important;
   background-image: var(--ag-dk-atmosphere) !important;
@@ -240,7 +246,7 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cbar > i:last-child {
   border-bottom-right-radius: 999px;
 }
 
-/* Precision Anodized Zeiss Barrel Detent Segmented Controls (本轮/整场, 耗时/缓存读/输出) */
+/* Precision Anodized Barrel Detent Segmented Controls (本轮/整场, 耗时/缓存读/输出) */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills {
   border-radius: var(--ag-theme-pill-radius, 999px) !important;
   padding: 2.5px !important;
@@ -276,11 +282,11 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fbadge {
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fbadge.is-good {
-  border-color: color-mix(in srgb, var(--ag-c-cache) 34%, transparent) !important;
+  border-color: color-mix(in srgb, var(--ag-c-cache) 38%, transparent) !important;
   box-shadow: none;
 }
 
-/* Frosted optical glass context & distribution rows */
+/* Frosted optical context & distribution rows */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-crow {
   border-radius: 7px !important;
   border: 1px solid transparent;
@@ -336,22 +342,22 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-tlbar {
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-tlthumb {
   border-radius: 999px !important;
   background-color: var(--ag-tt-accent) !important;
-  opacity: 0.56;
+  opacity: 0.60;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-tlbar:hover .ag-dk-tlthumb,
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-tlbar.is-dragging .ag-dk-tlthumb {
-  opacity: 0.88;
+  opacity: 0.90;
 }
 
-/* ---- Authoritative Opaque Optical Glass Hover Tooltips & Popovers ---- */
+/* ---- 100% Opaque Darkroom Hover Tooltips & Popovers ---- */
 html[data-ag-theme="eclipse"] :is(#ag-telemetry-hover, #ag-live-metrics-tooltip) {
   border-radius: 12px !important;
   background-color: var(--ag-tt-bg) !important;
   border: 1px solid var(--ag-tt-border-strong) !important;
   box-shadow: var(--ag-tt-shadow) !important;
-  backdrop-filter: blur(24px) saturate(125%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(125%) !important;
+  backdrop-filter: blur(24px) saturate(118%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(118%) !important;
   isolation: isolate !important;
 }
 

@@ -1,6 +1,6 @@
 /* ==========================================================================
-   日蚀暗房 (Eclipse Optics) — Structural Geometry, Optics & Editorial Craft
-   Aesthetic lineage: James Turrell Skyspace × Carl Zeiss Observatory Darkroom
+   日蚀暗房 (Eclipse Darkroom) — Structural Geometry, Optics & Editorial Craft
+   Zero-Blue-Light Obsidian & Molten Corona-Gold Optical Darkroom
    Scoped strictly under html[data-ag-theme="eclipse"]
    ========================================================================== */
 
@@ -44,7 +44,7 @@ html[data-ag-theme="eclipse"] body[data-agy-font="google-sans"] {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* ---- Atmospheric Skyspace Canvas & Shell Surfaces ---- */
+/* ---- Pure Ambient Edge Skylight Canvas (纯色天光) & Shell Surfaces ---- */
 /* Preserve [data-has-browser-hole="true"] transparency so native BrowserView never gets covered */
 html[data-ag-theme="eclipse"]:not([data-ag-page-type="plugin"]) body:not([data-has-browser-hole="true"]):not(:has(> #ag-telemetry-dock)),
 html[data-ag-theme="eclipse"]:not([data-ag-page-type="plugin"]) body[data-agy-font]:not([data-has-browser-hole="true"]):not(:has(> #ag-telemetry-dock)),
@@ -473,7 +473,7 @@ html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox button:not([d
   color: var(--ag-composer-ctrl-hover-fg) !important;
 }
 
-/* Primary Focal Action: Refined Lunar-Gold / Cobalt Optical Shutter Send Button & Voice Live Pill */
+/* Primary Focal Action: Molten Corona-Gold / Burnished Leica Brass Optical Shutter Send Button & Voice Live Pill */
 html[data-ag-theme="eclipse"] #antigravity\.agentSidePanelInputBox :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button),
 html[data-ag-theme="eclipse"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button) {
   background: var(--ag-send-btn-bg) !important;
@@ -794,115 +794,27 @@ html[data-ag-theme="eclipse"] ::-webkit-scrollbar-corner {
   background: transparent;
 }
 
-/* ---- Bespoke Full-Scene Backdrop: 天文台穹顶与星轨场 (Observatory Meridian Dome & Starfield) ---- */
-/* Strictly z-index: 0 so floating popovers, menus, dialogs & composer popups always stack cleanly above */
-html[data-ag-theme="eclipse"] #ag-eclipse-scene {
-  position: fixed !important;
-  top: var(--ag-eclipse-stage-top, 0px) !important;
-  left: var(--ag-eclipse-stage-left, 0px) !important;
-  width: var(--ag-eclipse-stage-w, 100vw) !important;
-  height: var(--ag-eclipse-stage-h, 100vh) !important;
-  z-index: 0 !important;
-  overflow: hidden !important;
-  pointer-events: none !important;
-  user-select: none !important;
-  contain: layout style paint !important;
-  mix-blend-mode: var(--ag-eclipse-scene-blend, screen) !important;
-  opacity: 0 !important;
-  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+/* ---- Empty-Home-Only Visual Focal Point: Jewel Solar Eclipse Gold Corona Ring ---- */
+/* Strictly z-index: 0, zero grain, zero starfield/lines behind chat, fades to opacity: 0 on active chat */
+@keyframes ag-eclipse-halo-breathe {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(0.988);
+    opacity: 0.86;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.018);
+    opacity: 1;
+  }
 }
 
-html[data-ag-theme="eclipse"] #ag-eclipse-scene[data-scene-state="home"] {
-  opacity: var(--ag-eclipse-scene-opacity, 0.90) !important;
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-scene[data-scene-state="chat"] {
-  opacity: var(--ag-eclipse-scene-chat-opacity, 0.34) !important;
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-scene svg.ag-eclipse-dome-svg {
-  display: block !important;
-  width: 100% !important;
-  height: 100% !important;
-  pointer-events: none !important;
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-scene .ag-ec-arc-primary {
-  fill: none;
-  stroke: var(--ag-eclipse-arc-primary);
-  vector-effect: non-scaling-stroke;
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-scene .ag-ec-arc-secondary {
-  fill: none;
-  stroke: var(--ag-eclipse-arc-secondary);
-  vector-effect: non-scaling-stroke;
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-scene .ag-ec-arc-accent {
-  fill: none;
-  stroke: var(--ag-eclipse-arc-accent);
-  vector-effect: non-scaling-stroke;
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-scene .ag-ec-star {
-  fill: var(--ag-eclipse-star-color);
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-scene .ag-ec-star-warm {
-  fill: var(--ag-eclipse-star-warm);
-}
-
-/* ---- Physical Materiality: Ultra-Fine Silver-Halide Film Grain Layer ---- */
-/* Kept at z-index: 0 so it adds quiet matte texture to ambient surfaces without ever overlaying popovers */
-html[data-ag-theme="eclipse"] #ag-eclipse-grain {
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: 0 !important;
-  pointer-events: none !important;
-  user-select: none !important;
-  contain: strict !important;
-  opacity: var(--ag-eclipse-grain-opacity, 0.026) !important;
-  mix-blend-mode: var(--ag-eclipse-grain-blend, normal) !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E") !important;
-  background-repeat: repeat !important;
-  background-size: 180px 180px !important;
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-grain[data-hidden="true"] {
-  opacity: 0 !important;
-  visibility: hidden !important;
-}
-
-/* ---- Single Visual Focal Point: Slow-Breathing Photographic Solar-Eclipse Corona ---- */
 @keyframes ag-eclipse-breathe {
   0%, 100% {
     transform: translate(-50%, -50%) scale(0.985);
-    opacity: 0.84;
-  }
-  50% {
-    transform: translate(-50%, -50%) scale(1.024);
-    opacity: 1;
-  }
-}
-
-@keyframes ag-eclipse-aura-drift {
-  0%, 100% {
-    transform: translate(-50%, -50%) scale(0.975) rotate(0deg);
     opacity: 0.82;
   }
   50% {
-    transform: translate(-50%, -50%) scale(1.035) rotate(5deg);
+    transform: translate(-50%, -50%) scale(1.022);
     opacity: 1;
-  }
-}
-
-@keyframes ag-eclipse-orbit-slow {
-  0% {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  100% {
-    transform: translate(-50%, -50%) rotate(360deg);
   }
 }
 
@@ -917,9 +829,8 @@ html[data-ag-theme="eclipse"] #ag-eclipse-stage {
   pointer-events: none !important;
   user-select: none !important;
   contain: layout style !important;
-  mix-blend-mode: var(--ag-eclipse-corona-blend, screen) !important;
   opacity: 0 !important;
-  transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  transition: opacity 360ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-eclipse-stage[data-visible="true"] {
@@ -936,88 +847,86 @@ html[data-ag-theme="eclipse"] #ag-eclipse-corona {
   pointer-events: none !important;
 }
 
-html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-aura {
+html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-halo {
   position: absolute !important;
   left: 0 !important;
   top: 0 !important;
-  width: 540px !important;
-  height: 540px !important;
+  width: 520px !important;
+  height: 520px !important;
   border-radius: 50% !important;
-  background: var(--ag-eclipse-corona-aura) !important;
+  background: var(--ag-eclipse-corona-halo) !important;
   transform: translate(-50%, -50%) !important;
-  animation: ag-eclipse-aura-drift 18s ease-in-out infinite !important;
+  animation: ag-eclipse-halo-breathe 16s ease-in-out infinite !important;
 }
 
-html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-penumbra {
+html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-bloom {
   position: absolute !important;
   left: 0 !important;
   top: 0 !important;
-  width: 268px !important;
-  height: 268px !important;
+  width: 248px !important;
+  height: 248px !important;
   border-radius: 50% !important;
-  background: var(--ag-eclipse-corona-penumbra) !important;
+  background: var(--ag-eclipse-corona-bloom) !important;
   transform: translate(-50%, -50%) !important;
-  animation: ag-eclipse-breathe 14s ease-in-out infinite !important;
+  animation: ag-eclipse-breathe 12s ease-in-out infinite !important;
 }
 
-html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-orbit {
+html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-disc {
   position: absolute !important;
   left: 0 !important;
   top: 0 !important;
-  width: 304px !important;
-  height: 304px !important;
+  width: 196px !important;
+  height: 196px !important;
   border-radius: 50% !important;
-  border: 1px dashed var(--ag-eclipse-corona-ring-outer) !important;
-  transform: translate(-50%, -50%) !important;
-  opacity: 0.44 !important;
-  animation: ag-eclipse-orbit-slow 120s linear infinite !important;
-}
-
-html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-ring {
-  position: absolute !important;
-  left: 0 !important;
-  top: 0 !important;
-  width: 220px !important;
-  height: 220px !important;
-  border-radius: 50% !important;
+  background: var(--ag-eclipse-corona-disc-bg) !important;
   border: 1px solid var(--ag-eclipse-corona-ring-border) !important;
-  box-shadow: var(--ag-eclipse-corona-ring-glow) !important;
+  box-shadow: var(--ag-eclipse-corona-disc-shadow) !important;
   transform: translate(-50%, -50%) !important;
-  animation: ag-eclipse-breathe 14s ease-in-out infinite !important;
 }
 
-html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-arc {
+html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-crescent-glow {
   position: absolute !important;
-  inset: -1px !important;
+  inset: -1.5px !important;
   border-radius: 50% !important;
-  background: var(--ag-eclipse-corona-arc) !important;
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px)) !important;
-  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px)) !important;
-  filter: blur(0.35px) !important;
+  background: var(--ag-eclipse-corona-crescent) !important;
+  -webkit-mask: radial-gradient(circle at 50% calc(50% + 1.8px), transparent 95.6px, #000 97.2px) !important;
+  mask: radial-gradient(circle at 50% calc(50% + 1.8px), transparent 95.6px, #000 97.2px) !important;
+  filter: blur(4px) !important;
+  opacity: var(--ag-eclipse-corona-crescent-glow-opacity, 0.72) !important;
+}
+
+html[data-ag-theme="eclipse"] #ag-eclipse-corona .ag-eclipse-corona-crescent {
+  position: absolute !important;
+  inset: -1.5px !important;
+  border-radius: 50% !important;
+  background: var(--ag-eclipse-corona-crescent) !important;
+  -webkit-mask: radial-gradient(circle at 50% calc(50% + 1.8px), transparent 96.0px, #000 97.2px) !important;
+  mask: radial-gradient(circle at 50% calc(50% + 1.8px), transparent 96.0px, #000 97.2px) !important;
 }
 
 /* Strictly respect prefers-reduced-motion (both CSS media query and JS attribute) */
-html[data-ag-theme="eclipse"] #ag-eclipse-stage[data-reduced-motion="true"] :is(.ag-eclipse-corona-aura, .ag-eclipse-corona-penumbra, .ag-eclipse-corona-ring, .ag-eclipse-corona-orbit) {
+html[data-ag-theme="eclipse"] #ag-eclipse-stage[data-reduced-motion="true"] :is(.ag-eclipse-corona-halo, .ag-eclipse-corona-bloom) {
   animation: none !important;
   transform: translate(-50%, -50%) scale(1) !important;
-  opacity: 0.90 !important;
+  opacity: 0.92 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-ag-theme="eclipse"] #ag-eclipse-corona :is(.ag-eclipse-corona-aura, .ag-eclipse-corona-penumbra, .ag-eclipse-corona-ring, .ag-eclipse-corona-orbit) {
+  html[data-ag-theme="eclipse"] #ag-eclipse-corona :is(.ag-eclipse-corona-halo, .ag-eclipse-corona-bloom) {
     animation: none !important;
     transform: translate(-50%, -50%) scale(1) !important;
-    opacity: 0.90 !important;
+    opacity: 0.92 !important;
   }
 
-  html[data-ag-theme="eclipse"] :is(#ag-eclipse-stage, #ag-eclipse-scene) {
+  html[data-ag-theme="eclipse"] #ag-eclipse-stage {
     transition: none !important;
   }
 }
 
-/* Always hide film grain, observatory dome & corona when native browser hole or Studio is active */
-html[data-ag-theme="eclipse"]:has([data-has-browser-hole="true"]) :is(#ag-eclipse-grain, #ag-eclipse-scene, #ag-eclipse-stage),
-html[data-ag-theme="eclipse"][data-ag-studio-open="true"] :is(#ag-eclipse-scene, #ag-eclipse-stage) {
+/* Always hide home corona stage when native browser hole or Studio is active */
+html[data-ag-theme="eclipse"][data-has-browser-hole="true"] #ag-eclipse-stage,
+html[data-ag-theme="eclipse"]:has([data-has-browser-hole="true"]) #ag-eclipse-stage,
+html[data-ag-theme="eclipse"][data-ag-studio-open="true"] #ag-eclipse-stage {
   opacity: 0 !important;
   visibility: hidden !important;
 }
