@@ -1,21 +1,21 @@
 /* AgyTheme Studio — Museum-Grade Theme Exhibition Catalogue & Control Panel */
 
 :root {
-  --st-bg: var(--ag-studio-bg, var(--background, #F6F6F4));
+  --st-bg: var(--ag-studio-bg, var(--background, #FFFFFF));
   --st-surface: var(--ag-studio-card, var(--ag-studio-surface, var(--card, #FFFFFF)));
-  --st-surface-active: color-mix(in srgb, var(--st-surface) 92%, #FFFFFF);
+  --st-surface-active: color-mix(in srgb, var(--st-surface) 96%, #FFFFFF);
   --st-recessed: color-mix(in srgb, var(--st-ink) 4.8%, var(--st-bg));
   --st-recessed-border: color-mix(in srgb, var(--st-ink) 8.5%, transparent);
   --st-pill-border: color-mix(in srgb, var(--st-ink) 13%, transparent);
   --st-pill-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 0.5px 1px rgba(0, 0, 0, 0.04);
-  --st-ink: var(--ag-studio-ink, var(--ag-studio-fg, var(--foreground, #161618)));
-  --st-ink-2: var(--secondary-foreground, color-mix(in srgb, var(--st-ink) 74%, transparent));
-  --st-ink-3: var(--ag-studio-muted, var(--ag-studio-ink-muted, var(--muted-foreground, #767670)));
-  --st-border: var(--ag-studio-border, var(--border, rgba(22, 22, 24, 0.11)));
+  --st-ink: var(--ag-studio-ink, var(--ag-studio-fg, var(--foreground, #111114)));
+  --st-ink-2: var(--secondary-foreground, color-mix(in srgb, var(--st-ink) 80%, transparent));
+  --st-ink-3: var(--ag-studio-muted, var(--ag-studio-ink-muted, var(--muted-foreground, #6B6E78)));
+  --st-border: var(--ag-studio-border, var(--border, rgba(17, 17, 20, 0.09)));
   --st-border-strong: var(--ag-studio-border-strong, var(--card-border, color-mix(in srgb, var(--st-ink) 20%, transparent)));
   --st-hairline: var(--ag-studio-hairline, var(--sidebar-border, color-mix(in srgb, var(--st-ink) 8.5%, transparent)));
   --st-accent: var(--ag-accent, var(--ag-studio-accent, var(--primary, #2B7FFF)));
-  --st-accent-fg: var(--primary-foreground, #FAF8F5);
+  --st-accent-fg: var(--primary-foreground, #FFFFFF);
   --st-hover: color-mix(in srgb, var(--st-ink) 4.5%, transparent);
   --st-track: color-mix(in srgb, var(--st-ink) 12%, var(--st-bg));
   --st-sw-border: color-mix(in srgb, var(--st-ink) 14%, transparent);
@@ -45,21 +45,21 @@
 
 html[data-ag-theme-mode="dark"],
 body.dark {
-  --st-bg: var(--ag-studio-bg, var(--background, #161618));
-  --st-surface: var(--ag-studio-card, var(--ag-studio-surface, var(--card, #1D1D20)));
-  --st-surface-active: color-mix(in srgb, var(--st-surface) 90%, var(--st-ink));
-  --st-recessed: color-mix(in srgb, #000000 30%, var(--st-bg));
+  --st-bg: var(--ag-studio-bg, var(--background, #111113));
+  --st-surface: var(--ag-studio-card, var(--ag-studio-surface, var(--card, #18181B)));
+  --st-surface-active: color-mix(in srgb, var(--st-surface) 88%, var(--st-ink));
+  --st-recessed: color-mix(in srgb, #000000 32%, var(--st-bg));
   --st-recessed-border: color-mix(in srgb, var(--st-ink) 10%, transparent);
   --st-pill-border: color-mix(in srgb, var(--st-ink) 16%, transparent);
   --st-pill-shadow: 0 1px 3px rgba(0, 0, 0, 0.36);
-  --st-ink: var(--ag-studio-ink, var(--ag-studio-fg, var(--foreground, #E8E8EC)));
-  --st-ink-2: var(--secondary-foreground, color-mix(in srgb, var(--st-ink) 76%, transparent));
-  --st-ink-3: var(--ag-studio-muted, var(--ag-studio-ink-muted, var(--muted-foreground, #8A8A84)));
-  --st-border: var(--ag-studio-border, var(--border, rgba(255, 255, 255, 0.10)));
+  --st-ink: var(--ag-studio-ink, var(--ag-studio-fg, var(--foreground, #F4F4F6)));
+  --st-ink-2: var(--secondary-foreground, color-mix(in srgb, var(--st-ink) 84%, transparent));
+  --st-ink-3: var(--ag-studio-muted, var(--ag-studio-ink-muted, var(--muted-foreground, #8B8D98)));
+  --st-border: var(--ag-studio-border, var(--border, rgba(255, 255, 255, 0.09)));
   --st-border-strong: var(--ag-studio-border-strong, var(--card-border, color-mix(in srgb, var(--st-ink) 20%, transparent)));
   --st-hairline: var(--ag-studio-hairline, var(--sidebar-border, color-mix(in srgb, var(--st-ink) 9%, transparent)));
   --st-accent: var(--ag-accent, var(--ag-studio-accent, var(--primary, #4C8DFF)));
-  --st-accent-fg: var(--primary-foreground, #FAF8F5);
+  --st-accent-fg: var(--primary-foreground, #FFFFFF);
   --st-hover: color-mix(in srgb, var(--st-ink) 6%, transparent);
   --st-track: color-mix(in srgb, #000000 34%, var(--st-surface));
   --st-sw-border: color-mix(in srgb, var(--st-ink) 15%, transparent);
@@ -159,9 +159,7 @@ button:focus-visible {
   width: 100%;
   height: 52px;
   border-bottom: 1px solid var(--st-hairline);
-  background: color-mix(in srgb, var(--st-bg) 90%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--st-bg);
   -webkit-app-region: no-drag;
   app-region: no-drag;
   pointer-events: auto;
@@ -413,7 +411,7 @@ button:focus-visible {
   width: 100%;
   aspect-ratio: 16 / 10;
   min-height: 196px;
-  background: var(--p-canvas, #181818);
+  background: var(--p-canvas, #111113);
   border-bottom: 1px solid var(--st-hairline);
   overflow: hidden;
   user-select: none;
@@ -549,13 +547,11 @@ button:focus-visible {
 }
 
 /* ------------------------------------------------------------
-   Artwork 1: Washi (宣纸朱砂) — Pure Top Skylight, Paper Slip & Seal
+   Artwork 1: Washi (宣纸朱砂) — Crystal-Clear Ink/Porcelain, Paper Slip & Seal
    ------------------------------------------------------------ */
 
 .ag-st-stage[data-preview="washi"] {
-  background:
-    radial-gradient(ellipse 74% 38% at 62% -10%, var(--p-skylight, rgba(217, 152, 86, 0.16)) 0%, transparent 100%),
-    var(--p-canvas);
+  background: var(--p-canvas);
 }
 
 .ag-st-washi-compose {
@@ -578,7 +574,7 @@ button:focus-visible {
   line-height: 1;
   letter-spacing: 0.2em;
   color: var(--p-ink);
-  opacity: 0.94;
+  opacity: 0.96;
 }
 
 .ag-st-washi-seal {
@@ -589,15 +585,13 @@ button:focus-visible {
   height: 18px;
   border-radius: 3px;
   background: var(--p-accent);
-  color: var(--p-accent-fg, #FCF7F1);
+  color: var(--p-accent-fg, #FFFFFF);
   font-family: var(--st-font-serif);
   font-size: 10.5px;
   font-weight: 500;
   line-height: 1;
   letter-spacing: 0;
-  box-shadow:
-    inset 0 0 0 1px rgba(252, 247, 241, 0.30),
-    0 2px 6px var(--p-accent-shadow, rgba(214, 100, 67, 0.22));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
   transform: rotate(-1.5deg);
 }
 
@@ -618,7 +612,7 @@ button:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
 .ag-st-washi-slip > span {
@@ -635,19 +629,15 @@ button:focus-visible {
   height: 13px;
   border-radius: 3px;
   background: var(--p-accent);
-  box-shadow:
-    inset 0 0 0 1px rgba(252, 247, 241, 0.28),
-    0 1px 4px var(--p-accent-shadow, rgba(214, 100, 67, 0.22));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26);
 }
 
 /* ------------------------------------------------------------
-   Artwork 2: Eclipse (日蚀暗房) — Obsidian & Molten Corona-Gold Darkroom
+   Artwork 2: Eclipse (日蚀暗房) — Pitch Obsidian & Crisp Jewel Solar Gold
    ------------------------------------------------------------ */
 
 .ag-st-stage[data-preview="eclipse"] {
-  background:
-    radial-gradient(ellipse 72% 38% at 62% -10%, var(--p-skylight, rgba(220, 161, 84, 0.17)) 0%, transparent 100%),
-    var(--p-canvas);
+  background: var(--p-canvas);
 }
 
 .ag-st-eclipse-prism {
@@ -656,7 +646,7 @@ button:focus-visible {
   border-radius: 8px;
   background: var(--p-composer);
   border: 1px solid var(--p-line);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
   padding: 0 5px 0 9px;
   display: flex;
   align-items: center;
@@ -678,7 +668,7 @@ button:focus-visible {
   height: 13px;
   border-radius: 4px;
   background: var(--p-accent);
-  box-shadow: 0 0 8px var(--p-accent-glow, rgba(220, 161, 84, 0.28));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
 /* ------------------------------------------------------------
@@ -686,9 +676,7 @@ button:focus-visible {
    ------------------------------------------------------------ */
 
 .ag-st-stage[data-preview="monolith"] {
-  background:
-    radial-gradient(ellipse 68% 36% at 62% -10%, var(--p-skylight, rgba(229, 72, 59, 0.10)) 0%, transparent 100%),
-    var(--p-canvas);
+  background: var(--p-canvas);
 }
 
 .ag-st-mono-plaque {
@@ -748,7 +736,7 @@ button:focus-visible {
   width: 15px;
   height: 11px;
   border-radius: 2px;
-  background: var(--p-signal, #E5483B);
+  background: var(--p-signal, #F04438);
 }
 
 .ag-st-stage[data-preview="monolith"] .ag-st-tele-bars {
@@ -759,16 +747,9 @@ button:focus-visible {
    Artwork 4: Classic (原生纯净) & Generic Dynamic Themes
    ------------------------------------------------------------ */
 
-.ag-st-stage[data-preview="classic"] {
-  background:
-    radial-gradient(ellipse 70% 34% at 62% -10%, var(--p-skylight, rgba(255, 255, 255, 0.045)) 0%, transparent 100%),
-    var(--p-canvas);
-}
-
+.ag-st-stage[data-preview="classic"],
 .ag-st-stage[data-preview="custom"] {
-  background:
-    radial-gradient(ellipse 70% 36% at 62% -10%, var(--p-skylight, rgba(128, 128, 128, 0.08)) 0%, transparent 100%),
-    var(--p-canvas);
+  background: var(--p-canvas);
 }
 
 .ag-st-cls-prose {
