@@ -244,6 +244,28 @@ func runDaemonOnce(targetDir string, extra []string, inherit bool) {
 	_ = cmd.Run()
 }
 
+func waitForSidecarTakeover(channel string, prevPid int, prevVersion string, timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	pidFile := daemon.PidFile("")
+	newPidSeen := false
+	for time.Now().Before(deadline) {
+		pid := shared.ReadPidFile(pidFile)
+		if pid > 0 && pid != prevPid && shared.IsPidAlive(pid) {
+			newPidSeen = true
+			env := installer.DetectEnvironment(channel)
+			live := installer.InspectLiveWindow(&env, "", 0)
+			if live.Reachable {
+				curVer, _ := live.StateValue("version").(string)
+				if curVer != "" && curVer != prevVersion {
+					return true
+				}
+			}
+		}
+		time.Sleep(220 * time.Millisecond)
+	}
+	return newPidSeen
+}
+
 func pluginDir() string { return installer.PluginDir(installer.DefaultPluginsDir()) }
 
 func daemonBinary() string {
@@ -583,6 +605,11 @@ func runInstall(args cliArgs) {
 	argvStatus := installer.EnsureArgvRemoteDebugging(chStr)
 	launcherInfo := installer.EnsureCdpLaunchers(chStr, withLauncher)
 
+	prevSidecarPid := shared.ReadPidFile(daemon.PidFile(""))
+	preEnv := installer.DetectEnvironment(chStr)
+	preLive := installer.InspectLiveWindow(&preEnv, "", 0)
+	preVersion, _ := preLive.StateValue("version").(string)
+
 	sidecarFile, err := installer.WriteSidecar(plugin, bin, targetDir)
 	if err != nil {
 		fatalf("[ERROR] Cannot write %s: %v", sidecarFile, err)
@@ -597,7 +624,14 @@ func runInstall(args cliArgs) {
 		}
 	}
 
-	runDaemonOnce(targetDir, nil, true)
+	// Give Antigravity's plugin host a moment to restart the sidecar with its live web UI & StudioURL before falling back to a one-shot daemon injection (which lacks SidePane/StudioURL).
+	sidecarTookOver := false
+	if pluginState.Enabled && (preLive.Reachable || preEnv.CdpStatus == "ready") {
+		sidecarTookOver = waitForSidecarTakeover(chStr, prevSidecarPid, preVersion, 4500*time.Millisecond)
+	}
+	if !sidecarTookOver {
+		runDaemonOnce(targetDir, nil, true)
+	}
 
 	postEnv := installer.DetectEnvironment(chStr)
 	live := installer.InspectLiveWindow(&postEnv, "", 0)

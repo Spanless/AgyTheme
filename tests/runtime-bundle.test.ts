@@ -1440,4 +1440,92 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
     telSandbox.history.pushState({}, '', '/c/22222222-3333-4444-5555-666666666666');
     expect(routeEvents).toHaveLength(1);
   });
+
+  test('25-sidebar-entry hot-reloads stale Studio iframe on sidecar restart and handles agytheme:studio-reconnect', () => {
+    const studioPosted: unknown[] = [];
+    const studioWin = { postMessage: (msg: unknown) => studioPosted.push(msg) };
+    const overlayEl = {
+      id: 'ag-studio-overlay',
+      style: {} as Record<string, string>,
+      classList: {
+        classes: new Set<string>(),
+        add(c: string) { this.classes.add(c); },
+        remove(c: string) { this.classes.delete(c); },
+        contains(c: string) { return this.classes.has(c); }
+      },
+      setAttribute() {},
+      appendChild() {},
+      remove() {}
+    };
+    const attrs = new Map<string, string>([['data-ag-src', 'http://127.0.0.1:4321/studio?token=old']]);
+    const iframeEl = {
+      id: 'ag-studio-iframe',
+      src: 'http://127.0.0.1:4321/studio?token=old',
+      contentWindow: studioWin,
+      getAttribute: (k: string) => attrs.get(k) ?? null,
+      setAttribute: (k: string, v: string) => { attrs.set(k, v); },
+      remove() {}
+    };
+    const paneFrame = {
+      src: 'plugin://agytheme--agytheme-55555/?token=paneTok&conversationId=abc',
+      contentWindow: { postMessage() {} }
+    };
+
+    const sandbox = createSandbox({
+      __AG_BOOT_PAYLOAD__: {
+        version: '8.0.0-sidecar-new',
+        platform: 'darwin',
+        enabled: true,
+        theme: 'monolith',
+        preset: 'dark',
+        studioUrl: 'http://127.0.0.1:49999/studio?token=newTok',
+        modules: { theme: true, i18n: false, metrics: false }
+      },
+      __ag_studio_open: true,
+      __ag_studio_tab: 'settings',
+      URL,
+      location: { pathname: '/c/aaa', href: 'http://127.0.0.1/c/aaa', search: '' }
+    });
+    const origGetById = sandbox.document.getElementById.bind(sandbox.document);
+    sandbox.document.getElementById = (id: string) =>
+      id === 'ag-studio-overlay' ? overlayEl : id === 'ag-studio-iframe' ? iframeEl : origGetById(id);
+    sandbox.document.querySelector = (sel: string) => (sel.includes('plugin://agytheme--agytheme-') ? paneFrame : null);
+    sandbox.document.querySelectorAll = () => [];
+
+    const code = [
+      readRuntimePart('00-head.js'),
+      readRuntimePart('20-theme-sync.js'),
+      readRuntimePart('25-sidebar-entry.js'),
+      readRuntimePart('90-tail.js')
+    ].join('\n');
+    vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
+
+    // Hot re-injection immediately swaps stale open Studio iframe to the new live sidecar URL.
+    expect(iframeEl.src).toBe('http://127.0.0.1:49999/studio?token=newTok');
+    expect(attrs.get('data-ag-src')).toBe('http://127.0.0.1:49999/studio?token=newTok');
+
+    // Once reloaded iframe posts ready, host restores the previously open settings tab.
+    sandbox.dispatchEvent({ type: 'message', source: studioWin, data: { type: 'agytheme:ready', page: 'studio' } });
+    expect(studioPosted.some((m) => (m as { type?: string; tab?: string }).type === 'agytheme:navigate' && (m as { tab?: string }).tab === 'settings')).toBe(true);
+
+    // Re-inject with empty boot.studioUrl (e.g. one-shot daemon) -> resolves live paneFrame URL instead of stale window.__ag_studio_url, and studio-reconnect switches to it.
+    sandbox.__AG_BOOT_PAYLOAD__ = {
+      version: '8.0.0-once',
+      platform: 'darwin',
+      enabled: true,
+      theme: 'monolith',
+      preset: 'dark',
+      studioUrl: '',
+      modules: { theme: true, i18n: false, metrics: false }
+    };
+    attrs.set('data-ag-src', 'http://127.0.0.1:4321/studio?token=dead');
+    iframeEl.src = 'http://127.0.0.1:4321/studio?token=dead';
+    vm.runInContext(`globalThis.__AG_BOOT_PAYLOAD__ && (() => { const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}\n})()`, sandbox);
+    expect(iframeEl.src).toBe('plugin://agytheme--agytheme-55555/studio?token=paneTok');
+
+    // Verify studio-reconnect message triggers reload if paneFrame port rotates again.
+    paneFrame.src = 'plugin://agytheme--agytheme-66666/?token=paneTok2&conversationId=xyz';
+    sandbox.dispatchEvent({ type: 'message', source: studioWin, data: { type: 'agytheme:studio-reconnect', tab: 'settings' } });
+    expect(iframeEl.src).toBe('plugin://agytheme--agytheme-66666/studio?token=paneTok2');
+  });
 });

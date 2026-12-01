@@ -551,6 +551,7 @@ func (t *target) checkAndInject() {
 		jsonStr(patchVersion) + " && (" + jsonStr(!cfg.Enabled) +
 		` || (window.__ag_body_ready === true && !!document.getElementById("agytheme-style"))))`
 	res := t.send("Runtime.evaluate", map[string]any{"expression": expr, "returnByValue": true})
+	t.lastActivity = time.Now()
 	if v, _ := res.EvalValue().(bool); !v {
 		t.inject()
 		t.syncMetrics(true)
@@ -892,8 +893,10 @@ func (m *Manager) Sync() {
 				t.opMu.Lock()
 				if structuralChanged {
 					t.updateNewDocScript()
-					t.checkAndInject()
-				} else if prefsChanged {
+				}
+				// Verify patch version every discovery tick so the live sidecar self-heals if another process or reload overwrote the page.
+				t.checkAndInject()
+				if !structuralChanged && prefsChanged {
 					t.applyPrefs(cfg.TelemetryLayout, cfg.TelemetryCacheMode)
 				}
 				t.syncMetrics(structuralChanged || prefsChanged)

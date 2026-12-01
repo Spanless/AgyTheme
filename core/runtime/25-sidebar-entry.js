@@ -72,20 +72,42 @@
           window.__ag_studio_url = boot.studioUrl.trim();
           return window.__ag_studio_url;
         }
-        if (typeof window.__ag_studio_url === 'string' && window.__ag_studio_url.trim()) {
-          return window.__ag_studio_url.trim();
-        }
         if (document.querySelector) {
           const paneFrame = document.querySelector(PANE_FRAME_SEL);
           if (paneFrame && paneFrame.src && typeof URL === 'function') {
             const u = new URL(paneFrame.src);
             u.pathname = '/studio';
             u.searchParams.delete('conversationId');
-            return u.toString();
+            const derived = u.toString();
+            if (derived) {
+              window.__ag_studio_url = derived;
+              return derived;
+            }
           }
+        }
+        if (typeof window.__ag_studio_url === 'string' && window.__ag_studio_url.trim()) {
+          return window.__ag_studio_url.trim();
         }
       } catch (e) {}
       return '';
+    }
+
+    function syncStudioIframeUrl(url, preferredTab) {
+      if (!url) return false;
+      const iframe = document.getElementById(STUDIO_IFRAME_ID);
+      if (!iframe) return false;
+      const curSrc = iframe.getAttribute('data-ag-src') || '';
+      if (curSrc === url) return false;
+      studioReady = false;
+      const targetTab = preferredTab === 'settings' || preferredTab === 'gallery'
+        ? preferredTab
+        : window.__ag_studio_tab === 'settings' || window.__ag_studio_tab === 'gallery'
+        ? window.__ag_studio_tab
+        : '';
+      if (targetTab) pendingTab = targetTab;
+      iframe.setAttribute('data-ag-src', url);
+      iframe.src = url;
+      return true;
     }
 
     function getThemePayload() {
@@ -785,6 +807,14 @@
           }
           pushThemeToStudio();
           pushThemeToPanes();
+        } else if (d.type === 'agytheme:tab-changed' && (d.tab === 'gallery' || d.tab === 'settings')) {
+          window.__ag_studio_tab = d.tab;
+        } else if (d.type === 'agytheme:studio-reconnect') {
+          const wantTab = d.tab === 'settings' || d.tab === 'gallery' ? d.tab : window.__ag_studio_tab || '';
+          const freshUrl = resolveStudioUrl();
+          if (freshUrl) {
+            syncStudioIframeUrl(freshUrl, wantTab);
+          }
         } else if (d.type === 'agytheme:close-studio') {
           closeStudio();
         }
@@ -874,6 +904,10 @@
     pushThemeToPanes();
     bootTimers.push(setTimeout(pushThemeToPanes, 450));
 
+    // Refresh any pre-existing Studio iframe immediately when sidecar restarts onto a new port/token.
+    const liveStudioUrl = resolveStudioUrl();
+    const studioIframeReloaded = syncStudioIframeUrl(liveStudioUrl, window.__ag_studio_open ? window.__ag_studio_tab : '');
+
     // If Studio was already open prior to a hot re-injection, keep it seamlessly alive and synced.
     if (window.__ag_studio_open) {
       const existingOverlay = document.getElementById(STUDIO_OVERLAY_ID);
@@ -884,11 +918,13 @@
             document.documentElement.setAttribute('data-ag-studio-open', 'true');
           }
         } catch (e) {}
-        studioReady = true;
+        studioReady = !studioIframeReloaded;
         syncOverlayBounds();
         syncButtonState();
         startRouteWatcher();
-        pushThemeToStudio();
+        if (!studioIframeReloaded) {
+          pushThemeToStudio();
+        }
       }
     }
 

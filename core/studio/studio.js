@@ -53,9 +53,29 @@
       return new URLSearchParams();
     }
   })();
-  const urlToken = urlParams.get('token') || '';
+  const urlToken = (() => {
+    const fromQuery = urlParams.get('token') || '';
+    if (fromQuery) {
+      try {
+        if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('ag_studio_token', fromQuery);
+      } catch (e) {}
+      return fromQuery;
+    }
+    try {
+      if (typeof sessionStorage !== 'undefined') return sessionStorage.getItem('ag_studio_token') || '';
+    } catch (e) {}
+    return '';
+  })();
   const initialTab = urlParams.get('tab') === 'settings' ? 'settings' : 'gallery';
   st.tab = initialTab;
+  let lastReconnectReqAt = 0;
+
+  function requestHostReconnect() {
+    const now = Date.now();
+    if (now - lastReconnectReqAt < 2500) return;
+    lastReconnectReqAt = now;
+    postToHost({ type: 'agytheme:studio-reconnect', tab: st.tab });
+  }
 
   if (urlToken && typeof window.history !== 'undefined' && typeof window.history.replaceState === 'function') {
     try {
@@ -365,6 +385,7 @@
   function setTab(nextTab) {
     const tab = nextTab === 'settings' ? 'settings' : 'gallery';
     st.tab = tab;
+    postToHost({ type: 'agytheme:tab-changed', tab });
 
     const tabBtns = document.querySelectorAll('.ag-st-tab[data-tab]');
     for (let i = 0; i < tabBtns.length; i++) {
@@ -1607,7 +1628,10 @@
           return loadThemesFallback();
         }
       })
-      .catch(() => {
+      .catch((err) => {
+        if (!err || !err.status || err.status === 403) {
+          requestHostReconnect();
+        }
         return loadThemesFallback().then((ok) => {
           if (ok) return;
           const grid = byId('ag-st-grid');
@@ -1631,6 +1655,9 @@
       }
       const docNote = byId('ag-st-doc-note');
       setInlineNote(docNote, '检测中…', '');
+      if (st.doctor && !st.doctor.ok && st.doctor.cdpReachable !== false) {
+        requestHostReconnect();
+      }
     }
     if (st.doctorInFlight) return Promise.resolve();
     st.doctorInFlight = true;
@@ -1646,8 +1673,17 @@
           }, 2200);
         }
       })
-      .catch(() => {
-        st.doctor = { ok: false, summary: '本地服务连接中断' };
+      .catch((err) => {
+        if (!err || !err.status || err.status === 403) {
+          requestHostReconnect();
+        }
+        const summary =
+          err && err.status === 403
+            ? '本地服务认证已过期，正在重连…'
+            : err && err.code === 'TIMEOUT'
+            ? '本地服务响应超时'
+            : '本地服务连接中断';
+        st.doctor = { ok: false, summary };
         renderSettings();
       })
       .finally(() => {
