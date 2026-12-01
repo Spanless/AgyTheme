@@ -1,4 +1,4 @@
-/* 宣纸朱砂 (Washi) — Telemetry Gallery, Mineral Chart Palette & Live Status Pill
+/* 宣纸朱砂 (Washi) — Telemetry Gallery, Recessed Inkstone Controls & Mineral Palette
  * Scoped strictly under html[data-ag-theme="washi"]
  */
 
@@ -17,9 +17,9 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode=
   --ag-theme-c-cache: #2E7D5E;
   --ag-theme-c-fresh: #366384;
   --ag-theme-c-think: #7F5A78;
-  --ag-theme-c-resp: #B83828;
-  --ag-theme-c-mcp: #B87C2A;
-  --ag-theme-c-wait: rgba(124, 113, 99, 0.34);
+  --ag-theme-c-resp: #C8412F;
+  --ag-theme-c-mcp: #B57A29;
+  --ag-theme-c-wait: rgba(123, 112, 98, 0.34);
   --ag-theme-c-cp: #386F7A;
   --ag-theme-c-curve: #1C1712;
   --ag-theme-bar-radius: 2px;
@@ -32,42 +32,47 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode=
   --ag-dk-num-font: var(--ag-theme-num-font);
   --ag-tt-bg: #FDFBF5;
   --ag-dk-bg: #F4EEE2;
-  --ag-dk-glow: radial-gradient(ellipse 96% 40% at 50% 0%, rgba(255, 253, 246, 0.78) 0%, rgba(184, 124, 42, 0.035) 56%, transparent 86%);
-  --ag-dk-horizon: linear-gradient(180deg, transparent 78%, rgba(46, 125, 94, 0.045) 93%, rgba(28, 23, 18, 0.04) 100%);
-  --ag-tt-border: rgba(28, 23, 18, 0.105);
-  --ag-tt-border-strong: rgba(28, 23, 18, 0.16);
-  --ag-tt-shadow: 0 14px 34px -6px rgba(28, 23, 18, 0.14), 0 2px 8px -2px rgba(28, 23, 18, 0.06);
+  --ag-dk-glow: radial-gradient(ellipse 96% 40% at 50% 0%, rgba(255, 253, 246, 0.78) 0%, rgba(181, 122, 41, 0.032) 56%, transparent 86%);
+  --ag-dk-horizon: linear-gradient(180deg, transparent 80%, rgba(46, 125, 94, 0.04) 94%, rgba(28, 23, 18, 0.035) 100%);
+  --ag-tt-border: rgba(28, 23, 18, 0.11);
+  --ag-tt-border-strong: rgba(28, 23, 18, 0.17);
+  --ag-tt-shadow: 0 14px 36px -6px rgba(28, 23, 18, 0.14), 0 2px 8px -2px rgba(28, 23, 18, 0.06);
   --ag-tt-surface: rgba(28, 23, 18, 0.042);
-  --ag-tt-surface-hover: rgba(184, 124, 42, 0.075);
-  --ag-tt-surface-active: rgba(184, 56, 40, 0.095);
+  --ag-tt-surface-hover: rgba(148, 118, 82, 0.075);
+  --ag-tt-surface-active: rgba(28, 23, 18, 0.075);
   --ag-tt-hairline: rgba(28, 23, 18, 0.09);
   --ag-tt-ink: #1C1712;
   --ag-tt-ink-2: #433A30;
-  --ag-tt-ink-3: #7C7163;
+  --ag-tt-ink-3: #7B7062;
   --ag-tt-ink-4: #A69A8B;
   --ag-tt-track: rgba(28, 23, 18, 0.085);
-  --ag-tt-accent: #B83828;
+  --ag-tt-accent: #C8412F;
   --ag-tt-accent-fg: #FDFBF5;
-  --ag-tt-accent-bg: rgba(184, 56, 40, 0.11);
-  --ag-c-wait: rgba(124, 113, 99, 0.34);
+  --ag-tt-accent-bg: rgba(200, 65, 47, 0.105);
+  --ag-c-wait: rgba(123, 112, 98, 0.34);
   --ag-c-think: #7F5A78;
-  --ag-c-resp: #B83828;
+  --ag-c-resp: #C8412F;
   --ag-c-cache: #2E7D5E;
   --ag-c-fresh: #366384;
-  --ag-c-mcp: #B87C2A;
+  --ag-c-mcp: #B57A29;
   --ag-c-cp: #386F7A;
   --ag-c-curve: #1C1712;
-  --ag-c-warn: #B87C2A;
-  --ag-c-warn-bg: rgba(184, 124, 42, 0.12);
-  --ag-c-warn-border: rgba(184, 124, 42, 0.28);
-  --ag-c-crit: #B83828;
-  --ag-c-crit-bg: rgba(184, 56, 40, 0.11);
-  --ag-c-crit-border: rgba(184, 56, 40, 0.28);
+  --ag-c-warn: #B57A29;
+  --ag-c-warn-bg: rgba(181, 122, 41, 0.12);
+  --ag-c-warn-border: rgba(181, 122, 41, 0.28);
+  --ag-c-crit: #C8412F;
+  --ag-c-crit-bg: rgba(200, 65, 47, 0.105);
+  --ag-c-crit-border: rgba(200, 65, 47, 0.28);
   --ag-dk-card-bg: rgba(253, 251, 245, 0.72);
   --ag-dk-card-hover-bg: #FDFBF5;
-  --ag-dk-pill-tray-bg: rgba(28, 23, 18, 0.048);
-  --ag-dk-pill-active-shadow: inset 0 -1.5px 0 #B83828, 0 1px 3px rgba(28, 23, 18, 0.09);
-  --ag-dk-hover-top-bar: linear-gradient(90deg, #B83828 0%, #B87C2A 46%, transparent 100%);
+  --ag-dk-slip-sheen: linear-gradient(180deg, rgba(255, 254, 250, 0.65) 0%, transparent 55%);
+  --ag-dk-slip-shadow: 0 1px 3px rgba(28, 23, 18, 0.055);
+  /* Recessed inkstone channel (墨池槽) + raised matte porcelain capsule */
+  --ag-dk-pill-tray-bg: rgba(28, 23, 18, 0.052);
+  --ag-dk-pill-tray-shadow: inset 0 0 3px rgba(28, 23, 18, 0.05);
+  --ag-dk-pill-active-bg: #FDFBF5;
+  --ag-dk-pill-active-border: rgba(28, 23, 18, 0.125);
+  --ag-dk-pill-active-shadow: 0 1px 3px rgba(28, 23, 18, 0.08);
 }
 
 /* ============================================================================
@@ -85,11 +90,11 @@ html[data-ag-theme="washi"] body.dark :is(#ag-live-metrics-tooltip, #ag-telemetr
 html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
   /* Shared Theme Chart Bridge Tokens */
   --ag-theme-c-cache: #5E9E82;
-  --ag-theme-c-fresh: #5C8BB0;
+  --ag-theme-c-fresh: #6492B5;
   --ag-theme-c-think: #A87B9C;
-  --ag-theme-c-resp: #D94B38;
+  --ag-theme-c-resp: #D44A38;
   --ag-theme-c-mcp: #D6A04E;
-  --ag-theme-c-wait: rgba(146, 136, 122, 0.36);
+  --ag-theme-c-wait: rgba(148, 138, 124, 0.36);
   --ag-theme-c-cp: #68A4B0;
   --ag-theme-c-curve: #F1EAE0;
   --ag-theme-bar-radius: 2px;
@@ -100,44 +105,49 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark
   --ag-dk-bar-radius: 2px;
   --ag-dk-pill-radius: 6px;
   --ag-dk-num-font: var(--ag-theme-num-font);
-  --ag-tt-bg: #24211B;
+  --ag-tt-bg: #24201A;
   --ag-dk-bg: #181512;
-  --ag-dk-glow: radial-gradient(ellipse 96% 42% at 50% 0%, rgba(214, 160, 78, 0.075) 0%, rgba(217, 75, 56, 0.025) 54%, transparent 86%);
-  --ag-dk-horizon: linear-gradient(180deg, transparent 78%, rgba(94, 158, 130, 0.05) 93%, rgba(214, 160, 78, 0.04) 100%);
-  --ag-tt-border: rgba(246, 239, 226, 0.105);
-  --ag-tt-border-strong: rgba(246, 239, 226, 0.16);
+  --ag-dk-glow: radial-gradient(ellipse 96% 42% at 50% 0%, rgba(214, 160, 78, 0.068) 0%, rgba(212, 74, 56, 0.02) 54%, transparent 86%);
+  --ag-dk-horizon: linear-gradient(180deg, transparent 80%, rgba(94, 158, 130, 0.045) 94%, rgba(214, 160, 78, 0.035) 100%);
+  --ag-tt-border: rgba(246, 239, 226, 0.115);
+  --ag-tt-border-strong: rgba(246, 239, 226, 0.175);
   --ag-tt-shadow: 0 22px 48px -8px rgba(0, 0, 0, 0.74), 0 4px 12px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(246, 239, 226, 0.06);
-  --ag-tt-surface: rgba(246, 239, 226, 0.048);
-  --ag-tt-surface-hover: rgba(214, 160, 78, 0.085);
-  --ag-tt-surface-active: rgba(217, 75, 56, 0.13);
+  --ag-tt-surface: rgba(246, 239, 226, 0.046);
+  --ag-tt-surface-hover: rgba(214, 160, 78, 0.08);
+  --ag-tt-surface-active: rgba(246, 239, 226, 0.095);
   --ag-tt-hairline: rgba(246, 239, 226, 0.088);
   --ag-tt-ink: #F6EFE2;
   --ag-tt-ink-2: #CFC5B6;
-  --ag-tt-ink-3: #92887A;
+  --ag-tt-ink-3: #948A7C;
   --ag-tt-ink-4: #655D53;
   --ag-tt-track: rgba(246, 239, 226, 0.09);
-  --ag-tt-accent: #D94B38;
+  --ag-tt-accent: #D44A38;
   --ag-tt-accent-fg: #FBF6EE;
-  --ag-tt-accent-bg: rgba(217, 75, 56, 0.17);
-  --ag-c-wait: rgba(146, 136, 122, 0.36);
+  --ag-tt-accent-bg: rgba(212, 74, 56, 0.16);
+  --ag-c-wait: rgba(148, 138, 124, 0.36);
   --ag-c-think: #A87B9C;
-  --ag-c-resp: #D94B38;
+  --ag-c-resp: #D44A38;
   --ag-c-cache: #5E9E82;
-  --ag-c-fresh: #5C8BB0;
+  --ag-c-fresh: #6492B5;
   --ag-c-mcp: #D6A04E;
   --ag-c-cp: #68A4B0;
   --ag-c-curve: #F1EAE0;
   --ag-c-warn: #D6A04E;
   --ag-c-warn-bg: rgba(214, 160, 78, 0.14);
   --ag-c-warn-border: rgba(214, 160, 78, 0.28);
-  --ag-c-crit: #D94B38;
-  --ag-c-crit-bg: rgba(217, 75, 56, 0.15);
-  --ag-c-crit-border: rgba(217, 75, 56, 0.30);
+  --ag-c-crit: #D44A38;
+  --ag-c-crit-bg: rgba(212, 74, 56, 0.15);
+  --ag-c-crit-border: rgba(212, 74, 56, 0.30);
   --ag-dk-card-bg: rgba(35, 32, 26, 0.72);
   --ag-dk-card-hover-bg: #27231D;
-  --ag-dk-pill-tray-bg: rgba(246, 239, 226, 0.05);
-  --ag-dk-pill-active-shadow: inset 0 -1.5px 0 #D94B38, 0 2px 6px rgba(0, 0, 0, 0.34);
-  --ag-dk-hover-top-bar: linear-gradient(90deg, #D94B38 0%, #D6A04E 46%, transparent 100%);
+  --ag-dk-slip-sheen: linear-gradient(180deg, rgba(246, 239, 226, 0.045) 0%, transparent 55%);
+  --ag-dk-slip-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  /* Recessed inkstone channel (墨池槽) + raised matte lacquer capsule */
+  --ag-dk-pill-tray-bg: rgba(12, 10, 8, 0.44);
+  --ag-dk-pill-tray-shadow: inset 0 0 3px rgba(0, 0, 0, 0.34);
+  --ag-dk-pill-active-bg: #29251F;
+  --ag-dk-pill-active-border: rgba(246, 239, 226, 0.135);
+  --ag-dk-pill-active-shadow: 0 1px 4px rgba(0, 0, 0, 0.36);
 }
 
 /* ============================================================================
@@ -147,49 +157,49 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]):not(:has(> body.dark)) :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
   --ag-lm-ink: #342C24;
-  --ag-lm-ink-3: #7C7163;
-  --ag-lm-hover: rgba(28, 23, 18, 0.055);
-  --ag-lm-open: rgba(184, 56, 40, 0.095);
-  --ag-lm-sep: rgba(28, 23, 18, 0.16);
-  --ag-lm-ring-trk: rgba(28, 23, 18, 0.14);
+  --ag-lm-ink-3: #7B7062;
+  --ag-lm-hover: rgba(28, 23, 18, 0.052);
+  --ag-lm-open: rgba(28, 23, 18, 0.075);
+  --ag-lm-sep: rgba(28, 23, 18, 0.15);
+  --ag-lm-ring-trk: rgba(28, 23, 18, 0.13);
   --ag-lm-ring: #2E7D5E;
-  --ag-lm-warn: #B87C2A;
-  --ag-lm-crit: #B83828;
+  --ag-lm-warn: #B57A29;
+  --ag-lm-crit: #C8412F;
   --ag-lm-cp: #386F7A;
-  --ag-lm-warn-bg: rgba(184, 124, 42, 0.13);
-  --ag-lm-crit-bg: rgba(184, 56, 40, 0.12);
+  --ag-lm-warn-bg: rgba(181, 122, 41, 0.13);
+  --ag-lm-crit-bg: rgba(200, 65, 47, 0.115);
   --ag-lm-shim: rgba(52, 44, 36, 0.56);
-  --ag-lm-shim-hi: #B83828;
+  --ag-lm-shim-hi: #C8412F;
   --ag-lm-shim-cp: rgba(56, 111, 122, 0.56);
   --ag-lm-shim-cp-hi: #386F7A;
-  --ag-lm-shim-slow: rgba(184, 124, 42, 0.58);
-  --ag-lm-shim-slow-hi: #B87C2A;
-  --ag-lm-shim-err: rgba(184, 56, 40, 0.62);
-  --ag-lm-shim-err-hi: #B83828;
+  --ag-lm-shim-slow: rgba(181, 122, 41, 0.58);
+  --ag-lm-shim-slow-hi: #B57A29;
+  --ag-lm-shim-err: rgba(200, 65, 47, 0.62);
+  --ag-lm-shim-err-hi: #C8412F;
 }
 
 html[data-ag-theme="washi"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="washi"] body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
   --ag-lm-ink: #DFD6C7;
-  --ag-lm-ink-3: #92887A;
-  --ag-lm-hover: rgba(246, 239, 226, 0.068);
-  --ag-lm-open: rgba(217, 75, 56, 0.13);
-  --ag-lm-sep: rgba(246, 239, 226, 0.16);
-  --ag-lm-ring-trk: rgba(246, 239, 226, 0.14);
+  --ag-lm-ink-3: #948A7C;
+  --ag-lm-hover: rgba(246, 239, 226, 0.064);
+  --ag-lm-open: rgba(246, 239, 226, 0.092);
+  --ag-lm-sep: rgba(246, 239, 226, 0.15);
+  --ag-lm-ring-trk: rgba(246, 239, 226, 0.13);
   --ag-lm-ring: #5E9E82;
   --ag-lm-warn: #D6A04E;
-  --ag-lm-crit: #D94B38;
+  --ag-lm-crit: #D44A38;
   --ag-lm-cp: #68A4B0;
   --ag-lm-warn-bg: rgba(214, 160, 78, 0.15);
-  --ag-lm-crit-bg: rgba(217, 75, 56, 0.15);
+  --ag-lm-crit-bg: rgba(212, 74, 56, 0.15);
   --ag-lm-shim: rgba(246, 239, 226, 0.56);
-  --ag-lm-shim-hi: #D94B38;
+  --ag-lm-shim-hi: #D44A38;
   --ag-lm-shim-cp: rgba(104, 164, 176, 0.56);
   --ag-lm-shim-cp-hi: #68A4B0;
   --ag-lm-shim-slow: rgba(214, 160, 78, 0.58);
   --ag-lm-shim-slow-hi: #D6A04E;
-  --ag-lm-shim-err: rgba(217, 75, 56, 0.62);
-  --ag-lm-shim-err-hi: #D94B38;
+  --ag-lm-shim-err: rgba(212, 74, 56, 0.62);
+  --ag-lm-shim-err-hi: #D44A38;
 }
 
 html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-row-mode="bottom"]:not([data-ag-probe="1"]) {
@@ -208,7 +218,7 @@ html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) .a
 
 html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-open] :is(#ag-live-metrics-text, .ag-live-metrics-text),
 html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-open="ctx"] .ag-lm-ring-btn {
-  box-shadow: inset 0 0 0 1px var(--ag-accent-border);
+  box-shadow: inset 0 0 0 1px var(--ag-tt-border-strong);
 }
 
 /* ============================================================================
@@ -243,27 +253,15 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-sec:last-child {
   background-image: none;
 }
 
-/* Section titles — Airy Songti display tracking with subtle carved vermilion dot */
+/* Section titles — Pure Songti editorial tracking (zero decorative dots) */
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-t {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   font-family: var(--ag-font-display) !important;
   font-size: 11.5px !important;
   font-weight: 600 !important;
-  letter-spacing: 0.08em !important;
+  letter-spacing: 0.085em !important;
   color: var(--ag-tt-ink-2) !important;
-}
-
-html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-t::before {
-  content: '';
-  display: inline-block;
-  width: 3.5px;
-  height: 3.5px;
-  border-radius: 1px;
-  background-color: var(--ag-tt-accent);
-  opacity: 0.85;
-  flex-shrink: 0;
 }
 
 /* Hero Percentage & Totals — Songti Display Tabular Craft */
@@ -284,7 +282,8 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-dtot {
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pin {
   border-radius: var(--ag-theme-pill-radius, 6px);
-  border: 1px solid var(--ag-accent-border) !important;
+  border: 1px solid var(--ag-tt-border-strong) !important;
+  background-color: var(--ag-tt-surface);
   letter-spacing: 0.03em;
 }
 
@@ -303,11 +302,11 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-csq {
   border-radius: 2px;
 }
 
-/* Context Breakdown Rows — Tactile Lacquer / Washi Slips */
+/* Context Breakdown Rows — Tactile Closed-Hairline Paper Slips (Zero Side Bar) */
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow {
   border-radius: var(--ag-theme-pill-radius, 6px);
   border: 1px solid transparent;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow:hover {
@@ -317,27 +316,34 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow:hover {
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow.is-open {
   background-color: var(--ag-dk-card-hover-bg);
-  border-color: var(--ag-tt-border);
-  box-shadow: inset 2.5px 0 0 var(--ag-tt-accent);
+  background-image: var(--ag-dk-slip-sheen);
+  border-color: var(--ag-tt-border-strong);
+  box-shadow: var(--ag-dk-slip-shadow);
 }
 
-/* Segmented Mode Pills — Carved Ink-Tray with Vermilion Underline */
+/* Segmented Mode Switches — Recessed Inkstone Channel (墨池槽) + Raised Matte Capsule */
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pills {
   background-color: var(--ag-dk-pill-tray-bg);
   border: 1px solid var(--ag-tt-hairline);
-  border-radius: var(--ag-theme-pill-radius, 6px);
+  border-radius: calc(var(--ag-theme-pill-radius, 6px) + 1px);
+  box-shadow: var(--ag-dk-pill-tray-shadow);
   padding: 2px;
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pills button {
-  border-radius: calc(var(--ag-theme-pill-radius, 6px) - 2px);
+  border: 1px solid transparent;
+  border-radius: calc(var(--ag-theme-pill-radius, 6px) - 1px);
   letter-spacing: 0.02em;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pills button.is-active {
-  background-color: var(--ag-tt-bg) !important;
+  background-color: var(--ag-dk-pill-active-bg) !important;
+  background-image: var(--ag-dk-slip-sheen) !important;
+  border: 1px solid var(--ag-dk-pill-active-border) !important;
   color: var(--ag-tt-ink) !important;
-  box-shadow: var(--ag-dk-pill-active-shadow);
+  font-weight: 600 !important;
+  box-shadow: var(--ag-dk-pill-active-shadow) !important;
 }
 
 /* Timeline Chart & Turn Axis — Mineral Pigments + Warm Ivory / Sumi Curve */
@@ -359,9 +365,10 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-u-bar rect {
   ry: var(--ag-theme-bar-radius, 2px);
 }
 
-html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-tseg.is-cur::before {
-  background-color: var(--ag-tt-accent);
-  height: 2.5px;
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-tseg.is-cur {
+  background-color: var(--ag-tt-surface-active);
+  box-shadow: inset 0 0 0 1px var(--ag-tt-border);
+  border-radius: 4px;
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-tseg.is-cur .ag-dk-tlbl {
@@ -387,6 +394,7 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="think
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="resp"] .ag-dk-frow[data-ag-fkey="resp"] {
   background-color: var(--ag-dk-card-hover-bg);
   border-color: var(--ag-tt-border-strong);
+  box-shadow: var(--ag-dk-slip-shadow);
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-fname i {
@@ -417,14 +425,14 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-ffoot {
 }
 
 /* ============================================================================
- * Hover Cards & Floating Tooltips — Sculpted Lacquer / Xuan Slips
+ * Hover Cards & Floating Tooltips — Opaque Matte Lacquer / Laid-Paper Slips
  * ============================================================================ */
 
 html[data-ag-theme="washi"] :is(#ag-telemetry-hover, #ag-live-metrics-tooltip) {
-  background-image: var(--ag-dk-hover-top-bar) !important;
-  background-repeat: no-repeat !important;
-  background-position: top left !important;
-  background-size: 100% 2px !important;
+  background-color: var(--ag-tt-bg) !important;
+  background-image: none !important;
+  border: 1px solid var(--ag-tt-border) !important;
+  box-shadow: var(--ag-tt-shadow) !important;
   border-radius: var(--ag-radius-card, 10px) !important;
 }
 
@@ -434,5 +442,10 @@ html[data-ag-theme="washi"] #ag-telemetry-hover .ag-hc-title {
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock-btn {
+  border: 1px solid transparent;
   border-radius: var(--ag-theme-pill-radius, 6px);
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock-btn.is-active {
+  border-color: var(--ag-tt-border);
 }
