@@ -66,6 +66,7 @@ let rafId = 0;
 let rafPending = false;
 let lastBakeKey = '';
 let lastBakedUrl = '';
+let lastBakedCanvas = null;
 let artApplied = false;
 let appliedArtUrl = '';
 let lastCrestKey = '';
@@ -879,13 +880,27 @@ function renderSongScroll(ctx2d, W, H, mode) {
   paintCinnabarSeal(ctx2d, W, H, pal, rand);
 }
 
+function encodeCompactWashiDataUrl(canvas) {
+  if (!canvas || typeof canvas.toDataURL !== 'function') return '';
+  const MAX_CSS_URI_LEN = 1600000;
+  try {
+    const webp = canvas.toDataURL('image/webp', 0.88);
+    if (webp && webp.indexOf('data:image/webp') === 0 && webp.length <= MAX_CSS_URI_LEN) return webp;
+  } catch (e) {}
+  try {
+    const png = canvas.toDataURL('image/png');
+    if (png && png.indexOf('data:image/') === 0 && png.length <= MAX_CSS_URI_LEN) return png;
+  } catch (e) {}
+  return '';
+}
+
 function bakeHomeArtDataUrl(width, height, mode) {
   if (!doc || typeof doc.createElement !== 'function') return '';
   const bw = Math.min(1440, Math.max(MIN_SCENE_W, Math.round(width / 32) * 32));
   const bh = Math.min(960, Math.max(MIN_SCENE_H, Math.round(height / 32) * 32));
   const dpr = bw * bh > 1100000 ? 1.5 : 2;
   const bakeKey = mode + '|' + bw + 'x' + bh + '@' + dpr;
-  if (bakeKey === lastBakeKey && lastBakedUrl) return lastBakedUrl;
+  if (bakeKey === lastBakeKey && lastBakedUrl && lastBakedCanvas) return lastBakedUrl;
 
   try {
     const pw = Math.max(1, Math.round(bw * dpr));
@@ -901,14 +916,15 @@ function bakeHomeArtDataUrl(width, height, mode) {
     renderSongScroll(offCtx, bw, bh, mode);
     offCtx.restore();
 
-    if (typeof bufferCanvas.toDataURL !== 'function') return '';
-    const dataUrl = bufferCanvas.toDataURL('image/png');
-    if (!dataUrl || typeof dataUrl !== 'string' || dataUrl.indexOf('data:image/') !== 0) return '';
+    lastBakedCanvas = bufferCanvas;
+    const dataUrl = encodeCompactWashiDataUrl(bufferCanvas);
+    if (!dataUrl) return '';
 
     lastBakeKey = bakeKey;
     lastBakedUrl = dataUrl;
     return dataUrl;
   } catch (e) {
+    lastBakedCanvas = null;
     return '';
   }
 }
@@ -1315,6 +1331,11 @@ function paintLiveWashiFrame(tSec) {
   ctx2d.setTransform(liveDpr, 0, 0, liveDpr, 0, 0);
   ctx2d.clearRect(0, 0, W, H);
 
+  // Direct GPU texture blit of the baked Song-scroll sumi-e mountains, plum branch & collector's seal on Home
+  if (liveState === 'home' && lastBakedCanvas && typeof ctx2d.drawImage === 'function') {
+    try { ctx2d.drawImage(lastBakedCanvas, 0, 0, W, H); } catch (e) {}
+  }
+
   // 1. Drifting cloud-mist ribbons (山岚烟云)
   const mistTone = isDark ? [216, 212, 206] : [132, 118, 102];
   for (let i = 0; i < liveMists.length; i++) {
@@ -1715,6 +1736,7 @@ return {
     currentMode = mode === 'dark' ? 'dark' : 'light';
     lastBakeKey = '';
     lastBakedUrl = '';
+    lastBakedCanvas = null;
     if (crestEl) {
       crestEl.setAttribute('data-mode', currentMode);
       applyCrestPalette(currentMode);
@@ -1779,6 +1801,7 @@ return {
       rootAttrObserver = null;
     }
     teardownLiveCanvas();
+    lastBakedCanvas = null;
     clearHomeArt();
     clearSealHost();
     if (crestEl) {

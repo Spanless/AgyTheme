@@ -44,6 +44,7 @@ let mounted = false;
 let lastAppliedKey = '';
 let lastBakeKey = '';
 let lastBakedUrl = '';
+let lastBakedCanvas = null;
 let lastBakedW = 1280;
 let lastBakedH = 800;
 let domObserver = null;
@@ -591,13 +592,31 @@ function buildHomeFallbackSvg(mode) {
   return svgFallbackCache[mode];
 }
 
+function encodeCompactDataUrl(canvas) {
+  if (!canvas || typeof canvas.toDataURL !== 'function') return '';
+  const MAX_CSS_URI_LEN = 1600000;
+  try {
+    const webp = canvas.toDataURL('image/webp', 0.86);
+    if (webp && webp.indexOf('data:image/webp') === 0 && webp.length <= MAX_CSS_URI_LEN) return webp;
+  } catch (e) {}
+  try {
+    const jpeg = canvas.toDataURL('image/jpeg', 0.88);
+    if (jpeg && jpeg.indexOf('data:image/jpeg') === 0 && jpeg.length <= MAX_CSS_URI_LEN) return jpeg;
+  } catch (e) {}
+  try {
+    const png = canvas.toDataURL('image/png');
+    if (png && png.indexOf('data:image/') === 0 && png.length <= MAX_CSS_URI_LEN) return png;
+  } catch (e) {}
+  return '';
+}
+
 function bakeHomeCosmosArt(width, height, mode) {
   const bw = Math.min(MAX_SCENE_W, Math.max(MIN_SCENE_W, Math.round(width / 32) * 32));
   const bh = Math.min(MAX_SCENE_H, Math.max(MIN_SCENE_H, Math.round(height / 32) * 32));
   const dpr = bw * bh > 1100000 ? 1.5 : 2;
   const reduced = isReducedMotion();
   const bakeKey = mode + '|' + bw + 'x' + bh + '@' + dpr + (reduced ? '|rm' : '');
-  if (bakeKey === lastBakeKey && lastBakedUrl) return lastBakedUrl;
+  if (bakeKey === lastBakeKey && lastBakedUrl && lastBakedCanvas) return lastBakedUrl;
 
   if (doc && typeof doc.createElement === 'function') {
     try {
@@ -615,19 +634,21 @@ function bakeHomeCosmosArt(width, height, mode) {
         }
         offCtx.restore();
 
-        if (typeof bufferCanvas.toDataURL === 'function') {
-          const dataUrl = bufferCanvas.toDataURL('image/png');
-          if (dataUrl && typeof dataUrl === 'string' && dataUrl.indexOf('data:image/') === 0) {
-            const cssVal = 'url("' + dataUrl + '")';
-            lastBakeKey = bakeKey;
-            lastBakedUrl = cssVal;
-            return cssVal;
-          }
+        lastBakedCanvas = bufferCanvas;
+        lastBakedW = bw;
+        lastBakedH = bh;
+        const dataUrl = encodeCompactDataUrl(bufferCanvas);
+        if (dataUrl) {
+          const cssVal = 'url("' + dataUrl + '")';
+          lastBakeKey = bakeKey;
+          lastBakedUrl = cssVal;
+          return cssVal;
         }
       }
     } catch (e) {}
   }
 
+  lastBakedCanvas = null;
   return buildHomeFallbackSvg(mode);
 }
 
@@ -776,6 +797,17 @@ function paintLiveCosmosFrame(tSec) {
   ctx2d.clearRect(0, 0, W, H);
 
   if (liveState === 'home') {
+    // Direct GPU texture blit of the baked cosmos + eclipse base (zero 2MB CSS limit, true additive corona blending)
+    if (lastBakedCanvas && typeof ctx2d.drawImage === 'function') {
+      const bw = lastBakedW || W;
+      const bh = lastBakedH || H;
+      const sc = Math.max(W / bw, H / bh);
+      const dw = bw * sc;
+      const dh = bh * sc;
+      const ox = (W - dw) * 0.5;
+      try { ctx2d.drawImage(lastBakedCanvas, ox, 0, dw, dh); } catch (e) {}
+    }
+
     const g = getAlignedEclipseGeometry(W, H);
     const breathA = 0.5 + 0.5 * Math.sin(tSec * 0.52);
     const breathB = 0.5 + 0.5 * Math.sin(tSec * 0.34 + 1.7);
@@ -1480,6 +1512,7 @@ function unmount() {
   observedMainEl = null;
 
   teardownLiveCanvas();
+  lastBakedCanvas = null;
   clearHomeArt();
   removeLegacyNodes();
 }

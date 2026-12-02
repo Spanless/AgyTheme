@@ -148,6 +148,8 @@ describe('theme hook hot-reinject recovery & live dynamic canvas backgrounds', (
       const mainChildren: FakeNode[] = [];
       const bodyChildren: FakeNode[] = [];
       let drawCalls = 0;
+      let drawImageCalls = 0;
+      const toDataUrlFormats: string[] = [];
       let cancelCount = 0;
       let reducedMotion = false;
       let nextRafId = 1;
@@ -180,7 +182,7 @@ describe('theme hook hot-reinject recovery & live dynamic canvas backgrounds', (
         querySelector: (sel: string) => FakeNode | null;
         querySelectorAll: (sel: string) => FakeNode[];
         getContext?: (kind: string) => unknown;
-        toDataURL?: () => string;
+        toDataURL?: (mime?: string, quality?: number) => string;
       };
 
       const makeCanvasCtx = () => {
@@ -194,6 +196,7 @@ describe('theme hook hot-reinject recovery & live dynamic canvas backgrounds', (
           setTransform() {},
           clearRect() { drawCalls++; },
           fillRect() { drawCalls++; },
+          drawImage() { drawImageCalls++; drawCalls++; },
           beginPath() {},
           closePath() {},
           moveTo() {},
@@ -286,7 +289,10 @@ describe('theme hook hot-reinject recovery & live dynamic canvas backgrounds', (
         };
         if (tag.toLowerCase() === 'canvas') {
           node.getContext = () => makeCanvasCtx();
-          node.toDataURL = () => 'data:image/png;base64,iVBORw0KGgo=';
+          node.toDataURL = (mime = 'image/png') => {
+            toDataUrlFormats.push(mime);
+            return `data:${mime};base64,iVBORw0KGgo=`;
+          };
         }
         return node;
       };
@@ -390,11 +396,13 @@ describe('theme hook hot-reinject recovery & live dynamic canvas backgrounds', (
       const hook = factory({ id: themeId, mode: 'dark', root: rootEl, body: bodyEl, isPluginFrame: false });
       hook.mount();
 
-      // Static baked home art AND live behind-UI canvas must both be active on Home.
-      expect(rootProps.get('--ag-home-art-bg') || '').toContain('url(');
+      // Static baked home art (compact WebP) AND live behind-UI canvas direct drawImage blit must both be active on Home.
+      expect(rootProps.get('--ag-home-art-bg') || '').toContain('url("data:image/webp');
+      expect(toDataUrlFormats).toContain('image/webp');
       const liveCanvas = mainEl.children.find((c) => c.getAttribute('data-ag-scene-bg') === '1');
       expect(liveCanvas).toBeDefined();
       expect(liveCanvas?.tagName).toBe('CANVAS');
+      expect(drawImageCalls).toBeGreaterThan(0);
       expect(drawCalls).toBeGreaterThan(0);
 
       // Stepping one queued animation frame paints cleanly and keeps animation alive.

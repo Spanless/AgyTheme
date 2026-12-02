@@ -734,6 +734,24 @@ function paintCenterReadabilityHalo(g, w, h, themeMode, pal, datum) {
   g.fillRect(0, 0, seamW, h);
 }
 
+function encodeCompactDataUrl(canvas) {
+  if (!canvas || typeof canvas.toDataURL !== 'function') return '';
+  var MAX_CSS_URI_LEN = 1600000;
+  try {
+    var webp = canvas.toDataURL('image/webp', 0.86);
+    if (webp && webp.indexOf('data:image/webp') === 0 && webp.length <= MAX_CSS_URI_LEN) return webp;
+  } catch (e) {}
+  try {
+    var jpeg = canvas.toDataURL('image/jpeg', 0.88);
+    if (jpeg && jpeg.indexOf('data:image/jpeg') === 0 && jpeg.length <= MAX_CSS_URI_LEN) return jpeg;
+  } catch (e) {}
+  try {
+    var png = canvas.toDataURL('image/png');
+    if (png && png.indexOf('data:image/') === 0 && png.length <= MAX_CSS_URI_LEN) return png;
+  } catch (e) {}
+  return '';
+}
+
 // Output 1: Full Home Impasto Painting Data URI
 function bakeOilPaintingDataUrl(w, h, dpr, themeMode, datum) {
   if (!doc || typeof doc.createElement !== 'function') return '';
@@ -809,11 +827,7 @@ function bakeOilPaintingDataUrl(w, h, dpr, themeMode, datum) {
   // Layer 4: Smooth moss-canvas center readability halo
   paintCenterReadabilityHalo(g, w, h, themeMode, pal, datum);
 
-  try {
-    return bufferCanvas.toDataURL('image/png') || '';
-  } catch (e) {
-    return '';
-  }
+  return encodeCompactDataUrl(bufferCanvas);
 }
 
 // Output 2: Compact High-DPI Chat-View Composer Palette-Knife Impasto Smear Strip (640x14 @2x)
@@ -1042,6 +1056,11 @@ function paintLiveAtelierFrame(tSec) {
   ctx2d.clearRect(0, 0, W, H);
 
   if (liveState === 'home') {
+    // Direct GPU texture blit of the baked 8-pigment rough impasto oil painting (zero 2MB CSS limit, true screen/optical skylight blending)
+    if (bufferCanvas && bufferCanvas.width > 0 && bufferCanvas.height > 0 && typeof ctx2d.drawImage === 'function') {
+      try { ctx2d.drawImage(bufferCanvas, 0, 0, W, H); } catch (e) {}
+    }
+
     // 1. Living Mediterranean oblique studio skylight shafts sweeping slowly across the canvas
     var sweep = Math.sin(tSec * 0.22);
     var breath = 0.5 + 0.5 * Math.sin(tSec * 0.38 + 0.6);
