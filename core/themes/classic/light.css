@@ -14,7 +14,7 @@ html[data-ag-theme="classic"] body.theme-light {
   --shell: #EBECEF !important;
   --vscode-sideBar-background: #EBECEF !important;
   --sidebar-secondary: #E4E7EE !important;
-  --sidebar-muted: rgba(17, 19, 24, 0.04) !important;
+  --sidebar-muted: #E2E4E9 !important;
   --sidebar-border: rgba(17, 19, 24, 0.06) !important;
   --border: rgba(17, 19, 24, 0.065) !important;
   --card: #F1F2F5 !important;

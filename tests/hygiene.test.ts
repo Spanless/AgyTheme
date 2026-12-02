@@ -120,6 +120,20 @@ test('all theme packs have valid manifests, scoped CSS, light/dark token parity,
     const darkVars = extractCssVars(darkCss);
     expect([...lightVars].sort()).toEqual([...darkVars].sort());
 
+    // Core surface tokens must stay 100% solid opaque hex (no translucent rgba bleed on cards/popovers/menus).
+    for (const [modeName, css] of [
+      ['light', lightCss],
+      ['dark', darkCss]
+    ] as const) {
+      for (const tok of ['--background', '--card', '--popover', '--glass', '--muted', '--sidebar', '--sidebar-muted']) {
+        const matches = [...css.matchAll(new RegExp(`${tok}\\s*:\\s*([^;]+);`, 'g'))];
+        expect(matches.length).toBeGreaterThan(0);
+        for (const m of matches) {
+          expect(`${id}/${modeName} ${tok}=${m[1]}`).not.toMatch(/rgba\(|transparent/i);
+        }
+      }
+    }
+
     const hookPath = path.join(dir, 'hook.js');
     if (fs.existsSync(hookPath)) {
       const hookSrc = fs.readFileSync(hookPath, 'utf8');
@@ -211,4 +225,8 @@ test('docs, assets and pane postMessage contract stay synchronized', () => {
   const paneCss = fs.readFileSync(path.join(ROOT_DIR, 'core', 'pane', 'pane.css'), 'utf8');
   expect(paneCss).not.toContain('#ag-dock-settings-btn');
   expect(paneCss).not.toContain('.ag-set-overlay');
+
+  const skeletonCss = fs.readFileSync(path.join(ROOT_DIR, 'core', 'styles', '10-theme-skeleton.css'), 'utf8');
+  expect(skeletonCss).toContain('[data-base-ui-portal]');
+  expect(skeletonCss).toContain('[data-hover-card-popup]');
 });

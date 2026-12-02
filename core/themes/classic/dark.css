@@ -13,7 +13,7 @@ html[data-ag-theme="classic"]:not([data-ag-theme-mode="light"]) body[data-agy-th
   --shell: #0E0F12 !important;
   --vscode-sideBar-background: #0E0F12 !important;
   --sidebar-secondary: #282B33 !important;
-  --sidebar-muted: rgba(255, 255, 255, 0.045) !important;
+  --sidebar-muted: #181A20 !important;
   --sidebar-border: rgba(255, 255, 255, 0.055) !important;
   --border: rgba(255, 255, 255, 0.065) !important;
   --card: #1E2026 !important;

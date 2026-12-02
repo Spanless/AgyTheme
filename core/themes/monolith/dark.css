@@ -21,7 +21,7 @@ html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body[data-agy-t
   --shell: #090C13 !important;
   --vscode-sideBar-background: #090C13 !important;
   --sidebar-secondary: #181F30 !important;
-  --sidebar-muted: rgba(218, 224, 238, 0.06) !important;
+  --sidebar-muted: #131826 !important;
   --sidebar-border: transparent !important;
 
   /* L2 Elevated Solid Slabs & Floating Plates (borderless defaults) */

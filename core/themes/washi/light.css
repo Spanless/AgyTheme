@@ -27,7 +27,7 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode=
   --sidebar: #ECE6DA !important;
   --vscode-sideBar-background: #ECE6DA !important;
   --sidebar-secondary: #E4DAC6 !important;
-  --sidebar-muted: rgba(24, 20, 16, 0.045) !important;
+  --sidebar-muted: #E3DBCD !important;
   --sidebar-border: transparent !important;
 
   --border: rgba(24, 20, 16, 0.09) !important;
@@ -44,7 +44,7 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode=
   --primary: #D93E1E !important;
   --primary-foreground: #FFFFFF !important;
   --secondary: #E7DFD1 !important;
-  --muted: rgba(24, 20, 16, 0.045) !important;
+  --muted: #F0EADF !important;
 
   --glass: #FFFFFF !important;
   --glass-border: rgba(24, 20, 16, 0.10) !important;

@@ -22,7 +22,7 @@ html[data-ag-theme="monolith"] body.theme-light {
   --shell: #EAE4DA !important;
   --vscode-sideBar-background: #EAE4DA !important;
   --sidebar-secondary: #E2DBD0 !important;
-  --sidebar-muted: rgba(17, 19, 24, 0.045) !important;
+  --sidebar-muted: #E0D9CD !important;
   --sidebar-border: transparent !important;
 
   /* L2 Crisp Gallery Slabs & Floating Plates (borderless defaults) */

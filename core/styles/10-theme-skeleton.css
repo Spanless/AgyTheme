@@ -44,7 +44,7 @@ html[data-ag-theme] :is(.agy-sheet[data-sheet-inset] [data-main-content-body], .
 }
 html[data-ag-theme] .bg-border { background-color: var(--ag-hairline, var(--border)) !important; }
 html[data-ag-theme] ::selection { background-color: var(--editor-selection-background); }
-html[data-ag-theme] :is(.surface-glass, .agy-card, [class*="agy-card"], .agy-user-bubble, .surface-composer, .surface-composer-card, [role="menu"], [role="listbox"], [role="dialog"], [data-select-popup], .agy-overlay, .bg-popover, .agy-fastpick, .quick-input-widget) {
+html[data-ag-theme] :is(.surface-glass, .agy-card, [class*="agy-card"], .agy-user-bubble, .surface-composer, .surface-composer-card, [role="menu"], [role="listbox"], [role="dialog"], [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-tooltip-popup], [data-base-ui-portal] [data-side] > :is(div, [data-side]), .agy-overlay, .bg-popover, .agy-fastpick, .quick-input-widget) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -178,15 +178,20 @@ html[data-ag-theme] button[data-testid="input-cancel-button"]:hover {
   border-color: transparent !important;
 }
 
-/* 3. 100% Opaque Popovers, Menus, Listboxes, Typeahead Popups & Dialogs */
+/* 3. 100% Opaque Popovers, Menus, Submenus, Listboxes, Base UI Portals, Typeahead Popups & Dialogs */
 html[data-ag-theme] :is(
   [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [aria-hidden="true"], [hidden]):not(:has([data-lexical-editor="true"])),
   [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]):not(:has([data-lexical-editor="true"])),
   [id="antigravity.agentSidePanelInputBox"] :is([role="listbox"], [role="menu"], .bg-popover):not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
-  [role="menu"]:not(:empty, .opacity-0, [hidden]), [role="listbox"]:not(:empty, .opacity-0, [hidden]), [data-select-popup]:not(:empty, .opacity-0, [hidden]), .agy-overlay:not(:empty, .opacity-0, [hidden]), .bg-popover:not(:empty, .opacity-0, [hidden]),
+  [role="menu"]:not(:empty, .opacity-0, [hidden]), [role="listbox"]:not(:empty, .opacity-0, [hidden]), [data-select-popup]:not(:empty, .opacity-0, [hidden]), [data-menu-popup]:not(:empty, .opacity-0, [hidden]), [data-popover-popup]:not(:empty, .opacity-0, [hidden]), [data-hover-card-popup]:not(:empty, .opacity-0, [hidden]), [data-tooltip-popup]:not(:empty, .opacity-0, [hidden]), .agy-overlay:not(:empty, .opacity-0, [hidden]), .bg-popover:not(:empty, .opacity-0, [hidden]),
   [class^="bg-popover/"]:not(button, a, span, svg, :empty, .opacity-0, [hidden]), [class*=" bg-popover/"]:not(button, a, span, svg, :empty, .opacity-0, [hidden]),
   [data-radix-menu-content], [data-radix-popover-content],
   [data-radix-popper-content-wrapper] > :is(div, [data-side]):not(:empty, .opacity-0, [hidden]),
+  [data-base-ui-portal] [data-side] > :is(div, [data-side]):not(:empty, .opacity-0, [hidden], .toast-viewport),
+  [data-base-ui-portal] > [style*="position: fixed"]:not(.toast-viewport) > div:not(:empty, .opacity-0, [hidden], .toast-viewport),
+  [data-base-ui-portal] > [data-side]:not([role="presentation"], .toast-viewport, :empty, .opacity-0, [hidden]),
+  [data-floating-ui-portal] > div:not(:empty, .opacity-0, [hidden], .toast-viewport),
+  [role="tooltip"]:not(.sr-only, :empty, .opacity-0, [hidden]),
   [data-testid="model-selector-panel"], .agy-fastpick, .quick-input-widget,
   .surface-glass:not([data-has-browser-hole="true"], .surface-composer, .surface-composer-card, .agy-user-bubble, :empty, .opacity-0, [hidden])
 ) {
@@ -206,7 +211,12 @@ html[data-ag-theme] [id="antigravity.agentSidePanelInputBox"] :is([class*="botto
 html[data-ag-theme] :is([data-radix-popper-content-wrapper], [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [hidden]):not(:has([data-lexical-editor="true"])), [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:empty, .opacity-0, [hidden]):not(:has([data-lexical-editor="true"])), [id="antigravity.agentSidePanelInputBox"] :is([role="listbox"], [role="menu"]):not(:empty, .opacity-0, [hidden])) {
   z-index: 60 !important;
 }
-html[data-ag-theme] :is([id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])), [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])), [data-radix-popper-content-wrapper] > :is(div, [data-side]), [data-select-popup], .bg-popover, [data-radix-popover-content], [data-radix-menu-content], [data-testid="model-selector-panel"], .agy-overlay, .agy-fastpick, .quick-input-widget) :is([role="listbox"], [role="menu"], .bg-popover, .bg-card) {
+html[data-ag-theme] :is([id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])), [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])), [data-radix-popper-content-wrapper] > :is(div, [data-side]), [data-base-ui-portal] [data-side] > :is(div, [data-side]), [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], .bg-popover, [data-radix-popover-content], [data-radix-menu-content], [data-testid="model-selector-panel"], .agy-overlay, .agy-fastpick, .quick-input-widget) :is([role="listbox"], [role="menu"], .bg-popover, .bg-card, .surface-glass, .agy-overlay, [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup]):not([data-side], [class*="absolute"], [class*="fixed"]) {
+  border: none !important;
+  box-shadow: none !important;
+}
+/* Prevent concentric double border when an outer menu/popup shell wraps an inner bordered box (keeps horizontal border-t/border-b dividers & positioned flyout submenus intact) */
+html[data-ag-theme] :is([data-base-ui-portal] [data-side] > :is(div, [data-side]), [data-radix-popper-content-wrapper] > :is(div, [data-side]), .agy-overlay, [role="menu"], [role="listbox"], [data-select-popup], [data-menu-popup], [data-popover-popup]) > div:is([class~="border"], [class*="border-border"]):not([data-side], [class*="absolute"], [class*="fixed"], [class~="border-t"], [class~="border-b"], [class~="border-l"], [class~="border-r"], button, [role="menuitem"], [role="option"]) {
   border: none !important;
   box-shadow: none !important;
 }
