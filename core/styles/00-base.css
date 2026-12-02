@@ -137,3 +137,12 @@ pre *,
 [role="dialog"] {
   font-family: var(--font-sans) !important;
 }
+
+/* Remove wireframe inset-shell cage seams so L0 shell and L1 canvas separate by tonal contrast */
+.agy-inset-shell {
+  --card-edge: transparent !important;
+}
+
+:is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body]):not([data-has-browser-hole="true"])::after {
+  box-shadow: none !important;
+}

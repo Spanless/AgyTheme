@@ -421,7 +421,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   width: min(244px, calc(100vw - 24px));
   border-radius: var(--ag-radius-card, var(--ag-radius, 10px));
   background-color: var(--ag-tt-bg) !important;
-  border: 1px solid var(--ag-tt-border-strong) !important;
+  border: 1px solid var(--ag-tt-border) !important;
   box-shadow: var(--ag-tt-shadow);
   font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", sans-serif) !important;
   font-variant-numeric: tabular-nums;
@@ -458,8 +458,8 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   width: 9px;
   height: 9px;
   background-color: var(--ag-tt-bg);
-  border-right: 1px solid var(--ag-tt-border-strong);
-  border-bottom: 1px solid var(--ag-tt-border-strong);
+  border-right: 1px solid var(--ag-tt-border);
+  border-bottom: 1px solid var(--ag-tt-border);
   transform: rotate(45deg);
   pointer-events: none;
 }
@@ -541,7 +541,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   line-height: 1.45 !important;
   color: var(--ag-c-warn) !important;
   background-color: var(--ag-c-warn-bg) !important;
-  border: 1px solid var(--ag-c-warn-border) !important;
+  border: none !important;
 }
 
 :is(#ag-live-metrics-tooltip, #ag-telemetry-dock) .ag-tt-wait-note.is-visible {
@@ -551,7 +551,6 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
 :is(#ag-live-metrics-tooltip, #ag-telemetry-dock) .ag-tt-wait-note.is-error {
   color: var(--ag-c-crit) !important;
   background-color: var(--ag-c-crit-bg) !important;
-  border-color: var(--ag-c-crit-border) !important;
 }
 
 :is(#ag-live-metrics-tooltip, #ag-telemetry-dock) .ag-tt-note-row {
@@ -766,7 +765,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
 
 #ag-telemetry-dock-btn.is-active {
   background-color: var(--ag-tt-surface-active) !important;
-  border-color: var(--ag-tt-border-strong) !important;
+  border-color: transparent !important;
   color: var(--ag-tt-ink) !important;
 }
 
