@@ -418,28 +418,31 @@ html[data-ag-theme="eclipse"] :is(
   border-radius: 10px !important;
 }
 
-/* Strip concentric nested surfaces & residual double borders inside model menus and popovers */
+/* Strip concentric nested surfaces & residual double borders inside model menus, popovers, and dialogs */
 html[data-ag-theme="eclipse"] :is(
   [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
   [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
   [data-radix-popper-content-wrapper] > :is(div, [data-side]),
-  [data-base-ui-portal] [data-side] > :is(div, [data-side]),
-  [data-select-popup], [data-menu-popup], [data-popover-popup],
+  [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]),
+  [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup],
   [data-radix-menu-content], [data-radix-popover-content],
-  [data-testid="model-selector-panel"], .agy-overlay, .bg-popover
-) :is([role="listbox"], [role="menu"], .bg-popover, .bg-card, .surface-glass, .agy-overlay, [data-select-popup], [data-menu-popup], [data-popover-popup], [data-testid="model-selector-panel"]):not([data-side], [class*="absolute"], [class*="fixed"]) {
+  [data-testid="model-selector-panel"], .agy-overlay, .bg-popover, [role="dialog"]
+) :is([role="listbox"], [role="menu"], .bg-popover, .bg-card, .surface-glass, .agy-overlay, .agy-card, [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-testid="model-selector-panel"]):not([class*="absolute"], [class*="fixed"], [style*="position: fixed"], [style*="position: absolute"]) {
   background-color: transparent !important;
   border: none !important;
   box-shadow: none !important;
+  outline: none !important;
 }
 
 html[data-ag-theme="eclipse"] :is(
-  [data-testid="model-selector-panel"], [role="menu"], [role="listbox"],
-  [data-select-popup], [data-menu-popup], [data-popover-popup],
+  [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]),
+  [data-testid="model-selector-panel"], [role="menu"], [role="listbox"], [role="dialog"],
+  [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup],
   [data-radix-menu-content], [data-radix-popover-content], .agy-overlay
-) > div:is([class~="border"], [class*="border-border"]):not([data-side], [class*="absolute"], [class*="fixed"], [class~="border-t"], [class~="border-b"], [class~="border-l"], [class~="border-r"], button, [role="menuitem"], [role="option"], [role="switch"]) {
+) :is(div, ul, ol, section, nav):is([class~="border"], [class*="border-"], [class*="ring-"]):not([class~="rounded-full"], [class*="absolute"], [class*="fixed"], [style*="position: fixed"], [style*="position: absolute"], [class~="border-t"], [class~="border-b"], [class~="border-l"], [class~="border-r"], [class*="border-t-"], [class*="border-b-"], [class*="border-l-"], [class*="border-r-"], button, [role="menuitem"], [role="option"], [role="switch"]) {
   border: none !important;
   box-shadow: none !important;
+  outline: none !important;
 }
 
 html[data-ag-theme="eclipse"] :is([role="option"]:not([data-disabled]), [data-testid="title-menu-bar-option"]),

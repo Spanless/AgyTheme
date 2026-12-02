@@ -39,8 +39,18 @@ html[data-ag-theme] .agy-inset-shell {
   --card-edge: transparent !important;
   --sash-line: var(--ag-sash-line, transparent) !important;
 }
-html[data-ag-theme] :is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body]):not([data-has-browser-hole="true"])::after {
+html[data-ag-theme] :is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body]):not([data-has-browser-hole="true"])::after,
+html[data-ag-theme] [data-hoisted-slot-rim] {
   box-shadow: none !important;
+}
+html[data-ag-theme] .agy-user-bubble-frame {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+html[data-ag-theme] body[data-agy-theme] .agy-fastpick.surface-glass,
+html[data-ag-theme] body[data-agy-theme].dark .agy-fastpick.surface-glass {
+  box-shadow: var(--ag-menu-shadow) !important;
 }
 html[data-ag-theme] .bg-border { background-color: var(--ag-hairline, var(--border)) !important; }
 html[data-ag-theme] ::selection { background-color: var(--editor-selection-background); }
@@ -211,40 +221,44 @@ html[data-ag-theme] [id="antigravity.agentSidePanelInputBox"] :is([class*="botto
 html[data-ag-theme] :is([data-radix-popper-content-wrapper], [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [hidden]):not(:has([data-lexical-editor="true"])), [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:empty, .opacity-0, [hidden]):not(:has([data-lexical-editor="true"])), [id="antigravity.agentSidePanelInputBox"] :is([role="listbox"], [role="menu"]):not(:empty, .opacity-0, [hidden])) {
   z-index: 60 !important;
 }
-/* Nuclear zero-double-border guard inside any popup/menu/submenu (preserves positioned flyouts & border-t/b/l/r dividers) */
+/* Nuclear zero-double-border guard inside any popup/menu/submenu/dialog (strips nested Base UI data-side wrappers too; preserves positioned flyouts, rounded-full indicators & border-t/b/l/r dividers) */
 html[data-ag-theme] :is(
   [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
   [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
   [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]),
   [data-base-ui-portal] [role="presentation"][style*="position: fixed"]:not(.toast-viewport) > :is(div, [data-side]),
+  [data-base-ui-portal] > [data-side] > :is(div, [data-side]),
   [data-radix-popper-content-wrapper] > :is(div, [data-side]),
   [data-floating-ui-portal] > div,
   [data-radix-popover-content], [data-radix-menu-content],
-  .agy-overlay, [role="menu"], [role="listbox"],
-  [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup],
+  .agy-overlay, [role="menu"], [role="listbox"], [role="dialog"],
+  [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-tooltip-popup],
   [data-testid="model-selector-panel"], .bg-popover, .agy-fastpick, .quick-input-widget
 ) :is(
   .bg-card, [class*="bg-card/"], .bg-popover, [class*="bg-popover/"],
-  .surface-glass, .agy-overlay, [role="listbox"], [role="menu"],
-  [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup]
-):not([data-side], [class*="absolute"], [class*="fixed"]) {
+  .surface-glass, .agy-overlay, .agy-card, [class*="agy-card"], [role="listbox"], [role="menu"],
+  [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-tooltip-popup]
+):not([class*="absolute"], [class*="fixed"], [style*="position: fixed"], [style*="position: absolute"]) {
   border: none !important;
   box-shadow: none !important;
+  outline: none !important;
 }
 html[data-ag-theme] :is(
   [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
   [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
   [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]),
   [data-base-ui-portal] [role="presentation"][style*="position: fixed"]:not(.toast-viewport) > :is(div, [data-side]),
+  [data-base-ui-portal] > [data-side] > :is(div, [data-side]),
   [data-radix-popper-content-wrapper] > :is(div, [data-side]),
   [data-floating-ui-portal] > div,
   [data-radix-popover-content], [data-radix-menu-content],
-  .agy-overlay, [role="menu"], [role="listbox"],
-  [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup],
+  .agy-overlay, [role="menu"], [role="listbox"], [role="dialog"],
+  [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-tooltip-popup],
   [data-testid="model-selector-panel"], .bg-popover, .agy-fastpick, .quick-input-widget
-) div:is([class~="border"], [class*="border-border"], [class*="border-card"], [class*="border-white"], [class*="border-black"], [class*="ring-"]):not([class~="border-t"], [class~="border-b"], [class~="border-l"], [class~="border-r"], [class*="border-t-"], [class*="border-b-"], [class*="border-l-"], [class*="border-r-"]):not(button, input, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="checkbox"], [role="switch"], [role="radio"], [data-side], [class*="absolute"], [class*="fixed"]) {
+) :is(div, ul, ol, section, nav, aside, form):is([class~="border"], [class*="border-"], [class*="ring-"], [class*="outline-"]):not([class~="rounded-full"], [class~="border-t"], [class~="border-b"], [class~="border-l"], [class~="border-r"], [class*="border-t-"], [class*="border-b-"], [class*="border-l-"], [class*="border-r-"]):not(button, input, textarea, select, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="checkbox"], [role="switch"], [role="radio"], [role="separator"], [role="progressbar"], [class*="absolute"], [class*="fixed"], [style*="position: fixed"], [style*="position: absolute"]) {
   border: none !important;
   box-shadow: none !important;
+  outline: none !important;
 }
 /* Soften abrupt opaque inner background boxes on non-hovered menu footer wrappers (e.g. border-t usage footer) */
 html[data-ag-theme] :is(
@@ -252,6 +266,7 @@ html[data-ag-theme] :is(
   [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
   [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]),
   [data-base-ui-portal] [role="presentation"][style*="position: fixed"]:not(.toast-viewport) > :is(div, [data-side]),
+  [data-base-ui-portal] > [data-side] > :is(div, [data-side]),
   [data-radix-popper-content-wrapper] > :is(div, [data-side]),
   [data-floating-ui-portal] > div,
   [data-radix-popover-content], [data-radix-menu-content],
@@ -268,6 +283,7 @@ html[data-ag-theme] :is(
   [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
   [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]),
   [data-base-ui-portal] [role="presentation"][style*="position: fixed"]:not(.toast-viewport) > :is(div, [data-side]),
+  [data-base-ui-portal] > [data-side] > :is(div, [data-side]),
   [data-radix-popper-content-wrapper] > :is(div, [data-side]),
   [data-radix-popover-content], [data-radix-menu-content],
   .agy-overlay, [role="menu"], [role="listbox"],
@@ -282,6 +298,7 @@ html[data-ag-theme] :is(
   [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
   [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]),
   [data-base-ui-portal] [role="presentation"][style*="position: fixed"]:not(.toast-viewport) > :is(div, [data-side]),
+  [data-base-ui-portal] > [data-side] > :is(div, [data-side]),
   [data-radix-popper-content-wrapper] > :is(div, [data-side]),
   [data-radix-popover-content], [data-radix-menu-content],
   .agy-overlay, [role="menu"], [role="listbox"],
@@ -527,6 +544,10 @@ html[data-ag-theme] :is(
   background-color: var(--card) !important;
   border-color: transparent !important;
   transition: background-color 160ms ease, box-shadow 200ms ease;
+}
+html[data-ag-theme] :is([data-markdown-root], .prose, .markdown) div:has(> pre) {
+  border-color: transparent !important;
+  box-shadow: none !important;
 }
 html[data-ag-theme] :is(
   .agy-card,

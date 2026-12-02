@@ -18,9 +18,9 @@ html[data-ag-theme="classic"] body.theme-light {
   --sidebar-border: rgba(17, 19, 24, 0.06) !important;
   --border: rgba(17, 19, 24, 0.065) !important;
   --card: #F1F2F5 !important;
-  --card-border: rgba(17, 19, 24, 0.07) !important;
-  --card-edge: rgba(17, 19, 24, 0.06) !important;
-  --sash-line: rgba(17, 19, 24, 0.06) !important;
+  --card-border: transparent !important;
+  --card-edge: transparent !important;
+  --sash-line: transparent !important;
   --popover: #FFFFFF !important;
   --popover-foreground: #111318 !important;
   --primary: #2B7FFF !important;
