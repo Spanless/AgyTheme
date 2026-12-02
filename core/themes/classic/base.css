@@ -1,47 +1,20 @@
-/* Classic Neutral Monochrome — Minimal Craft Delta (inherits structure from 10-theme-skeleton.css) */
+/* Classic (原生纯净) — R9 4-Level Neutral Tonal Color-Block Craft Delta */
 
 html[data-ag-theme="classic"] {
   --ag-font-display: var(--font-sans);
-  --ag-composer-outer-radius: 14px;
-  --ag-radius-card: 14px;
-  --ag-radius-btn: 9px;
+  --ag-composer-outer-radius: 13px;
+  --ag-radius-card: 12px;
+  --ag-radius-btn: 8px;
+  --ag-radius-row: 8px;
 }
 
-html[data-ag-theme="classic"] .agy-inset-shell {
-  --sash-line: var(--card-border) !important;
-}
-
-/* Single-tier seamless neutral composer (outer frame holds card token; inner deck stays flat) */
-html[data-ag-theme="classic"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border) {
-  background: var(--ag-composer-card-bg) !important;
-  border-color: var(--ag-composer-card-border) !important;
-  box-shadow: var(--ag-composer-card-shadow) !important;
-}
-
-html[data-ag-theme="classic"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer > .surface-composer-card,
-html[data-ag-theme="classic"] :is(.surface-composer, [id="antigravity.agentSidePanelInputBox"]) .surface-composer-card,
-html[data-ag-theme="classic"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"], [role="menu"], [class*="bottom-full"]) {
-  background: transparent !important;
-  border: none !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-}
-
-html[data-ag-theme="classic"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card, .bg-card, .bg-popover, .surface-glass, [role="listbox"], [role="menu"], [class*="bottom-full"], [data-radix-popper-content-wrapper]):not(:has([role="listbox"], [role="menu"])) {
-  border-bottom: 1px solid var(--ag-composer-divider) !important;
-}
-
-/* Crisp neutral editorial markdown & Studio active plate */
+/* Crisp neutral editorial markdown (pure borderless tonal chips & slabs) */
 html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) h1 {
   letter-spacing: -0.025em;
-  padding-bottom: 0.3em;
-  border-bottom: 1px solid var(--ag-prose-heading-rule);
 }
 
 html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) h2 {
   letter-spacing: -0.02em;
-  padding-bottom: 0.26em;
-  border-bottom: 1px solid var(--ag-prose-heading-rule);
 }
 
 html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) h3 {
@@ -49,15 +22,26 @@ html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) h3 {
 }
 
 html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) blockquote {
-  border-radius: 9px;
-  padding: 0.62em 0.96em;
+  border: none !important;
+  border-radius: 10px;
+  padding: 0.66em 0.98em;
 }
 
 html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) pre {
+  border: none !important;
   border-radius: 10px !important;
 }
 
-html[data-ag-theme="classic"] #ag-sidebar-studio-btn[data-active="true"] {
-  border-color: var(--ag-sidebar-selected-border);
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) :not(pre) > code {
+  border: none !important;
+  border-radius: 5px;
+}
+
+/* Borderless L3 tonal selection plates (zero wireframe outlines, zero single-side bars) */
+html[data-ag-theme="classic"] #ag-sidebar-studio-btn[data-active="true"],
+html[data-ag-theme="classic"] [data-testid="conversation-row-sidebar"][data-selected="true"],
+html[data-ag-theme="classic"] .agy-sidebar-row[data-selected="true"] {
+  background-color: var(--ag-sidebar-selected-bg) !important;
+  border-color: transparent !important;
   box-shadow: none !important;
 }

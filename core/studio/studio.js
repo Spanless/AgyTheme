@@ -721,66 +721,61 @@
     return strip;
   }
 
+  function buildMiniComposerTop() {
+    const top = createEl('div', 'ag-st-mini-top');
+    top.appendChild(createEl('i'));
+    return top;
+  }
+
   function buildWashiStage(dark) {
     const stage = createEl('div', 'ag-st-stage');
     stage.setAttribute('data-preview', 'washi');
     stage.setAttribute('aria-hidden', 'true');
 
+    // R9 4-level Washi tonal color-block palette (0 cyan/green)
     const p = dark
       ? {
-          shell: '#151518',
-          canvas: '#111113',
-          well: '#151518',
-          wellShadow: 'inset 0 1.5px 4px rgba(0, 0, 0, 0.72), 0 6px 14px -4px rgba(0, 0, 0, 0.65)',
-          composer: '#1F1F24',
-          deckBorder: 'rgba(250, 248, 245, 0.13)',
-          deckShadow: 'inset 0 1px 0 rgba(255, 246, 232, 0.10)',
+          shell: '#0C0C0E',
+          canvas: '#141417',
+          composerTop: '#151419',
+          composer: '#1C1B20',
+          composerShadow: '0 6px 16px -4px rgba(0, 0, 0, 0.56), 0 1px 3px rgba(0, 0, 0, 0.34)',
           ink: '#FAF8F5',
           inkSoft: 'rgba(250, 248, 245, 0.28)',
-          inkMuted: 'rgba(171, 164, 154, 0.44)',
+          inkMuted: 'rgba(166, 159, 149, 0.48)',
           accent: '#F25C3B',
-          sendBg: 'linear-gradient(180deg, #FF7152 0%, #F25C3B 52%, #D44424 100%)',
-          sendRing: 'rgba(255, 248, 236, 0.50)',
+          sendBg: '#F25C3B',
           gold: '#F2BE42',
           accentFg: '#FFFBF5',
-          line: 'rgba(250, 248, 245, 0.095)',
-          selBg: '#252429',
-          selBorder: 'rgba(242, 190, 66, 0.30)',
-          selShadow: 'inset 0 1px 0 rgba(255, 246, 232, 0.09), 0 2px 6px rgba(0, 0, 0, 0.46)',
+          selBg: '#292220',
           selInk: '#FAF8F5',
-          teleRule: 'rgba(250, 248, 245, 0.15)',
-          mtnFar: '#23232A',
-          mtnNear: '#1A1A20',
-          twig: '#4C4B54',
+          teleRule: 'rgba(250, 248, 245, 0.14)',
+          mtnFar: '#222127',
+          mtnNear: '#1A191F',
+          twig: '#4F4B52',
           blossom: '#F25C3B',
           stamen: '#F2BE42',
           bars: ['#4F8FF7', '#F2BE42', '#E87084', '#F25C3B']
         }
       : {
-          shell: '#F5F0E6',
-          canvas: '#FAF8F3',
-          well: '#ECE6D9',
-          wellShadow: 'inset 0 1.5px 3px rgba(48, 36, 24, 0.10), 0 4px 10px -3px rgba(48, 36, 24, 0.08)',
+          shell: '#ECE6DA',
+          canvas: '#FAF7F0',
+          composerTop: '#F3EDE2',
           composer: '#FFFFFF',
-          deckBorder: 'rgba(48, 36, 24, 0.11)',
-          deckShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.96)',
-          ink: '#141210',
-          inkSoft: 'rgba(20, 18, 16, 0.22)',
-          inkMuted: 'rgba(102, 94, 84, 0.38)',
+          composerShadow: '0 4px 12px -3px rgba(22, 20, 18, 0.09), 0 1px 2px rgba(22, 20, 18, 0.05)',
+          ink: '#161412',
+          inkSoft: 'rgba(22, 20, 18, 0.22)',
+          inkMuted: 'rgba(102, 94, 84, 0.42)',
           accent: '#D93E1E',
-          sendBg: 'linear-gradient(180deg, #EC5232 0%, #D93E1E 52%, #BC3014 100%)',
-          sendRing: 'rgba(255, 248, 236, 0.52)',
+          sendBg: '#D93E1E',
           gold: '#C98A14',
           accentFg: '#FFFBF5',
-          line: 'rgba(48, 36, 24, 0.10)',
-          selBg: '#FFFFFF',
-          selBorder: 'rgba(201, 138, 20, 0.30)',
-          selShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 1.5px 4px rgba(48, 36, 24, 0.07)',
-          selInk: '#141210',
-          teleRule: 'rgba(48, 36, 24, 0.15)',
-          mtnFar: '#DED5C5',
-          mtnNear: '#E9E1D3',
-          twig: '#4F4236',
+          selBg: '#E4DAC6',
+          selInk: '#161412',
+          teleRule: 'rgba(22, 20, 18, 0.14)',
+          mtnFar: '#DFD6C5',
+          mtnNear: '#EBE3D4',
+          twig: '#524538',
           blossom: '#D93E1E',
           stamen: '#C98A14',
           bars: ['#2B60C8', '#C98A14', '#C44560', '#D93E1E']
@@ -788,30 +783,24 @@
 
     stage.style.setProperty('--p-shell', p.shell);
     stage.style.setProperty('--p-canvas', p.canvas);
-    stage.style.setProperty('--p-well', p.well);
-    stage.style.setProperty('--p-well-shadow', p.wellShadow);
+    stage.style.setProperty('--p-composer-top', p.composerTop);
     stage.style.setProperty('--p-composer', p.composer);
-    stage.style.setProperty('--p-deck-border', p.deckBorder);
-    stage.style.setProperty('--p-deck-shadow', p.deckShadow);
+    stage.style.setProperty('--p-composer-shadow', p.composerShadow);
     stage.style.setProperty('--p-ink', p.ink);
     stage.style.setProperty('--p-ink-soft', p.inkSoft);
     stage.style.setProperty('--p-ink-muted', p.inkMuted);
     stage.style.setProperty('--p-accent', p.accent);
     stage.style.setProperty('--p-send-bg', p.sendBg);
-    stage.style.setProperty('--p-send-ring', p.sendRing);
     stage.style.setProperty('--p-gold', p.gold);
     stage.style.setProperty('--p-accent-fg', p.accentFg);
-    stage.style.setProperty('--p-line', p.line);
     stage.style.setProperty('--p-sel-bg', p.selBg);
-    stage.style.setProperty('--p-sel-border', p.selBorder);
-    stage.style.setProperty('--p-sel-shadow', p.selShadow);
     stage.style.setProperty('--p-sel-ink', p.selInk);
     stage.style.setProperty('--p-row-radius', '5px');
     stage.style.setProperty('--p-stroke-radius', '2px');
     stage.style.setProperty('--p-tele-rule', p.teleRule);
 
     const gid = dark ? 'wd' : 'wl';
-    // Aman lacquer / warm porcelain ground: minimalist Song mountain horizon + gold ridge + subtle ink-plum twig cue
+    // Pine-soot / Xuan paper ground: minimalist Song mountain horizon + gold ridge + ink-plum twig
     const svg =
       '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
       '<defs>' +
@@ -868,6 +857,7 @@
     main.appendChild(compose);
 
     const well = createEl('div', 'ag-st-washi-well');
+    well.appendChild(buildMiniComposerTop());
     const slip = createEl('div', 'ag-st-washi-slip');
     slip.appendChild(createEl('span'));
     slip.appendChild(createEl('i'));
@@ -886,75 +876,61 @@
     stage.setAttribute('data-preview', 'eclipse');
     stage.setAttribute('aria-hidden', 'true');
 
+    // R9 4-level Eclipse optical slate tonal color-block palette (0 purple/pink/cyan)
     const p = dark
       ? {
-          shell: '#11141C',
-          canvas: '#0C0E13',
-          well: '#12161F',
-          wellShadow: 'inset 0 1.5px 4px rgba(0, 0, 0, 0.76), 0 8px 18px -6px rgba(0, 0, 0, 0.76)',
-          composer: '#1B212E',
-          deckBorder: 'rgba(248, 250, 252, 0.13)',
-          deckShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.12)',
+          shell: '#080A0F',
+          canvas: '#10131B',
+          composerTop: '#121620',
+          composer: '#181D28',
+          composerShadow: '0 8px 18px -5px rgba(0, 0, 0, 0.64), 0 1px 3px rgba(0, 0, 0, 0.36)',
           ink: '#F8FAFC',
-          inkMuted: 'rgba(162, 172, 190, 0.44)',
+          inkMuted: 'rgba(155, 166, 188, 0.48)',
           accent: '#F2C97D',
-          sendBg: 'linear-gradient(180deg, #F8D89A 0%, #F2C97D 50%, #D9A84E 100%)',
-          line: 'rgba(248, 250, 252, 0.09)',
-          selBg: '#222938',
-          selBorder: 'rgba(242, 201, 125, 0.30)',
-          selShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 2px 6px rgba(0, 0, 0, 0.46)',
+          sendBg: '#F2C97D',
+          selBg: '#20283B',
           selInk: '#F8FAFC',
           teleRule: 'rgba(248, 250, 252, 0.14)',
-          domeTop: '#07090E',
-          domeOp: '0.86',
+          domeTop: '#080A0F',
+          domeOp: '0.84',
           tungsten: '#FFFDF8',
           champagne: '#F2C97D',
           sapphire: '#5B9CF6',
-          tick: '#E2E7F0',
+          tick: '#D8DFEC',
           bars: ['#4D94FF', '#F2C464', '#E2E8F0', '#F28444']
         }
       : {
-          shell: '#F2F4F7',
+          shell: '#E7EBF1',
           canvas: '#F8F9FB',
-          well: '#E8ECF2',
-          wellShadow: 'inset 0 1.5px 3px rgba(15, 18, 24, 0.09), 0 4px 10px -3px rgba(15, 18, 24, 0.08)',
+          composerTop: '#EFF2F7',
           composer: '#FFFFFF',
-          deckBorder: 'rgba(15, 18, 24, 0.11)',
-          deckShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.96)',
+          composerShadow: '0 4px 12px -3px rgba(15, 18, 24, 0.09), 0 1px 2px rgba(15, 18, 24, 0.05)',
           ink: '#0F1218',
-          inkMuted: 'rgba(98, 107, 124, 0.38)',
+          inkMuted: 'rgba(94, 103, 121, 0.42)',
           accent: '#C48A18',
-          sendBg: 'linear-gradient(180deg, #D99E2C 0%, #C48A18 52%, #A67210 100%)',
-          line: 'rgba(15, 18, 24, 0.095)',
-          selBg: '#FFFFFF',
-          selBorder: 'rgba(196, 138, 24, 0.30)',
-          selShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1.5px 4px rgba(15, 18, 24, 0.07)',
+          sendBg: '#191D26',
+          selBg: '#DFE7F4',
           selInk: '#0F1218',
           teleRule: 'rgba(15, 18, 24, 0.14)',
-          domeTop: '#E5E8EF',
+          domeTop: '#E7EBF1',
           domeOp: '0.62',
           tungsten: '#FFFFFF',
           champagne: '#C48A18',
           sapphire: '#2563EB',
-          tick: '#343A46',
+          tick: '#3B4250',
           bars: ['#2563EB', '#C48A18', '#475569', '#DC6424']
         };
 
     stage.style.setProperty('--p-shell', p.shell);
     stage.style.setProperty('--p-canvas', p.canvas);
-    stage.style.setProperty('--p-well', p.well);
-    stage.style.setProperty('--p-well-shadow', p.wellShadow);
+    stage.style.setProperty('--p-composer-top', p.composerTop);
     stage.style.setProperty('--p-composer', p.composer);
-    stage.style.setProperty('--p-deck-border', p.deckBorder);
-    stage.style.setProperty('--p-deck-shadow', p.deckShadow);
+    stage.style.setProperty('--p-composer-shadow', p.composerShadow);
     stage.style.setProperty('--p-ink', p.ink);
     stage.style.setProperty('--p-ink-muted', p.inkMuted);
     stage.style.setProperty('--p-accent', p.accent);
     stage.style.setProperty('--p-send-bg', p.sendBg);
-    stage.style.setProperty('--p-line', p.line);
     stage.style.setProperty('--p-sel-bg', p.selBg);
-    stage.style.setProperty('--p-sel-border', p.selBorder);
-    stage.style.setProperty('--p-sel-shadow', p.selShadow);
     stage.style.setProperty('--p-sel-ink', p.selInk);
     stage.style.setProperty('--p-row-radius', '6px');
     stage.style.setProperty('--p-stroke-radius', '999px');
@@ -971,7 +947,7 @@
       ticks += '<line x1="' + x + '" y1="8" x2="' + x + '" y2="' + y2 + '" stroke="' + stroke + '" stroke-opacity="' + op + '" stroke-width="0.7"/>';
     }
 
-    // Zeiss 3-band apochromatic curved HDR eclipse horizon arc (tungsten-white + warm champagne + sapphire-silver, ZERO blurry fog, ZERO purple/pink)
+    // Zeiss 3-band apochromatic curved HDR eclipse horizon arc (tungsten-white + warm champagne + sapphire-silver, ZERO blurry fog, ZERO purple/pink/cyan)
     const svg =
       '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
       '<defs>' +
@@ -1027,6 +1003,7 @@
     const main = createEl('div', 'ag-st-mini-main');
     main.appendChild(createEl('div'));
     const well = createEl('div', 'ag-st-eclipse-well');
+    well.appendChild(buildMiniComposerTop());
     const prism = createEl('div', 'ag-st-eclipse-prism');
     prism.appendChild(createEl('span'));
     prism.appendChild(createEl('i'));
@@ -1045,26 +1022,20 @@
     stage.setAttribute('data-preview', 'monolith');
     stage.setAttribute('aria-hidden', 'true');
 
+    // R9 4-level Monolith Musée d'Orsay tonal color-block palette
     const p = dark
       ? {
-          shell: '#11151E',
-          canvas: '#0C0E14',
-          well: '#111520',
-          wellShadow: 'inset 0 1.5px 4px rgba(0, 0, 0, 0.74), 0 8px 18px -6px rgba(0, 0, 0, 0.74)',
-          composer: '#1C2232',
-          deckBorder: 'rgba(245, 191, 62, 0.26)',
-          deckShadow: 'inset 0 1px 0 rgba(250, 240, 216, 0.12)',
+          shell: '#090C13',
+          canvas: '#111622',
+          composerTop: '#131826',
+          composer: '#1A2031',
+          composerShadow: '0 8px 18px -5px rgba(0, 0, 0, 0.62), 0 1px 3px rgba(0, 0, 0, 0.34)',
           ink: '#F8FAFC',
-          inkMuted: 'rgba(162, 172, 194, 0.46)',
+          inkMuted: 'rgba(155, 167, 190, 0.48)',
           gilt: '#F5BF3E',
-          giltFrame: 'rgba(245, 191, 62, 0.30)',
           signal: '#F25547',
-          sendBg: 'linear-gradient(160deg, #FF6C5E 0%, #F25547 52%, #D6392B 100%)',
-          line: 'rgba(246, 226, 184, 0.105)',
-          lineStrong: 'rgba(245, 191, 62, 0.36)',
-          selBg: '#22293B',
-          selBorder: 'rgba(245, 191, 62, 0.34)',
-          selShadow: 'inset 0 1px 0 rgba(250, 240, 216, 0.11), 0 2px 6px rgba(0, 0, 0, 0.46)',
+          sendBg: '#F25547',
+          selBg: '#212C46',
           selInk: '#F8FAFC',
           teleRule: 'rgba(246, 226, 184, 0.16)',
           washBlue: '#254C9E',
@@ -1081,24 +1052,17 @@
           bars: ['#4E94FF', '#F5BF3E', '#9D8BF9', '#F25547']
         }
       : {
-          shell: '#F4F0E8',
+          shell: '#EAE4DA',
           canvas: '#FAF8F4',
-          well: '#ECE7DC',
-          wellShadow: 'inset 0 1.5px 3px rgba(38, 32, 22, 0.10), 0 4px 10px -3px rgba(38, 32, 22, 0.08)',
+          composerTop: '#F2EDE4',
           composer: '#FFFFFF',
-          deckBorder: 'rgba(212, 139, 18, 0.28)',
-          deckShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.96)',
+          composerShadow: '0 4px 12px -3px rgba(17, 19, 24, 0.09), 0 1px 2px rgba(17, 19, 24, 0.05)',
           ink: '#111318',
-          inkMuted: 'rgba(88, 96, 114, 0.40)',
+          inkMuted: 'rgba(94, 102, 120, 0.42)',
           gilt: '#D48B12',
-          giltFrame: 'rgba(212, 139, 18, 0.30)',
           signal: '#D93629',
-          sendBg: 'linear-gradient(160deg, #EC4C3F 0%, #D93629 52%, #BC281C 100%)',
-          line: 'rgba(38, 32, 22, 0.105)',
-          lineStrong: 'rgba(212, 139, 18, 0.34)',
-          selBg: '#FFFFFF',
-          selBorder: 'rgba(212, 139, 18, 0.32)',
-          selShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 1.5px 4px rgba(38, 32, 22, 0.07)',
+          sendBg: '#D93629',
+          selBg: '#E4E9F4',
           selInk: '#111318',
           teleRule: 'rgba(38, 32, 22, 0.15)',
           washBlue: '#79ACE6',
@@ -1117,22 +1081,15 @@
 
     stage.style.setProperty('--p-shell', p.shell);
     stage.style.setProperty('--p-canvas', p.canvas);
-    stage.style.setProperty('--p-well', p.well);
-    stage.style.setProperty('--p-well-shadow', p.wellShadow);
+    stage.style.setProperty('--p-composer-top', p.composerTop);
     stage.style.setProperty('--p-composer', p.composer);
-    stage.style.setProperty('--p-deck-border', p.deckBorder);
-    stage.style.setProperty('--p-deck-shadow', p.deckShadow);
+    stage.style.setProperty('--p-composer-shadow', p.composerShadow);
     stage.style.setProperty('--p-ink', p.ink);
     stage.style.setProperty('--p-ink-muted', p.inkMuted);
     stage.style.setProperty('--p-gilt', p.gilt);
-    stage.style.setProperty('--p-gilt-frame', p.giltFrame);
     stage.style.setProperty('--p-signal', p.signal);
     stage.style.setProperty('--p-send-bg', p.sendBg);
-    stage.style.setProperty('--p-line', p.line);
-    stage.style.setProperty('--p-line-strong', p.lineStrong);
     stage.style.setProperty('--p-sel-bg', p.selBg);
-    stage.style.setProperty('--p-sel-border', p.selBorder);
-    stage.style.setProperty('--p-sel-shadow', p.selShadow);
     stage.style.setProperty('--p-sel-ink', p.selInk);
     stage.style.setProperty('--p-row-radius', '5px');
     stage.style.setProperty('--p-stroke-radius', '2px');
@@ -1142,7 +1099,7 @@
     const op = dark ? 0.90 : 0.82;
     const hiOp = dark ? 0.50 : 0.68;
 
-    // Musée d'Orsay wet underpainting imprimatura washes + overlapping curved impasto oil ribbons (pure radial gradients & crisp vector strokes)
+    // Musée d'Orsay wet imprimatura washes + overlapping curved impasto oil ribbons (zero double-border cages)
     const svg =
       '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
       '<defs>' +
@@ -1159,8 +1116,6 @@
       '</defs>' +
       '<rect x="80" y="0" width="240" height="200" fill="url(#ag-' + gid + '-wb)"/>' +
       '<rect x="80" y="0" width="240" height="200" fill="url(#ag-' + gid + '-ww)"/>' +
-      '<rect x="88" y="8" width="224" height="184" rx="5" fill="none" stroke="' + p.gilt + '" stroke-opacity="' + (dark ? '0.22' : '0.24') + '" stroke-width="0.8"/>' +
-      '<rect x="91" y="11" width="218" height="178" rx="3.5" fill="none" stroke="' + p.gilt + '" stroke-opacity="' + (dark ? '0.09' : '0.11') + '" stroke-width="0.6"/>' +
       // Broad wet imprimatura celestial sweep
       '<path d="M156 42 C192 16 242 20 278 44 C294 55 304 61 314 57" fill="none" stroke="' + p.ultraDeep + '" stroke-opacity="' + (dark ? '0.62' : '0.26') + '" stroke-width="18" stroke-linecap="round"/>' +
       // Ribbon 1: Sweeping Ultramarine impasto current
@@ -1204,6 +1159,7 @@
     main.appendChild(plaque);
 
     const well = createEl('div', 'ag-st-mono-well');
+    well.appendChild(buildMiniComposerTop());
     const draft = createEl('div', 'ag-st-mono-draft');
     draft.appendChild(createEl('span'));
     draft.appendChild(createEl('i'));
@@ -1223,10 +1179,11 @@
     stage.setAttribute('data-preview', isClassic ? 'classic' : 'custom');
     stage.setAttribute('aria-hidden', 'true');
 
+    // R9 4-level neutral tonal color-block palette for Classic (and fallback for custom themes)
     const rawSwatches = t && t.swatches && Array.isArray(t.swatches[dark ? 'dark' : 'light']) ? t.swatches[dark ? 'dark' : 'light'] : [];
     const fallback = dark
-      ? ['#141416', '#1B1B1E', '#242428', '#4C8DFF']
-      : ['#F3F4F6', '#FAFAFA', '#FFFFFF', '#2B7FFF'];
+      ? ['#0E0F12', '#15161A', '#1E2026', '#4C8DFF']
+      : ['#EBECEF', '#F9FAFB', '#FFFFFF', '#2B7FFF'];
 
     const shell = isClassic ? fallback[0] : rawSwatches[0] || fallback[0];
     const canvas = isClassic ? fallback[1] : rawSwatches[1] || fallback[1];
@@ -1238,42 +1195,31 @@
 
     stage.style.setProperty('--p-shell', shell);
     stage.style.setProperty('--p-canvas', canvas);
+    stage.style.setProperty('--p-composer-top', lightCanvas ? '#F1F2F5' : '#181A20');
     stage.style.setProperty('--p-composer', composer);
+    stage.style.setProperty(
+      '--p-composer-shadow',
+      lightCanvas
+        ? '0 4px 12px -3px rgba(17, 19, 24, 0.09), 0 1px 2px rgba(17, 19, 24, 0.05)'
+        : '0 6px 16px -4px rgba(0, 0, 0, 0.52), 0 1px 3px rgba(0, 0, 0, 0.30)'
+    );
     stage.style.setProperty('--p-accent', accent);
-    stage.style.setProperty('--p-send', isClassic ? (lightCanvas ? '#1C1E22' : '#ECEEF2') : accent);
-    stage.style.setProperty('--p-ink', lightCanvas ? '#111214' : '#F2F3F5');
-    stage.style.setProperty('--p-ink-muted', lightCanvas ? 'rgba(17, 18, 20, 0.28)' : 'rgba(242, 243, 245, 0.30)');
-    stage.style.setProperty('--p-line', lightCanvas ? 'rgba(17, 18, 20, 0.085)' : 'rgba(255, 255, 255, 0.085)');
-    stage.style.setProperty('--p-tele-rule', lightCanvas ? 'rgba(17, 18, 20, 0.13)' : 'rgba(255, 255, 255, 0.14)');
-    stage.style.setProperty(
-      '--p-sel-bg',
-      lightCanvas
-        ? 'linear-gradient(180deg, #FFFFFF 0%, #F1F3F6 56%, #E7E9EE 100%)'
-        : 'linear-gradient(180deg, #2C2C32 0%, #25252A 54%, #202025 100%)'
-    );
-    stage.style.setProperty(
-      '--p-sel-border',
-      lightCanvas ? 'rgba(17, 18, 20, 0.11)' : 'rgba(255, 255, 255, 0.12)'
-    );
-    stage.style.setProperty(
-      '--p-sel-shadow',
-      lightCanvas
-        ? 'inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 3px rgba(0, 0, 0, 0.05)'
-        : 'inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 2px 5px rgba(0, 0, 0, 0.36)'
-    );
-    stage.style.setProperty(
-      '--p-deck-shadow',
-      lightCanvas
-        ? 'inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 3px 10px rgba(0, 0, 0, 0.06)'
-        : 'inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 4px 12px rgba(0, 0, 0, 0.34)'
-    );
-    stage.style.setProperty('--p-sel-ink', lightCanvas ? '#111214' : '#F6F7F9');
+    stage.style.setProperty('--p-send', accent);
+    stage.style.setProperty('--p-ink', lightCanvas ? '#111318' : '#F5F6F9');
+    stage.style.setProperty('--p-ink-muted', lightCanvas ? 'rgba(90, 96, 108, 0.42)' : 'rgba(153, 158, 169, 0.48)');
+    stage.style.setProperty('--p-tele-rule', lightCanvas ? 'rgba(17, 19, 24, 0.13)' : 'rgba(255, 255, 255, 0.14)');
+    stage.style.setProperty('--p-sel-bg', lightCanvas ? '#E4E7EE' : '#282B33');
+    stage.style.setProperty('--p-sel-ink', lightCanvas ? '#111318' : '#F5F6F9');
     stage.style.setProperty('--p-row-radius', '5px');
     stage.style.setProperty('--p-stroke-radius', '999px');
 
-    const bars = lightCanvas
-      ? ['rgba(17, 18, 20, 0.18)', 'rgba(17, 18, 20, 0.36)', 'rgba(17, 18, 20, 0.60)', accent]
-      : ['rgba(242, 243, 245, 0.24)', 'rgba(242, 243, 245, 0.44)', 'rgba(242, 243, 245, 0.68)', accent];
+    const bars = isClassic
+      ? lightCanvas
+        ? ['#059669', '#2B7FFF', '#7C3AED', '#D97706']
+        : ['#34D399', '#4C8DFF', '#A78BFA', '#F59E0B']
+      : lightCanvas
+        ? ['rgba(17, 19, 24, 0.18)', 'rgba(17, 19, 24, 0.36)', 'rgba(17, 19, 24, 0.60)', accent]
+        : ['rgba(245, 246, 249, 0.24)', 'rgba(245, 246, 249, 0.44)', 'rgba(245, 246, 249, 0.68)', accent];
 
     const fg = createEl('div', 'ag-st-art-fg');
     const shellEl = createEl('div', 'ag-st-mini-shell');
@@ -1295,8 +1241,11 @@
     main.appendChild(prose);
 
     const island = createEl('div', 'ag-st-cls-island');
-    island.appendChild(createEl('span'));
-    island.appendChild(createEl('i'));
+    island.appendChild(buildMiniComposerTop());
+    const deck = createEl('div', 'ag-st-cls-deck');
+    deck.appendChild(createEl('span'));
+    deck.appendChild(createEl('i'));
+    island.appendChild(deck);
     main.appendChild(island);
 
     shellEl.appendChild(main);
