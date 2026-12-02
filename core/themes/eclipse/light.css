@@ -1,7 +1,7 @@
 /* ==========================================================================
-   日蚀星穹 (Eclipse Cosmos v10.0.0) — Light Mode: Pure Optical Neutral Alabaster
+   日蚀星穹 (Eclipse Cosmos v11.0.0) — Light Mode: Pure Optical Neutral Alabaster
    0% Blue Cast 4-Level Tonal Hierarchy (L0 #ECECEF · L1 #F9F9FA · L2 #F1F1F4/#FFFFFF · L3 #E3E3E8)
-   Sparse Chromatic Corona Accents (#9A48B8 · #C98A18 · #1E88A8 · #D05C3E)
+   Refined Cosmic Spectral Accents (#8C52A8 · #C98A18 · #2882A0 · #C86048)
    Scoped strictly under html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"])
    ========================================================================== */
 
@@ -57,18 +57,26 @@ html[data-ag-theme="eclipse"] body.theme-light {
   --home-glow: transparent !important;
 
   --code-foreground: #24252C !important;
-  --error: #D05C3E !important;
+  --error: #C86048 !important;
   --warning: #C98A18 !important;
-  --link: #9A48B8 !important;
-  --success: #1E88A8 !important;
+  --link: #8C52A8 !important;
+  --success: #2882A0 !important;
   --editor-selection-background: rgba(201, 138, 24, 0.16) !important;
-  --editor-comment-selection-background: rgba(154, 72, 184, 0.14) !important;
+  --editor-comment-selection-background: rgba(140, 82, 168, 0.14) !important;
 
-  /* Cosmic Spectral Chart Palette (Light Calibration) */
-  --chart-1: #9A48B8;
-  --chart-2: #1E88A8;
+  /* Calm Cosmic Spectral Telemetry & Chart Palette (Light Calibration) */
+  --ag-theme-c-cache: #7B7890;
+  --ag-theme-c-fresh: #2882A0;
+  --ag-theme-c-think: #8C52A8;
+  --ag-theme-c-out: #C86048;
+  --ag-theme-c-curve: #C98A18;
+
+  --chart-1: #2882A0;
+  --chart-2: #8C52A8;
   --chart-3: #C98A18;
-  --chart-4: #D05C3E;
+  --chart-4: #C86048;
+  --chart-5: #6E707A;
+  --chart-6: #A07CC4;
 
   /* ---- Sparse Chromatic Corona Signature Tokens ---- */
   --ag-accent: #C98A18;
@@ -79,12 +87,12 @@ html[data-ag-theme="eclipse"] body.theme-light {
   --ag-focus-border: rgba(13, 13, 16, 0.18);
   --ag-focus-shadow: 0 0 0 2px rgba(201, 138, 24, 0.16);
   --ag-eclipse-gold: #C98A18;
-  --ag-eclipse-nebula: #9A48B8;
-  --ag-eclipse-astral: #1E88A8;
-  --ag-eclipse-flare: #D05C3E;
+  --ag-eclipse-nebula: #8C52A8;
+  --ag-eclipse-astral: #2882A0;
+  --ag-eclipse-flare: #C86048;
   --ag-eclipse-starlight: #FFFDF5;
-  --ag-eclipse-corona-line: linear-gradient(90deg, transparent 0%, rgba(30, 136, 168, 0.28) 18%, rgba(154, 72, 184, 0.42) 38%, rgba(201, 138, 24, 0.68) 54%, rgba(245, 196, 81, 0.80) 58%, rgba(154, 72, 184, 0.28) 80%, transparent 100%);
-  --ag-eclipse-top-halo: radial-gradient(ellipse 46% 58px at 52% 0%, rgba(201, 138, 24, 0.08) 0%, rgba(154, 72, 184, 0.045) 38%, rgba(30, 136, 168, 0.025) 68%, transparent 100%);
+  --ag-eclipse-corona-line: linear-gradient(90deg, transparent 0%, rgba(40, 130, 160, 0.28) 18%, rgba(140, 82, 168, 0.38) 38%, rgba(201, 138, 24, 0.68) 54%, rgba(245, 196, 81, 0.80) 58%, rgba(140, 82, 168, 0.26) 80%, transparent 100%);
+  --ag-eclipse-top-halo: radial-gradient(ellipse 46% 58px at 52% 0%, rgba(201, 138, 24, 0.08) 0%, rgba(140, 82, 168, 0.04) 38%, rgba(40, 130, 160, 0.025) 68%, transparent 100%);
 
   /* L2 Solid Slabs & L3 Interactive Chips */
   --ag-surface-specular: rgba(255, 255, 255, 0.96);
@@ -103,7 +111,7 @@ html[data-ag-theme="eclipse"] body.theme-light {
   --ag-heading-fg: #0D0D10;
   --ag-strong-fg: #B57B12;
   --ag-md-h-line-start: rgba(201, 138, 24, 0.34);
-  --ag-md-h-line-mid: rgba(154, 72, 184, 0.22);
+  --ag-md-h-line-mid: rgba(140, 82, 168, 0.22);
   --ag-md-h3-fg: #0D0D10;
   --ag-blockquote-bg: #F1F1F4;
   --ag-blockquote-border: transparent;
@@ -123,8 +131,8 @@ html[data-ag-theme="eclipse"] body.theme-light {
   --ag-code-border: transparent;
   --ag-hr-bg: var(--ag-eclipse-corona-line);
   --ag-hr-glow: none;
-  --ag-link-underline: rgba(154, 72, 184, 0.36);
-  --ag-link-hover-fg: #7D3499;
+  --ag-link-underline: rgba(140, 82, 168, 0.36);
+  --ag-link-hover-fg: #723B8E;
   --ag-link-hover-glow: none;
   --ag-table-border: rgba(13, 13, 16, 0.08);
   --ag-table-grid: rgba(13, 13, 16, 0.065);
@@ -192,17 +200,19 @@ html[data-ag-theme="eclipse"] body.theme-light {
 
   /* 100% Solid Opaque Floating Popovers, Dialogs & Neutral L2 User Bubbles */
   --ag-menu-bg: #FFFFFF !important;
-  --ag-menu-border: rgba(13, 13, 16, 0.10);
+  --ag-menu-border: rgba(15, 15, 20, 0.11);
   --ag-menu-shadow: 0 20px 44px -10px rgba(13, 13, 16, 0.15), 0 4px 12px -2px rgba(13, 13, 16, 0.07);
   --ag-menu-item-fg: #0D0D10;
-  --ag-menu-item-hover-bg: #EFEFF2;
+  --ag-menu-hover-bg: #F0F0F4;
+  --ag-menu-item-hover-bg: #F0F0F4;
+  --ag-menu-item-active-bg: #EAEAEF;
   --ag-menu-item-active-grad: none;
   --ag-menu-item-active-border: transparent;
   --ag-menu-item-active-shadow: none;
   --ag-menu-header-fg: #6E707A;
 
   --ag-dialog-bg: #FFFFFF !important;
-  --ag-dialog-border: rgba(13, 13, 16, 0.10);
+  --ag-dialog-border: rgba(15, 15, 20, 0.11);
   --ag-dialog-shadow: 0 26px 56px -12px rgba(13, 13, 16, 0.17), 0 6px 16px -3px rgba(13, 13, 16, 0.08);
   --ag-dialog-title-fg: #0D0D10;
   --ag-dialog-item-fg: #383940;
@@ -216,7 +226,7 @@ html[data-ag-theme="eclipse"] body.theme-light {
 
   /* Ultra-Thin Neutral Scrollbars */
   --ag-scrollbar-thumb: rgba(13, 13, 16, 0.15);
-  --ag-scrollbar-thumb-hover: rgba(154, 72, 184, 0.42);
+  --ag-scrollbar-thumb-hover: rgba(140, 82, 168, 0.42);
   --ag-scrollbar-track: transparent;
 
   /* Studio Tonal Tokens */
@@ -227,8 +237,8 @@ html[data-ag-theme="eclipse"] body.theme-light {
   --ag-studio-hairline: rgba(13, 13, 16, 0.08);
   --ag-studio-ink: #0D0D10;
   --ag-studio-ink-muted: #6E707A;
-  --ag-studio-accent: #9A48B8;
-  --ag-studio-accent-soft: rgba(154, 72, 184, 0.10);
+  --ag-studio-accent: #8C52A8;
+  --ag-studio-accent-soft: rgba(140, 82, 168, 0.10);
 }
 
 /* ---- Plugin Frame / Studio & Telemetry Iframe Surface ---- */
@@ -250,9 +260,9 @@ html[data-ag-theme="eclipse"][data-ag-page-type="plugin"]:not([data-ag-theme-mod
   --muted: #EFEFF2 !important;
   --border: rgba(13, 13, 16, 0.08) !important;
   --card-border: transparent !important;
-  --error: #D05C3E !important;
+  --error: #C86048 !important;
   --warning: #C98A18 !important;
-  --link: #9A48B8 !important;
-  --success: #1E88A8 !important;
+  --link: #8C52A8 !important;
+  --success: #2882A0 !important;
   color: #0D0D10;
 }

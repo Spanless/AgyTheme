@@ -1,7 +1,7 @@
 /* ==========================================================================
-   日蚀星穹 (Eclipse Cosmos v10.0.0) — Dark Mode: Pure OLED Cosmic Void
+   日蚀星穹 (Eclipse Cosmos v11.0.0) — Dark Mode: Pure OLED Cosmic Void
    0% Blue Cast 4-Level Tonal Hierarchy (L0 #000000 · L1 #070709 · L2 #111114 · L3 #1C1C22)
-   Sparse Chromatic Corona Accents (#F5C451 · #C87AE8 · #67C6E3 · #F0785A)
+   Refined Cosmic Spectral Accents (#F5C451 · #7CC6DC · #B89AD9 · #E8857A)
    Scoped strictly under html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] & body.dark
    ========================================================================== */
 
@@ -24,7 +24,7 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body[data-agy-th
   --placeholder: #6A6C78 !important;
 
   /* 100% Solid Opaque Floating Popover Surface */
-  --popover: #16161B !important;
+  --popover: #141419 !important;
   --popover-foreground: #F5F5F7 !important;
 
   /* Borderless Tonal Structural Tokens */
@@ -43,7 +43,7 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body[data-agy-th
   --secondary: #1C1C22 !important;
   --muted: #0D0D10 !important;
 
-  --glass: #16161B !important;
+  --glass: #141419 !important;
   --glass-border: transparent !important;
   --glass-highlight: rgba(255, 255, 255, 0.08) !important;
   --scrim: rgba(0, 0, 0, 0.80) !important;
@@ -56,18 +56,26 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body[data-agy-th
   --home-glow: transparent !important;
 
   --code-foreground: #EAEBF2 !important;
-  --error: #F0785A !important;
+  --error: #E8857A !important;
   --warning: #F5C451 !important;
   --link: #F2BC57 !important;
-  --success: #67C6E3 !important;
+  --success: #7CC6DC !important;
   --editor-selection-background: rgba(245, 196, 81, 0.22) !important;
-  --editor-comment-selection-background: rgba(200, 122, 232, 0.20) !important;
+  --editor-comment-selection-background: rgba(184, 154, 217, 0.18) !important;
 
-  /* Cosmic Spectral Chart Palette */
-  --chart-1: #C87AE8;
-  --chart-2: #67C6E3;
+  /* Calm Cosmic Spectral Telemetry & Chart Palette */
+  --ag-theme-c-cache: #6E6A85;
+  --ag-theme-c-fresh: #7CC6DC;
+  --ag-theme-c-think: #B89AD9;
+  --ag-theme-c-out: #E8857A;
+  --ag-theme-c-curve: #F5C451;
+
+  --chart-1: #7CC6DC;
+  --chart-2: #B89AD9;
   --chart-3: #F5C451;
-  --chart-4: #F0785A;
+  --chart-4: #E8857A;
+  --chart-5: #8D90A6;
+  --chart-6: #C9B2E6;
 
   /* ---- Sparse Chromatic Corona Signature Tokens ---- */
   --ag-accent: #F5C451;
@@ -78,12 +86,12 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body[data-agy-th
   --ag-focus-border: rgba(245, 196, 81, 0.26);
   --ag-focus-shadow: 0 0 0 2px rgba(245, 196, 81, 0.16);
   --ag-eclipse-gold: #F5C451;
-  --ag-eclipse-nebula: #C87AE8;
-  --ag-eclipse-astral: #67C6E3;
-  --ag-eclipse-flare: #F0785A;
+  --ag-eclipse-nebula: #B89AD9;
+  --ag-eclipse-astral: #7CC6DC;
+  --ag-eclipse-flare: #E8857A;
   --ag-eclipse-starlight: #FFFDF5;
-  --ag-eclipse-corona-line: linear-gradient(90deg, transparent 0%, rgba(88, 196, 220, 0.30) 18%, rgba(200, 122, 232, 0.44) 38%, rgba(247, 185, 85, 0.82) 54%, rgba(255, 253, 245, 0.94) 58%, rgba(154, 114, 242, 0.30) 80%, transparent 100%);
-  --ag-eclipse-top-halo: radial-gradient(ellipse 46% 58px at 52% 0%, rgba(245, 196, 81, 0.12) 0%, rgba(200, 122, 232, 0.055) 38%, rgba(88, 196, 220, 0.025) 68%, transparent 100%);
+  --ag-eclipse-corona-line: linear-gradient(90deg, transparent 0%, rgba(124, 198, 220, 0.28) 18%, rgba(184, 154, 217, 0.40) 38%, rgba(247, 185, 85, 0.82) 54%, rgba(255, 253, 245, 0.94) 58%, rgba(154, 134, 200, 0.28) 80%, transparent 100%);
+  --ag-eclipse-top-halo: radial-gradient(ellipse 46% 58px at 52% 0%, rgba(245, 196, 81, 0.12) 0%, rgba(184, 154, 217, 0.05) 38%, rgba(124, 198, 220, 0.025) 68%, transparent 100%);
 
   /* L2 Solid Slabs & L3 Interactive Chips */
   --ag-surface-specular: rgba(255, 255, 255, 0.06);
@@ -102,7 +110,7 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body[data-agy-th
   --ag-heading-fg: #F5F5F7;
   --ag-strong-fg: #F7C96E;
   --ag-md-h-line-start: rgba(245, 196, 81, 0.36);
-  --ag-md-h-line-mid: rgba(200, 122, 232, 0.24);
+  --ag-md-h-line-mid: rgba(184, 154, 217, 0.22);
   --ag-md-h3-fg: #F5F5F7;
   --ag-blockquote-bg: #0E0E12;
   --ag-blockquote-border: transparent;
@@ -190,18 +198,20 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body[data-agy-th
   --ag-sidebar-muted-fg: #848692;
 
   /* 100% Solid Opaque Floating Popovers, Dialogs & Neutral L2 User Bubbles */
-  --ag-menu-bg: #16161B !important;
-  --ag-menu-border: rgba(255, 255, 255, 0.10);
-  --ag-menu-shadow: 0 24px 52px -12px rgba(0, 0, 0, 0.88), 0 6px 16px -4px rgba(0, 0, 0, 0.56);
+  --ag-menu-bg: #141419 !important;
+  --ag-menu-border: rgba(255, 255, 255, 0.11);
+  --ag-menu-shadow: 0 22px 52px rgba(0, 0, 0, 0.86), 0 4px 14px rgba(0, 0, 0, 0.54);
   --ag-menu-item-fg: #F5F5F7;
-  --ag-menu-item-hover-bg: #22222A;
+  --ag-menu-hover-bg: #202028;
+  --ag-menu-item-hover-bg: #202028;
+  --ag-menu-item-active-bg: #23232C;
   --ag-menu-item-active-grad: none;
   --ag-menu-item-active-border: transparent;
   --ag-menu-item-active-shadow: none;
   --ag-menu-header-fg: #848692;
 
-  --ag-dialog-bg: #16161B !important;
-  --ag-dialog-border: rgba(255, 255, 255, 0.10);
+  --ag-dialog-bg: #141419 !important;
+  --ag-dialog-border: rgba(255, 255, 255, 0.11);
   --ag-dialog-shadow: 0 28px 64px -12px rgba(0, 0, 0, 0.92), 0 8px 20px -4px rgba(0, 0, 0, 0.62);
   --ag-dialog-title-fg: #F5F5F7;
   --ag-dialog-item-fg: #CCCDD5;
@@ -238,7 +248,7 @@ html[data-ag-theme="eclipse"][data-ag-page-type="plugin"] body.dark {
   --background: #070709 !important;
   --content: #070709 !important;
   --card: #111114 !important;
-  --popover: #16161B !important;
+  --popover: #141419 !important;
   --popover-foreground: #F5F5F7 !important;
   --foreground: #F5F5F7 !important;
   --secondary-foreground: #CCCDD5 !important;
@@ -250,9 +260,9 @@ html[data-ag-theme="eclipse"][data-ag-page-type="plugin"] body.dark {
   --muted: #0D0D10 !important;
   --border: rgba(255, 255, 255, 0.08) !important;
   --card-border: transparent !important;
-  --error: #F0785A !important;
+  --error: #E8857A !important;
   --warning: #F5C451 !important;
   --link: #F2BC57 !important;
-  --success: #67C6E3 !important;
+  --success: #7CC6DC !important;
   color: #F5F5F7;
 }

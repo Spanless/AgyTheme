@@ -1,5 +1,5 @@
 /* ==========================================================================
-   日蚀星穹 (Eclipse Cosmos v10.0.0) — Pure-Black Cosmic Void & Corona Craft
+   日蚀星穹 (Eclipse Cosmos v11.0.0) — Pure-Black Cosmic Void & Corona Craft
    4-Level Borderless Tonal Hierarchy · Prismatic Corona Composer Hairline
    Whisper-Subtle 60px Top Corona Halo · Zero Double Borders · Zero Single-Side Bars
    Scoped strictly under html[data-ag-theme="eclipse"]
@@ -177,7 +177,7 @@ html[data-ag-theme="eclipse"] :is(
   [class^="bg-card/"]:not(button, a, span, svg, path, input, [role="button"], :empty, .opacity-0, [hidden]),
   [class*=" bg-card/"]:not(button, a, span, svg, path, input, [role="button"], :empty, .opacity-0, [hidden]),
   [data-testid="conversation-view"] details
-):not(.surface-composer, .surface-composer-card, .agy-user-bubble, [role="dialog"], [role="menu"], [role="listbox"], .bg-popover, [data-testid="model-selector-panel"], [data-has-browser-hole="true"]) {
+):not(.surface-composer, .surface-composer-card, .agy-user-bubble, [role="dialog"], [role="menu"], [role="listbox"], [data-select-popup], [data-menu-popup], [data-popover-popup], .bg-popover, [data-testid="model-selector-panel"], [data-has-browser-hole="true"]) {
   background-color: var(--card) !important;
   border: none !important;
   box-shadow: none !important;
@@ -399,13 +399,47 @@ html[data-ag-theme="eclipse"] [role="tab"]:is([aria-selected="true"], [data-stat
 html[data-ag-theme="eclipse"] #ag-sidebar-studio-btn .ag-sb-dot { box-shadow: none; }
 html[data-ag-theme="eclipse"] #ag-sidebar-studio-btn[data-active="true"] .ag-sb-dot { opacity: 0.94; }
 
-/* Floating Popovers, Dialogs & Borderless L3 Active Options */
+/* ---- Floating Popovers, Refined Model Menus & Solar-Gold Checkmarks ---- */
 html[data-ag-theme="eclipse"] :is(
-  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
-  [id="antigravity.agentSidePanelInputBox"] > div[class*="bottom-full"],
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [aria-hidden="true"], [hidden]):not(:has([data-lexical-editor="true"])),
+  [id="antigravity.agentSidePanelInputBox"] > div[class*="bottom-full"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  [data-testid="model-selector-panel"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  [role="menu"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  [role="listbox"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  [data-select-popup]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  [data-menu-popup]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  [data-popover-popup]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  [data-radix-menu-content],
+  [data-radix-popover-content],
+  .agy-overlay:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  .bg-popover:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
   [role="dialog"]
 ) {
   border-radius: 10px !important;
+}
+
+/* Strip concentric nested surfaces & residual double borders inside model menus and popovers */
+html[data-ag-theme="eclipse"] :is(
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
+  [data-radix-popper-content-wrapper] > :is(div, [data-side]),
+  [data-base-ui-portal] [data-side] > :is(div, [data-side]),
+  [data-select-popup], [data-menu-popup], [data-popover-popup],
+  [data-radix-menu-content], [data-radix-popover-content],
+  [data-testid="model-selector-panel"], .agy-overlay, .bg-popover
+) :is([role="listbox"], [role="menu"], .bg-popover, .bg-card, .surface-glass, .agy-overlay, [data-select-popup], [data-menu-popup], [data-popover-popup], [data-testid="model-selector-panel"]):not([data-side], [class*="absolute"], [class*="fixed"]) {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+html[data-ag-theme="eclipse"] :is(
+  [data-testid="model-selector-panel"], [role="menu"], [role="listbox"],
+  [data-select-popup], [data-menu-popup], [data-popover-popup],
+  [data-radix-menu-content], [data-radix-popover-content], .agy-overlay
+) > div:is([class~="border"], [class*="border-border"]):not([data-side], [class*="absolute"], [class*="fixed"], [class~="border-t"], [class~="border-b"], [class~="border-l"], [class~="border-r"], button, [role="menuitem"], [role="option"], [role="switch"]) {
+  border: none !important;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="eclipse"] :is([role="option"]:not([data-disabled]), [data-testid="title-menu-bar-option"]),
@@ -414,13 +448,56 @@ html[data-ag-theme="eclipse"] :is([role="menu"] [role="menuitem"], .agy-overlay 
   font-weight: 500;
 }
 
+/* Borderless menu rows & seamless inline badges (zero harsh pill seams) */
 html[data-ag-theme="eclipse"] :is(
-  [role="menu"], [role="listbox"], .agy-overlay, [class*="bottom-full"],
+  [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay, [class*="bottom-full"],
   [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
-) :is([role="menuitem"], [role="option"], .agy-overlay-item, button):is([data-highlighted], [aria-selected="true"], [data-selected="true"]) {
-  background-color: var(--ag-menu-item-hover-bg) !important;
+) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [data-testid="model-selector-item"], .agy-overlay-item, button:not([role="switch"])) {
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 7px !important;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+html[data-ag-theme="eclipse"] :is(
+  [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay,
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
+) span:is([class*="border"], [class*="rounded"]):not([role="switch"], [role="switch"] *) {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Distinct hover vs selected tonal elevation (zero single-side borders) */
+html[data-ag-theme="eclipse"] body :is(
+  [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay, [class*="bottom-full"],
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
+) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [data-testid="model-selector-item"], .agy-overlay-item, button:not([role="switch"])):is(:hover, [data-highlighted]) {
+  background-color: var(--ag-menu-item-hover-bg, var(--ag-menu-hover-bg)) !important;
   background-image: none !important;
   border: none !important;
   border-radius: 7px !important;
   box-shadow: none !important;
+}
+
+html[data-ag-theme="eclipse"] body :is(
+  [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay, [class*="bottom-full"],
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
+) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [data-testid="model-selector-item"], .agy-overlay-item, button:not([role="switch"])):is([aria-selected="true"], [data-selected="true"], [aria-checked="true"], [data-checked="true"]) {
+  background-color: var(--ag-menu-item-active-bg) !important;
+  background-image: none !important;
+  border: none !important;
+  border-radius: 7px !important;
+  box-shadow: none !important;
+}
+
+/* Crisp solar-gold checkmarks inside selected menu items & options */
+html[data-ag-theme="eclipse"] body :is(
+  [role="menu"] [role="menuitem"]:is([aria-checked="true"], [data-checked="true"], [data-selected="true"]),
+  [role="menu"] :is([role="menuitemradio"], [role="menuitemcheckbox"]):is([aria-checked="true"], [data-checked="true"], [data-selected="true"]),
+  [role="listbox"] [role="option"][aria-selected="true"],
+  [role="listbox"] [role="option"][data-selected="true"],
+  [data-testid="model-selector-panel"] :is([role="menuitem"], [role="option"], [data-testid="model-selector-item"], button:not([role="switch"])):is([aria-checked="true"], [data-checked="true"], [aria-selected="true"], [data-selected="true"]),
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is([role="menuitem"], [role="option"], button:not([role="switch"])):is([aria-checked="true"], [data-checked="true"], [aria-selected="true"], [data-selected="true"])
+) svg:not([data-ag-icon]) {
+  color: var(--ag-accent) !important;
 }

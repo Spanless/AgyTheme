@@ -1,7 +1,7 @@
 /* ==========================================================================
-   日蚀星穹 (Eclipse Cosmos v10.0.0) — Cosmic Spectral Telemetry & Live Metrics
+   日蚀星穹 (Eclipse Cosmos v11.0.0) — Cosmic Spectral Telemetry & Live Metrics
    Pure OLED Void Dock (#000000 / #070709 / #111114 / #1C1C22) · Alabaster Light Dock
-   Restrained Cosmic Spectral Palette (#C87AE8 · #67C6E3 · #F5C451 · #F0785A)
+   Calm Smoked Lunar-Graphite Bars (#6E6A85) + Luminous Spectral Accents (#F5C451 · #7CC6DC · #B89AD9 · #E8857A)
    Scoped strictly under html[data-ag-theme="eclipse"]
    ========================================================================== */
 
@@ -23,37 +23,39 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]),
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
 html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Theme-bridge cosmic spectral chart series (Light) */
-  --ag-theme-c-cache: #9A48B8;
-  --ag-theme-c-fresh: #1E88A8;
-  --ag-theme-c-think: #C98A18;
-  --ag-theme-c-out: #D05C3E;
-  --ag-theme-c-resp: #D05C3E;
-  --ag-theme-c-mcp: #6E4BC4;
+  /* Theme-bridge calm cosmic spectral chart series (Light) */
+  --ag-theme-c-cache: #7B7890;
+  --ag-theme-c-fresh: #2882A0;
+  --ag-theme-c-think: #8C52A8;
+  --ag-theme-c-out: #C86048;
+  --ag-theme-c-resp: #C86048;
+  --ag-theme-c-mcp: #745EA8;
   --ag-theme-c-wait: rgba(110, 112, 122, 0.28);
-  --ag-theme-c-cp: #1E88A8;
+  --ag-theme-c-cp: #2882A0;
   --ag-theme-c-curve: #C98A18;
 
-  --chart-1: #9A48B8;
-  --chart-2: #1E88A8;
+  --chart-1: #2882A0;
+  --chart-2: #8C52A8;
   --chart-3: #C98A18;
-  --chart-4: #D05C3E;
+  --chart-4: #C86048;
+  --chart-5: #6E707A;
+  --chart-6: #A07CC4;
 
   /* Direct telemetry surface & chart tokens */
-  --ag-c-cache: #9A48B8;
-  --ag-c-fresh: #1E88A8;
-  --ag-c-think: #C98A18;
-  --ag-c-out: #D05C3E;
-  --ag-c-resp: #D05C3E;
-  --ag-c-mcp: #6E4BC4;
+  --ag-c-cache: #7B7890;
+  --ag-c-fresh: #2882A0;
+  --ag-c-think: #8C52A8;
+  --ag-c-out: #C86048;
+  --ag-c-resp: #C86048;
+  --ag-c-mcp: #745EA8;
   --ag-c-wait: rgba(110, 112, 122, 0.28);
-  --ag-c-cp: #1E88A8;
+  --ag-c-cp: #2882A0;
   --ag-c-curve: #C98A18;
   --ag-c-warn: #C98A18;
   --ag-c-warn-bg: rgba(201, 138, 24, 0.11);
   --ag-c-warn-border: transparent;
-  --ag-c-crit: #D05C3E;
-  --ag-c-crit-bg: rgba(208, 92, 62, 0.11);
+  --ag-c-crit: #C86048;
+  --ag-c-crit-bg: rgba(200, 96, 72, 0.11);
   --ag-c-crit-border: transparent;
 
   /* 4-Level Pure Alabaster Dock Surfaces (L0 #ECECEF · L1 #F9F9FA · L2 #F1F1F4 · L3 #FFFFFF) */
@@ -63,7 +65,7 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):n
   --ag-dk-seg-track: #F1F1F4;
   --ag-dk-atmosphere: none;
   --ag-tt-bg: #FFFFFF;
-  --ag-tt-border: rgba(13, 13, 16, 0.10);
+  --ag-tt-border: rgba(15, 15, 20, 0.11);
   --ag-tt-border-strong: rgba(13, 13, 16, 0.14);
   --ag-tt-shadow: 0 18px 40px -10px rgba(13, 13, 16, 0.14), 0 3px 10px -2px rgba(13, 13, 16, 0.06);
   --ag-tt-surface: #F1F1F4;
@@ -98,37 +100,39 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body[data-agy-th
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Theme-bridge cosmic spectral chart series (Dark — ZERO death blue) */
-  --ag-theme-c-cache: #C87AE8;
-  --ag-theme-c-fresh: #67C6E3;
-  --ag-theme-c-think: #F5C451;
-  --ag-theme-c-out: #F0785A;
-  --ag-theme-c-resp: #F0785A;
-  --ag-theme-c-mcp: #9A72F2;
+  /* Theme-bridge calm cosmic spectral chart series (Dark — smoked lunar-graphite cache bars, ZERO death blue) */
+  --ag-theme-c-cache: #6E6A85;
+  --ag-theme-c-fresh: #7CC6DC;
+  --ag-theme-c-think: #B89AD9;
+  --ag-theme-c-out: #E8857A;
+  --ag-theme-c-resp: #E8857A;
+  --ag-theme-c-mcp: #9A86C8;
   --ag-theme-c-wait: rgba(132, 134, 146, 0.34);
-  --ag-theme-c-cp: #67C6E3;
+  --ag-theme-c-cp: #7CC6DC;
   --ag-theme-c-curve: #F5C451;
 
-  --chart-1: #C87AE8;
-  --chart-2: #67C6E3;
+  --chart-1: #7CC6DC;
+  --chart-2: #B89AD9;
   --chart-3: #F5C451;
-  --chart-4: #F0785A;
+  --chart-4: #E8857A;
+  --chart-5: #8D90A6;
+  --chart-6: #C9B2E6;
 
   /* Direct telemetry surface & chart tokens */
-  --ag-c-cache: #C87AE8;
-  --ag-c-fresh: #67C6E3;
-  --ag-c-think: #F5C451;
-  --ag-c-out: #F0785A;
-  --ag-c-resp: #F0785A;
-  --ag-c-mcp: #9A72F2;
+  --ag-c-cache: #6E6A85;
+  --ag-c-fresh: #7CC6DC;
+  --ag-c-think: #B89AD9;
+  --ag-c-out: #E8857A;
+  --ag-c-resp: #E8857A;
+  --ag-c-mcp: #9A86C8;
   --ag-c-wait: rgba(132, 134, 146, 0.34);
-  --ag-c-cp: #67C6E3;
+  --ag-c-cp: #7CC6DC;
   --ag-c-curve: #F5C451;
   --ag-c-warn: #F5C451;
   --ag-c-warn-bg: rgba(245, 196, 81, 0.14);
   --ag-c-warn-border: transparent;
-  --ag-c-crit: #F0785A;
-  --ag-c-crit-bg: rgba(240, 120, 90, 0.14);
+  --ag-c-crit: #E8857A;
+  --ag-c-crit-bg: rgba(232, 133, 122, 0.14);
   --ag-c-crit-border: transparent;
 
   /* 4-Level Pure OLED Void Dock Surfaces (L0 #000000 · L1 #070709 · L2 #111114 · L3 #1C1C22) */
@@ -137,8 +141,8 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark 
   --ag-dk-surface-deep: #000000;
   --ag-dk-seg-track: #111114;
   --ag-dk-atmosphere: none;
-  --ag-tt-bg: #16161B;
-  --ag-tt-border: rgba(255, 255, 255, 0.10);
+  --ag-tt-bg: #141419;
+  --ag-tt-border: rgba(255, 255, 255, 0.11);
   --ag-tt-border-strong: rgba(255, 255, 255, 0.14);
   --ag-tt-shadow: 0 22px 50px -12px rgba(0, 0, 0, 0.90), 0 4px 14px -2px rgba(0, 0, 0, 0.58);
   --ag-tt-surface: #111114;
@@ -175,8 +179,8 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):n
   --ag-lm-ring-trk: rgba(13, 13, 16, 0.11);
   --ag-lm-ring: #C98A18;
   --ag-lm-warn: #C98A18;
-  --ag-lm-crit: #D05C3E;
-  --ag-lm-cp: #1E88A8;
+  --ag-lm-crit: #C86048;
+  --ag-lm-cp: #2882A0;
   --ag-lm-shim: rgba(56, 57, 64, 0.56);
   --ag-lm-shim-hi: #C98A18;
 }
@@ -192,8 +196,8 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark 
   --ag-lm-ring-trk: rgba(255, 255, 255, 0.12);
   --ag-lm-ring: #F5C451;
   --ag-lm-warn: #F5C451;
-  --ag-lm-crit: #F0785A;
-  --ag-lm-cp: #67C6E3;
+  --ag-lm-crit: #E8857A;
+  --ag-lm-cp: #7CC6DC;
   --ag-lm-shim: rgba(204, 205, 213, 0.60);
   --ag-lm-shim-hi: #F5C451;
 }
@@ -307,8 +311,14 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fbadge {
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fbadge.is-good {
   background-color: var(--ag-tt-accent-bg) !important;
+  color: var(--ag-tt-accent) !important;
   border: none !important;
   box-shadow: none !important;
+}
+
+html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fbadge.is-good b,
+html[data-ag-theme="eclipse"] #ag-telemetry-hover .ag-hc-row .is-good {
+  color: var(--ag-tt-accent) !important;
 }
 
 /* Borderless tonal context & distribution rows */
