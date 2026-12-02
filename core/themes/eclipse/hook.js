@@ -28,17 +28,24 @@ const LEGACY_IDS = [
 const ART_BG_PROP = '--ag-home-art-bg';
 const ART_SIZE_PROP = '--ag-home-art-size';
 const ART_POS_PROP = '--ag-home-art-pos';
+const LIVE_CANVAS_ID = 'ag-eclipse-live-bg';
 
 const MIN_SCENE_W = 480;
 const MIN_SCENE_H = 320;
 const MAX_SCENE_W = 1440;
 const MAX_SCENE_H = 960;
+const HOME_FRAME_MS = 34;
+const CHAT_FRAME_MS = 50;
+
+const win = (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
 
 let currentMode = safeCtx.mode === 'dark' ? 'dark' : 'light';
 let mounted = false;
 let lastAppliedKey = '';
 let lastBakeKey = '';
 let lastBakedUrl = '';
+let lastBakedW = 1280;
+let lastBakedH = 800;
 let domObserver = null;
 let bodyAttrObserver = null;
 let rootAttrObserver = null;
@@ -48,8 +55,28 @@ let resizeHandler = null;
 let dclHandler = null;
 let motionMql = null;
 let motionHandler = null;
+let visibilityHandler = null;
+let routeHandler = null;
 let syncRafId = null;
 let syncTimerId = null;
+
+let liveCanvas = null;
+let liveCtx = null;
+let liveHostEl = null;
+let liveState = '';
+let liveMode = '';
+let liveStageW = 0;
+let liveStageH = 0;
+let liveDpr = 1;
+let liveRafId = 0;
+let liveRunning = false;
+let liveLastTs = 0;
+let liveStartTs = 0;
+let liveSeedKey = '';
+let liveStars = [];
+let liveMotes = [];
+let liveMeteor = null;
+let nextMeteorAt = 4.5;
 
 const svgFallbackCache = Object.create(null);
 
@@ -622,12 +649,479 @@ function clearHomeArt() {
   lastAppliedKey = '';
 }
 
+function stopLiveLoop() {
+  liveRunning = false;
+  if (liveRafId && win && typeof win.cancelAnimationFrame === 'function') {
+    try { win.cancelAnimationFrame(liveRafId); } catch (e) {}
+  }
+  liveRafId = 0;
+}
+
+function teardownLiveCanvas() {
+  stopLiveLoop();
+  if (liveCanvas && liveCanvas.parentNode) {
+    try { liveCanvas.parentNode.removeChild(liveCanvas); } catch (e) {}
+  }
+  liveCanvas = null;
+  liveCtx = null;
+  liveHostEl = null;
+  liveState = '';
+  liveStageW = 0;
+  liveStageH = 0;
+  liveMeteor = null;
+}
+
+function rebuildLiveField(W, H, state) {
+  const key = state + '|' + Math.round(W / 64) + 'x' + Math.round(H / 64);
+  if (key === liveSeedKey && liveStars.length > 0) return;
+  liveSeedKey = key;
+
+  const rand = createPrng(state === 'home' ? 0xEC115E88 : 0xEC115E42);
+  const starPalette = [
+    [255, 255, 255],
+    [245, 246, 250],
+    [247, 201, 110],
+    [234, 154, 200],
+    [142, 218, 240]
+  ];
+  liveStars = [];
+  liveMotes = [];
+
+  if (state === 'home') {
+    for (let i = 0; i < 72; i++) {
+      const x = rand() * W;
+      const y = rand() * H * 0.92;
+      // Keep greeting text center clean
+      if (Math.abs(x - W * 0.5) < Math.min(250, W * 0.24) && y > H * 0.34 && y < H * 0.62) continue;
+      const cIdx = rand() < 0.56 ? 0 : rand() < 0.72 ? 1 : 2 + Math.floor(rand() * 3);
+      liveStars.push({
+        x: x,
+        y: y,
+        r: 0.65 + rand() * 1.35,
+        rgb: starPalette[cIdx],
+        phase: rand() * Math.PI * 2,
+        speed: 0.45 + rand() * 1.15,
+        baseA: 0.14 + rand() * 0.34,
+        peakA: 0.46 + rand() * 0.46,
+        spark: i < 12
+      });
+    }
+    for (let m = 0; m < 18; m++) {
+      const cIdx = 2 + (m % 3);
+      liveMotes.push({
+        x: rand() * W,
+        y: rand() * H * 0.86,
+        r: 0.9 + rand() * 1.4,
+        vx: (rand() - 0.5) * 4.5,
+        vy: -1.6 - rand() * 3.2,
+        rgb: starPalette[cIdx],
+        phase: rand() * Math.PI * 2,
+        alpha: 0.08 + rand() * 0.14
+      });
+    }
+  } else {
+    // Chat View: ultra-restrained stars ONLY along top ribbon & outer side margins
+    for (let j = 0; j < 20; j++) {
+      let cx;
+      let cy;
+      if (j < 10) {
+        cx = (0.06 + rand() * 0.88) * W;
+        cy = 8 + rand() * 88;
+      } else {
+        const leftSide = j % 2 === 0;
+        cx = leftSide ? (0.015 + rand() * 0.085) * W : (0.90 + rand() * 0.085) * W;
+        cy = 48 + rand() * Math.max(120, H - 140);
+      }
+      const cIdx = rand() < 0.62 ? 0 : 2 + Math.floor(rand() * 3);
+      liveStars.push({
+        x: cx,
+        y: cy,
+        r: 0.6 + rand() * 0.95,
+        rgb: starPalette[cIdx],
+        phase: rand() * Math.PI * 2,
+        speed: 0.35 + rand() * 0.75,
+        baseA: 0.05 + rand() * 0.10,
+        peakA: 0.22 + rand() * 0.22,
+        spark: false
+      });
+    }
+  }
+}
+
+function getAlignedEclipseGeometry(W, H) {
+  const bw = lastBakedW || Math.min(MAX_SCENE_W, Math.max(MIN_SCENE_W, Math.round(W / 32) * 32));
+  const bh = lastBakedH || Math.min(MAX_SCENE_H, Math.max(MIN_SCENE_H, Math.round(H / 32) * 32));
+  const g = getEclipseGeometry(bw, bh);
+  const scale = Math.max(W / bw, H / bh);
+  const ox = (W - bw * scale) * 0.5;
+  return {
+    cx: ox + g.cx * scale,
+    cy: g.cy * scale,
+    r: g.r * scale,
+    angle: g.angle,
+    dx: ox + g.dx * scale,
+    dy: g.dy * scale
+  };
+}
+
+function paintLiveCosmosFrame(tSec) {
+  if (!liveCtx || liveStageW <= 0 || liveStageH <= 0) return;
+  const ctx2d = liveCtx;
+  const W = liveStageW;
+  const H = liveStageH;
+  const isDark = currentMode === 'dark';
+
+  ctx2d.save();
+  ctx2d.setTransform(liveDpr, 0, 0, liveDpr, 0, 0);
+  ctx2d.clearRect(0, 0, W, H);
+
+  if (liveState === 'home') {
+    const g = getAlignedEclipseGeometry(W, H);
+    const breathA = 0.5 + 0.5 * Math.sin(tSec * 0.52);
+    const breathB = 0.5 + 0.5 * Math.sin(tSec * 0.34 + 1.7);
+    const driftDeg = Math.sin(tSec * 0.22) * 0.14;
+
+    if (isDark) {
+      // 1. Living breathing multi-spectral corona plumes
+      ctx2d.save();
+      ctx2d.globalCompositeOperation = 'lighter';
+      const plume1R = g.r * (2.55 + breathA * 0.34);
+      const plume1 = ctx2d.createRadialGradient(g.cx, g.cy, g.r * 0.88, g.cx, g.cy, plume1R);
+      plume1.addColorStop(0, 'rgba(247, 185, 85, ' + (0.14 + breathA * 0.08).toFixed(3) + ')');
+      plume1.addColorStop(0.45, 'rgba(217, 104, 168, ' + (0.055 + breathB * 0.045).toFixed(3) + ')');
+      plume1.addColorStop(0.78, 'rgba(88, 196, 220, ' + (0.025 + breathA * 0.025).toFixed(3) + ')');
+      plume1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx2d.fillStyle = plume1;
+      ctx2d.beginPath();
+      ctx2d.arc(g.cx, g.cy, plume1R, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // Subtle elongated equatorial solar streamer slowly swaying
+      ctx2d.translate(g.cx, g.cy);
+      ctx2d.rotate((-16 * Math.PI) / 180 + driftDeg);
+      ctx2d.scale(2.15 + breathB * 0.18, 0.82);
+      const streamer = ctx2d.createRadialGradient(0, 0, g.r * 0.5, 0, 0, g.r * 1.65);
+      streamer.addColorStop(0, 'rgba(255, 240, 200, ' + (0.075 + breathA * 0.04).toFixed(3) + ')');
+      streamer.addColorStop(0.55, 'rgba(88, 196, 220, ' + (0.032 + breathB * 0.022).toFixed(3) + ')');
+      streamer.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx2d.fillStyle = streamer;
+      ctx2d.beginPath();
+      ctx2d.arc(0, 0, g.r * 1.65, 0, Math.PI * 2);
+      ctx2d.fill();
+      ctx2d.restore();
+
+      // Keep pure #000000 lunar occulting core razor-clean
+      ctx2d.fillStyle = '#000000';
+      ctx2d.beginPath();
+      ctx2d.arc(g.cx, g.cy, g.r * 0.985, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // 2. Shimmering Diamond Ring bead & delicate diffraction flare
+      const diaPulse = 0.72 + 0.28 * Math.sin(tSec * 1.35 + Math.sin(tSec * 0.45));
+      ctx2d.save();
+      ctx2d.globalCompositeOperation = 'lighter';
+      const dR = g.r * (0.68 + diaPulse * 0.24);
+      const dGrad = ctx2d.createRadialGradient(g.dx, g.dy, 0.5, g.dx, g.dy, dR);
+      dGrad.addColorStop(0, 'rgba(255, 255, 255, ' + (0.48 + diaPulse * 0.26).toFixed(3) + ')');
+      dGrad.addColorStop(0.24, 'rgba(247, 185, 85, ' + (0.20 + diaPulse * 0.14).toFixed(3) + ')');
+      dGrad.addColorStop(0.62, 'rgba(217, 104, 168, ' + (0.06 + diaPulse * 0.05).toFixed(3) + ')');
+      dGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx2d.fillStyle = dGrad;
+      ctx2d.beginPath();
+      ctx2d.arc(g.dx, g.dy, dR, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      const rayLen = g.r * (0.46 + diaPulse * 0.18);
+      ctx2d.translate(g.dx, g.dy);
+      ctx2d.rotate((-16 * Math.PI) / 180 + Math.sin(tSec * 0.3) * 0.06);
+      const rayGrad = ctx2d.createLinearGradient(-rayLen, 0, rayLen, 0);
+      rayGrad.addColorStop(0, 'rgba(88, 196, 220, 0)');
+      rayGrad.addColorStop(0.35, 'rgba(217, 104, 168, ' + (0.18 * diaPulse).toFixed(3) + ')');
+      rayGrad.addColorStop(0.5, 'rgba(255, 250, 232, ' + (0.58 * diaPulse).toFixed(3) + ')');
+      rayGrad.addColorStop(0.65, 'rgba(88, 196, 220, ' + (0.18 * diaPulse).toFixed(3) + ')');
+      rayGrad.addColorStop(1, 'rgba(88, 196, 220, 0)');
+      ctx2d.strokeStyle = rayGrad;
+      ctx2d.lineWidth = 0.9;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-rayLen, 0);
+      ctx2d.lineTo(rayLen, 0);
+      ctx2d.stroke();
+      ctx2d.restore();
+
+      // 3. Living twinkling starfield
+      for (let i = 0; i < liveStars.length; i++) {
+        const s = liveStars[i];
+        const tw = 0.5 + 0.5 * Math.sin(tSec * s.speed + s.phase);
+        const alpha = s.baseA + (s.peakA - s.baseA) * tw * tw;
+        ctx2d.fillStyle = 'rgba(' + s.rgb[0] + ',' + s.rgb[1] + ',' + s.rgb[2] + ',' + alpha.toFixed(3) + ')';
+        ctx2d.beginPath();
+        ctx2d.arc(s.x, s.y, s.r * (0.85 + tw * 0.25), 0, Math.PI * 2);
+        ctx2d.fill();
+        if (s.spark && tw > 0.65) {
+          const spLen = s.r * (2.6 + tw * 2.2);
+          ctx2d.strokeStyle = 'rgba(' + s.rgb[0] + ',' + s.rgb[1] + ',' + s.rgb[2] + ',' + ((tw - 0.6) * 0.55).toFixed(3) + ')';
+          ctx2d.lineWidth = 0.55;
+          ctx2d.beginPath();
+          ctx2d.moveTo(s.x - spLen, s.y);
+          ctx2d.lineTo(s.x + spLen, s.y);
+          ctx2d.moveTo(s.x, s.y - spLen);
+          ctx2d.lineTo(s.x, s.y + spLen);
+          ctx2d.stroke();
+        }
+      }
+
+      // 4. Slow cosmic dust motes
+      for (let m = 0; m < liveMotes.length; m++) {
+        const mt = liveMotes[m];
+        const mx = ((mt.x + mt.vx * tSec) % W + W) % W;
+        const my = ((mt.y + mt.vy * tSec) % H + H) % H;
+        const ma = mt.alpha * (0.55 + 0.45 * Math.sin(tSec * 0.7 + mt.phase));
+        ctx2d.fillStyle = 'rgba(' + mt.rgb[0] + ',' + mt.rgb[1] + ',' + mt.rgb[2] + ',' + ma.toFixed(3) + ')';
+        ctx2d.beginPath();
+        ctx2d.arc(mx, my, mt.r, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+
+      // 5. Rare whisper-subtle shooting star every ~8-11s
+      if (!liveMeteor && tSec >= nextMeteorAt) {
+        const leftToRight = Math.sin(tSec * 7.3) > 0;
+        const startX = leftToRight ? W * (0.12 + 0.34 * ((tSec * 0.37) % 1)) : W * (0.54 + 0.34 * ((tSec * 0.29) % 1));
+        const startY = H * (0.05 + 0.18 * ((tSec * 0.53) % 1));
+        liveMeteor = {
+          t0: tSec,
+          dur: 0.85,
+          x0: startX,
+          y0: startY,
+          dx: (leftToRight ? 1 : -1) * Math.min(260, W * 0.22),
+          dy: Math.min(115, H * 0.14)
+        };
+        nextMeteorAt = tSec + 8.5 + ((tSec * 1.73) % 4.0);
+      }
+      if (liveMeteor) {
+        const p = (tSec - liveMeteor.t0) / liveMeteor.dur;
+        if (p >= 1) {
+          liveMeteor = null;
+        } else if (p > 0) {
+          const ease = 1 - Math.pow(1 - p, 2);
+          const headX = liveMeteor.x0 + liveMeteor.dx * ease;
+          const headY = liveMeteor.y0 + liveMeteor.dy * ease;
+          const tailP = Math.max(0, ease - 0.32);
+          const tailX = liveMeteor.x0 + liveMeteor.dx * tailP;
+          const tailY = liveMeteor.y0 + liveMeteor.dy * tailP;
+          const fade = Math.sin(p * Math.PI);
+          const mGrad = ctx2d.createLinearGradient(tailX, tailY, headX, headY);
+          mGrad.addColorStop(0, 'rgba(142, 218, 240, 0)');
+          mGrad.addColorStop(0.65, 'rgba(247, 201, 110, ' + (0.35 * fade).toFixed(3) + ')');
+          mGrad.addColorStop(1, 'rgba(255, 255, 255, ' + (0.82 * fade).toFixed(3) + ')');
+          ctx2d.strokeStyle = mGrad;
+          ctx2d.lineWidth = 1.15;
+          ctx2d.lineCap = 'round';
+          ctx2d.beginPath();
+          ctx2d.moveTo(tailX, tailY);
+          ctx2d.lineTo(headX, headY);
+          ctx2d.stroke();
+        }
+      }
+    } else {
+      // Light Alabaster Observatory: breathing prismatic ring & subtle light motes
+      const haloR = g.r * (2.25 + breathA * 0.25);
+      const halo = ctx2d.createRadialGradient(g.cx, g.cy, g.r * 0.85, g.cx, g.cy, haloR);
+      halo.addColorStop(0, 'rgba(201, 138, 24, ' + (0.06 + breathA * 0.045).toFixed(3) + ')');
+      halo.addColorStop(0.45, 'rgba(154, 72, 184, ' + (0.032 + breathB * 0.028).toFixed(3) + ')');
+      halo.addColorStop(0.78, 'rgba(30, 136, 168, ' + (0.018 + breathA * 0.018).toFixed(3) + ')');
+      halo.addColorStop(1, 'rgba(249, 249, 250, 0)');
+      ctx2d.fillStyle = halo;
+      ctx2d.beginPath();
+      ctx2d.arc(g.cx, g.cy, haloR, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      const pulse = 0.65 + 0.35 * Math.sin(tSec * 1.1);
+      const sparkR = g.r * (0.28 + pulse * 0.12);
+      const sparkGrad = ctx2d.createRadialGradient(g.dx, g.dy, 0.5, g.dx, g.dy, sparkR);
+      sparkGrad.addColorStop(0, 'rgba(201, 138, 24, ' + (0.36 * pulse).toFixed(3) + ')');
+      sparkGrad.addColorStop(0.55, 'rgba(154, 72, 184, ' + (0.12 * pulse).toFixed(3) + ')');
+      sparkGrad.addColorStop(1, 'rgba(249, 249, 250, 0)');
+      ctx2d.fillStyle = sparkGrad;
+      ctx2d.beginPath();
+      ctx2d.arc(g.dx, g.dy, sparkR, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      for (let m = 0; m < liveMotes.length; m++) {
+        const mt = liveMotes[m];
+        const mx = ((mt.x + mt.vx * 0.6 * tSec) % W + W) % W;
+        const my = ((mt.y + mt.vy * 0.6 * tSec) % H + H) % H;
+        const ma = 0.09 + 0.08 * Math.sin(tSec * 0.65 + mt.phase);
+        ctx2d.fillStyle = m % 2 === 0
+          ? 'rgba(201, 138, 24,' + ma.toFixed(3) + ')'
+          : 'rgba(154, 72, 184,' + (ma * 0.75).toFixed(3) + ')';
+        ctx2d.beginPath();
+        ctx2d.arc(mx, my, mt.r * 0.85, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+    }
+  } else {
+    // Active Chat View: restrained breathing top-edge corona + subtle outer margin stars
+    const swayX = W * (0.50 + Math.sin(tSec * 0.24) * 0.08);
+    const breath = 0.5 + 0.5 * Math.sin(tSec * 0.48);
+    ctx2d.save();
+    ctx2d.translate(swayX, 0);
+    ctx2d.scale(1, 0.26);
+    const r = Math.min(W * 0.42, 460);
+    const gTop = ctx2d.createRadialGradient(0, 0, 12, 0, 0, r);
+    if (isDark) {
+      gTop.addColorStop(0, 'rgba(245, 196, 81, ' + (0.065 + breath * 0.055).toFixed(3) + ')');
+      gTop.addColorStop(0.42, 'rgba(200, 122, 232, ' + (0.032 + breath * 0.028).toFixed(3) + ')');
+      gTop.addColorStop(0.75, 'rgba(88, 196, 220, ' + (0.014 + breath * 0.015).toFixed(3) + ')');
+      gTop.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    } else {
+      gTop.addColorStop(0, 'rgba(201, 138, 24, ' + (0.045 + breath * 0.032).toFixed(3) + ')');
+      gTop.addColorStop(0.45, 'rgba(154, 72, 184, ' + (0.022 + breath * 0.02).toFixed(3) + ')');
+      gTop.addColorStop(1, 'rgba(249, 249, 250, 0)');
+    }
+    ctx2d.fillStyle = gTop;
+    ctx2d.beginPath();
+    ctx2d.arc(0, 0, r, 0, Math.PI * 2);
+    ctx2d.fill();
+    ctx2d.restore();
+
+    if (isDark) {
+      for (let k = 0; k < liveStars.length; k++) {
+        const s = liveStars[k];
+        const tw = 0.5 + 0.5 * Math.sin(tSec * s.speed + s.phase);
+        const alpha = s.baseA + (s.peakA - s.baseA) * tw * tw;
+        ctx2d.fillStyle = 'rgba(' + s.rgb[0] + ',' + s.rgb[1] + ',' + s.rgb[2] + ',' + alpha.toFixed(3) + ')';
+        ctx2d.beginPath();
+        ctx2d.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+    }
+  }
+
+  ctx2d.restore();
+}
+
+function scheduleNextLiveFrame() {
+  if (!mounted || !liveRunning || !win || typeof win.requestAnimationFrame !== 'function') return;
+  let ranSync = false;
+  let returned = false;
+  const id = win.requestAnimationFrame(function (ts) {
+    if (!returned) {
+      ranSync = true;
+      return;
+    }
+    liveRafId = 0;
+    runLiveFrame(ts);
+  });
+  returned = true;
+  if (!ranSync) {
+    liveRafId = id;
+  }
+}
+
+function runLiveFrame(ts) {
+  if (!mounted || !liveRunning) return;
+  if (doc && doc.hidden) {
+    stopLiveLoop();
+    return;
+  }
+  const now = typeof ts === 'number' && ts > 0 ? ts : Date.now();
+  if (!liveStartTs) liveStartTs = now;
+  const minDelta = liveState === 'home' ? HOME_FRAME_MS : CHAT_FRAME_MS;
+  if (!liveLastTs || now - liveLastTs >= minDelta) {
+    liveLastTs = now;
+    try {
+      paintLiveCosmosFrame((now - liveStartTs) * 0.001);
+    } catch (e) {}
+  }
+  scheduleNextLiveFrame();
+}
+
+function ensureLiveCanvas(mainPanel, state, stageW, stageH) {
+  if (!doc || !mainPanel || typeof doc.createElement !== 'function' || typeof mainPanel.appendChild !== 'function') {
+    teardownLiveCanvas();
+    return;
+  }
+  if (isReducedMotion()) {
+    teardownLiveCanvas();
+    return;
+  }
+
+  if (!liveCanvas || liveCanvas.parentNode !== mainPanel) {
+    if (liveCanvas && liveCanvas.parentNode) {
+      try { liveCanvas.parentNode.removeChild(liveCanvas); } catch (e) {}
+    }
+    liveCanvas = doc.createElement('canvas');
+    liveCanvas.id = LIVE_CANVAS_ID;
+    liveCanvas.setAttribute('data-ag-scene-bg', '1');
+    liveCanvas.setAttribute('data-ag-theme-node', 'eclipse');
+    liveCanvas.setAttribute('aria-hidden', 'true');
+    liveCanvas.style.position = 'absolute';
+    liveCanvas.style.inset = '0';
+    liveCanvas.style.width = '100%';
+    liveCanvas.style.height = '100%';
+    liveCanvas.style.pointerEvents = 'none';
+    liveCanvas.style.zIndex = '-1';
+    try {
+      mainPanel.appendChild(liveCanvas);
+    } catch (e) {
+      teardownLiveCanvas();
+      return;
+    }
+    liveHostEl = mainPanel;
+    try {
+      liveCtx = typeof liveCanvas.getContext === 'function' ? liveCanvas.getContext('2d') : null;
+    } catch (e) {
+      liveCtx = null;
+    }
+  }
+
+  if (!liveCtx) {
+    teardownLiveCanvas();
+    return;
+  }
+
+  const nextDpr = Math.min(1.5, Math.max(1, (win && win.devicePixelRatio) || 1));
+  const nextW = Math.max(1, Math.round(stageW));
+  const nextH = Math.max(1, Math.round(stageH));
+  if (liveStageW !== nextW || liveStageH !== nextH || liveDpr !== nextDpr) {
+    liveStageW = nextW;
+    liveStageH = nextH;
+    liveDpr = nextDpr;
+    liveCanvas.width = Math.max(1, Math.round(nextW * nextDpr));
+    liveCanvas.height = Math.max(1, Math.round(nextH * nextDpr));
+  }
+
+  const stateChanged = liveState !== state || liveMode !== currentMode;
+  liveState = state;
+  liveMode = currentMode;
+  rebuildLiveField(nextW, nextH, state);
+
+  if (doc && doc.hidden) {
+    stopLiveLoop();
+    return;
+  }
+
+  if (!liveRunning || stateChanged) {
+    liveRunning = true;
+    liveLastTs = 0;
+    try {
+      const elapsed = liveStartTs ? (Date.now() - liveStartTs) * 0.001 : 0;
+      paintLiveCosmosFrame(elapsed);
+    } catch (e) {}
+    if (!liveRafId) {
+      scheduleNextLiveFrame();
+    }
+  }
+}
+
 function applyHomeArt(state, stageW, stageH) {
   if (!rootEl || !rootEl.style) return;
   const reduced = isReducedMotion();
   if (state === 'home') {
     const bw = Math.min(MAX_SCENE_W, Math.max(MIN_SCENE_W, Math.round(stageW / 32) * 32));
     const bh = Math.min(MAX_SCENE_H, Math.max(MIN_SCENE_H, Math.round(stageH / 32) * 32));
+    lastBakedW = bw;
+    lastBakedH = bh;
     const key = currentMode + ':home:' + bw + 'x' + bh + (reduced ? ':rm' : '');
     if (key === lastAppliedKey) return;
     try {
@@ -725,16 +1219,19 @@ function hasBrowserHoleActive() {
 function syncVisualLayers() {
   if (!mounted || !doc || isPluginContext()) {
     clearHomeArt();
+    teardownLiveCanvas();
     return;
   }
 
   if (hasBrowserHoleActive() || isStudioVisible()) {
     clearHomeArt();
+    teardownLiveCanvas();
     return;
   }
 
   if (rootEl && rootEl.getAttribute && rootEl.getAttribute('data-ag-compact') === 'true') {
     clearHomeArt();
+    teardownLiveCanvas();
     return;
   }
 
@@ -775,10 +1272,13 @@ function syncVisualLayers() {
 
   if (stageW < 420 || stageH < 280) {
     clearHomeArt();
+    teardownLiveCanvas();
     return;
   }
 
-  applyHomeArt(isHome ? 'home' : 'chat', stageW, stageH);
+  const nextState = isHome ? 'home' : 'chat';
+  applyHomeArt(nextState, stageW, stageH);
+  ensureLiveCanvas(mainPanel, nextState, stageW, stageH);
 }
 
 function scheduleSync() {
@@ -803,8 +1303,27 @@ function scheduleSync() {
   }
 }
 
+function isSceneBgNode(n) {
+  return Boolean(n && n.nodeType === 1 && typeof n.getAttribute === 'function' && n.getAttribute('data-ag-scene-bg') === '1');
+}
+
+function isOnlySceneBgMutation(rec) {
+  if (!rec || rec.type !== 'childList') return false;
+  const added = rec.addedNodes || [];
+  const removed = rec.removedNodes || [];
+  if (added.length === 0 && removed.length === 0) return false;
+  for (let i = 0; i < added.length; i++) {
+    if (!isSceneBgNode(added[i])) return false;
+  }
+  for (let j = 0; j < removed.length; j++) {
+    if (!isSceneBgNode(removed[j])) return false;
+  }
+  return true;
+}
+
 function isIgnoredMutationTarget(node) {
   if (!node || node.nodeType !== 1) return false;
+  if (isSceneBgNode(node)) return true;
   if (node.closest) {
     return Boolean(
       node.closest(
@@ -827,6 +1346,7 @@ function mountLayers() {
   if (typeof MutationObserver !== 'undefined') {
     domObserver = new MutationObserver(function (records) {
       for (let i = 0; i < records.length; i++) {
+        if (isOnlySceneBgMutation(records[i])) continue;
         if (!isIgnoredMutationTarget(records[i].target)) {
           scheduleSync();
           return;
@@ -869,6 +1389,12 @@ function mountLayers() {
     };
     window.addEventListener('resize', resizeHandler, { passive: true });
 
+    routeHandler = function () {
+      scheduleSync();
+    };
+    window.addEventListener('popstate', routeHandler, { passive: true });
+    window.addEventListener('agytheme:route-change', routeHandler, { passive: true });
+
     if (typeof window.matchMedia === 'function') {
       try {
         motionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -880,6 +1406,17 @@ function mountLayers() {
         }
       } catch (e) {}
     }
+  }
+
+  if (doc && typeof doc.addEventListener === 'function') {
+    visibilityHandler = function () {
+      if (doc.hidden) {
+        stopLiveLoop();
+      } else {
+        scheduleSync();
+      }
+    };
+    doc.addEventListener('visibilitychange', visibilityHandler, { passive: true });
   }
 
   syncVisualLayers();
@@ -907,6 +1444,17 @@ function unmount() {
     try { window.removeEventListener('resize', resizeHandler); } catch (e) {}
     resizeHandler = null;
   }
+  if (routeHandler && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+    try {
+      window.removeEventListener('popstate', routeHandler);
+      window.removeEventListener('agytheme:route-change', routeHandler);
+    } catch (e) {}
+    routeHandler = null;
+  }
+  if (visibilityHandler && doc && typeof doc.removeEventListener === 'function') {
+    try { doc.removeEventListener('visibilitychange', visibilityHandler); } catch (e) {}
+    visibilityHandler = null;
+  }
   if (motionMql && motionHandler && typeof motionMql.removeEventListener === 'function') {
     try { motionMql.removeEventListener('change', motionHandler); } catch (e) {}
   }
@@ -931,6 +1479,7 @@ function unmount() {
   }
   observedMainEl = null;
 
+  teardownLiveCanvas();
   clearHomeArt();
   removeLegacyNodes();
 }

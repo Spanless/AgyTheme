@@ -1,6 +1,9 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const HOME_CANVAS_ID = 'ag-washi-home-canvas';
+const LIVE_CANVAS_ID = 'ag-washi-live-bg';
 const CREST_ID = 'ag-washi-composer-crest';
+const HOME_FRAME_MS = 36;
+const CHAT_FRAME_MS = 52;
 const LEGACY_NODE_IDS = [
   HOME_CANVAS_ID,
   CREST_ID,
@@ -55,6 +58,10 @@ let rootAttrObserver = null;
 let resizeObserver = null;
 let dclHandler = null;
 let resizeHandler = null;
+let visibilityHandler = null;
+let routeHandler = null;
+let motionMql = null;
+let motionHandler = null;
 let rafId = 0;
 let rafPending = false;
 let lastBakeKey = '';
@@ -63,6 +70,22 @@ let artApplied = false;
 let appliedArtUrl = '';
 let lastCrestKey = '';
 let mounted = false;
+
+let liveCanvas = null;
+let liveCtx = null;
+let liveState = '';
+let liveMode = '';
+let liveStageW = 0;
+let liveStageH = 0;
+let liveDpr = 1;
+let liveRafId = 0;
+let liveRunning = false;
+let liveLastTs = 0;
+let liveStartTs = 0;
+let liveSeedKey = '';
+let livePetals = [];
+let liveMists = [];
+let liveGoldDust = [];
 
 const SCROLL_PALETTES = {
   dark: {
@@ -1139,6 +1162,347 @@ function syncComposerCrest(hole, studioOpen, composer) {
   crestEl.setAttribute('data-visible', 'true');
 }
 
+function isReducedMotion() {
+  try {
+    if (win && typeof win.matchMedia === 'function') {
+      return Boolean(win.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+  } catch (e) {}
+  return false;
+}
+
+function createWashiPrng(seed) {
+  let s = seed >>> 0;
+  return function () {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function stopLiveLoop() {
+  liveRunning = false;
+  if (liveRafId && win && typeof win.cancelAnimationFrame === 'function') {
+    try { win.cancelAnimationFrame(liveRafId); } catch (e) {}
+  }
+  liveRafId = 0;
+}
+
+function teardownLiveCanvas() {
+  stopLiveLoop();
+  if (liveCanvas && liveCanvas.parentNode) {
+    try { liveCanvas.parentNode.removeChild(liveCanvas); } catch (e) {}
+  }
+  liveCanvas = null;
+  liveCtx = null;
+  liveState = '';
+  liveMode = '';
+  liveStageW = 0;
+  liveStageH = 0;
+}
+
+function rebuildWashiMotion(W, H, state) {
+  const key = state + '|' + Math.round(W / 64) + 'x' + Math.round(H / 64);
+  if (key === liveSeedKey && liveMists.length > 0) return;
+  liveSeedKey = key;
+
+  const rand = createWashiPrng(state === 'home' ? 0x5A541088 : 0x5A541022);
+  liveMists = [];
+  livePetals = [];
+  liveGoldDust = [];
+
+  if (state === 'home') {
+    // 3 slow horizontal mountain mist ribbons drifting across valleys
+    for (let i = 0; i < 3; i++) {
+      liveMists.push({
+        baseX: rand() * W,
+        y: H * (0.52 + i * 0.14),
+        rx: W * (0.28 + i * 0.08),
+        ry: H * (0.065 + i * 0.02),
+        speed: (i % 2 === 0 ? 1 : -1) * (5.5 + i * 2.2),
+        phase: rand() * Math.PI * 2,
+        alpha: 0.045 + i * 0.015
+      });
+    }
+    // 8 delicate vermilion plum petals detaching from upper-right bough and fluttering gently
+    for (let p = 0; p < 8; p++) {
+      livePetals.push({
+        originX: W * (0.58 + rand() * 0.38),
+        originY: H * (0.04 + rand() * 0.24),
+        cycle: 11 + rand() * 8,
+        offset: rand() * 18,
+        driftX: -(W * (0.14 + rand() * 0.22)),
+        fallY: H * (0.58 + rand() * 0.34),
+        swayAmp: 14 + rand() * 24,
+        swayFreq: 0.65 + rand() * 0.65,
+        spinSpeed: 0.7 + rand() * 1.1,
+        tumbleSpeed: 0.9 + rand() * 1.2,
+        size: 3.4 + rand() * 2.6,
+        phase: rand() * Math.PI * 2,
+        soft: p % 3 === 0
+      });
+    }
+    // 16 subtle gold-leaf flecks (洒金宣纸) shimmering softly
+    for (let g = 0; g < 16; g++) {
+      liveGoldDust.push({
+        x: rand() * W,
+        y: rand() * H * 0.9,
+        r: 0.9 + rand() * 1.4,
+        vx: (rand() - 0.5) * 2.2,
+        vy: -1.0 - rand() * 1.8,
+        phase: rand() * Math.PI * 2,
+        speed: 0.45 + rand() * 0.75
+      });
+    }
+  } else {
+    // Active Chat: calm paper reading core, whisper-subtle margin mist + 3 solitary outer-edge plum petals
+    liveMists.push({
+      baseX: W * 0.5,
+      y: 36,
+      rx: W * 0.42,
+      ry: 56,
+      speed: 6.5,
+      phase: 0.4,
+      alpha: 0.032
+    });
+    for (let cp = 0; cp < 3; cp++) {
+      const rightEdge = cp !== 1;
+      livePetals.push({
+        originX: rightEdge ? W * (0.93 + rand() * 0.05) : W * (0.02 + rand() * 0.05),
+        originY: H * (0.05 + rand() * 0.14),
+        cycle: 15 + rand() * 7,
+        offset: cp * 5.2 + rand() * 3,
+        driftX: (rightEdge ? -1 : 1) * (10 + rand() * 18),
+        fallY: H * (0.68 + rand() * 0.24),
+        swayAmp: 8 + rand() * 10,
+        swayFreq: 0.5 + rand() * 0.4,
+        spinSpeed: 0.6 + rand() * 0.8,
+        tumbleSpeed: 0.8 + rand() * 0.9,
+        size: 2.8 + rand() * 1.8,
+        phase: rand() * Math.PI * 2,
+        soft: cp === 2
+      });
+    }
+  }
+}
+
+function drawPlumPetal(ctx2d, x, y, size, rot, tumble, color, alpha) {
+  if (alpha <= 0.01) return;
+  ctx2d.save();
+  ctx2d.translate(x, y);
+  ctx2d.rotate(rot);
+  ctx2d.scale(1, Math.max(0.28, Math.abs(Math.cos(tumble))));
+  ctx2d.globalAlpha = alpha;
+  ctx2d.fillStyle = color;
+  ctx2d.beginPath();
+  ctx2d.moveTo(0, -size * 1.15);
+  ctx2d.bezierCurveTo(size * 0.95, -size * 0.65, size * 0.85, size * 0.75, 0, size);
+  ctx2d.bezierCurveTo(-size * 0.85, size * 0.75, -size * 0.95, -size * 0.65, 0, -size * 1.15);
+  ctx2d.fill();
+  ctx2d.restore();
+}
+
+function paintLiveWashiFrame(tSec) {
+  if (!liveCtx || liveStageW <= 0 || liveStageH <= 0) return;
+  const ctx2d = liveCtx;
+  const W = liveStageW;
+  const H = liveStageH;
+  const isDark = currentMode === 'dark';
+  const pal = SCROLL_PALETTES[currentMode] || SCROLL_PALETTES.light;
+
+  ctx2d.save();
+  ctx2d.setTransform(liveDpr, 0, 0, liveDpr, 0, 0);
+  ctx2d.clearRect(0, 0, W, H);
+
+  // 1. Drifting cloud-mist ribbons (山岚烟云)
+  const mistTone = isDark ? [216, 212, 206] : [132, 118, 102];
+  for (let i = 0; i < liveMists.length; i++) {
+    const ms = liveMists[i];
+    const span = W + ms.rx * 2;
+    const mx = ((ms.baseX + ms.speed * tSec) % span + span) % span - ms.rx;
+    const my = ms.y + Math.sin(tSec * 0.25 + ms.phase) * 12;
+    const breath = 0.68 + 0.32 * Math.sin(tSec * 0.34 + ms.phase);
+    const a = ms.alpha * breath * (isDark ? 1 : 0.75);
+    ctx2d.save();
+    ctx2d.translate(mx, my);
+    ctx2d.scale(1, ms.ry / Math.max(1, ms.rx));
+    const grad = ctx2d.createRadialGradient(0, 0, ms.rx * 0.08, 0, 0, ms.rx);
+    grad.addColorStop(0, 'rgba(' + mistTone[0] + ',' + mistTone[1] + ',' + mistTone[2] + ',' + a.toFixed(3) + ')');
+    grad.addColorStop(0.58, 'rgba(' + mistTone[0] + ',' + mistTone[1] + ',' + mistTone[2] + ',' + (a * 0.42).toFixed(3) + ')');
+    grad.addColorStop(1, 'rgba(' + mistTone[0] + ',' + mistTone[1] + ',' + mistTone[2] + ',0)');
+    ctx2d.fillStyle = grad;
+    ctx2d.beginPath();
+    ctx2d.arc(0, 0, ms.rx, 0, Math.PI * 2);
+    ctx2d.fill();
+    ctx2d.restore();
+  }
+
+  // 2. Fluttering vermilion plum petals (落梅飞瓣)
+  for (let p = 0; p < livePetals.length; p++) {
+    const pt = livePetals[p];
+    const prog = ((tSec + pt.offset) % pt.cycle) / pt.cycle;
+    const px = pt.originX + pt.driftX * prog + Math.sin(tSec * pt.swayFreq + pt.phase) * pt.swayAmp;
+    const py = pt.originY + pt.fallY * prog + Math.cos(tSec * pt.swayFreq * 0.7 + pt.phase) * 6;
+    const fadeIn = Math.min(1, prog / 0.14);
+    const fadeOut = Math.min(1, (1 - prog) / 0.22);
+    const baseOp = liveState === 'home' ? (isDark ? 0.76 : 0.68) : (isDark ? 0.44 : 0.42);
+    const alpha = fadeIn * fadeOut * baseOp;
+    const rot = pt.phase + tSec * pt.spinSpeed + Math.sin(tSec * 0.9 + pt.phase) * 0.5;
+    const tumble = pt.phase + tSec * pt.tumbleSpeed;
+    drawPlumPetal(ctx2d, px, py, pt.size, rot, tumble, pt.soft ? pal.petalSoft : pal.petalMain, alpha);
+  }
+
+  // 3. Sajin gold-leaf flecks (洒金微尘) on Home
+  if (liveState === 'home') {
+    const gr = pal.goldRgb;
+    for (let g = 0; g < liveGoldDust.length; g++) {
+      const gd = liveGoldDust[g];
+      const gx = ((gd.x + gd.vx * tSec) % W + W) % W;
+      const gy = ((gd.y + gd.vy * tSec) % H + H) % H;
+      const shimmer = 0.5 + 0.5 * Math.sin(tSec * gd.speed + gd.phase);
+      const ga = (0.06 + shimmer * shimmer * 0.24) * (isDark ? 1 : 0.85);
+      ctx2d.fillStyle = 'rgba(' + gr[0] + ',' + gr[1] + ',' + gr[2] + ',' + ga.toFixed(3) + ')';
+      ctx2d.beginPath();
+      ctx2d.arc(gx, gy, gd.r, 0, Math.PI * 2);
+      ctx2d.fill();
+    }
+  }
+
+  ctx2d.restore();
+}
+
+function scheduleNextLiveFrame() {
+  if (!mounted || !liveRunning || !win || typeof win.requestAnimationFrame !== 'function') return;
+  let ranSync = false;
+  let returned = false;
+  const id = win.requestAnimationFrame(function (ts) {
+    if (!returned) {
+      ranSync = true;
+      return;
+    }
+    liveRafId = 0;
+    runLiveFrame(ts);
+  });
+  returned = true;
+  if (!ranSync) {
+    liveRafId = id;
+  }
+}
+
+function runLiveFrame(ts) {
+  if (!mounted || !liveRunning) return;
+  if (doc && doc.hidden) {
+    stopLiveLoop();
+    return;
+  }
+  const now = typeof ts === 'number' && ts > 0 ? ts : Date.now();
+  if (!liveStartTs) liveStartTs = now;
+  const minDelta = liveState === 'home' ? HOME_FRAME_MS : CHAT_FRAME_MS;
+  if (!liveLastTs || now - liveLastTs >= minDelta) {
+    liveLastTs = now;
+    try {
+      paintLiveWashiFrame((now - liveStartTs) * 0.001);
+    } catch (e) {}
+  }
+  scheduleNextLiveFrame();
+}
+
+function ensureLiveCanvas(mainTarget, state, stageW, stageH) {
+  if (!doc || !mainTarget || typeof doc.createElement !== 'function' || typeof mainTarget.appendChild !== 'function') {
+    teardownLiveCanvas();
+    return;
+  }
+  if (isReducedMotion()) {
+    teardownLiveCanvas();
+    return;
+  }
+
+  if (!liveCanvas || liveCanvas.parentNode !== mainTarget) {
+    if (liveCanvas && liveCanvas.parentNode) {
+      try { liveCanvas.parentNode.removeChild(liveCanvas); } catch (e) {}
+    }
+    liveCanvas = doc.createElement('canvas');
+    liveCanvas.id = LIVE_CANVAS_ID;
+    liveCanvas.setAttribute('data-ag-scene-bg', '1');
+    liveCanvas.setAttribute('data-ag-theme-node', 'washi');
+    liveCanvas.setAttribute('aria-hidden', 'true');
+    liveCanvas.style.position = 'absolute';
+    liveCanvas.style.inset = '0';
+    liveCanvas.style.width = '100%';
+    liveCanvas.style.height = '100%';
+    liveCanvas.style.pointerEvents = 'none';
+    liveCanvas.style.zIndex = '-1';
+    try {
+      mainTarget.appendChild(liveCanvas);
+    } catch (e) {
+      teardownLiveCanvas();
+      return;
+    }
+    try {
+      liveCtx = typeof liveCanvas.getContext === 'function' ? liveCanvas.getContext('2d') : null;
+    } catch (e) {
+      liveCtx = null;
+    }
+  }
+
+  if (!liveCtx) {
+    teardownLiveCanvas();
+    return;
+  }
+
+  const nextDpr = Math.min(1.5, Math.max(1, (win && win.devicePixelRatio) || 1));
+  const nextW = Math.max(1, Math.round(stageW));
+  const nextH = Math.max(1, Math.round(stageH));
+  if (liveStageW !== nextW || liveStageH !== nextH || liveDpr !== nextDpr) {
+    liveStageW = nextW;
+    liveStageH = nextH;
+    liveDpr = nextDpr;
+    liveCanvas.width = Math.max(1, Math.round(nextW * nextDpr));
+    liveCanvas.height = Math.max(1, Math.round(nextH * nextDpr));
+  }
+
+  const changed = liveState !== state || liveMode !== currentMode;
+  liveState = state;
+  liveMode = currentMode;
+  rebuildWashiMotion(nextW, nextH, state);
+
+  if (doc && doc.hidden) {
+    stopLiveLoop();
+    return;
+  }
+
+  if (!liveRunning || changed) {
+    liveRunning = true;
+    liveLastTs = 0;
+    try {
+      const elapsed = liveStartTs ? (Date.now() - liveStartTs) * 0.001 : 0;
+      paintLiveWashiFrame(elapsed);
+    } catch (e) {}
+    if (!liveRafId) {
+      scheduleNextLiveFrame();
+    }
+  }
+}
+
+function isSceneBgNode(n) {
+  return Boolean(n && n.nodeType === 1 && typeof n.getAttribute === 'function' && n.getAttribute('data-ag-scene-bg') === '1');
+}
+
+function isOnlySceneBgMutation(rec) {
+  if (!rec || rec.type !== 'childList') return false;
+  const added = rec.addedNodes || [];
+  const removed = rec.removedNodes || [];
+  if (added.length === 0 && removed.length === 0) return false;
+  for (let i = 0; i < added.length; i++) {
+    if (!isSceneBgNode(added[i])) return false;
+  }
+  for (let j = 0; j < removed.length; j++) {
+    if (!isSceneBgNode(removed[j])) return false;
+  }
+  return true;
+}
+
 function syncSceneLayout() {
   if (!mounted || isPlugin) return;
 
@@ -1154,8 +1518,9 @@ function syncSceneLayout() {
 
   syncComposerCrest(hole, studioOpen, nextComposer);
 
-  if (hole || studioOpen || !isEmptyHomeScreen(nextTarget)) {
+  if (hole || studioOpen) {
     clearHomeArt();
+    teardownLiveCanvas();
     return;
   }
 
@@ -1174,11 +1539,19 @@ function syncSceneLayout() {
 
   if (width < MIN_SCENE_W || height < MIN_SCENE_H) {
     clearHomeArt();
+    teardownLiveCanvas();
     return;
   }
 
-  const dataUrl = bakeHomeArtDataUrl(width, height, currentMode);
-  applyHomeArt(dataUrl);
+  const isHome = isEmptyHomeScreen(nextTarget);
+  if (isHome) {
+    const dataUrl = bakeHomeArtDataUrl(width, height, currentMode);
+    applyHomeArt(dataUrl);
+    ensureLiveCanvas(nextTarget, 'home', width, height);
+  } else {
+    clearHomeArt();
+    ensureLiveCanvas(nextTarget, 'chat', width, height);
+  }
 }
 
 function scheduleSceneSync() {
@@ -1245,9 +1618,46 @@ function attachToBody() {
     win.addEventListener('resize', resizeHandler, { passive: true });
   }
 
+  if (!routeHandler && win && typeof win.addEventListener === 'function') {
+    routeHandler = () => scheduleSceneSync();
+    win.addEventListener('popstate', routeHandler, { passive: true });
+    win.addEventListener('agytheme:route-change', routeHandler, { passive: true });
+  }
+
+  if (!visibilityHandler && doc && typeof doc.addEventListener === 'function') {
+    visibilityHandler = () => {
+      if (doc.hidden) {
+        stopLiveLoop();
+      } else {
+        scheduleSceneSync();
+      }
+    };
+    doc.addEventListener('visibilitychange', visibilityHandler, { passive: true });
+  }
+
+  if (!motionMql && win && typeof win.matchMedia === 'function') {
+    try {
+      motionMql = win.matchMedia('(prefers-reduced-motion: reduce)');
+      motionHandler = () => scheduleSceneSync();
+      if (motionMql && typeof motionMql.addEventListener === 'function') {
+        motionMql.addEventListener('change', motionHandler);
+      }
+    } catch (e) {}
+  }
+
   if (!domObserver && typeof MutationObserver !== 'undefined') {
     try {
-      domObserver = new MutationObserver(() => {
+      domObserver = new MutationObserver((records) => {
+        if (records && records.length > 0) {
+          let relevant = false;
+          for (let i = 0; i < records.length; i++) {
+            if (!isOnlySceneBgMutation(records[i])) {
+              relevant = true;
+              break;
+            }
+          }
+          if (!relevant) return;
+        }
         scheduleSceneSync();
       });
       domObserver.observe(hostBody, { childList: true, subtree: true });
@@ -1331,6 +1741,22 @@ return {
       try { win.removeEventListener('resize', resizeHandler); } catch (e) {}
       resizeHandler = null;
     }
+    if (routeHandler && win) {
+      try {
+        win.removeEventListener('popstate', routeHandler);
+        win.removeEventListener('agytheme:route-change', routeHandler);
+      } catch (e) {}
+      routeHandler = null;
+    }
+    if (visibilityHandler && doc) {
+      try { doc.removeEventListener('visibilitychange', visibilityHandler); } catch (e) {}
+      visibilityHandler = null;
+    }
+    if (motionMql && motionHandler && typeof motionMql.removeEventListener === 'function') {
+      try { motionMql.removeEventListener('change', motionHandler); } catch (e) {}
+    }
+    motionMql = null;
+    motionHandler = null;
     if (resizeObserver) {
       try { resizeObserver.disconnect(); } catch (e) {}
       resizeObserver = null;
@@ -1352,6 +1778,7 @@ return {
       try { rootAttrObserver.disconnect(); } catch (e) {}
       rootAttrObserver = null;
     }
+    teardownLiveCanvas();
     clearHomeArt();
     clearSealHost();
     if (crestEl) {
@@ -1360,5 +1787,11 @@ return {
     }
     crestRefs = null;
     purgeLegacyNodes(null);
+    if (doc && typeof doc.getElementById === 'function') {
+      try {
+        const stray = doc.getElementById(LIVE_CANVAS_ID);
+        if (stray && stray.parentNode) stray.parentNode.removeChild(stray);
+      } catch (e) {}
+    }
   }
 };

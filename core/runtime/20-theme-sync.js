@@ -205,7 +205,10 @@
 
   function syncThemeHook(id, mode) {
     const prev = window.__ag_active_theme_state;
-    if (prev && prev.id === id) {
+    const factory = THEME_HOOKS[id];
+    const hasFactory = typeof factory === 'function';
+    const sameVersion = Boolean(prev && prev.patchVersion === PATCH_VERSION);
+    if (prev && prev.id === id && sameVersion && (prev.hook || !hasFactory)) {
       if (prev.mode !== mode) {
         prev.mode = mode;
         if (prev.hook && typeof prev.hook.update === 'function') {
@@ -223,8 +226,7 @@
       } catch (e) {}
     }
     let nextHook = null;
-    const factory = THEME_HOOKS[id];
-    if (typeof factory === 'function') {
+    if (hasFactory) {
       try {
         const inst = factory({
           id,
@@ -239,7 +241,7 @@
         }
       } catch (e) {}
     }
-    window.__ag_active_theme_state = { id, mode, hook: nextHook };
+    window.__ag_active_theme_state = { id, mode, hook: nextHook, patchVersion: PATCH_VERSION };
   }
 
   function applyThemePack(themeId, forceBroadcast) {
@@ -295,8 +297,10 @@
         tokensEl.id = 'ag-theme-tokens';
         if (head) head.appendChild(tokensEl);
       }
+      let cssUpdated = false;
       if (tokensEl.textContent !== nextTokensCss) {
         tokensEl.textContent = nextTokensCss;
+        cssUpdated = true;
       }
       let packEl = document.getElementById('ag-theme-pack');
       if (!packEl) {
@@ -306,6 +310,7 @@
       }
       if (packEl.textContent !== nextCraftCss) {
         packEl.textContent = nextCraftCss;
+        cssUpdated = true;
       }
       ensureStylesAtEndOfHead();
 
@@ -341,7 +346,7 @@
             if (ev && typeof window.dispatchEvent === 'function') window.dispatchEvent(ev);
           } catch (e) {}
         }
-      } else if (forceBroadcast && !IS_SWARM_PLUGIN_FRAME) {
+      } else if ((forceBroadcast || cssUpdated) && !IS_SWARM_PLUGIN_FRAME) {
         broadcastThemeToFrames(null, id, mode);
       }
       return id;

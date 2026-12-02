@@ -26,8 +26,11 @@ var LEGACY_SKYLIGHT_ID = 'ag-monolith-skylight';
 var LEGACY_OVERLAY_ID = 'ag-monolith-overlay';
 var LEGACY_BEAM_ID = 'ag-monolith-beam-layer';
 var LAYER_ATTR = 'data-ag-monolith-layer';
+var LIVE_CANVAS_ID = 'ag-monolith-live-bg';
 var COMPACT_MIN_W = 420;
 var COMPACT_MIN_H = 300;
+var HOME_FRAME_MS = 36;
+var CHAT_FRAME_MS = 52;
 var STRIP_W = 640;
 var STRIP_H = 14;
 var STRIP_DPR = 2;
@@ -49,6 +52,8 @@ var rootAttrObs = null;
 var reducedMotionMql = null;
 var reducedMotionHandler = null;
 var resizeHandler = null;
+var visibilityHandler = null;
+var routeHandler = null;
 var rafId = 0;
 var rafPending = false;
 var mounted = false;
@@ -60,6 +65,21 @@ var appliedHomeArtKey = '';
 var lastStripMode = '';
 var lastStripUrl = '';
 var appliedStripMode = '';
+
+var liveCanvas = null;
+var liveCtx = null;
+var liveState = '';
+var liveMode = '';
+var liveStageW = 0;
+var liveStageH = 0;
+var liveDpr = 1;
+var liveRafId = 0;
+var liveRunning = false;
+var liveLastTs = 0;
+var liveStartTs = 0;
+var liveSeedKey = '';
+var liveMotes = [];
+var liveGlints = [];
 
 // Authentic 8-Pigment Soft Tuscan Olive Impasto Tables ([R, G, B])
 // 0: Alizarin Rose #E65882 | 1: Tuscan Sage-Emerald #4EA37A (#A0E2C0 hi) | 2: Warm Ochre #F2C65A | 3: Warm Tangerine #EC8C52
@@ -892,6 +912,377 @@ function rebindObserved(nextTarget) {
   }
 }
 
+function stopLiveLoop() {
+  liveRunning = false;
+  if (liveRafId && win && typeof win.cancelAnimationFrame === 'function') {
+    try { win.cancelAnimationFrame(liveRafId); } catch (e) {}
+  }
+  liveRafId = 0;
+}
+
+function teardownLiveCanvas() {
+  stopLiveLoop();
+  if (liveCanvas && liveCanvas.parentNode) {
+    try { liveCanvas.parentNode.removeChild(liveCanvas); } catch (e) {}
+  }
+  liveCanvas = null;
+  liveCtx = null;
+  liveState = '';
+  liveMode = '';
+  liveStageW = 0;
+  liveStageH = 0;
+}
+
+function rebuildAtelierParticles(W, H, state) {
+  var key = state + '|' + Math.round(W / 64) + 'x' + Math.round(H / 64);
+  if (key === liveSeedKey && liveMotes.length > 0) return;
+  liveSeedKey = key;
+
+  var rand = mulberry32(state === 'home' ? 0xA7E11E55 : 0xA7E11E19);
+  var motePalette = [
+    PIGMENTS.cream,
+    PIGMENTS.cadmium,
+    PIGMENTS.viridianHi,
+    PIGMENTS.rose,
+    PIGMENTS.tangerine
+  ];
+  var glintPalette = [
+    PIGMENTS.cream,
+    PIGMENTS.cadmium,
+    PIGMENTS.rose,
+    PIGMENTS.viridianHi,
+    PIGMENTS.cobalt,
+    PIGMENTS.tangerine
+  ];
+  liveMotes = [];
+  liveGlints = [];
+
+  if (state === 'home') {
+    // 28 warm sunlit atelier dust & pigment motes floating lazily through diagonal light
+    for (var i = 0; i < 28; i++) {
+      liveMotes.push({
+        x: rand() * W,
+        y: rand() * H,
+        r: 1.0 + rand() * 1.9,
+        vx: 1.4 + rand() * 3.4,
+        vy: -2.2 - rand() * 3.6,
+        swayAmp: 6 + rand() * 16,
+        swayFreq: 0.28 + rand() * 0.44,
+        phase: rand() * Math.PI * 2,
+        rgb: motePalette[i % motePalette.length],
+        alpha: 0.14 + rand() * 0.22
+      });
+    }
+    // 22 perimeter palette-knife specular ridge glints that catch the moving skylight
+    for (var g = 0; g < 22; g++) {
+      var side = g % 4;
+      var gx;
+      var gy;
+      if (side === 0) {
+        gx = (0.04 + rand() * 0.24) * W;
+        gy = (0.08 + rand() * 0.80) * H;
+      } else if (side === 1) {
+        gx = (0.72 + rand() * 0.24) * W;
+        gy = (0.08 + rand() * 0.80) * H;
+      } else if (side === 2) {
+        gx = (0.14 + rand() * 0.72) * W;
+        gy = (0.04 + rand() * 0.20) * H;
+      } else {
+        gx = (0.14 + rand() * 0.72) * W;
+        gy = (0.76 + rand() * 0.19) * H;
+      }
+      liveGlints.push({
+        x: gx,
+        y: gy,
+        len: 18 + rand() * 34,
+        thick: 1.4 + rand() * 2.2,
+        angle: -0.45 + rand() * 0.9,
+        phase: rand() * Math.PI * 2,
+        speed: 0.32 + rand() * 0.42,
+        rgb: glintPalette[g % glintPalette.length]
+      });
+    }
+  } else {
+    // Active Chat: gentle floating atelier motes strictly in top & outer margins
+    for (var c = 0; c < 14; c++) {
+      var mx;
+      var my;
+      if (c < 6) {
+        mx = (0.06 + rand() * 0.88) * W;
+        my = 10 + rand() * 78;
+      } else {
+        mx = c % 2 === 0 ? (0.015 + rand() * 0.085) * W : (0.90 + rand() * 0.085) * W;
+        my = 40 + rand() * Math.max(120, H - 120);
+      }
+      liveMotes.push({
+        x: mx,
+        y: my,
+        r: 0.9 + rand() * 1.4,
+        vx: (c % 2 === 0 ? 1 : -1) * (0.6 + rand() * 1.4),
+        vy: -1.4 - rand() * 2.0,
+        swayAmp: 4 + rand() * 8,
+        swayFreq: 0.25 + rand() * 0.35,
+        phase: rand() * Math.PI * 2,
+        rgb: motePalette[c % motePalette.length],
+        alpha: 0.08 + rand() * 0.12
+      });
+    }
+  }
+}
+
+function paintLiveAtelierFrame(tSec) {
+  if (!liveCtx || liveStageW <= 0 || liveStageH <= 0) return;
+  var ctx2d = liveCtx;
+  var W = liveStageW;
+  var H = liveStageH;
+  var isDark = currentThemeMode === 'dark';
+
+  ctx2d.save();
+  ctx2d.setTransform(liveDpr, 0, 0, liveDpr, 0, 0);
+  ctx2d.clearRect(0, 0, W, H);
+
+  if (liveState === 'home') {
+    // 1. Living Mediterranean oblique studio skylight shafts sweeping slowly across the canvas
+    var sweep = Math.sin(tSec * 0.22);
+    var breath = 0.5 + 0.5 * Math.sin(tSec * 0.38 + 0.6);
+    var beam1X = W * (0.28 + sweep * 0.14);
+    var beam2X = W * (0.72 - sweep * 0.11);
+
+    ctx2d.save();
+    if (isDark) ctx2d.globalCompositeOperation = 'screen';
+
+    // Primary warm cream-ochre diagonal shaft
+    ctx2d.save();
+    ctx2d.translate(beam1X, H * 0.12);
+    ctx2d.rotate(-0.46 + Math.sin(tSec * 0.16) * 0.04);
+    var shaft1W = Math.min(W * 0.36, 360);
+    var shaft1 = ctx2d.createLinearGradient(-shaft1W, 0, shaft1W, 0);
+    if (isDark) {
+      shaft1.addColorStop(0, 'rgba(245, 239, 226, 0)');
+      shaft1.addColorStop(0.45, 'rgba(242, 198, 90, ' + (0.032 + breath * 0.026).toFixed(3) + ')');
+      shaft1.addColorStop(0.58, 'rgba(245, 239, 226, ' + (0.042 + breath * 0.028).toFixed(3) + ')');
+      shaft1.addColorStop(1, 'rgba(160, 226, 192, 0)');
+    } else {
+      shaft1.addColorStop(0, 'rgba(255, 252, 244, 0)');
+      shaft1.addColorStop(0.5, 'rgba(242, 198, 90, ' + (0.055 + breath * 0.038).toFixed(3) + ')');
+      shaft1.addColorStop(1, 'rgba(255, 252, 244, 0)');
+    }
+    ctx2d.fillStyle = shaft1;
+    ctx2d.fillRect(-shaft1W, -H * 0.5, shaft1W * 2, H * 1.6);
+    ctx2d.restore();
+
+    // Secondary soft sage-rose botanical counter-light
+    ctx2d.save();
+    ctx2d.translate(beam2X, H * 0.24);
+    ctx2d.rotate(-0.52 - Math.sin(tSec * 0.19) * 0.03);
+    var shaft2W = Math.min(W * 0.28, 280);
+    var shaft2 = ctx2d.createLinearGradient(-shaft2W, 0, shaft2W, 0);
+    if (isDark) {
+      shaft2.addColorStop(0, 'rgba(160, 226, 192, 0)');
+      shaft2.addColorStop(0.5, 'rgba(160, 226, 192, ' + (0.026 + (1 - breath) * 0.022).toFixed(3) + ')');
+      shaft2.addColorStop(0.75, 'rgba(230, 88, 130, ' + (0.016 + breath * 0.014).toFixed(3) + ')');
+      shaft2.addColorStop(1, 'rgba(160, 226, 192, 0)');
+    } else {
+      shaft2.addColorStop(0, 'rgba(110, 175, 142, 0)');
+      shaft2.addColorStop(0.5, 'rgba(110, 175, 142, ' + (0.042 + (1 - breath) * 0.028).toFixed(3) + ')');
+      shaft2.addColorStop(1, 'rgba(110, 175, 142, 0)');
+    }
+    ctx2d.fillStyle = shaft2;
+    ctx2d.fillRect(-shaft2W, -H * 0.5, shaft2W * 2, H * 1.6);
+    ctx2d.restore();
+
+    // 2. Living specular crest gleams grazing across the thick impasto ridges
+    for (var g = 0; g < liveGlints.length; g++) {
+      var gl = liveGlints[g];
+      var wave = 0.5 + 0.5 * Math.sin(tSec * gl.speed + gl.phase + (gl.x / Math.max(1, W)) * 2.4);
+      var intensity = Math.pow(wave, 3);
+      if (intensity < 0.06) continue;
+      ctx2d.save();
+      ctx2d.translate(gl.x, gl.y);
+      ctx2d.rotate(gl.angle);
+      var gAlpha = intensity * (isDark ? 0.26 : 0.18);
+      var grad = ctx2d.createLinearGradient(-gl.len * 0.5, 0, gl.len * 0.5, 0);
+      grad.addColorStop(0, rgbaOf(gl.rgb, 0));
+      grad.addColorStop(0.5, rgbaOf(gl.rgb, gAlpha));
+      grad.addColorStop(1, rgbaOf(gl.rgb, 0));
+      ctx2d.strokeStyle = grad;
+      ctx2d.lineWidth = gl.thick;
+      ctx2d.lineCap = 'round';
+      ctx2d.beginPath();
+      ctx2d.moveTo(-gl.len * 0.5, 0);
+      ctx2d.quadraticCurveTo(0, -gl.thick * 1.4, gl.len * 0.5, 0);
+      ctx2d.stroke();
+      ctx2d.restore();
+    }
+
+    // 3. Drifting sunlit atelier motes brightening softly inside skylight beams
+    for (var i = 0; i < liveMotes.length; i++) {
+      var m = liveMotes[i];
+      var mx = ((m.x + m.vx * tSec + Math.sin(tSec * m.swayFreq + m.phase) * m.swayAmp) % W + W) % W;
+      var my = ((m.y + m.vy * tSec) % H + H) % H;
+      var distBeam = Math.min(Math.abs(mx - beam1X), Math.abs(mx - beam2X));
+      var beamBoost = Math.max(0, 1 - distBeam / (W * 0.24));
+      var pulse = 0.55 + 0.45 * Math.sin(tSec * 0.8 + m.phase);
+      var ma = (m.alpha + beamBoost * 0.22) * pulse * (isDark ? 1 : 0.72);
+      ctx2d.fillStyle = rgbaOf(m.rgb, ma);
+      ctx2d.beginPath();
+      ctx2d.arc(mx, my, m.r * (0.85 + beamBoost * 0.35), 0, Math.PI * 2);
+      ctx2d.fill();
+    }
+    ctx2d.restore();
+  } else {
+    // Active Chat View: whisper-subtle breathing diagonal skylight along top edge + outer margin motes
+    var cBreath = 0.5 + 0.5 * Math.sin(tSec * 0.36);
+    var cShift = W * (0.48 + Math.sin(tSec * 0.18) * 0.10);
+    ctx2d.save();
+    ctx2d.translate(cShift, 0);
+    ctx2d.scale(1, 0.24);
+    var cr = Math.min(W * 0.44, 480);
+    var cGrad = ctx2d.createRadialGradient(0, 0, 10, 0, 0, cr);
+    if (isDark) {
+      cGrad.addColorStop(0, 'rgba(160, 226, 192, ' + (0.028 + cBreath * 0.024).toFixed(3) + ')');
+      cGrad.addColorStop(0.45, 'rgba(242, 198, 90, ' + (0.016 + cBreath * 0.014).toFixed(3) + ')');
+      cGrad.addColorStop(0.78, 'rgba(230, 88, 130, ' + (0.008 + cBreath * 0.008).toFixed(3) + ')');
+      cGrad.addColorStop(1, 'rgba(21, 26, 22, 0)');
+    } else {
+      cGrad.addColorStop(0, 'rgba(99, 158, 126, ' + (0.036 + cBreath * 0.024).toFixed(3) + ')');
+      cGrad.addColorStop(0.5, 'rgba(242, 198, 90, ' + (0.022 + cBreath * 0.016).toFixed(3) + ')');
+      cGrad.addColorStop(1, 'rgba(245, 247, 243, 0)');
+    }
+    ctx2d.fillStyle = cGrad;
+    ctx2d.beginPath();
+    ctx2d.arc(0, 0, cr, 0, Math.PI * 2);
+    ctx2d.fill();
+    ctx2d.restore();
+
+    for (var j = 0; j < liveMotes.length; j++) {
+      var cm = liveMotes[j];
+      var cmx = cm.x + Math.sin(tSec * cm.swayFreq + cm.phase) * cm.swayAmp;
+      var cmy = ((cm.y + cm.vy * tSec) % H + H) % H;
+      var cma = cm.alpha * (0.5 + 0.5 * Math.sin(tSec * 0.6 + cm.phase)) * (isDark ? 1 : 0.65);
+      ctx2d.fillStyle = rgbaOf(cm.rgb, cma);
+      ctx2d.beginPath();
+      ctx2d.arc(cmx, cmy, cm.r, 0, Math.PI * 2);
+      ctx2d.fill();
+    }
+  }
+
+  ctx2d.restore();
+}
+
+function scheduleNextLiveFrame() {
+  if (!mounted || !liveRunning || !win || typeof win.requestAnimationFrame !== 'function') return;
+  var ranSync = false;
+  var returned = false;
+  var id = win.requestAnimationFrame(function (ts) {
+    if (!returned) {
+      ranSync = true;
+      return;
+    }
+    liveRafId = 0;
+    runLiveFrame(ts);
+  });
+  returned = true;
+  if (!ranSync) {
+    liveRafId = id;
+  }
+}
+
+function runLiveFrame(ts) {
+  if (!mounted || !liveRunning) return;
+  if (doc && doc.hidden) {
+    stopLiveLoop();
+    return;
+  }
+  var now = typeof ts === 'number' && ts > 0 ? ts : Date.now();
+  if (!liveStartTs) liveStartTs = now;
+  var minDelta = liveState === 'home' ? HOME_FRAME_MS : CHAT_FRAME_MS;
+  if (!liveLastTs || now - liveLastTs >= minDelta) {
+    liveLastTs = now;
+    try {
+      paintLiveAtelierFrame((now - liveStartTs) * 0.001);
+    } catch (e) {}
+  }
+  scheduleNextLiveFrame();
+}
+
+function ensureLiveCanvas(mainTarget, state, stageW, stageH) {
+  if (!doc || !mainTarget || typeof doc.createElement !== 'function' || typeof mainTarget.appendChild !== 'function') {
+    teardownLiveCanvas();
+    return;
+  }
+  if (isReducedMotion()) {
+    teardownLiveCanvas();
+    return;
+  }
+
+  if (!liveCanvas || liveCanvas.parentNode !== mainTarget) {
+    if (liveCanvas && liveCanvas.parentNode) {
+      try { liveCanvas.parentNode.removeChild(liveCanvas); } catch (e) {}
+    }
+    liveCanvas = doc.createElement('canvas');
+    liveCanvas.id = LIVE_CANVAS_ID;
+    liveCanvas.setAttribute('data-ag-scene-bg', '1');
+    liveCanvas.setAttribute(LAYER_ATTR, 'true');
+    liveCanvas.setAttribute('aria-hidden', 'true');
+    liveCanvas.style.position = 'absolute';
+    liveCanvas.style.inset = '0';
+    liveCanvas.style.width = '100%';
+    liveCanvas.style.height = '100%';
+    liveCanvas.style.pointerEvents = 'none';
+    liveCanvas.style.zIndex = '-1';
+    try {
+      mainTarget.appendChild(liveCanvas);
+    } catch (e) {
+      teardownLiveCanvas();
+      return;
+    }
+    try {
+      liveCtx = typeof liveCanvas.getContext === 'function' ? liveCanvas.getContext('2d') : null;
+    } catch (e) {
+      liveCtx = null;
+    }
+  }
+
+  if (!liveCtx) {
+    teardownLiveCanvas();
+    return;
+  }
+
+  var nextDpr = Math.min(1.5, Math.max(1, (win && win.devicePixelRatio) || 1));
+  var nextW = Math.max(1, Math.round(stageW));
+  var nextH = Math.max(1, Math.round(stageH));
+  if (liveStageW !== nextW || liveStageH !== nextH || liveDpr !== nextDpr) {
+    liveStageW = nextW;
+    liveStageH = nextH;
+    liveDpr = nextDpr;
+    liveCanvas.width = Math.max(1, Math.round(nextW * nextDpr));
+    liveCanvas.height = Math.max(1, Math.round(nextH * nextDpr));
+  }
+
+  var changed = liveState !== state || liveMode !== currentThemeMode;
+  liveState = state;
+  liveMode = currentThemeMode;
+  rebuildAtelierParticles(nextW, nextH, state);
+
+  if (doc && doc.hidden) {
+    stopLiveLoop();
+    return;
+  }
+
+  if (!liveRunning || changed) {
+    liveRunning = true;
+    liveLastTs = 0;
+    try {
+      var elapsed = liveStartTs ? (Date.now() - liveStartTs) * 0.001 : 0;
+      paintLiveAtelierFrame(elapsed);
+    } catch (e) {}
+    if (!liveRafId) {
+      scheduleNextLiveFrame();
+    }
+  }
+}
+
 function syncLayout() {
   if (!mounted) return;
 
@@ -900,6 +1291,7 @@ function syncLayout() {
 
   if (isBrowserHole || isStudioOpen) {
     clearHomeArt();
+    teardownLiveCanvas();
     lastIsHome = false;
     return;
   }
@@ -936,6 +1328,7 @@ function syncLayout() {
 
   if (isCompact) {
     clearHomeArt();
+    teardownLiveCanvas();
     return;
   }
 
@@ -957,9 +1350,11 @@ function syncLayout() {
     } else {
       clearHomeArt();
     }
+    ensureLiveCanvas(nextTarget, 'home', stageRect.width, stageRect.height);
   } else {
-    // Active Chat: clear full-canvas Home painting so woven linen canvas-tooth reading ground stays crisp
+    // Active Chat: clear full-canvas Home painting so Soft Tuscan Olive ground stays crisp, keep gentle ambient skylight & margin motes
     clearHomeArt();
+    ensureLiveCanvas(nextTarget, 'chat', stageRect.width, stageRect.height);
   }
 }
 
@@ -980,8 +1375,27 @@ function scheduleSync() {
   }
 }
 
+function isSceneBgNode(n) {
+  return Boolean(n && n.nodeType === 1 && typeof n.getAttribute === 'function' && n.getAttribute('data-ag-scene-bg') === '1');
+}
+
+function isOnlySceneBgMutation(rec) {
+  if (!rec || rec.type !== 'childList') return false;
+  var added = rec.addedNodes || [];
+  var removed = rec.removedNodes || [];
+  if (added.length === 0 && removed.length === 0) return false;
+  for (var i = 0; i < added.length; i++) {
+    if (!isSceneBgNode(added[i])) return false;
+  }
+  for (var j = 0; j < removed.length; j++) {
+    if (!isSceneBgNode(removed[j])) return false;
+  }
+  return true;
+}
+
 function isIgnoredMutationTarget(node) {
   if (!node || node.nodeType !== 1) return false;
+  if (isSceneBgNode(node)) return true;
   if (typeof node.closest === 'function') {
     var selector =
       '[data-lexical-editor="true"]' +
@@ -1004,7 +1418,8 @@ function removeStaleLayers() {
     LEGACY_HOME_STAGE_ID,
     LEGACY_SKYLIGHT_ID,
     LEGACY_OVERLAY_ID,
-    LEGACY_BEAM_ID
+    LEGACY_BEAM_ID,
+    LIVE_CANVAS_ID
   ];
   for (var j = 0; j < ids.length; j++) {
     try {
@@ -1036,6 +1451,7 @@ function unmount() {
     try { win.cancelAnimationFrame(rafId); } catch (e) {}
   }
   rafId = 0;
+  teardownLiveCanvas();
 
   if (resizeObs) {
     try { resizeObs.disconnect(); } catch (e) {}
@@ -1065,6 +1481,17 @@ function unmount() {
     try { win.removeEventListener('resize', resizeHandler); } catch (e) {}
   }
   resizeHandler = null;
+  if (routeHandler && win && typeof win.removeEventListener === 'function') {
+    try {
+      win.removeEventListener('popstate', routeHandler);
+      win.removeEventListener('agytheme:route-change', routeHandler);
+    } catch (e) {}
+  }
+  routeHandler = null;
+  if (visibilityHandler && doc && typeof doc.removeEventListener === 'function') {
+    try { doc.removeEventListener('visibilitychange', visibilityHandler); } catch (e) {}
+  }
+  visibilityHandler = null;
   targetEl = null;
   bufferCanvas = null;
   stripCanvas = null;
@@ -1083,7 +1510,7 @@ function mount() {
   mounted = true;
   currentThemeMode = resolveThemeMode(ctx && ctx.mode);
 
-  // Immediately bake & mount the Chat-View Composer Impasto Rim (zero animation, static high-DPI PNG)
+  // Immediately bake & mount the Chat-View Composer Impasto Rim
   ensureImpastoStrip(currentThemeMode);
 
   if (typeof ResizeObserver !== 'undefined') {
@@ -1102,14 +1529,29 @@ function mount() {
       scheduleSync();
     };
     win.addEventListener('resize', resizeHandler, { passive: true });
+    routeHandler = function () {
+      scheduleSync();
+    };
+    win.addEventListener('popstate', routeHandler, { passive: true });
+    win.addEventListener('agytheme:route-change', routeHandler, { passive: true });
+  }
+
+  if (doc && typeof doc.addEventListener === 'function') {
+    visibilityHandler = function () {
+      if (doc.hidden) {
+        stopLiveLoop();
+      } else {
+        scheduleSync();
+      }
+    };
+    doc.addEventListener('visibilitychange', visibilityHandler, { passive: true });
   }
 
   if (win && typeof win.matchMedia === 'function') {
     try {
       reducedMotionMql = win.matchMedia('(prefers-reduced-motion: reduce)');
       reducedMotionHandler = function () {
-        // Impasto outputs are static one-shot bakes; re-sync ensures state consistency
-        if (isReducedMotion()) scheduleSync();
+        scheduleSync();
       };
       if (typeof reducedMotionMql.addEventListener === 'function') {
         reducedMotionMql.addEventListener('change', reducedMotionHandler);
@@ -1128,6 +1570,7 @@ function mount() {
         if (!mounted) return;
         for (var i = 0; i < records.length; i++) {
           var rec = records[i];
+          if (isOnlySceneBgMutation(rec)) continue;
           if (isIgnoredMutationTarget(rec.target)) continue;
           if (rec.type === 'attributes' || rec.type === 'childList') {
             scheduleSync();
