@@ -1,19 +1,29 @@
 /* ==========================================================================
-   宣纸朱砂 (Washi v8) — Pine-Soot Obsidian Lacquer & Song Woodblock Craft Delta
-   Inherits shared structural skeleton & behind-UI --ag-home-art-bg slot from 10-theme-skeleton.css
+   宣纸朱砂 (Washi v9) — 4-Level Tonal Color-Block Hierarchy & Song Woodblock Craft Delta
+   Inherits shared single-slab skeleton & behind-UI --ag-home-art-bg slot from 10-theme-skeleton.css
    Scoped strictly under html[data-ag-theme="washi"]
    ========================================================================== */
 
 html[data-ag-theme="washi"] {
   --ag-font-display: 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif;
-  --ag-radius-card: 9px;
+  --ag-radius-card: 10px;
   --ag-radius-btn: 7px;
-  --ag-radius-row: 7px;
+  --ag-radius-row: 8px;
 }
 
+/* Borderless L0 Shell <-> L1 Reading Canvas Seam */
 html[data-ag-theme="washi"] .agy-inset-shell {
-  --card-edge: var(--sidebar-border) !important;
-  --sash-line: var(--border) !important;
+  --card-edge: transparent !important;
+  --sash-line: transparent !important;
+}
+
+html[data-ag-theme="washi"] :is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body]):not([data-has-browser-hole="true"])::after {
+  box-shadow: none !important;
+}
+
+html[data-ag-theme="washi"] :is(.bg-sidebar, aside):not([data-has-browser-hole="true"]) {
+  border: none !important;
+  box-shadow: none !important;
 }
 
 /* ---- Sculpted Ink-Plum Composer Crest (Behind-UI Sumi-e paints via --ag-home-art-bg) ---- */
@@ -107,7 +117,7 @@ html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .mar
   margin-top: 1.15em;
   margin-bottom: 0.45em;
   padding-left: 0;
-  border-left: none;
+  border: none;
 }
 
 html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(h4, h5, h6) {
@@ -123,12 +133,15 @@ html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .mar
   text-decoration-style: solid;
 }
 
-/* Song Woodblock Commentary Blockquote & Centered Diamond Rule */
+/* Song Woodblock Commentary Blockquote, Centered Diamond Rule & Borderless Code Surfaces */
 html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) blockquote {
   position: relative;
   margin: 1em 0;
   padding: 0.8em 1.2em;
+  background-color: var(--ag-blockquote-bg) !important;
+  border: none !important;
   border-radius: var(--ag-radius-card);
+  box-shadow: none !important;
   font-family: var(--ag-font-display) !important;
   font-style: italic;
   line-height: 1.78;
@@ -161,11 +174,17 @@ html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article
 }
 
 html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :not(pre) > code {
-  border-radius: 4px;
+  background-color: var(--ag-inline-code-bg) !important;
+  border: none !important;
+  border-radius: 5px;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) pre {
   padding: 14px 16px !important;
+  background-color: var(--ag-codeblock-bg) !important;
+  border: none !important;
+  box-shadow: none !important;
   color: var(--code-foreground);
 }
 
@@ -203,29 +222,72 @@ html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article
   background-color: var(--ag-table-row-hover);
 }
 
-/* ---- Rice-Paper User Slip, Thinking Marginalia & Warm Mineral Diffs (Zero Cyan/Green) ---- */
+/* ---- Borderless L2 Solid Slabs, L3 Nested Action Blocks & Warm Mineral Diffs (Zero Cyan/Green) ---- */
 html[data-ag-theme="washi"] .agy-user-bubble {
-  box-shadow: inset 0 1px 0 var(--ag-user-bubble-highlight), var(--ag-user-bubble-shadow) !important;
+  background-color: var(--ag-user-bubble-bg) !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="washi"] [data-testid="user-message-content"] {
   color: var(--foreground) !important;
 }
 
-html[data-ag-theme="washi"] :is(.agy-card, [class*="agy-card"], [data-testid*="tool-call"], [data-testid*="diff-card"], [data-testid*="review-card"]):not(.agy-user-bubble, .surface-composer, .surface-composer-card) {
-  background-color: var(--ag-card-surface);
-  border-color: var(--card-border);
+html[data-ag-theme="washi"] :is(
+  .agy-card,
+  [class*="agy-card"],
+  [data-testid*="tool-call"]:not(button, a, span, svg, path),
+  [data-testid*="tool-card"]:not(button, a, span, svg, path),
+  [data-testid*="diff-card"]:not(button, a, span, svg, path),
+  [data-testid*="review-card"]:not(button, a, span, svg, path),
+  [data-testid*="file-change"]:not(button, a, span, svg, path),
+  [data-testid*="queued"]:not(button, a, span, svg, path, input),
+  [class*="queued-message"]:not(button, a, span, svg, path, input)
+):not(.agy-user-bubble, .surface-composer, .surface-composer-card, [role="dialog"], [role="menu"], [role="listbox"], .bg-popover, [data-has-browser-hole="true"]) {
+  background-color: var(--ag-card-surface) !important;
+  border: none !important;
   border-radius: var(--ag-radius-card);
+  box-shadow: none !important;
 }
 
-html[data-ag-theme="washi"] :is(.agy-card, [class*="agy-card"], [data-testid*="tool-call"], [data-testid*="diff-card"], [data-testid*="review-card"]):not(.agy-user-bubble, .surface-composer, .surface-composer-card):hover {
-  border-color: var(--ag-card-hover-border);
+html[data-ag-theme="washi"] :is(
+  .agy-card,
+  [class*="agy-card"],
+  [data-testid*="tool-call"],
+  [data-testid*="tool-card"],
+  [data-testid*="diff-card"],
+  [data-testid*="review-card"],
+  [data-testid*="file-change"],
+  [data-testid*="queued"],
+  [class*="queued-message"]
+):not(.surface-composer, .surface-composer-card, [role="dialog"], [role="menu"], [role="listbox"], .bg-popover) :is(button[class^="border"], button[class*=" border"], a[class^="border"], a[class*=" border"], button[class^="bg-secondary"], button[class*=" bg-secondary"], button[class^="bg-background"], button[class*=" bg-background"], button[class^="bg-card"], button[class*=" bg-card"], button[class^="bg-muted"], button[class*=" bg-muted"]):not([class*="bg-primary"], [class*="bg-destructive"], [data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"], [data-testid="voice-start-button"], [data-testid="input-cancel-button"], [role="switch"], [role="option"], [role="menuitem"], .opacity-0, [class*="opacity-0"], [hidden], [aria-hidden="true"], :empty) {
+  background-color: var(--ag-subbtn-bg) !important;
+  border: none !important;
+  border-radius: var(--ag-radius-btn);
+  box-shadow: none !important;
+  color: var(--foreground) !important;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+html[data-ag-theme="washi"] :is(
+  .agy-card,
+  [class*="agy-card"],
+  [data-testid*="tool-call"],
+  [data-testid*="tool-card"],
+  [data-testid*="diff-card"],
+  [data-testid*="review-card"],
+  [data-testid*="file-change"],
+  [data-testid*="queued"],
+  [class*="queued-message"]
+):not(.surface-composer, .surface-composer-card, [role="dialog"], [role="menu"], [role="listbox"], .bg-popover) :is(button[class^="border"], button[class*=" border"], a[class^="border"], a[class*=" border"], button[class^="bg-secondary"], button[class*=" bg-secondary"], button[class^="bg-background"], button[class*=" bg-background"], button[class^="bg-card"], button[class*=" bg-card"], button[class^="bg-muted"], button[class*=" bg-muted"]):not([class*="bg-primary"], [class*="bg-destructive"], [data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"], [data-testid="voice-start-button"], [data-testid="input-cancel-button"], [role="switch"], [role="option"], [role="menuitem"], .opacity-0, [class*="opacity-0"], [hidden], [aria-hidden="true"], :empty):hover {
+  background-color: var(--ag-subbtn-hover-bg) !important;
 }
 
 html[data-ag-theme="washi"] :is([data-testid*="thinking"], [data-testid*="thought"], [data-testid="conversation-view"] details) {
-  background-color: var(--ag-thinking-bg);
-  border: 1px solid var(--ag-thinking-border);
-  border-radius: 8px;
+  background-color: var(--ag-thinking-bg) !important;
+  border: none !important;
+  border-radius: var(--ag-radius-card);
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="washi"] :is([data-testid="conversation-view"], .agy-card, [class*="diff"]) :is(.text-green-500, .text-green-400, .text-emerald-500, .text-emerald-400) {
@@ -248,36 +310,28 @@ html[data-ag-theme="washi"] [data-testid="breadcrumb-segment"] {
   letter-spacing: 0.015em;
 }
 
-/* ---- 2-Tier Obsidian Inkstone Composer & Carved 5px Vermilion Square Seal Send Key ---- */
+/* ---- Single-Slab Borderless Composer & Carved 6px Square Vermilion Seal Send Key ---- */
 html[data-ag-theme="washi"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border) {
-  position: relative;
-  z-index: 10;
-  padding: 4px !important;
+  padding: 0 !important;
 }
 
 html[data-ag-theme="washi"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer > .surface-composer-card,
 html[data-ag-theme="washi"] :is(.surface-composer, [id="antigravity.agentSidePanelInputBox"]) .surface-composer-card,
-html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"], [role="menu"], [class*="bottom-full"]) {
-  box-shadow: inset 0 1px 0 var(--ag-composer-card-highlight), var(--ag-composer-card-shadow) !important;
-}
-
+html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"], [role="menu"], [class*="bottom-full"]),
 html[data-ag-theme="washi"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer:focus-within > .surface-composer-card,
 html[data-ag-theme="washi"] :is(.surface-composer, [id="antigravity.agentSidePanelInputBox"]):focus-within .surface-composer-card,
 html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"]:focus-within > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"], [role="menu"], [class*="bottom-full"]) {
-  box-shadow: inset 0 1px 0 var(--ag-composer-card-highlight), var(--ag-composer-card-focus-shadow) !important;
-}
-
-html[data-ag-theme="washi"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer) > div:not(.surface-composer-card, .bg-card, [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], :empty, .opacity-0, [class*="opacity-0"], [hidden], [aria-hidden="true"]) + .surface-composer-card {
-  margin-top: 3px;
+  border: none !important;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card, .bg-card, [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [data-radix-popper-content-wrapper], :empty, .opacity-0, [class*="opacity-0"], [hidden], [aria-hidden="true"]) button:not(.opacity-0, [class*="opacity-0"], :empty, [hidden], [aria-hidden="true"]):is(:hover, :focus-visible, [data-state="open"], [aria-expanded="true"]) {
   border-radius: 6px !important;
 }
 
-/* Carved 5px Square Vermilion Stone Seal Send Button (朱砂方章) */
+/* Carved 6px Square Vermilion Stone Seal Send Button (朱砂方章) */
 html[data-ag-theme="washi"] :is(button[data-testid="send-button"], .agy-send-button) {
-  border-radius: 5px !important;
+  border-radius: 6px !important;
 }
 
 html[data-ag-theme="washi"] :is(button[data-testid="send-button"], .agy-send-button):not(:disabled):active {
@@ -291,55 +345,49 @@ html[data-ag-theme="washi"] [data-testid="voice-live-pill"] {
 }
 
 html[data-ag-theme="washi"] button[data-testid="input-cancel-button"] {
-  border: 1px solid var(--border) !important;
-  border-radius: 5px !important;
+  border: none !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="washi"] button[data-testid="input-cancel-button"]:active {
   transform: scale(0.92) !important;
 }
 
-/* ---- Sidebar — 4-Corner Song Micro-Brackets, Ink-Bloom Hover & Folded Xuan-Paper Slip ---- */
-html[data-ag-theme="washi"] :is(.bg-sidebar a[class*="border"], .bg-sidebar button[class*="border"], aside a[class*="inline-flex items-center"][class*="border"]) {
-  --_brk: var(--ag-sidebar-bracket);
-  background-color: transparent !important;
-  background-image:
-    linear-gradient(var(--_brk), var(--_brk)), linear-gradient(var(--_brk), var(--_brk)),
-    linear-gradient(var(--_brk), var(--_brk)), linear-gradient(var(--_brk), var(--_brk)),
-    linear-gradient(var(--_brk), var(--_brk)), linear-gradient(var(--_brk), var(--_brk)),
-    linear-gradient(var(--_brk), var(--_brk)), linear-gradient(var(--_brk), var(--_brk)) !important;
-  background-repeat: no-repeat !important;
-  background-size: 5px 1px, 1px 5px, 5px 1px, 1px 5px, 5px 1px, 1px 5px, 5px 1px, 1px 5px !important;
-  background-position: left 3px top 3px, left 3px top 3px, right 3px top 3px, right 3px top 3px, left 3px bottom 3px, left 3px bottom 3px, right 3px bottom 3px, right 3px bottom 3px !important;
-  border: 1px solid var(--sidebar-border) !important;
+/* ---- Sidebar — Borderless L3 Tonal Color Blocks (Zero Wireframes, Zero Single-Side Bars) ---- */
+html[data-ag-theme="washi"] :is(.bg-sidebar a[class*="border"], .bg-sidebar button[class*="border"], aside a[class*="inline-flex items-center"][class*="border"]):not([data-selected="true"], [data-active="true"], .is-active) {
+  background-color: var(--ag-sidebar-btn-bg) !important;
+  background-image: none !important;
+  border: none !important;
   border-radius: var(--ag-radius-row) !important;
   box-shadow: none !important;
-  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, color 160ms ease;
+  color: var(--ag-sidebar-selected-fg) !important;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms ease;
 }
 
-html[data-ag-theme="washi"] :is(.bg-sidebar a[class*="border"], .bg-sidebar button[class*="border"], aside a[class*="inline-flex items-center"][class*="border"]):hover {
-  --_brk: var(--ag-sidebar-bracket-hover);
-  background-color: var(--ag-sidebar-hover-bg) !important;
-  border-color: var(--ag-sidebar-selected-border) !important;
+html[data-ag-theme="washi"] :is(.bg-sidebar a[class*="border"], .bg-sidebar button[class*="border"], aside a[class*="inline-flex items-center"][class*="border"]):not([data-selected="true"], [data-active="true"], .is-active):hover {
+  background-color: var(--ag-sidebar-btn-hover-bg) !important;
+  border: none !important;
   color: var(--ag-sidebar-selected-fg) !important;
 }
 
 html[data-ag-theme="washi"] #ag-sidebar-studio-btn {
-  border: 1px solid transparent !important;
+  border: none !important;
   border-radius: var(--ag-radius-row) !important;
-  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, box-shadow 180ms ease, color 160ms ease;
+  box-shadow: none !important;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms ease;
 }
 
 html[data-ag-theme="washi"] #ag-sidebar-studio-btn:hover {
   background-color: var(--ag-sidebar-hover-bg) !important;
-  border-color: var(--ag-sidebar-hover-border) !important;
   color: var(--ag-sidebar-selected-fg) !important;
 }
 
 html[data-ag-theme="washi"] #ag-sidebar-studio-btn[data-active="true"] {
-  background-image: var(--ag-sidebar-selected-sheen) !important;
-  border-color: var(--ag-sidebar-selected-border) !important;
-  box-shadow: inset 0 1px 0 var(--ag-sidebar-selected-highlight), var(--ag-sidebar-selected-shadow) !important;
+  background-color: var(--ag-sidebar-selected-bg) !important;
+  background-image: none !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="washi"] #ag-sidebar-studio-btn[data-active="true"] .ag-sb-icon {
@@ -350,37 +398,46 @@ html[data-ag-theme="washi"] #ag-sidebar-studio-btn[data-active="true"] .ag-sb-ic
 html[data-ag-theme="washi"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row):not([data-selected="true"]):hover {
   background-color: var(--ag-sidebar-hover-bg) !important;
   border-radius: var(--ag-radius-row) !important;
-  box-shadow: inset 0 0 0 1px var(--ag-sidebar-hover-border) !important;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="washi"] body[data-agy-theme][data-newux-theme="onyx"] .agy-sidebar-row[data-selected="true"],
 html[data-ag-theme="washi"] :is([data-testid="conversation-row-sidebar"][data-selected="true"], .agy-sidebar-row[data-selected="true"]) {
-  background-image: var(--ag-sidebar-selected-sheen) !important;
-  box-shadow: inset 0 0 0 1px var(--ag-sidebar-selected-border), inset 0 1px 0 var(--ag-sidebar-selected-highlight), var(--ag-sidebar-selected-shadow) !important;
+  background-color: var(--ag-sidebar-selected-bg) !important;
+  background-image: none !important;
+  border: none !important;
+  border-radius: var(--ag-radius-row) !important;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="washi"] .bg-sidebar :is([class*="text-muted"], [class*="text-[11px]"], [class*="uppercase"]) {
   letter-spacing: 0.025em;
 }
 
-/* ---- Lacquer Woodblock Popover Catchlight, Songti Dialogs & Scrollbars ---- */
+/* ---- Solid Opaque Floating Popovers (Nested Listboxes Borderless), Songti Dialogs & Scrollbars ---- */
 html[data-ag-theme="washi"] :is(
-  [role="menu"], [role="listbox"], [data-select-popup], .agy-overlay, .bg-popover,
+  [role="menu"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  [role="listbox"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  [data-select-popup]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  .agy-overlay:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  .bg-popover:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
   [data-radix-menu-content], [data-radix-popover-content],
-  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
-  [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
-  .surface-glass:not(.surface-composer, .surface-composer-card, .agy-user-bubble, [data-has-browser-hole="true"])
+  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [aria-hidden="true"], [hidden]):not(:has([data-lexical-editor="true"])),
+  [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]):not(:has([data-lexical-editor="true"])),
+  .surface-glass:not(.surface-composer, .surface-composer-card, .agy-user-bubble, [data-has-browser-hole="true"], :empty, .opacity-0, [aria-hidden="true"], [hidden])
 ) {
-  box-shadow: inset 0 1px 0 var(--ag-menu-highlight), var(--ag-menu-shadow) !important;
+  box-shadow: var(--ag-menu-shadow) !important;
   border-radius: var(--ag-radius-card) !important;
 }
 
 html[data-ag-theme="washi"] :is(
   div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
   .bg-popover, [data-select-popup], .agy-overlay, [data-radix-popover-content]
-) > :is([role="listbox"], [role="menu"]),
-html[data-ag-theme="washi"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is([role="listbox"], [role="menu"]) {
+) :is([role="listbox"], [role="menu"]) {
   background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="washi"] :is([role="menu"], [role="listbox"], .agy-overlay, .bg-popover, [data-radix-popover-content], [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])), [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]) [class*="text-secondary-foreground"] {
