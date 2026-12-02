@@ -1,16 +1,16 @@
 /* ==========================================================================
-   印象厚涂 (Monolith Impasto Atelier R10) — Viridian Botanical Canvas & Rough Impasto Craft Delta
+   印象厚涂 (Monolith Impasto Atelier R11) — Soft Tuscan Olive Canvas & Rough Impasto Craft Delta
    Inherits shared single-slab skeleton from 10-theme-skeleton.css
    Scoped strictly under html[data-ag-theme="monolith"]
    ========================================================================== */
 
-/* 1. Borderless L0/L1 Botanical Canvas Chassis, Subtle Woven Linen Tooth & 7px Architectural Block Geometry */
+/* 1. Borderless L0/L1 Smooth Tuscan Olive Chassis & 7px Architectural Block Geometry (ZERO screen-door grid) */
 html[data-ag-theme="monolith"] body:not([data-has-browser-hole="true"]) {
   letter-spacing: 0.004em;
 }
 
 html[data-ag-theme="monolith"]:not([data-has-browser-hole="true"]) .bg-sidebar:not([data-has-browser-hole="true"]) {
-  background-image: var(--ag-sidebar-bg-glow) !important;
+  background-image: var(--ag-sidebar-bg-glow, none) !important;
   background-repeat: no-repeat !important;
   background-size: auto !important;
   border-right: none !important;
@@ -57,11 +57,11 @@ html[data-ag-theme="monolith"] :is([id="antigravity.agentSidePanelInputBox"], .s
   right: 0;
   height: 5px;
   border-radius: var(--ag-composer-outer-radius, 12px) var(--ag-composer-outer-radius, 12px) 0 0;
-  background-image: var(--ag-monolith-impasto-strip, linear-gradient(90deg, #E64C7C 0%, #34C285 22%, #F5C84C 44%, #EC8638 62%, #4B82EA 80%, #A872F0 100%));
+  background-image: var(--ag-monolith-impasto-strip, linear-gradient(90deg, #E65882 0%, #4EA37A 22%, #F2C65A 44%, #EC8C52 62%, #6EA6E8 80%, #A884DC 100%));
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
-  box-shadow: 0 1px 3px rgba(4, 10, 7, 0.24);
+  box-shadow: 0 1px 3px rgba(7, 10, 8, 0.24);
   pointer-events: none;
   z-index: 2;
 }

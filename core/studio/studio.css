@@ -774,7 +774,7 @@ button:focus-visible {
 }
 
 /* ------------------------------------------------------------
-   Artwork 3: Monolith (印象厚涂) — R10 Deep Botanical Viridian & Multi-Pigment Impasto
+   Artwork 3: Monolith (印象厚涂) — R11 Soft Tuscan Olive & Multi-Pigment Impasto
    ------------------------------------------------------------ */
 
 .ag-st-stage[data-preview="monolith"] {
@@ -803,7 +803,7 @@ button:focus-visible {
   background: linear-gradient(90deg, var(--p-gilt, var(--p-ink-muted)) 0%, transparent 100%);
 }
 
-/* Single-Slab Borderless Viridian Mini Composer + 3px Multi-Pigment Impasto Rim */
+/* Single-Slab Borderless Tuscan Olive Mini Composer + 3px Multi-Pigment Impasto Rim */
 
 .ag-st-mono-well {
   position: relative;
@@ -828,24 +828,24 @@ button:focus-visible {
       180deg,
       rgba(245, 239, 226, 0.36) 0%,
       rgba(245, 239, 226, 0.06) 45%,
-      rgba(6, 12, 9, 0.26) 100%
+      rgba(7, 10, 8, 0.24) 100%
     ),
     var(
       --p-impasto-rim,
       linear-gradient(
         90deg,
-        #E64C7C 0%,
-        #E64C7C 15%,
-        #2EB87B 18%,
-        #2EB87B 34%,
-        #F5C42E 37%,
-        #F5C42E 51%,
-        #F07D2E 54%,
-        #F07D2E 67%,
-        #3B70DE 70%,
-        #3B70DE 81%,
-        #9E5EE6 84%,
-        #9E5EE6 93%,
+        #E65882 0%,
+        #E65882 15%,
+        #4EA37A 18%,
+        #4EA37A 34%,
+        #F2C65A 37%,
+        #F2C65A 51%,
+        #EC8C52 54%,
+        #EC8C52 67%,
+        #5688DA 70%,
+        #5688DA 81%,
+        #A884DC 84%,
+        #A884DC 93%,
         #F5EFE2 95%,
         #F5EFE2 100%
       )
@@ -883,8 +883,8 @@ button:focus-visible {
   width: 14px;
   height: 12px;
   border-radius: 3px;
-  background: var(--p-send-bg, var(--p-signal, #E64C7C));
-  box-shadow: var(--p-send-shadow, 0 1.5px 4px -1px rgba(230, 76, 124, 0.44));
+  background: var(--p-send-bg, var(--p-signal, #E65882));
+  box-shadow: var(--p-send-shadow, 0 1.5px 4px -1px rgba(230, 88, 130, 0.42));
 }
 
 .ag-st-stage[data-preview="monolith"] .ag-st-tele-bars {

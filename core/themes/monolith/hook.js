@@ -1,17 +1,17 @@
-// 印象厚涂 (Monolith Impasto Atelier R10) runtime hook
+// 印象厚涂 (Monolith Impasto Atelier R11) runtime hook
 // Plain function body compiled into THEME_HOOKS["monolith"] = function(ctx) { ... }
 // 1. REAL ROUGH 8-PIGMENT PALETTE-KNIFE IMPASTO ENGINE (Two Procedural Outputs):
 //    (A) Home Artwork (--ag-home-art-bg on document.documentElement):
 //        - Baked ONCE offscreen onto a 2x DPR canvas -> toDataURL('image/png'), painted physically behind UI on [data-main-content-body].
-//        - Layer 1: Woven Belgian linen canvas tooth over Deep Viridian (#121A16 dark) / Cool Mist-Linen (#F2F7F4 light).
+//        - Layer 1: Woven Belgian linen canvas tooth over Soft Tuscan Olive (#151A16 dark) / Soft Tuscan Sage-Linen (#F5F7F3 light).
 //        - Layer 2: Soft botanical imprimatura underpainting glazes (ZERO dark blue / Prussian navy, ZERO Washi sepia).
 //        - Layer 3: Multi-pass chunky rough 8-pigment palette-knife impasto dabs:
-//                   Alizarin Rose (#E64C7C), Viridian (#2EB87B), Cadmium Yellow (#F5C42E), Burnt Tangerine (#F07D2E),
-//                   Cobalt (#3B70DE), Iris Violet (#9E5EE6), Cerulean Teal (#38B2B8), Titanium Cream (#F5EFE2).
+//                   Alizarin Rose (#E65882), Tuscan Sage-Emerald (#4EA37A / #A0E2C0 highlight), Warm Ochre (#F2C65A),
+//                   Warm Tangerine (#EC8C52), Cerulean (#5688DA), Iris Violet (#A884DC), Botanical Teal (#4EA8A8), Titanium Cream (#F5EFE2).
 //                   Every dab paints: (a) dark 3D cast paint-thickness shadow underneath, (b) irregular jagged
 //                   palette-knife opaque pigment body + wet-on-wet smear, (c) rough bristle/knife grooves carved along
-//                   the stroke, (d) bright Titanium Cream specular crest ridge on top.
-//        - Layer 4: Smooth moss-canvas center readability halo behind greeting text + composer landing vignette.
+//                   the stroke, (d) bright Titanium Cream (or #A0E2C0 sage) specular crest ridge on top.
+//        - Layer 4: Smooth Soft Tuscan Olive center readability halo behind greeting text + composer landing vignette.
 //        - Active on Empty Home ONLY (isEmptyHome && !isBrowserHole && !isStudioOpen && !isCompact).
 //    (B) Chat-View Composer Impasto Rim (--ag-monolith-impasto-strip on document.documentElement):
 //        - Compact high-DPI 640x14 (1280x28 @2x) procedural palette-knife multi-pigment smear strip.
@@ -61,17 +61,18 @@ var lastStripMode = '';
 var lastStripUrl = '';
 var appliedStripMode = '';
 
-// Authentic 8-Pigment Botanical Impasto Tables ([R, G, B])
-// 0: Alizarin Rose #E64C7C | 1: Viridian #2EB87B | 2: Cadmium Yellow #F5C42E | 3: Burnt Tangerine #F07D2E
-// 4: Cobalt #3B70DE        | 5: Iris Violet #9E5EE6 | 6: Cerulean Teal #38B2B8 | 7: Titanium Cream #F5EFE2
+// Authentic 8-Pigment Soft Tuscan Olive Impasto Tables ([R, G, B])
+// 0: Alizarin Rose #E65882 | 1: Tuscan Sage-Emerald #4EA37A (#A0E2C0 hi) | 2: Warm Ochre #F2C65A | 3: Warm Tangerine #EC8C52
+// 4: Cerulean #5688DA      | 5: Iris Violet #A884DC                      | 6: Botanical Teal #4EA8A8 | 7: Titanium Cream #F5EFE2
 var PIGMENTS = {
-  rose: [230, 76, 124],
-  viridian: [46, 184, 123],
-  cadmium: [245, 196, 46],
-  tangerine: [240, 125, 46],
-  cobalt: [59, 112, 222],
-  violet: [158, 94, 230],
-  teal: [56, 178, 184],
+  rose: [230, 88, 130],
+  viridian: [78, 163, 122],
+  viridianHi: [160, 226, 192],
+  cadmium: [242, 198, 90],
+  tangerine: [236, 140, 82],
+  cobalt: [86, 136, 218],
+  violet: [168, 132, 220],
+  teal: [78, 168, 168],
   cream: [245, 239, 226]
 };
 
@@ -88,46 +89,46 @@ var PIGMENT_RING = [
 
 var PALETTES = {
   dark: {
-    ground: '#121A16',
-    groundRgb: [18, 26, 22],
-    stripGround: '#1B2620',
-    shadowRgb: [4, 10, 7],
-    shadowAlpha: 0.56,
-    linenLight: 'rgba(244, 248, 245, 0.022)',
-    linenDark: 'rgba(4, 10, 7, 0.032)',
+    ground: '#151A16',
+    groundRgb: [21, 26, 22],
+    stripGround: '#1F2620',
+    shadowRgb: [7, 10, 8],
+    shadowAlpha: 0.54,
+    linenLight: 'rgba(245, 247, 243, 0.020)',
+    linenDark: 'rgba(7, 10, 8, 0.030)',
     spec: [245, 239, 226],
     baseUnder: [
-      [22, 46, 35],
-      [27, 62, 46],
-      [34, 72, 54],
-      [32, 52, 46],
-      [48, 42, 48]
+      [28, 40, 32],
+      [34, 52, 40],
+      [42, 60, 48],
+      [38, 48, 44],
+      [52, 44, 48]
     ],
-    washCornerA: [36, 112, 78],
-    washCornerB: [132, 44, 74],
-    washCornerC: [44, 104, 110],
-    washCornerD: [148, 88, 34]
+    washCornerA: [54, 106, 80],
+    washCornerB: [136, 52, 78],
+    washCornerC: [52, 98, 102],
+    washCornerD: [148, 96, 44]
   },
   light: {
-    ground: '#F2F7F4',
-    groundRgb: [242, 247, 244],
-    stripGround: '#E8F1EC',
-    shadowRgb: [14, 28, 20],
-    shadowAlpha: 0.25,
-    linenLight: 'rgba(255, 255, 255, 0.045)',
-    linenDark: 'rgba(19, 29, 23, 0.022)',
+    ground: '#F5F7F3',
+    groundRgb: [245, 247, 243],
+    stripGround: '#ECF0EA',
+    shadowRgb: [18, 26, 19],
+    shadowAlpha: 0.24,
+    linenLight: 'rgba(255, 255, 255, 0.042)',
+    linenDark: 'rgba(22, 28, 21, 0.020)',
     spec: [255, 252, 246],
     baseUnder: [
-      [182, 222, 200],
-      [196, 228, 212],
-      [232, 216, 198],
-      [194, 220, 228],
-      [218, 206, 232]
+      [194, 216, 200],
+      [204, 222, 210],
+      [232, 218, 202],
+      [200, 218, 224],
+      [218, 208, 230]
     ],
-    washCornerA: [112, 206, 162],
-    washCornerB: [236, 146, 174],
-    washCornerC: [122, 198, 204],
-    washCornerD: [244, 194, 116]
+    washCornerA: [132, 196, 164],
+    washCornerB: [234, 152, 178],
+    washCornerC: [136, 194, 198],
+    washCornerD: [240, 196, 128]
   }
 };
 
@@ -591,8 +592,10 @@ function paintImpastoDab(g, x, y, len, width, angle, cMain, cMix, alpha, relief,
     g.quadraticCurveTo((gStart + gEnd) * 0.5, midY, gEnd, gy + (rand() - 0.5) * 1.8);
     g.stroke();
 
-    // Adjacent raised micro-ridge catching light
-    g.strokeStyle = tintRgb(cMain, 0.32, clamp(alpha * (0.28 + rand() * 0.22), 0.14, 0.52));
+    // Adjacent raised micro-ridge catching light (Tuscan sage-emerald uses #A0E2C0 highlight)
+    g.strokeStyle = cMain === PIGMENTS.viridian
+      ? mixRgb(cMain, PIGMENTS.viridianHi, 0.56, clamp(alpha * (0.28 + rand() * 0.22), 0.14, 0.52))
+      : tintRgb(cMain, 0.32, clamp(alpha * (0.28 + rand() * 0.22), 0.14, 0.52));
     g.lineWidth = Math.max(0.55, lw * 0.75);
     g.beginPath();
     g.moveTo(gStart + 1.2, gy - lw * 0.95);
@@ -602,11 +605,12 @@ function paintImpastoDab(g, x, y, len, width, angle, cMain, cMix, alpha, relief,
 
   g.restore();
 
-  // (d) Bright Titanium Specular Crest Ridge on Top (raised wet-paint bead along lit upper edge & knife lift-off lip)
+  // (d) Bright Specular Crest Ridge on Top (Tuscan sage-emerald catches #A0E2C0; others catch Titanium Cream)
   var specAlpha = clamp((0.40 + relief * 0.38) * alpha, 0.24, 0.86);
+  var crestTarget = cMain === PIGMENTS.viridian ? PIGMENTS.viridianHi : pal.spec;
   g.lineCap = 'round';
   g.lineJoin = 'round';
-  g.strokeStyle = mixRgb(cMain, pal.spec, 0.72 + rand() * 0.22, specAlpha);
+  g.strokeStyle = mixRgb(cMain, crestTarget, 0.72 + rand() * 0.22, specAlpha);
   g.lineWidth = clamp(width * (0.11 + relief * 0.07), 0.95, 2.5);
   g.beginPath();
   var topStart = rand() < 0.35 ? 1 : 0;
@@ -679,7 +683,7 @@ function paintCenterReadabilityHalo(g, w, h, themeMode, pal, datum) {
   var cx = datum ? datum.cx : w * 0.5;
   var cy = datum ? datum.cy : h * 0.45;
 
-  // 1. Center greeting readability halo (#121A16 dark / #F2F7F4 light)
+  // 1. Center greeting readability halo (#151A16 dark / #F5F7F3 light)
   var heroRx = Math.max(280, w * 0.34);
   var heroRy = Math.max(150, h * 0.23);
   var heroPeak = themeMode === 'dark' ? 0.92 : 0.93;
@@ -729,10 +733,10 @@ function bakeOilPaintingDataUrl(w, h, dpr, themeMode, datum) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   var pal = themeMode === 'dark' ? PALETTES.dark : PALETTES.light;
-  var seed = themeMode === 'dark' ? 0x121A16E9 : 0xF2F7F4D1;
+  var seed = themeMode === 'dark' ? 0x151A16E9 : 0xF5F7F3D1;
   var rand = mulberry32(seed);
 
-  // Layer 1: Woven linen canvas tooth over Deep Viridian / Mist-Linen ground
+  // Layer 1: Woven linen canvas tooth over Soft Tuscan Olive / Sage-Linen ground
   paintLinenTooth(g, w, h, pal, rand);
 
   // Layer 2: Soft botanical imprimatura underpainting washes
@@ -809,7 +813,7 @@ function bakeImpastoStripDataUrl(themeMode) {
   g.setTransform(STRIP_DPR, 0, 0, STRIP_DPR, 0, 0);
 
   var pal = themeMode === 'dark' ? PALETTES.dark : PALETTES.light;
-  var rand = mulberry32(themeMode === 'dark' ? 0xE64C7C34 : 0xD43A6C1E);
+  var rand = mulberry32(themeMode === 'dark' ? 0xE658824E : 0xD43E6C2E);
 
   // Solid opaque composer-matched base so zero transparency gaps ever bleed through
   g.fillStyle = pal.stripGround;

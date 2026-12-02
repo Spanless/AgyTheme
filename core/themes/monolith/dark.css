@@ -1,239 +1,241 @@
-/* 印象厚涂 (Monolith Impasto Atelier R10) — Dark: 深苔青绿油画底 × 七色粗砺厚涂
-   Deep Botanical Viridian-Pine Charcoal (H≈148°, ultra-low saturation — ZERO blue, ZERO Washi brown):
-   4-level solid opaque tonal hierarchy: L0 #0B110E shell/sidebar -> L1 #121A16 canvas -> L2 #1B2620 cards/composer -> L3 #24342B selected/interactive (#2D4035 hover),
-   WCAG AAA ink (#F4F8F5 >16:1 / #D0DDD5 >11.7:1 / #8BA093 >6.1:1 / #6F8578),
-   vivid botanical oil pigments: Alizarin Rose (#E64C7C), Viridian (#34C285), Cadmium Yellow (#F5C84C), Coral Crimson (#F26258) */
+/* 印象厚涂 (Monolith Impasto Atelier R11) — Dark: 柔橄榄护眼油画底 × 七色粗砺厚涂
+   Soft Tuscan Olive-Charcoal (45% lower green chroma — ZERO Matrix glare, ZERO screen-door grid, ZERO grey/brown/purple/blue):
+   4-level solid opaque tonal hierarchy: L0 #0E120F shell/sidebar -> L1 #151A16 canvas -> L2 #1F2620 cards/composer -> L3 #29332B selected/interactive (#334036 hover),
+   WCAG AAA ink (#F5F7F3 >16:1 / #D4DBD1 / #8E9B8C / #738072), warm peach-apricot inline code (#F4C89E on #232B24),
+   living oil pigments: Alizarin Rose (#E65882), Tuscan Sage (#6EC494), Warm Ochre (#F2C65A), Soft Coral (#F06A6A) */
 
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"],
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.theme-dark,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark {
-  /* L1 Deep Viridian Oil Canvas & WCAG AAA gallery ink */
-  --background: #121A16 !important;
-  --content: #121A16 !important;
-  --foreground: #F4F8F5 !important;
-  --secondary-foreground: #D0DDD5 !important;
-  --muted-foreground: #8BA093 !important;
-  --placeholder: #6F8578 !important;
+  /* L1 Soft Tuscan Olive-Charcoal Canvas & WCAG AAA gallery ink */
+  --background: #151A16 !important;
+  --content: #151A16 !important;
+  --foreground: #F5F7F3 !important;
+  --secondary-foreground: #D4DBD1 !important;
+  --muted-foreground: #8E9B8C !important;
+  --placeholder: #738072 !important;
 
-  /* L0 Botanical Pine Charcoal Shell & Sidebar (borderless luminance separation from L1 canvas) */
-  --sidebar: #0B110E !important;
-  --shell: #0B110E !important;
-  --vscode-sideBar-background: #0B110E !important;
-  --sidebar-secondary: #24342B !important;
-  --sidebar-muted: #111915 !important;
+  /* L0 Tuscan Olive-Charcoal Shell & Sidebar (borderless luminance separation from L1 canvas) */
+  --sidebar: #0E120F !important;
+  --shell: #0E120F !important;
+  --vscode-sideBar-background: #0E120F !important;
+  --sidebar-secondary: #29332B !important;
+  --sidebar-muted: #141915 !important;
   --sidebar-border: transparent !important;
 
-  /* L2 Solid Botanical Oil Slabs & Floating Plates (100% opaque, borderless defaults) */
-  --border: rgba(208, 221, 213, 0.09) !important;
-  --card: #1B2620 !important;
+  /* L2 Solid Olive Oil Slabs & Floating Plates (100% opaque, borderless defaults) */
+  --border: rgba(212, 219, 209, 0.09) !important;
+  --card: #1F2620 !important;
   --card-border: transparent !important;
   --card-edge: transparent !important;
   --sash-line: transparent !important;
-  --popover: #1F2C25 !important;
-  --popover-foreground: #F4F8F5 !important;
+  --popover: #222A23 !important;
+  --popover-foreground: #F5F7F3 !important;
 
-  /* Living Oil Pigment Primary — Alizarin Rose-Magenta & L3 interactive fills */
-  --primary: #E64C7C !important;
+  /* Living Oil Pigment Primary — Alizarin Rose & L3 interactive fills */
+  --primary: #E65882 !important;
   --primary-foreground: #FFF8FA !important;
-  --secondary: #24342B !important;
-  --muted: #17211C !important;
+  --secondary: #29332B !important;
+  --muted: #1B211C !important;
 
   /* 100% solid opaque museum plates (zero translucent bleed, zero frosted blur) */
-  --glass: #1F2C25 !important;
-  --glass-border: rgba(208, 221, 213, 0.12) !important;
-  --glass-highlight: rgba(244, 248, 245, 0.05) !important;
-  --scrim: rgba(6, 10, 8, 0.78) !important;
-  --onyx-frame: #0B110E !important;
-  --onyx-well: #0E1511 !important;
-  --onyx-raised: #1B2620 !important;
-  --onyx-selected: #24342B !important;
-  --onyx-key: #24342B !important;
+  --glass: #222A23 !important;
+  --glass-border: rgba(212, 219, 209, 0.12) !important;
+  --glass-highlight: rgba(245, 247, 243, 0.05) !important;
+  --scrim: rgba(7, 9, 7, 0.78) !important;
+  --onyx-frame: #0E120F !important;
+  --onyx-well: #111612 !important;
+  --onyx-raised: #1F2620 !important;
+  --onyx-selected: #29332B !important;
+  --onyx-key: #29332B !important;
   --home-glow: transparent !important;
 
-  /* Subtle woven linen canvas-tooth micro-texture (~1.5% opacity; falls back cleanly beneath --ag-home-art-bg) */
-  --ag-canvas-bg: repeating-linear-gradient(0deg, rgba(244, 248, 245, 0.015) 0px, rgba(244, 248, 245, 0.015) 1px, transparent 1px, transparent 5px), repeating-linear-gradient(90deg, rgba(244, 248, 245, 0.012) 0px, rgba(244, 248, 245, 0.012) 1px, transparent 1px, transparent 6px);
-  --ag-sidebar-bg-glow: repeating-linear-gradient(0deg, rgba(244, 248, 245, 0.014) 0px, rgba(244, 248, 245, 0.014) 1px, transparent 1px, transparent 5px), repeating-linear-gradient(90deg, rgba(244, 248, 245, 0.011) 0px, rgba(244, 248, 245, 0.011) 1px, transparent 1px, transparent 6px);
+  /* 100% smooth, velvety, fatigue-free reading surface (ZERO screen-door grid overlay) */
+  --ag-canvas-bg: none;
+  --ag-sidebar-bg-glow: none;
 
-  /* Code, selection & vivid botanical oil pigment semantic accents */
-  --code-foreground: #E8F5EE !important;
-  --editor-selection-background: rgba(52, 194, 133, 0.24) !important;
-  --editor-comment-selection-background: rgba(245, 200, 76, 0.20) !important;
-  --error: #F26258 !important;
-  --warning: #F5C84C !important;
-  --link: #F282A6 !important;
-  --success: #34C285 !important;
+  /* Code, selection & calm Tuscan oil-pigment semantic accents */
+  --code-foreground: #F4E9DC !important;
+  --editor-selection-background: rgba(110, 196, 148, 0.20) !important;
+  --editor-comment-selection-background: rgba(242, 198, 90, 0.18) !important;
+  --error: #F06A6A !important;
+  --warning: #F2C65A !important;
+  --link: #EC829E !important;
+  --success: #6EC494 !important;
 
-  /* Impasto Botanical Atelier design tokens */
-  --ag-header-bg: #121A16;
-  --ag-accent: #E64C7C;
-  --ag-accent-hover: #F25F8D;
+  /* Impasto Tuscan Olive Atelier design tokens */
+  --ag-header-bg: #151A16;
+  --ag-accent: #E65882;
+  --ag-accent-hover: #F26A93;
   --ag-accent-fg: #FFF8FA;
-  --ag-accent-muted: rgba(230, 76, 124, 0.16);
+  --ag-accent-muted: rgba(230, 88, 130, 0.16);
   --ag-accent-border: transparent;
-  --ag-link-hover: #FFA3C0;
-  --ag-strong-fg: #F5C84C;
-  --ag-gold: #F5C84C;
-  --ag-ochre: #F5C84C;
+  --ag-link-hover: #FFA6BE;
+  --ag-strong-fg: #F2C65A;
+  --ag-gold: #F2C65A;
+  --ag-ochre: #F2C65A;
   --ag-radius: 7px;
   --ag-composer-outer-radius: 12px;
   --ag-composer-inner-radius: 12px;
   --ag-send-radius: 7px;
-  --ag-hairline: rgba(208, 221, 213, 0.09);
-  --ag-hairline-strong: rgba(208, 221, 213, 0.15);
-  --ag-gilt-edge: rgba(245, 200, 76, 0.24);
+  --ag-hairline: rgba(212, 219, 209, 0.09);
+  --ag-hairline-strong: rgba(212, 219, 209, 0.15);
+  --ag-gilt-edge: rgba(242, 198, 90, 0.24);
 
-  /* Single-Slab Borderless Solid Color-Block Composer (L2 #1B2620 slab + #151E19 top strip, ZERO double borders) */
+  /* Single-Slab Borderless Solid Color-Block Composer (L2 #1F2620 slab + #19201A top strip, ZERO double borders) */
   --ag-composer-outer-border: transparent;
-  --ag-composer-focus-border: rgba(245, 200, 76, 0.26);
-  --ag-composer-tray-bg: #1B2620;
+  --ag-composer-focus-border: rgba(242, 198, 90, 0.24);
+  --ag-composer-tray-bg: #1F2620;
   --ag-composer-tray-border: transparent;
-  --ag-composer-tray-shadow: 0 12px 30px -10px rgba(4, 8, 6, 0.58);
-  --ag-composer-tray-focus-border: rgba(245, 200, 76, 0.26);
-  --ag-composer-tray-focus-shadow: 0 16px 38px -10px rgba(4, 8, 6, 0.70);
-  --ag-composer-card-bg: #1B2620;
+  --ag-composer-tray-shadow: 0 12px 30px -10px rgba(5, 8, 6, 0.56);
+  --ag-composer-tray-focus-border: rgba(242, 198, 90, 0.24);
+  --ag-composer-tray-focus-shadow: 0 16px 38px -10px rgba(5, 8, 6, 0.68);
+  --ag-composer-card-bg: #1F2620;
   --ag-composer-card-border: transparent;
-  --ag-composer-card-shadow: 0 12px 30px -10px rgba(4, 8, 6, 0.58);
-  --ag-composer-card-focus-border: rgba(245, 200, 76, 0.26);
-  --ag-composer-card-focus-shadow: 0 16px 38px -10px rgba(4, 8, 6, 0.70);
-  --ag-composer-top-bg: #151E19;
+  --ag-composer-card-shadow: 0 12px 30px -10px rgba(5, 8, 6, 0.56);
+  --ag-composer-card-focus-border: rgba(242, 198, 90, 0.24);
+  --ag-composer-card-focus-shadow: 0 16px 38px -10px rgba(5, 8, 6, 0.68);
+  --ag-composer-top-bg: #19201A;
   --ag-composer-top-border: transparent;
-  --ag-composer-top-fg: #D0DDD5;
-  --ag-composer-top-hover-bg: #24342B;
-  --ag-composer-top-hover-fg: #F4F8F5;
-  --ag-composer-ctrl-fg: #D0DDD5;
-  --ag-composer-ctrl-hover-bg: #24342B;
-  --ag-composer-ctrl-hover-fg: #F4F8F5;
-  --ag-composer-cancel-bg: rgba(242, 98, 88, 0.16);
-  --ag-composer-cancel-fg: #FF9C94;
-  --ag-composer-cancel-hover-bg: rgba(242, 98, 88, 0.26);
+  --ag-composer-top-fg: #D4DBD1;
+  --ag-composer-top-hover-bg: #29332B;
+  --ag-composer-top-hover-fg: #F5F7F3;
+  --ag-composer-ctrl-fg: #D4DBD1;
+  --ag-composer-ctrl-hover-bg: #29332B;
+  --ag-composer-ctrl-hover-fg: #F5F7F3;
+  --ag-composer-cancel-bg: rgba(240, 106, 106, 0.16);
+  --ag-composer-cancel-fg: #FFA8A8;
+  --ag-composer-cancel-hover-bg: rgba(240, 106, 106, 0.26);
   --ag-composer-cancel-hover-fg: #FFF8FA;
 
-  /* Tactile Impasto Alizarin Rose-Magenta Palette-Knife Send Key */
-  --ag-send-btn-bg: linear-gradient(150deg, #F56B96 0%, #E64C7C 54%, #C93564 100%);
-  --ag-send-btn-bg-solid: #E64C7C;
+  /* Tactile Impasto Alizarin Rose Palette-Knife Send Key */
+  --ag-send-btn-bg: linear-gradient(150deg, #F4749A 0%, #E65882 54%, #CC3D68 100%);
+  --ag-send-btn-bg-solid: #E65882;
   --ag-send-btn-fg: #FFF8FA;
-  --ag-send-btn-hover-bg: linear-gradient(150deg, #FF7CA5 0%, #F25F8D 54%, #D94172 100%);
-  --ag-send-btn-active-bg: linear-gradient(150deg, #D93F70 0%, #C93564 54%, #B02753 100%);
+  --ag-send-btn-hover-bg: linear-gradient(150deg, #FF84A9 0%, #F26A93 54%, #DA4A75 100%);
+  --ag-send-btn-active-bg: linear-gradient(150deg, #D94B75 0%, #CC3D68 54%, #B32E57 100%);
   --ag-send-btn-border: transparent;
   --ag-send-btn-hover-border: transparent;
-  --ag-send-btn-shadow: inset 0 1px 0 rgba(255, 240, 245, 0.34), 0 4px 12px -3px rgba(230, 76, 124, 0.44);
-  --ag-send-btn-hover-shadow: inset 0 1px 0 rgba(255, 244, 248, 0.44), 0 6px 16px -3px rgba(242, 95, 141, 0.50);
-  --ag-send-btn-active-shadow: inset 0 2px 4px rgba(88, 12, 38, 0.52);
-  --ag-send-btn-disabled-bg: #24342B;
+  --ag-send-btn-shadow: inset 0 1px 0 rgba(255, 240, 245, 0.34), 0 4px 12px -3px rgba(230, 88, 130, 0.40);
+  --ag-send-btn-hover-shadow: inset 0 1px 0 rgba(255, 244, 248, 0.44), 0 6px 16px -3px rgba(242, 106, 147, 0.46);
+  --ag-send-btn-active-shadow: inset 0 2px 4px rgba(88, 14, 38, 0.50);
+  --ag-send-btn-disabled-bg: #29332B;
   --ag-send-btn-disabled-border: transparent;
-  --ag-send-btn-disabled-fg: #6F8578;
-  --ag-input-focus-border: rgba(245, 200, 76, 0.34);
+  --ag-send-btn-disabled-fg: #738072;
+  --ag-input-focus-border: rgba(242, 198, 90, 0.32);
   --ag-input-focus-shadow: none;
 
-  /* L3 Interactive Tonal Blocks — Sidebar, Nested Buttons & Solid Viridian-Moss Selection (ZERO borders, ZERO single-side bars) */
-  --ag-sidebar-btn-bg: #1B2620;
-  --ag-sidebar-btn-hover-bg: #24342B;
+  /* L3 Interactive Tonal Blocks — Sidebar, Nested Buttons & Soft Olive Selection (ZERO borders, ZERO single-side bars) */
+  --ag-sidebar-btn-bg: #1F2620;
+  --ag-sidebar-btn-hover-bg: #29332B;
   --ag-sidebar-outline-border: transparent;
-  --ag-sidebar-fg: #D0DDD5;
-  --ag-sidebar-row-fg: #D0DDD5;
-  --ag-sidebar-row-hover-bg: #16201B;
-  --ag-sidebar-row-hover-fg: #F4F8F5;
-  --ag-sidebar-header-fg: #8BA093;
-  --ag-sidebar-header-title-fg: #F4F8F5;
-  --ag-sidebar-selected-bg: #24342B;
+  --ag-sidebar-fg: #D4DBD1;
+  --ag-sidebar-row-fg: #D4DBD1;
+  --ag-sidebar-row-hover-bg: #1A201B;
+  --ag-sidebar-row-hover-fg: #F5F7F3;
+  --ag-sidebar-header-fg: #8E9B8C;
+  --ag-sidebar-header-title-fg: #F5F7F3;
+  --ag-sidebar-selected-bg: #29332B;
   --ag-sidebar-selected-sheen: none;
   --ag-sidebar-selected-border: transparent;
   --ag-sidebar-selected-inner-bevel: transparent;
   --ag-sidebar-selected-drop: none;
-  --ag-sidebar-selected-fg: #F4F8F5;
-  --ag-sidebar-selected-muted-fg: #ADC2B5;
-  --ag-sidebar-muted-fg: #8BA093;
-  --ag-subbtn-bg: #24342B;
-  --ag-subbtn-hover-bg: #2D4035;
+  --ag-sidebar-selected-fg: #F5F7F3;
+  --ag-sidebar-selected-muted-fg: #B2BEB0;
+  --ag-sidebar-muted-fg: #8E9B8C;
+  --ag-subbtn-bg: #29332B;
+  --ag-subbtn-hover-bg: #334036;
 
-  /* 100% opaque solid botanical plate menus, popovers & dialogs */
-  --ag-menu-bg: #1F2C25 !important;
-  --ag-menu-border: rgba(208, 221, 213, 0.12);
-  --ag-menu-shadow: 0 18px 42px -12px rgba(4, 8, 6, 0.74);
-  --ag-menu-item-fg: #EDF4F0;
-  --ag-menu-item-hover-bg: #293B31;
-  --ag-menu-item-hover-fg: #F4F8F5;
-  --ag-menu-item-hover-muted-fg: #ADC2B5;
+  /* 100% opaque solid Tuscan olive plate menus, popovers & dialogs */
+  --ag-menu-bg: #222A23 !important;
+  --ag-menu-border: rgba(212, 219, 209, 0.12);
+  --ag-menu-shadow: 0 18px 42px -12px rgba(5, 8, 6, 0.72);
+  --ag-menu-item-fg: #EDF1EB;
+  --ag-menu-item-hover-bg: #29332B;
+  --ag-menu-hover-bg: #29332B;
+  --ag-menu-item-active-bg: #29332B;
+  --ag-menu-item-hover-fg: #F5F7F3;
+  --ag-menu-item-hover-muted-fg: #B2BEB0;
   --ag-menu-item-active-border: transparent;
-  --ag-menu-header-fg: #8BA093;
-  --ag-dialog-bg: #1F2C25 !important;
-  --ag-dialog-border: rgba(208, 221, 213, 0.13);
-  --ag-dialog-shadow: 0 26px 64px -16px rgba(4, 8, 6, 0.80);
-  --ag-dialog-title-fg: #F4F8F5;
-  --ag-dialog-item-fg: #D0DDD5;
+  --ag-menu-header-fg: #8E9B8C;
+  --ag-dialog-bg: #222A23 !important;
+  --ag-dialog-border: rgba(212, 219, 209, 0.13);
+  --ag-dialog-shadow: 0 26px 64px -16px rgba(5, 8, 6, 0.78);
+  --ag-dialog-title-fg: #F5F7F3;
+  --ag-dialog-item-fg: #D4DBD1;
 
-  /* Editorial typography, mineral viridian-mint inline code, recessed dark-pine code slabs & solid L2 user bubbles */
-  --ag-prose-fg: #D0DDD5;
-  --ag-prose-heading-fg: #F4F8F5;
-  --ag-prose-strong-fg: #F5C84C;
-  --ag-inline-code-bg: #1E2D25;
-  --ag-code-bg: #1E2D25;
+  /* Editorial typography, complementary warm peach-apricot inline code, recessed olive-charcoal code slabs & solid L2 user bubbles */
+  --ag-prose-fg: #D4DBD1;
+  --ag-prose-heading-fg: #F5F7F3;
+  --ag-prose-strong-fg: #F2C65A;
+  --ag-inline-code-bg: #232B24;
+  --ag-code-bg: #232B24;
   --ag-inline-code-border: transparent;
-  --ag-inline-code-fg: #85E2B4;
-  --ag-code-fg: #85E2B4;
-  --ag-pre-bg: #0D1410;
-  --ag-code-block-bg: #0D1410;
-  --ag-codeblock-bg: #0D1410;
+  --ag-inline-code-fg: #F4C89E;
+  --ag-code-fg: #F4C89E;
+  --ag-pre-bg: #101411;
+  --ag-code-block-bg: #101411;
+  --ag-codeblock-bg: #101411;
   --ag-code-block-border: transparent;
   --ag-code-block-shadow: none;
-  --ag-quote-bg: #17211C;
-  --ag-blockquote-bg: #17211C;
+  --ag-quote-bg: #1B211C;
+  --ag-blockquote-bg: #1B211C;
   --ag-blockquote-border: transparent;
-  --ag-table-head-bg: #1B2620;
-  --ag-table-zebra-bg: #151E19;
-  --ag-kbd-bg: #24342B;
+  --ag-table-head-bg: #1F2620;
+  --ag-table-zebra-bg: #19201A;
+  --ag-kbd-bg: #29332B;
   --ag-kbd-border: transparent;
   --ag-kbd-shadow: none;
-  --ag-user-bubble-bg: #202E26;
+  --ag-user-bubble-bg: #232C24;
   --ag-user-bubble-border: transparent;
-  --ag-user-bubble-fg: #F4F8F5;
+  --ag-user-bubble-fg: #F5F7F3;
   --ag-user-bubble-shadow: none;
-  --ag-tool-card-bg: #1B2620;
+  --ag-tool-card-bg: #1F2620;
   --ag-tool-card-border: transparent;
-  --ag-tool-card-header-bg: #212F27;
-  --ag-diff-add-bg: rgba(52, 194, 133, 0.14);
+  --ag-tool-card-header-bg: #242D25;
+  --ag-diff-add-bg: rgba(110, 196, 148, 0.14);
   --ag-diff-add-border: transparent;
-  --ag-diff-add-fg: #7AE8B7;
-  --ag-diff-del-bg: rgba(242, 98, 88, 0.15);
+  --ag-diff-add-fg: #90D9AE;
+  --ag-diff-del-bg: rgba(240, 106, 106, 0.15);
   --ag-diff-del-border: transparent;
-  --ag-diff-del-fg: #FFA099;
+  --ag-diff-del-fg: #FFA8A8;
 
   /* Studio page harmonization tokens */
-  --ag-studio-bg: #121A16;
-  --ag-studio-surface: #1B2620;
-  --ag-studio-surface-hover: #2D4035;
-  --ag-studio-border: rgba(208, 221, 213, 0.09);
-  --ag-studio-border-strong: rgba(208, 221, 213, 0.15);
-  --ag-studio-hairline: rgba(208, 221, 213, 0.09);
-  --ag-studio-fg: #F4F8F5;
-  --ag-studio-muted: #8BA093;
-  --ag-studio-accent: #E64C7C;
+  --ag-studio-bg: #151A16;
+  --ag-studio-surface: #1F2620;
+  --ag-studio-surface-hover: #334036;
+  --ag-studio-border: rgba(212, 219, 209, 0.09);
+  --ag-studio-border-strong: rgba(212, 219, 209, 0.15);
+  --ag-studio-hairline: rgba(212, 219, 209, 0.09);
+  --ag-studio-fg: #F5F7F3;
+  --ag-studio-muted: #8E9B8C;
+  --ag-studio-accent: #E65882;
   --ag-studio-accent-fg: #FFF8FA;
-  --ag-studio-active-bg: #24342B;
-  --ag-studio-active-fg: #F4F8F5;
+  --ag-studio-active-bg: #29332B;
+  --ag-studio-active-fg: #F5F7F3;
 }
 
 /* Plugin & iframe frame dark overrides */
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"],
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body,
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="light"]) body.dark {
-  --background: #121A16 !important;
-  --content: #121A16 !important;
-  --card: #1B2620 !important;
-  --popover: #1F2C25 !important;
-  --popover-foreground: #F4F8F5 !important;
-  --foreground: #F4F8F5 !important;
-  --muted-foreground: #8BA093 !important;
-  --primary: #E64C7C !important;
+  --background: #151A16 !important;
+  --content: #151A16 !important;
+  --card: #1F2620 !important;
+  --popover: #222A23 !important;
+  --popover-foreground: #F5F7F3 !important;
+  --foreground: #F5F7F3 !important;
+  --muted-foreground: #8E9B8C !important;
+  --primary: #E65882 !important;
   --primary-foreground: #FFF8FA !important;
-  --secondary: #24342B !important;
-  --muted: #17211C !important;
-  --placeholder: #6F8578 !important;
-  --border: rgba(208, 221, 213, 0.09) !important;
-  --link: #F282A6 !important;
-  --success: #34C285 !important;
-  --warning: #F5C84C !important;
-  --error: #F26258 !important;
+  --secondary: #29332B !important;
+  --muted: #1B211C !important;
+  --placeholder: #738072 !important;
+  --border: rgba(212, 219, 209, 0.09) !important;
+  --link: #EC829E !important;
+  --success: #6EC494 !important;
+  --warning: #F2C65A !important;
+  --error: #F06A6A !important;
 }

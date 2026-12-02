@@ -900,7 +900,7 @@
           cyan: '#58C4DC',
           flare: '#FFFDF5',
           starWhite: '#FFFFFF',
-          bars: ['#C87AE8', '#67C6E3', '#F5C451', '#F0785A']
+          bars: ['#6E6A85', '#7CC6DC', '#F5C451', '#E8857A']
         }
       : {
           shell: '#ECECEF',
@@ -924,7 +924,7 @@
           cyan: '#58C4DC',
           flare: '#FFFDF5',
           starWhite: '#262730',
-          bars: ['#9A48B8', '#1E88A8', '#C98A18', '#D05C3E']
+          bars: ['#7B7890', '#2882A0', '#C98A18', '#C86048']
         };
 
     stage.style.setProperty('--p-shell', p.shell);
@@ -1151,59 +1151,59 @@
     stage.setAttribute('data-preview', 'monolith');
     stage.setAttribute('aria-hidden', 'true');
 
-    // R10 Direction A Deep Botanical Viridian Canvas & 7-Pigment Rough Impasto palette
+    // R11 Soft Tuscan Olive & 7-Pigment Rough Impasto palette (eye-safe, smooth canvas)
     const p = dark
       ? {
-          shell: '#0B110E',
-          canvas: '#121A16',
-          composerTop: '#151E19',
-          composer: '#1B2620',
-          composerShadow: '0 8px 18px -5px rgba(4, 10, 7, 0.68), 0 1px 3px rgba(4, 10, 7, 0.40)',
-          ink: '#F4F8F5',
-          inkMuted: 'rgba(154, 178, 163, 0.48)',
-          gilt: '#F5C84C',
-          signal: '#E64C7C',
-          sendBg: '#E64C7C',
-          sendShadow: '0 1.5px 5px -1px rgba(230, 76, 124, 0.48)',
-          selBg: '#24342B',
-          selInk: '#F4F8F5',
-          teleRule: 'rgba(244, 248, 245, 0.16)',
-          washViridian: '#1D4D38',
-          washGold: '#F5C42E',
-          washRose: '#E64C7C',
-          dabShadow: '#040806',
-          dabShadowOp: '0.62',
-          grooveCol: '#07100B',
+          shell: '#0E120F',
+          canvas: '#151A16',
+          composerTop: '#19201A',
+          composer: '#1F2620',
+          composerShadow: '0 8px 18px -5px rgba(5, 8, 6, 0.66), 0 1px 3px rgba(5, 8, 6, 0.38)',
+          ink: '#F5F7F3',
+          inkMuted: 'rgba(142, 155, 140, 0.50)',
+          gilt: '#F2C65A',
+          signal: '#E65882',
+          sendBg: '#E65882',
+          sendShadow: '0 1.5px 5px -1px rgba(230, 88, 130, 0.44)',
+          selBg: '#29332B',
+          selInk: '#F5F7F3',
+          teleRule: 'rgba(245, 247, 243, 0.14)',
+          washViridian: '#2B5440',
+          washGold: '#DFB45E',
+          washRose: '#E65882',
+          dabShadow: '#070A08',
+          dabShadowOp: '0.60',
+          grooveCol: '#0A0F0B',
           grooveOp: '0.24',
-          linenCol: '#E6F4EC',
-          linenOp: '0.045',
-          bars: ['#34C285', '#F5C84C', '#E64C7C', '#EC8638']
+          linenCol: '#E8EDE6',
+          linenOp: '0.036',
+          bars: ['#639E7E', '#DFB45E', '#E65882', '#EC8C52']
         }
       : {
-          shell: '#DFEAE3',
-          canvas: '#F2F7F4',
-          composerTop: '#EBF3EE',
+          shell: '#E5EAE3',
+          canvas: '#F5F7F3',
+          composerTop: '#EFF3ED',
           composer: '#FFFFFF',
-          composerShadow: '0 4px 12px -3px rgba(19, 29, 23, 0.10), 0 1px 2px rgba(19, 29, 23, 0.05)',
-          ink: '#131D17',
-          inkMuted: 'rgba(84, 108, 94, 0.44)',
-          gilt: '#B87A0A',
-          signal: '#D43A6C',
-          sendBg: '#D43A6C',
-          sendShadow: '0 1.5px 4px -1px rgba(212, 58, 108, 0.42)',
-          selBg: '#D2E4D9',
-          selInk: '#131D17',
-          teleRule: 'rgba(19, 29, 23, 0.15)',
-          washViridian: '#7CCBA4',
-          washGold: '#F5C42E',
-          washRose: '#F09BB6',
-          dabShadow: '#12241A',
-          dabShadowOp: '0.26',
-          grooveCol: '#13241B',
+          composerShadow: '0 4px 12px -3px rgba(22, 28, 21, 0.10), 0 1px 2px rgba(22, 28, 21, 0.05)',
+          ink: '#161C15',
+          inkMuted: 'rgba(100, 112, 98, 0.44)',
+          gilt: '#A8740A',
+          signal: '#D43E6C',
+          sendBg: '#D43E6C',
+          sendShadow: '0 1.5px 4px -1px rgba(212, 62, 108, 0.38)',
+          selBg: '#DAE2D7',
+          selInk: '#161C15',
+          teleRule: 'rgba(22, 28, 21, 0.14)',
+          washViridian: '#8FC2A6',
+          washGold: '#DFB45E',
+          washRose: '#EE9DB6',
+          dabShadow: '#161E17',
+          dabShadowOp: '0.24',
+          grooveCol: '#172018',
           grooveOp: '0.18',
-          linenCol: '#1C3628',
-          linenOp: '0.04',
-          bars: ['#1E9862', '#D49A14', '#D43A6C', '#DC6A20']
+          linenCol: '#243025',
+          linenOp: '0.032',
+          bars: ['#528A6C', '#C99424', '#D43E6C', '#D96A2C']
         };
 
     stage.style.setProperty('--p-shell', p.shell);
@@ -1223,14 +1223,14 @@
     stage.style.setProperty('--p-stroke-radius', '2px');
     stage.style.setProperty('--p-tele-rule', p.teleRule);
 
-    // 7 lively oil pigments: Rose, Viridian, Cadmium Yellow, Tangerine, Cobalt, Violet, Titanium Cream
+    // 7 painterly oil pigments: Alizarin Rose, Tuscan Sage-Emerald, Warm Ochre, Tangerine, Cerulean, Iris Violet, Titanium Cream
     const PIG = {
-      R: '#E64C7C',
-      V: '#2EB87B',
-      Y: '#F5C42E',
-      T: '#F07D2E',
-      B: '#3B70DE',
-      P: '#9E5EE6',
+      R: '#E65882',
+      V: '#4EA37A',
+      Y: '#F2C65A',
+      T: '#EC8C52',
+      B: '#5688DA',
+      P: '#A884DC',
       C: '#F5EFE2'
     };
 
