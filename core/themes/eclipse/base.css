@@ -1,5 +1,6 @@
 /* ==========================================================================
-   日蚀暗房 (Eclipse Optics v8.0.0) — Zeiss Apochromatic Craft Delta
+   日蚀暗房 (Eclipse Optics v9.0.0) — Tonal Color-Block Craft Delta
+   4-Level Tonal Color Blocks · Single-Slab Borderless Composer · Zero Double Borders
    Inherits shared structural skeleton & behind-UI --ag-home-art-bg slot from 10-theme-skeleton.css
    Scoped strictly under html[data-ag-theme="eclipse"]
    ========================================================================== */
@@ -26,7 +27,16 @@ html[data-ag-theme="eclipse"] [data-testid="home-splash-content"] :is(h1, h2, [c
   font-variation-settings: normal;
 }
 
-/* ---- Apochromatic Monograph Markdown & Darkroom Film-Plate Craft ---- */
+/* ---- Borderless L0/L1 Shell & Sidebar Separation ---- */
+html[data-ag-theme="eclipse"] :is(.bg-sidebar, aside) {
+  border: none !important;
+}
+
+html[data-ag-theme="eclipse"] :is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body]):not([data-has-browser-hole="true"])::after {
+  box-shadow: none !important;
+}
+
+/* ---- Apochromatic Monograph Markdown & Darkroom Recessed Code Slab ---- */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(p, li, blockquote, td, th) {
   letter-spacing: 0.004em;
 }
@@ -65,9 +75,24 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) h3 {
 
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) blockquote {
   padding: 0.78em 1.12em;
+  background-color: var(--ag-blockquote-bg) !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 10px;
+}
+
+html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) pre {
+  background-color: var(--ag-codeblock-bg) !important;
+  border: none !important;
+  box-shadow: var(--ag-pre-shadow) !important;
+  border-radius: 10px !important;
 }
 
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .select-text, .prose, .markdown) :not(pre) > code {
+  background-color: var(--ag-inline-code-bg) !important;
+  color: var(--ag-inline-code-fg) !important;
+  border: none !important;
+  box-shadow: none !important;
   border-radius: 6px;
 }
 
@@ -79,11 +104,11 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) a:hov
   text-shadow: var(--ag-link-hover-glow);
 }
 
-/* Specimen optical tables */
+/* Specimen optical tables (borderless outer frame, whisper row grid) */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) table {
   border-collapse: separate;
   border-spacing: 0;
-  border: 1px solid var(--ag-table-border);
+  border: none;
   border-radius: 8px;
   overflow: hidden;
 }
@@ -117,41 +142,136 @@ html[data-ag-theme="eclipse"] :is(table, td, th, time, [class*="tabular"]) {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- Machined Solid Opaque Tool, Diff & Review Cards ---- */
-html[data-ag-theme="eclipse"] :is(.agy-card, [class*="agy-card"], [data-testid="model-selector-panel"], [data-testid="conversation-view"] details):not(.surface-composer, .surface-composer-card) {
-  background-color: var(--ag-card-glass-bg) !important;
-  border-color: var(--card-border) !important;
-  box-shadow: var(--ag-card-specular) !important;
+html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) kbd {
+  background: var(--ag-kbd-bg);
+  border: none;
+  box-shadow: none;
 }
 
-html[data-ag-theme="eclipse"] :is(.agy-card, [class*="agy-card"]):not(.surface-composer, .surface-composer-card):hover {
-  border-color: var(--ag-card-hover-border) !important;
+/* ---- L2 Borderless Tonal Slabs (Cards, Diff Bars, Tool Cards, User Bubbles) & L3 Nested Buttons ---- */
+html[data-ag-theme="eclipse"] :is(
+  .agy-card,
+  [class*="agy-card"],
+  [data-testid*="tool-call"]:not(button, a, span, svg, path),
+  [data-testid*="tool-card"]:not(button, a, span, svg, path),
+  [data-testid*="diff-card"]:not(button, a, span, svg, path),
+  [data-testid*="file-change"]:not(button, a, span, svg, path),
+  [data-testid*="review-card"]:not(button, a, span, svg, path),
+  [data-testid*="queued"]:not(button, a, span, svg, path, input),
+  [class*="queued-message"]:not(button, a, span, svg, path, input),
+  [class^="bg-card/"]:not(button, a, span, svg, path, input, [role="button"], :empty, .opacity-0, [hidden]),
+  [class*=" bg-card/"]:not(button, a, span, svg, path, input, [role="button"], :empty, .opacity-0, [hidden]),
+  [data-testid="conversation-view"] details
+):not(.surface-composer, .surface-composer-card, .agy-user-bubble, [role="dialog"], [role="menu"], [role="listbox"], .bg-popover, [data-testid="model-selector-panel"], [data-has-browser-hole="true"]) {
+  background-color: var(--card) !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 
-/* ---- 2-Tier Solid Opaque Sapphire Composer & Champagne-Titanium/Obsidian Send Key ---- */
+html[data-ag-theme="eclipse"] :is(
+  .agy-card,
+  [class*="agy-card"],
+  [data-testid*="tool-call"],
+  [data-testid*="tool-card"],
+  [data-testid*="diff-card"],
+  [data-testid*="file-change"],
+  [data-testid*="review-card"],
+  [data-testid*="queued"],
+  [class*="queued-message"],
+  [data-testid="conversation-view"] details
+):not(.surface-composer, .surface-composer-card, [role="dialog"], [role="menu"], [role="listbox"], .bg-popover) :is(button, a[role="button"]):is(
+  [class^="border"], [class*=" border"],
+  [class^="bg-secondary"], [class*=" bg-secondary"],
+  [class^="bg-muted"], [class*=" bg-muted"],
+  [class^="bg-background"], [class*=" bg-background"],
+  [class^="bg-card"], [class*=" bg-card"]
+):not([class*="bg-primary"], [class*="bg-destructive"], [data-testid="send-button"], .agy-send-button, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], [role="switch"], [role="option"], [role="menuitem"], .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], :empty) {
+  background-color: var(--ag-subbtn-bg) !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 7px;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+html[data-ag-theme="eclipse"] :is(
+  .agy-card,
+  [class*="agy-card"],
+  [data-testid*="tool-call"],
+  [data-testid*="tool-card"],
+  [data-testid*="diff-card"],
+  [data-testid*="file-change"],
+  [data-testid*="review-card"],
+  [data-testid*="queued"],
+  [class*="queued-message"],
+  [data-testid="conversation-view"] details
+):not(.surface-composer, .surface-composer-card, [role="dialog"], [role="menu"], [role="listbox"], .bg-popover) :is(button, a[role="button"]):is(
+  [class^="border"], [class*=" border"],
+  [class^="bg-secondary"], [class*=" bg-secondary"],
+  [class^="bg-muted"], [class*=" bg-muted"],
+  [class^="bg-background"], [class*=" bg-background"],
+  [class^="bg-card"], [class*=" bg-card"]
+):not([class*="bg-primary"], [class*="bg-destructive"], [data-testid="send-button"], .agy-send-button, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], [role="switch"], [role="option"], [role="menuitem"], .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], :empty):hover {
+  background-color: var(--ag-subbtn-hover-bg) !important;
+}
+
+html[data-ag-theme="eclipse"] .agy-user-bubble {
+  background: var(--ag-user-bubble-bg) !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 12px !important;
+}
+
+/* ---- Single-Slab Borderless Tonal Composer & Jewel 8px Send Key ---- */
 html[data-ag-theme="eclipse"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border) {
-  padding: 3px !important;
+  padding: 0 !important;
+  background: var(--ag-composer-card-bg) !important;
+  border: 1px solid var(--ag-composer-outer-border) !important;
+  border-radius: var(--ag-composer-outer-radius, 13px) !important;
+  box-shadow: var(--ag-composer-card-shadow) !important;
 }
 
-html[data-ag-theme="eclipse"] .surface-composer-card.bg-card:not(.surface-composer .surface-composer-card, [id="antigravity.agentSidePanelInputBox"] .surface-composer-card) {
-  box-shadow: var(--ag-composer-card-shadow), var(--ag-composer-tray-shadow) !important;
+html[data-ag-theme="eclipse"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border):focus-within {
+  border-color: var(--ag-composer-focus-border) !important;
+  box-shadow: var(--ag-composer-card-focus-shadow) !important;
 }
 
-html[data-ag-theme="eclipse"] .surface-composer-card.bg-card:not(.surface-composer .surface-composer-card, [id="antigravity.agentSidePanelInputBox"] .surface-composer-card):focus-within {
-  box-shadow: var(--ag-composer-card-focus-shadow), var(--ag-composer-tray-focus-shadow) !important;
+html[data-ag-theme="eclipse"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer > .surface-composer-card,
+html[data-ag-theme="eclipse"] .surface-composer-card,
+html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"], [role="menu"], [class*="bottom-full"]),
+html[data-ag-theme="eclipse"] :is(.surface-composer, [id="antigravity.agentSidePanelInputBox"]):focus-within .surface-composer-card,
+html[data-ag-theme="eclipse"] .surface-composer-card:focus-within,
+html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"]:focus-within > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"], [role="menu"], [class*="bottom-full"]) {
+  background: var(--ag-composer-card-bg) !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: var(--ag-composer-outer-radius, 13px) !important;
 }
 
-/* Solid opaque top context bar — strictly excludes :empty / .opacity-0 / hidden helpers & popovers */
+/* Flush deeper top context strip — seamless single-slab join (excludes hidden/empty/popovers) */
 html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]):has(+ .surface-composer-card),
 html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]):has(+ div.bg-card [data-lexical-editor="true"]) {
   background-color: var(--ag-composer-top-bg) !important;
-  border-bottom: 1px solid var(--ag-composer-divider) !important;
-  border-top-left-radius: 9px;
-  border-top-right-radius: 9px;
+  border: none !important;
+  margin-bottom: 0 !important;
+  border-radius: var(--ag-composer-outer-radius, 13px) var(--ag-composer-outer-radius, 13px) 0 0 !important;
+}
+
+html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]) + .surface-composer-card,
+html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]) + div.bg-card:has([data-lexical-editor="true"]) {
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+}
+
+html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] :is(.surface-composer-card, div.bg-card:has([data-lexical-editor="true"])) button:not([data-testid="send-button"], .agy-send-button, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], .opacity-0, [class*="opacity-0"], [aria-hidden="true"], :empty, [hidden], [role="listbox"] *, [role="menu"] *, [class*="bottom-full"] *, [data-radix-popper-content-wrapper] *, .bg-popover *, .surface-glass *) {
+  border: none !important;
 }
 
 html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] :is(.surface-composer-card, div.bg-card:has([data-lexical-editor="true"])) button:not([data-testid="send-button"], .agy-send-button, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], .opacity-0, [class*="opacity-0"], [aria-hidden="true"], :empty, [hidden], [role="listbox"] *, [role="menu"] *, [class*="bottom-full"] *, [data-radix-popper-content-wrapper] *, .bg-popover *, .surface-glass *):hover {
   background-color: var(--ag-composer-ctrl-hover-bg) !important;
+}
+
+html[data-ag-theme="eclipse"] :is(button[data-testid="send-button"], .agy-send-button) {
+  border-radius: 8px !important;
 }
 
 html[data-ag-theme="eclipse"] [data-testid="voice-live-pill"] {
@@ -163,22 +283,46 @@ html[data-ag-theme="eclipse"] :is([data-testid="voice-live-pill"], button[data-t
 }
 
 html[data-ag-theme="eclipse"] button[data-testid="input-cancel-button"] {
-  border: 1px solid var(--ag-cancel-btn-border) !important;
+  border: none !important;
   border-radius: 8px !important;
-  box-shadow: inset 0 1px 0 var(--ag-surface-specular) !important;
+  box-shadow: none !important;
 }
 
-/* ---- 3-Stop Satin Closed Active Plates (Sidebar, Studio, Tabs & Popovers) ---- */
-html[data-ag-theme="eclipse"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row, #ag-sidebar-studio-btn):not([data-selected="true"], [data-active="true"]) {
-  border: 1px solid transparent !important;
+/* ---- L3 Borderless Tonal Sidebar Buttons, Rows, Selected Blocks & Tabs (Zero Single-Side Bars) ---- */
+html[data-ag-theme="eclipse"] :is(
+  .bg-sidebar a[class*="border"],
+  .bg-sidebar button[class*="border"],
+  aside a[class*="inline-flex items-center"][class*="border"],
+  aside button[class*="inline-flex items-center"][class*="border"]
+):not([data-selected="true"], [data-active="true"], .is-active, [aria-selected="true"], [aria-current="page"]) {
+  background-color: var(--ag-sidebar-btn-bg) !important;
+  border: none !important;
+  box-shadow: none !important;
   border-radius: 8px !important;
-  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 180ms ease;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+html[data-ag-theme="eclipse"] :is(
+  .bg-sidebar a[class*="border"],
+  .bg-sidebar button[class*="border"],
+  aside a[class*="inline-flex items-center"][class*="border"],
+  aside button[class*="inline-flex items-center"][class*="border"]
+):not([data-selected="true"], [data-active="true"], .is-active, [aria-selected="true"], [aria-current="page"]):hover {
+  background-color: var(--ag-sidebar-btn-hover-bg) !important;
+}
+
+html[data-ag-theme="eclipse"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row, #ag-sidebar-studio-btn):not([data-selected="true"], [data-active="true"]) {
+  border: none !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
 html[data-ag-theme="eclipse"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row, #ag-sidebar-studio-btn):not([data-selected="true"], [data-active="true"]):hover {
   background-color: var(--ag-sidebar-row-hover-bg) !important;
   background-image: none !important;
-  border-color: var(--sidebar-border) !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="eclipse"] #ag-sidebar-studio-btn:not([data-active="true"]):hover {
@@ -197,10 +341,10 @@ html[data-ag-theme="eclipse"] :is(
   [role="tab"]:is([aria-selected="true"], [data-state="active"])
 ) {
   background-color: var(--ag-sidebar-selected-bg) !important;
-  background-image: var(--ag-sidebar-selected-grad) !important;
-  border: 1px solid var(--ag-sidebar-selected-border) !important;
+  background-image: none !important;
+  border: none !important;
   border-radius: 8px !important;
-  box-shadow: var(--ag-sidebar-selected-shadow) !important;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme="eclipse"] [role="tab"]:is([aria-selected="true"], [data-state="active"]) {
@@ -211,7 +355,7 @@ html[data-ag-theme="eclipse"] [role="tab"]:is([aria-selected="true"], [data-stat
 html[data-ag-theme="eclipse"] #ag-sidebar-studio-btn .ag-sb-dot { box-shadow: none; }
 html[data-ag-theme="eclipse"] #ag-sidebar-studio-btn[data-active="true"] .ag-sb-dot { opacity: 0.94; }
 
-/* Sapphire popover radius, option weights & 3-stop satin active plate */
+/* Floating Popovers, Dialogs & Borderless L3 Active Options */
 html[data-ag-theme="eclipse"] :is(
   [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
   [id="antigravity.agentSidePanelInputBox"] > div[class*="bottom-full"],
@@ -230,7 +374,9 @@ html[data-ag-theme="eclipse"] :is(
   [role="menu"], [role="listbox"], .agy-overlay, [class*="bottom-full"],
   [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
 ) :is([role="menuitem"], [role="option"], .agy-overlay-item, button):is([data-highlighted], [aria-selected="true"], [data-selected="true"]) {
-  background-image: var(--ag-menu-item-active-grad) !important;
+  background-color: var(--ag-menu-item-hover-bg) !important;
+  background-image: none !important;
+  border: none !important;
   border-radius: 7px !important;
-  box-shadow: inset 0 0 0 1px var(--ag-menu-item-active-border), var(--ag-menu-item-active-shadow) !important;
+  box-shadow: none !important;
 }
