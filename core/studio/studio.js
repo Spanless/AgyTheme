@@ -41,8 +41,8 @@
 
   const THEME_FALLBACK_NAMES = {
     washi: '宣纸朱砂',
-    eclipse: '日蚀暗房',
-    monolith: '印象油画',
+    eclipse: '日蚀星穹',
+    monolith: '印象厚涂',
     classic: '原生纯净'
   };
 
@@ -876,49 +876,55 @@
     stage.setAttribute('data-preview', 'eclipse');
     stage.setAttribute('aria-hidden', 'true');
 
-    // R9 4-level Eclipse optical slate tonal color-block palette (0 purple/pink/cyan)
+    // R10 4-level Pure Cosmic Black & Optical Neutral Alabaster Eclipse palette (0% blue cast)
     const p = dark
       ? {
-          shell: '#080A0F',
-          canvas: '#10131B',
-          composerTop: '#121620',
-          composer: '#181D28',
-          composerShadow: '0 8px 18px -5px rgba(0, 0, 0, 0.64), 0 1px 3px rgba(0, 0, 0, 0.36)',
-          ink: '#F8FAFC',
-          inkMuted: 'rgba(155, 166, 188, 0.48)',
-          accent: '#F2C97D',
-          sendBg: '#F2C97D',
-          selBg: '#20283B',
-          selInk: '#F8FAFC',
-          teleRule: 'rgba(248, 250, 252, 0.14)',
-          domeTop: '#080A0F',
-          domeOp: '0.84',
-          tungsten: '#FFFDF8',
-          champagne: '#F2C97D',
-          sapphire: '#5B9CF6',
-          tick: '#D8DFEC',
-          bars: ['#4D94FF', '#F2C464', '#E2E8F0', '#F28444']
+          shell: '#000000',
+          canvas: '#070709',
+          composerTop: '#0B0B0E',
+          composer: '#111114',
+          composerShadow: '0 8px 20px -4px rgba(0, 0, 0, 0.82), 0 1px 3px rgba(0, 0, 0, 0.56)',
+          ink: '#F5F5F7',
+          inkMuted: 'rgba(132, 134, 146, 0.52)',
+          accent: '#F5C451',
+          sendBg: '#F5C451',
+          sendShadow: '0 0 8px -1px rgba(245, 196, 81, 0.48)',
+          selBg: '#1C1C22',
+          selInk: '#F5F5F7',
+          teleRule: 'rgba(245, 245, 247, 0.14)',
+          coronaLine:
+            'linear-gradient(90deg, transparent 0%, rgba(88, 196, 220, 0.42) 15%, rgba(200, 122, 232, 0.56) 35%, rgba(247, 185, 85, 0.92) 56%, rgba(255, 253, 245, 0.98) 62%, rgba(217, 104, 168, 0.48) 82%, transparent 100%)',
+          amber: '#F7B955',
+          rose: '#D968A8',
+          violet: '#C87AE8',
+          cyan: '#58C4DC',
+          flare: '#FFFDF5',
+          starWhite: '#FFFFFF',
+          bars: ['#C87AE8', '#67C6E3', '#F5C451', '#F0785A']
         }
       : {
-          shell: '#E7EBF1',
-          canvas: '#F8F9FB',
-          composerTop: '#EFF2F7',
+          shell: '#ECECEF',
+          canvas: '#F9F9FA',
+          composerTop: '#EFEFF2',
           composer: '#FFFFFF',
-          composerShadow: '0 4px 12px -3px rgba(15, 18, 24, 0.09), 0 1px 2px rgba(15, 18, 24, 0.05)',
-          ink: '#0F1218',
-          inkMuted: 'rgba(94, 103, 121, 0.42)',
-          accent: '#C48A18',
-          sendBg: '#191D26',
-          selBg: '#DFE7F4',
-          selInk: '#0F1218',
-          teleRule: 'rgba(15, 18, 24, 0.14)',
-          domeTop: '#E7EBF1',
-          domeOp: '0.62',
-          tungsten: '#FFFFFF',
-          champagne: '#C48A18',
-          sapphire: '#2563EB',
-          tick: '#3B4250',
-          bars: ['#2563EB', '#C48A18', '#475569', '#DC6424']
+          composerShadow: '0 4px 12px -3px rgba(13, 13, 16, 0.10), 0 1px 2px rgba(13, 13, 16, 0.05)',
+          ink: '#0D0D10',
+          inkMuted: 'rgba(110, 112, 122, 0.44)',
+          accent: '#9A48B8',
+          sendBg: '#141418',
+          sendShadow: '0 1px 3px rgba(13, 13, 16, 0.28)',
+          selBg: '#E3E3E8',
+          selInk: '#0D0D10',
+          teleRule: 'rgba(13, 13, 16, 0.14)',
+          coronaLine:
+            'linear-gradient(90deg, transparent 0%, rgba(30, 136, 168, 0.48) 14%, rgba(154, 72, 184, 0.62) 36%, rgba(201, 138, 24, 0.88) 58%, rgba(247, 185, 85, 0.92) 64%, rgba(217, 104, 168, 0.52) 84%, transparent 100%)',
+          amber: '#F7B955',
+          rose: '#D968A8',
+          violet: '#9A48B8',
+          cyan: '#58C4DC',
+          flare: '#FFFDF5',
+          starWhite: '#262730',
+          bars: ['#9A48B8', '#1E88A8', '#C98A18', '#D05C3E']
         };
 
     stage.style.setProperty('--p-shell', p.shell);
@@ -930,60 +936,183 @@
     stage.style.setProperty('--p-ink-muted', p.inkMuted);
     stage.style.setProperty('--p-accent', p.accent);
     stage.style.setProperty('--p-send-bg', p.sendBg);
+    stage.style.setProperty('--p-send-shadow', p.sendShadow);
     stage.style.setProperty('--p-sel-bg', p.selBg);
     stage.style.setProperty('--p-sel-ink', p.selInk);
     stage.style.setProperty('--p-row-radius', '6px');
     stage.style.setProperty('--p-stroke-radius', '999px');
     stage.style.setProperty('--p-tele-rule', p.teleRule);
+    stage.style.setProperty('--p-corona-line', p.coronaLine);
 
     const gid = dark ? 'ed' : 'el';
-    let ticks = '';
-    for (let x = 104; x <= 296; x += 16) {
-      const isCenter = x === 200;
-      const isMajor = x === 136 || x === 200 || x === 264;
-      const y2 = isCenter ? 16 : isMajor ? 14 : 12;
-      const stroke = isCenter ? p.champagne : p.tick;
-      const op = isCenter ? (dark ? '0.62' : '0.58') : isMajor ? '0.24' : '0.14';
-      ticks += '<line x1="' + x + '" y1="8" x2="' + x + '" y2="' + y2 + '" stroke="' + stroke + '" stroke-opacity="' + op + '" stroke-width="0.7"/>';
+    const starPalette = {
+      w: p.starWhite,
+      a: dark ? p.amber : '#C98A18',
+      r: dark ? p.rose : '#9A48B8',
+      c: dark ? p.cyan : '#1E88A8'
+    };
+
+    // Crisp cosmic starfield dots [x, y, r, tint, darkOpacity, isHero] — clear of the eclipse disc (202, 74, r=27)
+    const starDefs = [
+      [96, 18, 0.85, 'w', 0.88, false],
+      [112, 34, 0.60, 'c', 0.72, false],
+      [128, 15, 0.70, 'a', 0.78, false],
+      [144, 42, 1.05, 'w', 0.94, true],
+      [158, 22, 0.65, 'r', 0.74, false],
+      [102, 54, 0.55, 'w', 0.62, false],
+      [134, 62, 0.65, 'c', 0.68, false],
+      [164, 48, 0.55, 'w', 0.60, false],
+      [92, 84, 0.75, 'a', 0.76, false],
+      [116, 98, 0.60, 'w', 0.66, false],
+      [148, 92, 0.70, 'r', 0.72, false],
+      [104, 122, 0.80, 'c', 0.78, false],
+      [136, 134, 0.60, 'w', 0.58, false],
+      [160, 124, 0.75, 'a', 0.68, false],
+      [182, 16, 0.65, 'c', 0.72, false],
+      [206, 11, 0.80, 'w', 0.84, false],
+      [232, 20, 0.65, 'a', 0.74, false],
+      [252, 32, 0.70, 'r', 0.76, false],
+      [274, 18, 0.95, 'w', 0.92, true],
+      [294, 34, 0.65, 'c', 0.76, false],
+      [308, 16, 0.60, 'w', 0.68, false],
+      [266, 52, 0.60, 'a', 0.70, false],
+      [288, 58, 0.75, 'w', 0.78, false],
+      [306, 48, 0.55, 'r', 0.64, false],
+      [254, 86, 0.65, 'c', 0.70, false],
+      [278, 82, 0.70, 'r', 0.76, false],
+      [302, 78, 0.85, 'w', 0.84, false],
+      [268, 108, 0.90, 'a', 0.86, true],
+      [294, 104, 0.60, 'w', 0.66, false],
+      [310, 122, 0.70, 'c', 0.72, false],
+      [246, 128, 0.55, 'w', 0.58, false],
+      [194, 134, 0.65, 'r', 0.62, false]
+    ];
+
+    let starsSvg = '';
+    for (let i = 0; i < starDefs.length; i++) {
+      const s = starDefs[i];
+      const col = starPalette[s[3]] || p.starWhite;
+      const op = dark ? s[4] : Number((s[4] * 0.44).toFixed(2));
+      if (s[5]) {
+        starsSvg +=
+          '<circle cx="' +
+          s[0] +
+          '" cy="' +
+          s[1] +
+          '" r="' +
+          (s[2] * 2.5).toFixed(2) +
+          '" fill="' +
+          col +
+          '" fill-opacity="' +
+          (dark ? '0.18' : '0.12') +
+          '"/>';
+      }
+      starsSvg +=
+        '<circle cx="' + s[0] + '" cy="' + s[1] + '" r="' + s[2] + '" fill="' + col + '" fill-opacity="' + op + '"/>';
     }
 
-    // Zeiss 3-band apochromatic curved HDR eclipse horizon arc (tungsten-white + warm champagne + sapphire-silver, ZERO blurry fog, ZERO purple/pink/cyan)
+    const cx = 202;
+    const cy = 74;
+    const fx = 224.4;
+    const fy = 58.9;
+
+    // Pure #000000 cosmic starfield + Total Solar Eclipse (#000000 core) + Multi-Spectral Diamond-Ring Chromatic Corona Halo
     const svg =
       '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
       '<defs>' +
-      '<linearGradient id="ag-' + gid + '-dome" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="' + p.domeTop + '" stop-opacity="' + p.domeOp + '"/>' +
-      '<stop offset="100%" stop-color="' + p.canvas + '" stop-opacity="0"/>' +
+      '<linearGradient id="ag-' + gid + '-sky" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="' + (dark ? '#000000' : '#F4F4F7') + '" stop-opacity="' + (dark ? '1' : '0.55') + '"/>' +
+      '<stop offset="76%" stop-color="' + (dark ? '#000000' : '#F9F9FA') + '" stop-opacity="' + (dark ? '1' : '0.15') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.canvas + '" stop-opacity="' + (dark ? '1' : '0') + '"/>' +
       '</linearGradient>' +
-      '<linearGradient id="ag-' + gid + '-sap" x1="0" y1="0" x2="1" y2="0">' +
-      '<stop offset="0%" stop-color="' + p.sapphire + '" stop-opacity="0"/>' +
-      '<stop offset="28%" stop-color="' + p.sapphire + '" stop-opacity="' + (dark ? '0.52' : '0.44') + '"/>' +
-      '<stop offset="50%" stop-color="' + p.sapphire + '" stop-opacity="' + (dark ? '0.92' : '0.82') + '"/>' +
-      '<stop offset="72%" stop-color="' + p.sapphire + '" stop-opacity="' + (dark ? '0.52' : '0.44') + '"/>' +
-      '<stop offset="100%" stop-color="' + p.sapphire + '" stop-opacity="0"/>' +
+      '<radialGradient id="ag-' + gid + '-cor-c" cx="0.5" cy="0.5" r="0.5">' +
+      '<stop offset="32%" stop-color="' + p.cyan + '" stop-opacity="' + (dark ? '0.46' : '0.32') + '"/>' +
+      '<stop offset="64%" stop-color="' + p.cyan + '" stop-opacity="' + (dark ? '0.16' : '0.11') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.cyan + '" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '<radialGradient id="ag-' + gid + '-cor-r" cx="0.5" cy="0.5" r="0.5">' +
+      '<stop offset="34%" stop-color="' + p.rose + '" stop-opacity="' + (dark ? '0.48' : '0.34') + '"/>' +
+      '<stop offset="66%" stop-color="' + p.violet + '" stop-opacity="' + (dark ? '0.18' : '0.12') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.rose + '" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '<radialGradient id="ag-' + gid + '-cor-a" cx="0.5" cy="0.5" r="0.5">' +
+      '<stop offset="46%" stop-color="' + p.amber + '" stop-opacity="' + (dark ? '0.78' : '0.58') + '"/>' +
+      '<stop offset="72%" stop-color="' + p.amber + '" stop-opacity="' + (dark ? '0.24' : '0.18') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.amber + '" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '<radialGradient id="ag-' + gid + '-wing" cx="0.5" cy="0.5" r="0.5">' +
+      '<stop offset="28%" stop-color="' + p.amber + '" stop-opacity="' + (dark ? '0.34' : '0.24') + '"/>' +
+      '<stop offset="62%" stop-color="' + p.rose + '" stop-opacity="' + (dark ? '0.16' : '0.12') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.cyan + '" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '<linearGradient id="ag-' + gid + '-ring" x1="0" y1="1" x2="1" y2="0">' +
+      '<stop offset="0%" stop-color="' + p.cyan + '"/>' +
+      '<stop offset="32%" stop-color="' + p.violet + '"/>' +
+      '<stop offset="58%" stop-color="' + p.rose + '"/>' +
+      '<stop offset="80%" stop-color="' + p.amber + '"/>' +
+      '<stop offset="100%" stop-color="' + p.flare + '"/>' +
       '</linearGradient>' +
-      '<linearGradient id="ag-' + gid + '-chm" x1="0" y1="0" x2="1" y2="0">' +
-      '<stop offset="0%" stop-color="' + p.champagne + '" stop-opacity="0"/>' +
-      '<stop offset="26%" stop-color="' + p.champagne + '" stop-opacity="' + (dark ? '0.58' : '0.52') + '"/>' +
-      '<stop offset="50%" stop-color="' + p.champagne + '" stop-opacity="0.98"/>' +
-      '<stop offset="74%" stop-color="' + p.champagne + '" stop-opacity="' + (dark ? '0.58' : '0.52') + '"/>' +
-      '<stop offset="100%" stop-color="' + p.champagne + '" stop-opacity="0"/>' +
+      '<linearGradient id="ag-' + gid + '-hot" x1="0.1" y1="0.95" x2="0.9" y2="0.05">' +
+      '<stop offset="0%" stop-color="' + p.cyan + '" stop-opacity="0.55"/>' +
+      '<stop offset="48%" stop-color="' + p.rose + '" stop-opacity="0.72"/>' +
+      '<stop offset="78%" stop-color="' + p.amber + '" stop-opacity="0.96"/>' +
+      '<stop offset="100%" stop-color="' + p.flare + '" stop-opacity="1"/>' +
       '</linearGradient>' +
-      '<linearGradient id="ag-' + gid + '-tun" x1="0" y1="0" x2="1" y2="0">' +
-      '<stop offset="0%" stop-color="' + p.tungsten + '" stop-opacity="0"/>' +
-      '<stop offset="30%" stop-color="' + p.tungsten + '" stop-opacity="' + (dark ? '0.68' : '0.60') + '"/>' +
-      '<stop offset="50%" stop-color="' + p.tungsten + '" stop-opacity="1"/>' +
-      '<stop offset="70%" stop-color="' + p.tungsten + '" stop-opacity="' + (dark ? '0.68' : '0.60') + '"/>' +
-      '<stop offset="100%" stop-color="' + p.tungsten + '" stop-opacity="0"/>' +
+      '<radialGradient id="ag-' + gid + '-flare" cx="0.5" cy="0.5" r="0.5">' +
+      '<stop offset="0%" stop-color="' + p.flare + '" stop-opacity="0.98"/>' +
+      '<stop offset="26%" stop-color="' + p.amber + '" stop-opacity="' + (dark ? '0.82' : '0.72') + '"/>' +
+      '<stop offset="56%" stop-color="' + p.rose + '" stop-opacity="' + (dark ? '0.32' : '0.28') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.amber + '" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '<radialGradient id="ag-' + gid + '-flare-core" cx="0.5" cy="0.5" r="0.5">' +
+      '<stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>' +
+      '<stop offset="46%" stop-color="' + p.flare + '" stop-opacity="0.94"/>' +
+      '<stop offset="82%" stop-color="' + p.amber + '" stop-opacity="0.45"/>' +
+      '<stop offset="100%" stop-color="' + p.amber + '" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '<linearGradient id="ag-' + gid + '-sph" x1="0" y1="0" x2="1" y2="0">' +
+      '<stop offset="0%" stop-color="' + p.amber + '" stop-opacity="0"/>' +
+      '<stop offset="32%" stop-color="' + p.amber + '" stop-opacity="' + (dark ? '0.72' : '0.68') + '"/>' +
+      '<stop offset="50%" stop-color="' + p.flare + '" stop-opacity="1"/>' +
+      '<stop offset="68%" stop-color="' + p.amber + '" stop-opacity="' + (dark ? '0.72' : '0.68') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.amber + '" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="ag-' + gid + '-spv" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="' + p.cyan + '" stop-opacity="0"/>' +
+      '<stop offset="32%" stop-color="' + p.amber + '" stop-opacity="' + (dark ? '0.68' : '0.62') + '"/>' +
+      '<stop offset="50%" stop-color="' + p.flare + '" stop-opacity="1"/>' +
+      '<stop offset="68%" stop-color="' + p.rose + '" stop-opacity="' + (dark ? '0.68' : '0.62') + '"/>' +
+      '<stop offset="100%" stop-color="' + p.rose + '" stop-opacity="0"/>' +
       '</linearGradient>' +
       '</defs>' +
-      ticks +
-      '<path d="M80 120.4 Q200 52.6 320 120.4 L320 162 L80 162 Z" fill="url(#ag-' + gid + '-dome)"/>' +
-      '<path d="M82 116.4 Q200 47.4 318 116.4" fill="none" stroke="url(#ag-' + gid + '-sap)" stroke-opacity="' + (dark ? '0.24' : '0.18') + '" stroke-width="4.2" stroke-linecap="round"/>' +
-      '<path d="M84 117.2 Q200 48.6 316 117.2" fill="none" stroke="url(#ag-' + gid + '-sap)" stroke-width="1.6" stroke-linecap="round"/>' +
-      '<path d="M86 119.8 Q200 51.8 314 119.8" fill="none" stroke="url(#ag-' + gid + '-chm)" stroke-width="1.15" stroke-linecap="round"/>' +
-      '<path d="M84 118.4 Q200 50.0 316 118.4" fill="none" stroke="url(#ag-' + gid + '-tun)" stroke-width="1.4" stroke-linecap="round"/>' +
-      '<path d="M165.2 87.28 Q200 81.12 234.8 87.28" fill="none" stroke="' + p.tungsten + '" stroke-opacity="' + (dark ? '0.96' : '0.88') + '" stroke-width="1.9" stroke-linecap="round"/>' +
+      '<rect x="80" y="0" width="240" height="200" fill="url(#ag-' + gid + '-sky)"/>' +
+      starsSvg +
+      // Asymmetric solar coronal streamers + multi-spectral chromatic corona lobes
+      '<ellipse cx="' + cx + '" cy="' + cy + '" rx="62" ry="26" transform="rotate(-18 ' + cx + ' ' + cy + ')" fill="url(#ag-' + gid + '-wing)"/>' +
+      '<circle cx="' + (cx - 10) + '" cy="' + (cy - 6) + '" r="56" fill="url(#ag-' + gid + '-cor-c)"/>' +
+      '<circle cx="' + (cx + 12) + '" cy="' + (cy + 8) + '" r="54" fill="url(#ag-' + gid + '-cor-r)"/>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="50" fill="url(#ag-' + gid + '-cor-a)"/>' +
+      // Layered chromatic corona limb rings
+      '<circle cx="' + cx + '" cy="' + cy + '" r="30.2" fill="none" stroke="url(#ag-' + gid + '-ring)" stroke-width="4.2" stroke-opacity="' + (dark ? '0.34' : '0.28') + '"/>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="28.1" fill="none" stroke="url(#ag-' + gid + '-ring)" stroke-width="2.1" stroke-opacity="0.96"/>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="27.2" fill="none" stroke="url(#ag-' + gid + '-hot)" stroke-width="1.05"/>' +
+      // Dramatic Total Solar Eclipse pure #000000 occlusion core
+      '<circle cx="' + cx + '" cy="' + cy + '" r="26.8" fill="#000000"/>' +
+      // Incandescent diamond-ring pinpoint flare on upper-right solar limb
+      '<circle cx="' + fx + '" cy="' + fy + '" r="20" fill="url(#ag-' + gid + '-flare)"/>' +
+      '<circle cx="' + fx + '" cy="' + fy + '" r="6.8" fill="url(#ag-' + gid + '-flare-core)"/>' +
+      '<g transform="translate(' + fx + ' ' + fy + ') rotate(-16)">' +
+      (dark
+        ? ''
+        : '<line x1="-22" y1="0" x2="22" y2="0" stroke="#C98A18" stroke-opacity="0.45" stroke-width="2.0" stroke-linecap="round"/>' +
+          '<line x1="0" y1="-17" x2="0" y2="17" stroke="#9A48B8" stroke-opacity="0.38" stroke-width="1.8" stroke-linecap="round"/>') +
+      '<line x1="-25" y1="0" x2="25" y2="0" stroke="url(#ag-' + gid + '-sph)" stroke-width="1.2" stroke-linecap="round"/>' +
+      '<line x1="0" y1="-19" x2="0" y2="19" stroke="url(#ag-' + gid + '-spv)" stroke-width="1.05" stroke-linecap="round"/>' +
+      '<line x1="-7.5" y1="-7.5" x2="7.5" y2="7.5" stroke="' + p.flare + '" stroke-opacity="' + (dark ? '0.58' : '0.48') + '" stroke-width="0.65" stroke-linecap="round"/>' +
+      '<line x1="-7.5" y1="7.5" x2="7.5" y2="-7.5" stroke="' + p.flare + '" stroke-opacity="' + (dark ? '0.58' : '0.48') + '" stroke-width="0.65" stroke-linecap="round"/>' +
+      '</g>' +
+      '<circle cx="' + fx + '" cy="' + fy + '" r="2.2" fill="' + p.flare + '"/>' +
+      '<circle cx="' + fx + '" cy="' + fy + '" r="1.15" fill="#FFFFFF"/>' +
       '</svg>';
 
     stage.innerHTML = svg;
@@ -1022,61 +1151,59 @@
     stage.setAttribute('data-preview', 'monolith');
     stage.setAttribute('aria-hidden', 'true');
 
-    // R9 4-level Monolith Musée d'Orsay tonal color-block palette
+    // R10 Direction A Deep Botanical Viridian Canvas & 7-Pigment Rough Impasto palette
     const p = dark
       ? {
-          shell: '#090C13',
-          canvas: '#111622',
-          composerTop: '#131826',
-          composer: '#1A2031',
-          composerShadow: '0 8px 18px -5px rgba(0, 0, 0, 0.62), 0 1px 3px rgba(0, 0, 0, 0.34)',
-          ink: '#F8FAFC',
-          inkMuted: 'rgba(155, 167, 190, 0.48)',
-          gilt: '#F5BF3E',
-          signal: '#F25547',
-          sendBg: '#F25547',
-          selBg: '#212C46',
-          selInk: '#F8FAFC',
-          teleRule: 'rgba(246, 226, 184, 0.16)',
-          washBlue: '#254C9E',
-          washGold: '#F5BF3E',
-          washWarm: '#F25547',
-          ultraDeep: '#1C3985',
-          ultra: '#4E94FF',
-          gold: '#F5BF3E',
-          goldHi: '#FDE69E',
-          red: '#F25547',
-          violet: '#9D8BF9',
-          sienna: '#F28C38',
-          cream: '#FFFDF8',
-          bars: ['#4E94FF', '#F5BF3E', '#9D8BF9', '#F25547']
+          shell: '#0B110E',
+          canvas: '#121A16',
+          composerTop: '#151E19',
+          composer: '#1B2620',
+          composerShadow: '0 8px 18px -5px rgba(4, 10, 7, 0.68), 0 1px 3px rgba(4, 10, 7, 0.40)',
+          ink: '#F4F8F5',
+          inkMuted: 'rgba(154, 178, 163, 0.48)',
+          gilt: '#F5C84C',
+          signal: '#E64C7C',
+          sendBg: '#E64C7C',
+          sendShadow: '0 1.5px 5px -1px rgba(230, 76, 124, 0.48)',
+          selBg: '#24342B',
+          selInk: '#F4F8F5',
+          teleRule: 'rgba(244, 248, 245, 0.16)',
+          washViridian: '#1D4D38',
+          washGold: '#F5C42E',
+          washRose: '#E64C7C',
+          dabShadow: '#040806',
+          dabShadowOp: '0.62',
+          grooveCol: '#07100B',
+          grooveOp: '0.24',
+          linenCol: '#E6F4EC',
+          linenOp: '0.045',
+          bars: ['#34C285', '#F5C84C', '#E64C7C', '#EC8638']
         }
       : {
-          shell: '#EAE4DA',
-          canvas: '#FAF8F4',
-          composerTop: '#F2EDE4',
+          shell: '#DFEAE3',
+          canvas: '#F2F7F4',
+          composerTop: '#EBF3EE',
           composer: '#FFFFFF',
-          composerShadow: '0 4px 12px -3px rgba(17, 19, 24, 0.09), 0 1px 2px rgba(17, 19, 24, 0.05)',
-          ink: '#111318',
-          inkMuted: 'rgba(94, 102, 120, 0.42)',
-          gilt: '#D48B12',
-          signal: '#D93629',
-          sendBg: '#D93629',
-          selBg: '#E4E9F4',
-          selInk: '#111318',
-          teleRule: 'rgba(38, 32, 22, 0.15)',
-          washBlue: '#79ACE6',
-          washGold: '#F2C15A',
-          washWarm: '#E69B84',
-          ultraDeep: '#1D4ED8',
-          ultra: '#2563EB',
-          gold: '#D48B12',
-          goldHi: '#F5C760',
-          red: '#D93629',
-          violet: '#6D50E8',
-          sienna: '#D96B16',
-          cream: '#FFFDF8',
-          bars: ['#2563EB', '#D48B12', '#6D50E8', '#D93629']
+          composerShadow: '0 4px 12px -3px rgba(19, 29, 23, 0.10), 0 1px 2px rgba(19, 29, 23, 0.05)',
+          ink: '#131D17',
+          inkMuted: 'rgba(84, 108, 94, 0.44)',
+          gilt: '#B87A0A',
+          signal: '#D43A6C',
+          sendBg: '#D43A6C',
+          sendShadow: '0 1.5px 4px -1px rgba(212, 58, 108, 0.42)',
+          selBg: '#D2E4D9',
+          selInk: '#131D17',
+          teleRule: 'rgba(19, 29, 23, 0.15)',
+          washViridian: '#7CCBA4',
+          washGold: '#F5C42E',
+          washRose: '#F09BB6',
+          dabShadow: '#12241A',
+          dabShadowOp: '0.26',
+          grooveCol: '#13241B',
+          grooveOp: '0.18',
+          linenCol: '#1C3628',
+          linenOp: '0.04',
+          bars: ['#1E9862', '#D49A14', '#D43A6C', '#DC6A20']
         };
 
     stage.style.setProperty('--p-shell', p.shell);
@@ -1089,53 +1216,239 @@
     stage.style.setProperty('--p-gilt', p.gilt);
     stage.style.setProperty('--p-signal', p.signal);
     stage.style.setProperty('--p-send-bg', p.sendBg);
+    stage.style.setProperty('--p-send-shadow', p.sendShadow);
     stage.style.setProperty('--p-sel-bg', p.selBg);
     stage.style.setProperty('--p-sel-ink', p.selInk);
     stage.style.setProperty('--p-row-radius', '5px');
     stage.style.setProperty('--p-stroke-radius', '2px');
     stage.style.setProperty('--p-tele-rule', p.teleRule);
 
-    const gid = dark ? 'md' : 'ml';
-    const op = dark ? 0.90 : 0.82;
-    const hiOp = dark ? 0.50 : 0.68;
+    // 7 lively oil pigments: Rose, Viridian, Cadmium Yellow, Tangerine, Cobalt, Violet, Titanium Cream
+    const PIG = {
+      R: '#E64C7C',
+      V: '#2EB87B',
+      Y: '#F5C42E',
+      T: '#F07D2E',
+      B: '#3B70DE',
+      P: '#9E5EE6',
+      C: '#F5EFE2'
+    };
 
-    // Musée d'Orsay wet imprimatura washes + overlapping curved impasto oil ribbons (zero double-border cages)
+    function renderImpastoDab(x, y, w, h, ang, key, variant) {
+      const col = PIG[key];
+      const hw = w / 2;
+      const hh = h / 2;
+      let d;
+      if (variant === 0) {
+        d =
+          'M' +
+          (-hw + 1.2).toFixed(1) +
+          ' ' +
+          (-hh + 0.5).toFixed(1) +
+          ' L' +
+          (hw - 0.6).toFixed(1) +
+          ' ' +
+          (-hh - 0.4).toFixed(1) +
+          ' L' +
+          (hw + 1.0).toFixed(1) +
+          ' ' +
+          (-hh * 0.15).toFixed(1) +
+          ' L' +
+          (hw - 1.2).toFixed(1) +
+          ' ' +
+          (hh + 0.3).toFixed(1) +
+          ' L' +
+          (-hw + 0.4).toFixed(1) +
+          ' ' +
+          (hh - 0.5).toFixed(1) +
+          ' L' +
+          (-hw - 0.8).toFixed(1) +
+          ' ' +
+          (hh * 0.1).toFixed(1) +
+          ' Z';
+      } else if (variant === 1) {
+        d =
+          'M' +
+          (-hw).toFixed(1) +
+          ' ' +
+          (-hh + 0.8).toFixed(1) +
+          ' L' +
+          (hw * 0.72).toFixed(1) +
+          ' ' +
+          (-hh - 0.5).toFixed(1) +
+          ' L' +
+          (hw + 0.8).toFixed(1) +
+          ' ' +
+          (-hh * 0.32).toFixed(1) +
+          ' L' +
+          (hw - 0.4).toFixed(1) +
+          ' ' +
+          (hh - 0.3).toFixed(1) +
+          ' L' +
+          (-hw * 0.85).toFixed(1) +
+          ' ' +
+          (hh + 0.6).toFixed(1) +
+          ' L' +
+          (-hw - 0.6).toFixed(1) +
+          ' 0 Z';
+      } else {
+        d =
+          'M' +
+          (-hw + 0.6).toFixed(1) +
+          ' ' +
+          (-hh - 0.3).toFixed(1) +
+          ' L' +
+          (hw - 1.0).toFixed(1) +
+          ' ' +
+          (-hh + 0.5).toFixed(1) +
+          ' L' +
+          (hw + 0.6).toFixed(1) +
+          ' ' +
+          (hh * 0.35).toFixed(1) +
+          ' L' +
+          (hw - 1.5).toFixed(1) +
+          ' ' +
+          (hh + 0.4).toFixed(1) +
+          ' L' +
+          (-hw - 0.5).toFixed(1) +
+          ' ' +
+          (hh - 0.6).toFixed(1) +
+          ' L' +
+          (-hw + 0.3).toFixed(1) +
+          ' ' +
+          (-hh * 0.2).toFixed(1) +
+          ' Z';
+      }
+
+      const isCream = key === 'C';
+      const fillOp = dark ? (isCream ? '0.94' : '0.96') : isCream ? '0.96' : '0.92';
+      const crestCol = isCream ? '#FFFFFF' : '#F5EFE2';
+      const crestOp = dark ? (isCream ? '0.86' : '0.62') : isCream ? '0.90' : '0.72';
+      const crestW = Math.max(1.0, Math.min(1.85, h * 0.15)).toFixed(2);
+      const grooveW = Math.max(0.75, Math.min(1.3, h * 0.11)).toFixed(2);
+      const creamRim = !dark && isCream ? ' stroke="#CFC6B4" stroke-opacity="0.45" stroke-width="0.6"' : '';
+
+      return (
+        '<g transform="translate(' +
+        x +
+        ' ' +
+        y +
+        ') rotate(' +
+        ang +
+        ')">' +
+        '<path d="' +
+        d +
+        '" transform="translate(1.8 2.5)" fill="' +
+        p.dabShadow +
+        '" fill-opacity="' +
+        p.dabShadowOp +
+        '"/>' +
+        '<path d="' +
+        d +
+        '" fill="' +
+        col +
+        '" fill-opacity="' +
+        fillOp +
+        '"' +
+        creamRim +
+        '/>' +
+        '<path d="M' +
+        (-hw * 0.66).toFixed(1) +
+        ' ' +
+        (hh * 0.28).toFixed(1) +
+        ' Q0 ' +
+        (hh * 0.42).toFixed(1) +
+        ' ' +
+        (hw * 0.64).toFixed(1) +
+        ' ' +
+        (hh * 0.22).toFixed(1) +
+        '" fill="none" stroke="' +
+        p.grooveCol +
+        '" stroke-opacity="' +
+        p.grooveOp +
+        '" stroke-width="' +
+        grooveW +
+        '" stroke-linecap="round"/>' +
+        '<path d="M' +
+        (-hw * 0.72).toFixed(1) +
+        ' ' +
+        (-hh * 0.44).toFixed(1) +
+        ' Q0 ' +
+        (-hh * 0.62).toFixed(1) +
+        ' ' +
+        (hw * 0.68).toFixed(1) +
+        ' ' +
+        (-hh * 0.36).toFixed(1) +
+        '" fill="none" stroke="' +
+        crestCol +
+        '" stroke-opacity="' +
+        crestOp +
+        '" stroke-width="' +
+        crestW +
+        '" stroke-linecap="round"/>' +
+        '</g>'
+      );
+    }
+
+    // Layered chunky tilted palette-knife dabs [x, y, w, h, angle, pigmentKey, variant]
+    const dabDefs = [
+      [194, 42, 42, 13, -24, 'V', 0],
+      [246, 30, 46, 14, -14, 'V', 2],
+      [286, 56, 40, 13, 18, 'B', 1],
+      [216, 78, 44, 14, -18, 'P', 0],
+      [268, 92, 42, 13, -10, 'V', 1],
+      [182, 108, 36, 11, -26, 'V', 2],
+      [222, 26, 34, 11, -20, 'P', 1],
+      [274, 24, 32, 11, 12, 'T', 0],
+      [186, 66, 34, 12, -30, 'R', 1],
+      [238, 52, 38, 12, -16, 'Y', 0],
+      [296, 40, 28, 10, 24, 'R', 2],
+      [258, 70, 36, 12, -8, 'T', 1],
+      [198, 96, 32, 11, -14, 'Y', 2],
+      [242, 108, 36, 12, 8, 'B', 0],
+      [294, 86, 30, 11, -22, 'P', 2],
+      [274, 120, 34, 11, -12, 'R', 0],
+      [216, 126, 28, 9.5, -6, 'T', 1],
+      [218, 54, 30, 10, -24, 'R', 0],
+      [254, 42, 28, 9.5, -10, 'C', 1],
+      [276, 68, 28, 10, 14, 'Y', 2],
+      [236, 86, 30, 10, -18, 'V', 0],
+      [298, 108, 24, 9, 16, 'Y', 1],
+      [198, 78, 22, 7.5, -28, 'C', 0],
+      [260, 102, 20, 7, -12, 'C', 2],
+      [286, 48, 18, 6.5, -18, 'C', 1]
+    ];
+
+    let dabsSvg = '';
+    for (let i = 0; i < dabDefs.length; i++) {
+      const d = dabDefs[i];
+      dabsSvg += renderImpastoDab(d[0], d[1], d[2], d[3], d[4], d[5], d[6]);
+    }
+
+    const gid = dark ? 'md' : 'ml';
+
+    // Deep Botanical Viridian woven linen canvas + vibrant rough 7-pigment impasto palette-knife dabs
     const svg =
       '<svg class="ag-st-art-svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
       '<defs>' +
-      '<radialGradient id="ag-' + gid + '-wb" cx="0.72" cy="0.28" r="0.52">' +
-      '<stop offset="0%" stop-color="' + p.washGold + '" stop-opacity="' + (dark ? '0.32' : '0.30') + '"/>' +
-      '<stop offset="48%" stop-color="' + p.washBlue + '" stop-opacity="' + (dark ? '0.36' : '0.24') + '"/>' +
+      '<pattern id="ag-' + gid + '-linen" width="6" height="6" patternUnits="userSpaceOnUse">' +
+      '<path d="M0 3 H6 M3 0 V6" stroke="' + p.linenCol + '" stroke-opacity="' + p.linenOp + '" stroke-width="0.6"/>' +
+      '</pattern>' +
+      '<radialGradient id="ag-' + gid + '-wv" cx="0.76" cy="0.34" r="0.54">' +
+      '<stop offset="0%" stop-color="' + p.washGold + '" stop-opacity="' + (dark ? '0.16' : '0.18') + '"/>' +
+      '<stop offset="48%" stop-color="' + p.washViridian + '" stop-opacity="' + (dark ? '0.42' : '0.26') + '"/>' +
       '<stop offset="100%" stop-color="' + p.canvas + '" stop-opacity="0"/>' +
       '</radialGradient>' +
-      '<radialGradient id="ag-' + gid + '-ww" cx="0.82" cy="0.62" r="0.44">' +
-      '<stop offset="0%" stop-color="' + p.washWarm + '" stop-opacity="' + (dark ? '0.22' : '0.20') + '"/>' +
-      '<stop offset="56%" stop-color="' + p.washBlue + '" stop-opacity="' + (dark ? '0.20' : '0.14') + '"/>' +
+      '<radialGradient id="ag-' + gid + '-wr" cx="0.82" cy="0.64" r="0.42">' +
+      '<stop offset="0%" stop-color="' + p.washRose + '" stop-opacity="' + (dark ? '0.18' : '0.16') + '"/>' +
+      '<stop offset="56%" stop-color="' + p.washViridian + '" stop-opacity="' + (dark ? '0.22' : '0.14') + '"/>' +
       '<stop offset="100%" stop-color="' + p.canvas + '" stop-opacity="0"/>' +
       '</radialGradient>' +
       '</defs>' +
-      '<rect x="80" y="0" width="240" height="200" fill="url(#ag-' + gid + '-wb)"/>' +
-      '<rect x="80" y="0" width="240" height="200" fill="url(#ag-' + gid + '-ww)"/>' +
-      // Broad wet imprimatura celestial sweep
-      '<path d="M156 42 C192 16 242 20 278 44 C294 55 304 61 314 57" fill="none" stroke="' + p.ultraDeep + '" stroke-opacity="' + (dark ? '0.62' : '0.26') + '" stroke-width="18" stroke-linecap="round"/>' +
-      // Ribbon 1: Sweeping Ultramarine impasto current
-      '<path d="M168 44 C198 24 240 27 272 48 C286 58 298 61 308 55" fill="none" stroke="' + p.ultra + '" stroke-opacity="' + op + '" stroke-width="9.5" stroke-linecap="round"/>' +
-      '<path d="M174 41 C202 24 238 27 268 46" fill="none" stroke="' + p.cream + '" stroke-opacity="' + (hiOp * 0.58) + '" stroke-width="1.35" stroke-linecap="round"/>' +
-      // Ribbon 2: Cobalt Violet counter-arc
-      '<path d="M190 64 C218 46 256 48 286 68 C295 74 303 77 310 74" fill="none" stroke="' + p.violet + '" stroke-opacity="' + (op * 0.88) + '" stroke-width="8" stroke-linecap="round"/>' +
-      '<path d="M196 61 C222 46 254 48 282 65" fill="none" stroke="' + p.cream + '" stroke-opacity="' + (hiOp * 0.52) + '" stroke-width="1.15" stroke-linecap="round"/>' +
-      // Ribbon 3: Luminous Cadmium Gold celestial swirl
-      '<path d="M158 84 C192 66 234 66 268 85 C284 94 298 96 310 89" fill="none" stroke="' + p.gold + '" stroke-opacity="0.94" stroke-width="9.2" stroke-linecap="round"/>' +
-      '<path d="M165 81 C195 66 232 67 264 83" fill="none" stroke="' + p.goldHi + '" stroke-opacity="0.88" stroke-width="2.8" stroke-linecap="round"/>' +
-      '<path d="M170 79 C197 66 229 67 258 80" fill="none" stroke="' + p.cream + '" stroke-opacity="' + hiOp + '" stroke-width="1.2" stroke-linecap="round"/>' +
-      // Ribbon 4: Bold Alizarin Crimson + Burnt Sienna twilight horizon stroke
-      '<path d="M206 102 C234 93 264 95 294 107" fill="none" stroke="' + p.sienna + '" stroke-opacity="0.72" stroke-width="8.5" stroke-linecap="round"/>' +
-      '<path d="M212 101 C238 93 266 95 292 106" fill="none" stroke="' + p.red + '" stroke-opacity="0.94" stroke-width="6.2" stroke-linecap="round"/>' +
-      '<path d="M218 99 C240 93 264 94 286 103" fill="none" stroke="' + p.cream + '" stroke-opacity="' + (hiOp * 0.68) + '" stroke-width="1.1" stroke-linecap="round"/>' +
-      // Shimmering Impressionist horizontal reflections
-      '<path d="M174 118 Q202 114 230 118" fill="none" stroke="' + p.ultra + '" stroke-opacity="' + (dark ? '0.64' : '0.50') + '" stroke-width="4.4" stroke-linecap="round"/>' +
-      '<path d="M234 122 Q262 119 290 123" fill="none" stroke="' + p.gold + '" stroke-opacity="' + (dark ? '0.74' : '0.58') + '" stroke-width="4" stroke-linecap="round"/>' +
-      '<path d="M198 132 Q226 129 254 133" fill="none" stroke="' + p.violet + '" stroke-opacity="' + (dark ? '0.54' : '0.42') + '" stroke-width="3.2" stroke-linecap="round"/>' +
+      '<rect x="80" y="0" width="240" height="200" fill="url(#ag-' + gid + '-linen)"/>' +
+      '<rect x="80" y="0" width="240" height="200" fill="url(#ag-' + gid + '-wv)"/>' +
+      '<rect x="80" y="0" width="240" height="200" fill="url(#ag-' + gid + '-wr)"/>' +
+      dabsSvg +
       '</svg>';
 
     stage.innerHTML = svg;

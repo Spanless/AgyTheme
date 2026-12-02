@@ -695,16 +695,17 @@ button:focus-visible {
 }
 
 /* ------------------------------------------------------------
-   Artwork 2: Eclipse (日蚀暗房) — R9 Zeiss Optical Slate Tonal Color Blocks
+   Artwork 2: Eclipse (日蚀星穹) — R10 Pure Cosmic Void & Chromatic Corona
    ------------------------------------------------------------ */
 
 .ag-st-stage[data-preview="eclipse"] {
   background: var(--p-canvas);
 }
 
-/* Single-Slab Borderless Optical Mini Composer + Champagne-Titanium / Obsidian Key */
+/* Single-Slab Borderless Cosmic Mini Composer + 2px Multi-Spectral Corona Hairline */
 
 .ag-st-eclipse-well {
+  position: relative;
   width: 60%;
   padding: 0;
   border: none;
@@ -712,6 +713,35 @@ button:focus-visible {
   background: var(--p-composer);
   box-shadow: var(--p-composer-shadow);
   overflow: hidden;
+}
+
+.ag-st-stage[data-preview="eclipse"] .ag-st-eclipse-well::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(
+    --p-corona-line,
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(88, 196, 220, 0.42) 15%,
+      rgba(200, 122, 232, 0.56) 35%,
+      rgba(247, 185, 85, 0.92) 56%,
+      rgba(255, 253, 245, 0.98) 62%,
+      rgba(217, 104, 168, 0.48) 82%,
+      transparent 100%
+    )
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ag-st-stage[data-preview="eclipse"] .ag-st-mini-top {
+  height: 8px;
+  padding-top: 2px;
 }
 
 .ag-st-eclipse-prism {
@@ -740,11 +770,11 @@ button:focus-visible {
   height: 12px;
   border-radius: 3.5px;
   background: var(--p-send-bg, var(--p-accent));
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.30);
+  box-shadow: var(--p-send-shadow, 0 0 8px -1px rgba(245, 196, 81, 0.48));
 }
 
 /* ------------------------------------------------------------
-   Artwork 3: Monolith (印象油画) — R9 Musée d'Orsay Tonal Color Blocks
+   Artwork 3: Monolith (印象厚涂) — R10 Deep Botanical Viridian & Multi-Pigment Impasto
    ------------------------------------------------------------ */
 
 .ag-st-stage[data-preview="monolith"] {
@@ -773,9 +803,10 @@ button:focus-visible {
   background: linear-gradient(90deg, var(--p-gilt, var(--p-ink-muted)) 0%, transparent 100%);
 }
 
-/* Single-Slab Borderless Gallery Mini Composer + Alizarin Crimson Key */
+/* Single-Slab Borderless Viridian Mini Composer + 3px Multi-Pigment Impasto Rim */
 
 .ag-st-mono-well {
+  position: relative;
   width: 60%;
   padding: 0;
   border: none;
@@ -783,6 +814,49 @@ button:focus-visible {
   background: var(--p-composer);
   box-shadow: var(--p-composer-shadow);
   overflow: hidden;
+}
+
+.ag-st-stage[data-preview="monolith"] .ag-st-mono-well::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(245, 239, 226, 0.36) 0%,
+      rgba(245, 239, 226, 0.06) 45%,
+      rgba(6, 12, 9, 0.26) 100%
+    ),
+    var(
+      --p-impasto-rim,
+      linear-gradient(
+        90deg,
+        #E64C7C 0%,
+        #E64C7C 15%,
+        #2EB87B 18%,
+        #2EB87B 34%,
+        #F5C42E 37%,
+        #F5C42E 51%,
+        #F07D2E 54%,
+        #F07D2E 67%,
+        #3B70DE 70%,
+        #3B70DE 81%,
+        #9E5EE6 84%,
+        #9E5EE6 93%,
+        #F5EFE2 95%,
+        #F5EFE2 100%
+      )
+    );
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ag-st-stage[data-preview="monolith"] .ag-st-mini-top {
+  height: 9px;
+  padding-top: 3px;
 }
 
 .ag-st-mono-draft {
@@ -809,8 +883,8 @@ button:focus-visible {
   width: 14px;
   height: 12px;
   border-radius: 3px;
-  background: var(--p-send-bg, var(--p-signal, #F25547));
-  box-shadow: 0 1.5px 4px -1px rgba(242, 85, 71, 0.44);
+  background: var(--p-send-bg, var(--p-signal, #E64C7C));
+  box-shadow: var(--p-send-shadow, 0 1.5px 4px -1px rgba(230, 76, 124, 0.44));
 }
 
 .ag-st-stage[data-preview="monolith"] .ag-st-tele-bars {
