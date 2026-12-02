@@ -1528,4 +1528,359 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
     sandbox.dispatchEvent({ type: 'message', source: studioWin, data: { type: 'agytheme:studio-reconnect', tab: 'settings' } });
     expect(iframeEl.src).toBe('plugin://agytheme--agytheme-66666/studio?token=paneTok2');
   });
+
+  test('25-sidebar-entry delegates sidebar button clicks across hot re-injections and evicts legacy zombie listeners', () => {
+    type MiniNode = {
+      tagName: string;
+      id: string;
+      type: string;
+      title: string;
+      className: string;
+      innerHTML: string;
+      textContent: string;
+      src: string;
+      isConnected: boolean;
+      parentNode: MiniNode | null;
+      parentElement: MiniNode | null;
+      children: MiniNode[];
+      style: Record<string, string>;
+      attrs: Map<string, string>;
+      classes: Set<string>;
+      listeners: Map<string, ((e: unknown) => void)[]>;
+      onclick: ((e: unknown) => void) | null;
+      onload: (() => void) | null;
+      contentWindow: { postMessage: (msg: unknown) => void } | null;
+      get nextSibling(): MiniNode | null;
+      getAttribute(k: string): string | null;
+      setAttribute(k: string, v: string): void;
+      removeAttribute(k: string): void;
+      hasAttribute(k: string): boolean;
+      classList: { add(c: string): void; remove(c: string): void; contains(c: string): boolean };
+      addEventListener(t: string, fn: (e: unknown) => void): void;
+      click(): void;
+      appendChild(c: MiniNode): MiniNode;
+      insertBefore(c: MiniNode, ref: MiniNode | null): MiniNode;
+      replaceChild(next: MiniNode, prev: MiniNode): MiniNode;
+      remove(): void;
+      contains(target: MiniNode | null): boolean;
+      querySelector(sel: string): MiniNode | null;
+      querySelectorAll(sel: string): MiniNode[];
+      closest(sel: string): MiniNode | null;
+      getBoundingClientRect(): { left: number; top: number; right: number; bottom: number; width: number; height: number };
+    };
+
+    const byId = new Map<string, MiniNode>();
+    const makeNode = (tag: string, initAttrs?: Record<string, string>, text = ''): MiniNode => {
+      const attrs = new Map<string, string>(Object.entries(initAttrs || {}));
+      const classes = new Set<string>((attrs.get('class') || '').split(/\s+/).filter(Boolean));
+      const listeners = new Map<string, ((e: unknown) => void)[]>();
+      let _id = attrs.get('id') || '';
+      const node: MiniNode = {
+        tagName: tag.toUpperCase(),
+        get id() { return _id; },
+        set id(v: string) {
+          if (_id && byId.get(_id) === node) byId.delete(_id);
+          _id = v;
+          if (v) byId.set(v, node);
+        },
+        type: '',
+        title: '',
+        className: attrs.get('class') || '',
+        innerHTML: '',
+        textContent: text,
+        src: '',
+        isConnected: true,
+        parentNode: null,
+        parentElement: null,
+        children: [],
+        style: {},
+        attrs,
+        classes,
+        listeners,
+        onclick: null,
+        onload: null,
+        contentWindow: tag.toLowerCase() === 'iframe' ? { postMessage() {} } : null,
+        get nextSibling() {
+          if (!node.parentNode) return null;
+          const idx = node.parentNode.children.indexOf(node);
+          return idx >= 0 && idx + 1 < node.parentNode.children.length ? node.parentNode.children[idx + 1] : null;
+        },
+        getAttribute(k: string) { return k === 'id' ? (node.id || null) : (attrs.get(k) ?? null); },
+        setAttribute(k: string, v: string) { attrs.set(k, String(v)); if (k === 'id') node.id = String(v); },
+        removeAttribute(k: string) { attrs.delete(k); },
+        hasAttribute(k: string) { return attrs.has(k); },
+        classList: {
+          add(c: string) { classes.add(c); },
+          remove(c: string) { classes.delete(c); },
+          contains(c: string) { return classes.has(c); }
+        },
+        addEventListener(t: string, fn: (e: unknown) => void) {
+          const list = listeners.get(t) || [];
+          list.push(fn);
+          listeners.set(t, list);
+        },
+        click() {
+          const ev = { preventDefault() {}, stopPropagation() {}, target: node };
+          if (typeof node.onclick === 'function') node.onclick(ev);
+          for (const fn of listeners.get('click') || []) fn(ev);
+        },
+        appendChild(c: MiniNode) {
+          c.parentNode = node;
+          c.parentElement = node;
+          node.children.push(c);
+          if (c.id) byId.set(c.id, c);
+          return c;
+        },
+        insertBefore(c: MiniNode, ref: MiniNode | null) {
+          c.parentNode = node;
+          c.parentElement = node;
+          const idx = ref ? node.children.indexOf(ref) : -1;
+          if (idx >= 0) node.children.splice(idx, 0, c);
+          else node.children.push(c);
+          if (c.id) byId.set(c.id, c);
+          return c;
+        },
+        replaceChild(next: MiniNode, prev: MiniNode) {
+          const idx = node.children.indexOf(prev);
+          if (idx >= 0) {
+            node.children[idx] = next;
+            next.parentNode = node;
+            next.parentElement = node;
+            prev.parentNode = null;
+            prev.parentElement = null;
+            if (prev.id && byId.get(prev.id) === prev) byId.delete(prev.id);
+            if (next.id) byId.set(next.id, next);
+          }
+          return prev;
+        },
+        remove() {
+          if (node.parentNode) {
+            const idx = node.parentNode.children.indexOf(node);
+            if (idx >= 0) node.parentNode.children.splice(idx, 1);
+            node.parentNode = null;
+            node.parentElement = null;
+          }
+          if (node.id && byId.get(node.id) === node) byId.delete(node.id);
+        },
+        contains(target: MiniNode | null) {
+          let cur = target;
+          while (cur) {
+            if (cur === node) return true;
+            cur = cur.parentNode;
+          }
+          return false;
+        },
+        querySelector(sel: string) { return node.querySelectorAll(sel)[0] || null; },
+        querySelectorAll(sel: string) {
+          const out: MiniNode[] = [];
+          const walk = (n: MiniNode) => {
+            for (const c of n.children) {
+              if (
+                (sel.includes('a') && c.tagName === 'A') ||
+                (sel.includes('button') && c.tagName === 'BUTTON') ||
+                (sel.includes('aside') && c.tagName === 'ASIDE') ||
+                (sel.includes('.bg-sidebar') && c.classes.has('bg-sidebar'))
+              ) {
+                out.push(c);
+              }
+              walk(c);
+            }
+          };
+          walk(node);
+          return out;
+        },
+        closest() { return null; },
+        getBoundingClientRect() { return { left: 0, top: 0, right: 240, bottom: 720, width: 240, height: 720 }; }
+      };
+      if (node.id) byId.set(node.id, node);
+      return node;
+    };
+
+    const body = makeNode('body');
+    const sidebar = makeNode('aside', { class: 'bg-sidebar' });
+    const navList = makeNode('ul');
+    const skillsLi = makeNode('li');
+    const skillsAnchor = makeNode('a', { href: '/customizations' }, '技能与自定义');
+    skillsLi.appendChild(skillsAnchor);
+    navList.appendChild(skillsLi);
+    sidebar.appendChild(navList);
+    body.appendChild(sidebar);
+
+    const sandbox = createSandbox({
+      __AG_BOOT_PAYLOAD__: {
+        version: '9.0.0-gen1',
+        platform: 'darwin',
+        enabled: true,
+        theme: 'washi',
+        preset: 'dark',
+        studioUrl: 'http://127.0.0.1:50658/studio?token=deadGen1',
+        modules: { theme: true, i18n: false, metrics: false }
+      },
+      URL,
+      location: { pathname: '/c/aaa', href: 'https://127.0.0.1:50619/c/aaa', search: '' }
+    });
+    sandbox.document.body = body;
+    sandbox.document.createElement = (tag: string) => makeNode(tag);
+    sandbox.document.getElementById = (id: string) => byId.get(id) || null;
+    sandbox.document.querySelectorAll = (sel: string) => body.querySelectorAll(sel);
+    sandbox.document.querySelector = (sel: string) => body.querySelector(sel);
+
+    const code = [
+      readRuntimePart('00-head.js'),
+      readRuntimePart('20-theme-sync.js'),
+      readRuntimePart('25-sidebar-entry.js'),
+      readRuntimePart('90-tail.js')
+    ].join('\n');
+
+    // Gen 1 mounts #ag-sidebar-studio-btn pointing to port 50658 (without opening Studio yet).
+    vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
+    const btnGen1 = byId.get('ag-sidebar-studio-btn');
+    expect(btnGen1).toBeDefined();
+    expect(btnGen1?.getAttribute('data-ag-click-delegated')).toBe('1');
+
+    // Gen 2 hot-reinjects with live port 55153 while #ag-sidebar-studio-btn stays mounted.
+    sandbox.__AG_BOOT_PAYLOAD__ = {
+      version: '9.0.0-gen2',
+      platform: 'darwin',
+      enabled: true,
+      theme: 'washi',
+      preset: 'dark',
+      studioUrl: 'http://127.0.0.1:55153/studio?token=liveGen2',
+      modules: { theme: true, i18n: false, metrics: false }
+    };
+    vm.runInContext(`(() => { const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}\n})()`, sandbox);
+
+    // Clicking the reused sidebar button MUST open Gen 2's live port (55153), never Gen 1's dead port (50658).
+    byId.get('ag-sidebar-studio-btn')?.click();
+    const iframe = byId.get('ag-studio-iframe');
+    expect(sandbox.__ag_studio_open).toBe(true);
+    expect(iframe?.src).toBe('http://127.0.0.1:55153/studio?token=liveGen2');
+
+    // Second click cleanly closes Studio (no double-toggle from stacked listeners).
+    byId.get('ag-sidebar-studio-btn')?.click();
+    expect(sandbox.__ag_studio_open).toBe(false);
+
+    // Simulate a legacy pre-fix button already in a live window (no data-ag-click-delegated, stale addEventListener).
+    let staleListenerFired = false;
+    const curBtn = byId.get('ag-sidebar-studio-btn')!;
+    const legacyBtn = makeNode('button', { id: 'ag-sidebar-studio-btn' }, 'AgyTheme');
+    legacyBtn.addEventListener('click', () => {
+      staleListenerFired = true;
+    });
+    curBtn.parentNode!.replaceChild(legacyBtn, curBtn);
+    expect(byId.get('ag-sidebar-studio-btn')).toBe(legacyBtn);
+
+    // Gen 3 hot-reinjects -> must replace the legacy button node in-place, evicting its stale listener.
+    sandbox.__AG_BOOT_PAYLOAD__ = {
+      version: '9.0.0-gen3',
+      platform: 'darwin',
+      enabled: true,
+      theme: 'washi',
+      preset: 'dark',
+      studioUrl: 'http://127.0.0.1:57777/studio?token=liveGen3',
+      modules: { theme: true, i18n: false, metrics: false }
+    };
+    vm.runInContext(`(() => { const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}\n})()`, sandbox);
+    const upgradedBtn = byId.get('ag-sidebar-studio-btn');
+    expect(upgradedBtn).toBeDefined();
+    expect(upgradedBtn).not.toBe(legacyBtn);
+    expect(upgradedBtn?.getAttribute('data-ag-click-delegated')).toBe('1');
+    upgradedBtn?.click();
+    expect(staleListenerFired).toBe(false);
+    expect(sandbox.__ag_studio_open).toBe(true);
+    expect(byId.get('ag-studio-iframe')?.src).toBe('http://127.0.0.1:57777/studio?token=liveGen3');
+  });
+
+  test('core/studio/studio.js boots in DOM, renders all 4 theme exhibition cards, and emits agytheme:ready', async () => {
+    const studioJs = fs.readFileSync(path.join(ROOT_DIR, 'core', 'studio', 'studio.js'), 'utf8');
+    const byId = new Map<string, Record<string, unknown>>();
+    const makeEl = (tag: string): Record<string, unknown> => {
+      const attrs = new Map<string, string>();
+      const classes = new Set<string>();
+      const children: Record<string, unknown>[] = [];
+      let _id = '';
+      const el: Record<string, unknown> = {
+        tagName: tag.toUpperCase(),
+        get id() { return _id; },
+        set id(v: string) { _id = String(v); if (_id) byId.set(_id, el); },
+        className: '',
+        textContent: '',
+        innerHTML: '',
+        disabled: false,
+        type: '',
+        children,
+        style: { setProperty() {}, removeProperty() {} },
+        classList: {
+          add(...c: string[]) { for (const x of c) classes.add(x); },
+          remove(...c: string[]) { for (const x of c) classes.delete(x); },
+          toggle(c: string, force?: boolean) { if (force === undefined ? !classes.has(c) : force) classes.add(c); else classes.delete(c); },
+          contains(c: string) { return classes.has(c); }
+        },
+        setAttribute(k: string, v: string) { attrs.set(k, String(v)); if (k === 'id') this.id = String(v); },
+        getAttribute(k: string) { return attrs.get(k) ?? null; },
+        removeAttribute(k: string) { attrs.delete(k); },
+        appendChild(c: Record<string, unknown>) { children.push(c); return c; },
+        replaceChildren(...c: Record<string, unknown>[]) { children.length = 0; children.push(...c); },
+        addEventListener() {},
+        querySelectorAll() { return []; },
+        querySelector() { return null; },
+        focus() {}
+      };
+      return el;
+    };
+    const rootEl = makeEl('html');
+    const headEl = makeEl('head');
+    const bodyEl = makeEl('body');
+    const posted: Array<{ type?: string; page?: string }> = [];
+    const ctx: Record<string, unknown> = {
+      URL, URLSearchParams, Map, Set, Object, Array, String, Number, Boolean, Date, Math, RegExp, Error, Promise, JSON, parseInt, parseFloat, isNaN,
+      setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1, clearInterval: () => {},
+      AbortController,
+      fetch: async (url: string) => {
+        if (url.includes('/api/settings')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              version: '0.2.0',
+              config: { theme: 'washi', preset: 'dark', autoUpdate: true, telemetryLayout: 'compact', cacheScope: 'turn', modules: { theme: true, i18n: true, metrics: true, zoomShortcuts: true, deadlockHealer: true, customCss: true } },
+              themes: [
+                { id: 'washi', name: '宣纸朱砂', description: 'test', swatches: { dark: ['#0C0C0E', '#141417', '#1C1B20', '#F25C3B'], light: ['#ECE6DA', '#FAF7F0', '#FFFFFF', '#D93E1E'] } },
+                { id: 'eclipse', name: '日蚀暗房', description: 'test', swatches: { dark: ['#080A0F', '#10131B', '#181D28', '#F2C97D'], light: ['#E7EBF1', '#F8F9FB', '#FFFFFF', '#C48A18'] } },
+                { id: 'monolith', name: '印象油画', description: 'test', swatches: { dark: ['#090C13', '#111622', '#1A2031', '#F25547'], light: ['#EAE4DA', '#FAF8F4', '#FFFFFF', '#D93629'] } },
+                { id: 'classic', name: '原生纯净', description: 'test', swatches: { dark: ['#0E0F12', '#15161A', '#1E2026', '#4C8DFF'], light: ['#EBECEF', '#F9FAFB', '#FFFFFF', '#2B7FFF'] } }
+              ],
+              update: { phase: 'idle' }
+            })
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({ ok: true, summary: '运行正常', cdpReachable: true }) };
+      },
+      document: {
+        documentElement: rootEl,
+        head: headEl,
+        body: bodyEl,
+        createElement: makeEl,
+        getElementById: (id: string) => byId.get(id) || null,
+        querySelectorAll: () => [],
+        querySelector: () => null
+      },
+      sessionStorage: { getItem: () => '', setItem: () => {} },
+      console
+    };
+    ctx.window = {
+      location: { search: '?token=testTok', href: 'http://127.0.0.1:55153/studio?token=testTok' },
+      history: { replaceState() {} },
+      parent: { postMessage(m: { type?: string; page?: string }) { posted.push(m); } },
+      addEventListener() {},
+      matchMedia: () => ({ matches: true })
+    };
+    vm.runInNewContext(`(function () {\n${studioJs}\n})();`, ctx);
+    await new Promise((r) => setTimeout(r, 25));
+
+    expect((rootEl.getAttribute as (k: string) => string | null)('data-ag-theme-mode')).toBe('dark');
+    expect(posted.some((m) => m.type === 'agytheme:ready' && m.page === 'studio')).toBe(true);
+    const grid = byId.get('ag-st-grid') as { children?: unknown[] } | undefined;
+    expect(grid?.children?.length).toBeGreaterThanOrEqual(4);
+  });
 });

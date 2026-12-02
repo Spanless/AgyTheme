@@ -42,8 +42,10 @@
         }
       } catch (e) {}
       window.__ag_studio_open = false;
+      window.__ag_studio_ready = false;
       window.__ag_open_studio = null;
       window.__ag_close_studio = null;
+      window.__ag_toggle_studio = null;
       postStudioAvailabilityToPanes(false);
     }
 
@@ -53,6 +55,9 @@
     }
 
     let studioReady = false;
+    let studioLoadAt = 0;
+    let studioLoadTimer = 0;
+    let studioFallbackTried = false;
     let pendingTab = '';
     let nativeNavDetected = false;
     let sidebarObs = null;
@@ -66,24 +71,31 @@
     let routePoll = 0;
     let lastOpenPath = '';
 
-    function resolveStudioUrl() {
+    function resolvePaneDerivedUrl() {
       try {
-        if (boot && typeof boot.studioUrl === 'string' && boot.studioUrl.trim()) {
-          window.__ag_studio_url = boot.studioUrl.trim();
-          return window.__ag_studio_url;
-        }
         if (document.querySelector) {
           const paneFrame = document.querySelector(PANE_FRAME_SEL);
           if (paneFrame && paneFrame.src && typeof URL === 'function') {
             const u = new URL(paneFrame.src);
             u.pathname = '/studio';
             u.searchParams.delete('conversationId');
-            const derived = u.toString();
-            if (derived) {
-              window.__ag_studio_url = derived;
-              return derived;
-            }
+            return u.toString() || '';
           }
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function resolveStudioUrl() {
+      try {
+        if (boot && typeof boot.studioUrl === 'string' && boot.studioUrl.trim()) {
+          window.__ag_studio_url = boot.studioUrl.trim();
+          return window.__ag_studio_url;
+        }
+        const derived = resolvePaneDerivedUrl();
+        if (derived) {
+          window.__ag_studio_url = derived;
+          return derived;
         }
         if (typeof window.__ag_studio_url === 'string' && window.__ag_studio_url.trim()) {
           return window.__ag_studio_url.trim();
@@ -92,19 +104,49 @@
       return '';
     }
 
-    function syncStudioIframeUrl(url, preferredTab) {
+    function clearStudioLoadTimer() {
+      if (studioLoadTimer) {
+        clearTimeout(studioLoadTimer);
+        studioLoadTimer = 0;
+      }
+    }
+
+    function bindIframeLoadWatch(iframe) {
+      if (!iframe) return;
+      iframe.onload = () => {
+        if (studioReady) return;
+        clearStudioLoadTimer();
+        studioLoadTimer = setTimeout(() => {
+          studioLoadTimer = 0;
+          if (studioReady || studioFallbackTried) return;
+          const alt = resolvePaneDerivedUrl();
+          const cur = (iframe.getAttribute && iframe.getAttribute('data-ag-src')) || '';
+          if (alt && alt !== cur) {
+            studioFallbackTried = true;
+            syncStudioIframeUrl(alt, window.__ag_studio_open ? window.__ag_studio_tab : '');
+          }
+        }, 1400);
+      };
+    }
+
+    function syncStudioIframeUrl(url, preferredTab, forceReload) {
       if (!url) return false;
       const iframe = document.getElementById(STUDIO_IFRAME_ID);
       if (!iframe) return false;
       const curSrc = iframe.getAttribute('data-ag-src') || '';
-      if (curSrc === url) return false;
+      if (!forceReload && curSrc === url) return false;
       studioReady = false;
+      window.__ag_studio_ready = false;
+      studioLoadAt = Date.now();
+      if (curSrc !== url) studioFallbackTried = false;
+      clearStudioLoadTimer();
       const targetTab = preferredTab === 'settings' || preferredTab === 'gallery'
         ? preferredTab
         : window.__ag_studio_tab === 'settings' || window.__ag_studio_tab === 'gallery'
         ? window.__ag_studio_tab
         : '';
       if (targetTab) pendingTab = targetTab;
+      bindIframeLoadWatch(iframe);
       iframe.setAttribute('data-ag-src', url);
       iframe.src = url;
       return true;
@@ -198,7 +240,8 @@
         '#' + STUDIO_OVERLAY_ID + '.is-open{display:block;}\n' +
         '#' + STUDIO_IFRAME_ID + '{' +
         'display:block;width:100%;height:100%;border:0;background:transparent;-webkit-app-region:no-drag;' +
-        '}\n';
+        '}\n' +
+        'html[data-ag-theme-mode="dark"] #' + STUDIO_IFRAME_ID + '{color-scheme:dark;}\n';
       if (style.textContent !== css) style.textContent = css;
     }
 
@@ -315,6 +358,21 @@
       }
     }
 
+    function bindStudioButtonClick(btn) {
+      if (!btn) return;
+      if (typeof btn.setAttribute === 'function') {
+        btn.setAttribute('data-ag-click-delegated', '1');
+      }
+      // Delegate via window.__ag_toggle_studio so hot re-injections never leave a stale generation's closure bound.
+      btn.onclick = (e) => {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        if (typeof window.__ag_toggle_studio === 'function') {
+          window.__ag_toggle_studio();
+        }
+      };
+    }
+
     function buildStudioButton(anchor) {
       const btn = document.createElement('button');
       btn.id = STUDIO_BTN_ID;
@@ -344,11 +402,7 @@
           if (cs.gap && cs.gap !== 'normal') btn.style.gap = cs.gap;
         } catch (e) {}
       }
-      btn.addEventListener('click', (e) => {
-        if (e && typeof e.preventDefault === 'function') e.preventDefault();
-        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-        toggleStudio();
-      });
+      bindStudioButtonClick(btn);
       return btn;
     }
 
@@ -452,6 +506,17 @@
 
       const existing = document.getElementById(STUDIO_BTN_ID);
       if (existing && sidebar.contains && sidebar.contains(existing)) {
+        const isDelegated = existing.getAttribute && existing.getAttribute('data-ag-click-delegated') === '1';
+        if (!isDelegated && existing.parentNode && typeof existing.parentNode.replaceChild === 'function') {
+          // Evict any legacy anonymous click listener bound by an older generation before delegated onclick existed.
+          const fresh = buildStudioButton(findNavAnchor(sidebar));
+          existing.parentNode.replaceChild(fresh, existing);
+          if (typeof window.__ag_tag_icons === 'function') {
+            try { window.__ag_tag_icons(fresh); } catch (e) {}
+          }
+        } else {
+          bindStudioButtonClick(existing);
+        }
         syncButtonState();
         return;
       }
@@ -625,11 +690,19 @@
         iframe.setAttribute('allow', 'clipboard-write');
         overlay.appendChild(iframe);
         studioReady = false;
+        window.__ag_studio_ready = false;
       }
       if (url && iframe.getAttribute('data-ag-src') !== url) {
         studioReady = false;
+        window.__ag_studio_ready = false;
+        studioLoadAt = Date.now();
+        studioFallbackTried = false;
+        clearStudioLoadTimer();
+        bindIframeLoadWatch(iframe);
         iframe.setAttribute('data-ag-src', url);
         iframe.src = url;
+      } else if (url) {
+        bindIframeLoadWatch(iframe);
       }
       return { overlay, iframe };
     }
@@ -662,6 +735,14 @@
       ensureHostStyle();
       const refs = ensureOverlay(url);
       if (!refs) return false;
+      if (!studioReady && studioLoadAt > 0 && Date.now() - studioLoadAt > 1500) {
+        // Recover if an earlier load landed on a dead-port error page while the overlay was closed.
+        const alt = resolvePaneDerivedUrl();
+        const curSrc = (refs.iframe.getAttribute && refs.iframe.getAttribute('data-ag-src')) || '';
+        const retryUrl = !studioFallbackTried && alt && alt !== curSrc ? alt : url;
+        if (retryUrl === alt && alt !== curSrc) studioFallbackTried = true;
+        syncStudioIframeUrl(retryUrl, tab, true);
+      }
       syncOverlayBounds();
       refs.overlay.classList.add('is-open');
       window.__ag_studio_open = true;
@@ -791,6 +872,8 @@
       if (isFromStudio) {
         if (d.type === 'agytheme:ready') {
           studioReady = true;
+          window.__ag_studio_ready = true;
+          clearStudioLoadTimer();
           pushThemeToStudio();
           if (pendingTab) {
             try {
@@ -863,6 +946,7 @@
     ensureHostStyle();
     window.__ag_open_studio = openStudio;
     window.__ag_close_studio = closeStudio;
+    window.__ag_toggle_studio = toggleStudio;
 
     window.addEventListener('message', onMessage);
     window.addEventListener('keydown', onKeyDown);
@@ -907,6 +991,9 @@
     // Refresh any pre-existing Studio iframe immediately when sidecar restarts onto a new port/token.
     const liveStudioUrl = resolveStudioUrl();
     const studioIframeReloaded = syncStudioIframeUrl(liveStudioUrl, window.__ag_studio_open ? window.__ag_studio_tab : '');
+    if (!studioIframeReloaded && document.getElementById(STUDIO_IFRAME_ID)) {
+      studioReady = Boolean(window.__ag_studio_ready);
+    }
 
     // If Studio was already open prior to a hot re-injection, keep it seamlessly alive and synced.
     if (window.__ag_studio_open) {
@@ -918,7 +1005,7 @@
             document.documentElement.setAttribute('data-ag-studio-open', 'true');
           }
         } catch (e) {}
-        studioReady = !studioIframeReloaded;
+        studioReady = !studioIframeReloaded && (window.__ag_studio_ready !== false);
         syncOverlayBounds();
         syncButtonState();
         startRouteWatcher();
@@ -929,6 +1016,7 @@
     }
 
     const cleanup = () => {
+      clearStudioLoadTimer();
       if (ensureTimer) {
         clearTimeout(ensureTimer);
         ensureTimer = 0;
