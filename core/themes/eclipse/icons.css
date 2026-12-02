@@ -1,8 +1,10 @@
 /* ==========================================================================
-   日蚀暗房 (Eclipse Optics v6.0.0) — 23 Dual-Tone Zeiss Precision Optical SVG Icons
-   Dark Colorway: Platinum (#D8DDE8) + Warm Champagne-Titanium (#E6C288)
-   Light Colorway: Obsidian (#1E222B) + Burnished Bronze (#A87932)
-   100% React-safe (zero child DOM mutation), zero external URLs, zero spiky clipart.
+   日蚀星穹 (Eclipse Cosmos v10.0.0) — 23 Precision Optical Spectral SVG Icons
+   Dark Colorway: Crisp Lunar Silver (#E6E7EE) + Sparse Spectral Accents
+     (#F5C451 · #C87AE8 · #67C6E3 · #F08866 · #9A9CA8)
+   Light Colorway: Deep Optical Ink (#1B1C22) + Sparse Spectral Accents
+     (#B57B12 · #9A48B8 · #1E88A8 · #C85A3B · #6E707A)
+   100% React-safe (zero child DOM mutation), zero external URLs.
    Scoped strictly under html[data-ag-theme="eclipse"]
    ========================================================================== */
 
@@ -73,262 +75,287 @@ html[data-ag-theme="eclipse"] svg:is(
 }
 
 /* ==========================================================================
-   DARK COLORWAY — Platinum (#D8DDE8) + Warm Champagne-Titanium (#E6C288)
-   ========================================================================== */
-
-/* 1. sidebar-toggle: Split optical chassis frame with champagne aperture jewel */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="sidebar-toggle"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="sidebar-toggle"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2.75' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Cpath d='M9.5 4v16' stroke='%23D8DDE8' stroke-width='1.55'/%3E%3Ccircle cx='6.25' cy='12' r='1.35' fill='%23E6C288'/%3E%3C/svg%3E") !important;
-}
-
-/* 2. nav-back: Calibrated optical chevron with champagne rangefinder arc */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="nav-back"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="nav-back"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.8 5.5L7.3 12l6.5 6.5' stroke='%23D8DDE8' stroke-width='1.7'/%3E%3Cpath d='M16.9 8.2a6.2 6.2 0 0 1 0 7.6' stroke='%23E6C288' stroke-width='1.5'/%3E%3C/svg%3E") !important;
-}
-
-/* 3. nav-forward: Calibrated optical chevron with champagne rangefinder arc */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="nav-forward"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="nav-forward"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.2 5.5L16.7 12l-6.5 6.5' stroke='%23D8DDE8' stroke-width='1.7'/%3E%3Cpath d='M7.1 8.2a6.2 6.2 0 0 0 0 7.6' stroke='%23E6C288' stroke-width='1.5'/%3E%3C/svg%3E") !important;
-}
-
-/* 4. search: Zeiss crosshair rangefinder loupe with calibrated champagne reticle */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="search"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="search"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.8' stroke='%23D8DDE8' stroke-width='1.65'/%3E%3Cpath d='M15.6 15.6L20.5 20.5' stroke='%23D8DDE8' stroke-width='1.75'/%3E%3Cpath d='M10.5 6.6v1.6M10.5 12.8v1.6M6.6 10.5h1.6M12.8 10.5h1.6' stroke='%23E6C288' stroke-width='1.4'/%3E%3Ccircle cx='10.5' cy='10.5' r='1.15' fill='%23E6C288'/%3E%3C/svg%3E") !important;
-}
-
-/* 5. new-chat: Zeiss viewfinder corner brackets framing a champagne reticle cross (zero starbursts) */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="new-chat"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="new-chat"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 8.5V6A1.5 1.5 0 0 1 6 4.5h2.5M15.5 4.5H18A1.5 1.5 0 0 1 19.5 6v2.5M19.5 15.5V18a1.5 1.5 0 0 1-1.5 1.5h-2.5M8.5 19.5H6A1.5 1.5 0 0 1 4.5 18v-2.5' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Cpath d='M12 8.2v7.6M8.2 12h7.6' stroke='%23E6C288' stroke-width='1.75'/%3E%3C/svg%3E") !important;
-}
-
-/* 6. automation: Dual inclined orbital rings with champagne satellite & focal core */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="automation"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="automation"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='7.8' stroke='%23D8DDE8' stroke-width='1.55'/%3E%3Cellipse cx='12' cy='12' rx='9.5' ry='3.5' transform='rotate(-32 12 12)' stroke='%23D8DDE8' stroke-width='1.35' opacity='0.82'/%3E%3Ccircle cx='18.1' cy='7.3' r='1.95' fill='%23E6C288'/%3E%3Ccircle cx='12' cy='12' r='1.85' fill='%23E6C288'/%3E%3C/svg%3E") !important;
-}
-
-/* 7. skills: Zeiss optical prism dispersing dual champagne spectral rays */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="skills"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="skills"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.6 3.8L19.6 18.6H3.6z' stroke='%23D8DDE8' stroke-width='1.65'/%3E%3Cpath d='M11.6 3.8L9.2 18.6' stroke='%23D8DDE8' stroke-width='1.3' opacity='0.65'/%3E%3Cpath d='M14.8 11.4h5.6M16.2 14.3h4.2' stroke='%23E6C288' stroke-width='1.6'/%3E%3C/svg%3E") !important;
-}
-
-/* 8. studio: Eclipse crescent-ring with champagne limb & diamond-ring contact bead */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="studio"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="studio"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.2' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Cpath d='M14.5 6.4a5.9 5.9 0 1 0 2.5 8.8 5.0 5.0 0 1 1-2.5-8.8z' fill='%23E6C288'/%3E%3Ccircle cx='17.8' cy='6.2' r='1.5' fill='%23E6C288'/%3E%3C/svg%3E") !important;
-}
-
-/* 9. folder: Optical film-plate cassette with champagne horizon groove & index dot */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="folder"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="folder"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.2 7.2a2 2 0 0 1 2-2h4.2l1.9 2.2h7.5a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2H5.2a2 2 0 0 1-2-2z' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Cpath d='M3.4 11.2h17.2' stroke='%23E6C288' stroke-width='1.45'/%3E%3Ccircle cx='7.2' cy='15.3' r='1.3' fill='%23E6C288'/%3E%3C/svg%3E") !important;
-}
-
-/* 10. filter: Calibrated vernier micrometer rails with champagne detent collars */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="filter"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="filter"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 6.5h16.4M6.2 12h11.6M9 17.5h6' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Ccircle cx='9' cy='6.5' r='1.95' fill='%23E6C288'/%3E%3Ccircle cx='14.6' cy='12' r='1.95' fill='%23E6C288'/%3E%3Ccircle cx='12' cy='17.5' r='1.8' fill='%23E6C288'/%3E%3C/svg%3E") !important;
-}
-
-/* 11. pin: Zenith optical plumb-bob needle with champagne faceted core */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="pin"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="pin"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5l4 4-1.8 4.8H9.8L8 7.5zM7 12.3h10M12 12.3v8.2' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='7.8' r='1.45' fill='%23E6C288'/%3E%3C/svg%3E") !important;
-}
-
-/* 12. settings: Mathematically tangent 6-blade Zeiss aperture dial with champagne f-stop iris */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="settings"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="settings"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Cpath d='M15 12v7.95M13.5 14.6L6.61 18.58M10.5 14.6L3.61 10.62M9 12V4.05M10.5 9.4l6.89-3.98M13.5 9.4l6.89 3.98' stroke='%23D8DDE8' stroke-width='1.3' opacity='0.82'/%3E%3Ccircle cx='12' cy='12' r='3.15' stroke='%23E6C288' stroke-width='1.75'/%3E%3C/svg%3E") !important;
-}
-
-/* 13. telemetry: Lunar-phase astronomical chronometer dial with champagne phase crescent */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="telemetry"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="telemetry"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.4' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Cpath d='M12 3.6v2M12 18.4v2M3.6 12h2M18.4 12h2' stroke='%23D8DDE8' stroke-width='1.4'/%3E%3Cpath d='M13.4 7.3a4.9 4.9 0 1 0 0 9.4 3.7 3.7 0 1 1 0-9.4z' fill='%23E6C288'/%3E%3Ccircle cx='15.6' cy='12' r='1.3' fill='%23E6C288'/%3E%3C/svg%3E") !important;
-}
-
-/* 14. panel-right: Observatory viewport with right instrument bay & champagne jewel */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="panel-right"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="panel-right"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2.75' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Cpath d='M14.5 4v16' stroke='%23D8DDE8' stroke-width='1.55'/%3E%3Ccircle cx='17.75' cy='12' r='1.35' fill='%23E6C288'/%3E%3C/svg%3E") !important;
-}
-
-/* 15. more: Celestial alignment triad with champagne central aperture ring */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="more"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="more"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Ccircle cx='5.2' cy='12' r='1.65' fill='%23D8DDE8'/%3E%3Ccircle cx='12' cy='12' r='2.6' stroke='%23E6C288' stroke-width='1.65'/%3E%3Ccircle cx='12' cy='12' r='0.95' fill='%23E6C288'/%3E%3Ccircle cx='18.8' cy='12' r='1.65' fill='%23D8DDE8'/%3E%3C/svg%3E") !important;
-}
-
-/* 16. local: Observatory display chassis with interior champagne horizon arc */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="local"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="local"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.4' y='4' width='17.2' height='11.8' rx='2.4' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Cpath d='M12 15.8v3.7M8.2 19.5h7.6' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Cpath d='M7 12.4a6.4 6.4 0 0 1 10 0' stroke='%23E6C288' stroke-width='1.6'/%3E%3C/svg%3E") !important;
-}
-
-/* 17. branch: Orbital trajectory fork with champagne branch node */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="branch"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="branch"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6.8' cy='5.8' r='2.1' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Ccircle cx='6.8' cy='18.2' r='2.1' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Cpath d='M6.8 8v8M6.8 16c0-3.9 10.4-2.2 10.4-4.85' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Ccircle cx='17.2' cy='8.8' r='2.2' stroke='%23E6C288' stroke-width='1.65'/%3E%3Ccircle cx='17.2' cy='8.8' r='0.95' fill='%23E6C288'/%3E%3C/svg%3E") !important;
-}
-
-/* 18. attach: Calibrated optical perimeter arcs framing a champagne reticle plus */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="attach"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="attach"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.8 8.4A8 8 0 0 1 8.4 4.8M19.2 15.6A8 8 0 0 1 15.6 19.2M15.6 4.8a8 8 0 0 1 3.6 3.6M8.4 19.2a8 8 0 0 1-3.6-3.6' stroke='%23D8DDE8' stroke-width='1.5'/%3E%3Cpath d='M12 7.2v9.6M7.2 12h9.6' stroke='%23E6C288' stroke-width='1.8'/%3E%3C/svg%3E") !important;
-}
-
-/* 19. shield: Faceted optical lens shield with champagne meridian & focal jewel */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="shield"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="shield"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.3l7.1 2.8v5.2c0 4.6-2.9 7.8-7.1 9.4-4.2-1.6-7.1-4.8-7.1-9.4V6.1z' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Cpath d='M12 7.2v8.8' stroke='%23E6C288' stroke-width='1.45'/%3E%3Ccircle cx='12' cy='11.2' r='1.65' fill='%23E6C288'/%3E%3C/svg%3E") !important;
-}
-
-/* 20. mic: Acoustic condenser capsule with champagne grille slits & collector cradle */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="mic"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="mic"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9.2' y='3.5' width='5.6' height='10.4' rx='2.8' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3Cpath d='M10.6 7.2h2.8M10.6 9.8h2.8' stroke='%23E6C288' stroke-width='1.45'/%3E%3Cpath d='M6 11.4a6 6 0 0 0 12 0M12 17.4v3M8.8 20.4h6.4' stroke='%23D8DDE8' stroke-width='1.6'/%3E%3C/svg%3E") !important;
-}
-
-/* 21. send: Machined shutter release vector (obsidian + deep bronze on bright champagne-titanium key) */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="send"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="send"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5.2L17.4 10.6M12 5.2L6.6 10.6M12 5.2v10.2' stroke='%230B0C0F' stroke-width='2.0'/%3E%3Cpath d='M7.2 16.4a6.6 6.6 0 0 0 9.6 0' stroke='%235C4114' stroke-width='1.7'/%3E%3C/svg%3E") !important;
-}
-
-/* 22. stop: Machined optical shutter square with centered champagne iris core */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="stop"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="stop"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5.2' y='5.2' width='13.6' height='13.6' rx='2.8' stroke='%23D8DDE8' stroke-width='1.65'/%3E%3Crect x='9.2' y='9.2' width='5.6' height='5.6' rx='1.2' fill='%23E6C288'/%3E%3C/svg%3E") !important;
-}
-
-/* 23. hero-logo: Apochromatic Zeiss Solar-Eclipse Astrolabe (platinum + sapphire orbit + champagne crescent + tungsten bead) */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="hero-logo"],
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="hero-logo"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='24' cy='24' r='20.2' stroke='%23D8DDE8' stroke-width='1.15' opacity='0.48'/%3E%3Cpath d='M24 2.4v3.2M24 42.4v3.2M2.4 24h3.2M42.4 24h3.2' stroke='%23D8DDE8' stroke-width='1.15' opacity='0.52'/%3E%3Cellipse cx='24' cy='24' rx='19.2' ry='7.6' transform='rotate(-24 24 24)' stroke='%239BB6E4' stroke-width='1.35' opacity='0.88'/%3E%3Ccircle cx='24' cy='24' r='10.2' stroke='%23D8DDE8' stroke-width='1.65'/%3E%3Cpath d='M28.2 14.7a10.2 10.2 0 1 0 4.0 15.1 8.5 8.5 0 1 1-4.0-15.1z' fill='%23E6C288'/%3E%3Ccircle cx='33.2' cy='14.4' r='2.1' fill='%23FFFDF8'/%3E%3C/svg%3E") !important;
-}
-
-/* ==========================================================================
-   LIGHT COLORWAY — Obsidian (#1E222B) + Burnished Bronze (#A87932)
+   LIGHT COLORWAY — Deep Optical Ink (#1B1C22) + Sparse Spectral Accents
+   (#B57B12 · #9A48B8 · #1E88A8 · #C85A3B · #6E707A)
    ========================================================================== */
 
 /* 1. sidebar-toggle */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="sidebar-toggle"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2.75' stroke='%231E222B' stroke-width='1.6'/%3E%3Cpath d='M9.5 4v16' stroke='%231E222B' stroke-width='1.55'/%3E%3Ccircle cx='6.25' cy='12' r='1.35' fill='%23A87932'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2.75' stroke='%231B1C22' stroke-width='1.6'/%3E%3Cpath d='M9.5 4v16' stroke='%236E707A' stroke-width='1.55'/%3E%3Ccircle cx='6.25' cy='12' r='1.35' fill='%23B57B12'/%3E%3C/svg%3E") !important;
 }
 
 /* 2. nav-back */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="nav-back"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.8 5.5L7.3 12l6.5 6.5' stroke='%231E222B' stroke-width='1.7'/%3E%3Cpath d='M16.9 8.2a6.2 6.2 0 0 1 0 7.6' stroke='%23A87932' stroke-width='1.5'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.8 5.5L7.3 12l6.5 6.5' stroke='%231B1C22' stroke-width='1.7'/%3E%3Cpath d='M16.9 8.2a6.2 6.2 0 0 1 0 7.6' stroke='%236E707A' stroke-width='1.5'/%3E%3C/svg%3E") !important;
 }
 
 /* 3. nav-forward */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="nav-forward"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.2 5.5L16.7 12l-6.5 6.5' stroke='%231E222B' stroke-width='1.7'/%3E%3Cpath d='M7.1 8.2a6.2 6.2 0 0 0 0 7.6' stroke='%23A87932' stroke-width='1.5'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.2 5.5L16.7 12l-6.5 6.5' stroke='%231B1C22' stroke-width='1.7'/%3E%3Cpath d='M7.1 8.2a6.2 6.2 0 0 0 0 7.6' stroke='%236E707A' stroke-width='1.5'/%3E%3C/svg%3E") !important;
 }
 
 /* 4. search */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="search"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.8' stroke='%231E222B' stroke-width='1.65'/%3E%3Cpath d='M15.6 15.6L20.5 20.5' stroke='%231E222B' stroke-width='1.75'/%3E%3Cpath d='M10.5 6.6v1.6M10.5 12.8v1.6M6.6 10.5h1.6M12.8 10.5h1.6' stroke='%23A87932' stroke-width='1.4'/%3E%3Ccircle cx='10.5' cy='10.5' r='1.15' fill='%23A87932'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.8' stroke='%231B1C22' stroke-width='1.65'/%3E%3Cpath d='M15.6 15.6L20.5 20.5' stroke='%231B1C22' stroke-width='1.75'/%3E%3Cpath d='M10.5 6.6v1.6M10.5 12.8v1.6M6.6 10.5h1.6M12.8 10.5h1.6' stroke='%231E88A8' stroke-width='1.4'/%3E%3Ccircle cx='10.5' cy='10.5' r='1.15' fill='%231E88A8'/%3E%3C/svg%3E") !important;
 }
 
 /* 5. new-chat */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="new-chat"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 8.5V6A1.5 1.5 0 0 1 6 4.5h2.5M15.5 4.5H18A1.5 1.5 0 0 1 19.5 6v2.5M19.5 15.5V18a1.5 1.5 0 0 1-1.5 1.5h-2.5M8.5 19.5H6A1.5 1.5 0 0 1 4.5 18v-2.5' stroke='%231E222B' stroke-width='1.6'/%3E%3Cpath d='M12 8.2v7.6M8.2 12h7.6' stroke='%23A87932' stroke-width='1.75'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 8.5V6A1.5 1.5 0 0 1 6 4.5h2.5M15.5 4.5H18A1.5 1.5 0 0 1 19.5 6v2.5M19.5 15.5V18a1.5 1.5 0 0 1-1.5 1.5h-2.5M8.5 19.5H6A1.5 1.5 0 0 1 4.5 18v-2.5' stroke='%231B1C22' stroke-width='1.6'/%3E%3Cpath d='M12 8.2v7.6M8.2 12h7.6' stroke='%23B57B12' stroke-width='1.75'/%3E%3C/svg%3E") !important;
 }
 
 /* 6. automation */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="automation"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='7.8' stroke='%231E222B' stroke-width='1.55'/%3E%3Cellipse cx='12' cy='12' rx='9.5' ry='3.5' transform='rotate(-32 12 12)' stroke='%231E222B' stroke-width='1.35' opacity='0.78'/%3E%3Ccircle cx='18.1' cy='7.3' r='1.95' fill='%23A87932'/%3E%3Ccircle cx='12' cy='12' r='1.85' fill='%23A87932'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='7.8' stroke='%231B1C22' stroke-width='1.55'/%3E%3Cellipse cx='12' cy='12' rx='9.5' ry='3.5' transform='rotate(-32 12 12)' stroke='%236E707A' stroke-width='1.35'/%3E%3Ccircle cx='18.1' cy='7.3' r='1.95' fill='%239A48B8'/%3E%3Ccircle cx='12' cy='12' r='1.85' fill='%23B57B12'/%3E%3C/svg%3E") !important;
 }
 
 /* 7. skills */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="skills"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.6 3.8L19.6 18.6H3.6z' stroke='%231E222B' stroke-width='1.65'/%3E%3Cpath d='M11.6 3.8L9.2 18.6' stroke='%231E222B' stroke-width='1.3' opacity='0.60'/%3E%3Cpath d='M14.8 11.4h5.6M16.2 14.3h4.2' stroke='%23A87932' stroke-width='1.6'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.6 3.8L19.6 18.6H3.6z' stroke='%231B1C22' stroke-width='1.65'/%3E%3Cpath d='M11.6 3.8L9.2 18.6' stroke='%236E707A' stroke-width='1.3' opacity='0.72'/%3E%3Cpath d='M14.8 11.4h5.6' stroke='%239A48B8' stroke-width='1.6'/%3E%3Cpath d='M16.2 14.3h4.2' stroke='%23B57B12' stroke-width='1.6'/%3E%3C/svg%3E") !important;
 }
 
 /* 8. studio */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="studio"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.2' stroke='%231E222B' stroke-width='1.6'/%3E%3Cpath d='M14.5 6.4a5.9 5.9 0 1 0 2.5 8.8 5.0 5.0 0 1 1-2.5-8.8z' fill='%23A87932'/%3E%3Ccircle cx='17.8' cy='6.2' r='1.5' fill='%23A87932'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.2' stroke='%231B1C22' stroke-width='1.6'/%3E%3Cpath d='M14.5 6.4a5.9 5.9 0 1 0 2.5 8.8 5.0 5.0 0 1 1-2.5-8.8z' fill='%23B57B12'/%3E%3Ccircle cx='17.8' cy='6.2' r='1.5' fill='%239A48B8'/%3E%3C/svg%3E") !important;
 }
 
 /* 9. folder */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="folder"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.2 7.2a2 2 0 0 1 2-2h4.2l1.9 2.2h7.5a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2H5.2a2 2 0 0 1-2-2z' stroke='%231E222B' stroke-width='1.6'/%3E%3Cpath d='M3.4 11.2h17.2' stroke='%23A87932' stroke-width='1.45'/%3E%3Ccircle cx='7.2' cy='15.3' r='1.3' fill='%23A87932'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.2 7.2a2 2 0 0 1 2-2h4.2l1.9 2.2h7.5a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2H5.2a2 2 0 0 1-2-2z' stroke='%231B1C22' stroke-width='1.6'/%3E%3Cpath d='M3.4 11.2h17.2' stroke='%236E707A' stroke-width='1.45'/%3E%3Ccircle cx='7.2' cy='15.3' r='1.3' fill='%23B57B12'/%3E%3C/svg%3E") !important;
 }
 
 /* 10. filter */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="filter"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 6.5h16.4M6.2 12h11.6M9 17.5h6' stroke='%231E222B' stroke-width='1.6'/%3E%3Ccircle cx='9' cy='6.5' r='1.95' fill='%23A87932'/%3E%3Ccircle cx='14.6' cy='12' r='1.95' fill='%23A87932'/%3E%3Ccircle cx='12' cy='17.5' r='1.8' fill='%23A87932'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 6.5h16.4M6.2 12h11.6M9 17.5h6' stroke='%231B1C22' stroke-width='1.6'/%3E%3Ccircle cx='9' cy='6.5' r='1.95' fill='%236E707A'/%3E%3Ccircle cx='14.6' cy='12' r='1.95' fill='%23B57B12'/%3E%3Ccircle cx='12' cy='17.5' r='1.8' fill='%236E707A'/%3E%3C/svg%3E") !important;
 }
 
 /* 11. pin */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="pin"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5l4 4-1.8 4.8H9.8L8 7.5zM7 12.3h10M12 12.3v8.2' stroke='%231E222B' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='7.8' r='1.45' fill='%23A87932'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5l4 4-1.8 4.8H9.8L8 7.5zM7 12.3h10M12 12.3v8.2' stroke='%231B1C22' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='7.8' r='1.45' fill='%23B57B12'/%3E%3C/svg%3E") !important;
 }
 
 /* 12. settings */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="settings"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5' stroke='%231E222B' stroke-width='1.6'/%3E%3Cpath d='M15 12v7.95M13.5 14.6L6.61 18.58M10.5 14.6L3.61 10.62M9 12V4.05M10.5 9.4l6.89-3.98M13.5 9.4l6.89 3.98' stroke='%231E222B' stroke-width='1.3' opacity='0.78'/%3E%3Ccircle cx='12' cy='12' r='3.15' stroke='%23A87932' stroke-width='1.75'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5' stroke='%231B1C22' stroke-width='1.6'/%3E%3Cpath d='M15 12v7.95M13.5 14.6L6.61 18.58M10.5 14.6L3.61 10.62M9 12V4.05M10.5 9.4l6.89-3.98M13.5 9.4l6.89 3.98' stroke='%236E707A' stroke-width='1.3'/%3E%3Ccircle cx='12' cy='12' r='3.15' stroke='%23B57B12' stroke-width='1.75'/%3E%3C/svg%3E") !important;
 }
 
 /* 13. telemetry */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="telemetry"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.4' stroke='%231E222B' stroke-width='1.6'/%3E%3Cpath d='M12 3.6v2M12 18.4v2M3.6 12h2M18.4 12h2' stroke='%231E222B' stroke-width='1.4'/%3E%3Cpath d='M13.4 7.3a4.9 4.9 0 1 0 0 9.4 3.7 3.7 0 1 1 0-9.4z' fill='%23A87932'/%3E%3Ccircle cx='15.6' cy='12' r='1.3' fill='%23A87932'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.4' stroke='%231B1C22' stroke-width='1.6'/%3E%3Cpath d='M12 3.6v2M12 18.4v2M3.6 12h2M18.4 12h2' stroke='%236E707A' stroke-width='1.4'/%3E%3Cpath d='M13.4 7.3a4.9 4.9 0 1 0 0 9.4 3.7 3.7 0 1 1 0-9.4z' fill='%231E88A8'/%3E%3Ccircle cx='15.6' cy='12' r='1.3' fill='%23B57B12'/%3E%3C/svg%3E") !important;
 }
 
 /* 14. panel-right */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="panel-right"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2.75' stroke='%231E222B' stroke-width='1.6'/%3E%3Cpath d='M14.5 4v16' stroke='%231E222B' stroke-width='1.55'/%3E%3Ccircle cx='17.75' cy='12' r='1.35' fill='%23A87932'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2.75' stroke='%231B1C22' stroke-width='1.6'/%3E%3Cpath d='M14.5 4v16' stroke='%236E707A' stroke-width='1.55'/%3E%3Ccircle cx='17.75' cy='12' r='1.35' fill='%236E707A'/%3E%3C/svg%3E") !important;
 }
 
 /* 15. more */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="more"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Ccircle cx='5.2' cy='12' r='1.65' fill='%231E222B'/%3E%3Ccircle cx='12' cy='12' r='2.6' stroke='%23A87932' stroke-width='1.65'/%3E%3Ccircle cx='12' cy='12' r='0.95' fill='%23A87932'/%3E%3Ccircle cx='18.8' cy='12' r='1.65' fill='%231E222B'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Ccircle cx='5.2' cy='12' r='1.65' fill='%231B1C22'/%3E%3Ccircle cx='12' cy='12' r='2.6' stroke='%236E707A' stroke-width='1.65'/%3E%3Ccircle cx='12' cy='12' r='0.95' fill='%23B57B12'/%3E%3Ccircle cx='18.8' cy='12' r='1.65' fill='%231B1C22'/%3E%3C/svg%3E") !important;
 }
 
 /* 16. local */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="local"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.4' y='4' width='17.2' height='11.8' rx='2.4' stroke='%231E222B' stroke-width='1.6'/%3E%3Cpath d='M12 15.8v3.7M8.2 19.5h7.6' stroke='%231E222B' stroke-width='1.6'/%3E%3Cpath d='M7 12.4a6.4 6.4 0 0 1 10 0' stroke='%23A87932' stroke-width='1.6'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.4' y='4' width='17.2' height='11.8' rx='2.4' stroke='%231B1C22' stroke-width='1.6'/%3E%3Cpath d='M12 15.8v3.7M8.2 19.5h7.6' stroke='%236E707A' stroke-width='1.6'/%3E%3Cpath d='M7 12.4a6.4 6.4 0 0 1 10 0' stroke='%231E88A8' stroke-width='1.6'/%3E%3C/svg%3E") !important;
 }
 
 /* 17. branch */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="branch"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6.8' cy='5.8' r='2.1' stroke='%231E222B' stroke-width='1.6'/%3E%3Ccircle cx='6.8' cy='18.2' r='2.1' stroke='%231E222B' stroke-width='1.6'/%3E%3Cpath d='M6.8 8v8M6.8 16c0-3.9 10.4-2.2 10.4-4.85' stroke='%231E222B' stroke-width='1.6'/%3E%3Ccircle cx='17.2' cy='8.8' r='2.2' stroke='%23A87932' stroke-width='1.65'/%3E%3Ccircle cx='17.2' cy='8.8' r='0.95' fill='%23A87932'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6.8' cy='5.8' r='2.1' stroke='%231B1C22' stroke-width='1.6'/%3E%3Ccircle cx='6.8' cy='18.2' r='2.1' stroke='%231B1C22' stroke-width='1.6'/%3E%3Cpath d='M6.8 8v8M6.8 16c0-3.9 10.4-2.2 10.4-4.85' stroke='%236E707A' stroke-width='1.6'/%3E%3Ccircle cx='17.2' cy='8.8' r='2.2' stroke='%239A48B8' stroke-width='1.65'/%3E%3Ccircle cx='17.2' cy='8.8' r='0.95' fill='%239A48B8'/%3E%3C/svg%3E") !important;
 }
 
 /* 18. attach */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="attach"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.8 8.4A8 8 0 0 1 8.4 4.8M19.2 15.6A8 8 0 0 1 15.6 19.2M15.6 4.8a8 8 0 0 1 3.6 3.6M8.4 19.2a8 8 0 0 1-3.6-3.6' stroke='%231E222B' stroke-width='1.5'/%3E%3Cpath d='M12 7.2v9.6M7.2 12h9.6' stroke='%23A87932' stroke-width='1.8'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.8 8.4A8 8 0 0 1 8.4 4.8M19.2 15.6A8 8 0 0 1 15.6 19.2M15.6 4.8a8 8 0 0 1 3.6 3.6M8.4 19.2a8 8 0 0 1-3.6-3.6' stroke='%236E707A' stroke-width='1.5'/%3E%3Cpath d='M12 7.2v9.6M7.2 12h9.6' stroke='%231B1C22' stroke-width='1.8'/%3E%3C/svg%3E") !important;
 }
 
 /* 19. shield */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="shield"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.3l7.1 2.8v5.2c0 4.6-2.9 7.8-7.1 9.4-4.2-1.6-7.1-4.8-7.1-9.4V6.1z' stroke='%231E222B' stroke-width='1.6'/%3E%3Cpath d='M12 7.2v8.8' stroke='%23A87932' stroke-width='1.45'/%3E%3Ccircle cx='12' cy='11.2' r='1.65' fill='%23A87932'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.3l7.1 2.8v5.2c0 4.6-2.9 7.8-7.1 9.4-4.2-1.6-7.1-4.8-7.1-9.4V6.1z' stroke='%231B1C22' stroke-width='1.6'/%3E%3Cpath d='M12 7.2v8.8' stroke='%236E707A' stroke-width='1.45'/%3E%3Ccircle cx='12' cy='11.2' r='1.65' fill='%231E88A8'/%3E%3C/svg%3E") !important;
 }
 
 /* 20. mic */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="mic"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9.2' y='3.5' width='5.6' height='10.4' rx='2.8' stroke='%231E222B' stroke-width='1.6'/%3E%3Cpath d='M10.6 7.2h2.8M10.6 9.8h2.8' stroke='%23A87932' stroke-width='1.45'/%3E%3Cpath d='M6 11.4a6 6 0 0 0 12 0M12 17.4v3M8.8 20.4h6.4' stroke='%231E222B' stroke-width='1.6'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9.2' y='3.5' width='5.6' height='10.4' rx='2.8' stroke='%231B1C22' stroke-width='1.6'/%3E%3Cpath d='M10.6 7.2h2.8M10.6 9.8h2.8' stroke='%23C85A3B' stroke-width='1.45'/%3E%3Cpath d='M6 11.4a6 6 0 0 0 12 0M12 17.4v3M8.8 20.4h6.4' stroke='%231B1C22' stroke-width='1.6'/%3E%3C/svg%3E") !important;
 }
 
-/* 21. send: Machined shutter release vector (platinum-white + champagne on dark anodized obsidian key) */
+/* 21. send: Crisp white + solar gold arc on obsidian #141418 CTA */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="send"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5.2L17.4 10.6M12 5.2L6.6 10.6M12 5.2v10.2' stroke='%23F6F7FA' stroke-width='2.0'/%3E%3Cpath d='M7.2 16.4a6.6 6.6 0 0 0 9.6 0' stroke='%23E6C288' stroke-width='1.7'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5.2L17.4 10.6M12 5.2L6.6 10.6M12 5.2v10.2' stroke='%23FFFFFF' stroke-width='2.0'/%3E%3Cpath d='M7.2 16.4a6.6 6.6 0 0 0 9.6 0' stroke='%23F5C451' stroke-width='1.7'/%3E%3C/svg%3E") !important;
 }
 
 /* 22. stop */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="stop"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5.2' y='5.2' width='13.6' height='13.6' rx='2.8' stroke='%231E222B' stroke-width='1.65'/%3E%3Crect x='9.2' y='9.2' width='5.6' height='5.6' rx='1.2' fill='%23A87932'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5.2' y='5.2' width='13.6' height='13.6' rx='2.8' stroke='%231B1C22' stroke-width='1.65'/%3E%3Crect x='9.2' y='9.2' width='5.6' height='5.6' rx='1.2' fill='%23C85A3B'/%3E%3C/svg%3E") !important;
 }
 
-/* 23. hero-logo: Apochromatic Zeiss Solar-Eclipse Astrolabe (obsidian + cobalt orbit + burnished bronze crescent) */
+/* 23. hero-logo: Solar-Eclipse Cosmic Astrolabe (Alabaster Light) */
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="hero-logo"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='24' cy='24' r='20.2' stroke='%231E222B' stroke-width='1.15' opacity='0.38'/%3E%3Cpath d='M24 2.4v3.2M24 42.4v3.2M2.4 24h3.2M42.4 24h3.2' stroke='%231E222B' stroke-width='1.15' opacity='0.44'/%3E%3Cellipse cx='24' cy='24' rx='19.2' ry='7.6' transform='rotate(-24 24 24)' stroke='%233B67B0' stroke-width='1.35' opacity='0.88'/%3E%3Ccircle cx='24' cy='24' r='10.2' stroke='%231E222B' stroke-width='1.65'/%3E%3Cpath d='M28.2 14.7a10.2 10.2 0 1 0 4.0 15.1 8.5 8.5 0 1 1-4.0-15.1z' fill='%23A87932'/%3E%3Ccircle cx='33.2' cy='14.4' r='2.1' fill='%23A87932'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='24' cy='24' r='20.2' stroke='%236E707A' stroke-width='1.15' opacity='0.44'/%3E%3Cpath d='M24 2.4v3.2M24 42.4v3.2M2.4 24h3.2M42.4 24h3.2' stroke='%236E707A' stroke-width='1.15' opacity='0.50'/%3E%3Cellipse cx='24' cy='24' rx='19.2' ry='7.6' transform='rotate(-24 24 24)' stroke='%239A48B8' stroke-width='1.35' opacity='0.82'/%3E%3Ccircle cx='24' cy='24' r='10.2' stroke='%231B1C22' stroke-width='1.65'/%3E%3Cpath d='M28.2 14.7a10.2 10.2 0 1 0 4.0 15.1 8.5 8.5 0 1 1-4.0-15.1z' fill='%23B57B12'/%3E%3Ccircle cx='33.2' cy='14.4' r='2.1' fill='%231E88A8'/%3E%3C/svg%3E") !important;
+}
+
+/* ==========================================================================
+   DARK COLORWAY — Crisp Lunar Silver (#E6E7EE) + Sparse Spectral Accents
+   (#F5C451 · #C87AE8 · #67C6E3 · #F08866 · #9A9CA8)
+   ========================================================================== */
+
+/* 1. sidebar-toggle */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="sidebar-toggle"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="sidebar-toggle"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="sidebar-toggle"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2.75' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3Cpath d='M9.5 4v16' stroke='%239A9CA8' stroke-width='1.55'/%3E%3Ccircle cx='6.25' cy='12' r='1.35' fill='%23F5C451'/%3E%3C/svg%3E") !important;
+}
+
+/* 2. nav-back */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="nav-back"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="nav-back"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="nav-back"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.8 5.5L7.3 12l6.5 6.5' stroke='%23E6E7EE' stroke-width='1.7'/%3E%3Cpath d='M16.9 8.2a6.2 6.2 0 0 1 0 7.6' stroke='%239A9CA8' stroke-width='1.5'/%3E%3C/svg%3E") !important;
+}
+
+/* 3. nav-forward */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="nav-forward"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="nav-forward"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="nav-forward"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.2 5.5L16.7 12l-6.5 6.5' stroke='%23E6E7EE' stroke-width='1.7'/%3E%3Cpath d='M7.1 8.2a6.2 6.2 0 0 0 0 7.6' stroke='%239A9CA8' stroke-width='1.5'/%3E%3C/svg%3E") !important;
+}
+
+/* 4. search */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="search"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="search"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="search"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.8' stroke='%23E6E7EE' stroke-width='1.65'/%3E%3Cpath d='M15.6 15.6L20.5 20.5' stroke='%23E6E7EE' stroke-width='1.75'/%3E%3Cpath d='M10.5 6.6v1.6M10.5 12.8v1.6M6.6 10.5h1.6M12.8 10.5h1.6' stroke='%2367C6E3' stroke-width='1.4'/%3E%3Ccircle cx='10.5' cy='10.5' r='1.15' fill='%2367C6E3'/%3E%3C/svg%3E") !important;
+}
+
+/* 5. new-chat */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="new-chat"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="new-chat"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="new-chat"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 8.5V6A1.5 1.5 0 0 1 6 4.5h2.5M15.5 4.5H18A1.5 1.5 0 0 1 19.5 6v2.5M19.5 15.5V18a1.5 1.5 0 0 1-1.5 1.5h-2.5M8.5 19.5H6A1.5 1.5 0 0 1 4.5 18v-2.5' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3Cpath d='M12 8.2v7.6M8.2 12h7.6' stroke='%23F5C451' stroke-width='1.75'/%3E%3C/svg%3E") !important;
+}
+
+/* 6. automation */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="automation"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="automation"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="automation"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='7.8' stroke='%23E6E7EE' stroke-width='1.55'/%3E%3Cellipse cx='12' cy='12' rx='9.5' ry='3.5' transform='rotate(-32 12 12)' stroke='%239A9CA8' stroke-width='1.35'/%3E%3Ccircle cx='18.1' cy='7.3' r='1.95' fill='%23C87AE8'/%3E%3Ccircle cx='12' cy='12' r='1.85' fill='%23F5C451'/%3E%3C/svg%3E") !important;
+}
+
+/* 7. skills */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="skills"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="skills"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="skills"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.6 3.8L19.6 18.6H3.6z' stroke='%23E6E7EE' stroke-width='1.65'/%3E%3Cpath d='M11.6 3.8L9.2 18.6' stroke='%239A9CA8' stroke-width='1.3' opacity='0.72'/%3E%3Cpath d='M14.8 11.4h5.6' stroke='%23C87AE8' stroke-width='1.6'/%3E%3Cpath d='M16.2 14.3h4.2' stroke='%23F5C451' stroke-width='1.6'/%3E%3C/svg%3E") !important;
+}
+
+/* 8. studio */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="studio"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="studio"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="studio"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.2' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3Cpath d='M14.5 6.4a5.9 5.9 0 1 0 2.5 8.8 5.0 5.0 0 1 1-2.5-8.8z' fill='%23F5C451'/%3E%3Ccircle cx='17.8' cy='6.2' r='1.5' fill='%23FFFDF5'/%3E%3C/svg%3E") !important;
+}
+
+/* 9. folder */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="folder"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="folder"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="folder"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.2 7.2a2 2 0 0 1 2-2h4.2l1.9 2.2h7.5a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2H5.2a2 2 0 0 1-2-2z' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3Cpath d='M3.4 11.2h17.2' stroke='%239A9CA8' stroke-width='1.45'/%3E%3Ccircle cx='7.2' cy='15.3' r='1.3' fill='%23F5C451'/%3E%3C/svg%3E") !important;
+}
+
+/* 10. filter */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="filter"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="filter"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="filter"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 6.5h16.4M6.2 12h11.6M9 17.5h6' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3Ccircle cx='9' cy='6.5' r='1.95' fill='%239A9CA8'/%3E%3Ccircle cx='14.6' cy='12' r='1.95' fill='%23F5C451'/%3E%3Ccircle cx='12' cy='17.5' r='1.8' fill='%239A9CA8'/%3E%3C/svg%3E") !important;
+}
+
+/* 11. pin */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="pin"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="pin"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="pin"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5l4 4-1.8 4.8H9.8L8 7.5zM7 12.3h10M12 12.3v8.2' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='7.8' r='1.45' fill='%23F5C451'/%3E%3C/svg%3E") !important;
+}
+
+/* 12. settings */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="settings"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="settings"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="settings"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3Cpath d='M15 12v7.95M13.5 14.6L6.61 18.58M10.5 14.6L3.61 10.62M9 12V4.05M10.5 9.4l6.89-3.98M13.5 9.4l6.89 3.98' stroke='%239A9CA8' stroke-width='1.3'/%3E%3Ccircle cx='12' cy='12' r='3.15' stroke='%23F5C451' stroke-width='1.75'/%3E%3C/svg%3E") !important;
+}
+
+/* 13. telemetry */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="telemetry"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="telemetry"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="telemetry"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.4' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3Cpath d='M12 3.6v2M12 18.4v2M3.6 12h2M18.4 12h2' stroke='%239A9CA8' stroke-width='1.4'/%3E%3Cpath d='M13.4 7.3a4.9 4.9 0 1 0 0 9.4 3.7 3.7 0 1 1 0-9.4z' fill='%2367C6E3'/%3E%3Ccircle cx='15.6' cy='12' r='1.3' fill='%23F5C451'/%3E%3C/svg%3E") !important;
+}
+
+/* 14. panel-right */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="panel-right"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="panel-right"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="panel-right"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2.75' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3Cpath d='M14.5 4v16' stroke='%239A9CA8' stroke-width='1.55'/%3E%3Ccircle cx='17.75' cy='12' r='1.35' fill='%239A9CA8'/%3E%3C/svg%3E") !important;
+}
+
+/* 15. more */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="more"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="more"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="more"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Ccircle cx='5.2' cy='12' r='1.65' fill='%23E6E7EE'/%3E%3Ccircle cx='12' cy='12' r='2.6' stroke='%239A9CA8' stroke-width='1.65'/%3E%3Ccircle cx='12' cy='12' r='0.95' fill='%23F5C451'/%3E%3Ccircle cx='18.8' cy='12' r='1.65' fill='%23E6E7EE'/%3E%3C/svg%3E") !important;
+}
+
+/* 16. local */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="local"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="local"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="local"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.4' y='4' width='17.2' height='11.8' rx='2.4' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3Cpath d='M12 15.8v3.7M8.2 19.5h7.6' stroke='%239A9CA8' stroke-width='1.6'/%3E%3Cpath d='M7 12.4a6.4 6.4 0 0 1 10 0' stroke='%2367C6E3' stroke-width='1.6'/%3E%3C/svg%3E") !important;
+}
+
+/* 17. branch */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="branch"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="branch"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="branch"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6.8' cy='5.8' r='2.1' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3Ccircle cx='6.8' cy='18.2' r='2.1' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3Cpath d='M6.8 8v8M6.8 16c0-3.9 10.4-2.2 10.4-4.85' stroke='%239A9CA8' stroke-width='1.6'/%3E%3Ccircle cx='17.2' cy='8.8' r='2.2' stroke='%23C87AE8' stroke-width='1.65'/%3E%3Ccircle cx='17.2' cy='8.8' r='0.95' fill='%23C87AE8'/%3E%3C/svg%3E") !important;
+}
+
+/* 18. attach */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="attach"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="attach"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="attach"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.8 8.4A8 8 0 0 1 8.4 4.8M19.2 15.6A8 8 0 0 1 15.6 19.2M15.6 4.8a8 8 0 0 1 3.6 3.6M8.4 19.2a8 8 0 0 1-3.6-3.6' stroke='%239A9CA8' stroke-width='1.5'/%3E%3Cpath d='M12 7.2v9.6M7.2 12h9.6' stroke='%23E6E7EE' stroke-width='1.8'/%3E%3C/svg%3E") !important;
+}
+
+/* 19. shield */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="shield"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="shield"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="shield"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.3l7.1 2.8v5.2c0 4.6-2.9 7.8-7.1 9.4-4.2-1.6-7.1-4.8-7.1-9.4V6.1z' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3Cpath d='M12 7.2v8.8' stroke='%239A9CA8' stroke-width='1.45'/%3E%3Ccircle cx='12' cy='11.2' r='1.65' fill='%2367C6E3'/%3E%3C/svg%3E") !important;
+}
+
+/* 20. mic */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="mic"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="mic"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="mic"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9.2' y='3.5' width='5.6' height='10.4' rx='2.8' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3Cpath d='M10.6 7.2h2.8M10.6 9.8h2.8' stroke='%23F08866' stroke-width='1.45'/%3E%3Cpath d='M6 11.4a6 6 0 0 0 12 0M12 17.4v3M8.8 20.4h6.4' stroke='%23E6E7EE' stroke-width='1.6'/%3E%3C/svg%3E") !important;
+}
+
+/* 21. send: Pure obsidian ink on luminous #F5C451 solar-gold send CTA */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="send"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="send"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="send"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5.2L17.4 10.6M12 5.2L6.6 10.6M12 5.2v10.2' stroke='%2308080A' stroke-width='2.0'/%3E%3Cpath d='M7.2 16.4a6.6 6.6 0 0 0 9.6 0' stroke='%235A400D' stroke-width='1.7'/%3E%3C/svg%3E") !important;
+}
+
+/* 22. stop */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="stop"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="stop"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="stop"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5.2' y='5.2' width='13.6' height='13.6' rx='2.8' stroke='%23E6E7EE' stroke-width='1.65'/%3E%3Crect x='9.2' y='9.2' width='5.6' height='5.6' rx='1.2' fill='%23F08866'/%3E%3C/svg%3E") !important;
+}
+
+/* 23. hero-logo: Solar-Eclipse Cosmic Astrolabe (Pure-Black Dark) */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] svg[data-ag-icon="hero-logo"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark svg[data-ag-icon="hero-logo"],
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark svg[data-ag-icon="hero-logo"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='24' cy='24' r='20.2' stroke='%239A9CA8' stroke-width='1.15' opacity='0.46'/%3E%3Cpath d='M24 2.4v3.2M24 42.4v3.2M2.4 24h3.2M42.4 24h3.2' stroke='%239A9CA8' stroke-width='1.15' opacity='0.52'/%3E%3Cellipse cx='24' cy='24' rx='19.2' ry='7.6' transform='rotate(-24 24 24)' stroke='%23C87AE8' stroke-width='1.35' opacity='0.82'/%3E%3Ccircle cx='24' cy='24' r='10.2' fill='%23000000' stroke='%23E6E7EE' stroke-width='1.65'/%3E%3Cpath d='M28.2 14.7a10.2 10.2 0 1 0 4.0 15.1 8.5 8.5 0 1 1-4.0-15.1z' fill='%23F5C451'/%3E%3Ccircle cx='33.2' cy='14.4' r='2.1' fill='%23FFFDF5'/%3E%3C/svg%3E") !important;
 }

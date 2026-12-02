@@ -1,11 +1,11 @@
 /* ==========================================================================
-   日蚀暗房 (Eclipse Optics v9.0.0) — Tonal Color-Block Craft Delta
-   4-Level Tonal Color Blocks · Single-Slab Borderless Composer · Zero Double Borders
-   Inherits shared structural skeleton & behind-UI --ag-home-art-bg slot from 10-theme-skeleton.css
+   日蚀星穹 (Eclipse Cosmos v10.0.0) — Pure-Black Cosmic Void & Corona Craft
+   4-Level Borderless Tonal Hierarchy · Prismatic Corona Composer Hairline
+   Whisper-Subtle 60px Top Corona Halo · Zero Double Borders · Zero Single-Side Bars
    Scoped strictly under html[data-ag-theme="eclipse"]
    ========================================================================== */
 
-/* ---- Zeiss Optical Typography & Weight Calibration ---- */
+/* ---- Starlight Optical Typography & Weight Calibration ---- */
 html[data-ag-theme="eclipse"],
 html[data-ag-theme="eclipse"] body,
 html[data-ag-theme="eclipse"] body[data-agy-theme],
@@ -27,7 +27,7 @@ html[data-ag-theme="eclipse"] [data-testid="home-splash-content"] :is(h1, h2, [c
   font-variation-settings: normal;
 }
 
-/* ---- Borderless L0/L1 Shell & Sidebar Separation ---- */
+/* ---- Borderless L0/L1 Shell & Localized Top-Edge Cosmic Corona Halo ---- */
 html[data-ag-theme="eclipse"] :is(.bg-sidebar, aside) {
   border: none !important;
 }
@@ -36,7 +36,15 @@ html[data-ag-theme="eclipse"] :is(.agy-sheet[data-sheet-inset] [data-main-conten
   box-shadow: none !important;
 }
 
-/* ---- Apochromatic Monograph Markdown & Darkroom Recessed Code Slab ---- */
+html[data-ag-theme="eclipse"]:not([data-ag-page-type="plugin"], [data-ag-studio-open="true"], [data-has-browser-hole="true"], [data-ag-compact="true"]) body:not([data-has-browser-hole="true"]) [data-main-content-body]:not([data-has-browser-hole="true"]):not(:has([data-has-browser-hole="true"])) {
+  background-image: var(--ag-home-art-bg, var(--ag-eclipse-top-halo)) !important;
+}
+
+html[data-ag-theme="eclipse"][data-ag-compact="true"] [data-main-content-body] {
+  background-image: none !important;
+}
+
+/* ---- Cosmic Monograph Markdown & Zero-Blue Neutral Inline Code ---- */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(p, li, blockquote, td, th) {
   letter-spacing: 0.004em;
 }
@@ -73,6 +81,13 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) h3 {
   background: none;
 }
 
+html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) hr {
+  height: 1px;
+  border: 0;
+  background: var(--ag-hr-bg) !important;
+  box-shadow: none !important;
+}
+
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) blockquote {
   padding: 0.78em 1.12em;
   background-color: var(--ag-blockquote-bg) !important;
@@ -104,7 +119,7 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) a:hov
   text-shadow: var(--ag-link-hover-glow);
 }
 
-/* Specimen optical tables (borderless outer frame, whisper row grid) */
+/* Specimen tables (borderless outer frame, whisper row hairlines) */
 html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) table {
   border-collapse: separate;
   border-spacing: 0;
@@ -148,7 +163,7 @@ html[data-ag-theme="eclipse"] :is([data-markdown-root], .prose, .markdown) kbd {
   box-shadow: none;
 }
 
-/* ---- L2 Borderless Tonal Slabs (Cards, Diff Bars, Tool Cards, User Bubbles) & L3 Nested Buttons ---- */
+/* ---- L2 Borderless Tonal Slabs (Cards, Diff Bars, Tool Cards, User Bubbles) & L3 Chips ---- */
 html[data-ag-theme="eclipse"] :is(
   .agy-card,
   [class*="agy-card"],
@@ -221,13 +236,35 @@ html[data-ag-theme="eclipse"] .agy-user-bubble {
   border-radius: 12px !important;
 }
 
-/* ---- Single-Slab Borderless Tonal Composer & Jewel 8px Send Key ---- */
+/* ---- Single-Slab Composer + Razor-Thin Prismatic Corona Top Edge ---- */
 html[data-ag-theme="eclipse"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border) {
+  position: relative;
   padding: 0 !important;
   background: var(--ag-composer-card-bg) !important;
   border: 1px solid var(--ag-composer-outer-border) !important;
   border-radius: var(--ag-composer-outer-radius, 13px) !important;
   box-shadow: var(--ag-composer-card-shadow) !important;
+}
+
+html[data-ag-theme="eclipse"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer:not([id="antigravity.agentSidePanelInputBox"] *))::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: var(--ag-eclipse-corona-line);
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0.80;
+  transition: opacity 200ms ease;
+}
+
+html[data-ag-theme="eclipse"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer:not([id="antigravity.agentSidePanelInputBox"] *)):focus-within::before {
+  opacity: 1;
 }
 
 html[data-ag-theme="eclipse"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border):focus-within {
@@ -271,7 +308,14 @@ html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] :is(.sur
 }
 
 html[data-ag-theme="eclipse"] :is(button[data-testid="send-button"], .agy-send-button) {
+  background-color: var(--ag-send-btn-bg-solid) !important;
+  background-image: none !important;
   border-radius: 8px !important;
+}
+
+html[data-ag-theme="eclipse"] :is(button[data-testid="send-button"], .agy-send-button):not(:disabled, [aria-disabled="true"]):hover {
+  background-color: var(--ag-send-btn-hover-bg) !important;
+  background-image: none !important;
 }
 
 html[data-ag-theme="eclipse"] [data-testid="voice-live-pill"] {

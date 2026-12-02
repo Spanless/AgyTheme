@@ -1,7 +1,7 @@
 /* ==========================================================================
-   日蚀暗房 (Eclipse Optics v9.0.0) — Tonal Color-Block Telemetry & Live Metrics
-   4-Level Borderless Tonal Dock · Vivid Zeiss Apochromatic Multi-Hue Spectrum
-   Sapphire Blue · Champagne Titanium Gold · Luminous Platinum · Tungsten Coral · Burnished Bronze
+   日蚀星穹 (Eclipse Cosmos v10.0.0) — Cosmic Spectral Telemetry & Live Metrics
+   Pure OLED Void Dock (#000000 / #070709 / #111114 / #1C1C22) · Alabaster Light Dock
+   Restrained Cosmic Spectral Palette (#C87AE8 · #67C6E3 · #F5C451 · #F0785A)
    Scoped strictly under html[data-ag-theme="eclipse"]
    ========================================================================== */
 
@@ -16,7 +16,80 @@ html[data-ag-theme="eclipse"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, 
   --ag-dk-num-font: var(--ag-theme-num-font);
 }
 
-/* ---- Dark Mode: 4-Level Tonal Dock (#080A0F / #10131B / #171C27 / #232A3A) · Apochromatic Spectrum ---- */
+/* ---- Light Mode: Pure Alabaster Dock (#ECECEF / #F9F9FA / #F1F1F4 / #FFFFFF) ---- */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="light"],
+html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] body,
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]),
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
+html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
+  /* Theme-bridge cosmic spectral chart series (Light) */
+  --ag-theme-c-cache: #9A48B8;
+  --ag-theme-c-fresh: #1E88A8;
+  --ag-theme-c-think: #C98A18;
+  --ag-theme-c-out: #D05C3E;
+  --ag-theme-c-resp: #D05C3E;
+  --ag-theme-c-mcp: #6E4BC4;
+  --ag-theme-c-wait: rgba(110, 112, 122, 0.28);
+  --ag-theme-c-cp: #1E88A8;
+  --ag-theme-c-curve: #C98A18;
+
+  --chart-1: #9A48B8;
+  --chart-2: #1E88A8;
+  --chart-3: #C98A18;
+  --chart-4: #D05C3E;
+
+  /* Direct telemetry surface & chart tokens */
+  --ag-c-cache: #9A48B8;
+  --ag-c-fresh: #1E88A8;
+  --ag-c-think: #C98A18;
+  --ag-c-out: #D05C3E;
+  --ag-c-resp: #D05C3E;
+  --ag-c-mcp: #6E4BC4;
+  --ag-c-wait: rgba(110, 112, 122, 0.28);
+  --ag-c-cp: #1E88A8;
+  --ag-c-curve: #C98A18;
+  --ag-c-warn: #C98A18;
+  --ag-c-warn-bg: rgba(201, 138, 24, 0.11);
+  --ag-c-warn-border: transparent;
+  --ag-c-crit: #D05C3E;
+  --ag-c-crit-bg: rgba(208, 92, 62, 0.11);
+  --ag-c-crit-border: transparent;
+
+  /* 4-Level Pure Alabaster Dock Surfaces (L0 #ECECEF · L1 #F9F9FA · L2 #F1F1F4 · L3 #FFFFFF) */
+  --ag-dk-bg: #ECECEF;
+  --ag-dk-card-bg: #F9F9FA;
+  --ag-dk-surface-deep: #ECECEF;
+  --ag-dk-seg-track: #F1F1F4;
+  --ag-dk-atmosphere: none;
+  --ag-tt-bg: #FFFFFF;
+  --ag-tt-border: rgba(13, 13, 16, 0.10);
+  --ag-tt-border-strong: rgba(13, 13, 16, 0.14);
+  --ag-tt-shadow: 0 18px 40px -10px rgba(13, 13, 16, 0.14), 0 3px 10px -2px rgba(13, 13, 16, 0.06);
+  --ag-tt-surface: #F1F1F4;
+  --ag-tt-surface-hover: #E3E3E8;
+  --ag-tt-surface-active: #E3E3E8;
+  --ag-tt-hairline: rgba(13, 13, 16, 0.07);
+  --ag-tt-ink: #0D0D10;
+  --ag-tt-ink-2: #383940;
+  --ag-tt-ink-3: #6E707A;
+  --ag-tt-ink-4: #7C7E89;
+  --ag-tt-track: rgba(13, 13, 16, 0.09);
+  --ag-tt-accent: #C98A18;
+  --ag-tt-accent-fg: #FFFFFF;
+  --ag-tt-accent-bg: rgba(201, 138, 24, 0.11);
+
+  /* Borderless Tonal Segmented Switches */
+  --ag-dk-trough-bg: #F1F1F4;
+  --ag-dk-trough-shadow: none;
+  --ag-dk-pill-active-bg: #FFFFFF;
+  --ag-dk-pill-active-border: transparent;
+  --ag-dk-pill-active-shadow: 0 1px 3px rgba(13, 13, 16, 0.08);
+  --ag-dk-pill-active-fg: #0D0D10;
+  --ag-dk-row-hover-border: transparent;
+}
+
+/* ---- Dark Mode: Pure OLED Void Dock (#000000 / #070709 / #111114 / #1C1C22) ---- */
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"],
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] body,
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark,
@@ -25,163 +98,104 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body[data-agy-th
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Theme-bridge chart series tokens (Vivid Zeiss Apochromatic Spectrum — 0 purple/pink/cyan) */
-  --ag-theme-c-cache: #4D94FF;
-  --ag-theme-c-fresh: #F2C464;
-  --ag-theme-c-think: #E2E8F0;
-  --ag-theme-c-resp: #F28444;
-  --ag-theme-c-mcp: #D99B4E;
-  --ag-theme-c-wait: rgba(155, 166, 188, 0.34);
-  --ag-theme-c-cp: #F2C464;
-  --ag-theme-c-curve: #F2C464;
+  /* Theme-bridge cosmic spectral chart series (Dark — ZERO death blue) */
+  --ag-theme-c-cache: #C87AE8;
+  --ag-theme-c-fresh: #67C6E3;
+  --ag-theme-c-think: #F5C451;
+  --ag-theme-c-out: #F0785A;
+  --ag-theme-c-resp: #F0785A;
+  --ag-theme-c-mcp: #9A72F2;
+  --ag-theme-c-wait: rgba(132, 134, 146, 0.34);
+  --ag-theme-c-cp: #67C6E3;
+  --ag-theme-c-curve: #F5C451;
+
+  --chart-1: #C87AE8;
+  --chart-2: #67C6E3;
+  --chart-3: #F5C451;
+  --chart-4: #F0785A;
 
   /* Direct telemetry surface & chart tokens */
-  --ag-c-cache: #4D94FF;
-  --ag-c-fresh: #F2C464;
-  --ag-c-think: #E2E8F0;
-  --ag-c-resp: #F28444;
-  --ag-c-mcp: #D99B4E;
-  --ag-c-wait: rgba(155, 166, 188, 0.34);
-  --ag-c-cp: #F2C464;
-  --ag-c-curve: #F2C464;
-  --ag-c-warn: #E8A64B;
-  --ag-c-warn-bg: rgba(232, 166, 75, 0.14);
+  --ag-c-cache: #C87AE8;
+  --ag-c-fresh: #67C6E3;
+  --ag-c-think: #F5C451;
+  --ag-c-out: #F0785A;
+  --ag-c-resp: #F0785A;
+  --ag-c-mcp: #9A72F2;
+  --ag-c-wait: rgba(132, 134, 146, 0.34);
+  --ag-c-cp: #67C6E3;
+  --ag-c-curve: #F5C451;
+  --ag-c-warn: #F5C451;
+  --ag-c-warn-bg: rgba(245, 196, 81, 0.14);
   --ag-c-warn-border: transparent;
-  --ag-c-crit: #F0745A;
-  --ag-c-crit-bg: rgba(240, 116, 90, 0.14);
+  --ag-c-crit: #F0785A;
+  --ag-c-crit-bg: rgba(240, 120, 90, 0.14);
   --ag-c-crit-border: transparent;
 
-  /* 4-Level Tonal Dock Surfaces (L0 #080A0F · L1 #10131B · L2 #171C27 · L3 #232A3A) */
-  --ag-dk-bg: #080A0F;
-  --ag-dk-card-bg: #10131B;
-  --ag-dk-surface-deep: #080A0F;
-  --ag-dk-seg-track: #171C27;
+  /* 4-Level Pure OLED Void Dock Surfaces (L0 #000000 · L1 #070709 · L2 #111114 · L3 #1C1C22) */
+  --ag-dk-bg: #000000;
+  --ag-dk-card-bg: #070709;
+  --ag-dk-surface-deep: #000000;
+  --ag-dk-seg-track: #111114;
   --ag-dk-atmosphere: none;
-  --ag-tt-bg: #1D2332;
-  --ag-tt-border: rgba(226, 236, 255, 0.10);
-  --ag-tt-border-strong: rgba(226, 236, 255, 0.12);
-  --ag-tt-shadow: 0 22px 50px -12px rgba(0, 0, 0, 0.84), 0 4px 14px -2px rgba(0, 0, 0, 0.52);
-  --ag-tt-surface: #171C27;
-  --ag-tt-surface-hover: #232A3A;
-  --ag-tt-surface-active: #232A3A;
-  --ag-tt-hairline: rgba(226, 236, 255, 0.07);
-  --ag-tt-ink: #F8FAFC;
-  --ag-tt-ink-2: #D8DFEC;
-  --ag-tt-ink-3: #9BA6BC;
-  --ag-tt-ink-4: #7D889E;
-  --ag-tt-track: rgba(226, 236, 255, 0.10);
-  --ag-tt-accent: #F2C97D;
-  --ag-tt-accent-fg: #0B0D12;
-  --ag-tt-accent-bg: rgba(242, 201, 125, 0.14);
+  --ag-tt-bg: #16161B;
+  --ag-tt-border: rgba(255, 255, 255, 0.10);
+  --ag-tt-border-strong: rgba(255, 255, 255, 0.14);
+  --ag-tt-shadow: 0 22px 50px -12px rgba(0, 0, 0, 0.90), 0 4px 14px -2px rgba(0, 0, 0, 0.58);
+  --ag-tt-surface: #111114;
+  --ag-tt-surface-hover: #1C1C22;
+  --ag-tt-surface-active: #1C1C22;
+  --ag-tt-hairline: rgba(255, 255, 255, 0.07);
+  --ag-tt-ink: #F5F5F7;
+  --ag-tt-ink-2: #CCCDD5;
+  --ag-tt-ink-3: #848692;
+  --ag-tt-ink-4: #6A6C78;
+  --ag-tt-track: rgba(255, 255, 255, 0.09);
+  --ag-tt-accent: #F5C451;
+  --ag-tt-accent-fg: #08080A;
+  --ag-tt-accent-bg: rgba(245, 196, 81, 0.14);
 
-  /* Borderless Tonal Segmented Switches (Zero Double Borders, Zero Single-Side Bars) */
-  --ag-dk-trough-bg: #171C27;
+  /* Borderless Tonal Segmented Switches */
+  --ag-dk-trough-bg: #111114;
   --ag-dk-trough-shadow: none;
-  --ag-dk-pill-active-bg: #232A3A;
+  --ag-dk-pill-active-bg: #1C1C22;
   --ag-dk-pill-active-border: transparent;
   --ag-dk-pill-active-shadow: none;
-  --ag-dk-pill-active-fg: #F8FAFC;
-  --ag-dk-row-hover-border: transparent;
-}
-
-/* ---- Light Mode: 4-Level Tonal Dock (#E7EBF1 / #F8F9FB / #EFF2F7 / #FFFFFF) · Apochromatic Spectrum ---- */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="light"],
-html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] body,
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]),
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
-html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Theme-bridge chart series tokens (Cobalt, Champagne Gold, Platinum Slate, Tungsten Coral, Bronze) */
-  --ag-theme-c-cache: #2563EB;
-  --ag-theme-c-fresh: #C48A18;
-  --ag-theme-c-think: #475569;
-  --ag-theme-c-resp: #DC6424;
-  --ag-theme-c-mcp: #A87424;
-  --ag-theme-c-wait: rgba(88, 97, 115, 0.26);
-  --ag-theme-c-cp: #C48A18;
-  --ag-theme-c-curve: #B87B18;
-
-  /* Direct telemetry surface & chart tokens */
-  --ag-c-cache: #2563EB;
-  --ag-c-fresh: #C48A18;
-  --ag-c-think: #475569;
-  --ag-c-resp: #DC6424;
-  --ag-c-mcp: #A87424;
-  --ag-c-wait: rgba(88, 97, 115, 0.26);
-  --ag-c-cp: #C48A18;
-  --ag-c-curve: #B87B18;
-  --ag-c-warn: #B56B1F;
-  --ag-c-warn-bg: rgba(181, 107, 31, 0.11);
-  --ag-c-warn-border: transparent;
-  --ag-c-crit: #C43E2E;
-  --ag-c-crit-bg: rgba(196, 62, 46, 0.11);
-  --ag-c-crit-border: transparent;
-
-  /* 4-Level Tonal Dock Surfaces (L0 #E7EBF1 · L1 #F8F9FB · L2 #EFF2F7 · L3 #FFFFFF) */
-  --ag-dk-bg: #E7EBF1;
-  --ag-dk-card-bg: #F8F9FB;
-  --ag-dk-surface-deep: #E7EBF1;
-  --ag-dk-seg-track: #EFF2F7;
-  --ag-dk-atmosphere: none;
-  --ag-tt-bg: #FFFFFF;
-  --ag-tt-border: rgba(15, 18, 24, 0.10);
-  --ag-tt-border-strong: rgba(15, 18, 24, 0.12);
-  --ag-tt-shadow: 0 18px 40px -10px rgba(15, 18, 24, 0.15), 0 3px 10px -2px rgba(15, 18, 24, 0.07);
-  --ag-tt-surface: #EFF2F7;
-  --ag-tt-surface-hover: #DFE7F4;
-  --ag-tt-surface-active: #E2E7F0;
-  --ag-tt-hairline: rgba(15, 18, 24, 0.07);
-  --ag-tt-ink: #0F1218;
-  --ag-tt-ink-2: #3B4250;
-  --ag-tt-ink-3: #586173;
-  --ag-tt-ink-4: #677082;
-  --ag-tt-track: rgba(15, 18, 24, 0.10);
-  --ag-tt-accent: #9A6B1F;
-  --ag-tt-accent-fg: #FFFFFF;
-  --ag-tt-accent-bg: rgba(154, 107, 31, 0.11);
-
-  /* Borderless Tonal Segmented Switches (Zero Double Borders, Zero Single-Side Bars) */
-  --ag-dk-trough-bg: #EFF2F7;
-  --ag-dk-trough-shadow: none;
-  --ag-dk-pill-active-bg: #FFFFFF;
-  --ag-dk-pill-active-border: transparent;
-  --ag-dk-pill-active-shadow: 0 1px 3px rgba(15, 18, 24, 0.08);
-  --ag-dk-pill-active-fg: #0F1218;
+  --ag-dk-pill-active-fg: #F5F5F7;
   --ag-dk-row-hover-border: transparent;
 }
 
 /* ---- Live Metrics Pill Tokens (Composer Footer Integration) ---- */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
+html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
+  --ag-lm-ink: #383940;
+  --ag-lm-ink-3: #6E707A;
+  --ag-lm-hover: rgba(201, 138, 24, 0.10);
+  --ag-lm-open: rgba(201, 138, 24, 0.16);
+  --ag-lm-sep: rgba(13, 13, 16, 0.11);
+  --ag-lm-ring-trk: rgba(13, 13, 16, 0.11);
+  --ag-lm-ring: #C98A18;
+  --ag-lm-warn: #C98A18;
+  --ag-lm-crit: #D05C3E;
+  --ag-lm-cp: #1E88A8;
+  --ag-lm-shim: rgba(56, 57, 64, 0.56);
+  --ag-lm-shim-hi: #C98A18;
+}
+
 html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
 html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #D8DFEC;
-  --ag-lm-ink-3: #9BA6BC;
-  --ag-lm-hover: rgba(242, 201, 125, 0.12);
-  --ag-lm-open: rgba(242, 201, 125, 0.18);
-  --ag-lm-sep: rgba(226, 236, 255, 0.12);
-  --ag-lm-ring-trk: rgba(226, 236, 255, 0.14);
-  --ag-lm-ring: #F2C97D;
-  --ag-lm-warn: #E8A64B;
-  --ag-lm-crit: #F0745A;
-  --ag-lm-cp: #F2C464;
-  --ag-lm-shim: rgba(216, 223, 236, 0.62);
-  --ag-lm-shim-hi: #F2C97D;
-}
-
-html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #3B4250;
-  --ag-lm-ink-3: #586173;
-  --ag-lm-hover: rgba(154, 107, 31, 0.10);
-  --ag-lm-open: rgba(154, 107, 31, 0.16);
-  --ag-lm-sep: rgba(15, 18, 24, 0.12);
-  --ag-lm-ring-trk: rgba(15, 18, 24, 0.12);
-  --ag-lm-ring: #9A6B1F;
-  --ag-lm-warn: #B56B1F;
-  --ag-lm-crit: #C43E2E;
-  --ag-lm-cp: #C48A18;
-  --ag-lm-shim: rgba(59, 66, 80, 0.56);
-  --ag-lm-shim-hi: #9A6B1F;
+  --ag-lm-ink: #CCCDD5;
+  --ag-lm-ink-3: #848692;
+  --ag-lm-hover: rgba(245, 196, 81, 0.12);
+  --ag-lm-open: rgba(245, 196, 81, 0.18);
+  --ag-lm-sep: rgba(255, 255, 255, 0.10);
+  --ag-lm-ring-trk: rgba(255, 255, 255, 0.12);
+  --ag-lm-ring: #F5C451;
+  --ag-lm-warn: #F5C451;
+  --ag-lm-crit: #F0785A;
+  --ag-lm-cp: #67C6E3;
+  --ag-lm-shim: rgba(204, 205, 213, 0.60);
+  --ag-lm-shim-hi: #F5C451;
 }
 
 /* ---- Telemetry Dock: 4-Level Borderless Tonal Surface Hierarchy ---- */
@@ -255,7 +269,7 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cbar > i:last-child {
   border-bottom-right-radius: 999px;
 }
 
-/* Borderless Tonal Segmented Switches (本轮/整场, 耗时/缓存读/输出 — Zero Double Borders) */
+/* Borderless Tonal Segmented Switches (Zero Double Borders, Zero Single-Side Bars) */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills {
   border-radius: 9px !important;
   padding: 2.5px !important;
