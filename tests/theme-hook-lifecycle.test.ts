@@ -14,6 +14,7 @@ function makeHookTestCoreDir(washiHookVersion = 'v1'): string {
   };
   cp('runtime/00-head.js');
   cp('runtime/20-theme-sync.js');
+  cp('runtime/24-live-scene.js');
   cp('runtime/90-tail.js');
   const write = (rel: string, content: string) => {
     const full = path.join(dir, rel);
@@ -55,7 +56,7 @@ function makeHookTestCoreDir(washiHookVersion = 'v1'): string {
   return dir;
 }
 
-describe('theme hook hot-reinject recovery & live dynamic canvas backgrounds', () => {
+describe('theme hook hot-reinject recovery', () => {
   test('hot-reinjecting a newer PATCH_VERSION on the same theme cleanly unmounts old hook and mounts new hook', () => {
     const coreDir1 = makeHookTestCoreDir('v1');
     const coreDir2 = makeHookTestCoreDir('v2');
@@ -141,293 +142,364 @@ describe('theme hook hot-reinject recovery & live dynamic canvas backgrounds', (
     }
   });
 
-  for (const themeId of ['eclipse', 'monolith', 'washi'] as const) {
-    test(`${themeId} hook mounts behind-UI dynamic canvas, renders frames, respects reduced-motion, and cleans up on unmount`, () => {
-      const hookSrc = fs.readFileSync(path.join(THEMES_DIR, themeId, 'hook.js'), 'utf8');
-      const rootProps = new Map<string, string>();
-      const mainChildren: FakeNode[] = [];
-      const bodyChildren: FakeNode[] = [];
-      let drawCalls = 0;
-      let drawImageCalls = 0;
-      const toDataUrlFormats: string[] = [];
-      let cancelCount = 0;
-      let reducedMotion = false;
-      let nextRafId = 1;
-      const queuedRafs: Array<{ id: number; cb: (ts: number) => void }> = [];
-
-      type FakeNode = {
-        nodeType: number;
-        tagName: string;
-        id: string;
-        attrs: Map<string, string>;
-        style: Record<string, unknown> & {
-          setProperty: (k: string, v: string) => void;
-          removeProperty: (k: string) => void;
-          getPropertyValue: (k: string) => string;
-        };
-        parentNode: FakeNode | null;
-        children: FakeNode[];
-        isConnected: boolean;
-        width: number;
-        height: number;
-        setAttribute: (k: string, v: string) => void;
-        getAttribute: (k: string) => string | null;
-        removeAttribute: (k: string) => void;
-        hasAttribute: (k: string) => boolean;
-        appendChild: (c: FakeNode) => FakeNode;
-        removeChild: (c: FakeNode) => FakeNode;
-        remove: () => void;
-        getBoundingClientRect: () => { left: number; top: number; right: number; bottom: number; width: number; height: number };
-        closest: (sel: string) => FakeNode | null;
-        querySelector: (sel: string) => FakeNode | null;
-        querySelectorAll: (sel: string) => FakeNode[];
-        getContext?: (kind: string) => unknown;
-        toDataURL?: (mime?: string, quality?: number) => string;
-      };
-
-      const makeCanvasCtx = () => {
-        const grad = { addColorStop() {} };
-        return {
-          save() {},
-          restore() {},
-          scale() {},
-          translate() {},
-          rotate() {},
-          setTransform() {},
-          clearRect() { drawCalls++; },
-          fillRect() { drawCalls++; },
-          drawImage() { drawImageCalls++; drawCalls++; },
-          beginPath() {},
-          closePath() {},
-          moveTo() {},
-          lineTo() {},
-          quadraticCurveTo() {},
-          bezierCurveTo() {},
-          arc() { drawCalls++; },
-          ellipse() { drawCalls++; },
-          fill() { drawCalls++; },
-          stroke() { drawCalls++; },
-          clip() {},
-          createLinearGradient: () => grad,
-          createRadialGradient: () => grad,
-          setLineDash() {},
-          fillStyle: '',
-          strokeStyle: '',
-          lineWidth: 1,
-          lineCap: 'butt',
-          lineJoin: 'miter',
-          globalAlpha: 1,
-          globalCompositeOperation: 'source-over',
-          shadowColor: '',
-          shadowBlur: 0,
-          shadowOffsetX: 0,
-          shadowOffsetY: 0
-        };
-      };
-
-      const makeNode = (tag: string, attrs: Record<string, string> = {}, rect = { left: 0, top: 0, width: 1200, height: 800 }): FakeNode => {
-        const attrMap = new Map(Object.entries(attrs));
-        const styleProps = new Map<string, string>();
-        const styleObj = {
-          setProperty: (k: string, v: string) => styleProps.set(k, v),
-          removeProperty: (k: string) => styleProps.delete(k),
-          getPropertyValue: (k: string) => styleProps.get(k) || ''
-        } as FakeNode['style'];
-        const node: FakeNode = {
-          nodeType: 1,
-          tagName: tag.toUpperCase(),
-          id: attrs.id || '',
-          attrs: attrMap,
-          style: styleObj,
-          parentNode: null,
-          children: [],
-          isConnected: true,
-          width: rect.width,
-          height: rect.height,
-          setAttribute: (k, v) => {
-            attrMap.set(k, v);
-            if (k === 'id') node.id = v;
-          },
-          getAttribute: (k) => attrMap.get(k) ?? null,
-          removeAttribute: (k) => attrMap.delete(k),
-          hasAttribute: (k) => attrMap.has(k),
-          appendChild(child) {
-            if (child.parentNode) child.parentNode.removeChild(child);
-            child.parentNode = node;
-            child.isConnected = true;
-            node.children.push(child);
-            return child;
-          },
-          removeChild(child) {
-            const idx = node.children.indexOf(child);
-            if (idx !== -1) node.children.splice(idx, 1);
-            child.parentNode = null;
-            child.isConnected = false;
-            return child;
-          },
-          remove() {
-            if (node.parentNode) node.parentNode.removeChild(node);
-          },
-          getBoundingClientRect: () => ({
-            left: rect.left,
-            top: rect.top,
-            right: rect.left + rect.width,
-            bottom: rect.top + rect.height,
-            width: rect.width,
-            height: rect.height
-          }),
-          closest(sel) {
-            let cur: FakeNode | null = node;
-            while (cur) {
-              if (sel.includes('[data-main-content-body]') && cur.hasAttribute('data-main-content-body')) return cur;
-              cur = cur.parentNode;
-            }
-            return null;
-          },
-          querySelector: () => null,
-          querySelectorAll: () => []
-        };
-        if (tag.toLowerCase() === 'canvas') {
-          node.getContext = () => makeCanvasCtx();
-          node.toDataURL = (mime = 'image/png') => {
-            toDataUrlFormats.push(mime);
-            return `data:${mime};base64,iVBORw0KGgo=`;
-          };
-        }
-        return node;
-      };
-
-      const mainEl = makeNode('div', { 'data-main-content-body': 'true' }, { left: 260, top: 40, width: 1200, height: 800 });
-      mainEl.children = mainChildren;
-      const homeGreeting = makeNode('div', { 'data-testid': 'home-greeting' }, { left: 660, top: 260, width: 380, height: 160 });
-      mainEl.appendChild(homeGreeting);
-      const bodyEl = makeNode('body');
-      bodyEl.children = bodyChildren;
-      bodyEl.appendChild(mainEl);
-
-      const rootEl = {
-        style: {
-          setProperty: (k: string, v: string) => rootProps.set(k, v),
-          removeProperty: (k: string) => rootProps.delete(k),
-          getPropertyValue: (k: string) => rootProps.get(k) || ''
-        },
-        getAttribute: (k: string) => (k === 'data-ag-theme-mode' ? 'dark' : null),
-        setAttribute() {},
-        removeAttribute() {},
-        ownerDocument: null as unknown
-      };
-
-      const mqlListeners: Array<() => void> = [];
-      const fakeWindow: Record<string, unknown> = {
-        innerWidth: 1460,
-        innerHeight: 840,
-        devicePixelRatio: 2,
-        addEventListener() {},
-        removeEventListener() {},
-        requestAnimationFrame: (cb: (ts: number) => void) => {
-          const id = nextRafId++;
-          queuedRafs.push({ id, cb });
-          return id;
-        },
-        cancelAnimationFrame: (id: number) => {
-          cancelCount++;
-          const idx = queuedRafs.findIndex((q) => q.id === id);
-          if (idx !== -1) queuedRafs.splice(idx, 1);
-        },
-        matchMedia: (q: string) => ({
-          matches: q.includes('prefers-reduced-motion') ? reducedMotion : false,
-          addEventListener: (_ev: string, cb: () => void) => { mqlListeners.push(cb); },
-          removeEventListener: (_ev: string, cb: () => void) => {
-            const idx = mqlListeners.indexOf(cb);
-            if (idx !== -1) mqlListeners.splice(idx, 1);
-          }
-        }),
-        getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' })
-      };
-
-      const fakeDoc = {
-        body: bodyEl,
-        documentElement: rootEl,
-        defaultView: fakeWindow,
-        hidden: false,
-        addEventListener() {},
-        removeEventListener() {},
-        createElement: (tag: string) => makeNode(tag),
-        createElementNS: (_ns: string, tag: string) => makeNode(tag),
-        getElementById: (id: string) =>
-          mainEl.children.find((c) => c.id === id) || bodyEl.children.find((c) => c.id === id) || null,
-        querySelector: (sel: string) => {
-          if (sel.includes('home-greeting')) return homeGreeting;
-          if (sel.includes('data-main-content-body')) return mainEl;
-          return null;
-        },
-        querySelectorAll: (sel: string) => {
-          if (sel.includes('home')) return [homeGreeting];
-          if (sel.includes('data-ag-theme-node') || sel.includes('data-ag-monolith-layer')) {
-            return mainEl.children.filter((c) => c.getAttribute('data-ag-scene-bg') === '1');
-          }
-          return [];
-        }
-      };
-      rootEl.ownerDocument = fakeDoc;
-
-      const ctxVm = vm.createContext({
-        window: fakeWindow,
-        document: fakeDoc,
-        getComputedStyle: fakeWindow.getComputedStyle,
-        requestAnimationFrame: fakeWindow.requestAnimationFrame,
-        cancelAnimationFrame: fakeWindow.cancelAnimationFrame,
-        setTimeout,
-        clearTimeout,
-        Date,
-        Math,
-        Object,
-        Array,
-        Number,
-        String,
-        Boolean,
-        encodeURIComponent
+  test('dynamic background setting reaches the page before hooks mount and toggles live without re-injection', () => {
+    const coreDir = makeHookTestCoreDir('v1');
+    try {
+      const rep = goBundle({
+        coreDir,
+        config: { theme: 'washi', dynamicBackground: false, modules: { theme: true, i18n: false, metrics: false } }
       });
-      const factory = vm.runInContext(`(function(ctx){\n${hookSrc}\n})`, ctxVm) as (c: unknown) => {
-        mount: () => void;
-        update: (m: string) => void;
-        unmount: () => void;
-      };
-      const hook = factory({ id: themeId, mode: 'dark', root: rootEl, body: bodyEl, isPluginFrame: false });
-      hook.mount();
+      const hookLog: string[] = [];
+      const sandbox = createSandbox({ __hookLog: hookLog });
+      vm.runInContext(rep.script, sandbox);
+      expect(sandbox.docAttrs.get('data-ag-dynamic-bg')).toBe('off');
+      expect(hookLog).toEqual(['mount:washi:v1:light']);
 
-      // Static baked home art (compact WebP) AND live behind-UI canvas direct drawImage blit must both be active on Home.
-      expect(rootProps.get('--ag-home-art-bg') || '').toContain('url("data:image/webp');
-      expect(toDataUrlFormats).toContain('image/webp');
-      const liveCanvas = mainEl.children.find((c) => c.getAttribute('data-ag-scene-bg') === '1');
-      expect(liveCanvas).toBeDefined();
-      expect(liveCanvas?.tagName).toBe('CANVAS');
-      expect(drawImageCalls).toBeGreaterThan(0);
-      expect(drawCalls).toBeGreaterThan(0);
+      sandbox.__ag_apply_scene_prefs({ dynamicBackground: true });
+      expect(sandbox.docAttrs.get('data-ag-dynamic-bg')).toBe('on');
+      expect(hookLog).toEqual(['mount:washi:v1:light']);
+    } finally {
+      fs.rmSync(coreDir, { recursive: true, force: true });
+    }
+  });
+});
 
-      // Stepping one queued animation frame paints cleanly and keeps animation alive.
-      const beforeStep = drawCalls;
-      const pending = queuedRafs.splice(0, queuedRafs.length);
-      expect(pending.length).toBeGreaterThan(0);
-      for (const item of pending) item.cb(1200);
-      expect(drawCalls).toBeGreaterThan(beforeStep);
+type FakeNode = {
+  nodeType: number;
+  tagName: string;
+  id: string;
+  attrs: Map<string, string>;
+  style: Record<string, unknown> & {
+    setProperty: (k: string, v: string) => void;
+    removeProperty: (k: string) => void;
+    getPropertyValue: (k: string) => string;
+  };
+  parentNode: FakeNode | null;
+  children: FakeNode[];
+  isConnected: boolean;
+  width: number;
+  height: number;
+  setAttribute: (k: string, v: string) => void;
+  getAttribute: (k: string) => string | null;
+  removeAttribute: (k: string) => void;
+  hasAttribute: (k: string) => boolean;
+  appendChild: (c: FakeNode) => FakeNode;
+  removeChild: (c: FakeNode) => FakeNode;
+  remove: () => void;
+  addEventListener: () => void;
+  removeEventListener: () => void;
+  getBoundingClientRect: () => { left: number; top: number; right: number; bottom: number; width: number; height: number };
+  closest: (sel: string) => FakeNode | null;
+  querySelector: (sel: string) => FakeNode | null;
+  querySelectorAll: (sel: string) => FakeNode[];
+  getContext?: (kind: string) => unknown;
+  toDataURL?: (mime?: string) => string;
+};
 
-      // Enabling prefers-reduced-motion tears down the live canvas loop cleanly.
-      reducedMotion = true;
-      for (const fn of mqlListeners) fn();
-      for (const item of queuedRafs.splice(0, queuedRafs.length)) item.cb(2400);
-      expect(mainEl.children.find((c) => c.getAttribute('data-ag-scene-bg') === '1')).toBeUndefined();
+type SceneEnv = {
+  hook: { mount: () => void; update: (m: string) => void; unmount: () => void };
+  mainEl: FakeNode;
+  rootAttrs: Map<string, string>;
+  rootProps: Map<string, string>;
+  stats: { draws: number; lost: number; cancels: number };
+  queuedRafs: Array<{ id: number; cb: (ts: number) => void }>;
+  setReducedMotion: (on: boolean) => void;
+  setConversationActive: (on: boolean) => void;
+  stepFrames: (ts: number) => void;
+  sceneCanvas: () => FakeNode | undefined;
+};
 
-      // Unmount clears art vars, cancels rAF, and leaves zero live canvas residue.
-      reducedMotion = false;
-      hook.update('light');
-      for (const item of queuedRafs.splice(0, queuedRafs.length)) item.cb(3600);
-      expect(mainEl.children.find((c) => c.getAttribute('data-ag-scene-bg') === '1')).toBeDefined();
+// Minimal DOM + WebGL2 stand-ins so the real engine and real theme hooks run end to end in a VM.
+function createSceneEnv(themeId: string, opts: { webgl: boolean }): SceneEnv {
+  const engineSrc = fs.readFileSync(path.join(ROOT_DIR, 'core', 'runtime', '24-live-scene.js'), 'utf8');
+  const hookSrc = fs.readFileSync(path.join(THEMES_DIR, themeId, 'hook.js'), 'utf8');
+  const stats = { draws: 0, lost: 0, cancels: 0 };
+  const rootProps = new Map<string, string>();
+  const rootAttrs = new Map<string, string>([['data-ag-theme-mode', 'dark']]);
+  const queuedRafs: Array<{ id: number; cb: (ts: number) => void }> = [];
+  const mqlListeners: Array<() => void> = [];
+  let nextRafId = 1;
+  let reducedMotion = false;
+  let conversationActive = false;
 
-      hook.unmount();
-      expect(mainEl.children.find((c) => c.getAttribute('data-ag-scene-bg') === '1')).toBeUndefined();
-      expect(rootProps.has('--ag-home-art-bg')).toBe(false);
-      expect(cancelCount).toBeGreaterThan(0);
+  const fake2d = () => {
+    const grad = { addColorStop() {} };
+    const noop = () => {};
+    return {
+      save: noop, restore: noop, scale: noop, translate: noop, rotate: noop, setTransform: noop,
+      clearRect: noop, fillRect: noop, drawImage: noop, beginPath: noop, closePath: noop, moveTo: noop,
+      lineTo: noop, quadraticCurveTo: noop, bezierCurveTo: noop, arc: noop, ellipse: noop, fill: noop,
+      stroke: noop, clip: noop, setLineDash: noop, fillText: noop,
+      isPointInPath: () => true,
+      measureText: () => ({ width: 10 }),
+      getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      createLinearGradient: () => grad,
+      createRadialGradient: () => grad
+    };
+  };
+  const fakeGl = () => {
+    const noop = () => {};
+    const obj = () => ({});
+    return {
+      createShader: obj, shaderSource: noop, compileShader: noop, getShaderParameter: () => true, getShaderInfoLog: () => '',
+      deleteShader: noop, createProgram: obj, attachShader: noop, bindAttribLocation: noop, linkProgram: noop,
+      getProgramParameter: () => true, getProgramInfoLog: () => '', deleteProgram: noop, createVertexArray: obj,
+      bindVertexArray: noop, deleteVertexArray: noop, createBuffer: obj, bindBuffer: noop, bufferData: noop,
+      deleteBuffer: noop, enableVertexAttribArray: noop, vertexAttribPointer: noop, createTexture: obj,
+      bindTexture: noop, deleteTexture: noop, pixelStorei: noop, texImage2D: noop, texParameteri: noop,
+      viewport: noop, useProgram: noop, getUniformLocation: obj, uniform1f: noop, uniform2f: noop, uniform1i: noop,
+      activeTexture: noop,
+      drawArrays: () => { stats.draws++; },
+      getExtension: (name: string) => (name === 'WEBGL_lose_context' ? { loseContext: () => { stats.lost++; } } : null)
+    };
+  };
+
+  const makeNode = (tag: string, attrs: Record<string, string> = {}, rect = { left: 0, top: 0, width: 1200, height: 800 }): FakeNode => {
+    const attrMap = new Map(Object.entries(attrs));
+    const styleProps = new Map<string, string>();
+    const style = {
+      setProperty: (k: string, v: string) => styleProps.set(k, v),
+      removeProperty: (k: string) => styleProps.delete(k),
+      getPropertyValue: (k: string) => styleProps.get(k) || ''
+    } as FakeNode['style'];
+    const node: FakeNode = {
+      nodeType: 1,
+      tagName: tag.toUpperCase(),
+      id: attrs.id || '',
+      attrs: attrMap,
+      style,
+      parentNode: null,
+      children: [],
+      isConnected: true,
+      width: rect.width,
+      height: rect.height,
+      setAttribute: (k, v) => {
+        attrMap.set(k, v);
+        if (k === 'id') node.id = v;
+      },
+      getAttribute: (k) => attrMap.get(k) ?? null,
+      removeAttribute: (k) => attrMap.delete(k),
+      hasAttribute: (k) => attrMap.has(k),
+      appendChild(child) {
+        if (child.parentNode) child.parentNode.removeChild(child);
+        child.parentNode = node;
+        child.isConnected = true;
+        node.children.push(child);
+        return child;
+      },
+      removeChild(child) {
+        const idx = node.children.indexOf(child);
+        if (idx !== -1) node.children.splice(idx, 1);
+        child.parentNode = null;
+        child.isConnected = false;
+        return child;
+      },
+      remove() {
+        if (node.parentNode) node.parentNode.removeChild(node);
+      },
+      addEventListener() {},
+      removeEventListener() {},
+      getBoundingClientRect: () => ({ left: rect.left, top: rect.top, right: rect.left + rect.width, bottom: rect.top + rect.height, width: rect.width, height: rect.height }),
+      closest(sel) {
+        let cur: FakeNode | null = node;
+        while (cur) {
+          if (sel.includes('[data-main-content-body]') && cur.hasAttribute('data-main-content-body')) return cur;
+          cur = cur.parentNode;
+        }
+        return null;
+      },
+      querySelector: () => null,
+      querySelectorAll: () => []
+    };
+    if (tag.toLowerCase() === 'canvas') {
+      node.getContext = (kind: string) => (kind === 'webgl2' ? (opts.webgl ? fakeGl() : null) : fake2d());
+      node.toDataURL = (mime = 'image/png') => `data:${mime};base64,iVBORw0KGgo=`;
+    }
+    return node;
+  };
+
+  const mainEl = makeNode('div', { 'data-main-content-body': 'true' }, { left: 260, top: 40, width: 1200, height: 800 });
+  const homeGreeting = makeNode('div', { 'data-testid': 'home-greeting' }, { left: 660, top: 260, width: 380, height: 160 });
+  const conversation = makeNode('div', { 'data-testid': 'conversation-view', 'data-cascade-id': 'c1' }, { left: 260, top: 40, width: 1200, height: 800 });
+  mainEl.appendChild(homeGreeting);
+  const bodyEl = makeNode('body');
+  bodyEl.appendChild(mainEl);
+
+  const rootEl = {
+    style: {
+      setProperty: (k: string, v: string) => rootProps.set(k, v),
+      removeProperty: (k: string) => rootProps.delete(k),
+      getPropertyValue: (k: string) => rootProps.get(k) || ''
+    },
+    getAttribute: (k: string) => rootAttrs.get(k) ?? null,
+    setAttribute: (k: string, v: string) => rootAttrs.set(k, v),
+    removeAttribute: (k: string) => rootAttrs.delete(k),
+    ownerDocument: null as unknown
+  };
+
+  const fakeWindow: Record<string, unknown> = {
+    innerWidth: 1460,
+    innerHeight: 840,
+    devicePixelRatio: 2,
+    addEventListener() {},
+    removeEventListener() {},
+    requestAnimationFrame: (cb: (ts: number) => void) => {
+      const id = nextRafId++;
+      queuedRafs.push({ id, cb });
+      return id;
+    },
+    cancelAnimationFrame: (id: number) => {
+      stats.cancels++;
+      const idx = queuedRafs.findIndex((q) => q.id === id);
+      if (idx !== -1) queuedRafs.splice(idx, 1);
+    },
+    matchMedia: (q: string) => ({
+      matches: q.includes('prefers-reduced-motion') ? reducedMotion : false,
+      addEventListener: (_ev: string, cb: () => void) => { mqlListeners.push(cb); },
+      removeEventListener: (_ev: string, cb: () => void) => {
+        const idx = mqlListeners.indexOf(cb);
+        if (idx !== -1) mqlListeners.splice(idx, 1);
+      }
+    }),
+    getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' })
+  };
+
+  const fakeDoc = {
+    body: bodyEl,
+    documentElement: rootEl,
+    defaultView: fakeWindow,
+    hidden: false,
+    addEventListener() {},
+    removeEventListener() {},
+    createElement: (tag: string) => makeNode(tag),
+    createElementNS: (_ns: string, tag: string) => makeNode(tag),
+    getElementById: () => null,
+    querySelector: (sel: string) => {
+      if (sel.includes('conversation-view')) return conversationActive ? conversation : null;
+      if (sel.includes('home-greeting')) return homeGreeting;
+      if (sel.includes('data-main-content-body')) return mainEl;
+      return null;
+    },
+    querySelectorAll: () => []
+  };
+  rootEl.ownerDocument = fakeDoc;
+
+  class Path2D {
+    moveTo() {}
+    lineTo() {}
+    closePath() {}
+  }
+  const ctxVm = vm.createContext({
+    window: fakeWindow,
+    document: fakeDoc,
+    getComputedStyle: fakeWindow.getComputedStyle,
+    Path2D,
+    console: { warn() {}, log() {} }
+  });
+  const factory = vm.runInContext(`(function(ctx){\n${engineSrc}\n${hookSrc}\n})`, ctxVm) as (c: unknown) => SceneEnv['hook'];
+  const hook = factory({ id: themeId, mode: 'dark', root: rootEl, body: bodyEl, isPluginFrame: false });
+
+  return {
+    hook,
+    mainEl,
+    rootAttrs,
+    rootProps,
+    stats,
+    queuedRafs,
+    setReducedMotion: (on) => {
+      reducedMotion = on;
+      mqlListeners.forEach((fn) => fn());
+    },
+    setConversationActive: (on) => {
+      conversationActive = on;
+    },
+    stepFrames: (ts) => {
+      queuedRafs.splice(0, queuedRafs.length).forEach((item) => item.cb(ts));
+    },
+    sceneCanvas: () => mainEl.children.find((c) => c.getAttribute('data-ag-scene-bg') === '1')
+  };
+}
+
+describe('live WebGL scene backgrounds', () => {
+  for (const themeId of ['eclipse', 'monolith', 'washi'] as const) {
+    test(`${themeId}: home renders a live behind-UI scene with no baked image`, () => {
+      const env = createSceneEnv(themeId, { webgl: true });
+      env.hook.mount();
+      expect(env.sceneCanvas()?.tagName).toBe('CANVAS');
+      expect(env.rootProps.has('--ag-home-art-bg')).toBe(false);
+
+      env.stepFrames(1000);
+      const afterFirst = env.stats.draws;
+      expect(afterFirst).toBeGreaterThan(0);
+      expect(env.sceneCanvas()?.style.opacity).toBe('1');
+
+      env.stepFrames(1100);
+      expect(env.stats.draws).toBeGreaterThan(afterFirst);
+      expect(env.queuedRafs.length).toBe(1);
+      env.hook.unmount();
+    });
+
+    test(`${themeId}: turning the setting off removes the scene and releases the GPU context`, () => {
+      const env = createSceneEnv(themeId, { webgl: true });
+      env.hook.mount();
+      env.stepFrames(1000);
+
+      env.rootAttrs.set('data-ag-dynamic-bg', 'off');
+      env.hook.update('dark');
+      expect(env.sceneCanvas()).toBeUndefined();
+      expect(env.stats.lost).toBe(1);
+      expect(env.queuedRafs.length).toBe(0);
+
+      env.rootAttrs.set('data-ag-dynamic-bg', 'on');
+      env.hook.update('light');
+      env.stepFrames(2000);
+      expect(env.sceneCanvas()?.tagName).toBe('CANVAS');
+      expect(env.stats.draws).toBeGreaterThan(1);
+      env.hook.unmount();
+    });
+
+    test(`${themeId}: reduced motion keeps one still frame and stops animating`, () => {
+      const env = createSceneEnv(themeId, { webgl: true });
+      env.hook.mount();
+      env.stepFrames(1000);
+
+      env.setReducedMotion(true);
+      env.stepFrames(1100);
+      env.stepFrames(1200);
+      const drawsAfterStill = env.stats.draws;
+      env.stepFrames(1300);
+      expect(env.sceneCanvas()?.tagName).toBe('CANVAS');
+      expect(env.stats.draws).toBe(drawsAfterStill);
+      expect(env.queuedRafs.length).toBe(0);
+      env.hook.unmount();
+    });
+
+    test(`${themeId}: active conversations and unmount leave no scene residue`, () => {
+      const env = createSceneEnv(themeId, { webgl: true });
+      env.hook.mount();
+      env.stepFrames(1000);
+
+      env.setConversationActive(true);
+      env.hook.update('dark');
+      expect(env.sceneCanvas()).toBeUndefined();
+
+      env.setConversationActive(false);
+      env.hook.update('dark');
+      expect(env.sceneCanvas()?.tagName).toBe('CANVAS');
+
+      env.hook.unmount();
+      expect(env.sceneCanvas()).toBeUndefined();
+      expect(env.queuedRafs.length).toBe(0);
+      expect(env.stats.lost).toBe(2);
+    });
+
+    test(`${themeId}: without WebGL2 the theme degrades to its solid background`, () => {
+      const env = createSceneEnv(themeId, { webgl: false });
+      env.hook.mount();
+      env.stepFrames(1000);
+      expect(env.sceneCanvas()).toBeUndefined();
+      expect(env.queuedRafs.length).toBe(0);
+      env.hook.unmount();
     });
   }
 });

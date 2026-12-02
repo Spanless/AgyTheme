@@ -79,7 +79,7 @@ func TestSettingsAPIPreservesUnknownKeysAndHonorsAuth(t *testing.T) {
 
 	// Valid POST updates layout/cacheMode/modules while preserving unknown fields including preset.
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewBufferString(`{"telemetryLayout":"detailed","telemetryCacheMode":"step","modules":{"metrics":false}}`))
+	req = httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewBufferString(`{"telemetryLayout":"detailed","telemetryCacheMode":"step","dynamicBackground":false,"modules":{"metrics":false}}`))
 	req.AddCookie(cookies[0])
 	req.Header.Set("X-AgyTheme-UI", "1")
 	h.ServeHTTP(rec, req)
@@ -96,6 +96,9 @@ func TestSettingsAPIPreservesUnknownKeysAndHonorsAuth(t *testing.T) {
 	}
 	if saved["preset"] != "light" || saved["telemetryLayout"] != "detailed" || saved["telemetryCacheMode"] != "step" {
 		t.Fatalf("unexpected saved fields: %+v", saved)
+	}
+	if saved["dynamicBackground"] != false {
+		t.Fatalf("dynamicBackground not persisted: %+v", saved)
 	}
 	if saved["contextLimit"] != float64(256000) {
 		t.Fatalf("contextLimit was lost: %+v", saved)
@@ -116,6 +119,9 @@ func TestSettingsAPIPreservesUnknownKeysAndHonorsAuth(t *testing.T) {
 	}
 	if view.InstalledFeatures["i18n"] != false || !view.InstalledFeatures["theme"] {
 		t.Fatalf("unexpected installedFeatures: %+v", view.InstalledFeatures)
+	}
+	if view.Config.DynamicBackground {
+		t.Fatalf("GET /api/settings must report dynamicBackground=false after saving it")
 	}
 
 	// GET /api/doctor & POST /api/open-dir

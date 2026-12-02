@@ -2,6 +2,16 @@
   const THEME_HOOKS = Object.create(null);
   /*__AG_THEME_HOOKS__*/
 
+  // Live scene backgrounds read this attribute. It must be set before the first hook mounts, and it travels as a
+  // lightweight pref so toggling it in Studio never re-injects the bundle.
+  function applyDynamicBackgroundPref(on) {
+    try { document.documentElement.setAttribute('data-ag-dynamic-bg', on ? 'on' : 'off'); } catch (e) {}
+  }
+  applyDynamicBackgroundPref(boot.dynamicBackground !== false);
+  window.__ag_apply_scene_prefs = function (prefs) {
+    if (prefs && typeof prefs.dynamicBackground === 'boolean') applyDynamicBackgroundPref(prefs.dynamicBackground);
+  };
+
   if (window.__ag_theme_mode_observer) {
     try { window.__ag_theme_mode_observer.disconnect(); } catch (e) {}
     window.__ag_theme_mode_observer = null;

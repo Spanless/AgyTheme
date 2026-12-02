@@ -452,16 +452,17 @@ func (t *target) inject() bool {
 	return true
 }
 
-func (t *target) applyPrefs(layout, cacheMode string) {
+func (t *target) applyPrefs(layout, cacheMode string, dynamicBackground bool) {
 	if t.isSwarm || !t.confirmed() {
 		return
 	}
-	b, _ := shared.MarshalNoEscape(map[string]string{
+	b, _ := shared.MarshalNoEscape(map[string]any{
 		"telemetryLayout":    layout,
 		"telemetryCacheMode": cacheMode,
+		"dynamicBackground":  dynamicBackground,
 	})
 	t.send("Runtime.evaluate", map[string]any{
-		"expression":    "(window.__ag_last_daemon_hb=Date.now(),window.__ag_apply_prefs&&window.__ag_apply_prefs(" + string(b) + "))",
+		"expression":    "((p)=>{window.__ag_last_daemon_hb=Date.now();window.__ag_apply_prefs&&window.__ag_apply_prefs(p);window.__ag_apply_scene_prefs&&window.__ag_apply_scene_prefs(p);})(" + string(b) + ")",
 		"returnByValue": false,
 	})
 	t.lastActivity = time.Now()
@@ -796,7 +797,7 @@ func (m *Manager) Sync() {
 			}
 			t.opMu.Lock()
 			if prefsChanged {
-				t.applyPrefs(cfg.TelemetryLayout, cfg.TelemetryCacheMode)
+				t.applyPrefs(cfg.TelemetryLayout, cfg.TelemetryCacheMode, cfg.DynamicBackground)
 			}
 			t.syncMetrics(prefsChanged)
 			t.pingHeartbeatIfQuiet(now)
@@ -897,7 +898,7 @@ func (m *Manager) Sync() {
 				// Verify patch version every discovery tick so the live sidecar self-heals if another process or reload overwrote the page.
 				t.checkAndInject()
 				if !structuralChanged && prefsChanged {
-					t.applyPrefs(cfg.TelemetryLayout, cfg.TelemetryCacheMode)
+					t.applyPrefs(cfg.TelemetryLayout, cfg.TelemetryCacheMode, cfg.DynamicBackground)
 				}
 				t.syncMetrics(structuralChanged || prefsChanged)
 				t.pingHeartbeatIfQuiet(now)

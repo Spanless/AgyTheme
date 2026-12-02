@@ -64,6 +64,7 @@ type settingsPatch struct {
 	Theme              *string         `json:"theme"`
 	TelemetryLayout    *string         `json:"telemetryLayout"`
 	TelemetryCacheMode *string         `json:"telemetryCacheMode"`
+	DynamicBackground  *bool           `json:"dynamicBackground"`
 	AutoUpdate         *bool           `json:"autoUpdate"`
 	Modules            map[string]bool `json:"modules"`
 }
@@ -82,6 +83,7 @@ type settingsValues struct {
 	Theme              string          `json:"theme"`
 	TelemetryLayout    string          `json:"telemetryLayout"`
 	TelemetryCacheMode string          `json:"telemetryCacheMode"`
+	DynamicBackground  bool            `json:"dynamicBackground"`
 	AutoUpdate         bool            `json:"autoUpdate"`
 	Modules            map[string]bool `json:"modules"`
 }
@@ -367,6 +369,10 @@ func (a *API) readSettings() settingsView {
 	if s, ok := raw["telemetryCacheMode"].(string); ok && (s == "session" || s == "step") {
 		cacheMode = s
 	}
+	dynamicBackground := true
+	if v, ok := raw["dynamicBackground"].(bool); ok {
+		dynamicBackground = v
+	}
 	autoUpdate := false
 	if v, ok := raw["autoUpdate"]; ok {
 		autoUpdate = bundle.Truthy(v)
@@ -415,6 +421,7 @@ func (a *API) readSettings() settingsView {
 			Theme:              themeID,
 			TelemetryLayout:    layout,
 			TelemetryCacheMode: cacheMode,
+			DynamicBackground:  dynamicBackground,
 			AutoUpdate:         autoUpdate,
 			Modules:            mods,
 		},
@@ -472,6 +479,9 @@ func (a *API) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if patch.TelemetryCacheMode != nil {
 		doc.Set("telemetryCacheMode", *patch.TelemetryCacheMode)
+	}
+	if patch.DynamicBackground != nil {
+		doc.Set("dynamicBackground", *patch.DynamicBackground)
 	}
 	if patch.AutoUpdate != nil {
 		doc.Set("autoUpdate", *patch.AutoUpdate)

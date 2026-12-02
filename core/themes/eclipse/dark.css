@@ -91,7 +91,7 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body[data-agy-th
   --ag-eclipse-flare: #E8857A;
   --ag-eclipse-starlight: #FFFDF5;
   --ag-eclipse-corona-line: linear-gradient(90deg, transparent 0%, rgba(124, 198, 220, 0.28) 18%, rgba(184, 154, 217, 0.40) 38%, rgba(247, 185, 85, 0.82) 54%, rgba(255, 253, 245, 0.94) 58%, rgba(154, 134, 200, 0.28) 80%, transparent 100%);
-  --ag-eclipse-top-halo: radial-gradient(ellipse 46% 58px at 52% 0%, rgba(245, 196, 81, 0.12) 0%, rgba(184, 154, 217, 0.05) 38%, rgba(124, 198, 220, 0.025) 68%, transparent 100%);
+  --ag-eclipse-top-halo: none;
 
   /* L2 Solid Slabs & L3 Interactive Chips */
   --ag-surface-specular: rgba(255, 255, 255, 0.06);
@@ -102,7 +102,6 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body[data-agy-th
   --ag-subbtn-bg: #1C1C22;
   --ag-subbtn-hover-bg: #25252D;
 
-  /* Whisper-Subtle Localized Top Corona Fallback (Behind-UI Starfield via --ag-home-art-bg) */
   --ag-canvas-bg: var(--ag-eclipse-top-halo);
   --ag-sidebar-bg-glow: none;
 

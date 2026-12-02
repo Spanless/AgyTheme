@@ -230,6 +230,28 @@ func TestRebuildDiffSeparatesPrefsFromStructuralChanges(t *testing.T) {
 	}
 }
 
+func TestDynamicBackgroundDefaultsOnAndTogglesAsLightweightPref(t *testing.T) {
+	root := newRoot(t, "", `{"preset":"dark"}`)
+	c := NewController(Options{RootDir: root, Source: EmbeddedSource(), SidePane: true})
+	c.RebuildDiff()
+	cfg1, script1, pv1 := c.State()
+	boot1 := bootOf(t, script1)
+	if !cfg1.DynamicBackground || !boot1.DynamicBackground || !boot1.UserConfig.DynamicBackground {
+		t.Fatalf("dynamic background must default on: cfg=%v boot=%v user=%v", cfg1.DynamicBackground, boot1.DynamicBackground, boot1.UserConfig.DynamicBackground)
+	}
+
+	os.WriteFile(filepath.Join(root, "user", "config.json"), []byte(`{"preset":"dark","dynamicBackground":false}`), 0o644)
+	structural, prefs := c.RebuildDiff()
+	if structural || !prefs {
+		t.Fatalf("toggling dynamicBackground must be a prefs-only change: structural=%v prefs=%v", structural, prefs)
+	}
+	cfg2, script2, pv2 := c.State()
+	boot2 := bootOf(t, script2)
+	if pv2 != pv1 || cfg2.DynamicBackground || boot2.DynamicBackground || boot2.UserConfig.DynamicBackground {
+		t.Fatalf("unexpected state after disabling: pv=%s→%s cfg=%v boot=%v", pv1, pv2, cfg2.DynamicBackground, boot2.DynamicBackground)
+	}
+}
+
 func TestThemeDiscoveryOrderingFallbackAndStaticHookCompilation(t *testing.T) {
 	coreDir := t.TempDir()
 	writeCore := func(rel, content string) {

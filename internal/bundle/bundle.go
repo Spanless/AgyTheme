@@ -44,6 +44,7 @@ type ActiveConfig struct {
 	Preset               string
 	TelemetryLayout      string
 	TelemetryCacheMode   string
+	DynamicBackground    bool
 	ContextLimit         any
 	ManualContextLimit   float64
 	FallbackContextLimit float64
@@ -542,6 +543,7 @@ func NewController(opts Options) *Controller {
 		Preset:               PresetLight,
 		TelemetryLayout:      "compact",
 		TelemetryCacheMode:   "step",
+		DynamicBackground:    true,
 		ContextLimit:         "auto",
 		FallbackContextLimit: 256000,
 		Modules:              defaultModules(),
@@ -586,6 +588,7 @@ type BootPayload struct {
 	Preset             string            `json:"preset"`
 	TelemetryLayout    string            `json:"telemetryLayout"`
 	TelemetryCacheMode string            `json:"telemetryCacheMode"`
+	DynamicBackground  bool              `json:"dynamicBackground"`
 	CSSText            string            `json:"cssText"`
 	CustomCSS          string            `json:"customCss"`
 	ThemeVars          map[string]any    `json:"themeVars"`
@@ -605,6 +608,7 @@ type bootUserConfig struct {
 	Preset             string         `json:"preset"`
 	TelemetryLayout    string         `json:"telemetryLayout"`
 	TelemetryCacheMode string         `json:"telemetryCacheMode"`
+	DynamicBackground  bool           `json:"dynamicBackground"`
 	ContextLimit       any            `json:"contextLimit"`
 	Modules            map[string]any `json:"modules"`
 	ThemeVars          map[string]any `json:"themeVars"`
@@ -685,6 +689,10 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	telemetryCacheMode := "step"
 	if strOf(userCfg["telemetryCacheMode"]) == "session" {
 		telemetryCacheMode = "session"
+	}
+	dynamicBackground := true
+	if v, ok := userCfg["dynamicBackground"].(bool); ok {
+		dynamicBackground = v
 	}
 
 	rawLimit, hasLimit := userCfg["contextLimit"]
@@ -785,6 +793,7 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		Preset:               preset,
 		TelemetryLayout:      telemetryLayout,
 		TelemetryCacheMode:   telemetryCacheMode,
+		DynamicBackground:    dynamicBackground,
 		ContextLimit:         contextLimit,
 		ManualContextLimit:   manual,
 		FallbackContextLimit: fallback,
@@ -877,7 +886,7 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	themeCSSJSON, _ := json.Marshal(themeCSS)
 	themeTokensCSSJSON, _ := json.Marshal(themeTokensCSS)
 	themeCraftCSSJSON, _ := json.Marshal(themeCraftCSS)
-	// Exclude telemetryLayout/telemetryCacheMode from patchVersion so switching them uses lightweight live patching instead of full re-injection.
+	// Exclude telemetryLayout/telemetryCacheMode/dynamicBackground from patchVersion so switching them uses lightweight live patching instead of full re-injection.
 	cfgJSON, _ := json.Marshal(map[string]any{
 		"theme": themeID, "preset": preset, "modules": modules, "themeVars": themeVars, "selectors": selectors,
 	})
@@ -915,6 +924,7 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		Preset:             preset,
 		TelemetryLayout:    telemetryLayout,
 		TelemetryCacheMode: telemetryCacheMode,
+		DynamicBackground:  dynamicBackground,
 		CSSText:            baseCSS,
 		CustomCSS:          customCSS,
 		ThemeVars:          themeVars,
@@ -923,7 +933,7 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		Selectors:          selectors,
 		UserConfig: bootUserConfig{
 			Enabled: enabled, Channel: channel, Theme: themeID, Preset: preset,
-			TelemetryLayout: telemetryLayout, TelemetryCacheMode: telemetryCacheMode,
+			TelemetryLayout: telemetryLayout, TelemetryCacheMode: telemetryCacheMode, DynamicBackground: dynamicBackground,
 			ContextLimit: contextLimit, Modules: modules, ThemeVars: themeVars,
 		},
 		CustomJS:  customJS,
@@ -944,13 +954,14 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	prevPatch := c.patchVersion
 	prevLayout := c.activeConfig.TelemetryLayout
 	prevCache := c.activeConfig.TelemetryCacheMode
+	prevDynamic := c.activeConfig.DynamicBackground
 	c.activeConfig = cfg
 	c.script = script
 	c.patchVersion = patchVersion
 	c.sig = sig
 	c.mu.Unlock()
 	structuralChanged = !hadScript || prevPatch != patchVersion
-	prefsChanged = hadScript && !structuralChanged && (prevLayout != telemetryLayout || prevCache != telemetryCacheMode)
+	prefsChanged = hadScript && !structuralChanged && (prevLayout != telemetryLayout || prevCache != telemetryCacheMode || prevDynamic != dynamicBackground)
 	return structuralChanged, prefsChanged
 }
 

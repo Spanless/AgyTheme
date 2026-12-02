@@ -543,6 +543,14 @@
         { val: 'session', label: '整场' }
       ])
     );
+    const dynRow = createEl('div', 'ag-st-row');
+    const dynInfo = createEl('div', 'ag-st-row-info');
+    dynInfo.appendChild(createEl('div', 'ag-st-row-label', '动态背景'));
+    const dynCtrl = createEl('div', 'ag-st-row-ctrl');
+    dynCtrl.appendChild(createSwitch('动态背景', 'ag-st-dynbg-sw', ''));
+    dynRow.appendChild(dynInfo);
+    dynRow.appendChild(dynCtrl);
+    secDisplay.appendChild(dynRow);
     setGrid.appendChild(secDisplay);
 
     // Section: 功能
@@ -1756,6 +1764,13 @@
         if (tag) tag.style.display = installed ? 'none' : 'inline';
       }
 
+      const dynSw = byId('ag-st-dynbg-sw');
+      if (dynSw) {
+        const dynOn = cfg.dynamicBackground !== false;
+        dynSw.classList.toggle('is-on', dynOn);
+        dynSw.setAttribute('aria-checked', dynOn ? 'true' : 'false');
+      }
+
       const autoSw = byId('ag-st-autoupd-sw');
       if (autoSw) {
         const on = Boolean(cfg.autoUpdate);
@@ -2063,6 +2078,14 @@
         saveSettingsPatch({ modules });
       });
     });
+
+    const dynSw = byId('ag-st-dynbg-sw');
+    if (dynSw) {
+      dynSw.addEventListener('click', () => {
+        const cur = !(st.settings && st.settings.config && st.settings.config.dynamicBackground === false);
+        saveSettingsPatch({ dynamicBackground: !cur });
+      });
+    }
 
     const autoSw = byId('ag-st-autoupd-sw');
     if (autoSw) {
