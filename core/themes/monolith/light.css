@@ -1,7 +1,8 @@
-/* 印象油画 (Monolith Impasto Atelier v9) — Light: 石膏亚麻色域 (Giverny Gesso 4-Level Tonal Color-Block Gallery)
-   4-level solid primed-linen tonal hierarchy (L0 #EAE4DA shell/sidebar -> L1 #FAF8F4 gesso canvas -> L2 #F2EDE4/#FFFFFF slabs/composer -> L3 #E4E9F4/#E6E0D4 selected/interactive),
-   zero double borders, crisp WCAG AAA/AA+ ink (#111318 >17:1 / #3B4150 >9.6:1 / #5B6375 >5.6:1 / #6A7285 >4.5:1),
-   vivid Giverny oil pigments: Alizarin Vermilion (#D93629), Cadmium Gold (#D48B12), Ultramarine Cobalt (#2563EB) */
+/* 印象厚涂 (Monolith Impasto Atelier R10) — Light: 冷雾植物亚麻底 × 七色粗砺厚涂
+   Cool Botanical Mist-Linen Canvas (ZERO yellow Washi parchment, ZERO dull grey):
+   4-level solid opaque tonal hierarchy: L0 #DFEAE3 shell/sidebar -> L1 #F2F7F4 canvas -> L2 #E8F1EC cards (#FFFFFF composer) -> L3 #D2E4D9 selected/interactive (#C4DACE hover),
+   WCAG AAA/AA+ ink (#131D17 >15.8:1 / #34473B >9.4:1 / #5D7466 >5.0:1 / #6E8577),
+   vivid botanical oil pigments: Alizarin Rose (#D43A6C), Viridian (#1E9862), Cadmium Ochre (#B87A0A/#D49A14), Coral Crimson (#D9433B) */
 
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"],
 html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body,
@@ -9,203 +10,210 @@ html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]),
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
 html[data-ag-theme="monolith"] body.light,
 html[data-ag-theme="monolith"] body.theme-light {
-  /* L1 Gesso Canvas & crisp gallery ink */
-  --background: #FAF8F4 !important;
-  --content: #FAF8F4 !important;
-  --foreground: #111318 !important;
-  --secondary-foreground: #3B4150 !important;
-  --muted-foreground: #5B6375 !important;
-  --placeholder: #6A7285 !important;
+  /* L1 Cool Botanical Mist-Linen Canvas & crisp pine ink */
+  --background: #F2F7F4 !important;
+  --content: #F2F7F4 !important;
+  --foreground: #131D17 !important;
+  --secondary-foreground: #34473B !important;
+  --muted-foreground: #5D7466 !important;
+  --placeholder: #6E8577 !important;
 
-  /* L0 Primed Linen Shell & Sidebar (borderless luminance separation from L1 canvas) */
-  --sidebar: #EAE4DA !important;
-  --shell: #EAE4DA !important;
-  --vscode-sideBar-background: #EAE4DA !important;
-  --sidebar-secondary: #E2DBD0 !important;
-  --sidebar-muted: #E0D9CD !important;
+  /* L0 Cool Mist-Linen Shell & Sidebar (borderless luminance separation from L1 canvas) */
+  --sidebar: #DFEAE3 !important;
+  --shell: #DFEAE3 !important;
+  --vscode-sideBar-background: #DFEAE3 !important;
+  --sidebar-secondary: #D2E4D9 !important;
+  --sidebar-muted: #D6E4DC !important;
   --sidebar-border: transparent !important;
 
-  /* L2 Crisp Gallery Slabs & Floating Plates (borderless defaults) */
-  --border: rgba(17, 19, 24, 0.08) !important;
-  --card: #F2EDE4 !important;
+  /* L2 Solid Botanical Cards & Crisp White Floating Plates (100% opaque, borderless defaults) */
+  --border: rgba(19, 29, 23, 0.08) !important;
+  --card: #E8F1EC !important;
   --card-border: transparent !important;
   --card-edge: transparent !important;
   --sash-line: transparent !important;
   --popover: #FFFFFF !important;
-  --popover-foreground: #111318 !important;
+  --popover-foreground: #131D17 !important;
 
-  /* Authentic museum oil pigment primary — Alizarin Vermilion & L3 interactive fills */
-  --primary: #D93629 !important;
+  /* Living Oil Pigment Primary — Alizarin Rose-Magenta & L3 interactive fills */
+  --primary: #D43A6C !important;
   --primary-foreground: #FFFFFF !important;
-  --secondary: #E6E0D4 !important;
-  --muted: #EFEAE0 !important;
+  --secondary: #D2E4D9 !important;
+  --muted: #E6F0EA !important;
 
   /* 100% solid opaque museum plates (zero translucent bleed, zero frosted blur) */
   --glass: #FFFFFF !important;
-  --glass-border: rgba(17, 19, 24, 0.10) !important;
+  --glass-border: rgba(19, 29, 23, 0.10) !important;
   --glass-highlight: rgba(255, 255, 255, 0.92) !important;
-  --scrim: rgba(17, 19, 24, 0.36) !important;
-  --onyx-frame: #EAE4DA !important;
-  --onyx-well: #EFEAE0 !important;
-  --onyx-raised: #F2EDE4 !important;
-  --onyx-selected: #E4E9F4 !important;
-  --onyx-key: #E6E0D4 !important;
+  --scrim: rgba(14, 24, 18, 0.36) !important;
+  --onyx-frame: #DFEAE3 !important;
+  --onyx-well: #E6F0EA !important;
+  --onyx-raised: #E8F1EC !important;
+  --onyx-selected: #D2E4D9 !important;
+  --onyx-key: #D2E4D9 !important;
   --home-glow: transparent !important;
 
-  /* Code, selection & vivid museum oil pigment semantic accents */
-  --code-foreground: #111318 !important;
-  --editor-selection-background: rgba(37, 99, 235, 0.16) !important;
-  --editor-comment-selection-background: rgba(212, 139, 18, 0.18) !important;
-  --error: #D93629 !important;
-  --warning: #D48B12 !important;
-  --link: #2563EB !important;
-  --success: #148454 !important;
+  /* Subtle woven mist-linen canvas-tooth micro-texture (~1.5% opacity; falls back cleanly beneath --ag-home-art-bg) */
+  --ag-canvas-bg: repeating-linear-gradient(0deg, rgba(19, 29, 23, 0.015) 0px, rgba(19, 29, 23, 0.015) 1px, transparent 1px, transparent 5px), repeating-linear-gradient(90deg, rgba(19, 29, 23, 0.012) 0px, rgba(19, 29, 23, 0.012) 1px, transparent 1px, transparent 6px);
+  --ag-sidebar-bg-glow: repeating-linear-gradient(0deg, rgba(19, 29, 23, 0.015) 0px, rgba(19, 29, 23, 0.015) 1px, transparent 1px, transparent 5px), repeating-linear-gradient(90deg, rgba(19, 29, 23, 0.012) 0px, rgba(19, 29, 23, 0.012) 1px, transparent 1px, transparent 6px);
 
-  /* Giverny Dawn Impasto Atelier design tokens */
-  --ag-header-bg: #FAF8F4;
-  --ag-accent: #D93629;
-  --ag-accent-hover: #C22B1F;
+  /* Code, selection & vivid botanical oil pigment semantic accents */
+  --code-foreground: #131D17 !important;
+  --editor-selection-background: rgba(30, 152, 98, 0.16) !important;
+  --editor-comment-selection-background: rgba(212, 154, 20, 0.18) !important;
+  --error: #D9433B !important;
+  --warning: #D49A14 !important;
+  --link: #C43264 !important;
+  --success: #1E9862 !important;
+
+  /* Impasto Botanical Atelier design tokens */
+  --ag-header-bg: #F2F7F4;
+  --ag-accent: #D43A6C;
+  --ag-accent-hover: #BF2E5E;
   --ag-accent-fg: #FFFFFF;
-  --ag-accent-muted: rgba(217, 54, 41, 0.10);
+  --ag-accent-muted: rgba(212, 58, 108, 0.11);
   --ag-accent-border: transparent;
-  --ag-link-hover: #1D4ED8;
-  --ag-gold: #D48B12;
-  --ag-ochre: #D48B12;
+  --ag-link-hover: #A82452;
+  --ag-strong-fg: #B87A0A;
+  --ag-gold: #B87A0A;
+  --ag-ochre: #B87A0A;
   --ag-radius: 7px;
   --ag-composer-outer-radius: 12px;
   --ag-composer-inner-radius: 12px;
   --ag-send-radius: 7px;
-  --ag-hairline: rgba(17, 19, 24, 0.08);
-  --ag-hairline-strong: rgba(17, 19, 24, 0.14);
-  --ag-gilt-edge: rgba(212, 139, 18, 0.28);
+  --ag-hairline: rgba(19, 29, 23, 0.08);
+  --ag-hairline-strong: rgba(19, 29, 23, 0.14);
+  --ag-gilt-edge: rgba(184, 122, 10, 0.28);
 
-  /* Single-Slab Borderless Solid Color-Block Composer (L2 crisp white slab + flush linen top strip, ZERO double borders) */
+  /* Single-Slab Borderless Solid Color-Block Composer (L2 crisp #FFFFFF slab + #EBF3EE mist top strip, ZERO double borders) */
   --ag-composer-outer-border: transparent;
-  --ag-composer-focus-border: rgba(17, 19, 24, 0.16);
+  --ag-composer-focus-border: rgba(19, 29, 23, 0.16);
   --ag-composer-tray-bg: #FFFFFF;
   --ag-composer-tray-border: transparent;
-  --ag-composer-tray-shadow: 0 2px 10px -2px rgba(38, 32, 22, 0.08), 0 10px 26px -10px rgba(38, 32, 22, 0.10);
-  --ag-composer-tray-focus-border: rgba(17, 19, 24, 0.16);
-  --ag-composer-tray-focus-shadow: 0 4px 14px -2px rgba(38, 32, 22, 0.11), 0 14px 32px -10px rgba(38, 32, 22, 0.14);
+  --ag-composer-tray-shadow: 0 2px 10px -2px rgba(16, 36, 26, 0.08), 0 10px 26px -10px rgba(16, 36, 26, 0.10);
+  --ag-composer-tray-focus-border: rgba(19, 29, 23, 0.16);
+  --ag-composer-tray-focus-shadow: 0 4px 14px -2px rgba(16, 36, 26, 0.11), 0 14px 32px -10px rgba(16, 36, 26, 0.14);
   --ag-composer-card-bg: #FFFFFF;
   --ag-composer-card-border: transparent;
-  --ag-composer-card-shadow: 0 2px 10px -2px rgba(38, 32, 22, 0.08), 0 10px 26px -10px rgba(38, 32, 22, 0.10);
-  --ag-composer-card-focus-border: rgba(17, 19, 24, 0.16);
-  --ag-composer-card-focus-shadow: 0 4px 14px -2px rgba(38, 32, 22, 0.11), 0 14px 32px -10px rgba(38, 32, 22, 0.14);
-  --ag-composer-top-bg: #F2EDE4;
+  --ag-composer-card-shadow: 0 2px 10px -2px rgba(16, 36, 26, 0.08), 0 10px 26px -10px rgba(16, 36, 26, 0.10);
+  --ag-composer-card-focus-border: rgba(19, 29, 23, 0.16);
+  --ag-composer-card-focus-shadow: 0 4px 14px -2px rgba(16, 36, 26, 0.11), 0 14px 32px -10px rgba(16, 36, 26, 0.14);
+  --ag-composer-top-bg: #EBF3EE;
   --ag-composer-top-border: transparent;
-  --ag-composer-top-fg: #3B4150;
-  --ag-composer-top-hover-bg: #E6E0D4;
-  --ag-composer-top-hover-fg: #111318;
-  --ag-composer-ctrl-fg: #3B4150;
-  --ag-composer-ctrl-hover-bg: #F2EDE4;
-  --ag-composer-ctrl-hover-fg: #111318;
-  --ag-composer-cancel-bg: rgba(217, 54, 41, 0.10);
-  --ag-composer-cancel-fg: #BD271B;
-  --ag-composer-cancel-hover-bg: rgba(217, 54, 41, 0.18);
-  --ag-composer-cancel-hover-fg: #991B12;
+  --ag-composer-top-fg: #34473B;
+  --ag-composer-top-hover-bg: #D2E4D9;
+  --ag-composer-top-hover-fg: #131D17;
+  --ag-composer-ctrl-fg: #34473B;
+  --ag-composer-ctrl-hover-bg: #E8F1EC;
+  --ag-composer-ctrl-hover-fg: #131D17;
+  --ag-composer-cancel-bg: rgba(217, 67, 59, 0.11);
+  --ag-composer-cancel-fg: #BA3029;
+  --ag-composer-cancel-hover-bg: rgba(217, 67, 59, 0.19);
+  --ag-composer-cancel-hover-fg: #961F19;
 
-  /* Sculpted 7px Impasto Alizarin Vermilion Palette-Knife Send Key */
-  --ag-send-btn-bg: linear-gradient(160deg, #EC4C3F 0%, #C82A1E 100%);
-  --ag-send-btn-bg-solid: #D93629;
+  /* Tactile Impasto Alizarin Rose-Magenta Palette-Knife Send Key */
+  --ag-send-btn-bg: linear-gradient(150deg, #E65282 0%, #D43A6C 54%, #B82958 100%);
+  --ag-send-btn-bg-solid: #D43A6C;
   --ag-send-btn-fg: #FFFFFF;
-  --ag-send-btn-hover-bg: linear-gradient(160deg, #F4584B 0%, #D23024 100%);
-  --ag-send-btn-active-bg: linear-gradient(160deg, #C4291D 0%, #AA2015 100%);
+  --ag-send-btn-hover-bg: linear-gradient(150deg, #EE5E8D 0%, #DF4476 54%, #C43060 100%);
+  --ag-send-btn-active-bg: linear-gradient(150deg, #C22F5E 0%, #B32654 54%, #9A1E46 100%);
   --ag-send-btn-border: transparent;
   --ag-send-btn-hover-border: transparent;
-  --ag-send-btn-shadow: inset 0 1px 0 rgba(255, 248, 236, 0.42), 0 3px 10px -2px rgba(217, 54, 41, 0.34);
-  --ag-send-btn-hover-shadow: inset 0 1px 0 rgba(255, 250, 240, 0.48), 0 5px 12px -2px rgba(217, 54, 41, 0.40);
-  --ag-send-btn-active-shadow: inset 0 2px 4px rgba(108, 16, 10, 0.38);
-  --ag-send-btn-disabled-bg: #E6E0D4;
+  --ag-send-btn-shadow: inset 0 1px 0 rgba(255, 248, 250, 0.42), 0 3px 10px -2px rgba(212, 58, 108, 0.34);
+  --ag-send-btn-hover-shadow: inset 0 1px 0 rgba(255, 250, 252, 0.48), 0 5px 12px -2px rgba(212, 58, 108, 0.40);
+  --ag-send-btn-active-shadow: inset 0 2px 4px rgba(102, 16, 46, 0.38);
+  --ag-send-btn-disabled-bg: #D2E4D9;
   --ag-send-btn-disabled-border: transparent;
-  --ag-send-btn-disabled-fg: #6A7285;
-  --ag-input-focus-border: rgba(17, 19, 24, 0.22);
+  --ag-send-btn-disabled-fg: #6E8577;
+  --ag-input-focus-border: rgba(19, 29, 23, 0.22);
   --ag-input-focus-shadow: none;
 
-  /* L3 Tinted Interactive Blocks — Sidebar, Nested Buttons & Soft Ultramarine Selection (ZERO borders, ZERO single-side bars) */
-  --ag-sidebar-btn-bg: #F5F1E8;
+  /* L3 Interactive Tonal Blocks — Sidebar, Nested Buttons & Soft Viridian-Mist Selection (ZERO borders, ZERO single-side bars) */
+  --ag-sidebar-btn-bg: #EBF3EE;
   --ag-sidebar-btn-hover-bg: #FFFFFF;
   --ag-sidebar-outline-border: transparent;
-  --ag-sidebar-fg: #3B4150;
-  --ag-sidebar-row-fg: #3B4150;
-  --ag-sidebar-row-hover-bg: #F2ECE1;
-  --ag-sidebar-row-hover-fg: #111318;
-  --ag-sidebar-header-fg: #5B6375;
-  --ag-sidebar-header-title-fg: #111318;
-  --ag-sidebar-selected-bg: #E4E9F4;
+  --ag-sidebar-fg: #34473B;
+  --ag-sidebar-row-fg: #34473B;
+  --ag-sidebar-row-hover-bg: #E6F0EA;
+  --ag-sidebar-row-hover-fg: #131D17;
+  --ag-sidebar-header-fg: #5D7466;
+  --ag-sidebar-header-title-fg: #131D17;
+  --ag-sidebar-selected-bg: #D2E4D9;
   --ag-sidebar-selected-sheen: none;
   --ag-sidebar-selected-border: transparent;
   --ag-sidebar-selected-inner-bevel: transparent;
   --ag-sidebar-selected-drop: none;
-  --ag-sidebar-selected-fg: #111318;
-  --ag-sidebar-selected-muted-fg: #4C5466;
-  --ag-sidebar-muted-fg: #5B6375;
-  --ag-subbtn-bg: #E6E0D4;
-  --ag-subbtn-hover-bg: #DAD3C4;
+  --ag-sidebar-selected-fg: #131D17;
+  --ag-sidebar-selected-muted-fg: #445B4D;
+  --ag-sidebar-muted-fg: #5D7466;
+  --ag-subbtn-bg: #D2E4D9;
+  --ag-subbtn-hover-bg: #C4DACE;
 
   /* 100% opaque crisp gallery plate menus, popovers & dialogs */
   --ag-menu-bg: #FFFFFF !important;
-  --ag-menu-border: rgba(17, 19, 24, 0.10);
-  --ag-menu-shadow: 0 14px 32px -10px rgba(38, 32, 22, 0.16), 0 2px 6px -2px rgba(38, 32, 22, 0.08);
-  --ag-menu-item-fg: #111318;
-  --ag-menu-item-hover-bg: #EDE8DF;
-  --ag-menu-item-hover-fg: #111318;
-  --ag-menu-item-hover-muted-fg: #4C5466;
+  --ag-menu-border: rgba(19, 29, 23, 0.10);
+  --ag-menu-shadow: 0 14px 32px -10px rgba(16, 36, 26, 0.16), 0 2px 6px -2px rgba(16, 36, 26, 0.08);
+  --ag-menu-item-fg: #131D17;
+  --ag-menu-item-hover-bg: #E4EFE8;
+  --ag-menu-item-hover-fg: #131D17;
+  --ag-menu-item-hover-muted-fg: #445B4D;
   --ag-menu-item-active-border: transparent;
-  --ag-menu-header-fg: #5B6375;
+  --ag-menu-header-fg: #5D7466;
   --ag-dialog-bg: #FFFFFF !important;
-  --ag-dialog-border: rgba(17, 19, 24, 0.11);
-  --ag-dialog-shadow: 0 22px 54px -14px rgba(38, 32, 22, 0.20), 0 4px 12px -4px rgba(38, 32, 22, 0.09);
-  --ag-dialog-title-fg: #111318;
-  --ag-dialog-item-fg: #3B4150;
+  --ag-dialog-border: rgba(19, 29, 23, 0.11);
+  --ag-dialog-shadow: 0 22px 54px -14px rgba(16, 36, 26, 0.20), 0 4px 12px -4px rgba(16, 36, 26, 0.09);
+  --ag-dialog-title-fg: #131D17;
+  --ag-dialog-item-fg: #34473B;
 
-  /* Gallery typography, borderless Ultramarine inline code, warm linen code slabs & L2 gallery user bubbles */
-  --ag-prose-fg: #3B4150;
-  --ag-prose-heading-fg: #111318;
-  --ag-prose-strong-fg: #111318;
-  --ag-inline-code-bg: rgba(37, 99, 235, 0.10);
+  /* Editorial typography, mineral viridian inline code, cool mist-linen code slabs & L2 gallery user bubbles */
+  --ag-prose-fg: #34473B;
+  --ag-prose-heading-fg: #131D17;
+  --ag-prose-strong-fg: #B87A0A;
+  --ag-inline-code-bg: #E2EFE7;
+  --ag-code-bg: #E2EFE7;
   --ag-inline-code-border: transparent;
-  --ag-inline-code-fg: #1D4ED8;
-  --ag-pre-bg: #EFEAE0;
-  --ag-code-block-bg: #EFEAE0;
-  --ag-codeblock-bg: #EFEAE0;
+  --ag-inline-code-fg: #16784C;
+  --ag-code-fg: #16784C;
+  --ag-pre-bg: #E6F0EA;
+  --ag-code-block-bg: #E6F0EA;
+  --ag-codeblock-bg: #E6F0EA;
   --ag-code-block-border: transparent;
   --ag-code-block-shadow: none;
-  --ag-quote-bg: #F2EDE4;
-  --ag-blockquote-bg: #F2EDE4;
+  --ag-quote-bg: #E8F1EC;
+  --ag-blockquote-bg: #E8F1EC;
   --ag-blockquote-border: transparent;
-  --ag-table-head-bg: #EFEAE0;
-  --ag-table-zebra-bg: #F5F1E9;
-  --ag-kbd-bg: #E6E0D4;
+  --ag-table-head-bg: #E6F0EA;
+  --ag-table-zebra-bg: #ECF4EF;
+  --ag-kbd-bg: #D2E4D9;
   --ag-kbd-border: transparent;
   --ag-kbd-shadow: none;
-  --ag-user-bubble-bg: #EFEAE0;
+  --ag-user-bubble-bg: #E6F0EA;
   --ag-user-bubble-border: transparent;
-  --ag-user-bubble-fg: #111318;
+  --ag-user-bubble-fg: #131D17;
   --ag-user-bubble-shadow: none;
-  --ag-tool-card-bg: #F2EDE4;
+  --ag-tool-card-bg: #E8F1EC;
   --ag-tool-card-border: transparent;
-  --ag-tool-card-header-bg: #EAE4DA;
-  --ag-diff-add-bg: rgba(20, 132, 84, 0.10);
+  --ag-tool-card-header-bg: #DFEAE3;
+  --ag-diff-add-bg: rgba(30, 152, 98, 0.11);
   --ag-diff-add-border: transparent;
-  --ag-diff-add-fg: #106A43;
-  --ag-diff-del-bg: rgba(217, 54, 41, 0.10);
+  --ag-diff-add-fg: #136E45;
+  --ag-diff-del-bg: rgba(217, 67, 59, 0.11);
   --ag-diff-del-border: transparent;
-  --ag-diff-del-fg: #B5251A;
+  --ag-diff-del-fg: #B32820;
 
   /* Studio page harmonization tokens */
-  --ag-studio-bg: #FAF8F4;
-  --ag-studio-surface: #F2EDE4;
-  --ag-studio-surface-hover: #EAE4DA;
-  --ag-studio-border: rgba(17, 19, 24, 0.08);
-  --ag-studio-border-strong: rgba(17, 19, 24, 0.14);
-  --ag-studio-hairline: rgba(17, 19, 24, 0.08);
-  --ag-studio-fg: #111318;
-  --ag-studio-muted: #5B6375;
-  --ag-studio-accent: #D93629;
+  --ag-studio-bg: #F2F7F4;
+  --ag-studio-surface: #E8F1EC;
+  --ag-studio-surface-hover: #C4DACE;
+  --ag-studio-border: rgba(19, 29, 23, 0.08);
+  --ag-studio-border-strong: rgba(19, 29, 23, 0.14);
+  --ag-studio-hairline: rgba(19, 29, 23, 0.08);
+  --ag-studio-fg: #131D17;
+  --ag-studio-muted: #5D7466;
+  --ag-studio-accent: #D43A6C;
   --ag-studio-accent-fg: #FFFFFF;
-  --ag-studio-active-bg: #E4E9F4;
-  --ag-studio-active-fg: #111318;
+  --ag-studio-active-bg: #D2E4D9;
+  --ag-studio-active-fg: #131D17;
 }
 
 /* Plugin & iframe frame light overrides */
@@ -213,21 +221,21 @@ html[data-ag-theme="monolith"][data-ag-page-type="plugin"]:not([data-ag-theme-mo
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) body,
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"][data-ag-theme-mode="light"],
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"][data-ag-theme-mode="light"] body {
-  --background: #FAF8F4 !important;
-  --content: #FAF8F4 !important;
-  --card: #F2EDE4 !important;
+  --background: #F2F7F4 !important;
+  --content: #F2F7F4 !important;
+  --card: #E8F1EC !important;
   --popover: #FFFFFF !important;
-  --popover-foreground: #111318 !important;
-  --foreground: #111318 !important;
-  --muted-foreground: #5B6375 !important;
-  --primary: #D93629 !important;
+  --popover-foreground: #131D17 !important;
+  --foreground: #131D17 !important;
+  --muted-foreground: #5D7466 !important;
+  --primary: #D43A6C !important;
   --primary-foreground: #FFFFFF !important;
-  --secondary: #E6E0D4 !important;
-  --muted: #EFEAE0 !important;
-  --placeholder: #6A7285 !important;
-  --border: rgba(17, 19, 24, 0.08) !important;
-  --link: #2563EB !important;
-  --success: #148454 !important;
-  --warning: #D48B12 !important;
-  --error: #D93629 !important;
+  --secondary: #D2E4D9 !important;
+  --muted: #E6F0EA !important;
+  --placeholder: #6E8577 !important;
+  --border: rgba(19, 29, 23, 0.08) !important;
+  --link: #C43264 !important;
+  --success: #1E9862 !important;
+  --warning: #D49A14 !important;
+  --error: #D9433B !important;
 }

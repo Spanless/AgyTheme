@@ -1,16 +1,23 @@
 /* ==========================================================================
-   印象油画 (Monolith Impasto Atelier v9) — 4-Level Tonal Color-Block Craft Delta
+   印象厚涂 (Monolith Impasto Atelier R10) — Viridian Botanical Canvas & Rough Impasto Craft Delta
    Inherits shared single-slab skeleton from 10-theme-skeleton.css
    Scoped strictly under html[data-ag-theme="monolith"]
    ========================================================================== */
 
-/* 1. Borderless L0/L1 Gallery Chassis & 7px Architectural Block Geometry */
+/* 1. Borderless L0/L1 Botanical Canvas Chassis, Subtle Woven Linen Tooth & 7px Architectural Block Geometry */
 html[data-ag-theme="monolith"] body:not([data-has-browser-hole="true"]) {
   letter-spacing: 0.004em;
 }
 
-html[data-ag-theme="monolith"] .bg-sidebar:not([data-has-browser-hole="true"]) {
+html[data-ag-theme="monolith"]:not([data-has-browser-hole="true"]) .bg-sidebar:not([data-has-browser-hole="true"]) {
+  background-image: var(--ag-sidebar-bg-glow) !important;
+  background-repeat: no-repeat !important;
+  background-size: auto !important;
   border-right: none !important;
+}
+
+html[data-ag-theme="monolith"]:not([data-ag-page-type="plugin"], [data-ag-studio-open="true"], [data-has-browser-hole="true"]) [data-main-content-body]:not([data-has-browser-hole="true"]) {
+  background-image: var(--ag-home-art-bg, var(--ag-canvas-bg, none)) !important;
 }
 
 html[data-ag-theme="monolith"] :is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body]):not([data-has-browser-hole="true"])::after {
@@ -41,7 +48,28 @@ html[data-ag-theme="monolith"][data-ag-page-type="plugin"] :is(button:not([role=
   border-radius: var(--ag-radius, 7px) !important;
 }
 
-/* 2. Single-Slab Composer Controls & 7px Sculpted Alizarin Palette-Knife Send Key (0 double borders) */
+/* 2. Single-Slab Composer, Rough Palette-Knife Impasto Top Rim & Sculpted Alizarin Rose Send Key (0 double borders, popover-safe) */
+html[data-ag-theme="monolith"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  border-radius: var(--ag-composer-outer-radius, 12px) var(--ag-composer-outer-radius, 12px) 0 0;
+  background-image: var(--ag-monolith-impasto-strip, linear-gradient(90deg, #E64C7C 0%, #34C285 22%, #F5C84C 44%, #EC8638 62%, #4B82EA 80%, #A872F0 100%));
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  box-shadow: 0 1px 3px rgba(4, 10, 7, 0.24);
+  pointer-events: none;
+  z-index: 2;
+}
+
+html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] .surface-composer::before {
+  content: none !important;
+}
+
 html[data-ag-theme="monolith"] [id="antigravity.agentSidePanelInputBox"] :is(.surface-composer-card, div.bg-card:has([data-lexical-editor="true"])) button:not([data-testid="send-button"], .agy-send-button, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], [role="option"], [role="menuitem"], [role="listbox"] *, [role="menu"] *, [class*="bottom-full"] *, .bg-popover *, .surface-glass *, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden]):hover {
   background-color: var(--ag-composer-ctrl-hover-bg) !important;
   border-color: transparent !important;
@@ -98,7 +126,7 @@ html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-
   stroke: var(--ag-send-btn-disabled-fg) !important;
 }
 
-/* 3. Sidebar — Borderless Tonal Blocks (L0 Sidebar -> L3 New Chat & Solid Ultramarine Selection, ZERO Single-Side Bars) */
+/* 3. Sidebar — Borderless Tonal Blocks (L0 Pine/Mist Sidebar -> L3 Viridian Selection, ZERO Single-Side Bars) */
 html[data-ag-theme="monolith"] :is(
   .bg-sidebar a[class*="border"],
   .bg-sidebar button[class*="border"],
@@ -193,7 +221,7 @@ html[data-ag-theme="monolith"] [role="tab"]:is([aria-selected="true"], [data-sta
   box-shadow: none !important;
 }
 
-/* 4. Musée d'Orsay Editorial Typography, Borderless L2 Slabs, L3 Sub-Buttons & Popover Plates */
+/* 4. Editorial Botanical Atelier Typography, Borderless L2 Slabs, L3 Sub-Buttons & Popover Plates */
 html[data-ag-theme="monolith"] [data-testid="home-greeting"] {
   box-sizing: border-box;
   position: relative;
@@ -261,10 +289,10 @@ html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) pre 
 }
 
 html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .markdown) :not(pre) > code {
-  background-color: var(--ag-inline-code-bg) !important;
+  background-color: var(--ag-inline-code-bg, var(--ag-code-bg)) !important;
   border: none !important;
   box-shadow: none !important;
-  color: var(--ag-inline-code-fg) !important;
+  color: var(--ag-inline-code-fg, var(--ag-code-fg)) !important;
 }
 
 html[data-ag-theme="monolith"] :is(time, [data-testid="breadcrumb-segment"], [data-path], [data-file-path], [class*="file-path"], [class*="file-title"], .font-mono, code, kbd) {
@@ -294,7 +322,7 @@ html[data-ag-theme="monolith"] :is(
   box-shadow: none !important;
 }
 
-/* Borderless L3 Tonal Nested Action Buttons inside Cards & Diff Bars (ZERO double-bordered buttons) */
+/* Borderless L3 Tonal Nested Action Buttons inside Cards & Diff Bars (ZERO double-bordered buttons, button[class*="bg-primary"] kept safe!) */
 html[data-ag-theme="monolith"] :is(
   .agy-card, [class*="agy-card"],
   [data-testid*="tool-call"], [data-testid*="tool-card"],
@@ -385,15 +413,3 @@ html[data-ag-theme="monolith"] :is([role="menu"] :is(h2, h3, h4, [class*="text-m
 html[data-ag-theme="monolith"] ::-webkit-scrollbar { width: 5px; height: 5px; }
 html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb { border-radius: 3px; border: 0; }
 html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb:active { background: var(--ag-gold); }
-
-/* 5. Sculpted Impasto Composer Crest (#ag-oil-composer-crest) — Behind-UI oil painting paints via --ag-home-art-bg */
-html[data-ag-theme="monolith"] #ag-oil-composer-crest {
-  position: fixed;
-  z-index: 18;
-  overflow: visible;
-  contain: layout style;
-  opacity: 0;
-  transition: opacity 200ms ease;
-}
-
-html[data-ag-theme="monolith"] #ag-oil-composer-crest[data-visible="true"] { opacity: 1; }

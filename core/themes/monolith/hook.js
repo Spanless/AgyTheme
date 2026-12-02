@@ -1,22 +1,26 @@
-// 印象油画 (Monolith Impasto Atelier v8) runtime hook
+// 印象厚涂 (Monolith Impasto Atelier R10) runtime hook
 // Plain function body compiled into THEME_HOOKS["monolith"] = function(ctx) { ... }
-// 1. True Behind-UI Museum Impasto Oil Engine (--ag-home-art-bg on document.documentElement):
-//    - Baked ONCE offscreen onto a 2x DPR buffer canvas -> bufferCanvas.toDataURL('image/png'),
-//      applied as CSS background-image on [data-main-content-body] (physically behind EVERY UI layer).
-//    - Layer 1: Full-canvas wet imprimatura oil underpainting washes (zero black voids or graph grid).
-//    - Layer 2: 2,320 dense, overlapping curved multi-bristle impasto oil ribbons (zero tic-tac drop shadows).
-//    - Layer 3: Ultra-subtle Belgian linen micro-weave (alpha <= 0.012).
-//    - Layer 4: Organic museum gallery radial clearing vignette around center greeting (40%-58% Y)
-//      and bottom composer landing zone (75%-95% Y) for effortless editorial legibility.
-//    - Empty Home ONLY (isEmptyHome && !isBrowserHole && !isStudioOpen && !isCompact);
-//      Active Chat / browser-hole / Studio / compact / unmount removes --ag-home-art-bg for a 100% spotless ground.
-// 2. Sculpted Impasto Oil-Stroke Composer Crest (#ag-oil-composer-crest):
-//    - 3 layered oil-paint strokes (Ultramarine, Cadmium Gold, Alizarin Crimson + Titanium ridge) on composer shoulder.
-// 3. Hard invariants: ZERO fixed full-canvas DOM overlay, data-ag-scene-bg="true" on crest, pure canvas strokes, zero continuous rAF loops.
+// 1. REAL ROUGH 8-PIGMENT PALETTE-KNIFE IMPASTO ENGINE (Two Procedural Outputs):
+//    (A) Home Artwork (--ag-home-art-bg on document.documentElement):
+//        - Baked ONCE offscreen onto a 2x DPR canvas -> toDataURL('image/png'), painted physically behind UI on [data-main-content-body].
+//        - Layer 1: Woven Belgian linen canvas tooth over Deep Viridian (#121A16 dark) / Cool Mist-Linen (#F2F7F4 light).
+//        - Layer 2: Soft botanical imprimatura underpainting glazes (ZERO dark blue / Prussian navy, ZERO Washi sepia).
+//        - Layer 3: Multi-pass chunky rough 8-pigment palette-knife impasto dabs:
+//                   Alizarin Rose (#E64C7C), Viridian (#2EB87B), Cadmium Yellow (#F5C42E), Burnt Tangerine (#F07D2E),
+//                   Cobalt (#3B70DE), Iris Violet (#9E5EE6), Cerulean Teal (#38B2B8), Titanium Cream (#F5EFE2).
+//                   Every dab paints: (a) dark 3D cast paint-thickness shadow underneath, (b) irregular jagged
+//                   palette-knife opaque pigment body + wet-on-wet smear, (c) rough bristle/knife grooves carved along
+//                   the stroke, (d) bright Titanium Cream specular crest ridge on top.
+//        - Layer 4: Smooth moss-canvas center readability halo behind greeting text + composer landing vignette.
+//        - Active on Empty Home ONLY (isEmptyHome && !isBrowserHole && !isStudioOpen && !isCompact).
+//    (B) Chat-View Composer Impasto Rim (--ag-monolith-impasto-strip on document.documentElement):
+//        - Compact high-DPI 640x14 (1280x28 @2x) procedural palette-knife multi-pigment smear strip.
+//        - Alive in BOTH Chat View & Home Canvas along the composer top rim; cleanly removed on unmount().
+// 2. Hard invariants: ZERO fixed DOM overlays, ZERO continuous rAF loops, strict CSP-safe pure canvas synthesis,
+//    strict browser-hole / studio-open / plugin-frame / reduced-motion / unmount cleanup guards.
 
-var SVG_NS = 'http://www.w3.org/2000/svg';
 var LEGACY_STAGE_CANVAS_ID = 'ag-oil-stage-canvas';
-var CREST_ID = 'ag-oil-composer-crest';
+var LEGACY_CREST_ID = 'ag-oil-composer-crest';
 var LEGACY_HOME_STAGE_ID = 'ag-monolith-home-stage';
 var LEGACY_SKYLIGHT_ID = 'ag-monolith-skylight';
 var LEGACY_OVERLAY_ID = 'ag-monolith-overlay';
@@ -24,6 +28,9 @@ var LEGACY_BEAM_ID = 'ag-monolith-beam-layer';
 var LAYER_ATTR = 'data-ag-monolith-layer';
 var COMPACT_MIN_W = 420;
 var COMPACT_MIN_H = 300;
+var STRIP_W = 640;
+var STRIP_H = 14;
+var STRIP_DPR = 2;
 
 var rootEl = (ctx && ctx.root) || (typeof document !== 'undefined' ? document.documentElement : null);
 var doc = (rootEl && rootEl.ownerDocument) || (typeof document !== 'undefined' ? document : null);
@@ -34,9 +41,8 @@ var isPluginFrame = Boolean(
 );
 
 var bufferCanvas = null;
-var crestEl = null;
+var stripCanvas = null;
 var targetEl = null;
-var composerEl = null;
 var resizeObs = null;
 var mutationObs = null;
 var rootAttrObs = null;
@@ -51,116 +57,77 @@ var lastIsHome = false;
 var lastBakeKey = '';
 var lastDataUrl = '';
 var appliedHomeArtKey = '';
+var lastStripMode = '';
+var lastStripUrl = '';
+var appliedStripMode = '';
 
-// Authentic Musée d'Orsay Nocturne & Giverny Dawn pigment tables ([R, G, B])
+// Authentic 8-Pigment Botanical Impasto Tables ([R, G, B])
+// 0: Alizarin Rose #E64C7C | 1: Viridian #2EB87B | 2: Cadmium Yellow #F5C42E | 3: Burnt Tangerine #F07D2E
+// 4: Cobalt #3B70DE        | 5: Iris Violet #9E5EE6 | 6: Cerulean Teal #38B2B8 | 7: Titanium Cream #F5EFE2
+var PIGMENTS = {
+  rose: [230, 76, 124],
+  viridian: [46, 184, 123],
+  cadmium: [245, 196, 46],
+  tangerine: [240, 125, 46],
+  cobalt: [59, 112, 222],
+  violet: [158, 94, 230],
+  teal: [56, 178, 184],
+  cream: [245, 239, 226]
+};
+
+var PIGMENT_RING = [
+  PIGMENTS.rose,
+  PIGMENTS.tangerine,
+  PIGMENTS.cadmium,
+  PIGMENTS.viridian,
+  PIGMENTS.teal,
+  PIGMENTS.cobalt,
+  PIGMENTS.violet,
+  PIGMENTS.cream
+];
+
 var PALETTES = {
   dark: {
-    ground: '#0C0E14',
-    groundRgb: [12, 14, 20],
-    linenLight: 'rgba(248, 240, 224, 0.011)',
-    linenDark: 'rgba(6, 8, 14, 0.012)',
-    spec: [255, 248, 232],
-    skyBase: [
-      [15, 25, 52],
-      [21, 36, 76],
-      [28, 50, 102],
-      [25, 42, 82],
-      [34, 54, 108]
+    ground: '#121A16',
+    groundRgb: [18, 26, 22],
+    stripGround: '#1B2620',
+    shadowRgb: [4, 10, 7],
+    shadowAlpha: 0.56,
+    linenLight: 'rgba(244, 248, 245, 0.022)',
+    linenDark: 'rgba(4, 10, 7, 0.032)',
+    spec: [245, 239, 226],
+    baseUnder: [
+      [22, 46, 35],
+      [27, 62, 46],
+      [34, 72, 54],
+      [32, 52, 46],
+      [48, 42, 48]
     ],
-    skyMid: [
-      [44, 88, 178],
-      [78, 148, 255],
-      [42, 82, 148],
-      [74, 118, 208],
-      [108, 92, 188]
-    ],
-    horizonWarm: [
-      [182, 92, 62],
-      [218, 132, 60],
-      [242, 85, 71],
-      [156, 78, 86]
-    ],
-    waterBase: [
-      [13, 22, 44],
-      [19, 35, 68],
-      [26, 49, 92],
-      [32, 60, 108]
-    ],
-    gold: [
-      [245, 191, 62],
-      [230, 162, 46],
-      [252, 216, 116],
-      [252, 238, 196]
-    ],
-    vermilion: [
-      [242, 85, 71],
-      [226, 68, 56],
-      [242, 140, 56]
-    ],
-    crest: {
-      shadow: 'rgba(4, 6, 12, 0.54)',
-      blue: '#4E94FF',
-      blueDeep: '#2556B8',
-      gold: '#F5BF3E',
-      goldDeep: '#C88D1E',
-      red: '#F25547',
-      redDeep: '#BF3124',
-      ridge: '#FFFDF8'
-    }
+    washCornerA: [36, 112, 78],
+    washCornerB: [132, 44, 74],
+    washCornerC: [44, 104, 110],
+    washCornerD: [148, 88, 34]
   },
   light: {
-    ground: '#FAF8F4',
-    groundRgb: [250, 248, 244],
-    linenLight: 'rgba(255, 255, 255, 0.012)',
-    linenDark: 'rgba(62, 54, 42, 0.011)',
-    spec: [255, 253, 248],
-    skyBase: [
-      [222, 233, 246],
-      [204, 222, 242],
-      [238, 233, 222],
-      [216, 228, 238],
-      [242, 228, 214]
+    ground: '#F2F7F4',
+    groundRgb: [242, 247, 244],
+    stripGround: '#E8F1EC',
+    shadowRgb: [14, 28, 20],
+    shadowAlpha: 0.25,
+    linenLight: 'rgba(255, 255, 255, 0.045)',
+    linenDark: 'rgba(19, 29, 23, 0.022)',
+    spec: [255, 252, 246],
+    baseUnder: [
+      [182, 222, 200],
+      [196, 228, 212],
+      [232, 216, 198],
+      [194, 220, 228],
+      [218, 206, 232]
     ],
-    skyMid: [
-      [112, 162, 220],
-      [78, 134, 212],
-      [148, 178, 220],
-      [166, 186, 182],
-      [164, 154, 214]
-    ],
-    horizonWarm: [
-      [234, 144, 118],
-      [240, 178, 96],
-      [224, 116, 102],
-      [238, 196, 142]
-    ],
-    waterBase: [
-      [214, 228, 240],
-      [172, 198, 222],
-      [194, 212, 208],
-      [236, 226, 212]
-    ],
-    gold: [
-      [236, 174, 66],
-      [212, 139, 18],
-      [246, 204, 112],
-      [255, 248, 230]
-    ],
-    vermilion: [
-      [217, 54, 41],
-      [228, 106, 86],
-      [217, 107, 22]
-    ],
-    crest: {
-      shadow: 'rgba(38, 30, 20, 0.16)',
-      blue: '#2563EB',
-      blueDeep: '#1A48B2',
-      gold: '#D48B12',
-      goldDeep: '#A86B0A',
-      red: '#D93629',
-      redDeep: '#AB2318',
-      ridge: '#FFFDF8'
-    }
+    washCornerA: [112, 206, 162],
+    washCornerB: [236, 146, 174],
+    washCornerC: [122, 198, 204],
+    washCornerD: [244, 194, 116]
   }
 };
 
@@ -179,9 +146,23 @@ function clamp(v, lo, hi) {
 }
 
 function mixRgb(c1, c2, t, alpha) {
-  var r = (c1[0] + (c2[0] - c1[0]) * t) | 0;
-  var g = (c1[1] + (c2[1] - c1[1]) * t) | 0;
-  var b = (c1[2] + (c2[2] - c1[2]) * t) | 0;
+  var r = Math.round(c1[0] + (c2[0] - c1[0]) * t);
+  var g = Math.round(c1[1] + (c2[1] - c1[1]) * t);
+  var b = Math.round(c1[2] + (c2[2] - c1[2]) * t);
+  return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha.toFixed(3) + ')';
+}
+
+function shadeRgb(c, factor, alpha) {
+  var r = clamp(Math.round(c[0] * factor), 0, 255);
+  var g = clamp(Math.round(c[1] * factor), 0, 255);
+  var b = clamp(Math.round(c[2] * factor), 0, 255);
+  return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha.toFixed(3) + ')';
+}
+
+function tintRgb(c, amount, alpha) {
+  var r = clamp(Math.round(c[0] + (255 - c[0]) * amount), 0, 255);
+  var g = clamp(Math.round(c[1] + (255 - c[1]) * amount), 0, 255);
+  var b = clamp(Math.round(c[2] + (255 - c[2]) * amount), 0, 255);
   return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha.toFixed(3) + ')';
 }
 
@@ -190,7 +171,7 @@ function rgbaOf(rgb, alpha) {
 }
 
 function getBody() {
-  return (ctx && ctx.body) || (doc && doc.body) || null;
+  return (doc && doc.body) || null;
 }
 
 function resolveThemeMode(explicitMode) {
@@ -215,11 +196,6 @@ function isReducedMotion() {
   return false;
 }
 
-function applyReducedMotionState() {
-  var reduced = isReducedMotion() ? 'true' : 'false';
-  if (crestEl) crestEl.setAttribute('data-reduced-motion', reduced);
-}
-
 function applyHomeArt(dataUrl, key) {
   if (!rootEl || !rootEl.style || typeof rootEl.style.setProperty !== 'function') return;
   if (!dataUrl) {
@@ -239,6 +215,35 @@ function clearHomeArt() {
   rootEl.style.removeProperty('--ag-home-art-bg');
   rootEl.style.removeProperty('--ag-home-art-size');
   rootEl.style.removeProperty('--ag-home-art-pos');
+}
+
+function applyImpastoStrip(dataUrl, mode) {
+  if (!rootEl || !rootEl.style || typeof rootEl.style.setProperty !== 'function') return;
+  if (!dataUrl) {
+    clearImpastoStrip();
+    return;
+  }
+  if (appliedStripMode === mode) return;
+  rootEl.style.setProperty('--ag-monolith-impasto-strip', 'url("' + dataUrl + '")');
+  appliedStripMode = mode;
+}
+
+function clearImpastoStrip() {
+  appliedStripMode = '';
+  if (!rootEl || !rootEl.style || typeof rootEl.style.removeProperty !== 'function') return;
+  rootEl.style.removeProperty('--ag-monolith-impasto-strip');
+}
+
+function ensureImpastoStrip(mode) {
+  if (lastStripMode !== mode || !lastStripUrl) {
+    lastStripMode = mode;
+    lastStripUrl = bakeImpastoStripDataUrl(mode);
+  }
+  if (lastStripUrl) {
+    applyImpastoStrip(lastStripUrl, mode);
+  } else {
+    clearImpastoStrip();
+  }
 }
 
 function isElementVisible(el) {
@@ -309,35 +314,6 @@ function findMainContentTarget() {
   return null;
 }
 
-function findComposerBox() {
-  if (!doc) return null;
-  try {
-    var el = typeof doc.getElementById === 'function'
-      ? doc.getElementById('antigravity.agentSidePanelInputBox')
-      : null;
-    if (!el && typeof doc.querySelector === 'function') {
-      el = doc.querySelector('[id="antigravity.agentSidePanelInputBox"], .surface-composer');
-    }
-    if (el && !hasBrowserHole(el) && isElementVisible(el)) return el;
-  } catch (e) {}
-  return null;
-}
-
-function hasOpenComposerPopup(box) {
-  if (!box || typeof box.querySelector !== 'function') return false;
-  try {
-    var pop = box.querySelector('[role="listbox"], [role="menu"], [class*="bottom-full"]:not(:has([data-lexical-editor="true"]))');
-    return Boolean(pop && isElementVisible(pop));
-  } catch (e) {
-    try {
-      var fallback = box.querySelector('[role="listbox"], [role="menu"]');
-      return Boolean(fallback && isElementVisible(fallback));
-    } catch (e2) {
-      return false;
-    }
-  }
-}
-
 function findHomeAnchor() {
   if (!doc || typeof doc.querySelector !== 'function') return null;
   try {
@@ -378,7 +354,7 @@ function isConversationActive(mainTarget) {
 
 function findHomeDatumPosition(anchorEl, stageRect) {
   var cx = stageRect.width * 0.5;
-  var cy = stageRect.height * 0.46;
+  var cy = stageRect.height * 0.45;
   try {
     if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
       var r = anchorEl.getBoundingClientRect();
@@ -386,56 +362,27 @@ function findHomeDatumPosition(anchorEl, stageRect) {
         var rawCx = r.left + r.width * 0.5 - stageRect.left;
         var rawCy = r.top + r.height * 0.5 - stageRect.top;
         cx = clamp(rawCx, stageRect.width * 0.30, stageRect.width * 0.70);
-        cy = clamp(rawCy, stageRect.height * 0.34, stageRect.height * 0.58);
+        cy = clamp(rawCy, stageRect.height * 0.32, stageRect.height * 0.56);
       }
     }
   } catch (e) {}
   return { cx: Math.round(cx), cy: Math.round(cy) };
 }
 
-// Analytical Musée d'Orsay flow field: swirling celestial eddies above + undulating Monet water below
-function sampleFlowAngle(nx, ny) {
-  // Primary celestial vortex (upper-right golden moon/star swirl)
-  var dx1 = nx - 0.78;
-  var dy1 = (ny - 0.22) * 0.78;
-  var r1Sq = dx1 * dx1 + dy1 * dy1 + 0.011;
-  var w1 = Math.exp(-r1Sq * 9.5);
-  var vx1 = (-dy1 / Math.sqrt(r1Sq)) * 1.25;
-  var vy1 = (dx1 / Math.sqrt(r1Sq)) * 1.25;
-
-  // Counter-vortex (upper-left cerulean nebula swirl)
-  var dx2 = nx - 0.19;
-  var dy2 = (ny - 0.25) * 0.80;
-  var r2Sq = dx2 * dx2 + dy2 * dy2 + 0.015;
-  var w2 = Math.exp(-r2Sq * 8.0);
-  var vx2 = (dy2 / Math.sqrt(r2Sq)) * 1.05;
-  var vy2 = (-dx2 / Math.sqrt(r2Sq)) * 1.05;
-
-  // Gentle lower-left atmospheric curl
-  var dx3 = nx - 0.14;
-  var dy3 = (ny - 0.54) * 0.85;
-  var r3Sq = dx3 * dx3 + dy3 * dy3 + 0.022;
-  var w3 = Math.exp(-r3Sq * 7.0);
-  var vx3 = (-dy3 / Math.sqrt(r3Sq)) * 0.72;
-  var vy3 = (dx3 / Math.sqrt(r3Sq)) * 0.72;
-
-  // Sweeping Mistral sky wind ribbon connecting left and right vortices
-  var windX = 0.94 + 0.24 * Math.cos(nx * 4.2 + ny * 2.4);
-  var windY = 0.30 * Math.sin(nx * 5.2 - ny * 3.4) - 0.12 * Math.cos(nx * 2.6);
-
-  var skyX = windX + vx1 * w1 * 1.75 + vx2 * w2 * 1.45 + vx3 * w3 * 0.85;
-  var skyY = windY + vy1 * w1 * 1.75 + vy2 * w2 * 1.45 + vy3 * w3 * 0.85;
-  var skyAngle = Math.atan2(skyY, skyX);
-
-  // Shimmering horizontal Impressionist reflections below horizon (ny ~ 0.64)
-  var waterAngle = 0.055 * Math.sin(nx * 12.0 + ny * 16.0) + 0.028 * Math.cos(nx * 6.8 - ny * 9.0);
-  var blend = clamp((ny - 0.56) / 0.14, 0, 1);
-  blend = blend * blend * (3 - 2 * blend);
-
-  return skyAngle * (1 - blend) + waterAngle * blend;
+// Botanical gestural flow field: expressive sweeping garden garlands & blooming corner arcs
+function sampleBotanicalAngle(nx, ny, rand) {
+  var dx = nx - 0.5;
+  var dy = ny - 0.48;
+  var radial = Math.atan2(dy, dx);
+  var garland = radial + Math.PI * 0.44 + Math.sin(nx * 5.2 + ny * 3.4) * 0.42;
+  var wave = -0.24 + Math.cos(nx * 4.4 - ny * 2.8) * 0.36 + Math.sin(ny * 6.0) * 0.22;
+  var dist = Math.sqrt(dx * dx + dy * dy);
+  var blend = clamp((dist - 0.14) / 0.38, 0, 1);
+  var base = wave * (1 - blend) + garland * blend;
+  // Add authentic rough palette-knife wrist variation
+  return base + (rand() - 0.5) * 0.58;
 }
 
-// Helper: elliptical organic atmospheric oil wash
 function paintEllipticalWash(g, cx, cy, rx, ry, rot, stops) {
   g.save();
   g.translate(cx, cy);
@@ -446,330 +393,324 @@ function paintEllipticalWash(g, cx, cy, rx, ry, rot, stops) {
     grad.addColorStop(stops[i][0], stops[i][1]);
   }
   g.fillStyle = grad;
-  g.fillRect(-1.1, -1.1, 2.2, 2.2);
+  g.beginPath();
+  g.arc(0, 0, 1, 0, Math.PI * 2);
+  g.fill();
   g.restore();
 }
 
-// Layer 1: Full-canvas rich wet imprimatura underpainting washes (0 black voids, 0 grid gaps)
-function paintUnderpainting(g, w, h, themeMode, pal) {
+// Layer 1: Subtle Woven Belgian Linen Canvas Tooth
+function paintLinenTooth(g, w, h, pal, rand) {
   g.fillStyle = pal.ground;
   g.fillRect(0, 0, w, h);
 
-  var baseGrad = g.createLinearGradient(0, 0, 0, h);
-  if (themeMode === 'dark') {
-    baseGrad.addColorStop(0, '#0D1632');
-    baseGrad.addColorStop(0.24, '#152756');
-    baseGrad.addColorStop(0.46, '#1E3364');
-    baseGrad.addColorStop(0.60, '#2C2C46');
-    baseGrad.addColorStop(0.72, '#172549');
-    baseGrad.addColorStop(1, '#0C1222');
-  } else {
-    baseGrad.addColorStop(0, '#D7E5F5');
-    baseGrad.addColorStop(0.26, '#E8EAF0');
-    baseGrad.addColorStop(0.48, '#F3E9DC');
-    baseGrad.addColorStop(0.60, '#F5E0D0');
-    baseGrad.addColorStop(0.74, '#E0E9F1');
-    baseGrad.addColorStop(1, '#EFECE3');
-  }
-  g.fillStyle = baseGrad;
-  g.fillRect(0, 0, w, h);
-
-  if (themeMode === 'dark') {
-    // Upper-right luminous golden-ochre celestial swirl wash
-    paintEllipticalWash(g, w * 0.78, h * 0.22, w * 0.36, h * 0.34, -0.22, [
-      [0, 'rgba(248, 206, 98, 0.34)'],
-      [0.26, 'rgba(232, 162, 52, 0.22)'],
-      [0.58, 'rgba(72, 134, 240, 0.16)'],
-      [1, 'rgba(12, 14, 20, 0)']
-    ]);
-    // Upper-left ultramarine & cobalt-violet atmospheric swirl wash
-    paintEllipticalWash(g, w * 0.19, h * 0.25, w * 0.34, h * 0.32, 0.18, [
-      [0, 'rgba(78, 148, 255, 0.30)'],
-      [0.42, 'rgba(116, 98, 204, 0.18)'],
-      [0.78, 'rgba(28, 52, 114, 0.12)'],
-      [1, 'rgba(12, 14, 20, 0)']
-    ]);
-    // Sweeping upper Mistral cobalt sky band connecting swirls
-    paintEllipticalWash(g, w * 0.48, h * 0.16, w * 0.46, h * 0.19, -0.08, [
-      [0, 'rgba(64, 122, 228, 0.22)'],
-      [0.55, 'rgba(92, 86, 174, 0.12)'],
-      [1, 'rgba(12, 14, 20, 0)']
-    ]);
-    // Warm twilight horizon glow band (burnt sienna, alizarin dusk & cadmium ochre)
-    paintEllipticalWash(g, w * 0.68, h * 0.60, w * 0.42, h * 0.14, 0, [
-      [0, 'rgba(242, 140, 56, 0.20)'],
-      [0.45, 'rgba(242, 85, 71, 0.15)'],
-      [1, 'rgba(12, 14, 20, 0)']
-    ]);
-    paintEllipticalWash(g, w * 0.26, h * 0.62, w * 0.34, h * 0.13, 0, [
-      [0, 'rgba(242, 85, 71, 0.14)'],
-      [0.52, 'rgba(136, 96, 186, 0.12)'],
-      [1, 'rgba(12, 14, 20, 0)']
-    ]);
-    // Deep cobalt & shimmering golden reflections below horizon
-    paintEllipticalWash(g, w * 0.78, h * 0.82, w * 0.24, h * 0.22, 0, [
-      [0, 'rgba(245, 191, 62, 0.18)'],
-      [0.50, 'rgba(68, 128, 232, 0.14)'],
-      [1, 'rgba(12, 14, 20, 0)']
-    ]);
-    paintEllipticalWash(g, w * 0.20, h * 0.84, w * 0.26, h * 0.20, 0, [
-      [0, 'rgba(74, 134, 240, 0.20)'],
-      [0.60, 'rgba(26, 48, 96, 0.12)'],
-      [1, 'rgba(12, 14, 20, 0)']
-    ]);
-  } else {
-    // Giverny Dawn: luminous morning sun golden-apricot glow upper-right
-    paintEllipticalWash(g, w * 0.78, h * 0.21, w * 0.36, h * 0.34, -0.18, [
-      [0, 'rgba(246, 198, 94, 0.36)'],
-      [0.32, 'rgba(238, 154, 118, 0.22)'],
-      [0.66, 'rgba(126, 174, 232, 0.14)'],
-      [1, 'rgba(250, 248, 244, 0)']
-    ]);
-    // Giverny cerulean & soft lavender morning mist upper-left
-    paintEllipticalWash(g, w * 0.19, h * 0.24, w * 0.34, h * 0.32, 0.16, [
-      [0, 'rgba(104, 158, 224, 0.28)'],
-      [0.46, 'rgba(156, 148, 214, 0.16)'],
-      [1, 'rgba(250, 248, 244, 0)']
-    ]);
-    // Warm rose-gold Giverny dawn horizon mist
-    paintEllipticalWash(g, w * 0.64, h * 0.59, w * 0.44, h * 0.14, 0, [
-      [0, 'rgba(236, 180, 88, 0.22)'],
-      [0.48, 'rgba(230, 126, 108, 0.16)'],
-      [1, 'rgba(250, 248, 244, 0)']
-    ]);
-    paintEllipticalWash(g, w * 0.26, h * 0.61, w * 0.34, h * 0.13, 0, [
-      [0, 'rgba(226, 134, 122, 0.16)'],
-      [0.55, 'rgba(152, 166, 216, 0.12)'],
-      [1, 'rgba(250, 248, 244, 0)']
-    ]);
-    // Lily-pond cerulean & warm gold shimmer below
-    paintEllipticalWash(g, w * 0.78, h * 0.82, w * 0.26, h * 0.22, 0, [
-      [0, 'rgba(236, 184, 84, 0.20)'],
-      [0.55, 'rgba(116, 166, 220, 0.15)'],
-      [1, 'rgba(250, 248, 244, 0)']
-    ]);
-    paintEllipticalWash(g, w * 0.20, h * 0.84, w * 0.28, h * 0.20, 0, [
-      [0, 'rgba(108, 160, 220, 0.22)'],
-      [0.62, 'rgba(176, 198, 204, 0.12)'],
-      [1, 'rgba(250, 248, 244, 0)']
-    ]);
-  }
-}
-
-// Layer 2: Cohesive curved multi-bristle impasto oil ribbon (ZERO dark drop-shadow tic-tac pills!)
-function paintOilRibbon(g, w, h, x0, y0, len, width, cMain, cMix, alpha, bristles, addHighlight, pal, rand) {
-  var segLen = len / 3;
-  var nx0 = clamp(x0 / w, 0, 1);
-  var ny0 = clamp(y0 / h, 0, 1);
-  var a0 = sampleFlowAngle(nx0, ny0) + (rand() - 0.5) * 0.13;
-
-  var x1 = x0 + Math.cos(a0) * segLen;
-  var y1 = y0 + Math.sin(a0) * segLen;
-  var a1 = sampleFlowAngle(clamp(x1 / w, 0, 1), clamp(y1 / h, 0, 1)) + (rand() - 0.5) * 0.11;
-
-  var x2 = x1 + Math.cos(a1) * segLen;
-  var y2 = y1 + Math.sin(a1) * segLen;
-  var a2 = sampleFlowAngle(clamp(x2 / w, 0, 1), clamp(y2 / h, 0, 1)) + (rand() - 0.5) * 0.11;
-
-  var x3 = x2 + Math.cos(a2) * segLen;
-  var y3 = y2 + Math.sin(a2) * segLen;
-
-  // Smooth curve control midpoints & perpendicular brush normal
-  var mx1 = (x1 + x2) * 0.5;
-  var my1 = (y1 + y2) * 0.5;
-  var avgAngle = Math.atan2(y3 - y0, x3 - x0);
-  var perpX = -Math.sin(avgAngle);
-  var perpY = Math.cos(avgAngle);
-  var tanX = Math.cos(avgAngle);
-  var tanY = Math.sin(avgAngle);
-
-  // 1. Soft loaded wet-on-wet oil under-ribbon (butt cap avoids rounded tic-tac pill ends)
-  g.lineCap = 'butt';
-  g.strokeStyle = mixRgb(cMain, cMix, 0.30, alpha * 0.52);
-  g.lineWidth = width * 0.96;
+  g.lineWidth = 1;
+  g.strokeStyle = pal.linenLight;
   g.beginPath();
-  g.moveTo(x0, y0);
-  g.quadraticCurveTo(x1, y1, mx1, my1);
-  g.quadraticCurveTo(x2, y2, x3, y3);
+  for (var y = 0; y < h; y += 4) {
+    g.moveTo(0, y + 0.5);
+    g.lineTo(w, y + 0.5);
+  }
   g.stroke();
 
-  // 2. Feathered hog-hair bristle filaments with staggered tip overhangs
-  var inv = bristles > 1 ? 1 / (bristles - 1) : 0;
-  var bristleBaseW = Math.max(0.85, (width / bristles) * 1.24);
-  for (var b = 0; b < bristles; b++) {
-    var frac = bristles > 1 ? (b * inv - 0.5) : 0;
-    var off = frac * width * 0.90 + (rand() - 0.5) * 0.6;
-    var ox = perpX * off;
-    var oy = perpY * off;
-    // Slight feathering at brush entry/exit creates authentic tapered oil bristle tips
-    var lead = (rand() - 0.45) * len * 0.14;
-    var tail = (rand() - 0.45) * len * 0.16;
-    var pull = clamp(0.45 + frac * 0.80 + (rand() - 0.5) * 0.36, 0, 1);
-    var bAlpha = clamp(alpha * (0.56 + rand() * 0.42), 0.08, 0.88);
-    g.strokeStyle = mixRgb(cMain, cMix, pull, bAlpha);
-    g.lineWidth = bristleBaseW * (0.68 + rand() * 0.52);
-    g.beginPath();
-    g.moveTo(x0 + ox + tanX * lead, y0 + oy + tanY * lead);
-    g.quadraticCurveTo(x1 + ox * 1.05, y1 + oy * 1.05, mx1 + ox, my1 + oy);
-    g.quadraticCurveTo(x2 + ox * 0.96, y2 + oy * 0.96, x3 + ox + tanX * tail, y3 + oy + tanY * tail);
-    g.stroke();
+  g.strokeStyle = pal.linenDark;
+  g.beginPath();
+  for (var x = 0; x < w; x += 5) {
+    g.moveTo(x + 0.5, 0);
+    g.lineTo(x + 0.5, h);
   }
+  g.stroke();
 
-  // 3. Delicate upper-left raking impasto specular highlight ridge (gallery lighting, zero harsh outline)
-  if (addHighlight) {
-    var dirSign = (perpX * -0.72 + perpY * -0.69) >= 0 ? 1 : -1;
-    var ridgeOff = dirSign * width * 0.28;
-    var rx = perpX * ridgeOff;
-    var ry = perpY * ridgeOff;
-    g.strokeStyle = mixRgb(cMain, pal.spec, 0.68, clamp(alpha * 0.34, 0.06, 0.42));
-    g.lineWidth = Math.max(0.65, width * 0.14);
-    g.beginPath();
-    g.moveTo(x0 + rx + tanX * len * 0.08, y0 + ry + tanY * len * 0.08);
-    g.quadraticCurveTo(x1 + rx, y1 + ry, mx1 + rx, my1 + ry);
-    g.quadraticCurveTo(x2 + rx * 0.92, y2 + ry * 0.92, x3 + rx * 0.86 - tanX * len * 0.10, y3 + ry * 0.86 - tanY * len * 0.10);
-    g.stroke();
+  // Subtle organic woven thread slubs across the canvas
+  var slubs = Math.min(180, Math.round((w * h) / 6200));
+  g.strokeStyle = pal.linenLight;
+  g.beginPath();
+  for (var i = 0; i < slubs; i++) {
+    var sx = rand() * w;
+    var sy = rand() * h;
+    var sl = 18 + rand() * 54;
+    if (rand() < 0.55) {
+      g.moveTo(sx, sy);
+      g.lineTo(sx + sl, sy);
+    } else {
+      g.moveTo(sx, sy);
+      g.lineTo(sx, sy + sl);
+    }
   }
+  g.stroke();
 }
 
-function pickPalettePair(nx, ny, pass, pal, rand) {
-  var isWater = ny > 0.64;
-  var isHorizon = ny >= 0.54 && ny <= 0.68;
-  var nearVortex1 = Math.hypot(nx - 0.78, (ny - 0.22) * 0.82);
-  var nearVortex2 = Math.hypot(nx - 0.19, (ny - 0.25) * 0.82);
+// Layer 2: Soft Botanical Imprimatura Underpainting Glazes (zero blue wall, zero dark void)
+function paintBotanicalUnderpainting(g, w, h, themeMode, pal) {
+  var isDark = themeMode === 'dark';
+  var a1 = isDark ? 0.28 : 0.24;
+  var a2 = isDark ? 0.22 : 0.19;
 
+  paintEllipticalWash(g, w * 0.10, h * 0.14, w * 0.38, h * 0.36, -0.22, [
+    [0, rgbaOf(pal.washCornerB, a1)],
+    [0.55, rgbaOf(pal.washCornerA, a2 * 0.72)],
+    [1, rgbaOf(pal.groundRgb, 0)]
+  ]);
+
+  paintEllipticalWash(g, w * 0.90, h * 0.16, w * 0.40, h * 0.38, 0.28, [
+    [0, rgbaOf(pal.washCornerC, a1)],
+    [0.55, rgbaOf(pal.washCornerA, a2 * 0.76)],
+    [1, rgbaOf(pal.groundRgb, 0)]
+  ]);
+
+  paintEllipticalWash(g, w * 0.12, h * 0.86, w * 0.42, h * 0.34, 0.18, [
+    [0, rgbaOf(pal.washCornerD, a1 * 0.94)],
+    [0.55, rgbaOf(pal.washCornerA, a2 * 0.70)],
+    [1, rgbaOf(pal.groundRgb, 0)]
+  ]);
+
+  paintEllipticalWash(g, w * 0.88, h * 0.84, w * 0.42, h * 0.36, -0.24, [
+    [0, rgbaOf(pal.washCornerA, a1 * 1.05)],
+    [0.52, rgbaOf(pal.washCornerB, a2 * 0.68)],
+    [1, rgbaOf(pal.groundRgb, 0)]
+  ]);
+}
+
+// Build an irregular, jagged, chiseled palette-knife silhouette in local stroke coordinates
+// (centered at 0,0, running along X from -halfL to +halfL, thickness -halfW to +halfW)
+function buildKnifePolygon(halfL, halfW, camber, rand) {
+  var pts = [];
+  var segs = 6;
+
+  // Top edge (left to right) with rough knife-blade serration & organic camber
+  for (var i = 0; i <= segs; i++) {
+    var t = i / segs;
+    var x = -halfL + t * halfL * 2;
+    var arch = Math.sin(t * Math.PI) * camber;
+    var taper = (i === 0 || i === segs) ? 0.68 + rand() * 0.24 : 0.84 + rand() * 0.34;
+    var jitter = (rand() - 0.5) * halfW * 0.34;
+    pts.push([x, -halfW * taper + arch + jitter]);
+  }
+
+  // Right chiseled / torn-paint knife lift-off edge (jagged teeth where thick paint breaks)
+  var teeth = 3;
+  for (var r = 1; r <= teeth; r++) {
+    var rt = r / (teeth + 1);
+    var rx = halfL + (rand() - 0.35) * halfW * 0.62;
+    var ry = -halfW * 0.72 + rt * halfW * 1.44 + (rand() - 0.5) * halfW * 0.22;
+    pts.push([rx, ry]);
+  }
+
+  // Bottom edge (right to left) with heavier dragged impasto ridge irregularity
+  for (var j = segs; j >= 0; j--) {
+    var bt = j / segs;
+    var bx = -halfL + bt * halfL * 2;
+    var bArch = Math.sin(bt * Math.PI) * camber;
+    var bTaper = (j === 0 || j === segs) ? 0.70 + rand() * 0.26 : 0.86 + rand() * 0.36;
+    var bJitter = (rand() - 0.5) * halfW * 0.38;
+    pts.push([bx, halfW * bTaper + bArch + bJitter]);
+  }
+
+  // Left chiseled knife-entry edge
+  pts.push([-halfL - (rand() * halfW * 0.34), (rand() - 0.5) * halfW * 0.42]);
+  return pts;
+}
+
+function tracePoly(g, pts, ox, oy, scaleX, scaleY) {
+  if (!pts.length) return;
+  g.beginPath();
+  g.moveTo(pts[0][0] * scaleX + ox, pts[0][1] * scaleY + oy);
+  for (var i = 1; i < pts.length; i++) {
+    g.lineTo(pts[i][0] * scaleX + ox, pts[i][1] * scaleY + oy);
+  }
+  g.closePath();
+}
+
+// REAL ROUGH 4-LAYER PALETTE-KNIFE IMPASTO DAB:
+// (a) Dark 3D cast paint-thickness shadow underneath
+// (b) Irregular jagged palette-knife opaque pigment body + wet-on-wet marbled pigment mix
+// (c) Rough bristle / knife grooves carved along the stroke
+// (d) Bright Titanium specular crest ridge on top
+function paintImpastoDab(g, x, y, len, width, angle, cMain, cMix, alpha, relief, pal, rand) {
+  var halfL = len * 0.5;
+  var halfW = width * 0.5;
+  var camber = (rand() - 0.5) * width * 0.44;
+  var pts = buildKnifePolygon(halfL, halfW, camber, rand);
+
+  // Studio skylight from upper-left -> cast shadow falls down-right in world space
+  var worldShadowX = 1.6 + relief * 2.1;
+  var worldShadowY = 2.0 + relief * 2.5;
+  var cosA = Math.cos(-angle);
+  var sinA = Math.sin(-angle);
+  var localShX = worldShadowX * cosA - worldShadowY * sinA;
+  var localShY = worldShadowX * sinA + worldShadowY * cosA;
+
+  g.save();
+  g.translate(x, y);
+  g.rotate(angle);
+
+  // (a) Dark 3D Cast Paint-Thickness Shadow Underneath
+  tracePoly(g, pts, localShX, localShY, 1.03, 1.07);
+  g.fillStyle = rgbaOf(pal.shadowRgb, clamp(pal.shadowAlpha * alpha * (0.72 + relief * 0.42), 0.14, 0.72));
+  g.fill();
+
+  // Dark thickened underside bevel lip (gives chunky extruded height)
+  tracePoly(g, pts, localShX * 0.42, localShY * 0.45, 1.01, 1.03);
+  g.fillStyle = shadeRgb(cMain, 0.52, clamp(alpha * 0.92, 0.35, 0.96));
+  g.fill();
+
+  // (b) Irregular Jagged Palette-Knife Opaque Pigment Body
+  tracePoly(g, pts, 0, 0, 1, 1);
+  g.fillStyle = rgbaOf(cMain, clamp(alpha, 0.48, 0.98));
+  g.fill();
+
+  // Clip internal marbling & carved grooves strictly to the jagged knife dab
+  g.save();
+  g.clip();
+
+  // Wet-on-wet marbled secondary pigment smear dragged across the blade
+  var marbleY = (rand() - 0.5) * halfW * 0.8;
+  g.strokeStyle = mixRgb(cMain, cMix, 0.52 + rand() * 0.25, clamp(alpha * 0.66, 0.28, 0.84));
+  g.lineWidth = Math.max(1.4, width * (0.28 + rand() * 0.22));
+  g.lineCap = 'butt';
+  g.beginPath();
+  g.moveTo(-halfL * 0.92, marbleY - camber * 0.2);
+  g.quadraticCurveTo(0, marbleY + camber * 0.95, halfL * 0.96, marbleY + (rand() - 0.5) * halfW * 0.35);
+  g.stroke();
+
+  // (c) Rough Bristle & Palette-Knife Scrape Grooves Carved Along the Stroke
+  var grooves = 3 + ((rand() * 4) | 0);
+  for (var b = 0; b < grooves; b++) {
+    var frac = (b + 0.5) / grooves - 0.5;
+    var gy = frac * width * 0.78 + (rand() - 0.5) * 1.1;
+    var gStart = -halfL * (0.72 + rand() * 0.28);
+    var gEnd = halfL * (0.68 + rand() * 0.32);
+    var midY = gy + camber * 0.85 + (rand() - 0.5) * 1.6;
+    var lw = clamp(width * (0.065 + rand() * 0.055), 0.65, 1.9);
+
+    // Carved shadow trench
+    g.strokeStyle = shadeRgb(cMain, 0.60, clamp(alpha * (0.34 + rand() * 0.24), 0.18, 0.62));
+    g.lineWidth = lw;
+    g.beginPath();
+    g.moveTo(gStart, gy);
+    g.quadraticCurveTo((gStart + gEnd) * 0.5, midY, gEnd, gy + (rand() - 0.5) * 1.8);
+    g.stroke();
+
+    // Adjacent raised micro-ridge catching light
+    g.strokeStyle = tintRgb(cMain, 0.32, clamp(alpha * (0.28 + rand() * 0.22), 0.14, 0.52));
+    g.lineWidth = Math.max(0.55, lw * 0.75);
+    g.beginPath();
+    g.moveTo(gStart + 1.2, gy - lw * 0.95);
+    g.quadraticCurveTo((gStart + gEnd) * 0.5, midY - lw * 0.95, gEnd - 1.0, gy - lw * 0.95 + (rand() - 0.5) * 1.4);
+    g.stroke();
+  }
+
+  g.restore();
+
+  // (d) Bright Titanium Specular Crest Ridge on Top (raised wet-paint bead along lit upper edge & knife lift-off lip)
+  var specAlpha = clamp((0.40 + relief * 0.38) * alpha, 0.24, 0.86);
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.strokeStyle = mixRgb(cMain, pal.spec, 0.72 + rand() * 0.22, specAlpha);
+  g.lineWidth = clamp(width * (0.11 + relief * 0.07), 0.95, 2.5);
+  g.beginPath();
+  var topStart = rand() < 0.35 ? 1 : 0;
+  g.moveTo(pts[topStart][0] * 0.92, pts[topStart][1] * 0.84);
+  for (var k = topStart + 1; k <= 6; k++) {
+    g.lineTo(pts[k][0] * 0.94, pts[k][1] * 0.84 + 0.55);
+  }
+  g.stroke();
+
+  // Crisp bright titanium lift-off highlight bead on the knife's trailing ridge
+  if (relief > 0.35 && pts.length > 9) {
+    g.strokeStyle = rgbaOf(pal.spec, clamp(specAlpha * 0.85, 0.22, 0.78));
+    g.lineWidth = clamp(width * 0.085, 0.8, 1.8);
+    g.beginPath();
+    g.moveTo(pts[6][0] * 0.95, pts[6][1] * 0.86);
+    g.lineTo(pts[7][0] * 0.95, pts[7][1] * 0.86);
+    g.lineTo(pts[8][0] * 0.95, pts[8][1] * 0.86);
+    g.stroke();
+  }
+
+  g.restore();
+}
+
+// Spatial botanical 8-pigment composer — all 8 pigments sing harmoniously across quadrants
+function pickImpastoPair(nx, ny, pass, themeMode, pal, rand) {
   if (pass === 0) {
-    // Pass 0: Broad ébauche oil sweeps knitting the underpainting
-    if (isHorizon && rand() < 0.42) {
-      return [pal.horizonWarm[(rand() * pal.horizonWarm.length) | 0], pal.skyBase[(rand() * pal.skyBase.length) | 0]];
-    }
-    var baseList = isWater ? pal.waterBase : pal.skyBase;
-    var c0 = baseList[(rand() * baseList.length) | 0];
-    var c1 = (nearVortex1 < 0.28 || nearVortex2 < 0.24) && rand() < 0.46
-      ? pal.skyMid[(rand() * pal.skyMid.length) | 0]
-      : baseList[(rand() * baseList.length) | 0];
-    return [c0, c1];
+    var baseList = pal.baseUnder;
+    var b1 = baseList[(rand() * baseList.length) | 0];
+    var b2 = rand() < 0.45 ? PIGMENTS.viridian : (rand() < 0.5 ? PIGMENTS.teal : PIGMENTS.rose);
+    return [b1, b2];
   }
 
-  if (pass === 1) {
-    // Pass 1: Dense overlapping Impressionist midtone body ribbons
-    if (isWater) {
-      var reflectBand = Math.abs(nx - 0.78) < 0.15 || Math.abs(nx - 0.20) < 0.12;
-      if (reflectBand && rand() < 0.36) {
-        return [pal.gold[(rand() * 2) | 0], pal.skyMid[(rand() * pal.skyMid.length) | 0]];
-      }
-      if (Math.abs(nx - 0.60) < 0.12 && rand() < 0.20) {
-        return [pal.horizonWarm[(rand() * pal.horizonWarm.length) | 0], pal.waterBase[(rand() * pal.waterBase.length) | 0]];
-      }
-      return [
-        pal.waterBase[(rand() * pal.waterBase.length) | 0],
-        pal.skyMid[(rand() * pal.skyMid.length) | 0]
-      ];
-    }
-    if (isHorizon && rand() < 0.48) {
-      return [pal.horizonWarm[(rand() * pal.horizonWarm.length) | 0], pal.gold[(rand() * 2) | 0]];
-    }
-    var roll = rand();
-    if (nearVortex1 < 0.26 && roll < 0.50) {
-      return [pal.gold[(rand() * pal.gold.length) | 0], pal.skyMid[(rand() * pal.skyMid.length) | 0]];
-    }
-    if (nearVortex2 < 0.24 && roll < 0.34) {
-      return [pal.skyMid[(rand() * pal.skyMid.length) | 0], pal.gold[0]];
-    }
-    return [
-      pal.skyMid[(rand() * pal.skyMid.length) | 0],
-      pal.skyBase[(rand() * pal.skyBase.length) | 0]
-    ];
+  // Quadrant botanical garden clusters + living cross-pollination so ALL 8 pigments shine clearly
+  var cluster;
+  if (nx < 0.5 && ny < 0.5) {
+    // Upper-left botanical blossom cluster
+    cluster = [PIGMENTS.rose, PIGMENTS.viridian, PIGMENTS.cadmium, PIGMENTS.tangerine, PIGMENTS.cream, PIGMENTS.violet];
+  } else if (nx >= 0.5 && ny < 0.5) {
+    // Upper-right lush canopy & cool mineral mist cluster
+    cluster = [PIGMENTS.viridian, PIGMENTS.teal, PIGMENTS.cobalt, PIGMENTS.violet, PIGMENTS.cadmium, PIGMENTS.cream];
+  } else if (nx < 0.5 && ny >= 0.5) {
+    // Lower-left sunlit garden ochre & blossom cluster
+    cluster = [PIGMENTS.cadmium, PIGMENTS.tangerine, PIGMENTS.rose, PIGMENTS.viridian, PIGMENTS.teal, PIGMENTS.cream];
+  } else {
+    // Lower-right botanical meadow & iris cluster
+    cluster = [PIGMENTS.viridian, PIGMENTS.violet, PIGMENTS.rose, PIGMENTS.teal, PIGMENTS.cobalt, PIGMENTS.cadmium];
   }
 
-  // Pass 2: Expressive luminous impasto focal ribbons — Cadmium Gold, Alizarin Vermilion, Ultramarine & Titanium
-  var r2 = rand();
-  if (nearVortex1 < 0.24 && r2 < 0.72) {
-    return [pal.gold[(rand() * pal.gold.length) | 0], pal.spec];
+  // 22% chance to pull freely from the full 8-pigment ring for spontaneous impressionist vitality
+  var cMain = rand() < 0.22
+    ? PIGMENT_RING[(rand() * PIGMENT_RING.length) | 0]
+    : cluster[(rand() * cluster.length) | 0];
+
+  var cMix = rand() < 0.55
+    ? cluster[(rand() * cluster.length) | 0]
+    : PIGMENT_RING[(rand() * PIGMENT_RING.length) | 0];
+
+  // In light mode, prevent pure titanium cream from blending invisibly into light linen unless edged by pigment
+  if (themeMode === 'light' && cMain === PIGMENTS.cream && rand() < 0.55) {
+    cMain = rand() < 0.5 ? PIGMENTS.cadmium : PIGMENTS.teal;
+    cMix = PIGMENTS.cream;
   }
-  if (isWater && Math.abs(nx - 0.78) < 0.17 && r2 < 0.58) {
-    return [pal.gold[(rand() * pal.gold.length) | 0], pal.skyMid[1]];
-  }
-  if (isHorizon && r2 < 0.46) {
-    return [pal.vermilion[(rand() * pal.vermilion.length) | 0], pal.gold[0]];
-  }
-  if (r2 < 0.22) {
-    return [pal.vermilion[(rand() * pal.vermilion.length) | 0], pal.gold[(rand() * 2) | 0]];
-  }
-  if (r2 < 0.54) {
-    return [pal.gold[(rand() * 3) | 0], pal.skyMid[(rand() * pal.skyMid.length) | 0]];
-  }
-  return [pal.skyMid[(rand() * pal.skyMid.length) | 0], pal.spec];
+
+  return [cMain, cMix];
 }
 
-// Layer 3: Ultra-subtle broken-thread Belgian linen weave (alpha <= 0.012, never a loud grid)
-function paintLinenWeave(g, w, h, pal) {
-  try {
-    if (!doc || typeof doc.createElement !== 'function') return;
-    var tile = doc.createElement('canvas');
-    tile.width = 6;
-    tile.height = 6;
-    var tg = typeof tile.getContext === 'function' ? tile.getContext('2d') : null;
-    if (!tg) return;
-    tg.fillStyle = pal.linenLight;
-    tg.fillRect(0, 1, 3, 1);
-    tg.fillRect(3, 4, 3, 1);
-    tg.fillRect(1, 0, 1, 3);
-    tg.fillRect(4, 3, 1, 3);
-    tg.fillStyle = pal.linenDark;
-    tg.fillRect(3, 1, 2, 1);
-    tg.fillRect(0, 4, 2, 1);
-    tg.fillRect(1, 3, 1, 2);
-    tg.fillRect(4, 0, 1, 2);
-    var pat = g.createPattern(tile, 'repeat');
-    if (pat) {
-      g.fillStyle = pat;
-      g.fillRect(0, 0, w, h);
-    }
-  } catch (e) {}
-}
-
-// Layer 4: Museum Gallery Radial Clearing Vignette (organic tonal quietening for hero greeting & solid composer)
-function paintGalleryClearing(g, w, h, themeMode, pal, datum) {
+// Layer 4: Smooth Moss-Canvas Center Readability Halo (crisp greeting contrast + vibrant rough perimeter!)
+function paintCenterReadabilityHalo(g, w, h, themeMode, pal, datum) {
   var rgb = pal.groundRgb;
   var cx = datum ? datum.cx : w * 0.5;
-  var cy = datum ? datum.cy : h * 0.47;
+  var cy = datum ? datum.cy : h * 0.45;
 
-  // 1. Center hero greeting clearing zone (40%-58% Y) — effortless editorial legibility
-  var heroRx = Math.max(290, w * 0.37);
-  var heroRy = Math.max(155, h * 0.23);
-  var heroPeak = themeMode === 'dark' ? 0.80 : 0.82;
+  // 1. Center greeting readability halo (#121A16 dark / #F2F7F4 light)
+  var heroRx = Math.max(280, w * 0.34);
+  var heroRy = Math.max(150, h * 0.23);
+  var heroPeak = themeMode === 'dark' ? 0.92 : 0.93;
   paintEllipticalWash(g, cx, cy, heroRx, heroRy, 0, [
     [0, rgbaOf(rgb, heroPeak)],
-    [0.42, rgbaOf(rgb, heroPeak * 0.74)],
-    [0.74, rgbaOf(rgb, heroPeak * 0.30)],
+    [0.44, rgbaOf(rgb, heroPeak * 0.84)],
+    [0.74, rgbaOf(rgb, heroPeak * 0.36)],
     [1, rgbaOf(rgb, 0)]
   ]);
 
-  // 2. Bottom composer landing zone (75%-95% Y) — grounds the 100% solid opaque gilt composer
-  var compRx = Math.max(360, w * 0.46);
-  var compRy = Math.max(125, h * 0.21);
-  var compPeak = themeMode === 'dark' ? 0.76 : 0.78;
+  // 2. Bottom composer resting halo so the composer card & impasto strip anchor cleanly
+  var compRx = Math.max(340, w * 0.42);
+  var compRy = Math.max(110, h * 0.18);
+  var compPeak = themeMode === 'dark' ? 0.80 : 0.82;
   paintEllipticalWash(g, w * 0.5, h * 0.87, compRx, compRy, 0, [
     [0, rgbaOf(rgb, compPeak)],
-    [0.52, rgbaOf(rgb, compPeak * 0.56)],
-    [0.82, rgbaOf(rgb, compPeak * 0.20)],
+    [0.54, rgbaOf(rgb, compPeak * 0.52)],
+    [0.84, rgbaOf(rgb, compPeak * 0.16)],
     [1, rgbaOf(rgb, 0)]
   ]);
 
-  var bottomFade = g.createLinearGradient(0, h * 0.76, 0, h);
-  bottomFade.addColorStop(0, rgbaOf(rgb, 0));
-  bottomFade.addColorStop(1, rgbaOf(rgb, themeMode === 'dark' ? 0.46 : 0.50));
-  g.fillStyle = bottomFade;
-  g.fillRect(0, h * 0.76, w, h * 0.24);
-
-  // 3. Soft gallery edge feather along left sidebar seam
-  var leftFeather = g.createLinearGradient(0, 0, Math.min(84, w * 0.08), 0);
-  leftFeather.addColorStop(0, rgbaOf(rgb, themeMode === 'dark' ? 0.36 : 0.32));
+  // 3. Soft edge feather along left sidebar seam
+  var seamW = Math.min(64, w * 0.06);
+  var leftFeather = g.createLinearGradient(0, 0, seamW, 0);
+  leftFeather.addColorStop(0, rgbaOf(rgb, themeMode === 'dark' ? 0.34 : 0.28));
   leftFeather.addColorStop(1, rgbaOf(rgb, 0));
   g.fillStyle = leftFeather;
-  g.fillRect(0, 0, Math.min(84, w * 0.08), h);
+  g.fillRect(0, 0, seamW, h);
 }
 
+// Output 1: Full Home Impasto Painting Data URI
 function bakeOilPaintingDataUrl(w, h, dpr, themeMode, datum) {
   if (!doc || typeof doc.createElement !== 'function') return '';
   if (!bufferCanvas) {
@@ -788,22 +729,27 @@ function bakeOilPaintingDataUrl(w, h, dpr, themeMode, datum) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   var pal = themeMode === 'dark' ? PALETTES.dark : PALETTES.light;
-  var seed = themeMode === 'dark' ? 0x0C0E14A7 : 0xFAF8F4B3;
+  var seed = themeMode === 'dark' ? 0x121A16E9 : 0xF2F7F4D1;
   var rand = mulberry32(seed);
 
-  // Layer 1: Full-canvas wet imprimatura underpainting washes
-  paintUnderpainting(g, w, h, themeMode, pal);
+  // Layer 1: Woven linen canvas tooth over Deep Viridian / Mist-Linen ground
+  paintLinenTooth(g, w, h, pal, rand);
 
-  // Layer 2: 2,320 dense, overlapping curved multi-bristle impasto oil ribbons
-  g.lineJoin = 'round';
-  var scale = clamp(Math.min(w, h) / 880, 0.76, 1.36);
+  // Layer 2: Soft botanical imprimatura underpainting washes
+  paintBotanicalUnderpainting(g, w, h, themeMode, pal);
+
+  // Layer 3: Multi-pass chunky rough 8-pigment palette-knife impasto dabs
+  var scale = clamp(Math.min(w, h) / 880, 0.78, 1.35);
   var dcx = datum ? datum.cx / Math.max(1, w) : 0.5;
-  var dcy = datum ? datum.cy / Math.max(1, h) : 0.47;
+  var dcy = datum ? datum.cy / Math.max(1, h) : 0.45;
 
   var passes = [
-    { count: 620, lenMin: 56, lenMax: 112, wMin: 15, wMax: 28, alphaMin: 0.24, alphaMax: 0.42, bMin: 3, bMax: 4, hi: false },
-    { count: 1120, lenMin: 34, lenMax: 74, wMin: 8.5, wMax: 17.5, alphaMin: 0.34, alphaMax: 0.58, bMin: 5, bMax: 7, hi: true },
-    { count: 580, lenMin: 22, lenMax: 48, wMin: 4.8, wMax: 10.2, alphaMin: 0.42, alphaMax: 0.74, bMin: 4, bMax: 6, hi: true }
+    // Broad botanical oil under-knife slabs framing the canvas
+    { count: 290, lenMin: 46, lenMax: 94, wMin: 17, wMax: 32, aMin: 0.50, aMax: 0.74, relMin: 0.25, relMax: 0.50 },
+    // Expressive 8-pigment chunky palette-knife body dabs
+    { count: 560, lenMin: 26, lenMax: 60, wMin: 10, wMax: 21, aMin: 0.70, aMax: 0.94, relMin: 0.48, relMax: 0.85 },
+    // Crisp high-relief impasto highlights, torn paint lips & Titanium Cream crests
+    { count: 310, lenMin: 14, lenMax: 36, wMin: 5.5, wMax: 12.5, aMin: 0.78, aMax: 0.98, relMin: 0.70, relMax: 1.00 }
   ];
 
   for (var p = 0; p < passes.length; p++) {
@@ -812,31 +758,32 @@ function bakeOilPaintingDataUrl(w, h, dpr, themeMode, datum) {
       var nx = rand() * 1.08 - 0.04;
       var ny = rand() * 1.08 - 0.04;
 
-      // Gently reduce high-contrast focal impasto directly behind hero greeting text while keeping rich brushwork across the entire frame
-      var cdx = (nx - dcx) * 0.92;
-      var cdy = (ny - dcy) * 1.25;
+      var cdx = (nx - dcx) * 1.02;
+      var cdy = (ny - dcy) * 1.36;
       var cDist = Math.sqrt(cdx * cdx + cdy * cdy);
-      if (p === 2 && cDist < 0.20 && rand() < 0.68) continue;
 
-      var x0 = nx * w;
-      var y0 = ny * h;
+      // Keep the center greeting core airy so text pops cleanly, concentrating bold rough brushwork around the living frame!
+      if (cDist < 0.21 && rand() < (p === 0 ? 0.62 : 0.84)) continue;
+      if (cDist < 0.30 && p === 2 && rand() < 0.52) continue;
+
+      var x = nx * w;
+      var y = ny * h;
       var len = (spec.lenMin + rand() * (spec.lenMax - spec.lenMin)) * scale;
       var sw = (spec.wMin + rand() * (spec.wMax - spec.wMin)) * scale;
-      var alpha = spec.alphaMin + rand() * (spec.alphaMax - spec.alphaMin);
-      if (themeMode === 'light') alpha *= 0.84;
-      if (cDist < 0.24) alpha *= 0.62 + (cDist / 0.24) * 0.38;
-      var bristles = spec.bMin + ((rand() * (spec.bMax - spec.bMin + 1)) | 0);
-      var pair = pickPalettePair(clamp(nx, 0, 1), clamp(ny, 0, 1), p, pal, rand);
+      var alpha = spec.aMin + rand() * (spec.aMax - spec.aMin);
+      if (themeMode === 'light') alpha *= 0.90;
+      if (cDist < 0.30) alpha *= 0.56 + (cDist / 0.30) * 0.44;
 
-      paintOilRibbon(g, w, h, x0, y0, len, sw, pair[0], pair[1], alpha, bristles, spec.hi && rand() < 0.65, pal, rand);
+      var relief = spec.relMin + rand() * (spec.relMax - spec.relMin);
+      var angle = sampleBotanicalAngle(clamp(nx, 0, 1), clamp(ny, 0, 1), rand);
+      var pair = pickImpastoPair(clamp(nx, 0, 1), clamp(ny, 0, 1), p, themeMode, pal, rand);
+
+      paintImpastoDab(g, x, y, len, sw, angle, pair[0], pair[1], alpha, relief, pal, rand);
     }
   }
 
-  // Layer 3: Ultra-subtle Belgian linen canvas weave (alpha <= 0.012)
-  paintLinenWeave(g, w, h, pal);
-
-  // Layer 4: Organic museum gallery radial clearing vignette around center greeting & composer landing zone
-  paintGalleryClearing(g, w, h, themeMode, pal, datum);
+  // Layer 4: Smooth moss-canvas center readability halo
+  paintCenterReadabilityHalo(g, w, h, themeMode, pal, datum);
 
   try {
     return bufferCanvas.toDataURL('image/png') || '';
@@ -845,168 +792,99 @@ function bakeOilPaintingDataUrl(w, h, dpr, themeMode, datum) {
   }
 }
 
-function svgEl(tag, attrs) {
-  var node = typeof doc.createElementNS === 'function'
-    ? doc.createElementNS(SVG_NS, tag)
-    : doc.createElement(tag);
-  if (attrs) {
-    var keys = Object.keys(attrs);
-    for (var i = 0; i < keys.length; i++) {
-      node.setAttribute(keys[i], String(attrs[keys[i]]));
-    }
+// Output 2: Compact High-DPI Chat-View Composer Palette-Knife Impasto Smear Strip (640x14 @2x)
+function bakeImpastoStripDataUrl(themeMode) {
+  if (!doc || typeof doc.createElement !== 'function') return '';
+  if (!stripCanvas) {
+    stripCanvas = doc.createElement('canvas');
   }
-  return node;
-}
-
-function populateCrestSvg(svg, mode) {
-  while (svg.firstChild) {
-    svg.removeChild(svg.firstChild);
+  if (!stripCanvas || typeof stripCanvas.getContext !== 'function' || typeof stripCanvas.toDataURL !== 'function') {
+    return '';
   }
-  var c = (mode === 'dark' ? PALETTES.dark : PALETTES.light).crest;
+  var g = stripCanvas.getContext('2d');
+  if (!g) return '';
 
-  // Cast drop shadow under the 3 layered impasto paint strokes
-  svg.appendChild(svgEl('path', {
-    d: 'M7 16.4 C19 10.2 35 12.6 49 14.2 C58 15.2 66 12.8 73 10.6',
-    fill: 'none',
-    stroke: c.shadow,
-    'stroke-width': '6.2',
-    'stroke-linecap': 'round'
-  }));
+  stripCanvas.width = STRIP_W * STRIP_DPR;
+  stripCanvas.height = STRIP_H * STRIP_DPR;
+  g.setTransform(STRIP_DPR, 0, 0, STRIP_DPR, 0, 0);
 
-  // Stroke 1: Sweeping Ultramarine base impasto ribbon + white specular ridge
-  svg.appendChild(svgEl('path', {
-    d: 'M6 15.2 C17 9.4 30 10.4 41 13.4 C46 14.8 51 14.8 55 13.6',
-    fill: 'none',
-    stroke: c.blueDeep,
-    'stroke-width': '6.2',
-    'stroke-linecap': 'round'
-  }));
-  svg.appendChild(svgEl('path', {
-    d: 'M6.5 14.6 C17.5 9.0 30 10.1 40.8 13.0 C45.8 14.3 50.6 14.3 54.4 13.2',
-    fill: 'none',
-    stroke: c.blue,
-    'stroke-width': '4.4',
-    'stroke-linecap': 'round'
-  }));
-  svg.appendChild(svgEl('path', {
-    d: 'M8.5 13.2 C18.5 8.6 29.8 9.6 39.8 12.0',
-    fill: 'none',
-    stroke: c.ridge,
-    'stroke-width': '1.05',
-    'stroke-linecap': 'round',
-    'stroke-opacity': '0.62'
-  }));
+  var pal = themeMode === 'dark' ? PALETTES.dark : PALETTES.light;
+  var rand = mulberry32(themeMode === 'dark' ? 0xE64C7C34 : 0xD43A6C1E);
 
-  // Stroke 2: Cadmium Gold overlapping mid-stroke with highlight ridge
-  svg.appendChild(svgEl('path', {
-    d: 'M24 13.2 C35 7.4 47 7.8 59 11.4 C62.5 12.4 65.5 12.2 68 11.2',
-    fill: 'none',
-    stroke: c.goldDeep,
-    'stroke-width': '5.8',
-    'stroke-linecap': 'round'
-  }));
-  svg.appendChild(svgEl('path', {
-    d: 'M24.6 12.6 C35.2 7.0 47.0 7.4 58.6 10.8 C62.0 11.8 64.8 11.6 67.2 10.7',
-    fill: 'none',
-    stroke: c.gold,
-    'stroke-width': '4.1',
-    'stroke-linecap': 'round'
-  }));
-  svg.appendChild(svgEl('path', {
-    d: 'M26.5 11.2 C36.2 6.6 46.8 7.0 57.2 9.8',
-    fill: 'none',
-    stroke: c.ridge,
-    'stroke-width': '1.1',
-    'stroke-linecap': 'round',
-    'stroke-opacity': '0.74'
-  }));
+  // Solid opaque composer-matched base so zero transparency gaps ever bleed through
+  g.fillStyle = pal.stripGround;
+  g.fillRect(0, 0, STRIP_W, STRIP_H);
 
-  // Stroke 3: Alizarin Crimson sculpted palette-knife crest stroke + titanium ridge
-  svg.appendChild(svgEl('path', {
-    d: 'M46 11.8 C54 6.6 63 6.2 72.5 8.6',
-    fill: 'none',
-    stroke: c.redDeep,
-    'stroke-width': '5.2',
-    'stroke-linecap': 'round'
-  }));
-  svg.appendChild(svgEl('path', {
-    d: 'M46.5 11.2 C54.2 6.2 63.0 5.9 72.0 8.1',
-    fill: 'none',
-    stroke: c.red,
-    'stroke-width': '3.6',
-    'stroke-linecap': 'round'
-  }));
-  svg.appendChild(svgEl('path', {
-    d: 'M48.5 9.8 C55.2 5.9 62.6 5.6 70.2 7.3',
-    fill: 'none',
-    stroke: c.ridge,
-    'stroke-width': '1.05',
-    'stroke-linecap': 'round',
-    'stroke-opacity': '0.78'
-  }));
+  // Harmonic 8-pigment rhythm across the 640px rim:
+  // Alizarin Rose -> Burnt Tangerine -> Cadmium Yellow -> Viridian -> Cerulean Teal -> Cobalt -> Iris Violet -> Alizarin Rose
+  var sequence = [
+    PIGMENTS.rose,
+    PIGMENTS.tangerine,
+    PIGMENTS.cadmium,
+    PIGMENTS.viridian,
+    PIGMENTS.teal,
+    PIGMENTS.cobalt,
+    PIGMENTS.violet,
+    PIGMENTS.rose
+  ];
+
+  // Pass 1: Broad continuous overlapping horizontal palette-knife pigment smears
+  var baseCount = 54;
+  for (var i = 0; i < baseCount; i++) {
+    var t = i / (baseCount - 1);
+    var bx = -10 + t * (STRIP_W + 20) + (rand() - 0.5) * 14;
+    var by = STRIP_H * (0.28 + rand() * 0.48);
+    var idx = Math.floor(t * (sequence.length - 1));
+    var c1 = sequence[clamp(idx, 0, sequence.length - 1)];
+    var c2 = sequence[clamp(idx + 1, 0, sequence.length - 1)];
+    var bLen = 28 + rand() * 34;
+    var bW = 9 + rand() * 8;
+    var bAngle = (rand() - 0.5) * 0.24;
+
+    paintImpastoDab(g, bx, by, bLen, bW, bAngle, c1, c2, 0.92, 0.55, pal, rand);
+  }
+
+  // Pass 2: Chunky rough scraped accents & Titanium Cream specular palette-knife ridges
+  var topCount = 46;
+  for (var j = 0; j < topCount; j++) {
+    var u = rand();
+    var tx = u * STRIP_W;
+    var ty = STRIP_H * (0.18 + rand() * 0.62);
+    var sIdx = Math.floor(u * (sequence.length - 1));
+    var mainC = rand() < 0.14
+      ? PIGMENTS.cream
+      : sequence[clamp(sIdx + (rand() < 0.35 ? 1 : 0), 0, sequence.length - 1)];
+    var mixC = sequence[clamp((sIdx + 1) % sequence.length, 0, sequence.length - 1)];
+    var tLen = 14 + rand() * 24;
+    var tW = 4.5 + rand() * 5.5;
+    var tAngle = (rand() - 0.5) * 0.30;
+
+    paintImpastoDab(g, tx, ty, tLen, tW, tAngle, mainC, mixC, 0.95, 0.92, pal, rand);
+  }
+
+  // Subtle top specular catchlight & lower paint-bevel shadow across the rim
+  var bevel = g.createLinearGradient(0, 0, 0, STRIP_H);
+  bevel.addColorStop(0, 'rgba(255, 250, 242, 0.24)');
+  bevel.addColorStop(0.28, 'rgba(255, 250, 242, 0.00)');
+  bevel.addColorStop(0.76, 'rgba(4, 10, 7, 0.00)');
+  bevel.addColorStop(1, themeMode === 'dark' ? 'rgba(4, 10, 7, 0.42)' : 'rgba(14, 28, 20, 0.24)');
+  g.fillStyle = bevel;
+  g.fillRect(0, 0, STRIP_W, STRIP_H);
+
+  try {
+    return stripCanvas.toDataURL('image/png') || '';
+  } catch (e) {
+    return '';
+  }
 }
 
-function buildComposerCrest(mode) {
-  var wrap = doc.createElement('div');
-  wrap.id = CREST_ID;
-  wrap.setAttribute(LAYER_ATTR, 'true');
-  wrap.setAttribute('data-ag-scene-bg', 'true');
-  wrap.setAttribute('aria-hidden', 'true');
-  wrap.setAttribute('data-theme-mode', mode === 'dark' ? 'dark' : 'light');
-  wrap.setAttribute('data-visible', 'false');
-
-  var svg = svgEl('svg', {
-    width: '78',
-    height: '22',
-    viewBox: '0 0 78 22',
-    'data-ag-scene-bg': 'true',
-    'aria-hidden': 'true',
-    focusable: 'false'
-  });
-  populateCrestSvg(svg, mode);
-  wrap.appendChild(svg);
-  return wrap;
-}
-
-function rebindObserved(nextTarget, nextComposer) {
-  if (resizeObs) {
-    if (targetEl && targetEl !== nextTarget) {
-      try { resizeObs.unobserve(targetEl); } catch (e) {}
-    }
-    if (composerEl && composerEl !== nextComposer) {
-      try { resizeObs.unobserve(composerEl); } catch (e) {}
-    }
+function rebindObserved(nextTarget) {
+  if (resizeObs && targetEl && targetEl !== nextTarget) {
+    try { resizeObs.unobserve(targetEl); } catch (e) {}
   }
   targetEl = nextTarget;
-  composerEl = nextComposer;
-  if (resizeObs) {
-    if (targetEl) {
-      try { resizeObs.observe(targetEl); } catch (e) {}
-    }
-    if (composerEl) {
-      try { resizeObs.observe(composerEl); } catch (e) {}
-    }
-  }
-}
-
-function syncComposerCrest(box, isCompact) {
-  if (!crestEl) return;
-  if (isCompact || !box || !box.isConnected || hasOpenComposerPopup(box)) {
-    crestEl.setAttribute('data-visible', 'false');
-    return;
-  }
-  try {
-    var r = typeof box.getBoundingClientRect === 'function' ? box.getBoundingClientRect() : null;
-    if (!r || r.width < 180 || r.height < 28 || r.top < 16) {
-      crestEl.setAttribute('data-visible', 'false');
-      return;
-    }
-    crestEl.style.display = '';
-    crestEl.style.left = Math.round(r.right - 92) + 'px';
-    crestEl.style.top = Math.round(r.top - 11) + 'px';
-    crestEl.setAttribute('data-visible', 'true');
-  } catch (e) {
-    crestEl.setAttribute('data-visible', 'false');
+  if (resizeObs && targetEl) {
+    try { resizeObs.observe(targetEl); } catch (e) {}
   }
 }
 
@@ -1018,19 +896,17 @@ function syncLayout() {
 
   if (isBrowserHole || isStudioOpen) {
     clearHomeArt();
-    if (crestEl) {
-      crestEl.style.display = 'none';
-      crestEl.setAttribute('data-visible', 'false');
-    }
     lastIsHome = false;
     return;
   }
 
+  // Keep the Chat-View Composer Impasto Rim alive across BOTH Home Canvas & Active Chat
+  ensureImpastoStrip(currentThemeMode);
+
   var nextTarget = targetEl && targetEl.isConnected && !hasBrowserHole(targetEl)
     ? targetEl
     : findMainContentTarget();
-  var nextComposer = findComposerBox();
-  rebindObserved(nextTarget, nextComposer);
+  rebindObserved(nextTarget);
 
   var vw = (win && win.innerWidth) || 1280;
   var vh = (win && win.innerHeight) || 800;
@@ -1056,7 +932,6 @@ function syncLayout() {
 
   if (isCompact) {
     clearHomeArt();
-    syncComposerCrest(null, true);
     return;
   }
 
@@ -1079,11 +954,9 @@ function syncLayout() {
       clearHomeArt();
     }
   } else {
-    // Active Chat: 100% spotless solid reading ground (zero background oil behind conversation text!)
+    // Active Chat: clear full-canvas Home painting so woven linen canvas-tooth reading ground stays crisp
     clearHomeArt();
   }
-
-  syncComposerCrest(nextComposer, false);
 }
 
 function scheduleSync() {
@@ -1105,11 +978,9 @@ function scheduleSync() {
 
 function isIgnoredMutationTarget(node) {
   if (!node || node.nodeType !== 1) return false;
-  if (node === crestEl) return true;
   if (typeof node.closest === 'function') {
     var selector =
-      '#' + CREST_ID +
-      ', [data-lexical-editor="true"]' +
+      '[data-lexical-editor="true"]' +
       ', #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-telemetry-dock';
     if (!lastIsHome) {
       selector += ', [data-markdown-root]';
@@ -1125,7 +996,7 @@ function removeStaleLayers() {
   if (!doc) return;
   var ids = [
     LEGACY_STAGE_CANVAS_ID,
-    CREST_ID,
+    LEGACY_CREST_ID,
     LEGACY_HOME_STAGE_ID,
     LEGACY_SKYLIGHT_ID,
     LEGACY_OVERLAY_ID,
@@ -1154,6 +1025,8 @@ function unmount() {
   lastIsHome = false;
   lastBakeKey = '';
   lastDataUrl = '';
+  lastStripMode = '';
+  lastStripUrl = '';
   rafPending = false;
   if (rafId && win && typeof win.cancelAnimationFrame === 'function') {
     try { win.cancelAnimationFrame(rafId); } catch (e) {}
@@ -1189,15 +1062,11 @@ function unmount() {
   }
   resizeHandler = null;
   targetEl = null;
-  composerEl = null;
   bufferCanvas = null;
-
-  if (crestEl && crestEl.parentNode) {
-    try { crestEl.parentNode.removeChild(crestEl); } catch (e) {}
-  }
-  crestEl = null;
+  stripCanvas = null;
 
   clearHomeArt();
+  clearImpastoStrip();
   removeStaleLayers();
 }
 
@@ -1210,9 +1079,8 @@ function mount() {
   mounted = true;
   currentThemeMode = resolveThemeMode(ctx && ctx.mode);
 
-  crestEl = buildComposerCrest(currentThemeMode);
-  applyReducedMotionState();
-  body.appendChild(crestEl);
+  // Immediately bake & mount the Chat-View Composer Impasto Rim (zero animation, static high-DPI PNG)
+  ensureImpastoStrip(currentThemeMode);
 
   if (typeof ResizeObserver !== 'undefined') {
     try {
@@ -1236,7 +1104,8 @@ function mount() {
     try {
       reducedMotionMql = win.matchMedia('(prefers-reduced-motion: reduce)');
       reducedMotionHandler = function () {
-        applyReducedMotionState();
+        // Impasto outputs are static one-shot bakes; re-sync ensures state consistency
+        if (isReducedMotion()) scheduleSync();
       };
       if (typeof reducedMotionMql.addEventListener === 'function') {
         reducedMotionMql.addEventListener('change', reducedMotionHandler);
@@ -1307,13 +1176,10 @@ function update(mode) {
   lastBakeKey = '';
   lastDataUrl = '';
   appliedHomeArtKey = '';
-  if (crestEl) {
-    crestEl.setAttribute('data-theme-mode', nextMode);
-    var svg = crestEl.firstChild;
-    if (svg && svg.tagName && svg.tagName.toLowerCase() === 'svg') {
-      populateCrestSvg(svg, nextMode);
-    }
-  }
+  lastStripMode = '';
+  lastStripUrl = '';
+  appliedStripMode = '';
+  ensureImpastoStrip(nextMode);
   scheduleSync();
 }
 
