@@ -48,7 +48,7 @@ html[data-ag-theme="monolith"][data-ag-page-type="plugin"] :is(button:not([role=
   border-radius: var(--ag-radius, 7px) !important;
 }
 
-/* 2. Single-Slab Composer, Rough Palette-Knife Impasto Top Rim & Sculpted Alizarin Rose Send Key (0 double borders, popover-safe) */
+/* 2. Single-Slab Composer, Flat Bristle-Brush Top Rim & Sculpted Alizarin Rose Send Key (0 double borders, popover-safe) */
 html[data-ag-theme="monolith"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer)::before {
   content: "";
   position: absolute;
@@ -57,11 +57,10 @@ html[data-ag-theme="monolith"] :is([id="antigravity.agentSidePanelInputBox"], .s
   right: 0;
   height: 5px;
   border-radius: var(--ag-composer-outer-radius, 12px) var(--ag-composer-outer-radius, 12px) 0 0;
-  background-image: var(--ag-monolith-impasto-strip, linear-gradient(90deg, #E65882 0%, #4EA37A 22%, #F2C65A 44%, #EC8C52 62%, #6EA6E8 80%, #A884DC 100%));
+  background-image: var(--ag-monolith-impasto-strip, linear-gradient(90deg, #5B8AD1 0%, #4AA6A9 17%, #5C9B6E 33%, #E8CD5E 50%, #E8945A 66%, #DE6B87 83%, #9A86C6 100%));
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
-  box-shadow: 0 1px 3px rgba(7, 10, 8, 0.24);
   pointer-events: none;
   z-index: 2;
 }
@@ -413,3 +412,10 @@ html[data-ag-theme="monolith"] :is([role="menu"] :is(h2, h3, h4, [class*="text-m
 html[data-ag-theme="monolith"] ::-webkit-scrollbar { width: 5px; height: 5px; }
 html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb { border-radius: 3px; border: 0; }
 html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb:active { background: var(--ag-gold); }
+
+/* The bristle painting stays bright in dark mode too, so chrome surfaces keep the light-mode veil density. */
+html[data-ag-theme="monolith"][data-ag-scene-art][data-ag-theme-mode="dark"] {
+  --ag-art-veil-shell: 84%;
+  --ag-art-veil-shell-end: 72%;
+  --ag-art-veil-rail: 88%;
+}

@@ -207,10 +207,11 @@ type SceneEnv = {
   setConversationActive: (on: boolean) => void;
   stepFrames: (ts: number) => void;
   sceneCanvas: () => FakeNode | undefined;
+  flushTimers: () => void;
 };
 
 // Minimal DOM + WebGL2 stand-ins so the real engine and real theme hooks run end to end in a VM.
-function createSceneEnv(themeId: string, opts: { webgl: boolean }): SceneEnv {
+function createSceneEnv(themeId: string, opts: { webgl: boolean; timers?: boolean }): SceneEnv {
   const engineSrc = fs.readFileSync(path.join(ROOT_DIR, 'core', 'runtime', '24-live-scene.js'), 'utf8');
   const hookSrc = fs.readFileSync(path.join(THEMES_DIR, themeId, 'hook.js'), 'utf8');
   const stats = { draws: 0, lost: 0, cancels: 0 };
@@ -219,6 +220,7 @@ function createSceneEnv(themeId: string, opts: { webgl: boolean }): SceneEnv {
   const queuedRafs: Array<{ id: number; cb: (ts: number) => void }> = [];
   const mqlListeners: Array<() => void> = [];
   let nextRafId = 1;
+  const queuedTimers: Array<() => void> = [];
   let reducedMotion = false;
   let conversationActive = false;
 
@@ -363,6 +365,10 @@ function createSceneEnv(themeId: string, opts: { webgl: boolean }): SceneEnv {
     }),
     getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' })
   };
+  if (opts.timers) {
+    fakeWindow.setTimeout = (cb: () => void) => queuedTimers.push(cb);
+    fakeWindow.clearTimeout = () => {};
+  }
 
   const fakeDoc = {
     body: bodyEl,
@@ -416,7 +422,10 @@ function createSceneEnv(themeId: string, opts: { webgl: boolean }): SceneEnv {
     stepFrames: (ts) => {
       queuedRafs.splice(0, queuedRafs.length).forEach((item) => item.cb(ts));
     },
-    sceneCanvas: () => mainEl.children.find((c) => c.getAttribute('data-ag-scene-bg') === '1')
+    sceneCanvas: () => mainEl.children.find((c) => c.getAttribute('data-ag-scene-bg') === '1'),
+    flushTimers: () => {
+      queuedTimers.splice(0, queuedTimers.length).forEach((cb) => cb());
+    }
   };
 }
 
@@ -491,6 +500,22 @@ describe('live WebGL scene backgrounds', () => {
       expect(env.sceneCanvas()).toBeUndefined();
       expect(env.queuedRafs.length).toBe(0);
       expect(env.stats.lost).toBe(2);
+    });
+
+    test(`${themeId}: opening a conversation fades the painting out before releasing it`, () => {
+      const env = createSceneEnv(themeId, { webgl: true, timers: true });
+      env.hook.mount();
+      env.stepFrames(1000);
+      const painting = env.sceneCanvas();
+
+      env.setConversationActive(true);
+      env.hook.update('dark');
+      expect(env.sceneCanvas()).toBe(painting);
+      expect(painting?.style.opacity).toBe('0');
+
+      env.flushTimers();
+      expect(env.sceneCanvas()).toBeUndefined();
+      env.hook.unmount();
     });
 
     test(`${themeId}: without WebGL2 the theme degrades to its solid background`, () => {

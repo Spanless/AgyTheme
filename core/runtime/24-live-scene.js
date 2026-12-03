@@ -14,6 +14,7 @@
     const MIN_W = 420;
     const MIN_H = 280;
     const LOST_RETRY_MS = 4000;
+    const FADE_OUT_MS = 420;
 
     const VS = '#version 300 es\nin vec2 p; out vec2 vUv; void main(){ vUv=p*.5+.5; gl_Position=vec4(p,0.,1.); }';
     const HEAD = [
@@ -157,6 +158,9 @@
 
     let canvas = null;
     let gl = null;
+    // Canvases fading out after the home route closes; each keeps its GL context until its fade has finished,
+    // because losing the context blanks the frame that is still on screen.
+    const retiring = [];
     let host = null;
     let vao = null;
     let vbo = null;
@@ -293,7 +297,10 @@
       }
       const blocked = info.plugin || info.hole || info.studio || info.compact || !info.enabled || !info.home || !info.main;
       if (blocked) {
-        teardown();
+        // Leaving home for a conversation fades the painting out; every other block (setting off, studio, holes,
+        // compact, plugin) must clear it at once.
+        const leavingHome = !info.home && info.main && !(info.plugin || info.hole || info.studio || info.compact || !info.enabled);
+        teardown(Boolean(leavingHome));
         return;
       }
       if (resizeObserver && info.main !== observedHost) {
@@ -428,7 +435,9 @@
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, src.w, src.h, 0, gl.RED, gl.FLOAT, src.data);
       } else {
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        if (spec.premultiplyAlpha) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       }
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -550,7 +559,27 @@
       rafId = 0;
     }
 
-    function teardown() {
+    function loseContext(g) {
+      try {
+        const ext = g.getExtension('WEBGL_lose_context');
+        if (ext) ext.loseContext();
+      } catch (e) {}
+    }
+
+    function finishRetire(item) {
+      const idx = retiring.indexOf(item);
+      if (idx === -1) return;
+      retiring.splice(idx, 1);
+      if (item.timer && win && typeof win.clearTimeout === 'function') {
+        try { win.clearTimeout(item.timer); } catch (e) {}
+      }
+      if (item.canvas.parentNode) {
+        try { item.canvas.parentNode.removeChild(item.canvas); } catch (e) {}
+      }
+      if (item.gl) loseContext(item.gl);
+    }
+
+    function teardown(fade) {
       stopLoop();
       if (gl) {
         freeTextures();
@@ -560,18 +589,25 @@
         }
         try { if (vbo) gl.deleteBuffer(vbo); } catch (e) {}
         try { if (vao) gl.deleteVertexArray(vao); } catch (e) {}
-        try {
-          const ext = gl.getExtension('WEBGL_lose_context');
-          if (ext) ext.loseContext();
-        } catch (e) {}
       }
       if (canvas) {
         if (typeof canvas.removeEventListener === 'function') {
           try { canvas.removeEventListener('webglcontextlost', onContextLost, false); } catch (e) {}
         }
-        if (canvas.parentNode) {
-          try { canvas.parentNode.removeChild(canvas); } catch (e) {}
+        if (fade && shown && canvas.parentNode && win && typeof win.setTimeout === 'function') {
+          const item = { canvas, gl, timer: 0 };
+          retiring.push(item);
+          canvas.style.transition = 'opacity ' + FADE_OUT_MS + 'ms ease';
+          canvas.style.opacity = '0';
+          item.timer = win.setTimeout(function () { finishRetire(item); }, FADE_OUT_MS + 60);
+        } else {
+          if (canvas.parentNode) {
+            try { canvas.parentNode.removeChild(canvas); } catch (e) {}
+          }
+          if (gl) loseContext(gl);
         }
+      } else if (gl) {
+        loseContext(gl);
       }
       canvas = null;
       gl = null;
@@ -735,6 +771,7 @@
       mounted = false;
       detach();
       teardown();
+      while (retiring.length) finishRetire(retiring[0]);
       cache = null;
       t0 = 0;
       act = 0;
