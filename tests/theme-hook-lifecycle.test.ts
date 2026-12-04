@@ -201,7 +201,7 @@ type SceneEnv = {
   mainEl: FakeNode;
   rootAttrs: Map<string, string>;
   rootProps: Map<string, string>;
-  stats: { draws: number; lost: number; cancels: number };
+  stats: { draws: number; lost: number; cancels: number; boundUniforms: Set<string> };
   queuedRafs: Array<{ id: number; cb: (ts: number) => void }>;
   setReducedMotion: (on: boolean) => void;
   setConversationActive: (on: boolean) => void;
@@ -211,10 +211,10 @@ type SceneEnv = {
 };
 
 // Minimal DOM + WebGL2 stand-ins so the real engine and real theme hooks run end to end in a VM.
-function createSceneEnv(themeId: string, opts: { webgl: boolean; timers?: boolean; compileGate?: { done: boolean } }): SceneEnv {
+function createSceneEnv(themeId: string, opts: { webgl: boolean; fbo?: boolean; timers?: boolean; compileGate?: { done: boolean } }): SceneEnv {
   const engineSrc = fs.readFileSync(path.join(ROOT_DIR, 'core', 'runtime', '24-live-scene.js'), 'utf8');
   const hookSrc = fs.readFileSync(path.join(THEMES_DIR, themeId, 'hook.js'), 'utf8');
-  const stats = { draws: 0, lost: 0, cancels: 0 };
+  const stats = { draws: 0, lost: 0, cancels: 0, boundUniforms: new Set<string>() };
   const rootProps = new Map<string, string>();
   const rootAttrs = new Map<string, string>([['data-ag-theme-mode', 'dark']]);
   const queuedRafs: Array<{ id: number; cb: (ts: number) => void }> = [];
@@ -250,14 +250,24 @@ function createSceneEnv(themeId: string, opts: { webgl: boolean; timers?: boolea
       bindVertexArray: noop, deleteVertexArray: noop, createBuffer: obj, bindBuffer: noop, bufferData: noop,
       deleteBuffer: noop, enableVertexAttribArray: noop, vertexAttribPointer: noop, createTexture: obj,
       bindTexture: noop, deleteTexture: noop, pixelStorei: noop, texImage2D: noop, texParameteri: noop,
-      viewport: noop, useProgram: noop, getUniformLocation: obj, uniform1f: noop, uniform2f: noop, uniform1i: noop,
+      viewport: noop, useProgram: noop,
+      getUniformLocation: (_p: unknown, name: string) => ({ name }),
+      uniform1f: noop, uniform2f: noop,
+      uniform1i: (loc: { name?: string } | null) => { if (loc && loc.name) stats.boundUniforms.add(loc.name); },
       activeTexture: noop,
+      ...(opts.fbo ? {
+        RGBA16F: 0x881a, HALF_FLOAT: 0x140b, FRAMEBUFFER: 0x8d40, COLOR_ATTACHMENT0: 0x8ce0, FRAMEBUFFER_COMPLETE: 0x8cd5,
+        createFramebuffer: obj, bindFramebuffer: noop, framebufferTexture2D: noop, deleteFramebuffer: noop,
+        checkFramebufferStatus: () => 0x8cd5
+      } : {}),
       drawArrays: () => { stats.draws++; },
       getExtension: (name: string) =>
         name === 'WEBGL_lose_context'
           ? { loseContext: () => { stats.lost++; } }
           : name === 'KHR_parallel_shader_compile' && opts.compileGate
           ? { COMPLETION_STATUS_KHR: 0x91b1 }
+          : opts.fbo && name === 'EXT_color_buffer_float'
+          ? {}
           : null
     };
   };
@@ -582,4 +592,15 @@ describe('live WebGL scene backgrounds', () => {
       env.hook.unmount();
     });
   }
+
+  test('eclipse light mode binds uCloud prepass even under prefers-reduced-motion', () => {
+    const env = createSceneEnv('eclipse', { webgl: true, fbo: true });
+    env.setReducedMotion(true);
+    env.hook.mount();
+    env.hook.update('light');
+    env.stepFrames(1000);
+    expect(env.stats.boundUniforms.has('uStatic')).toBe(true);
+    expect(env.stats.boundUniforms.has('uCloud')).toBe(true);
+    env.hook.unmount();
+  });
 });

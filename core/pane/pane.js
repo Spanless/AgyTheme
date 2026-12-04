@@ -1255,15 +1255,26 @@
       connectMetricsStream(cid);
       render(false);
     }
+    let prefsChanged = false;
     if (!st.prefsSeen && d.prefs && typeof d.prefs === 'object') {
       st.prefsSeen = true;
-      if (d.prefs.barMode === 'dur' || d.prefs.barMode === 'hit' || d.prefs.barMode === 'out') st.barMode = d.prefs.barMode;
-      if (d.prefs.distScope === 'turn' || d.prefs.distScope === 'session') st.distScope = d.prefs.distScope;
+      if ((d.prefs.barMode === 'dur' || d.prefs.barMode === 'hit' || d.prefs.barMode === 'out') && d.prefs.barMode !== st.barMode) {
+        st.barMode = d.prefs.barMode;
+        prefsChanged = true;
+      }
+      if ((d.prefs.distScope === 'turn' || d.prefs.distScope === 'session') && d.prefs.distScope !== st.distScope) {
+        st.distScope = d.prefs.distScope;
+        prefsChanged = true;
+      }
     }
     if (d.theme) setTheme(d.theme);
     st.snap = d.snap && typeof d.snap === 'object' ? d.snap : null;
     if (Object.prototype.hasOwnProperty.call(d, 'payload') && d.payload) {
       applyPayload(d.payload);
+      return;
+    }
+    if (prefsChanged && st.view) {
+      render(false);
       return;
     }
     syncHeader();

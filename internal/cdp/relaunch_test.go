@@ -3,6 +3,7 @@ package cdp
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -282,5 +283,33 @@ func TestRelaunchNowChecksBusyAndHonorsForce(t *testing.T) {
 	}
 	if spawned != 1 {
 		t.Fatalf("spawned=%d after force relaunch, want 1", spawned)
+	}
+}
+
+func TestRelaunchNowReportsReadyForCachedCdpHost(t *testing.T) {
+	rc := NewRelaunchController()
+	rc.knownHosts[os.Getpid()] = cachedHost{
+		proc: HostProc{
+			Pid:        os.Getpid(),
+			Channel:    "stable",
+			HasCdpFlag: true,
+			ExePath:    "Antigravity.exe",
+		},
+		observedAt: time.Now(),
+	}
+	rc.Probe = func(string, []bundle.Endpoint) []HostProc {
+		return []HostProc{rc.knownHosts[os.Getpid()].proc}
+	}
+	cfg := bundle.ActiveConfig{
+		Enabled: true,
+		Channel: "stable",
+		Endpoints: []bundle.Endpoint{{
+			Channel:  "stable",
+			PortFile: filepath.Join(t.TempDir(), "DevToolsActivePort"),
+		}},
+	}
+	busy, err := rc.RelaunchNow(cfg, false)
+	if busy || err == nil || !strings.Contains(err.Error(), "已就绪") {
+		t.Fatalf("expected ready error for HasCdpFlag host, got busy=%v err=%v", busy, err)
 	}
 }

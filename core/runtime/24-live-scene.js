@@ -741,6 +741,7 @@
       }
       g.drawArrays(g.TRIANGLES, 0, 3);
       g.bindFramebuffer(g.FRAMEBUFFER, null);
+      g.activeTexture(g.TEXTURE0);
       try { g.deleteFramebuffer(fbo); } catch (e) {}
       for (let i = 0; i < temps.length; i++) {
         try { g.deleteTexture(temps[i]); } catch (e) {}
@@ -1211,6 +1212,10 @@
       shown = false;
       cw = 0;
       ch = 0;
+      if (pendingArtCapture) {
+        pendingArtCapture = false;
+        if (mounted && !artCache.get(mode)) scheduleArt();
+      }
     }
 
     function isSceneNode(n) {
@@ -1499,7 +1504,7 @@
             later();
             return;
           }
-          const extra = runPrepass(g, { mode: m, w: ART_W, h: ART_H, dpr: 1, time: artT, mouse: { x: 0.5, y: 0.5 }, act: 0, still: true });
+          const extra = runPrepass(g, { mode: m, w: ART_W, h: ART_H, dpr: 1, time: artT, mouse: { x: 0.5, y: 0.5 }, act: 0, still: true, offscreen: true });
           if (extra === false) {
             later();
             return;

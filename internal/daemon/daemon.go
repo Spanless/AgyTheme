@@ -406,21 +406,49 @@ func Run(opts Options) {
 
 	// Watch DevToolsActivePort parent directories only while detached so Antigravity launches attach immediately without noise during normal use.
 	var stopPortWatch func()
+	portWatchKey := ""
+	endpointsWatchKey := func(eps []bundle.Endpoint) string {
+		if len(eps) == 0 {
+			return ""
+		}
+		var b strings.Builder
+		for i, ep := range eps {
+			if i > 0 {
+				b.WriteByte('|')
+			}
+			b.WriteString(strings.TrimSpace(ep.PortFile))
+		}
+		return b.String()
+	}
 	syncPortWatch := func() {
 		if mgr.AttachedCount() > 0 {
 			if stopPortWatch != nil {
 				stopPortWatch()
 				stopPortWatch = nil
+				portWatchKey = ""
 			}
 			return
 		}
-		if stopPortWatch == nil {
-			stopPortWatch, _ = startPortFileWatcher(ctrl.Config().Endpoints, func() {
+		eps := ctrl.Config().Endpoints
+		key := endpointsWatchKey(eps)
+		if stopPortWatch != nil && key == portWatchKey {
+			return
+		}
+		if stopPortWatch != nil {
+			stopPortWatch()
+			stopPortWatch = nil
+			portWatchKey = ""
+		}
+		if key != "" {
+			if stop, ok := startPortFileWatcher(eps, func() {
 				select {
 				case syncNow <- struct{}{}:
 				default:
 				}
-			})
+			}); ok {
+				stopPortWatch = stop
+				portWatchKey = key
+			}
 		}
 	}
 	syncPortWatch()

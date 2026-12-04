@@ -561,11 +561,9 @@ func (r *RelaunchController) probe(channelMode string, eps []bundle.Endpoint, in
 		}
 		var out []HostProc
 		for _, h := range hosts {
-			if h.HasCdpFlag && h.Pid > 0 {
-				r.knownNonHost[h.Pid] = true
-				delete(r.knownHosts, h.Pid)
-			} else if h.Pid > 0 && h.ExePath != "" {
+			if h.Pid > 0 && (h.ExePath != "" || h.HasCdpFlag) {
 				r.knownHosts[h.Pid] = cachedHost{proc: h, observedAt: observed}
+				delete(r.knownNonHost, h.Pid)
 			}
 			if h.Pid > 0 && h.ExePath != "" && ((h.Channel == "stable" && allowStable) || (h.Channel == "insiders" && allowInsiders)) {
 				out = append(out, h)
