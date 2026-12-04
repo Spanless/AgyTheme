@@ -24,6 +24,7 @@
   };
 
   let scanBodyFn = null;
+  let i18nSyncedWithBody = false;
   const I18N_OBS_OPTS = {
     childList: true,
     subtree: true,
@@ -74,7 +75,7 @@
     }
 
     const CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR =
-      'code, pre, kbd, samp, style, script, noscript, [data-ag-no-i18n], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [data-lexical-editor="true"], [contenteditable="true"], [data-testid="code-block"], .view-lines, .shiki, #ag-studio-overlay, #ag-studio-iframe, [data-ag-scene-bg], [data-ag-probe="1"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-dock-btn, #ag-telemetry-dock, #ag-telemetry-hover';
+      'code, pre, kbd, samp, style, script, noscript, [data-ag-no-i18n], [data-markdown-root], .prose, .markdown, [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [data-lexical-editor="true"], [contenteditable="true"], [data-testid="code-block"], .view-lines, .shiki, #ag-studio-overlay, #ag-studio-iframe, [data-ag-scene-bg], [data-ag-probe="1"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-dock-btn, #ag-telemetry-dock, #ag-telemetry-hover';
     const TEXT_IMMUTABLE_EXCLUDE_SELECTOR = 'textarea, input, ' + CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR;
 
     const mergedExcludeParts = splitTopLevelSelectors(DEFAULT_EXCLUDE_I18N);
@@ -100,6 +101,8 @@
 
     const immutableTextExclCache = new WeakMap();
     const immutableContainerExclCache = new WeakMap();
+    const untranslatedTextCache = new WeakMap();
+    const untranslatedRunCache = new WeakMap();
 
     const RE_HAS_CJK = /[\u4e00-\u9fa5]/;
     const RE_PURE_ALPHA = /^\s*[a-zA-Z]+\s*$/;
@@ -740,12 +743,18 @@
     function isExcludedElement(el, batchSafeSet) {
       if (!el || el.nodeType !== 1) return true;
       if (immutableTextExclCache.get(el) === true) return true;
-      if (batchSafeSet && batchSafeSet.has(el)) return false;
-      if (el.closest(TEXT_IMMUTABLE_EXCLUDE_SELECTOR)) {
+      if (el.parentElement && immutableTextExclCache.get(el.parentElement) === true) {
         if (el.isConnected) immutableTextExclCache.set(el, true);
         return true;
       }
-      if (el.closest(EXCLUDE_SELECTOR)) {
+      if (batchSafeSet && batchSafeSet.has(el)) return false;
+      // EXCLUDE_SELECTOR is a superset of TEXT_IMMUTABLE_EXCLUDE_SELECTOR, so a single closest() walk suffices.
+      const hit = el.closest(EXCLUDE_SELECTOR);
+      if (hit) {
+        if (el.isConnected && hit.matches && hit.matches(TEXT_IMMUTABLE_EXCLUDE_SELECTOR)) {
+          immutableTextExclCache.set(el, true);
+          immutableTextExclCache.set(hit, true);
+        }
         return true;
       }
       if (batchSafeSet) batchSafeSet.add(el);
@@ -996,26 +1005,43 @@
       }
     }
 
-    function computeTextTranslation(raw, contextEl) {
+    function computeTextTranslation(raw, contextEl, skipDict) {
       if (!raw) return null;
       const trimmed = raw.trim();
       if (!trimmed) return null;
 
-      let replacement = resolveContextualDictTranslation(trimmed, contextEl, lookupDict(trimmed));
-      if (typeof replacement !== 'string' && trimmed.endsWith('.')) {
+      if (!skipDict) {
+        let replacement = resolveContextualDictTranslation(trimmed, contextEl, lookupDict(trimmed));
+        if (typeof replacement !== 'string' && trimmed.endsWith('.')) {
+          const withoutDot = lookupDict(trimmed.slice(0, -1));
+          if (typeof withoutDot === 'string') {
+            replacement = withoutDot.endsWith('。') ? withoutDot : withoutDot + '。';
+          }
+        }
+        if (typeof replacement === 'string') {
+          if (RE_HAS_CJK.test(replacement) && RE_PURE_ALPHA.test(raw)) {
+            return replacement;
+          }
+          return raw.replace(trimmed, () => replacement);
+        }
+      } else if (trimmed.endsWith('.')) {
         const withoutDot = lookupDict(trimmed.slice(0, -1));
         if (typeof withoutDot === 'string') {
-          replacement = withoutDot.endsWith('。') ? withoutDot : withoutDot + '。';
+          const replacement = withoutDot.endsWith('。') ? withoutDot : withoutDot + '。';
+          if (RE_HAS_CJK.test(replacement) && RE_PURE_ALPHA.test(raw)) {
+            return replacement;
+          }
+          return raw.replace(trimmed, () => replacement);
         }
-      }
-      if (typeof replacement === 'string') {
-        if (RE_HAS_CJK.test(replacement) && RE_PURE_ALPHA.test(raw)) {
-          return replacement;
-        }
-        return raw.replace(trimmed, () => replacement);
       }
 
       if (!RE_HAS_ALPHA.test(trimmed)) return null;
+
+      // Dynamic template regexes are ^...$-anchored; normalize padded raw strings once so all dynamic rules match.
+      if (raw !== trimmed) {
+        const dyn = computeTextTranslation(trimmed, contextEl, true);
+        return typeof dyn === 'string' ? raw.replace(trimmed, () => dyn) : null;
+      }
 
       if (trimmed.endsWith('?')) {
         const mGreet = trimmed.match(RE_GREETING_NAMED);
@@ -1220,7 +1246,7 @@
         const mFeedbackAs = trimmed.match(RE_SEND_FEEDBACK_AS);
         if (mFeedbackAs) return raw.replace(trimmed, () => '以 ' + mFeedbackAs[1] + ' 的身份发送反馈');
         if (RE_SEARCH_GOOGLE.test(trimmed)) return raw.replace(RE_SEARCH_GOOGLE, (_, q) => '使用 Google 搜索“' + q + '”');
-        if (!isInHeaderOrBreadcrumb(contextEl)) {
+        if (trimmed.startsWith('Searching ') && !isInHeaderOrBreadcrumb(contextEl)) {
           const mSearch = trimmed.match(RE_EPHEMERAL_ACTIVE);
           if (mSearch) {
             const noun = EPHEMERAL_NOUN_MAP[mSearch[2].toLowerCase()];
@@ -1287,7 +1313,7 @@
             const kZh = mWaitCnt[2].toLowerCase().startsWith('sub') ? ' 个子代理' : ' 个后台任务';
             return raw.replace(trimmed, () => '正在等待 ' + mWaitCnt[1] + kZh);
           }
-          if (!isInHeaderOrBreadcrumb(contextEl)) {
+          if (trimmed.startsWith('Waiting ') && !isInHeaderOrBreadcrumb(contextEl)) {
             if (RE_WAITING_FOR_TARGET.test(trimmed)) return raw.replace(RE_WAITING_FOR_TARGET, '正在等待 $1');
             if (RE_WAITING_ON_TARGET.test(trimmed)) return raw.replace(RE_WAITING_ON_TARGET, '正在等待 $1');
           }
@@ -1423,7 +1449,7 @@
           if (RE_RUN_NAME_NOW.test(trimmed)) return raw.replace(RE_RUN_NAME_NOW, '立即运行 $1');
           if (RE_REACT_WITH.test(trimmed)) return raw.replace(RE_REACT_WITH, '回应 $1');
           if (RE_RETRY_EARLIER_POSTS.test(trimmed)) return raw.replace(RE_RETRY_EARLIER_POSTS, '重试加载更早的 $1 条帖子');
-          if (!isInHeaderOrBreadcrumb(contextEl) && RE_RECONNECT_NAMED.test(trimmed)) {
+          if (trimmed.startsWith('Reconnect ') && RE_RECONNECT_NAMED.test(trimmed) && !isInHeaderOrBreadcrumb(contextEl)) {
             return raw.replace(RE_RECONNECT_NAMED, '重新连接 $1');
           }
         }
@@ -1434,20 +1460,17 @@
             .join('、');
           return raw.replace(trimmed, () => translatedSummary);
         }
-        const inHdr = isInHeaderOrBreadcrumb(contextEl);
-        if (!inHdr) {
-          const mActive = trimmed.match(RE_EPHEMERAL_ACTIVE);
-          if (mActive) {
-            const noun = EPHEMERAL_NOUN_MAP[mActive[2].toLowerCase()];
-            const out = noun ? EPHEMERAL_VERB_MAP[mActive[1]] + noun : EPHEMERAL_VERB_MAP[mActive[1]] + ' ' + mActive[2];
-            return raw.replace(trimmed, () => out);
-          }
+        const mActive = trimmed.match(RE_EPHEMERAL_ACTIVE);
+        if (mActive && !isInHeaderOrBreadcrumb(contextEl)) {
+          const noun = EPHEMERAL_NOUN_MAP[mActive[2].toLowerCase()];
+          const out = noun ? EPHEMERAL_VERB_MAP[mActive[1]] + noun : EPHEMERAL_VERB_MAP[mActive[1]] + ' ' + mActive[2];
+          return raw.replace(trimmed, () => out);
         }
         if (firstUpper === 'R') {
           if (RE_RUNNING_FOR.test(trimmed)) {
             return raw.replace(RE_RUNNING_FOR, '已运行 $1');
           }
-          if (!inHdr && RE_RUNNING_CMD.test(trimmed)) {
+          if (trimmed.startsWith('Running ') && RE_RUNNING_CMD.test(trimmed) && !isInHeaderOrBreadcrumb(contextEl)) {
             return raw.replace(RE_RUNNING_CMD, (_, cmd) => '正在运行 ' + cmd);
           }
         }
@@ -1474,7 +1497,7 @@
         if (mUpd) {
           return raw.replace(trimmed, () => formatUpdatedAtZh(mUpd[1], mUpd[2]));
         }
-        if (contextEl && contextEl.closest && contextEl.closest('[data-testid="voice-picker-use"]')) {
+        if (trimmed.startsWith('Use ') && contextEl && contextEl.closest && contextEl.closest('[data-testid="voice-picker-use"]')) {
           if (RE_USE_VOICE.test(trimmed)) return raw.replace(RE_USE_VOICE, '使用 $1');
         }
         if (RE_USING_BROWSER_DUR.test(trimmed)) return raw.replace(RE_USING_BROWSER_DUR, '正在使用浏览器（$1）');
@@ -1489,10 +1512,11 @@
           return raw.replace(trimmed, () => '正在使用浏览器 · ' + (lookupDict(act) || act));
         }
         if (
+          trimmed.startsWith('Using ') &&
+          RE_USING_MIC.test(trimmed) &&
           contextEl &&
           contextEl.closest &&
-          contextEl.closest('[data-testid*="voice"], [role="dialog"], [role="menu"]') &&
-          RE_USING_MIC.test(trimmed)
+          contextEl.closest('[data-testid*="voice"], [role="dialog"], [role="menu"]')
         ) {
           return raw.replace(RE_USING_MIC, '正在使用 $1');
         }
@@ -1558,7 +1582,7 @@
         const mArchProj = trimmed.match(RE_ARCHIVE_PROJ_WS);
         if (mArchProj) return raw.replace(trimmed, () => '归档' + NOUN_PROJ_WS_MAP[mArchProj[1].toLowerCase()]);
         if (RE_AND_N_OTHERS.test(trimmed)) return raw.replace(RE_AND_N_OTHERS, '以及其他 $1 人');
-        if (!isInHeaderOrBreadcrumb(contextEl)) {
+        if (trimmed.startsWith('Allow ') && trimmed.endsWith('?') && !isInHeaderOrBreadcrumb(contextEl)) {
           const mAllowTo = trimmed.match(RE_ALLOW_PLUGIN_TO);
           if (mAllowTo) return raw.replace(trimmed, () => '允许 ' + mAllowTo[1].trim() + ' 执行：' + mAllowTo[2].trim() + '？');
           const mAllowAct = trimmed.match(RE_ALLOW_ACTION);
@@ -1608,7 +1632,7 @@
         }
         const mCopyProj = trimmed.match(RE_COPY_PROJ_WS_NAME);
         if (mCopyProj) return raw.replace(trimmed, () => '复制' + NOUN_PROJ_WS_MAP[mCopyProj[1].toLowerCase()] + '名称');
-        if (contextEl && contextEl.closest && contextEl.closest('[role="dialog"]') && RE_CONFIGURE_DIALOG.test(trimmed)) {
+        if (trimmed.startsWith('Configure ') && RE_CONFIGURE_DIALOG.test(trimmed) && contextEl && contextEl.closest && contextEl.closest('[role="dialog"]')) {
           return raw.replace(RE_CONFIGURE_DIALOG, '配置 $1');
         }
       } else if (firstUpper === 'F') {
@@ -1620,7 +1644,7 @@
         if (RE_HID_FROM_SIDEBAR.test(trimmed)) return raw.replace(RE_HID_FROM_SIDEBAR, '已从侧边栏隐藏 $1');
         if (RE_HIDE_FROM_LIST.test(trimmed)) return raw.replace(RE_HIDE_FROM_LIST, '从此列表中隐藏 $1');
         if (RE_HIDDEN_BY_POLICY.test(trimmed)) return raw.replace(RE_HIDDEN_BY_POLICY, '已由策略隐藏（$1）。');
-        if (!isInHeaderOrBreadcrumb(contextEl) && RE_HID_HOST.test(trimmed)) return raw.replace(RE_HID_HOST, '已隐藏 $1');
+        if (trimmed.startsWith('Hid ') && RE_HID_HOST.test(trimmed) && !isInHeaderOrBreadcrumb(contextEl)) return raw.replace(RE_HID_HOST, '已隐藏 $1');
       } else if (firstUpper === 'I') {
         const mInst = trimmed.match(RE_INSTALLED_OR_INCLUDED);
         if (mInst) {
@@ -1842,11 +1866,21 @@
       }
       if (allCurrent) return { alreadyCurrent: true };
       const rawJoined = origs.join('');
+      const prevRunMiss = untranslatedRunCache.get(kids[0]);
+      if (prevRunMiss && prevRunMiss.raw === rawJoined && prevRunMiss.ver === PATCH_VERSION && prevRunMiss.len === kids.length) {
+        return null;
+      }
       const joined = rawJoined.trim();
-      if (!joined || !RE_HAS_ALPHA.test(joined)) return null;
+      if (!joined || !RE_HAS_ALPHA.test(joined)) {
+        untranslatedRunCache.set(kids[0], { raw: rawJoined, ver: PATCH_VERSION, len: kids.length });
+        return null;
+      }
       let v = resolveContextualDictTranslation(joined, parent, lookupDict(joined));
-      if (typeof v !== 'string') v = computeTextTranslation(joined, parent);
-      if (typeof v !== 'string') return null;
+      if (typeof v !== 'string') v = computeTextTranslation(joined, parent, true);
+      if (typeof v !== 'string') {
+        untranslatedRunCache.set(kids[0], { raw: rawJoined, ver: PATCH_VERSION, len: kids.length });
+        return null;
+      }
       const finalVal =
         v.charCodeAt(0) === 0xff0c || v.charCodeAt(0) === 0x3002
           ? v + (/\s$/.test(rawJoined) ? ' ' : '')
@@ -1859,15 +1893,29 @@
       const rec = origTextMap.get(node);
       if (!currentVal && !(rec && rec.group)) return;
 
-      const grp = resolveTextGroup(node);
+      const isIsolated =
+        'previousSibling' in node &&
+        'nextSibling' in node &&
+        (!node.previousSibling || node.previousSibling.nodeType !== 3) &&
+        (!node.nextSibling || node.nextSibling.nodeType !== 3);
+
+      if (isIsolated && !(rec && rec.group)) {
+        if (rec && rec.lastVal === currentVal && rec.ver === PATCH_VERSION) return;
+        const uRec = untranslatedTextCache.get(node);
+        if (uRec && uRec.val === currentVal && uRec.ver === PATCH_VERSION) return;
+      }
+
+      const grp = isIsolated ? null : resolveTextGroup(node);
       if (grp) {
         if (grp.alreadyCurrent) return;
         for (let i = 0; i < grp.kids.length; i++) {
           const k = grp.kids[i];
           const nextVal = i === 0 ? grp.v : '';
           origTextMap.set(k, { origRaw: grp.origs[i], lastVal: nextVal, ver: PATCH_VERSION, group: true });
+          untranslatedTextCache.delete(k);
           if (k.nodeValue !== nextVal) k.nodeValue = nextVal;
         }
+        window.__ag_i18n_applied = true;
         return;
       }
       if (rec && rec.group) {
@@ -1887,35 +1935,49 @@
       if (rec && rec.lastVal === currentVal && rec.ver === PATCH_VERSION) {
         return;
       }
+      if (!isIsolated) {
+        const uRec = untranslatedTextCache.get(node);
+        if (uRec && uRec.val === currentVal && uRec.ver === PATCH_VERSION) return;
+      }
       const origRaw = rec && rec.lastVal === currentVal ? rec.origRaw : currentVal;
 
       const nextVal = computeTextTranslation(origRaw, node.parentElement);
       if (nextVal !== null) {
         origTextMap.set(node, { origRaw, lastVal: nextVal, ver: PATCH_VERSION });
+        untranslatedTextCache.delete(node);
         if (node.nodeValue !== nextVal) {
           node.nodeValue = nextVal;
         }
-      } else if (rec && rec.lastVal === currentVal) {
-        node.nodeValue = origRaw;
-        origTextMap.delete(node);
+        window.__ag_i18n_applied = true;
+      } else {
+        if (rec && rec.lastVal === currentVal) {
+          node.nodeValue = origRaw;
+          origTextMap.delete(node);
+        }
+        untranslatedTextCache.set(node, { val: node.nodeValue, ver: PATCH_VERSION });
       }
     }
 
     function translateSingleAttr(el, attrName, origDataAttr, customResolver) {
       const verProp = '__ag_attr_ver_' + attrName;
+      const missProp = '__ag_attr_miss_' + attrName;
       const lastDataAttr = origDataAttr + '-last';
       const cur = el.getAttribute(attrName);
       if (!cur) {
         if (el.hasAttribute(origDataAttr)) el.removeAttribute(origDataAttr);
         if (el.hasAttribute(lastDataAttr)) el.removeAttribute(lastDataAttr);
         delete el[verProp];
+        delete el[missProp];
         return;
       }
       const savedOrig = el.getAttribute(origDataAttr);
-      const savedLast = el.getAttribute(lastDataAttr);
-      if (savedOrig !== null && savedLast === cur && el[verProp] === PATCH_VERSION) {
-        return;
+      if (savedOrig === null) {
+        if (el[verProp] === PATCH_VERSION && el[missProp] === cur) return;
+      } else {
+        const savedLast = el.getAttribute(lastDataAttr);
+        if (savedLast === cur && el[verProp] === PATCH_VERSION) return;
       }
+      const savedLast = savedOrig !== null ? el.getAttribute(lastDataAttr) : null;
       const origVal = savedOrig !== null && savedLast === cur ? savedOrig : cur;
       const trimmed = origVal.trim();
       const shouldSkipAttr = attrName === 'aria-label' && SKIP_ARIA_LABEL_VALUES.has(trimmed);
@@ -1930,9 +1992,11 @@
         if (savedOrig !== origVal) el.setAttribute(origDataAttr, origVal);
         if (savedLast !== nextVal) el.setAttribute(lastDataAttr, nextVal);
         el[verProp] = PATCH_VERSION;
+        delete el[missProp];
         if (cur !== nextVal) {
           el.setAttribute(attrName, nextVal);
         }
+        window.__ag_i18n_applied = true;
       } else {
         if (savedOrig !== null && savedLast === cur) {
           el.setAttribute(attrName, savedOrig);
@@ -1940,12 +2004,14 @@
         if (savedOrig !== null) el.removeAttribute(origDataAttr);
         if (savedLast !== null) el.removeAttribute(lastDataAttr);
         el[verProp] = PATCH_VERSION;
+        el[missProp] = savedOrig !== null && savedLast === cur ? savedOrig : cur;
       }
     }
 
     function resolveAttrTranslation(atrim, el) {
       const ctxVal = resolveContextualDictTranslation(atrim, el, lookupDict(atrim));
       if (typeof ctxVal === 'string') return ctxVal;
+      if (!RE_HAS_ALPHA.test(atrim)) return null;
       if (atrim === 'Play' && el && el.tagName === 'BUTTON') return '播放';
       if (atrim === 'Seek' && el && el.closest && el.closest('[data-testid="media-modal-video-seek"], [role="slider"]')) {
         return '拖动进度';
@@ -1957,132 +2023,176 @@
         return translateLabelOrText(atrim.slice(0, -23), el) + '。查看网站信息';
       }
       const actionZh = (a) => lookupDict(a.trim()) || a.trim();
-      const mShortcut = atrim.match(RE_ARIA_SHORTCUT);
-      if (mShortcut) {
-        return (mShortcut[1] === 'Shortcut' ? '快捷键 ' : '移除快捷键 ') + mShortcut[2] + '：' + actionZh(mShortcut[3]);
-      }
-      const mAddShortcut = atrim.match(RE_ARIA_ADD_SHORTCUT);
-      if (mAddShortcut) return '为“' + actionZh(mAddShortcut[1]) + '”添加快捷键';
-      const mAddLabel = atrim.match(RE_ARIA_ADD_LABEL_FOR);
-      if (mAddLabel) return '为 ' + mAddLabel[1].trim() + ' 添加标签';
-      const mAddBundle = atrim.match(RE_ARIA_ADD_BUNDLE);
-      if (mAddBundle) return '添加组合包 ' + mAddBundle[1].trim();
-      const mCrumb = atrim.match(RE_ARIA_CRUMB);
-      if (mCrumb) return (mCrumb[1] === 'Project' ? '项目：' : '对话：') + mCrumb[2];
-      const mCloseNamed = atrim.match(RE_ARIA_CLOSE_NAMED);
-      if (mCloseNamed && !lookupDict(atrim)) return '关闭 ' + mCloseNamed[1];
-      const mLines = atrim.match(RE_ARIA_LINES_DIFF);
-      if (mLines) return '新增 ' + mLines[1] + ' 行，删除 ' + mLines[2] + ' 行';
-      const mRules = atrim.match(RE_TITLE_RULES_TOKENS);
-      if (mRules) return '项目规则：' + mRules[1] + ' tokens';
-      const mModel = atrim.match(RE_ARIA_MODEL);
-      if (mModel) {
-        const mName = mModel[1].trim();
-        if (mName === 'Select model') return '模型，当前：选择模型';
-        return '模型，当前：' + mName;
-      }
       const lookupPerm = (s) => {
         if (s && s.toLowerCase() === 'default') return '敏感确认 (Default)';
         return DICT[s] || DICT[s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()] || s;
       };
-      const mPermSel = atrim.match(RE_ARIA_PERM_SEL);
-      if (mPermSel) {
-        const pMode = mPermSel[1].trim();
-        return '权限模式，当前：' + lookupPerm(pMode);
-      }
-      const mPermFixed = atrim.match(RE_ARIA_PERM_FIXED);
-      if (mPermFixed) {
-        const pMode = mPermFixed[1].trim();
-        const rawNote = (mPermFixed[2] || mPermFixed[3] || '').trim();
-        if (!rawNote) {
-          return '权限模式：' + lookupPerm(pMode);
+
+      const c0 = atrim.charCodeAt(0);
+      if (c0 >= 48 && c0 <= 57) {
+        const mLines = atrim.match(RE_ARIA_LINES_DIFF);
+        if (mLines) return '新增 ' + mLines[1] + ' 行，删除 ' + mLines[2] + ' 行';
+      } else {
+        const fu = atrim[0].toUpperCase();
+        if (fu === 'S') {
+          const mShortcut = atrim.match(RE_ARIA_SHORTCUT);
+          if (mShortcut) return '快捷键 ' + mShortcut[2] + '：' + actionZh(mShortcut[3]);
+          const mModel = atrim.match(RE_ARIA_MODEL);
+          if (mModel) {
+            const mName = mModel[1].trim();
+            return mName === 'Select model' ? '模型，当前：选择模型' : '模型，当前：' + mName;
+          }
+          const mProj = atrim.match(RE_ARIA_PROJECT);
+          if (mProj) {
+            const pName = mProj[1].trim();
+            return '选择项目，当前：' + (pName === 'No project' || pName === 'No Project' ? '未关联项目' : pName);
+          }
+          const mLoc = atrim.match(RE_ARIA_LOCATION);
+          if (mLoc) {
+            const locName = mLoc[1].trim();
+            const mappedLoc = locName === 'This Computer' ? '本机' : locName === 'Remote' ? '远程' : DICT[locName] || locName;
+            return '智能体运行位置，当前：' + mappedLoc;
+          }
+          const mSwitchEnv = atrim.match(RE_ARIA_SWITCH_ENV);
+          if (mSwitchEnv) return '切换环境 (' + mSwitchEnv[1].trim() + ')';
+          const mShowInFolder = atrim.match(RE_ARIA_SHOW_IN_FOLDER);
+          if (mShowInFolder) return '在文件夹中显示 ' + mShowInFolder[1].trim();
+        } else if (fu === 'R') {
+          const mShortcut = atrim.match(RE_ARIA_SHORTCUT);
+          if (mShortcut) return '移除快捷键 ' + mShortcut[2] + '：' + actionZh(mShortcut[3]);
+          const mRules = atrim.match(RE_TITLE_RULES_TOKENS);
+          if (mRules) return '项目规则：' + mRules[1] + ' tokens';
+          const mRevoke = atrim.match(RE_ARIA_REVOKE);
+          if (mRevoke) return (mRevoke[1] ? '全部撤销：' : '撤销：') + mRevoke[2].trim();
+          const mResetDef = atrim.match(RE_ARIA_RESET_DEFAULT);
+          if (mResetDef) return '将“' + actionZh(mResetDef[1]) + '”重置为默认';
+          const mRecShortcut = atrim.match(RE_ARIA_RECORDING_SHORTCUT);
+          if (mRecShortcut) return '正在录制“' + actionZh(mRecShortcut[1]) + '”的快捷键。按下按键绑定，Enter 保存，Esc 取消。';
+          const mRmList = atrim.match(RE_ARIA_REMOVE_FROM_LIST);
+          if (mRmList) return '从列表中移除 ' + mRmList[1].trim();
+        } else if (fu === 'A') {
+          const mAddShortcut = atrim.match(RE_ARIA_ADD_SHORTCUT);
+          if (mAddShortcut) return '为“' + actionZh(mAddShortcut[1]) + '”添加快捷键';
+          const mAddLabel = atrim.match(RE_ARIA_ADD_LABEL_FOR);
+          if (mAddLabel) return '为 ' + mAddLabel[1].trim() + ' 添加标签';
+          const mAddBundle = atrim.match(RE_ARIA_ADD_BUNDLE);
+          if (mAddBundle) return '添加组合包 ' + mAddBundle[1].trim();
+          const mPermSel = atrim.match(RE_ARIA_PERM_SEL);
+          if (mPermSel) return '权限模式，当前：' + lookupPerm(mPermSel[1].trim());
+          const mPermFixed = atrim.match(RE_ARIA_PERM_FIXED);
+          if (mPermFixed) {
+            const pMode = mPermFixed[1].trim();
+            const rawNote = (mPermFixed[2] || mPermFixed[3] || '').trim();
+            if (!rawNote) return '权限模式：' + lookupPerm(pMode);
+            const mappedNote =
+              rawNote.toLowerCase() === 'cannot be changed mid-conversation'
+                ? '会话中途无法更改'
+                : DICT[rawNote] || computeTextTranslation(rawNote, el) || rawNote;
+            return '权限模式：' + lookupPerm(pMode) + '（' + mappedNote + '）';
+          }
+        } else if (fu === 'P') {
+          const mCrumb = atrim.match(RE_ARIA_CRUMB);
+          if (mCrumb) return '项目：' + mCrumb[2];
+          const mPermSel = atrim.match(RE_ARIA_PERM_SEL);
+          if (mPermSel) return '权限模式，当前：' + lookupPerm(mPermSel[1].trim());
+          const mPermFixed = atrim.match(RE_ARIA_PERM_FIXED);
+          if (mPermFixed) {
+            const pMode = mPermFixed[1].trim();
+            const rawNote = (mPermFixed[2] || mPermFixed[3] || '').trim();
+            if (!rawNote) return '权限模式：' + lookupPerm(pMode);
+            const mappedNote =
+              rawNote.toLowerCase() === 'cannot be changed mid-conversation'
+                ? '会话中途无法更改'
+                : DICT[rawNote] || computeTextTranslation(rawNote, el) || rawNote;
+            return '权限模式：' + lookupPerm(pMode) + '（' + mappedNote + '）';
+          }
+          const mPlayback = atrim.match(RE_ARIA_PLAYBACK_SPEED);
+          if (mPlayback) return '播放速度 ' + mPlayback[1];
+          const mPlanSteps = atrim.match(RE_ARIA_PLAN_STEPS);
+          if (mPlanSteps) return '计划，已完成 ' + mPlanSteps[1] + ' / ' + mPlanSteps[2] + ' 步';
+        } else if (fu === 'C') {
+          const mCrumb = atrim.match(RE_ARIA_CRUMB);
+          if (mCrumb) return '对话：' + mCrumb[2];
+          const mCloseNamed = atrim.match(RE_ARIA_CLOSE_NAMED);
+          if (mCloseNamed) return '关闭 ' + mCloseNamed[1];
+          const mTurn = atrim.match(RE_ARIA_TURN);
+          if (mTurn) {
+            const roleZh = mTurn[2].toLowerCase() === 'user' ? '用户' : '智能体';
+            return '第 ' + mTurn[1] + ' 轮对话（' + roleZh + '）';
+          }
+        } else if (fu === 'M') {
+          const mModel = atrim.match(RE_ARIA_MODEL);
+          if (mModel) {
+            const mName = mModel[1].trim();
+            return mName === 'Select model' ? '模型，当前：选择模型' : '模型，当前：' + mName;
+          }
+          const mMoreAct = atrim.match(RE_ARIA_MORE_ACTIONS_FOR);
+          if (mMoreAct) return mMoreAct[2].trim() + (mMoreAct[1].toLowerCase() === 'options' ? ' 的更多选项' : ' 的更多操作');
+        } else if (fu === 'T') {
+          const mTurn = atrim.match(RE_ARIA_TURN);
+          if (mTurn && mTurn[3] && mTurn[4]) return '第 ' + mTurn[3] + ' / ' + mTurn[4] + ' 轮对话';
+        } else if (fu === 'L') {
+          const mOlder = atrim.match(RE_ARIA_LOAD_OLDER);
+          if (mOlder) {
+            if (mOlder[2] && mOlder[3]) return '加载更早的消息（当前显示 ' + mOlder[2] + ' / ' + mOlder[3] + '）';
+            return '加载更早的 ' + mOlder[1] + ' 轮对话';
+          }
+        } else if (fu === 'B') {
+          const mBranch = atrim.match(RE_ARIA_BRANCH);
+          if (mBranch) {
+            const bName = mBranch[1].trim();
+            return '分支，当前：' + (bName === 'Select branch' ? '选择分支' : bName);
+          }
+        } else if (fu === 'W') {
+          const mLoc = atrim.match(RE_ARIA_LOCATION);
+          if (mLoc) {
+            const locName = mLoc[1].trim();
+            const mappedLoc = locName === 'This Computer' ? '本机' : locName === 'Remote' ? '远程' : DICT[locName] || locName;
+            return '智能体运行位置，当前：' + mappedLoc;
+          }
+        } else if (fu === 'V') {
+          const mVer = atrim.match(RE_ARIA_VERSION);
+          if (mVer) return '版本 ' + mVer[1].trim();
+          const mVoiceSpd = atrim.match(RE_ARIA_VOICE_SPEED);
+          if (mVoiceSpd) return '语音倍速，' + mVoiceSpd[1];
+          const mViewDiff = atrim.match(RE_ARIA_VIEW_DIFF_FOR);
+          if (mViewDiff) return '查看 ' + mViewDiff[1].trim() + ' 的差异';
+        } else if (fu === 'Z') {
+          const mZoomReset = atrim.match(RE_ARIA_ZOOM_RESET);
+          if (mZoomReset) return '缩放 ' + mZoomReset[1] + '%，点击重置为适应窗口';
+        } else if (fu === 'G') {
+          const mGoTurn = atrim.match(RE_ARIA_GO_TO_TURN);
+          if (mGoTurn) return '跳转到第 ' + mGoTurn[1] + ' / ' + mGoTurn[2] + ' 轮对话';
+          const mGoPage = atrim.match(RE_ARIA_GO_TO_PAGE);
+          if (mGoPage) return mGoPage[1].toLowerCase() === 'slide' ? '跳转到第 ' + mGoPage[2] + ' 张幻灯片' : '跳转到第 ' + mGoPage[2] + ' 页';
+          const mBoardSeq = atrim.match(RE_ARIA_GO_TO_BOARD_SEQ);
+          if (mBoardSeq) return '前往看板第 #' + mBoardSeq[1] + ' 条消息';
+        } else if (fu === 'O') {
+          const mOpenSub = atrim.match(RE_ARIA_OPEN_SUBAGENT);
+          if (mOpenSub) return '打开子代理：' + mOpenSub[1].trim();
+          const mOpenUrlSys = atrim.match(RE_ARIA_OPEN_URL_SYS);
+          if (mOpenUrlSys) return '在系统浏览器中打开链接：' + mOpenUrlSys[1].trim();
+        } else if (fu === 'D') {
+          const mDelCookies = atrim.match(RE_ARIA_DELETE_COOKIES_FOR);
+          if (mDelCookies) return '删除 ' + mDelCookies[1].trim() + ' 的 Cookie';
+          const mDelSideQ = atrim.match(RE_ARIA_DELETE_SIDE_Q);
+          if (mDelSideQ) return '删除旁路提问：' + mDelSideQ[1].trim();
+          const mDetailsFor = atrim.match(RE_ARIA_DETAILS_FOR);
+          if (mDetailsFor) return mDetailsFor[1].trim() + ' 详情';
         }
-        const mappedNote =
-          rawNote.toLowerCase() === 'cannot be changed mid-conversation'
-            ? '会话中途无法更改'
-            : DICT[rawNote] || computeTextTranslation(rawNote, el) || rawNote;
-        return '权限模式：' + lookupPerm(pMode) + '（' + mappedNote + '）';
       }
-      const mTurn = atrim.match(RE_ARIA_TURN);
-      if (mTurn) {
-        if (mTurn[3] && mTurn[4]) {
-          return '第 ' + mTurn[3] + ' / ' + mTurn[4] + ' 轮对话';
+
+      if (atrim.indexOf(',') !== -1) {
+        const mVoiceOf = atrim.match(RE_ARIA_VOICE_OF);
+        if (mVoiceOf) return mVoiceOf[1].trim() + '，第 ' + mVoiceOf[2] + ' / ' + mVoiceOf[3] + ' 个音色';
+      }
+      if (atrim.length > 17) {
+        const lastC = atrim.charCodeAt(atrim.length - 1);
+        if (lastC === 115 || lastC === 83) {
+          const mDlProg = atrim.match(RE_ARIA_DOWNLOAD_PROGRESS);
+          if (mDlProg) return mDlProg[1].trim() + ' 下载进度';
         }
-        const roleZh = mTurn[2].toLowerCase() === 'user' ? '用户' : '智能体';
-        return '第 ' + mTurn[1] + ' 轮对话（' + roleZh + '）';
       }
-      const mOlder = atrim.match(RE_ARIA_LOAD_OLDER);
-      if (mOlder) {
-        if (mOlder[2] && mOlder[3]) {
-          return '加载更早的消息（当前显示 ' + mOlder[2] + ' / ' + mOlder[3] + '）';
-        }
-        return '加载更早的 ' + mOlder[1] + ' 轮对话';
-      }
-      const mBranch = atrim.match(RE_ARIA_BRANCH);
-      if (mBranch) {
-        const bName = mBranch[1].trim();
-        return '分支，当前：' + (bName === 'Select branch' ? '选择分支' : bName);
-      }
-      const mProj = atrim.match(RE_ARIA_PROJECT);
-      if (mProj) {
-        const pName = mProj[1].trim();
-        return '选择项目，当前：' + (pName === 'No project' || pName === 'No Project' ? '未关联项目' : pName);
-      }
-      const mLoc = atrim.match(RE_ARIA_LOCATION);
-      if (mLoc) {
-        const locName = mLoc[1].trim();
-        const mappedLoc =
-          locName === 'This Computer' ? '本机' : locName === 'Remote' ? '远程' : DICT[locName] || locName;
-        return '智能体运行位置，当前：' + mappedLoc;
-      }
-      const mVer = atrim.match(RE_ARIA_VERSION);
-      if (mVer) {
-        return '版本 ' + mVer[1].trim();
-      }
-      const mPlayback = atrim.match(RE_ARIA_PLAYBACK_SPEED);
-      if (mPlayback) return '播放速度 ' + mPlayback[1];
-      const mVoiceSpd = atrim.match(RE_ARIA_VOICE_SPEED);
-      if (mVoiceSpd) return '语音倍速，' + mVoiceSpd[1];
-      const mVoiceOf = atrim.match(RE_ARIA_VOICE_OF);
-      if (mVoiceOf) return mVoiceOf[1].trim() + '，第 ' + mVoiceOf[2] + ' / ' + mVoiceOf[3] + ' 个音色';
-      const mZoomReset = atrim.match(RE_ARIA_ZOOM_RESET);
-      if (mZoomReset) return '缩放 ' + mZoomReset[1] + '%，点击重置为适应窗口';
-      const mPlanSteps = atrim.match(RE_ARIA_PLAN_STEPS);
-      if (mPlanSteps) return '计划，已完成 ' + mPlanSteps[1] + ' / ' + mPlanSteps[2] + ' 步';
-      const mGoTurn = atrim.match(RE_ARIA_GO_TO_TURN);
-      if (mGoTurn) return '跳转到第 ' + mGoTurn[1] + ' / ' + mGoTurn[2] + ' 轮对话';
-      const mOpenSub = atrim.match(RE_ARIA_OPEN_SUBAGENT);
-      if (mOpenSub) return '打开子代理：' + mOpenSub[1].trim();
-      const mViewDiff = atrim.match(RE_ARIA_VIEW_DIFF_FOR);
-      if (mViewDiff) return '查看 ' + mViewDiff[1].trim() + ' 的差异';
-      const mDelCookies = atrim.match(RE_ARIA_DELETE_COOKIES_FOR);
-      if (mDelCookies) return '删除 ' + mDelCookies[1].trim() + ' 的 Cookie';
-      const mRevoke = atrim.match(RE_ARIA_REVOKE);
-      if (mRevoke) return (mRevoke[1] ? '全部撤销：' : '撤销：') + mRevoke[2].trim();
-      const mMoreAct = atrim.match(RE_ARIA_MORE_ACTIONS_FOR);
-      if (mMoreAct) return mMoreAct[2].trim() + (mMoreAct[1].toLowerCase() === 'options' ? ' 的更多选项' : ' 的更多操作');
-      const mResetDef = atrim.match(RE_ARIA_RESET_DEFAULT);
-      if (mResetDef) return '将“' + actionZh(mResetDef[1]) + '”重置为默认';
-      const mRecShortcut = atrim.match(RE_ARIA_RECORDING_SHORTCUT);
-      if (mRecShortcut) return '正在录制“' + actionZh(mRecShortcut[1]) + '”的快捷键。按下按键绑定，Enter 保存，Esc 取消。';
-      const mOpenUrlSys = atrim.match(RE_ARIA_OPEN_URL_SYS);
-      if (mOpenUrlSys) return '在系统浏览器中打开链接：' + mOpenUrlSys[1].trim();
-      const mGoPage = atrim.match(RE_ARIA_GO_TO_PAGE);
-      if (mGoPage) return mGoPage[1].toLowerCase() === 'slide' ? '跳转到第 ' + mGoPage[2] + ' 张幻灯片' : '跳转到第 ' + mGoPage[2] + ' 页';
-      const mDelSideQ = atrim.match(RE_ARIA_DELETE_SIDE_Q);
-      if (mDelSideQ) return '删除旁路提问：' + mDelSideQ[1].trim();
-      const mSwitchEnv = atrim.match(RE_ARIA_SWITCH_ENV);
-      if (mSwitchEnv) return '切换环境 (' + mSwitchEnv[1].trim() + ')';
-      const mDetailsFor = atrim.match(RE_ARIA_DETAILS_FOR);
-      if (mDetailsFor) return mDetailsFor[1].trim() + ' 详情';
-      const mShowInFolder = atrim.match(RE_ARIA_SHOW_IN_FOLDER);
-      if (mShowInFolder) return '在文件夹中显示 ' + mShowInFolder[1].trim();
-      const mDlProg = atrim.match(RE_ARIA_DOWNLOAD_PROGRESS);
-      if (mDlProg) return mDlProg[1].trim() + ' 下载进度';
-      const mRmList = atrim.match(RE_ARIA_REMOVE_FROM_LIST);
-      if (mRmList) return '从列表中移除 ' + mRmList[1].trim();
-      const mBoardSeq = atrim.match(RE_ARIA_GO_TO_BOARD_SEQ);
-      if (mBoardSeq) return '前往看板第 #' + mBoardSeq[1] + ' 条消息';
       if (atrim.includes(': Installed in ') || atrim.includes(': Included by ')) {
         const mCatInst = atrim.match(RE_ARIA_CAT_INSTALLED_INCLUDED);
         if (mCatInst) {
@@ -2091,7 +2201,7 @@
           return catZh + '：' + verbZh + mCatInst[3].trim();
         }
       }
-      const fromText = computeTextTranslation(atrim, el);
+      const fromText = computeTextTranslation(atrim, el, true);
       if (typeof fromText === 'string') return fromText;
       if (el && el.matches && el.matches('button, [role="button"], [role="menuitem"], [role="switch"], a')) {
         const mMute = atrim.match(RE_ARIA_MUTE_UNMUTE);
@@ -2123,10 +2233,35 @@
       translateSingleAttr(el, 'aria-label', 'data-ag-orig-aria-label', resolveAttrTranslation);
     }
 
+    const FAST_REJECT_TAGS = {
+      CODE: 1,
+      PRE: 1,
+      KBD: 1,
+      SAMP: 1,
+      STYLE: 1,
+      SCRIPT: 1,
+      NOSCRIPT: 1,
+      BR: 1,
+      HR: 1
+    };
+
     const walkerFilter = {
       acceptNode(node) {
         if (node.nodeType === 1) {
           if (immutableTextExclCache.get(node) === true) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          const tag = node.tagName;
+          if (tag === 'svg' || tag === 'SVG') {
+            if (node.hasAttribute && (node.hasAttribute('title') || node.hasAttribute('aria-label'))) {
+              translateElementAttrs(node);
+            }
+            return NodeFilter.FILTER_REJECT;
+          }
+          if (FAST_REJECT_TAGS[tag]) {
+            if (node.isConnected && tag !== 'BR' && tag !== 'HR') {
+              immutableTextExclCache.set(node, true);
+            }
             return NodeFilter.FILTER_REJECT;
           }
           if (node.matches && node.matches(EXCLUDE_SELECTOR)) {
@@ -2134,7 +2269,7 @@
               immutableTextExclCache.set(node, true);
             }
             if (
-              (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA') &&
+              (tag === 'INPUT' || tag === 'TEXTAREA') &&
               canTranslateElementAttrs(node) &&
               (node.hasAttribute('title') || node.hasAttribute('aria-label') || node.hasAttribute('placeholder'))
             ) {
@@ -2154,16 +2289,16 @@
       }
     };
 
-    function scanAndTranslate(root = document.body) {
+    function scanAndTranslate(root = document.body, skipRootExclCheck = false) {
       if (!root) return;
       if (root.nodeType === 3) {
-        if (root.parentElement && !isExcludedElement(root.parentElement)) {
+        if (skipRootExclCheck || (root.parentElement && !isExcludedElement(root.parentElement))) {
           translateTextNode(root);
         }
         return;
       }
       if (root.nodeType !== 1) return;
-      if (isExcludedElement(root)) {
+      if (!skipRootExclCheck && isExcludedElement(root)) {
         if (
           (root.tagName === 'INPUT' || root.tagName === 'TEXTAREA') &&
           canTranslateElementAttrs(root) &&
@@ -2197,29 +2332,32 @@
     }
 
     const MAX_FLUSH_ROOTS = 200;
-    const dirtyRoots = new Set();
+    let dirtyRoots = new Set();
     let pending = false;
+    let rafId = 0;
     let fallbackTimer = null;
 
     function flushTranslations() {
       pending = false;
+      if (rafId && typeof cancelAnimationFrame === 'function') {
+        try { cancelAnimationFrame(rafId); } catch (e) {}
+        rafId = 0;
+      }
       if (fallbackTimer) {
         clearTimeout(fallbackTimer);
         fallbackTimer = null;
       }
       if (dirtyRoots.size === 0) return;
 
-      const roots = Array.from(dirtyRoots);
-      const rootSet = new Set(roots);
-      dirtyRoots.clear();
+      const rootSet = dirtyRoots;
+      dirtyRoots = new Set();
 
       const coalesced = [];
       const batchSafeSet = new Set();
-      for (let i = 0; i < roots.length; i++) {
-        const r = roots[i];
-        if (!r || r.isConnected === false) continue;
-        if (r.nodeType === 1 && immutableTextExclCache.get(r) === true) continue;
-        if (r.nodeType === 3 && r.parentElement && immutableTextExclCache.get(r.parentElement) === true) continue;
+      rootSet.forEach((r) => {
+        if (!r || r.isConnected === false) return;
+        if (r.nodeType === 1 && immutableTextExclCache.get(r) === true) return;
+        if (r.nodeType === 3 && r.parentElement && immutableTextExclCache.get(r.parentElement) === true) return;
         let covered = false;
         for (let p = r.parentNode; p; p = p.parentNode) {
           if (rootSet.has(p)) {
@@ -2231,16 +2369,38 @@
             break;
           }
         }
-        if (covered) continue;
-        if (r.nodeType === 1 && isExcludedElement(r, batchSafeSet)) continue;
-        if (r.nodeType === 3 && r.parentElement && isExcludedElement(r.parentElement, batchSafeSet)) continue;
+        if (covered) return;
+        if (r.nodeType === 1 && (r.tagName === 'svg' || r.tagName === 'SVG')) {
+          if (!isExcludedElement(r, batchSafeSet)) coalesced.push(r);
+          return;
+        }
+        if (r.nodeType === 1 && isExcludedElement(r, batchSafeSet)) {
+          if (
+            (r.tagName === 'INPUT' || r.tagName === 'TEXTAREA') &&
+            canTranslateElementAttrs(r, batchSafeSet) &&
+            r.hasAttribute &&
+            (r.hasAttribute('title') || r.hasAttribute('aria-label') || r.hasAttribute('placeholder'))
+          ) {
+            coalesced.push(r);
+          }
+          return;
+        }
+        if (r.nodeType === 3 && r.parentElement && isExcludedElement(r.parentElement, batchSafeSet)) return;
         coalesced.push(r);
-      }
+      });
 
       const limit = coalesced.length > MAX_FLUSH_ROOTS ? MAX_FLUSH_ROOTS : coalesced.length;
       for (let i = 0; i < limit; i++) {
         try {
-          scanAndTranslate(coalesced[i]);
+          const item = coalesced[i];
+          if (
+            item.nodeType === 1 &&
+            (item.tagName === 'INPUT' || item.tagName === 'TEXTAREA' || item.tagName === 'svg' || item.tagName === 'SVG')
+          ) {
+            translateElementAttrs(item);
+          } else {
+            scanAndTranslate(item, true);
+          }
         } catch (e) {}
       }
       if (coalesced.length > MAX_FLUSH_ROOTS) {
@@ -2254,8 +2414,24 @@
     function scheduleFlush() {
       if (pending) return;
       pending = true;
-      requestAnimationFrame(flushTranslations);
+      if (document.hidden) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        flushTranslations();
+      });
       fallbackTimer = setTimeout(flushTranslations, 80);
+    }
+
+    const onI18nVisibility = () => {
+      if (!document.hidden && dirtyRoots.size > 0) {
+        pending = false;
+        scheduleFlush();
+      }
+    };
+    if (typeof document.addEventListener === 'function') {
+      try {
+        document.addEventListener('visibilitychange', onI18nVisibility, { passive: true });
+      } catch (e) {}
     }
 
     window.__ag_i18n_observer = new MutationObserver((mutations) => {
@@ -2264,7 +2440,12 @@
         const m = mutations[i];
         if (m.type === 'characterData') {
           const t = m.target;
-          const parent = t && t.parentElement;
+          if (!t) continue;
+          const rec = origTextMap.get(t);
+          if (rec && rec.lastVal === t.nodeValue && rec.ver === PATCH_VERSION) continue;
+          const uRec = untranslatedTextCache.get(t);
+          if (uRec && uRec.val === t.nodeValue && uRec.ver === PATCH_VERSION) continue;
+          const parent = t.parentElement;
           if (!parent) continue;
           if (immutableTextExclCache.get(parent) === true) continue;
           if (!isExcludedElement(parent, batchSafeSet)) {
@@ -2272,11 +2453,19 @@
           }
         } else if (m.type === 'attributes') {
           const el = m.target;
-          if (el && el.nodeType === 1) {
+          const attr = m.attributeName;
+          if (el && el.nodeType === 1 && (attr === 'title' || attr === 'placeholder' || attr === 'aria-label')) {
+            const cur = el.getAttribute(attr);
+            const origDataAttr = 'data-ag-orig-' + attr;
+            if (cur !== null && el['__ag_attr_ver_' + attr] === PATCH_VERSION) {
+              if (el.getAttribute(origDataAttr + '-last') === cur || el['__ag_attr_miss_' + attr] === cur) {
+                continue;
+              }
+            }
             if (immutableContainerExclCache.get(el) === true) continue;
             if (canTranslateElementAttrs(el, batchSafeSet)) {
               try {
-                translateElementAttrs(el);
+                translateSingleAttr(el, attr, origDataAttr, resolveAttrTranslation);
               } catch (e) {}
             }
           }
@@ -2291,6 +2480,12 @@
             const n = m.addedNodes[j];
             if (!n) continue;
             if (n.nodeType === 1) {
+              if (n.tagName === 'svg' || n.tagName === 'SVG') {
+                if (n.hasAttribute && (n.hasAttribute('title') || n.hasAttribute('aria-label'))) {
+                  dirtyRoots.add(n);
+                }
+                continue;
+              }
               if (immutableTextExclCache.get(n) === true) continue;
               if (n.matches && n.matches(CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR)) {
                 if (n.isConnected) immutableTextExclCache.set(n, true);
@@ -2312,16 +2507,28 @@
       window.__ag_cleanup_fns.push(() => {
         dirtyRoots.clear();
         pending = false;
+        if (rafId && typeof cancelAnimationFrame === 'function') {
+          try { cancelAnimationFrame(rafId); } catch (e) {}
+          rafId = 0;
+        }
         if (fallbackTimer) {
           try { clearTimeout(fallbackTimer); } catch (e) {}
           fallbackTimer = null;
+        }
+        if (typeof document.removeEventListener === 'function') {
+          try { document.removeEventListener('visibilitychange', onI18nVisibility); } catch (e) {}
+        }
+        if (window.__ag_i18n_observer) {
+          try { window.__ag_i18n_observer.disconnect(); } catch (e) {}
+          window.__ag_i18n_observer = null;
         }
       });
     }
 
     if (document.body) {
       window.__ag_i18n_observer.observe(document.body, I18N_OBS_OPTS);
+      i18nSyncedWithBody = true;
     }
-  } else if (document.body) {
+  } else if (document.body && window.__ag_i18n_applied) {
     restoreAllTranslations(document.body);
   }

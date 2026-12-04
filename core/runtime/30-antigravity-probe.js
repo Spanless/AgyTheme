@@ -125,17 +125,29 @@
     };
   }
 
+  let cachedFiberKey = '';
+  function getReactFiber(el) {
+    if (!el) return null;
+    if (cachedFiberKey && el[cachedFiberKey]) return el[cachedFiberKey];
+    const keys = Object.keys(el);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$')) {
+        cachedFiberKey = k;
+        return el[k];
+      }
+    }
+    return null;
+  }
+
   function getSelectedModelLabel(scopeEl) {
     try {
       const el =
         (scopeEl && scopeEl.querySelector ? scopeEl.querySelector('[data-testid="model-selector-trigger"]') : null) ||
         document.querySelector('[data-testid="model-selector-trigger"]');
       if (!el) return '';
-      const fk = Object.keys(el).find(
-        (k) => k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$')
-      );
-      if (fk && el[fk]) {
-        let f = el[fk];
+      let f = getReactFiber(el);
+      if (f) {
         for (let i = 0; i < 6 && f; i++, f = f.return) {
           const al = f.memoizedProps && f.memoizedProps['aria-label'];
           if (typeof al === 'string' && /Model selector|Select model/i.test(al)) {
@@ -147,11 +159,13 @@
       if (origAl) {
         return origAl.replace(/^(?:Select model|Model(?:\s+selector)?)(?:,\s*current)?:\s*/i, '').trim();
       }
-      return String(el.innerText || '').trim();
+      return String(el.textContent || '').trim();
     } catch {
       return '';
     }
   }
+
+  const aspProviderCache = typeof WeakMap === 'function' ? new WeakMap() : null;
 
   function readLiveCascadeRuntimeState(expectedCid, scopeBox, scopeContainer) {
     try {
@@ -169,34 +183,50 @@
 
       let aspState = null;
       if (box && !isSideDraft) {
-        const fk = Object.keys(box).find(
-          (k) => k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$')
-        );
-        let cur = fk ? box[fk] : null;
-        for (let i = 0; i < 36 && cur; i++, cur = cur.return) {
-          const val = cur.memoizedProps && cur.memoizedProps.value;
-          const asp =
-            val &&
-            ((val.cascadeContext && val.cascadeContext.state && val.cascadeContext.state.agentStateProvider) ||
-              val.agentStateProvider);
-          if (asp && typeof asp.getState === 'function') {
-            aspState = asp.getState();
-            break;
+        const cachedAsp = aspProviderCache ? aspProviderCache.get(box) : null;
+        if (cachedAsp && typeof cachedAsp.getState === 'function') {
+          try {
+            const st0 = cachedAsp.getState();
+            const cid0 = st0 && st0.conversationId ? String(st0.conversationId).trim() : '';
+            if (st0 && ((expectedCid && cid0 === expectedCid) || (!expectedCid && !cid0))) {
+              aspState = st0;
+            }
+          } catch (e) {}
+        }
+        if (!aspState) {
+          let cur = getReactFiber(box);
+          for (let i = 0; i < 36 && cur; i++, cur = cur.return) {
+            const val = cur.memoizedProps && cur.memoizedProps.value;
+            const asp =
+              val &&
+              ((val.cascadeContext && val.cascadeContext.state && val.cascadeContext.state.agentStateProvider) ||
+                val.agentStateProvider);
+            if (asp && typeof asp.getState === 'function') {
+              aspState = asp.getState();
+              if (aspProviderCache) aspProviderCache.set(box, asp);
+              break;
+            }
           }
         }
       }
 
-      const loadingNodes = Array.from(queryRoot.querySelectorAll('[data-testid="agent-loading"]')).filter((el) => {
-        if (!el || el.hidden) return false;
-        if (typeof el.getBoundingClientRect === 'function') {
-          const r = el.getBoundingClientRect();
-          if (r.width === 0 && r.height === 0) return false;
+      const rawLoading = queryRoot.querySelectorAll('[data-testid="agent-loading"]');
+      let loadingText = '';
+      if (rawLoading.length > 0) {
+        const texts = [];
+        for (let i = 0; i < rawLoading.length; i++) {
+          const el = rawLoading[i];
+          if (!el || el.hidden || (el.style && el.style.display === 'none')) continue;
+          const txt = String(el.textContent || '').trim();
+          if (!txt) continue;
+          if (typeof el.getBoundingClientRect === 'function') {
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 && r.height === 0) continue;
+          }
+          texts.push(txt);
         }
-        return true;
-      });
-      const loadingText = selectBestLoadingText(
-        loadingNodes.map((el) => el.innerText || el.textContent || '')
-      );
+        if (texts.length > 0) loadingText = selectBestLoadingText(texts);
+      }
       const stopScope = box || document.getElementById(SELECTORS.inputBoxId);
       const stopBtnActive = Boolean(
         stopScope &&
@@ -244,7 +274,7 @@
 
       const errSuperseded = isSupersededStepError({
         lastStepType,
-        stepsTail: stepsInSlice.slice(-4),
+        stepsTail: stepsInSlice,
         totalStepsLen,
         errorId: rawErr && rawErr.errorId ? rawErr.errorId : ''
       });

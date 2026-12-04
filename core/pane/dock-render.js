@@ -1,4 +1,6 @@
   const DOCK_MAX_SLOT = 26;
+  const TM_TURN_SEGS_CACHE = new WeakMap();
+  const TM_TURN_INDEX_CACHE = new WeakMap();
 
   function tmFlowSpineLayout(items, padY, spineH, gap, minH) {
     const pos = items.filter((it) => it.val > 0);
@@ -28,6 +30,10 @@
   }
 
   function tmTurnSegmentsFromHistory(hist, curTurnIdx) {
+    if (Array.isArray(hist)) {
+      const cached = TM_TURN_SEGS_CACHE.get(hist);
+      if (cached && cached.curTurnIdx === curTurnIdx) return cached.segs;
+    }
     const out = [];
     for (let i = 0; i < hist.length; i++) {
       const t = tmNum(hist[i].turn);
@@ -39,7 +45,61 @@
         out.push({ turn: t, count: 1, startIdx: i, endIdx: i, isCur: curTurnIdx > 0 && t === curTurnIdx });
       }
     }
+    if (Array.isArray(hist)) {
+      TM_TURN_SEGS_CACHE.set(hist, { curTurnIdx, segs: out });
+    }
     return out;
+  }
+
+  function tmHistoryTurnIndex(hist) {
+    if (!Array.isArray(hist) || hist.length === 0) return null;
+    const len = hist.length;
+    let atSum = 0;
+    for (let i = 0; i < len; i++) atSum += tmNum(hist[i].at);
+    const last = hist[len - 1];
+    const stamp = len + '|' + atSum + '|' + tmNum(last && last.turn) + '|' + tmNum(last && last.dur);
+    const cached = TM_TURN_INDEX_CACHE.get(hist);
+    if (cached && cached.stamp === stamp) return cached.map;
+    const map = new Map();
+    for (let i = 0; i < len; i++) {
+      const c = hist[i];
+      const t = tmNum(c.turn);
+      let rec = map.get(t);
+      if (!rec) {
+        rec = {
+          firstAt: 0,
+          endAt: 0,
+          calls: 0,
+          cr: 0,
+          fresh: 0,
+          out: 0,
+          think: 0,
+          resp: 0,
+          streamDur: 0,
+          totDur: 0,
+          lastCtx: 0,
+          model: ''
+        };
+        map.set(t, rec);
+      }
+      const at = tmNum(c.at);
+      if (at > 0) {
+        if (rec.firstAt === 0) rec.firstAt = at;
+        rec.endAt = at + Math.max(0, tmNum(c.dur)) * 1000;
+      }
+      rec.calls++;
+      rec.cr += tmNum(c.cr);
+      rec.fresh += tmCallFresh(c);
+      rec.out += tmNum(c.out);
+      rec.think += tmNum(c.think);
+      rec.resp += tmNum(c.resp);
+      rec.streamDur += tmNum(c.gen);
+      rec.totDur += tmNum(c.dur);
+      rec.lastCtx = tmNum(c.ctx);
+      rec.model = c.model || '';
+    }
+    TM_TURN_INDEX_CACHE.set(hist, { stamp, map });
+    return map;
   }
 
   function tmEstLabelWidth(text) {
@@ -80,16 +140,13 @@
     });
 
     const minGap = 5;
-    const placed = [];
-    const order = [n - 1];
-    for (let i = n - 2; i >= 0; i--) order.push(i);
-    for (const i of order) {
+    let minPlacedL = Infinity;
+    for (let i = n - 1; i >= 0; i--) {
       const b = boxes[i];
       if (!b.label) continue;
-      const clash = placed.some((o) => b.lblL < o.lblR + minGap && b.lblR > o.lblL - minGap);
-      if (clash) continue;
+      if (b.lblR + minGap > minPlacedL) continue;
       b.show = true;
-      placed.push(b);
+      if (b.lblL < minPlacedL) minPlacedL = b.lblL;
     }
 
     let html = '';
@@ -114,7 +171,7 @@
     return html;
   }
 
-  function tmFlowDistHtml(scope, stats, errors, subLabel) {
+  function tmFlowDistHtml(scope, stats, errors, subLabel, barRadius) {
     const prompt = tmNum(stats.prompt);
     const cr = tmNum(stats.cr);
     const fresh = tmNum(stats.fresh);
@@ -122,6 +179,7 @@
     const think = tmNum(stats.think);
     const resp = tmNum(stats.resp);
     const total = cr + fresh + think + resp;
+    const emptyRx = typeof barRadius === 'number' && isFinite(barRadius) ? String(barRadius) : '2.5';
 
     const items = [
       { key: 'cache', label: '缓存读', val: cr, color: 'var(--ag-c-cache)', dotCls: 'ag-c-cache' },
@@ -143,7 +201,7 @@
 
     let svgBody = '';
     if (total <= 0) {
-      svgBody = '<rect class="ag-dk-fempty" x="1" y="2" width="9" height="120" rx="2.5"/>';
+      svgBody = '<rect class="ag-dk-fempty" x="1" y="2" width="9" height="120" rx="' + emptyRx + '" ry="' + emptyRx + '"/>';
     } else {
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
@@ -399,35 +457,68 @@
     return '<div class="ag-dk-cbreak">' + rows + '</div>';
   }
 
-  function renderDockBody(view, state) {
-    const v = view || {};
-    const st = state || {};
-    const ctx = v.ctx || {};
-    const turn = v.turn || {};
-    const sess = v.session || {};
-    const hist = Array.isArray(v.history) ? v.history : [];
-    const level = tmLevel(ctx);
-    const limit = tmNum(ctx.limit);
-    const barMode = st.barMode === 'hit' || st.barMode === 'out' ? st.barMode : 'dur';
-    const distScope = st.distScope === 'turn' ? 'turn' : 'session';
-    const pinnedIdx = typeof st.pinnedIdx === 'number' && st.pinnedIdx >= 0 && st.pinnedIdx < hist.length ? st.pinnedIdx : -1;
+  function renderDockPinChip(view, pinnedIdx) {
+    const hist = Array.isArray(view && view.history) ? view.history : [];
+    const idx = typeof pinnedIdx === 'number' && pinnedIdx >= 0 && pinnedIdx < hist.length ? pinnedIdx : -1;
+    return idx >= 0
+      ? '<button type="button" class="ag-dk-pin" data-ag-unpin="1" title="取消锁定">#' + tmFmtInt(hist[idx].n) + ' ×</button>'
+      : '';
+  }
 
+  function renderDockCtxSectionInner(view, ctxExpanded) {
+    const v = view || {};
+    const ctx = v.ctx || {};
+    const limit = tmNum(ctx.limit);
     const marks =
       limit > 0
         ? '<i class="ag-dk-tick" style="left:75%"></i><i class="ag-dk-tick" style="left:90%"></i>'
         : '';
-
-    const pinChip =
-      pinnedIdx >= 0
-        ? '<button type="button" class="ag-dk-pin" data-ag-unpin="1" title="取消锁定">#' + tmFmtInt(hist[pinnedIdx].n) + ' ×</button>'
+    const breakdown = !ctx.compacted && Array.isArray(ctx.breakdown) ? ctx.breakdown.filter((g) => g && tmNum(g.tokens) > 0) : [];
+    const breakdownTotal = tmNum(ctx.breakdownTotal) || breakdown.reduce((a, g) => a + Math.max(0, tmNum(g.tokens)), 0);
+    const expanded = typeof ctxExpanded === 'string' ? ctxExpanded : '';
+    const ctxBarHtml =
+      breakdown.length > 0
+        ? tmCtxBreakdownBar(breakdown, breakdownTotal, tmNum(ctx.used), limit)
+        : tmStackBar(
+            ctx.compacted ? [['ag-c-compacted', ctx.used]] : [['ag-c-cache', ctx.cached], ['ag-c-fresh', ctx.fresh]],
+            limit,
+            'ag-dk-cbar'
+          );
+    const ctxNoteHtml =
+      ctx.compacting || ctx.compacted
+        ? '<div class="ag-dk-cquiet"><span class="is-cp">' +
+          tmEsc(ctx.compacting ? '正在压缩上下文…' : '已压缩，下一次调用后刷新') +
+          '</span></div>'
         : '';
+    return (
+      '<div class="ag-dk-chero">' +
+      '<div class="ag-dk-chead">' +
+      '<span class="ag-dk-t">' +
+      (ctx.compacted ? '上下文' : '上下文已用') +
+      '</span>' +
+      (ctx.compacted
+        ? '<div class="ag-dk-cpct is-cp">已压缩</div>'
+        : '<div class="ag-dk-cpct">' + tmUnitHtml(tmFmtPct(ctx.pct)) + '</div>') +
+      '</div>' +
+      '<div class="ag-dk-cratio" data-ag-tip="ctx-limit"><b>' +
+      tmUnitHtml(tmFmtTok(ctx.used)) +
+      '</b> / ' +
+      tmUnitHtml(tmFmtTok(limit)) +
+      '</div></div>' +
+      '<div class="ag-dk-bwrap" data-ag-tip="ctx-bar">' +
+      ctxBarHtml +
+      marks +
+      '</div>' +
+      ctxNoteHtml +
+      tmCtxBreakdownList(breakdown, breakdownTotal, tmNum(ctx.used), limit, expanded)
+    );
+  }
 
-    const turnSegs = tmTurnSegmentsFromHistory(hist, tmNum(turn.index));
-    const hasTurnAxis = turnSegs.length > 0 && turnSegs.some((s) => s.turn > 0);
-    const turnAxisHtml = hasTurnAxis
-      ? '<div class="ag-dk-taxis-wrap" id="ag-dock-taxis-wrap"><div class="ag-dk-taxis" id="ag-dock-turn-axis" data-ag-taxis="1"></div></div>'
-      : '';
-
+  function renderDockDistSectionInner(view, distScope, barRadius) {
+    const v = view || {};
+    const turn = v.turn || {};
+    const sess = v.session || {};
+    const scope = distScope === 'turn' ? 'turn' : 'session';
     const turnFresh = tmNum(turn.in);
     const turnCr = tmNum(turn.cr);
     const turnStats = {
@@ -453,58 +544,59 @@
       calls: tmNum(sess.calls),
       dur: tmNum(sess.dur)
     };
-
     const turnSub = turn.index > 0 ? '第' + turn.index + '轮' : '';
     const sessSub = sess.turns > 0 ? sess.turns + '轮' : '';
-    const activeStats = distScope === 'turn' ? turnStats : sessStats;
-    const activeSub = distScope === 'turn' ? turnSub : sessSub;
-    const activeErrors = distScope === 'turn' ? 0 : tmNum(sess.errors);
+    const activeStats = scope === 'turn' ? turnStats : sessStats;
+    const activeSub = scope === 'turn' ? turnSub : sessSub;
+    const activeErrors = scope === 'turn' ? 0 : tmNum(sess.errors);
     const activeTotal = tmNum(activeStats.cr) + tmNum(activeStats.fresh) + tmNum(activeStats.think) + tmNum(activeStats.resp);
     const activeHit = tmNum(activeStats.prompt) > 0 ? (tmNum(activeStats.cr) / tmNum(activeStats.prompt)) * 100 : tmNum(activeStats.hit);
     const activeBadgeCls = activeHit >= 85 ? ' is-good' : tmNum(activeStats.prompt) > 0 && activeHit < 30 ? ' is-warn' : '';
+    return (
+      '<div class="ag-dk-hd ag-dk-dist-hd"><span class="ag-dk-dist-sum">' +
+      '<span class="ag-dk-t">累计</span>' +
+      '<b class="ag-dk-dtot">' +
+      tmUnitHtml(tmFmtTok(activeTotal)) +
+      '</b>' +
+      '<span class="ag-dk-fbadge' +
+      activeBadgeCls +
+      '">缓存 <b>' +
+      tmUnitHtml(tmFmtPct(activeHit)) +
+      '</b></span>' +
+      '</span><div class="ag-dk-pills" data-ag-distscope="1">' +
+      '<button type="button" data-scope="turn"' +
+      (scope === 'turn' ? ' class="is-active"' : '') +
+      '>本轮</button>' +
+      '<button type="button" data-scope="session"' +
+      (scope === 'session' ? ' class="is-active"' : '') +
+      '>整场</button>' +
+      '</div></div>' +
+      tmFlowDistHtml(scope, activeStats, activeErrors, activeSub, barRadius)
+    );
+  }
 
-    const breakdown = !ctx.compacted && Array.isArray(ctx.breakdown) ? ctx.breakdown.filter((g) => g && tmNum(g.tokens) > 0) : [];
-    const breakdownTotal = tmNum(ctx.breakdownTotal) || breakdown.reduce((a, g) => a + Math.max(0, tmNum(g.tokens)), 0);
-    const ctxExpanded = typeof st.ctxExpanded === 'string' ? st.ctxExpanded : '';
-    const ctxBarHtml =
-      breakdown.length > 0
-        ? tmCtxBreakdownBar(breakdown, breakdownTotal, tmNum(ctx.used), limit)
-        : tmStackBar(
-            ctx.compacted ? [['ag-c-compacted', ctx.used]] : [['ag-c-cache', ctx.cached], ['ag-c-fresh', ctx.fresh]],
-            limit,
-            'ag-dk-cbar'
-          );
-    const ctxNoteHtml =
-      ctx.compacting || ctx.compacted
-        ? '<div class="ag-dk-cquiet"><span class="is-cp">' +
-          tmEsc(ctx.compacting ? '正在压缩上下文…' : '已压缩，下一次调用后刷新') +
-          '</span></div>'
-        : '';
+  function renderDockBody(view, state) {
+    const v = view || {};
+    const st = state || {};
+    const ctx = v.ctx || {};
+    const turn = v.turn || {};
+    const hist = Array.isArray(v.history) ? v.history : [];
+    const level = tmLevel(ctx);
+    const barMode = st.barMode === 'hit' || st.barMode === 'out' ? st.barMode : 'dur';
+    const distScope = st.distScope === 'turn' ? 'turn' : 'session';
+    const pinChip = renderDockPinChip(v, st.pinnedIdx);
+
+    const turnSegs = tmTurnSegmentsFromHistory(hist, tmNum(turn.index));
+    const hasTurnAxis = turnSegs.length > 0 && turnSegs.some((s) => s.turn > 0);
+    const turnAxisHtml = hasTurnAxis
+      ? '<div class="ag-dk-taxis-wrap" id="ag-dock-taxis-wrap"><div class="ag-dk-taxis" id="ag-dock-turn-axis" data-ag-taxis="1"></div></div>'
+      : '';
 
     return (
       '<section class="ag-dk-sec ag-dk-sec-ctx" data-ag-sec="ctx" data-level="' +
       level +
       '">' +
-      '<div class="ag-dk-chero">' +
-      '<div class="ag-dk-chead">' +
-      '<span class="ag-dk-t">' +
-      (ctx.compacted ? '上下文' : '上下文已用') +
-      '</span>' +
-      (ctx.compacted
-        ? '<div class="ag-dk-cpct is-cp">已压缩</div>'
-        : '<div class="ag-dk-cpct">' + tmUnitHtml(tmFmtPct(ctx.pct)) + '</div>') +
-      '</div>' +
-      '<div class="ag-dk-cratio" data-ag-tip="ctx-limit"><b>' +
-      tmUnitHtml(tmFmtTok(ctx.used)) +
-      '</b> / ' +
-      tmUnitHtml(tmFmtTok(limit)) +
-      '</div></div>' +
-      '<div class="ag-dk-bwrap" data-ag-tip="ctx-bar">' +
-      ctxBarHtml +
-      marks +
-      '</div>' +
-      ctxNoteHtml +
-      tmCtxBreakdownList(breakdown, breakdownTotal, tmNum(ctx.used), limit, ctxExpanded) +
+      renderDockCtxSectionInner(v, st.ctxExpanded) +
       '</section>' +
       '<section class="ag-dk-sec ag-dk-sec-tl" data-ag-sec="timeline">' +
       '<div class="ag-dk-hd"><span class="ag-dk-twrap"><span class="ag-dk-t">步进时间线</span>' +
@@ -527,25 +619,7 @@
       turnAxisHtml +
       '</section>' +
       '<section class="ag-dk-sec ag-dk-sec-dist" data-ag-sec="dist">' +
-      '<div class="ag-dk-hd ag-dk-dist-hd"><span class="ag-dk-dist-sum">' +
-      '<span class="ag-dk-t">累计</span>' +
-      '<b class="ag-dk-dtot">' +
-      tmUnitHtml(tmFmtTok(activeTotal)) +
-      '</b>' +
-      '<span class="ag-dk-fbadge' +
-      activeBadgeCls +
-      '">缓存 <b>' +
-      tmUnitHtml(tmFmtPct(activeHit)) +
-      '</b></span>' +
-      '</span><div class="ag-dk-pills" data-ag-distscope="1">' +
-      '<button type="button" data-scope="turn"' +
-      (distScope === 'turn' ? ' class="is-active"' : '') +
-      '>本轮</button>' +
-      '<button type="button" data-scope="session"' +
-      (distScope === 'session' ? ' class="is-active"' : '') +
-      '>整场</button>' +
-      '</div></div>' +
-      tmFlowDistHtml(distScope, activeStats, activeErrors, activeSub) +
+      renderDockDistSectionInner(v, distScope, st.barRadius) +
       '</section>'
     );
   }
@@ -568,7 +642,13 @@
 
     const ctx = v.ctx || {};
     const sess = v.session || {};
-    const limit = Math.max(tmNum(ctx.limit), ...hist.map((c) => tmNum(c.ctx)), 1);
+    let limit = Math.max(tmNum(ctx.limit), 1);
+    for (let i = 0; i < n; i++) {
+      const cv = tmNum(hist[i].ctx);
+      if (cv > limit) limit = cv;
+    }
+    const barRx = typeof o.barRadius === 'number' && isFinite(o.barRadius) ? String(o.barRadius) : '1.2';
+    const barRxAttr = '" rx="' + barRx + '" ry="' + barRx + '"/>';
     const slot = Math.min(DOCK_MAX_SLOT, W / n);
     const gap = slot >= 24 ? Math.min(8, slot * 0.14) : slot >= 8 ? 2.2 : 1.2;
     const bw = Math.max(2, slot - gap);
@@ -576,8 +656,14 @@
     const cxOf = (i) => x0 + i * slot + bw / 2;
     const ctxY = (val) => top + (H - top - 2) * (1 - tmClamp(tmNum(val) / limit, 0, 1));
 
-    const pts = hist.map((c, i) => [cxOf(i), ctxY(c.ctx)]);
-    const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+    const pts = new Array(n);
+    let line = '';
+    for (let i = 0; i < n; i++) {
+      const px = cxOf(i);
+      const py = ctxY(hist[i].ctx);
+      pts[i] = [px, py];
+      line += (i ? 'L' : 'M') + px.toFixed(1) + ' ' + py.toFixed(1);
+    }
     const area = line + 'L' + pts[n - 1][0].toFixed(1) + ' ' + (H - 1) + 'L' + pts[0][0].toFixed(1) + ' ' + (H - 1) + 'Z';
     const warnY = ctxY(limit * 0.75);
     const level = tmLevel(ctx);
@@ -593,12 +679,20 @@
     const maxBarH = H - top - 2;
     let cap = 100;
     if (mode === 'dur') {
-      const vals = hist.map((c) => Math.max(0, tmNum(c.ttft)) + Math.max(0, tmNum(c.gen))).sort((a, b) => a - b);
+      const vals = new Array(n);
+      for (let i = 0; i < n; i++) {
+        vals[i] = Math.max(0, tmNum(hist[i].ttft)) + Math.max(0, tmNum(hist[i].gen));
+      }
+      vals.sort((a, b) => a - b);
       const p90 = vals[Math.min(n - 1, Math.floor(n * 0.9))] || 1;
       const max = vals[n - 1] || 1;
       cap = Math.max(0.001, max > p90 * 2.1 && p90 > 0 ? p90 * 2.1 : max);
     } else if (mode === 'out') {
-      cap = Math.max(100, ...hist.map((c) => tmNum(c.out)));
+      cap = 100;
+      for (let i = 0; i < n; i++) {
+        const ov = tmNum(hist[i].out);
+        if (ov > cap) cap = ov;
+      }
     }
 
     const curTurn = tmNum(v.turn && v.turn.index);
@@ -622,17 +716,17 @@
         const genH = tot > 0 ? h * (gen / tot) : 0;
         const waitH = h - genH;
         if (genH > 0.4) {
-          inner += '<rect class="ag-f-resp" x="' + x.toFixed(1) + '" y="' + (H - 1 - genH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + genH.toFixed(1) + '" rx="1.2"/>';
+          inner += '<rect class="ag-f-resp" x="' + x.toFixed(1) + '" y="' + (H - 1 - genH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + genH.toFixed(1) + barRxAttr;
         }
         if (waitH > 0.4) {
           const wCls = tmIsSlowTtft(wait, sess.ttftMed) ? 'ag-f-warn' : 'ag-f-wait';
-          inner += '<rect class="' + wCls + '" x="' + x.toFixed(1) + '" y="' + (H - 1 - genH - waitH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, waitH - 0.9).toFixed(1) + '" rx="1.2"/>';
+          inner += '<rect class="' + wCls + '" x="' + x.toFixed(1) + '" y="' + (H - 1 - genH - waitH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, waitH - 0.9).toFixed(1) + barRxAttr;
         }
       } else if (mode === 'hit') {
         const hit = tmClamp(tmNum(c.hit), 0, 100);
         const h = Math.max(2.5, (hit / 100) * maxBarH);
         const hCls = hit < 20 ? 'ag-f-warn' : 'ag-f-cache';
-        inner += '<rect class="' + hCls + '" x="' + x.toFixed(1) + '" y="' + (H - 1 - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="1.2"/>';
+        inner += '<rect class="' + hCls + '" x="' + x.toFixed(1) + '" y="' + (H - 1 - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + barRxAttr;
       } else {
         const out = Math.max(0, tmNum(c.out));
         const resp = Math.max(0, tmNum(c.resp));
@@ -640,10 +734,10 @@
         const respH = out > 0 ? h * tmClamp(resp / out, 0, 1) : 0;
         const thinkH = h - respH;
         if (respH > 0.4) {
-          inner += '<rect class="ag-f-resp" x="' + x.toFixed(1) + '" y="' + (H - 1 - respH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + respH.toFixed(1) + '" rx="1.2"/>';
+          inner += '<rect class="ag-f-resp" x="' + x.toFixed(1) + '" y="' + (H - 1 - respH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + respH.toFixed(1) + barRxAttr;
         }
         if (thinkH > 0.4) {
-          inner += '<rect class="ag-f-think" x="' + x.toFixed(1) + '" y="' + (H - 1 - respH - thinkH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, thinkH - 0.9).toFixed(1) + '" rx="1.2"/>';
+          inner += '<rect class="ag-f-think" x="' + x.toFixed(1) + '" y="' + (H - 1 - respH - thinkH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, thinkH - 0.9).toFixed(1) + barRxAttr;
         }
       }
       if (c.cp) {
@@ -743,26 +837,23 @@
     );
   }
 
-  function tmTurnCalls(view, turnIdx) {
-    const hist = Array.isArray(view && view.history) ? view.history : [];
-    return hist.filter((c) => tmNum(c.turn) === turnIdx && tmNum(c.at) > 0);
-  }
-
   function tmTurnFirstAt(view, turnIdx) {
-    const gens = tmTurnCalls(view, turnIdx);
-    return gens.length > 0 ? tmNum(gens[0].at) : 0;
+    const idx = tmHistoryTurnIndex(view && view.history);
+    const rec = idx ? idx.get(turnIdx) : null;
+    return rec ? rec.firstAt : 0;
   }
 
   function tmTurnEndAt(view, turnIdx) {
-    const gens = tmTurnCalls(view, turnIdx);
-    if (gens.length === 0) return 0;
-    const last = gens[gens.length - 1];
-    return tmNum(last.at) + Math.max(0, tmNum(last.dur)) * 1000;
+    const idx = tmHistoryTurnIndex(view && view.history);
+    const rec = idx ? idx.get(turnIdx) : null;
+    return rec ? rec.endAt : 0;
   }
 
   function tmResolveTurnSummary(view, turns, turnIdx) {
+    const histIdx = tmHistoryTurnIndex(view && view.history);
+    const histRec = histIdx ? histIdx.get(turnIdx) : null;
     const list = Array.isArray(turns) ? turns : [];
-    for (let i = 0; i < list.length; i++) {
+    for (let i = list.length - 1; i >= 0; i--) {
       if (tmNum(list[i].turnIndex) === turnIdx) {
         const t = list[i];
         const fresh = tmNum(t.inTok) + tmNum(t.cacheWrite);
@@ -770,8 +861,8 @@
         const prompt = tmNum(t.promptTok) || fresh + cr;
         return {
           turnIndex: turnIdx,
-          startedMs: tmNum(t.startedMs) || tmTurnFirstAt(view, turnIdx),
-          endedMs: tmTurnEndAt(view, turnIdx),
+          startedMs: tmNum(t.startedMs) || (histRec ? histRec.firstAt : 0),
+          endedMs: histRec ? histRec.endAt : 0,
           calls: tmNum(t.steps),
           model: t.model || '',
           prompt,
@@ -790,41 +881,28 @@
         };
       }
     }
-    const hist = Array.isArray(view && view.history) ? view.history : [];
-    const gens = hist.filter((c) => tmNum(c.turn) === turnIdx);
-    if (gens.length === 0) return null;
-    let cr = 0, fresh = 0, out = 0, think = 0, resp = 0, streamDur = 0, totDur = 0;
-    for (let i = 0; i < gens.length; i++) {
-      cr += tmNum(gens[i].cr);
-      fresh += tmCallFresh(gens[i]);
-      out += tmNum(gens[i].out);
-      think += tmNum(gens[i].think);
-      resp += tmNum(gens[i].resp);
-      streamDur += tmNum(gens[i].gen);
-      totDur += tmNum(gens[i].dur);
-    }
-    const prompt = cr + fresh;
-    const lastCtx = tmNum(gens[gens.length - 1].ctx);
+    if (!histRec || histRec.calls === 0) return null;
+    const prompt = histRec.cr + histRec.fresh;
     const limit = tmNum(view && view.ctx && view.ctx.limit);
     return {
       turnIndex: turnIdx,
-      startedMs: tmTurnFirstAt(view, turnIdx),
-      endedMs: tmTurnEndAt(view, turnIdx),
-      calls: gens.length,
-      model: gens[gens.length - 1].model || '',
+      startedMs: histRec.firstAt,
+      endedMs: histRec.endAt,
+      calls: histRec.calls,
+      model: histRec.model,
       prompt,
-      cr,
-      fresh,
-      hit: prompt > 0 ? (cr / prompt) * 100 : 0,
-      out,
-      think,
-      resp,
-      streamDur,
-      totDur,
-      tps: streamDur > 0 ? out / streamDur : 0,
-      e2eTps: totDur > 0 ? out / totDur : 0,
-      lastCtx,
-      ctxPct: limit > 0 ? (lastCtx / limit) * 100 : 0
+      cr: histRec.cr,
+      fresh: histRec.fresh,
+      hit: prompt > 0 ? (histRec.cr / prompt) * 100 : 0,
+      out: histRec.out,
+      think: histRec.think,
+      resp: histRec.resp,
+      streamDur: histRec.streamDur,
+      totDur: histRec.totDur,
+      tps: histRec.streamDur > 0 ? histRec.out / histRec.streamDur : 0,
+      e2eTps: histRec.totDur > 0 ? histRec.out / histRec.totDur : 0,
+      lastCtx: histRec.lastCtx,
+      ctxPct: limit > 0 ? (histRec.lastCtx / limit) * 100 : 0
     };
   }
 

@@ -6,8 +6,9 @@
     const ICON_ATTR = 'data-ag-icon';
     const FAST_SKIP_ANCESTOR =
       '[data-markdown-root], .prose, .markdown, [data-testid="user-message-content"], ' +
-      '.monaco-editor, .monaco-diff-editor, .xterm, ' +
-      '#ag-telemetry-dock, #ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-hover, ' +
+      '[data-lexical-editor="true"], .monaco-editor, .monaco-diff-editor, .xterm, ' +
+      '[role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], ' +
+      '#ag-telemetry-dock, #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-hover, ' +
       '#ag-studio-overlay, #ag-studio-iframe, [data-ag-scene-bg], [data-ag-probe="1"]';
     const EXCLUDE_SELECTOR =
       FAST_SKIP_ANCESTOR +
@@ -75,36 +76,41 @@
       return '';
     }
 
+    const pathSigCache = typeof WeakMap === 'function' ? new WeakMap() : null;
     function getSvgPathSig(svg) {
+      if (!svg) return '';
+      if (pathSigCache && pathSigCache.has(svg)) return pathSigCache.get(svg);
+      let sig = '';
       try {
-        if (!svg || typeof svg.querySelectorAll !== 'function') return '';
+        if (typeof svg.querySelectorAll !== 'function') return '';
         const nodes = svg.querySelectorAll('path, polyline, polygon, line, circle, rect');
-        if (!nodes || nodes.length === 0) return '';
-        const parts = [];
-        const max = Math.min(nodes.length, 10);
-        for (let i = 0; i < max; i++) {
-          const n = nodes[i];
-          const tag = (n.tagName || '').toLowerCase();
-          if (tag === 'path') {
-            const d = attrVal(n, 'd');
-            if (d) parts.push('p:' + d.replace(/\s+/g, ' '));
-          } else if (tag === 'polyline' || tag === 'polygon') {
-            const pts = attrVal(n, 'points');
-            if (pts) parts.push(tag[0] + ':' + pts.replace(/\s+/g, ' '));
-          } else if (tag === 'circle') {
-            parts.push('c:' + attrVal(n, 'cx') + ',' + attrVal(n, 'cy') + ',' + attrVal(n, 'r'));
-          } else if (tag === 'rect') {
-            parts.push('r:' + attrVal(n, 'width') + 'x' + attrVal(n, 'height'));
-          } else if (tag === 'line') {
-            parts.push(
-              'l:' + attrVal(n, 'x1') + ',' + attrVal(n, 'y1') + '-' + attrVal(n, 'x2') + ',' + attrVal(n, 'y2')
-            );
+        if (nodes && nodes.length > 0) {
+          const parts = [];
+          const max = Math.min(nodes.length, 10);
+          for (let i = 0; i < max; i++) {
+            const n = nodes[i];
+            const tag = (n.tagName || '').toLowerCase();
+            if (tag === 'path') {
+              const d = attrVal(n, 'd');
+              if (d) parts.push('p:' + d.replace(/\s+/g, ' '));
+            } else if (tag === 'polyline' || tag === 'polygon') {
+              const pts = attrVal(n, 'points');
+              if (pts) parts.push(tag[0] + ':' + pts.replace(/\s+/g, ' '));
+            } else if (tag === 'circle') {
+              parts.push('c:' + attrVal(n, 'cx') + ',' + attrVal(n, 'cy') + ',' + attrVal(n, 'r'));
+            } else if (tag === 'rect') {
+              parts.push('r:' + attrVal(n, 'width') + 'x' + attrVal(n, 'height'));
+            } else if (tag === 'line') {
+              parts.push(
+                'l:' + attrVal(n, 'x1') + ',' + attrVal(n, 'y1') + '-' + attrVal(n, 'x2') + ',' + attrVal(n, 'y2')
+              );
+            }
           }
+          sig = parts.join('|');
         }
-        return parts.join('|');
-      } catch (e) {
-        return '';
-      }
+      } catch (e) {}
+      if (pathSigCache) pathSigCache.set(svg, sig);
+      return sig;
     }
 
     function isDropdownChevron(svg, cls, sig) {
@@ -261,34 +267,83 @@
       return '';
     }
 
+    const inputBoxIdRaw = String(SELECTORS.inputBoxId || 'antigravity.agentSidePanelInputBox');
+    const fastSkipCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+
     function classifySvg(svg) {
       if (!svg || typeof svg.closest !== 'function') return '';
 
-      // 1. Explicit AgyTheme controls first
-      if (svg.closest('#ag-sidebar-studio-btn')) return 'studio';
-      if (svg.closest('#ag-telemetry-dock-btn')) return 'telemetry';
+      const cls = getSvgClass(svg);
+      const isClsChevron = /\blucide-chevron-(down|up)\b|\blucide-chevrons-up-down\b|\blucide-caret\b/.test(cls);
 
-      // 2. Hard exclusions (markdown, editors, telemetry dock, studio overlay, bespoke bg)
-      if (svg.closest(EXCLUDE_SELECTOR)) return '';
+      // Single upward ancestor walk replaces ~10 separate closest() traversals per SVG.
+      let host = null;
+      let homeRoot = null;
+      let bgCard = null;
+      let inComposer = false;
+      let inSidebar = false;
+      let inConvRow = false;
+      let inHeaderOrTopbar = false;
 
-      // 3. Home empty-state center arch logo
-      const homeRoot = svg.closest(HOME_HERO_SELECTOR);
-      if (homeRoot && !svg.closest('button, a, [role="button"], ' + COMPOSER_SELECTOR)) {
+      if (svg.parentElement || svg.parentNode) {
+        for (let cur = svg, depth = 0; cur && depth < 64; cur = cur.parentElement || cur.parentNode, depth++) {
+          if (typeof cur.nodeType === 'number' && cur.nodeType !== 1) continue;
+          const cid = cur.id || (cur.getAttribute ? cur.getAttribute('id') : '');
+          if (cid === 'ag-sidebar-studio-btn') return 'studio';
+          if (cid === 'ag-telemetry-dock-btn') return 'telemetry';
+          if (fastSkipCache && fastSkipCache.get(cur) === true) return '';
+          if (matchesSel(cur, EXCLUDE_SELECTOR)) {
+            if (fastSkipCache && cur.isConnected !== false && matchesSel(cur, FAST_SKIP_ANCESTOR)) {
+              fastSkipCache.set(cur, true);
+              if (svg.isConnected !== false) fastSkipCache.set(svg, true);
+            }
+            return '';
+          }
+          const tag = (cur.tagName || '').toUpperCase();
+          const role = cur.getAttribute ? cur.getAttribute('role') || '' : '';
+          const tid = cur.getAttribute ? cur.getAttribute('data-testid') || '' : '';
+          if (!host && (tag === 'BUTTON' || tag === 'A' || role === 'button')) host = cur;
+          if (!homeRoot && (tid === 'home-greeting' || tid === 'home-splash-content')) homeRoot = cur;
+          if (!inComposer && (cid === inputBoxIdRaw || tid === 'side-question-tab-composer')) inComposer = true;
+          if (!bgCard && (cur.classList ? cur.classList.contains('bg-card') : matchesSel(cur, '.bg-card'))) bgCard = cur;
+          if (!inSidebar && (tag === 'ASIDE' || tid === 'sidebar' || (cur.classList ? cur.classList.contains('bg-sidebar') : matchesSel(cur, '.bg-sidebar')))) {
+            inSidebar = true;
+          }
+          if (!inConvRow && tid === 'conversation-row-sidebar') inConvRow = true;
+          if (
+            !inHeaderOrTopbar &&
+            (tag === 'HEADER' || tag === 'NAV' || role === 'toolbar' || tid === 'titlebar' || tid === 'top-bar')
+          ) {
+            inHeaderOrTopbar = true;
+          }
+        }
+      } else {
+        if (svg.closest('#ag-sidebar-studio-btn')) return 'studio';
+        if (svg.closest('#ag-telemetry-dock-btn')) return 'telemetry';
+        if (svg.closest(EXCLUDE_SELECTOR)) return '';
+        homeRoot = svg.closest(HOME_HERO_SELECTOR);
+        host = svg.closest('button, a, [role="button"]');
+        inComposer = Boolean(svg.closest(COMPOSER_SELECTOR));
+        bgCard = inComposer ? svg.closest('.bg-card') : null;
+        inSidebar = Boolean(svg.closest(SIDEBAR_SELECTOR));
+        inConvRow = Boolean(svg.closest('[data-testid="conversation-row-sidebar"]'));
+        inHeaderOrTopbar = Boolean(
+          svg.closest('header, nav, [role="toolbar"], [data-testid="titlebar"], [data-testid="top-bar"]')
+        );
+      }
+
+      // Home empty-state center arch logo
+      if (homeRoot && !host && !inComposer) {
         return 'hero-logo';
       }
 
-      const cls = getSvgClass(svg);
       // Fast-path skip dropdown chevrons before checking parent labels
-      if (/\blucide-chevron-(down|up)\b|\blucide-chevrons-up-down\b|\blucide-caret\b/.test(cls)) {
+      if (isClsChevron) {
         return '';
       }
 
-      const host = svg.closest('button, a, [role="button"]');
-      const inComposer = Boolean(svg.closest(COMPOSER_SELECTOR));
-      if (inComposer) {
-        const bgCard = svg.closest('.bg-card');
+      if (inComposer && bgCard) {
         if (
-          bgCard &&
           !matchesSel(bgCard, '.surface-composer-card') &&
           typeof bgCard.querySelector === 'function' &&
           !bgCard.querySelector('[data-lexical-editor="true"]')
@@ -296,13 +351,12 @@
           return '';
         }
       }
-      const inSidebar = Boolean(svg.closest(SIDEBAR_SELECTOR));
-      const inConvRow = Boolean(svg.closest('[data-testid="conversation-row-sidebar"]'));
-      const inHeaderOrTopbar = Boolean(
-        svg.closest('header, nav, [role="toolbar"], [data-testid="titlebar"], [data-testid="top-bar"]')
-      );
 
-      // Check path-based chevron skip if needed when inside a multi-SVG host button
+      // 4. Semantic match via SVG class name BEFORE computing path signatures (skips querySelectorAll on Lucide icons).
+      const byCls = matchByClass(cls, inComposer, inSidebar, inHeaderOrTopbar);
+      if (byCls) return byCls;
+
+      // Check path-based chevron skip lazily only when class matching did not identify the icon.
       let cachedSig = null;
       const getSig = () => {
         if (cachedSig === null) cachedSig = getSvgPathSig(svg);
@@ -311,10 +365,6 @@
       if (host && isDropdownChevron(svg, cls, getSig())) {
         return '';
       }
-
-      // 4. Semantic match via SVG class name (high precision, works even inside conversation rows)
-      const byCls = matchByClass(cls, inComposer, inSidebar, inHeaderOrTopbar);
-      if (byCls) return byCls;
 
       // 5. Semantic match via interactive ancestor attributes & text
       if (host) {
@@ -468,16 +518,33 @@
     }
 
     const classifiedSvgs = typeof WeakSet === 'function' ? new WeakSet() : null;
-    const dirtyRoots = new Set();
+    let dirtyRoots = new Set();
 
     function isSvgElement(node) {
       return Boolean(node && (node.tagName === 'svg' || node.tagName === 'SVG'));
     }
 
-    function hasFastSkipAncestor(el) {
+    function hasFastSkipAncestor(el, batchSafe) {
       if (!el || typeof el.closest !== 'function') return false;
+      if (fastSkipCache) {
+        if (fastSkipCache.get(el) === true) return true;
+        if (el.parentElement && fastSkipCache.get(el.parentElement) === true) {
+          if (el.isConnected !== false) fastSkipCache.set(el, true);
+          return true;
+        }
+      }
+      if (batchSafe && batchSafe.has(el)) return false;
       try {
-        return Boolean(el.closest(FAST_SKIP_ANCESTOR));
+        const hit = el.closest(FAST_SKIP_ANCESTOR);
+        if (hit) {
+          if (fastSkipCache && el.isConnected !== false) {
+            fastSkipCache.set(el, true);
+            fastSkipCache.set(hit, true);
+          }
+          return true;
+        }
+        if (batchSafe) batchSafe.add(el);
+        return false;
       } catch (e) {
         return false;
       }
@@ -545,27 +612,26 @@
       rafId = 0;
       timerId = 0;
       if (disposed || dirtyRoots.size === 0) return;
-      const roots = Array.from(dirtyRoots);
-      const rootSet = new Set(roots);
-      dirtyRoots.clear();
-      for (let i = 0; i < roots.length; i++) {
-        const r = roots[i];
-        if (!r || r.isConnected === false) continue;
+      const rootSet = dirtyRoots;
+      dirtyRoots = new Set();
+      const batchSafe = new Set();
+      rootSet.forEach((r) => {
+        if (!r || r.isConnected === false) return;
         let covered = false;
         for (let p = r.parentNode; p; p = p.parentNode) {
-          if (rootSet.has(p)) {
+          if (rootSet.has(p) || (fastSkipCache && fastSkipCache.get(p) === true)) {
             covered = true;
             break;
           }
         }
-        if (covered) continue;
-        if (hasFastSkipAncestor(r)) continue;
+        if (covered) return;
+        if (hasFastSkipAncestor(r, batchSafe)) return;
         if (isSvgElement(r)) {
           tagSingleSvg(r, false);
         } else if (typeof r.querySelectorAll === 'function') {
           scanIcons(r, false);
         }
-      }
+      });
     }
 
     function scheduleFlush() {
@@ -588,13 +654,14 @@
       try {
         const obs = new MutationObserver((records) => {
           let queued = false;
+          const batchSafe = new Set();
           for (let i = 0; i < records.length; i++) {
             const rec = records[i];
             if (!rec || rec.type !== 'childList' || !rec.addedNodes || rec.addedNodes.length === 0) {
               continue;
             }
             const target = rec.target;
-            if (target && (target.nodeType === 1 || typeof target.closest === 'function') && hasFastSkipAncestor(target)) {
+            if (target && (target.nodeType === 1 || typeof target.closest === 'function') && hasFastSkipAncestor(target, batchSafe)) {
               continue;
             }
             for (let j = 0; j < rec.addedNodes.length; j++) {
@@ -602,11 +669,16 @@
               if (!node) continue;
               if (typeof node.nodeType === 'number' && node.nodeType !== 1) continue;
               if (!node.tagName) continue;
-              if (matchesSel(node, FAST_SKIP_ANCESTOR)) continue;
-              if (containsSvg(node)) {
-                dirtyRoots.add(node);
-                queued = true;
+              if (matchesSel(node, FAST_SKIP_ANCESTOR)) {
+                if (fastSkipCache && node.isConnected !== false) fastSkipCache.set(node, true);
+                continue;
               }
+              if (!isSvgElement(node)) {
+                if (node.children && node.children.length === 0) continue;
+                if (typeof node.querySelector === 'function' && !node.querySelector('svg')) continue;
+              }
+              dirtyRoots.add(node);
+              queued = true;
             }
           }
           if (queued) {

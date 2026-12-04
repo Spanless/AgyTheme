@@ -2,6 +2,39 @@
   const THEME_HOOKS = Object.create(null);
   /*__AG_THEME_HOOKS__*/
 
+  if (!window.__ag_theme_cache || typeof window.__ag_theme_cache !== 'object') {
+    window.__ag_theme_cache = Object.create(null);
+  }
+  const themeCache = window.__ag_theme_cache;
+  const mergedThemeCssCache = Object.create(null);
+  window.__ag_theme_rev = (window.__ag_theme_rev || 0) + 1;
+  let themeCssRev = window.__ag_theme_rev;
+
+  // Seed persistent per-theme cache with freshly booted theme payloads so hot-swaps back are 0ms.
+  const bootThemeIds = new Set(
+    Object.keys(THEME_TOKENS_CSS).concat(Object.keys(THEME_CRAFT_CSS), Object.keys(THEME_CSS), Object.keys(THEME_HOOKS))
+  );
+  bootThemeIds.forEach((tid) => {
+    const prev = themeCache[tid];
+    themeCache[tid] = {
+      hash: tid === DEFAULT_THEME && typeof boot.themeHash === 'string' ? boot.themeHash : (prev && prev.hash) || '',
+      tokensCss: Object.prototype.hasOwnProperty.call(THEME_TOKENS_CSS, tid) ? THEME_TOKENS_CSS[tid] : null,
+      craftCss: Object.prototype.hasOwnProperty.call(THEME_CRAFT_CSS, tid) ? THEME_CRAFT_CSS[tid] : null,
+      fullCss: Object.prototype.hasOwnProperty.call(THEME_CSS, tid) ? THEME_CSS[tid] : null,
+      hookFactory: typeof THEME_HOOKS[tid] === 'function' ? THEME_HOOKS[tid] : null
+    };
+  });
+  for (let i = 0; i < THEMES.length; i++) {
+    const tid = THEMES[i] && THEMES[i].id;
+    if (!tid || bootThemeIds.has(tid)) continue;
+    const cached = themeCache[tid];
+    if (!cached) continue;
+    if (typeof cached.tokensCss === 'string') THEME_TOKENS_CSS[tid] = cached.tokensCss;
+    if (typeof cached.craftCss === 'string') THEME_CRAFT_CSS[tid] = cached.craftCss;
+    if (typeof cached.fullCss === 'string') THEME_CSS[tid] = cached.fullCss;
+    if (typeof cached.hookFactory === 'function') THEME_HOOKS[tid] = cached.hookFactory;
+  }
+
   // Live scene backgrounds read this attribute. It must be set before the first hook mounts, and it travels as a
   // lightweight pref so toggling it in Studio never re-injects the bundle.
   function applyDynamicBackgroundPref(on) {
@@ -84,44 +117,43 @@
         bodyEl.classList.contains('theme-dark') ||
         bodyEl.classList.contains('dark-theme'))
     );
-    const bodyExplicitLight = !!(
-      bodyEl &&
-      (bodyEl.classList.contains('theme-light') ||
-        bodyEl.classList.contains('light-theme') ||
-        bodyEl.classList.contains('light'))
-    );
-    let storedThemeMode = null;
-    try {
-      storedThemeMode = Storage.prototype.getItem.call(localStorage, 'theme-mode');
-    } catch (e) {}
+    if (!IS_SWARM_PLUGIN_FRAME) {
+      if (bodyExplicitDark) return PRESETS.DARK;
+      const bodyExplicitLight = !!(
+        bodyEl &&
+        (bodyEl.classList.contains('theme-light') ||
+          bodyEl.classList.contains('light-theme') ||
+          bodyEl.classList.contains('light'))
+      );
+      if (bodyExplicitLight) return PRESETS.LIGHT;
+      let storedThemeMode = null;
+      try {
+        storedThemeMode = Storage.prototype.getItem.call(localStorage, 'theme-mode');
+      } catch (e) {}
+      if (storedThemeMode === 'light') return PRESETS.LIGHT;
+      if (storedThemeMode === 'dark') return PRESETS.DARK;
+      const docTheme =
+        document.documentElement && typeof document.documentElement.getAttribute === 'function'
+          ? document.documentElement.getAttribute('data-theme')
+          : '';
+      if (docTheme === 'dark') return PRESETS.DARK;
+      if (docTheme === 'light') return PRESETS.LIGHT;
+      return document.documentElement && document.documentElement.style.colorScheme === 'dark'
+        ? PRESETS.DARK
+        : PRESETS.LIGHT;
+    }
+    const hostMode = window.__ag_host_theme_mode;
+    if (hostMode === 'dark' || hostMode === 'light') {
+      return hostMode === 'dark' ? PRESETS.DARK : PRESETS.LIGHT;
+    }
     const docTheme =
       document.documentElement && typeof document.documentElement.getAttribute === 'function'
         ? document.documentElement.getAttribute('data-theme')
         : '';
-    let isDark;
-    if (IS_SWARM_PLUGIN_FRAME) {
-      const hostMode = window.__ag_host_theme_mode;
-      if (hostMode === 'dark' || hostMode === 'light') {
-        isDark = hostMode === 'dark';
-      } else {
-        isDark =
-          docTheme === 'dark' ||
-          bodyExplicitDark ||
-          Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-      }
-    } else {
-      isDark = bodyExplicitDark
-        ? true
-        : bodyExplicitLight || storedThemeMode === 'light'
-        ? false
-        : storedThemeMode === 'dark'
-        ? true
-        : docTheme === 'dark'
-        ? true
-        : docTheme === 'light'
-        ? false
-        : !!(document.documentElement && document.documentElement.style.colorScheme === 'dark');
-    }
+    const isDark =
+      docTheme === 'dark' ||
+      bodyExplicitDark ||
+      Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     return isDark ? PRESETS.DARK : PRESETS.LIGHT;
   }
 
@@ -133,6 +165,14 @@
     return (
       Object.prototype.hasOwnProperty.call(THEME_TOKENS_CSS, id) ||
       Object.prototype.hasOwnProperty.call(THEME_CRAFT_CSS, id)
+    );
+  }
+
+  function hasLoadedThemeCss(id) {
+    return (
+      typeof THEME_CSS[id] === 'string' ||
+      typeof THEME_TOKENS_CSS[id] === 'string' ||
+      typeof THEME_CRAFT_CSS[id] === 'string'
     );
   }
 
@@ -152,21 +192,25 @@
   function getThemeCss(themeId) {
     const id = resolveThemeId(themeId || activeThemeId);
     if (typeof THEME_CSS[id] === 'string') return THEME_CSS[id];
+    if (typeof mergedThemeCssCache[id] === 'string') return mergedThemeCssCache[id];
     const tokens = typeof THEME_TOKENS_CSS[id] === 'string' ? THEME_TOKENS_CSS[id] : '';
     const craft = typeof THEME_CRAFT_CSS[id] === 'string' ? THEME_CRAFT_CSS[id] : '';
-    return tokens && craft ? tokens + '\n' + craft : tokens || craft;
+    const merged = tokens && craft ? tokens + '\n' + craft : tokens || craft;
+    mergedThemeCssCache[id] = merged;
+    return merged;
   }
 
-  function getThemePayload(overrideId, overrideMode) {
+  function getThemePayload(overrideId, overrideMode, omitCss) {
     const id = resolveThemeId(overrideId || activeThemeId);
     const mode = overrideMode === 'dark' || overrideMode === 'light' ? overrideMode : detectThemeMode();
-    return {
+    const payload = {
       type: 'agytheme:theme',
       theme: id,
       mode,
-      css: getThemeCss(id),
       nativeYield: isNativeThemeYieldActive()
     };
+    if (!omitCss) payload.css = getThemeCss(id);
+    return payload;
   }
 
   function findThemeFrames() {
@@ -184,16 +228,17 @@
     return wins;
   }
 
-  function broadcastThemeToFrames(targetWin, overrideId, overrideMode) {
+  function broadcastThemeToFrames(targetWin, overrideId, overrideMode, omitCss) {
     if (IS_SWARM_PLUGIN_FRAME) return;
-    const payload = getThemePayload(overrideId, overrideMode);
     if (targetWin && typeof targetWin.postMessage === 'function') {
       try {
-        targetWin.postMessage(payload, '*');
+        targetWin.postMessage(getThemePayload(overrideId, overrideMode, omitCss), '*');
       } catch (e) {}
       return;
     }
     const frames = findThemeFrames();
+    if (frames.length === 0) return;
+    const payload = getThemePayload(overrideId, overrideMode, omitCss);
     for (let i = 0; i < frames.length; i++) {
       try {
         frames[i].postMessage(payload, '*');
@@ -201,7 +246,24 @@
     }
   }
 
+  // Reading computed colors forces a full style pass; doing it inside the switch made the page restyle twice in
+  // one frame. Read them in the next frame, after the browser has applied the new theme on its own.
+  let titleBarRaf = 0;
   function syncTitleBarOverlay(isDark) {
+    if (typeof window.requestAnimationFrame !== 'function') {
+      applyTitleBarOverlay(isDark);
+      return;
+    }
+    if (titleBarRaf) {
+      try { window.cancelAnimationFrame(titleBarRaf); } catch (e) {}
+    }
+    titleBarRaf = window.requestAnimationFrame(() => {
+      titleBarRaf = 0;
+      applyTitleBarOverlay(isDark);
+    });
+  }
+
+  function applyTitleBarOverlay(isDark) {
     try {
       const cs = getComputedStyle(document.body || document.documentElement);
       const sidebarBg = cs.getPropertyValue('--sidebar').trim() || (isDark ? '#141416' : '#F3F4F6');
@@ -211,6 +273,33 @@
         symbolColor: fgColor
       });
     } catch (e) {}
+  }
+
+  // Suppresses CSS transitions while a switch restyles the page; cleared two frames later, once the new colors
+  // have been painted.
+  let switchRafs = [0, 0];
+  function clearThemeSwitching() {
+    for (let i = 0; i < switchRafs.length; i++) {
+      if (switchRafs[i] && typeof window.cancelAnimationFrame === 'function') {
+        try { window.cancelAnimationFrame(switchRafs[i]); } catch (e) {}
+      }
+      switchRafs[i] = 0;
+    }
+    try { document.documentElement.removeAttribute('data-ag-theme-switching'); } catch (e) {}
+  }
+  function markThemeSwitching() {
+    if (typeof window.requestAnimationFrame !== 'function') return;
+    clearThemeSwitching();
+    try { document.documentElement.setAttribute('data-ag-theme-switching', ''); } catch (e) {
+      return;
+    }
+    switchRafs[0] = window.requestAnimationFrame(() => {
+      switchRafs[0] = 0;
+      switchRafs[1] = window.requestAnimationFrame(() => {
+        switchRafs[1] = 0;
+        clearThemeSwitching();
+      });
+    });
   }
 
   function syncThemeHook(id, mode) {
@@ -251,7 +340,7 @@
         }
       } catch (e) {}
     }
-    window.__ag_active_theme_state = { id, mode, hook: nextHook, patchVersion: PATCH_VERSION };
+    window.__ag_active_theme_state = { id, mode, hook: nextHook, factory: hasFactory ? factory : null, patchVersion: PATCH_VERSION };
   }
 
   function applyThemePack(themeId, forceBroadcast) {
@@ -278,7 +367,16 @@
       const prevPreset = document.documentElement.getAttribute('data-ag-preset');
       const prevMode = document.documentElement.getAttribute('data-ag-theme-mode');
       const prevNativeYield = document.documentElement.getAttribute('data-ag-native-theme') === 'active';
+      const hasCss = hasLoadedThemeCss(id);
+      const prevStyledTheme = window.__ag_last_styled_theme || '';
+      const styledThemeChanged = hasCss && Boolean(prevStyledTheme && prevStyledTheme !== id);
 
+      // Only a real switch (not the first paint after injection) needs transitions held back.
+      // When Studio prematurely switched data-ag-theme before CDP delivered the new theme's CSS,
+      // styledThemeChanged fires once the real CSS arrives so transitions stay suppressed and titlebar updates.
+      if ((prevTheme && prevTheme !== id) || styledThemeChanged || (prevMode && prevMode !== mode)) {
+        markThemeSwitching();
+      }
       if (prevTheme !== id) {
         document.documentElement.setAttribute('data-ag-theme', id);
       }
@@ -298,9 +396,11 @@
         document.documentElement.removeAttribute('data-ag-native-theme');
       }
 
-      const nextTokensCss = nativeYield ? '' : getThemeTokensCss(id);
-      const nextCraftCss = getThemeCraftCss(id);
       const head = document.head || document.getElementsByTagName('head')[0] || document.documentElement;
+      const cacheEntry = themeCache[id];
+      const cssVerTag = (cacheEntry && cacheEntry.hash) || String(themeCssRev);
+      const tokensKey = id + '|' + cssVerTag + '|' + (nativeYield ? '1' : '0');
+      const craftKey = id + '|' + cssVerTag;
       let tokensEl = document.getElementById('ag-theme-tokens');
       if (!tokensEl) {
         tokensEl = document.createElement('style');
@@ -308,9 +408,15 @@
         if (head) head.appendChild(tokensEl);
       }
       let cssUpdated = false;
-      if (tokensEl.textContent !== nextTokensCss) {
-        tokensEl.textContent = nextTokensCss;
-        cssUpdated = true;
+      if (hasCss || nativeYield) {
+        if (tokensEl.__ag_css_key !== tokensKey) {
+          const nextTokensCss = nativeYield ? '' : getThemeTokensCss(id);
+          if (tokensEl.textContent !== nextTokensCss) {
+            tokensEl.textContent = nextTokensCss;
+            cssUpdated = true;
+          }
+          tokensEl.__ag_css_key = tokensKey;
+        }
       }
       let packEl = document.getElementById('ag-theme-pack');
       if (!packEl) {
@@ -318,9 +424,16 @@
         packEl.id = 'ag-theme-pack';
         if (head) head.appendChild(packEl);
       }
-      if (packEl.textContent !== nextCraftCss) {
-        packEl.textContent = nextCraftCss;
-        cssUpdated = true;
+      if (hasCss) {
+        if (packEl.__ag_css_key !== craftKey) {
+          const nextCraftCss = getThemeCraftCss(id);
+          if (packEl.textContent !== nextCraftCss) {
+            packEl.textContent = nextCraftCss;
+            cssUpdated = true;
+          }
+          packEl.__ag_css_key = craftKey;
+        }
+        window.__ag_last_styled_theme = id;
       }
       ensureStylesAtEndOfHead();
 
@@ -328,12 +441,13 @@
 
       if (IS_SWARM_PLUGIN_FRAME && document.documentElement) {
         document.documentElement.style.colorScheme = mode;
+        lastDocColorScheme = mode;
       }
       if (window.__AGYTHEME_CTX__) {
         window.__AGYTHEME_CTX__.theme = id;
       }
 
-      const themeChanged = prevTheme !== id;
+      const themeChanged = prevTheme !== id || styledThemeChanged;
       const modeChanged = prevMode !== mode || prevPreset !== mode;
       const nativeYieldChanged = prevNativeYield !== nativeYield;
       if (modeChanged && !IS_SWARM_PLUGIN_FRAME && typeof window.__agSyncHostThemeMode === 'function') {
@@ -346,7 +460,9 @@
           syncTitleBarOverlay(mode === 'dark');
         }
         if (!IS_SWARM_PLUGIN_FRAME) {
-          broadcastThemeToFrames(null, id, mode);
+          // Omit ~40-60KB CSS on mode-only switches; Studio & panes cache per-theme CSS locally.
+          const omitCss = !themeChanged && !nativeYieldChanged && !cssUpdated && !forceBroadcast;
+          broadcastThemeToFrames(null, id, mode, omitCss);
           try {
             const manifest = THEMES.find((t) => t && t.id === id) || null;
             const ev =
@@ -357,7 +473,7 @@
           } catch (e) {}
         }
       } else if ((forceBroadcast || cssUpdated) && !IS_SWARM_PLUGIN_FRAME) {
-        broadcastThemeToFrames(null, id, mode);
+        broadcastThemeToFrames(null, id, mode, false);
       }
       return id;
     } catch (e) {
@@ -379,6 +495,58 @@
     if (MODULES.theme === false) return '';
     return applyThemePack(themeId, true);
   };
+  window.__ag_hot_swap_theme = function (spec) {
+    if (MODULES.theme === false || !spec || typeof spec !== 'object') return '';
+    const id = typeof spec.id === 'string' ? spec.id.trim() : '';
+    if (!id) return '';
+    let hitSameCache = false;
+    if (spec.cached) {
+      const cached = themeCache[id];
+      if (!cached || (spec.hash && cached.hash !== spec.hash)) return '';
+      if (typeof cached.tokensCss === 'string') THEME_TOKENS_CSS[id] = cached.tokensCss;
+      if (typeof cached.craftCss === 'string') THEME_CRAFT_CSS[id] = cached.craftCss;
+      if (typeof cached.fullCss === 'string') THEME_CSS[id] = cached.fullCss;
+      else delete THEME_CSS[id];
+      if (typeof cached.hookFactory === 'function') THEME_HOOKS[id] = cached.hookFactory;
+      else delete THEME_HOOKS[id];
+      hitSameCache = true;
+    } else {
+      const tokensCss = typeof spec.tokensCss === 'string' ? spec.tokensCss : '';
+      const craftCss = typeof spec.craftCss === 'string' ? spec.craftCss : '';
+      const hookFn = typeof spec.hookFn === 'function' ? spec.hookFn : null;
+      THEME_TOKENS_CSS[id] = tokensCss;
+      THEME_CRAFT_CSS[id] = craftCss;
+      delete THEME_CSS[id];
+      if (hookFn) THEME_HOOKS[id] = hookFn;
+      else delete THEME_HOOKS[id];
+      themeCache[id] = {
+        hash: typeof spec.hash === 'string' ? spec.hash : '',
+        tokensCss,
+        craftCss,
+        fullCss: null,
+        hookFactory: hookFn
+      };
+      delete mergedThemeCssCache[id];
+      window.__ag_theme_rev = (window.__ag_theme_rev || 0) + 1;
+      themeCssRev = window.__ag_theme_rev;
+    }
+    if (Array.isArray(spec.themes)) {
+      THEMES.length = 0;
+      for (let i = 0; i < spec.themes.length; i++) THEMES.push(spec.themes[i]);
+      if (window.__AGYTHEME_CTX__) window.__AGYTHEME_CTX__.themes = THEMES.slice();
+    }
+    if (typeof spec.version === 'string' && spec.version) {
+      PATCH_VERSION = spec.version;
+      window.__ag_patch_version = PATCH_VERSION;
+      if (window.__AGYTHEME_CTX__) window.__AGYTHEME_CTX__.version = PATCH_VERSION;
+      const curState = window.__ag_active_theme_state;
+      if (hitSameCache && curState && curState.id === id && curState.factory === (THEME_HOOKS[id] || null)) {
+        curState.patchVersion = PATCH_VERSION;
+      }
+    }
+    applyThemePack(id, !hitSameCache);
+    return PATCH_VERSION;
+  };
   window.__ag_get_themes = function () {
     return THEMES.slice();
   };
@@ -388,6 +556,9 @@
   window.__ag_get_theme_payload = function (themeId) {
     return getThemePayload(themeId);
   };
+
+  let lastDocColorScheme =
+    (document.documentElement && document.documentElement.style && document.documentElement.style.colorScheme) || '';
 
   if (MODULES.theme !== false) {
     if (DEFAULT_PRESET && window.__ag_last_boot_preset !== DEFAULT_PRESET) {
@@ -404,7 +575,17 @@
             let relevant = false;
             for (let i = 0; i < records.length; i++) {
               const r = records[i];
-              if (!r || r.type !== 'childList') {
+              if (!r) {
+                relevant = true;
+                break;
+              }
+              if (r.type !== 'childList') {
+                // Ignore custom-property style writes on <html> (--ag-scene-art, --ag-dock-w, etc.).
+                if (r.type === 'attributes' && r.attributeName === 'style' && r.target === document.documentElement) {
+                  const curCs = (document.documentElement.style && document.documentElement.style.colorScheme) || '';
+                  if (curCs === lastDocColorScheme) continue;
+                  lastDocColorScheme = curCs;
+                }
                 relevant = true;
                 break;
               }
@@ -488,6 +669,11 @@
     } catch (e) {}
     if (Array.isArray(window.__ag_cleanup_fns)) {
       window.__ag_cleanup_fns.push(() => {
+        clearThemeSwitching();
+        if (titleBarRaf && typeof window.cancelAnimationFrame === 'function') {
+          try { window.cancelAnimationFrame(titleBarRaf); } catch (e) {}
+          titleBarRaf = 0;
+        }
         try { window.removeEventListener('storage', _onThemeStorage); } catch (e) {}
         try { window.removeEventListener('themechange', _onThemeChangeEvent); } catch (e) {}
         if (window.__ag_theme_mode_observer) {
@@ -529,4 +715,5 @@
   }
 
   syncThemePreset();
+  let themeSyncedWithBody = Boolean(document.body);
   window.__ag_patch_version = PATCH_VERSION;

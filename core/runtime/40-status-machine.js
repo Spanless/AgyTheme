@@ -82,7 +82,7 @@
     prev,
     { now = Date.now(), cid = '', activity = null, stepCounts = [], contentLen = 0, unconnected = false, limits = WAIT_DEFAULTS } = {}
   ) {
-    const cfg = Object.assign({}, WAIT_DEFAULTS, limits || {});
+    const cfg = !limits || limits === WAIT_DEFAULTS ? WAIT_DEFAULTS : Object.assign({}, WAIT_DEFAULTS, limits);
     const fresh = !prev || prev.cid !== cid;
     const base = fresh
       ? { cid, kind: 'idle', waitStartMs: 0, lastStreamMs: 0, unconnStartMs: 0, stepCounts: [], contentLen: 0 }
@@ -90,9 +90,16 @@
     const kind = activity && activity.kind ? activity.kind : 'idle';
     const executing = Boolean(activity && activity.isExecuting);
 
-    const counts = Array.isArray(stepCounts) ? stepCounts.map((n) => Number(n) || 0) : [];
-    const maxCounts = counts.map((n, i) => Math.max(n, fresh ? 0 : Number(base.stepCounts[i]) || 0));
-    const stepped = !fresh && maxCounts.some((n, i) => n > (Number(base.stepCounts[i]) || 0));
+    const nCounts = Array.isArray(stepCounts) ? stepCounts.length : 0;
+    const maxCounts = new Array(nCounts);
+    let stepped = false;
+    for (let i = 0; i < nCounts; i++) {
+      const cur = Number(stepCounts[i]) || 0;
+      const prevCount = fresh ? 0 : Number(base.stepCounts[i]) || 0;
+      const mx = cur > prevCount ? cur : prevCount;
+      maxCounts[i] = mx;
+      if (!fresh && mx > prevCount) stepped = true;
+    }
     const len = Number(contentLen) || 0;
     const streamed = !fresh && executing && len > base.contentLen;
 
@@ -134,7 +141,7 @@
     isStreaming = false,
     limits = WAIT_DEFAULTS
   } = {}) {
-    const cfg = Object.assign({}, WAIT_DEFAULTS, limits || {});
+    const cfg = !limits || limits === WAIT_DEFAULTS ? WAIT_DEFAULTS : Object.assign({}, WAIT_DEFAULTS, limits);
     const activity = deriveActivity({ st, live });
     const effKind = activity.kind;
     const isExecuting = activity.isExecuting;
