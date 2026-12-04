@@ -295,7 +295,7 @@ func HasActiveConversationWalWrite(conversationsDir string, window time.Duration
 		if !strings.HasSuffix(e.Name(), ".db-wal") {
 			continue
 		}
-		fi, err := os.Stat(filepath.Join(conversationsDir, e.Name()))
+		fi, err := e.Info()
 		if err == nil && fi.Size() > 4096 && now.Sub(fi.ModTime()) < window {
 			return true
 		}
@@ -303,12 +303,19 @@ func HasActiveConversationWalWrite(conversationsDir string, window time.Duration
 	return false
 }
 
+type cachedHost struct {
+	proc       HostProc
+	observedAt time.Time
+}
+
 type RelaunchController struct {
 	mu             sync.Mutex
 	ignored        map[int]bool
 	exemptByChan   map[string]int
 	knownNonHost   map[int]bool
+	knownHosts     map[int]cachedHost
 	relaunching    bool
+	pendingCleared bool
 	SelfExecutable string
 	// Quitting Antigravity terminates its sidecar, so sidecar relaunches must run in a detached helper.
 	Spawn                 func(proc HostProc) error
@@ -359,9 +366,21 @@ func ReadPendingActivation(path string, now time.Time) (PendingActivation, bool)
 }
 
 func (r *RelaunchController) ClearPending() {
-	if r.PendingFile != "" && shared.FileExists(r.PendingFile) {
+	if r.PendingFile == "" {
+		return
+	}
+	r.mu.Lock()
+	cleared := r.pendingCleared
+	r.mu.Unlock()
+	if cleared {
+		return
+	}
+	if shared.FileExists(r.PendingFile) {
 		_ = os.Remove(r.PendingFile)
 	}
+	r.mu.Lock()
+	r.pendingCleared = true
+	r.mu.Unlock()
 }
 
 func (r *RelaunchController) HasPending() bool {
@@ -369,11 +388,11 @@ func (r *RelaunchController) HasPending() bool {
 	return ok
 }
 
-func (r *RelaunchController) listProcs(channelMode string, eps []bundle.Endpoint) []HostProc {
+func (r *RelaunchController) listProcs(channelMode string, eps []bundle.Endpoint, includeExempt bool) []HostProc {
 	if r.Probe != nil {
 		return r.Probe(channelMode, eps)
 	}
-	return r.probe(channelMode, eps)
+	return r.probe(channelMode, eps, includeExempt)
 }
 
 func RelaunchHost(proc HostProc) error {
@@ -392,7 +411,12 @@ func RelaunchHost(proc HostProc) error {
 }
 
 func NewRelaunchController() *RelaunchController {
-	return &RelaunchController{ignored: map[int]bool{}, exemptByChan: map[string]int{}, knownNonHost: map[int]bool{}}
+	return &RelaunchController{
+		ignored:      map[int]bool{},
+		exemptByChan: map[string]int{},
+		knownNonHost: map[int]bool{},
+		knownHosts:   map[int]cachedHost{},
+	}
 }
 
 func (r *RelaunchController) prune() {
@@ -411,6 +435,11 @@ func (r *RelaunchController) prune() {
 			delete(r.knownNonHost, pid)
 		}
 	}
+	for pid := range r.knownHosts {
+		if !shared.IsPidAlive(pid) {
+			delete(r.knownHosts, pid)
+		}
+	}
 }
 
 func findEndpoint(eps []bundle.Endpoint, ch string) *bundle.Endpoint {
@@ -422,65 +451,121 @@ func findEndpoint(eps []bundle.Endpoint, ch string) *bundle.Endpoint {
 	return nil
 }
 
-func (r *RelaunchController) probe(channelMode string, eps []bundle.Endpoint) []HostProc {
+func (r *RelaunchController) probe(channelMode string, eps []bundle.Endpoint, includeExempt bool) []HostProc {
+	if r.ignored == nil {
+		r.ignored = map[int]bool{}
+	}
+	if r.exemptByChan == nil {
+		r.exemptByChan = map[string]int{}
+	}
+	if r.knownNonHost == nil {
+		r.knownNonHost = map[int]bool{}
+	}
+	if r.knownHosts == nil {
+		r.knownHosts = map[int]cachedHost{}
+	}
 	allowStable := channelMode != "insiders"
 	allowInsiders := channelMode != "stable"
 	switch runtime.GOOS {
 	case "darwin", "linux":
+		stableEp := findEndpoint(eps, "stable")
+		insEp := findEndpoint(eps, "insiders")
+		sPid, iPid := r.exemptByChan["stable"], r.exemptByChan["insiders"]
+		needStable := allowStable && !(stableEp != nil && shared.ReadPortFromFile(stableEp.PortFile) > 0) && (includeExempt || !(sPid != 0 && shared.IsPidAlive(sPid)))
+		needInsiders := allowInsiders && insEp != nil && insEp.ChannelInstalled && shared.ReadPortFromFile(insEp.PortFile) == 0 && (includeExempt || !(iPid != 0 && shared.IsPidAlive(iPid)))
+		if !needStable && !needInsiders {
+			return nil
+		}
 		res := shared.RunCmd(2500*time.Millisecond, "ps", "-axo", "pid=,etime=,command=")
 		if res.Status != 0 || res.Stdout == "" {
 			return nil
 		}
-		return ParsePosixHostProcs(runtime.GOOS, res.Stdout, allowStable, allowInsiders)
+		return ParsePosixHostProcs(runtime.GOOS, res.Stdout, needStable, needInsiders)
 	case "windows":
 		type spec struct{ ch, img string }
 		var specs []spec
 		stableEp := findEndpoint(eps, "stable")
 		insEp := findEndpoint(eps, "insiders")
 		sPid, iPid := r.exemptByChan["stable"], r.exemptByChan["insiders"]
-		if allowStable && !(stableEp != nil && shared.ReadPortFromFile(stableEp.PortFile) > 0) && !(sPid != 0 && shared.IsPidAlive(sPid)) {
+		if allowStable && !(stableEp != nil && shared.ReadPortFromFile(stableEp.PortFile) > 0) && (includeExempt || !(sPid != 0 && shared.IsPidAlive(sPid))) {
 			specs = append(specs, spec{"stable", "Antigravity.exe"})
 		}
-		if allowInsiders && insEp != nil && insEp.ChannelInstalled && shared.ReadPortFromFile(insEp.PortFile) == 0 && !(iPid != 0 && shared.IsPidAlive(iPid)) {
+		if allowInsiders && insEp != nil && insEp.ChannelInstalled && shared.ReadPortFromFile(insEp.PortFile) == 0 && (includeExempt || !(iPid != 0 && shared.IsPidAlive(iPid))) {
 			specs = append(specs, spec{"insiders", "Antigravity - Insiders.exe"})
 		}
 		if len(specs) == 0 {
 			return nil
 		}
-		candidates := 0
-		for _, s := range specs {
-			tl := shared.RunCmd(2500*time.Millisecond, "tasklist", "/FI", "IMAGENAME eq "+s.img, "/FO", "CSV", "/NH")
-			if tl.Status != 0 {
-				continue
+		now := time.Now()
+		unknownCount := 0
+		var cachedOut []HostProc
+		seenCached := map[int]bool{}
+		inspectPid := func(p int) {
+			if p <= 0 || r.knownNonHost[p] {
+				return
 			}
-			for _, row := range strings.Split(tl.Stdout, "\n") {
-				cm := tasklistRowRe.FindStringSubmatch(strings.TrimSpace(row))
-				if cm != nil && strings.EqualFold(cm[1], s.img) {
-					p, _ := strconv.Atoi(cm[2])
-					if p > 0 && !r.ignored[p] && !r.knownNonHost[p] {
-						candidates++
+			if !includeExempt && r.ignored[p] {
+				return
+			}
+			if ch, ok := r.knownHosts[p]; ok {
+				if !seenCached[p] && ((ch.proc.Channel == "stable" && allowStable) || (ch.proc.Channel == "insiders" && allowInsiders)) {
+					seenCached[p] = true
+					cp := ch.proc
+					if !math.IsInf(cp.ElapsedSec, 0) && !math.IsNaN(cp.ElapsedSec) {
+						cp.ElapsedSec += now.Sub(ch.observedAt).Seconds()
+					}
+					cachedOut = append(cachedOut, cp)
+				}
+				return
+			}
+			unknownCount++
+		}
+		imgNames := make([]string, len(specs))
+		for i, s := range specs {
+			imgNames[i] = s.img
+		}
+		if pids, ok := shared.FindWindowsPidsByImageNames(imgNames); ok {
+			for _, p := range pids {
+				inspectPid(p)
+			}
+		} else {
+			for _, s := range specs {
+				tl := shared.RunCmd(2500*time.Millisecond, "tasklist", "/FI", "IMAGENAME eq "+s.img, "/FO", "CSV", "/NH")
+				if tl.Status != 0 {
+					continue
+				}
+				for _, row := range strings.Split(tl.Stdout, "\n") {
+					cm := tasklistRowRe.FindStringSubmatch(strings.TrimSpace(row))
+					if cm != nil && strings.EqualFold(cm[1], s.img) {
+						p, _ := strconv.Atoi(cm[2])
+						inspectPid(p)
 					}
 				}
 			}
 		}
-		if candidates == 0 {
-			return nil
+		if unknownCount == 0 {
+			return cachedOut
 		}
 		cim := RunPowerShell(5*time.Second, WinHostProbeScript)
 		if cim.Status != 0 || strings.TrimSpace(cim.Stdout) == "" {
-			return nil
+			return cachedOut
 		}
 		hosts, nonHost, ok := ParseWinHostProbe(cim.Stdout)
 		if !ok {
-			return nil
+			return cachedOut
 		}
+		observed := time.Now()
 		for _, p := range nonHost {
 			r.knownNonHost[p] = true
+			delete(r.knownHosts, p)
 		}
 		var out []HostProc
 		for _, h := range hosts {
 			if h.HasCdpFlag && h.Pid > 0 {
 				r.knownNonHost[h.Pid] = true
+				delete(r.knownHosts, h.Pid)
+			} else if h.Pid > 0 && h.ExePath != "" {
+				r.knownHosts[h.Pid] = cachedHost{proc: h, observedAt: observed}
 			}
 			if h.Pid > 0 && h.ExePath != "" && ((h.Channel == "stable" && allowStable) || (h.Channel == "insiders" && allowInsiders)) {
 				out = append(out, h)
@@ -523,63 +608,70 @@ func (r *RelaunchController) MaybeAutoRelaunch(cfg bundle.ActiveConfig, safeMode
 		return false
 	}
 	r.prune()
-	procs := r.listProcs(cfg.Channel, cfg.Endpoints)
+	procs := r.listProcs(cfg.Channel, cfg.Endpoints, false)
+	var guard RelaunchGuard
+	guardLoaded := false
+	now := time.Now()
 	for i := range procs {
 		proc := procs[i]
+		if proc.HasCdpFlag || r.ignored[proc.Pid] {
+			continue
+		}
 		ep := findEndpoint(cfg.Endpoints, proc.Channel)
 		if ep == nil && len(cfg.Endpoints) > 0 {
 			ep = &cfg.Endpoints[0]
 		}
 		hasPort := ep != nil && shared.ReadPortFromFile(ep.PortFile) > 0
+		if hasPort {
+			continue
+		}
 		convDir := ""
 		if ep != nil {
 			convDir = ep.ConversationsDir
 		}
-		guard := ReadRelaunchGuard()
-		now := time.Now()
+		if !guardLoaded {
+			guard = ReadRelaunchGuard()
+			guardLoaded = true
+		}
 
-		if !hasPort && !proc.HasCdpFlag {
-			if pa, ok := ReadPendingActivation(r.PendingFile, now); ok {
-				if pa.Pid != 0 && pa.Pid != proc.Pid {
-					_ = os.Remove(r.PendingFile)
-				} else {
-					minAge := pendingMinAge
-					if pa.Reason == "cold-start-active-wal" {
-						minAge = 0
-					}
-					if now.Sub(time.UnixMilli(int64(pa.CreatedAtMs))) < minAge || HasActiveConversationWalWrite(convDir, PendingIdleWindow) {
-						continue
-					}
-					if isCooldownActive(proc.Pid, guard, float64(now.UnixMilli())) {
-						_ = os.Remove(r.PendingFile)
-						r.ignored[proc.Pid] = true
-						r.exemptByChan[proc.Channel] = proc.Pid
-						continue
-					}
-					_ = os.Remove(r.PendingFile)
-					reason := pa.Reason
-					if reason == "" {
-						reason = "post-install-activation"
-					}
-					if r.relaunchProc(proc, reason, guard, now) == nil {
-						return true
-					}
+		if pa, ok := ReadPendingActivation(r.PendingFile, now); ok {
+			if pa.Pid != 0 && pa.Pid != proc.Pid {
+				_ = os.Remove(r.PendingFile)
+			} else {
+				minAge := pendingMinAge
+				if pa.Reason == "cold-start-active-wal" {
+					minAge = 0
+				}
+				if now.Sub(time.UnixMilli(int64(pa.CreatedAtMs))) < minAge || HasActiveConversationWalWrite(convDir, PendingIdleWindow) {
 					continue
 				}
+				if isCooldownActive(proc.Pid, guard, float64(now.UnixMilli())) {
+					_ = os.Remove(r.PendingFile)
+					r.ignored[proc.Pid] = true
+					r.exemptByChan[proc.Channel] = proc.Pid
+					continue
+				}
+				_ = os.Remove(r.PendingFile)
+				reason := pa.Reason
+				if reason == "" {
+					reason = "post-install-activation"
+				}
+				if r.relaunchProc(proc, reason, guard, now) == nil {
+					return true
+				}
+				continue
 			}
 		}
 
-		hasWal := false
-		if !hasPort {
-			hasWal = HasActiveConversationWalWrite(convDir, 15*time.Second)
-		}
-		d := evaluateColdStart(&proc, hasPort, hasWal, guard, float64(now.UnixMilli()), r.ignored[proc.Pid], r.MinColdStartWindowSec)
+		hasWal := HasActiveConversationWalWrite(convDir, 15*time.Second)
+		d := evaluateColdStart(&proc, hasPort, hasWal, guard, float64(now.UnixMilli()), false, r.MinColdStartWindowSec)
 		if d.Action == "skip" {
 			continue
 		}
 		if d.Action == "defer" {
 			if r.PendingFile != "" {
 				if err := WritePendingActivationForPid(r.PendingFile, "cold-start-active-wal", proc.Pid); err == nil {
+					r.pendingCleared = false
 					fmt.Printf("[Daemon] Deferred cold-start auto-relaunch for PID %d: active conversation WAL write within 15s; will retry once idle.\n", proc.Pid)
 					continue
 				}
@@ -619,7 +711,7 @@ func (r *RelaunchController) RelaunchNow(cfg bundle.ActiveConfig, force bool) (b
 		return false, fmt.Errorf("正在重启 Antigravity，请稍候")
 	}
 	r.prune()
-	procs := r.listProcs(cfg.Channel, cfg.Endpoints)
+	procs := r.listProcs(cfg.Channel, cfg.Endpoints, true)
 	if len(procs) == 0 {
 		return false, fmt.Errorf("未检测到运行中的 Antigravity 进程")
 	}
@@ -644,7 +736,10 @@ func (r *RelaunchController) RelaunchNow(cfg bundle.ActiveConfig, force bool) (b
 	if !force && targetEp != nil && HasActiveConversationWalWrite(targetEp.ConversationsDir, 15*time.Second) {
 		return true, fmt.Errorf("检测到有对话正在运行，再次点击可强制重启")
 	}
-	r.ClearPending()
+	if r.PendingFile != "" && shared.FileExists(r.PendingFile) {
+		_ = os.Remove(r.PendingFile)
+	}
+	r.pendingCleared = true
 	guard := ReadRelaunchGuard()
 	if err := r.relaunchProc(*target, "manual-pane-relaunch", guard, time.Now()); err != nil {
 		return false, fmt.Errorf("重启 Antigravity 失败：%v", err)

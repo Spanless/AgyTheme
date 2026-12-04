@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +33,7 @@ type DoctorStatus struct {
 const defaultMaxMetricsStreams = 2
 
 type sseStream struct {
+	cid   string
 	evict chan struct{}
 	once  sync.Once
 }
@@ -53,9 +54,11 @@ type API struct {
 	OpenDir         func(dir string) error
 	Metrics         func(cid string) (*metrics.Payload, bool)
 	WatchCid        func(cid string)
+	SetPaneWatched  func(cids []string)
 	Subscribe       func() (<-chan string, func())
 	MaxStreams      int
 
+	cfgMu    sync.Mutex
 	streamMu sync.Mutex
 	streams  []*sseStream
 }
@@ -257,7 +260,28 @@ func (a *API) handle(w http.ResponseWriter, r *http.Request) bool {
 		if cid != "" && a.Metrics != nil {
 			payload, ready = a.Metrics(cid)
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"cid": cid, "ready": ready, "payload": payload})
+		var raw []byte
+		if payload != nil {
+			if b, err := payload.RawPaneJSON(); err == nil {
+				raw = b
+			}
+		}
+		cidJSON, _ := json.Marshal(cid)
+		buf := make([]byte, 0, 48+len(cidJSON)+len(raw))
+		buf = append(buf, `{"cid":`...)
+		buf = append(buf, cidJSON...)
+		buf = append(buf, `,"ready":`...)
+		buf = strconv.AppendBool(buf, ready)
+		buf = append(buf, `,"payload":`...)
+		if len(raw) > 0 {
+			buf = append(buf, raw...)
+		} else {
+			buf = append(buf, "null"...)
+		}
+		buf = append(buf, "}\n"...)
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(buf)
 		return true
 	case "/api/metrics/stream":
 		if r.Method != http.MethodGet {
@@ -302,39 +326,22 @@ func (a *API) readAutoUpdate() bool {
 func (a *API) readThemes() themesView {
 	raw := map[string]any{}
 	shared.ReadJSONFile(filepath.Join(a.RootDir, "user", "config.json"), &raw)
-	packs := a.themeSource().DiscoverThemes()
-	manifests := make([]bundle.ThemeManifest, 0, len(packs))
-	for _, p := range packs {
-		manifests = append(manifests, p.Manifest)
-	}
+	manifests := a.themeSource().ThemeManifests()
 	rawTheme, _ := raw["theme"].(string)
 	return themesView{
-		Active: bundle.ResolveThemeID(rawTheme, packs),
+		Active: bundle.ResolveThemeIDFromManifests(rawTheme, manifests),
 		Themes: manifests,
 	}
 }
 
 func (a *API) readThemeCSS(requested, scope string) string {
-	packs := a.themeSource().DiscoverThemes()
-	if len(packs) == 0 {
-		return ""
-	}
 	want := strings.TrimSpace(requested)
 	if want == "" {
 		raw := map[string]any{}
 		shared.ReadJSONFile(filepath.Join(a.RootDir, "user", "config.json"), &raw)
 		want, _ = raw["theme"].(string)
 	}
-	id := bundle.ResolveThemeID(want, packs)
-	var pack bundle.ThemePack
-	found := false
-	for _, p := range packs {
-		if p.Manifest.ID == id {
-			pack = p
-			found = true
-			break
-		}
-	}
+	pack, found := a.themeSource().FindThemePack(want)
 	if !found {
 		return ""
 	}
@@ -352,29 +359,40 @@ func (a *API) readSettings() settingsView {
 	cfgPath := filepath.Join(a.RootDir, "user", "config.json")
 	raw := map[string]any{}
 	shared.ReadJSONFile(cfgPath, &raw)
+	return a.buildSettingsView(func(k string) (any, bool) {
+		v, ok := raw[k]
+		return v, ok
+	})
+}
 
-	packs := a.themeSource().DiscoverThemes()
-	manifests := make([]bundle.ThemeManifest, 0, len(packs))
-	for _, p := range packs {
-		manifests = append(manifests, p.Manifest)
+func (a *API) buildSettingsView(get func(string) (any, bool)) settingsView {
+	manifests := a.themeSource().ThemeManifests()
+	var rawTheme string
+	if v, ok := get("theme"); ok {
+		rawTheme, _ = v.(string)
 	}
-	rawTheme, _ := raw["theme"].(string)
-	themeID := bundle.ResolveThemeID(rawTheme, packs)
+	themeID := bundle.ResolveThemeIDFromManifests(rawTheme, manifests)
 
 	layout := "compact"
-	if s, ok := raw["telemetryLayout"].(string); ok && (s == "compact" || s == "detailed") {
-		layout = s
+	if v, ok := get("telemetryLayout"); ok {
+		if s, ok := v.(string); ok && (s == "compact" || s == "detailed") {
+			layout = s
+		}
 	}
 	cacheMode := "session"
-	if s, ok := raw["telemetryCacheMode"].(string); ok && (s == "session" || s == "step") {
-		cacheMode = s
+	if v, ok := get("telemetryCacheMode"); ok {
+		if s, ok := v.(string); ok && (s == "session" || s == "step") {
+			cacheMode = s
+		}
 	}
 	dynamicBackground := true
-	if v, ok := raw["dynamicBackground"].(bool); ok {
-		dynamicBackground = v
+	if v, ok := get("dynamicBackground"); ok {
+		if b, ok := v.(bool); ok {
+			dynamicBackground = b
+		}
 	}
 	autoUpdate := false
-	if v, ok := raw["autoUpdate"]; ok {
+	if v, ok := get("autoUpdate"); ok {
 		autoUpdate = bundle.Truthy(v)
 	}
 
@@ -382,10 +400,19 @@ func (a *API) readSettings() settingsView {
 	for _, k := range bundle.ModuleKeys {
 		mods[k] = true
 	}
-	if m, ok := raw["modules"].(map[string]any); ok {
-		for _, k := range bundle.ModuleKeys {
-			if v, exists := m[k]; exists {
-				mods[k] = bundle.Truthy(v)
+	if rawMods, ok := get("modules"); ok {
+		switch m := rawMods.(type) {
+		case map[string]any:
+			for _, k := range bundle.ModuleKeys {
+				if v, exists := m[k]; exists {
+					mods[k] = bundle.Truthy(v)
+				}
+			}
+		case *shared.OrderedMap:
+			for _, k := range bundle.ModuleKeys {
+				if v, exists := m.Get(k); exists {
+					mods[k] = bundle.Truthy(v)
+				}
 			}
 		}
 	}
@@ -440,8 +467,8 @@ func (a *API) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 	if patch.Theme != nil {
 		want := strings.TrimSpace(*patch.Theme)
 		found := false
-		for _, p := range a.themeSource().DiscoverThemes() {
-			if p.Manifest.ID == want {
+		for _, m := range a.themeSource().ThemeManifests() {
+			if m.ID == want {
 				found = true
 				break
 			}
@@ -467,6 +494,7 @@ func (a *API) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	a.cfgMu.Lock()
 	doc := shared.NewOrderedMap()
 	if raw, err := os.ReadFile(cfgPath); err == nil {
 		_ = json.Unmarshal([]byte(shared.StripUtf8Bom(string(raw))), doc)
@@ -501,7 +529,9 @@ func (a *API) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 		doc.Set("modules", mods)
 	}
 
-	if err := installer.WriteFileAtomic(cfgPath, shared.MarshalPretty(doc, "  "), 0o600); err != nil {
+	err := installer.WriteFileAtomic(cfgPath, shared.MarshalPretty(doc, "  "), 0o600)
+	a.cfgMu.Unlock()
+	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
@@ -511,15 +541,38 @@ func (a *API) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 	if patch.AutoUpdate != nil && *patch.AutoUpdate && a.Updater != nil {
 		a.Updater.MaybeAutoApplyCached()
 	}
-	writeJSON(w, http.StatusOK, a.readSettings())
+	writeJSON(w, http.StatusOK, a.buildSettingsView(doc.Get))
 }
 
-func (a *API) registerStream() (*sseStream, func()) {
+func (a *API) activeStreamCidsLocked() []string {
+	if len(a.streams) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(a.streams))
+	for _, s := range a.streams {
+		if s.cid == "" {
+			continue
+		}
+		dup := false
+		for _, existing := range out {
+			if existing == s.cid {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			out = append(out, s.cid)
+		}
+	}
+	return out
+}
+
+func (a *API) registerStream(cid string) (*sseStream, func()) {
 	limit := a.MaxStreams
 	if limit <= 0 {
 		limit = defaultMaxMetricsStreams
 	}
-	cur := &sseStream{evict: make(chan struct{})}
+	cur := &sseStream{cid: cid, evict: make(chan struct{})}
 	a.streamMu.Lock()
 	a.streams = append(a.streams, cur)
 	var evicted []*sseStream
@@ -527,9 +580,15 @@ func (a *API) registerStream() (*sseStream, func()) {
 		evicted = append(evicted, a.streams[0])
 		a.streams = a.streams[1:]
 	}
+	activeCids := a.activeStreamCidsLocked()
 	a.streamMu.Unlock()
 	for _, old := range evicted {
 		old.close()
+	}
+	if a.SetPaneWatched != nil {
+		a.SetPaneWatched(activeCids)
+	} else if cid != "" && a.WatchCid != nil {
+		a.WatchCid(cid)
 	}
 	release := func() {
 		a.streamMu.Lock()
@@ -539,7 +598,11 @@ func (a *API) registerStream() (*sseStream, func()) {
 				break
 			}
 		}
+		remaining := a.activeStreamCidsLocked()
 		a.streamMu.Unlock()
+		if a.SetPaneWatched != nil {
+			a.SetPaneWatched(remaining)
+		}
 	}
 	return cur, release
 }
@@ -550,43 +613,15 @@ func (a *API) handleMetricsStream(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
 		return
 	}
+	cid := strings.TrimSpace(r.URL.Query().Get("cid"))
 	// Cap concurrent SSE streams so hidden iframes cannot exhaust Chromium's 6-connection HTTP/1.1 pool.
-	cur, releaseStream := a.registerStream()
+	cur, releaseStream := a.registerStream(cid)
 	defer releaseStream()
 
-	cid := strings.TrimSpace(r.URL.Query().Get("cid"))
-	if cid != "" && a.WatchCid != nil {
-		a.WatchCid(cid)
-	}
 	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Connection", "keep-alive")
 	w.WriteHeader(http.StatusOK)
-
-	lastSig := ""
-	push := func(force bool) {
-		if cid == "" || a.Metrics == nil {
-			return
-		}
-		p, ready := a.Metrics(cid)
-		if !ready || p == nil {
-			return
-		}
-		if !force && p.Sig != "" && p.Sig == lastSig {
-			return
-		}
-		lastSig = p.Sig
-		raw, err := shared.MarshalNoEscape(p)
-		if err != nil {
-			return
-		}
-		_, _ = fmt.Fprintf(w, "event: metrics\ndata: %s\n\n", raw)
-		flusher.Flush()
-	}
-
-	push(true)
-	_, _ = fmt.Fprint(w, "event: ping\ndata: 1\n\n")
-	flusher.Flush()
 
 	var ch <-chan string
 	var unsub func()
@@ -594,6 +629,44 @@ func (a *API) handleMetricsStream(w http.ResponseWriter, r *http.Request) {
 		ch, unsub = a.Subscribe()
 		defer unsub()
 	}
+
+	lastSig := ""
+	push := func(force bool) bool {
+		if cid == "" || a.Metrics == nil {
+			return true
+		}
+		p, ready := a.Metrics(cid)
+		if !ready || p == nil {
+			return true
+		}
+		if !force && p.Sig != "" && p.Sig == lastSig {
+			return true
+		}
+		lastSig = p.Sig
+		raw, err := p.RawPaneJSON()
+		if err != nil {
+			return true
+		}
+		if _, err := io.WriteString(w, "event: metrics\ndata: "); err != nil {
+			return false
+		}
+		if _, err := w.Write(raw); err != nil {
+			return false
+		}
+		if _, err := io.WriteString(w, "\n\n"); err != nil {
+			return false
+		}
+		flusher.Flush()
+		return true
+	}
+
+	if !push(true) {
+		return
+	}
+	if _, err := io.WriteString(w, "event: ping\ndata: 1\n\n"); err != nil {
+		return
+	}
+	flusher.Flush()
 
 	pingTicker := time.NewTicker(30 * time.Second)
 	defer pingTicker.Stop()
@@ -603,15 +676,19 @@ func (a *API) handleMetricsStream(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-cur.evict:
-			_, _ = fmt.Fprint(w, "event: replaced\ndata: 1\n\n")
+			_, _ = io.WriteString(w, "event: replaced\ndata: 1\n\n")
 			flusher.Flush()
 			return
 		case changedCid := <-ch:
 			if changedCid == cid || changedCid == "*" {
-				push(changedCid == "*")
+				if !push(false) {
+					return
+				}
 			}
 		case <-pingTicker.C:
-			_, _ = fmt.Fprint(w, "event: ping\ndata: 1\n\n")
+			if _, err := io.WriteString(w, "event: ping\ndata: 1\n\n"); err != nil {
+				return
+			}
 			flusher.Flush()
 		}
 	}

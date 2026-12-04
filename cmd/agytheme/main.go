@@ -244,7 +244,7 @@ func runDaemonOnce(targetDir string, extra []string, inherit bool) {
 	_ = cmd.Run()
 }
 
-func waitForSidecarTakeover(channel string, prevPid int, prevVersion string, timeout time.Duration) bool {
+func waitForSidecarTakeover(env installer.Env, prevPid int, prevVersion string, timeout time.Duration) bool {
 	deadline := time.Now().Add(timeout)
 	pidFile := daemon.PidFile("")
 	newPidSeen := false
@@ -252,7 +252,6 @@ func waitForSidecarTakeover(channel string, prevPid int, prevVersion string, tim
 		pid := shared.ReadPidFile(pidFile)
 		if pid > 0 && pid != prevPid && shared.IsPidAlive(pid) {
 			newPidSeen = true
-			env := installer.DetectEnvironment(channel)
 			live := installer.InspectLiveWindow(&env, "", 0)
 			if live.Reachable {
 				curVer, _ := live.StateValue("version").(string)
@@ -412,8 +411,8 @@ func installBinary(dst, prev string) (any, error) {
 		return nil, err
 	}
 	var backup any
-	if shared.FileExists(dst) {
-		if fileSHA(dst) == fileSHA(self) {
+	if dstInfo, err := os.Stat(dst); err == nil {
+		if selfInfo, sErr := os.Stat(self); sErr == nil && dstInfo.Size() == selfInfo.Size() && fileSHA(dst) == fileSHA(self) {
 			return nil, nil
 		}
 		if err := os.Remove(prev); err != nil && !os.IsNotExist(err) {
@@ -627,7 +626,7 @@ func runInstall(args cliArgs) {
 	// Give Antigravity's plugin host a moment to restart the sidecar with its live web UI & StudioURL before falling back to a one-shot daemon injection (which lacks SidePane/StudioURL).
 	sidecarTookOver := false
 	if pluginState.Enabled && (preLive.Reachable || preEnv.CdpStatus == "ready") {
-		sidecarTookOver = waitForSidecarTakeover(chStr, prevSidecarPid, preVersion, 4500*time.Millisecond)
+		sidecarTookOver = waitForSidecarTakeover(preEnv, prevSidecarPid, preVersion, 4500*time.Millisecond)
 	}
 	if !sidecarTookOver {
 		runDaemonOnce(targetDir, nil, true)

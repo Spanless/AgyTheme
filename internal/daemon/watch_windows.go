@@ -1,0 +1,94 @@
+//go:build windows
+
+package daemon
+
+import (
+	"os"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"golang.org/x/sys/windows"
+)
+
+// startConfigWatcher watches directories holding config.json/custom.css/state.json via Win32
+// change notifications so external edits trigger Sync immediately without tight polling.
+func startConfigWatcher(dirs []string, onChange func()) (func(), bool) {
+	const notifyMask = windows.FILE_NOTIFY_CHANGE_FILE_NAME |
+		windows.FILE_NOTIFY_CHANGE_LAST_WRITE |
+		windows.FILE_NOTIFY_CHANGE_SIZE
+
+	stopEv, err := windows.CreateEvent(nil, 1, 0, nil)
+	if err != nil {
+		return func() {}, false
+	}
+
+	handles := []windows.Handle{stopEv}
+	seen := map[string]bool{}
+	for _, dir := range dirs {
+		if dir == "" || seen[dir] {
+			continue
+		}
+		seen[dir] = true
+		fi, statErr := os.Stat(dir)
+		if statErr != nil || !fi.IsDir() {
+			continue
+		}
+		h, fErr := windows.FindFirstChangeNotification(dir, false, notifyMask)
+		if fErr != nil || h == windows.InvalidHandle {
+			continue
+		}
+		handles = append(handles, h)
+	}
+	if len(handles) < 2 {
+		_ = windows.CloseHandle(stopEv)
+		return func() {}, false
+	}
+
+	var stopped atomic.Bool
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer func() {
+			for i := 1; i < len(handles); i++ {
+				_ = windows.FindCloseChangeNotification(handles[i])
+			}
+			_ = windows.CloseHandle(stopEv)
+		}()
+		var debounce *time.Timer
+		for {
+			event, waitErr := windows.WaitForMultipleObjects(handles, false, windows.INFINITE)
+			if waitErr != nil || event == windows.WAIT_OBJECT_0 {
+				if debounce != nil {
+					debounce.Stop()
+				}
+				return
+			}
+			idx := int(event - windows.WAIT_OBJECT_0)
+			if idx < 1 || idx >= len(handles) {
+				continue
+			}
+			if err := windows.FindNextChangeNotification(handles[idx]); err != nil {
+				return
+			}
+			// Coalesce atomic temp-write + rename bursts into one Sync wake.
+			if debounce != nil {
+				debounce.Stop()
+			}
+			debounce = time.AfterFunc(30*time.Millisecond, func() {
+				if !stopped.Load() {
+					onChange()
+				}
+			})
+		}
+	}()
+
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			stopped.Store(true)
+			_ = windows.SetEvent(stopEv)
+			<-done
+		})
+	}, true
+}

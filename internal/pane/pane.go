@@ -113,7 +113,7 @@ func ListenFromEnvWithAPI(page *bundle.PanePage, api *API) (addr string, stop fu
 	if err != nil {
 		return "", nil, err
 	}
-	srv := &http.Server{Handler: NewHandlerWithAPI(page, token, api), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: NewHandlerWithAPI(page, token, api), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
 	return ln.Addr().String(), func() { _ = srv.Close() }, nil
 }

@@ -1,11 +1,18 @@
 package cdp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"sync"
 	"time"
 )
+
+type rpcRequest struct {
+	ID     int    `json:"id"`
+	Method string `json:"method"`
+	Params any    `json:"params"`
+}
 
 type Message struct {
 	ID     int             `json:"id,omitempty"`
@@ -55,36 +62,50 @@ func (m *Message) ExceptionText() (string, bool) {
 }
 
 type Conn struct {
-	ws      *wsConn
-	ctx     context.Context
-	cancel  context.CancelFunc
-	mu      sync.Mutex
-	nextID  int
-	pending map[int]chan *Message
-	events  chan *Message
-	done    chan struct{}
+	ws          *wsConn
+	ctx         context.Context
+	cancel      context.CancelFunc
+	mu          sync.Mutex
+	nextID      int
+	pending     map[int]chan *Message
+	events      chan *Message
+	done        chan struct{}
+	eventFilter func(method string) bool
+}
+
+var rpcEncodeBufPool = sync.Pool{
+	New: func() any {
+		return bytes.NewBuffer(make([]byte, 0, 4096))
+	},
 }
 
 const SendTimeout = 2500 * time.Millisecond
 
 func Dial(ctx context.Context, wsURL string) (*Conn, error) {
+	return DialWithFilter(ctx, wsURL, nil)
+}
+
+func DialWithFilter(ctx context.Context, wsURL string, filter func(method string) bool) (*Conn, error) {
 	ws, err := wsDial(ctx, wsURL)
 	if err != nil {
 		return nil, err
 	}
 	cctx, cancel := context.WithCancel(context.Background())
 	c := &Conn{
-		ws:      ws,
-		ctx:     cctx,
-		cancel:  cancel,
-		nextID:  1,
-		pending: map[int]chan *Message{},
-		events:  make(chan *Message, 512),
-		done:    make(chan struct{}),
+		ws:          ws,
+		ctx:         cctx,
+		cancel:      cancel,
+		nextID:      1,
+		pending:     map[int]chan *Message{},
+		events:      make(chan *Message, 512),
+		done:        make(chan struct{}),
+		eventFilter: filter,
 	}
 	go c.readLoop()
 	return c, nil
 }
+
+var cdpMethodPrefix = []byte(`{"method":"`)
 
 func (c *Conn) readLoop() {
 	defer func() {
@@ -103,6 +124,15 @@ func (c *Conn) readLoop() {
 		if err != nil {
 			return
 		}
+		// Fast-path drop of unhandled Chromium events before allocating/decoding large Params payloads.
+		if c.eventFilter != nil && bytes.HasPrefix(data, cdpMethodPrefix) {
+			if end := bytes.IndexByte(data[len(cdpMethodPrefix):], '"'); end > 0 {
+				method := string(data[len(cdpMethodPrefix) : len(cdpMethodPrefix)+end])
+				if !c.eventFilter(method) {
+					continue
+				}
+			}
+		}
 		var msg Message
 		if json.Unmarshal(data, &msg) != nil {
 			continue
@@ -120,6 +150,9 @@ func (c *Conn) readLoop() {
 			continue
 		}
 		if msg.Method != "" {
+			if c.eventFilter != nil && !c.eventFilter(msg.Method) {
+				continue
+			}
 			select {
 			case c.events <- &msg:
 			default:
@@ -147,15 +180,27 @@ func (c *Conn) Send(method string, params any) *Message {
 	ch := make(chan *Message, 1)
 	c.pending[id] = ch
 	c.mu.Unlock()
-	data, err := json.Marshal(map[string]any{"id": id, "method": method, "params": params})
+	buf := rpcEncodeBufPool.Get().(*bytes.Buffer)
+	buf.Reset()
+	enc := json.NewEncoder(buf)
+	enc.SetEscapeHTML(false)
+	err := enc.Encode(rpcRequest{ID: id, Method: method, Params: params})
 	if err != nil {
+		if buf.Cap() <= 2<<20 {
+			rpcEncodeBufPool.Put(buf)
+		}
 		c.drop(id)
 		return nil
 	}
+	data := bytes.TrimSuffix(buf.Bytes(), []byte("\n"))
 	wctx, cancel := context.WithTimeout(c.ctx, SendTimeout)
 	defer cancel()
 	deadline, _ := wctx.Deadline()
-	if err := c.ws.WriteText(data, deadline); err != nil {
+	writeErr := c.ws.WriteText(data, deadline)
+	if buf.Cap() <= 2<<20 {
+		rpcEncodeBufPool.Put(buf)
+	}
+	if writeErr != nil {
 		c.drop(id)
 		return nil
 	}

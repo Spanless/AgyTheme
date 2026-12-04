@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	randv2 "math/rand/v2"
 	"net"
 	"net/url"
 	"strings"
@@ -124,6 +125,12 @@ func (c *wsConn) Read() ([]byte, error) {
 			_ = c.writeFrame(opClose, nil, time.Now().Add(time.Second))
 			return nil, io.EOF
 		}
+		if len(msg) == 0 && fin {
+			if int64(len(payload)) > c.readLimit {
+				return nil, errors.New("websocket message too large")
+			}
+			return payload, nil
+		}
 		if int64(len(msg)+len(payload)) > c.readLimit {
 			return nil, errors.New("websocket message too large")
 		}
@@ -132,6 +139,13 @@ func (c *wsConn) Read() ([]byte, error) {
 			return msg, nil
 		}
 	}
+}
+
+var wsWriteBufPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, 0, 64<<10)
+		return &b
+	},
 }
 
 func (c *wsConn) readFrame() (fin bool, op byte, payload []byte, err error) {
@@ -172,9 +186,7 @@ func (c *wsConn) readFrame() (fin bool, op byte, payload []byte, err error) {
 		return
 	}
 	if masked {
-		for i := range payload {
-			payload[i] ^= mask[i%4]
-		}
+		xorMaskBytes(payload, mask)
 	}
 	if op != opContinuation && op != opText && op != opBinary && op != opClose && op != opPing && op != opPong {
 		err = fmt.Errorf("websocket opcode %d", op)
@@ -186,10 +198,42 @@ func (c *wsConn) WriteText(data []byte, deadline time.Time) error {
 	return c.writeFrame(opText, data, deadline)
 }
 
+func xorMaskBytes(dst []byte, mask [4]byte) {
+	n := len(dst)
+	if n >= 8 {
+		m32 := binary.LittleEndian.Uint32(mask[:])
+		m64 := uint64(m32) | (uint64(m32) << 32)
+		i := 0
+		for ; i+8 <= n; i += 8 {
+			v := binary.LittleEndian.Uint64(dst[i:])
+			binary.LittleEndian.PutUint64(dst[i:], v^m64)
+		}
+		for ; i < n; i++ {
+			dst[i] ^= mask[i&3]
+		}
+		return
+	}
+	for i := 0; i < n; i++ {
+		dst[i] ^= mask[i&3]
+	}
+}
+
 func (c *wsConn) writeFrame(op byte, data []byte, deadline time.Time) error {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
-	buf := make([]byte, 0, 14+len(data))
+	need := 14 + len(data)
+	var pooled *[]byte
+	var buf []byte
+	if need <= 2<<20 {
+		pooled = wsWriteBufPool.Get().(*[]byte)
+		if cap(*pooled) >= need {
+			buf = (*pooled)[:0]
+		} else {
+			buf = make([]byte, 0, need)
+		}
+	} else {
+		buf = make([]byte, 0, need)
+	}
 	buf = append(buf, 0x80|op)
 	switch n := len(data); {
 	case n < 126:
@@ -202,15 +246,18 @@ func (c *wsConn) writeFrame(op byte, data []byte, deadline time.Time) error {
 		buf = binary.BigEndian.AppendUint64(buf, uint64(n))
 	}
 	var mask [4]byte
-	_, _ = rand.Read(mask[:])
+	// Loopback CDP client mask; RFC 6455 only requires unpredictable masking for proxy caches.
+	binary.LittleEndian.PutUint32(mask[:], randv2.Uint32())
 	buf = append(buf, mask[:]...)
 	start := len(buf)
 	buf = append(buf, data...)
-	for i := range data {
-		buf[start+i] ^= mask[i%4]
-	}
+	xorMaskBytes(buf[start:], mask)
 	_ = c.nc.SetWriteDeadline(deadline)
 	_, err := c.nc.Write(buf)
+	if pooled != nil && cap(buf) <= 2<<20 {
+		*pooled = buf[:0]
+		wsWriteBufPool.Put(pooled)
+	}
 	return err
 }
 

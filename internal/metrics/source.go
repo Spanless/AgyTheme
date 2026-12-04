@@ -24,16 +24,23 @@ type Source struct {
 	subSeq atomic.Uint64
 }
 
+type payloadCacheKey struct {
+	version uint64
+	cfg     ReaderConfig
+}
+
 type conv struct {
 	cid    string
 	cancel context.CancelFunc
 
-	state   *convState
-	version uint64
-	failed  bool
+	mu            sync.RWMutex
+	state         *convState
+	version       uint64
+	failed        bool
+	failedPayload *Payload
 
 	cached      *Payload
-	cachedSig   string
+	cachedKey   payloadCacheKey
 	cachedUntil float64
 }
 
@@ -96,24 +103,53 @@ func (s *Source) Close() {
 // Returns ok=false while loading so the page keeps its previous display.
 func (s *Source) Payload(cid string, cfg ReaderConfig) (p *Payload, ok bool) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	c := s.convs[cid]
+	s.mu.Unlock()
 	if c == nil {
 		return nil, false
 	}
-	if c.state == nil {
-		if c.failed {
-			return &Payload{Cid: cid, CascadeID: cid}, true
-		}
-		return nil, false
-	}
-	sig := payloadSig(c.version, cfg)
 	nowMs := float64(s.now().UnixMilli())
-	if c.cached != nil && c.cachedSig == sig && (c.cachedUntil <= 0 || nowMs < c.cachedUntil) {
+	c.mu.RLock()
+	if c.state == nil {
+		if c.failed && c.failedPayload != nil {
+			fp := c.failedPayload
+			c.mu.RUnlock()
+			return fp, true
+		}
+		failed := c.failed
+		c.mu.RUnlock()
+		if !failed {
+			return nil, false
+		}
+	} else {
+		key := payloadCacheKey{version: c.version, cfg: cfg}
+		if c.cached != nil && c.cachedKey == key && (c.cachedUntil <= 0 || nowMs < c.cachedUntil) {
+			cp := c.cached
+			c.mu.RUnlock()
+			return cp, true
+		}
+		c.mu.RUnlock()
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state == nil {
+		if !c.failed {
+			return nil, false
+		}
+		if c.failedPayload == nil {
+			fp := &Payload{Cid: cid, CascadeID: cid}
+			finalizePayloadSig(fp, cfg)
+			c.failedPayload = fp
+		}
+		return c.failedPayload, true
+	}
+	key := payloadCacheKey{version: c.version, cfg: cfg}
+	if c.cached != nil && c.cachedKey == key && (c.cachedUntil <= 0 || nowMs < c.cachedUntil) {
 		return c.cached, true
 	}
-	p = buildPayload(cid, sig, c.state, cfg, nowMs)
-	c.cached, c.cachedSig, c.cachedUntil = p, sig, 0
+	p = buildPayload(cid, "", c.state, cfg, nowMs)
+	c.cached, c.cachedKey, c.cachedUntil = p, key, 0
 	if p.Status != nil {
 		c.cachedUntil = p.Status.RetryUntilMs
 	}
@@ -127,29 +163,31 @@ func (s *Source) logf(format string, args ...any) {
 }
 
 func (s *Source) publish(c *conv, st *convState) {
-	s.mu.Lock()
+	c.mu.Lock()
 	c.version++
 	if st != nil {
 		c.state = st
+		c.failedPayload = nil
 	} else if c.state == nil {
 		c.failed = true
 	}
-	s.mu.Unlock()
+	c.mu.Unlock()
 	if s.onChange != nil {
 		s.onChange(c.cid)
 	}
 }
 
-func (s *Source) edit(fn func()) {
-	s.mu.Lock()
+func (s *Source) edit(c *conv, fn func()) {
+	c.mu.Lock()
 	fn()
-	s.mu.Unlock()
+	c.mu.Unlock()
 }
 
 const (
-	followRetryMin  = time.Second
-	followRetryMax  = 30 * time.Second
-	refreshDebounce = 250 * time.Millisecond
+	followRetryMin       = time.Second
+	followRetryMax       = 30 * time.Second
+	refreshDebounce      = 250 * time.Millisecond
+	midStepPollBackoff   = 1500 * time.Millisecond
 )
 
 func (s *Source) follow(ctx context.Context, c *conv) {
@@ -183,12 +221,15 @@ func shortID(cid string) string {
 }
 
 type live struct {
-	run         string
-	runAtPull   string
-	gensChanged bool
-	streamSteps int64
-	streamGens  int64
-	rewound     bool
+	run                 string
+	runAtPull           string
+	gensChanged         bool
+	dirty               bool
+	streamSteps         int64
+	streamGens          int64
+	lastCwGenIdx        int64
+	rewound             bool
+	midStepBackoffUntil time.Time
 }
 
 func (s *Source) followOnce(ctx context.Context, c *conv) (loaded bool, err error) {
@@ -220,7 +261,7 @@ func (s *Source) followOnce(ctx context.Context, c *conv) (loaded bool, err erro
 		})
 	}()
 
-	var lv live
+	lv := live{lastCwGenIdx: -1}
 	st := &convState{}
 	select {
 	case u := <-updates:
@@ -230,32 +271,77 @@ func (s *Source) followOnce(ctx context.Context, c *conv) (loaded bool, err erro
 	case <-ctx.Done():
 		return false, ctx.Err()
 	}
-	if err := s.load(ctx, c.cid, st, &lv); err != nil {
+	if err := s.load(ctx, c, st, &lv); err != nil {
 		return false, err
 	}
 	s.publish(c, st)
 
-	var timer <-chan time.Time
+	var timer *time.Timer
+	var timerCh <-chan time.Time
+	scheduleTimer := func(d time.Duration) {
+		if timer == nil {
+			timer = time.NewTimer(d)
+			timerCh = timer.C
+		} else if d <= refreshDebounce {
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			timer.Reset(d)
+			timerCh = timer.C
+		}
+	}
+	defer func() {
+		if timer != nil {
+			timer.Stop()
+		}
+	}()
 	for {
 		select {
 		case u := <-updates:
-			s.edit(func() { s.apply(st, &lv, &u) })
-			if timer == nil {
-				timer = time.After(refreshDebounce)
+			var structural bool
+			s.edit(c, func() {
+				structural = s.apply(st, &lv, &u)
+			})
+			if structural {
+				lv.midStepBackoffUntil = time.Time{}
+				scheduleTimer(refreshDebounce)
+			} else if timerCh == nil {
+				delay := refreshDebounce
+				if !lv.midStepBackoffUntil.IsZero() {
+					if rem := lv.midStepBackoffUntil.Sub(s.now()); rem > delay {
+						delay = rem
+					}
+				}
+				scheduleTimer(delay)
 			}
-		case <-timer:
+		case <-timerCh:
+			timerCh = nil
 			timer = nil
+			changed := lv.dirty
+			lv.dirty = false
 			if lv.rewound {
 				lv.rewound = false
-				next := &convState{stepTotal: st.stepTotal, turns: slices.Clone(st.turns), compactedAt: slices.Clone(st.compactedAt), retry: st.retry, streamBreakdown: st.streamBreakdown}
-				if err := s.load(ctx, c.cid, next, &lv); err != nil {
+				lv.midStepBackoffUntil = time.Time{}
+				next := &convState{stepTotal: st.stepTotal, turns: slices.Clone(st.turns), compactedAt: slices.Clone(st.compactedAt), retry: st.retry}
+				if err := s.load(ctx, c, next, &lv); err != nil {
 					return true, err
 				}
 				st = next
-			} else if err := s.refresh(ctx, c.cid, st, &lv); err != nil {
-				return true, err
+				changed = true
+			} else {
+				refreshed, err := s.refresh(ctx, c, st, &lv)
+				if err != nil {
+					return true, err
+				}
+				changed = changed || refreshed
 			}
-			s.publish(c, st)
+			if changed {
+				lv.midStepBackoffUntil = time.Time{}
+				s.publish(c, st)
+			}
 		case err := <-streamErr:
 			return true, err
 		case <-ctx.Done():
@@ -264,46 +350,82 @@ func (s *Source) followOnce(ctx context.Context, c *conv) (loaded bool, err erro
 	}
 }
 
-func (s *Source) apply(st *convState, lv *live, u *agentStateUpdate) {
+func (s *Source) apply(st *convState, lv *live, u *agentStateUpdate) (structural bool) {
 	up := &u.Update
-	if up.Status != "" {
+	if up.Status != "" && up.Status != lv.run {
 		lv.run = up.Status
+		lv.dirty = true
+		structural = true
 	}
 	if m := up.MainTrajectoryUpdate; m != nil {
 		if m.StepsUpdate != nil && m.StepsUpdate.TotalLength != nil {
 			n := int64(*m.StepsUpdate.TotalLength)
+			if n != lv.streamSteps || n != st.stepTotal {
+				lv.dirty = true
+				structural = true
+			}
 			lv.rewound = lv.rewound || n < lv.streamSteps
 			lv.streamSteps, st.stepTotal = n, n
 		}
 		if m.GeneratorMetadatasUpdate != nil && m.GeneratorMetadatasUpdate.TotalLength != nil {
 			n := int64(*m.GeneratorMetadatasUpdate.TotalLength)
-			lv.rewound = lv.rewound || n < lv.streamGens
-			lv.streamGens = n
-			lv.gensChanged = true
+			if n != lv.streamGens {
+				lv.rewound = lv.rewound || n < lv.streamGens
+				lv.streamGens = n
+				lv.gensChanged = true
+				lv.dirty = true
+				structural = true
+			}
 		}
 	}
 	if cw := up.ContextWindowUsage; cw != nil {
 		if cw.GeneratorMetadataIndex != nil {
-			lv.gensChanged = true
+			idx := int64(*cw.GeneratorMetadataIndex)
+			if idx != lv.lastCwGenIdx {
+				lv.lastCwGenIdx = idx
+				lv.gensChanged = true
+				lv.dirty = true
+				structural = true
+			}
 		}
 		if len(cw.TokenGroups) > 0 {
-			st.streamBreakdown = &rawTokenBreakdown{
+			nextBd := &rawTokenBreakdown{
 				Groups: toRawTokenGroups(cw.TokenGroups),
 				Total:  float64(cw.EstimatedTokensUsed),
+			}
+			if !rawTokenBreakdownEqual(st.streamBreakdown, nextBd) {
+				st.streamBreakdown = nextBd
+				lv.dirty = true
+				structural = true
 			}
 		}
 	}
 	if es := up.ExecutionStatus; es != nil {
-		st.retry = nil
 		if r := es.ModelRetry; r != nil {
-			st.retry = &modelRetry{Attempt: int(r.Attempt), RetryAtMs: timestampMs(r.RetryAt), SeenMs: float64(s.now().UnixMilli())}
+			att := int(r.Attempt)
+			atMs := timestampMs(r.RetryAt)
+			if st.retry == nil || st.retry.Attempt != att || st.retry.RetryAtMs != atMs {
+				st.retry = &modelRetry{Attempt: att, RetryAtMs: atMs, SeenMs: float64(s.now().UnixMilli())}
+				lv.dirty = true
+				structural = true
+			}
+		} else if st.retry != nil {
+			st.retry = nil
+			lv.dirty = true
+			structural = true
 		}
 	}
-	if lv.run == runStatusIdle {
+	if lv.run == runStatusIdle && st.retry != nil {
 		st.retry = nil
+		lv.dirty = true
+		structural = true
 	}
 	if ci := up.CompactionInfo; ci != nil {
-		st.compactedAt = slices.Clone(ci.CompactedAtStepIndices)
+		if !slices.Equal(st.compactedAt, ci.CompactedAtStepIndices) {
+			st.compactedAt = slices.Clone(ci.CompactedAtStepIndices)
+			lv.dirty = true
+			structural = true
+		}
 	}
 	if tu := up.TurnsUpdate; tu != nil {
 		for _, t := range tu.Turns {
@@ -313,12 +435,24 @@ func (s *Source) apply(st *convState, lv *live, u *agentStateUpdate) {
 			for int64(len(st.turns)) <= t.Index {
 				st.turns = append(st.turns, turnInfo{StartStep: -1})
 			}
-			st.turns[t.Index] = turnInfo{StartStep: t.StartStepIndex, StartMs: timestampMs(t.StartTime)}
+			ti := turnInfo{StartStep: t.StartStepIndex, StartMs: timestampMs(t.StartTime)}
+			if st.turns[t.Index] != ti {
+				if int(t.Index) < len(st.turns)-1 {
+					st.invalidateTurnsCache()
+				}
+				st.turns[t.Index] = ti
+				lv.dirty = true
+				structural = true
+			}
 		}
 		if tu.TotalLength != nil && int64(*tu.TotalLength) < int64(len(st.turns)) {
 			st.turns = st.turns[:int64(*tu.TotalLength)]
+			st.invalidateTurnsCache()
+			lv.dirty = true
+			structural = true
 		}
 	}
+	return structural
 }
 
 const (
@@ -327,12 +461,14 @@ const (
 	maxStepWindow    = 600
 )
 
-func (s *Source) load(ctx context.Context, cid string, st *convState, lv *live) error {
-	gens, err := s.pullGens(ctx, cid, 0)
+func (s *Source) load(ctx context.Context, c *conv, st *convState, lv *live) error {
+	gens, genBd, err := s.pullGens(ctx, c.cid, 0)
 	if err != nil {
 		return err
 	}
 	st.gens = gens
+	st.genBreakdown = genBd
+	st.invalidateGensFrom(0)
 	lv.runAtPull = lv.run
 	lv.gensChanged = false
 	base := st.stepTotal
@@ -351,60 +487,165 @@ func (s *Source) load(ctx context.Context, cid string, st *convState, lv *live) 
 		}
 	}
 	st.stepBase = max(base, st.stepTotal-maxStepWindow, 0)
-	steps, err := s.pullSteps(ctx, cid, st.stepBase, verbosityTrimmed)
+	steps, err := s.pullSteps(ctx, c.cid, st.stepBase, verbosityTrimmed)
 	if err != nil {
 		return err
 	}
 	st.steps = steps
+	st.stepsGen++
 	st.stepTotal = max(st.stepTotal, st.stepBase+int64(len(steps)))
-	return s.readPendingSummary(ctx, cid, st)
+	_, err = s.readPendingSummary(ctx, c, st)
+	return err
 }
 
-func (s *Source) refresh(ctx context.Context, cid string, st *convState, lv *live) error {
+func slideStepWindow(st *convState) {
+	if len(st.steps) <= maxStepWindow*2 {
+		return
+	}
+	drop := len(st.steps) - maxStepWindow
+	for i := 0; i < drop; i++ {
+		s := &st.steps[i]
+		idx := st.stepBase + int64(i)
+		switch s.Type {
+		case stepTypeUserInput:
+			if st.historicalUserSteps == nil {
+				st.historicalUserSteps = make(map[int64]float64, 16)
+			}
+			if _, ok := st.historicalUserSteps[idx]; !ok {
+				st.historicalUserSteps[idx] = s.StartMs
+			}
+		case stepTypeCheckpoint:
+			if s.Status == stepStatusDone {
+				st.historicalCheckpoints = append(st.historicalCheckpoints, idx)
+			}
+		}
+		if s.ToolName != "" && isMCPSource(s.ToolSource) {
+			if st.historicalMcpNames == nil {
+				st.historicalMcpNames = make(map[string]bool, 8)
+			}
+			st.historicalMcpNames[s.ToolName] = true
+		}
+	}
+	st.steps = slices.Clone(st.steps[drop:])
+	st.stepBase += int64(drop)
+}
+
+func (s *Source) refresh(ctx context.Context, c *conv, st *convState, lv *live) (bool, error) {
 	n := len(st.gens)
+	hadStructuralGenTrigger := n == 0 || lv.gensChanged || lv.run != lv.runAtPull || lv.streamGens > int64(n)
+	wantGens := hadStructuralGenTrigger || (n > 0 && incomplete(&st.gens[n-1]))
 	from := n
 	if n > 0 && (lv.gensChanged || lv.run != lv.runAtPull || incomplete(&st.gens[n-1])) {
 		from = n - 1
 	}
-	gens, err := s.pullGens(ctx, cid, from)
-	if err != nil {
-		return err
+	var gens []GenItem
+	var genBd *rawTokenBreakdown
+	var err error
+	if wantGens {
+		gens, genBd, err = s.pullGens(ctx, c.cid, from)
+		if err != nil {
+			return false, err
+		}
+		lv.runAtPull = lv.run
+		lv.gensChanged = false
 	}
-	lv.runAtPull = lv.run
-	lv.gensChanged = false
 
 	end := st.stepBase + int64(len(st.steps))
 	stepFrom := min(end, st.stepTotal)
-	for i := range st.steps {
+	scanStart := max(0, len(st.steps)-64)
+	for i := scanStart; i < len(st.steps); i++ {
 		if idx := st.stepBase + int64(i); idx < stepFrom && !st.steps[i].settled() {
 			stepFrom = idx
 			break
 		}
 	}
 	var steps []stepInfo
+	hadNewSteps := end < st.stepTotal
 	pullSteps := stepFrom < st.stepTotal || stepFrom < end
 	if stepFrom < st.stepBase {
 		stepFrom = st.stepBase
 	}
 	if pullSteps {
-		if steps, err = s.pullSteps(ctx, cid, stepFrom, verbosityTrimmed); err != nil {
-			return err
+		if steps, err = s.pullSteps(ctx, c.cid, stepFrom, verbosityTrimmed); err != nil {
+			return false, err
 		}
 	}
-	s.edit(func() {
-		st.gens = append(st.gens[:from:from], gens...)
-		if pullSteps {
-			keep := stepFrom - st.stepBase
-			st.steps = append(st.steps[:keep:keep], steps...)
-			st.stepTotal = max(st.stepTotal, st.stepBase+int64(len(st.steps)))
+
+	gensActuallyChanged := false
+	if wantGens {
+		oldTail := st.gens[from:]
+		if len(gens) != len(oldTail) {
+			gensActuallyChanged = true
+		} else {
+			for i := range gens {
+				if !gens[i].same(&oldTail[i]) {
+					gensActuallyChanged = true
+					break
+				}
+			}
 		}
-	})
-	return s.readPendingSummary(ctx, cid, st)
+		if genBd != nil && !rawTokenBreakdownEqual(st.genBreakdown, genBd) {
+			gensActuallyChanged = true
+		}
+	}
+
+	stepsActuallyChanged := false
+	stepsMetaChanged := false
+	if pullSteps {
+		keep := int(stepFrom - st.stepBase)
+		oldTail := st.steps[keep:]
+		if len(steps) != len(oldTail) {
+			stepsActuallyChanged = true
+			stepsMetaChanged = true
+		} else {
+			for i := range steps {
+				if !steps[i].sameStruct(&oldTail[i]) {
+					stepsActuallyChanged = true
+				}
+				if !steps[i].sameMeta(&oldTail[i]) {
+					stepsMetaChanged = true
+				}
+			}
+		}
+	}
+
+	if gensActuallyChanged || stepsActuallyChanged {
+		s.edit(c, func() {
+			if gensActuallyChanged {
+				st.invalidateGensFrom(from)
+				st.gens = append(st.gens[:from], gens...)
+				if genBd != nil {
+					st.genBreakdown = genBd
+				}
+			}
+			if stepsActuallyChanged {
+				keep := stepFrom - st.stepBase
+				st.steps = append(st.steps[:keep], steps...)
+				if stepsMetaChanged {
+					st.stepsGen++
+				}
+				st.stepTotal = max(st.stepTotal, st.stepBase+int64(len(st.steps)))
+				slideStepWindow(st)
+			}
+		})
+	} else if pullSteps || wantGens {
+		// Pure mid-step heartbeat with zero structural delta: back off polling to 1.5s while streaming.
+		if !hadStructuralGenTrigger && !hadNewSteps {
+			lv.midStepBackoffUntil = s.now().Add(midStepPollBackoff)
+		}
+	}
+
+	changed := gensActuallyChanged || stepsActuallyChanged
+	sumChanged, err := s.readPendingSummary(ctx, c, st)
+	if err != nil {
+		return changed, err
+	}
+	return changed || sumChanged, nil
 }
 
 func incomplete(g *GenItem) bool { return g.Ctx == 0 && g.OutTok == 0 && g.ErrMsg == "" }
 
-func (s *Source) readPendingSummary(ctx context.Context, cid string, st *convState) error {
+func (s *Source) readPendingSummary(ctx context.Context, c *conv, st *convState) (bool, error) {
 	lastStep := -1.0
 	for i := len(st.gens) - 1; i >= 0; i-- {
 		if g := &st.gens[i]; g.Ctx > 0 || g.OutTok > 0 {
@@ -416,43 +657,50 @@ func (s *Source) readPendingSummary(ctx context.Context, cid string, st *convSta
 		cp := &st.steps[i]
 		idx := st.stepBase + int64(i)
 		if float64(idx) <= lastStep {
-			return nil
+			return false, nil
 		}
 		if cp.Type != stepTypeCheckpoint || cp.Status != stepStatusDone || cp.SummaryBytes >= 0 {
 			continue
 		}
-		full, err := s.pullSteps(ctx, cid, idx, "")
+		full, err := s.pullSteps(ctx, c.cid, idx, "")
 		if err != nil {
-			return err
+			return false, err
 		}
 		size := 0
 		if len(full) > 0 && full[0].SummaryBytes > 0 {
 			size = full[0].SummaryBytes
 		}
-		s.edit(func() { cp.SummaryBytes = size })
-		return nil
+		s.edit(c, func() { cp.SummaryBytes = size })
+		return true, nil
 	}
-	return nil
+	return false, nil
 }
 
-func (s *Source) pullGens(ctx context.Context, cid string, offset int) ([]GenItem, error) {
+func (s *Source) pullGens(ctx context.Context, cid string, offset int) ([]GenItem, *rawTokenBreakdown, error) {
 	var resp struct {
 		GeneratorMetadata []wireGen `json:"generatorMetadata"`
 	}
 	req := map[string]any{"cascadeId": cid, "generatorMetadataOffset": offset}
 	if err := s.client.call(ctx, "GetCascadeTrajectoryGeneratorMetadata", req, &resp); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]GenItem, len(resp.GeneratorMetadata))
 	for i := range resp.GeneratorMetadata {
-		out[i] = resp.GeneratorMetadata[i].genItem(int64(offset + i))
+		out[i] = resp.GeneratorMetadata[i].genItem(int64(offset+i), false)
 	}
-	return out, nil
+	var latestBd *rawTokenBreakdown
+	for i := len(resp.GeneratorMetadata) - 1; i >= 0; i-- {
+		if bd := resp.GeneratorMetadata[i].breakdown(); bd != nil {
+			latestBd = bd
+			break
+		}
+	}
+	return out, latestBd, nil
 }
 
 func (s *Source) pullSteps(ctx context.Context, cid string, offset int64, verbosity string) ([]stepInfo, error) {
 	var resp struct {
-		Steps []json.RawMessage `json:"steps"`
+		Steps []wireStep `json:"steps"`
 	}
 	req := map[string]any{"cascadeId": cid, "stepOffset": offset}
 	if verbosity != "" {
@@ -462,8 +710,8 @@ func (s *Source) pullSteps(ctx context.Context, cid string, offset int64, verbos
 		return nil, err
 	}
 	out := make([]stepInfo, len(resp.Steps))
-	for i, raw := range resp.Steps {
-		out[i] = parseStep(raw)
+	for i := range resp.Steps {
+		out[i] = resp.Steps[i].toStepInfo(0)
 	}
 	return out, nil
 }

@@ -40,3 +40,7 @@ func processCommandLine(pid int) string {
 func SpawnBreakaway(exe string, args ...string) (int, error) {
 	return SpawnDetached(exe, args...)
 }
+
+func FindWindowsPidsByImageNames([]string) ([]int, bool) {
+	return nil, false
+}

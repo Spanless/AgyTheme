@@ -34,8 +34,18 @@ func isMCPName(name string) bool {
 		strings.Contains(low, "/")
 }
 
+func containsMCPFold(s string) bool {
+	for i := 0; i+3 <= len(s); i++ {
+		c0, c1, c2 := s[i], s[i+1], s[i+2]
+		if (c0 == 'M' || c0 == 'm') && (c1 == 'C' || c1 == 'c') && (c2 == 'P' || c2 == 'p') {
+			return true
+		}
+	}
+	return false
+}
+
 func isMCPSource(src string) bool {
-	return strings.Contains(strings.ToUpper(src), "MCP")
+	return containsMCPFold(src)
 }
 
 func formatChatToolLabel(toolName, toolSource string, mcpNames map[string]bool) string {
@@ -130,10 +140,14 @@ func buildContextBreakdown(st *convState) ([]ContextBreakdownGroup, float64) {
 		return nil, 0
 	}
 	var raw *rawTokenBreakdown
-	for i := len(st.gens) - 1; i >= 0; i-- {
-		if b := st.gens[i].Breakdown; b != nil && len(b.Groups) > 0 {
-			raw = b
-			break
+	if st.genBreakdown != nil && len(st.genBreakdown.Groups) > 0 {
+		raw = st.genBreakdown
+	} else {
+		for i := len(st.gens) - 1; i >= 0; i-- {
+			if b := st.gens[i].Breakdown; b != nil && len(b.Groups) > 0 {
+				raw = b
+				break
+			}
 		}
 	}
 	if raw == nil && st.streamBreakdown != nil && len(st.streamBreakdown.Groups) > 0 {
@@ -142,8 +156,14 @@ func buildContextBreakdown(st *convState) ([]ContextBreakdownGroup, float64) {
 	if raw == nil || len(raw.Groups) == 0 {
 		return nil, 0
 	}
+	if st.cachedBreakdownRaw == raw && st.cachedBreakdownStepsGen == st.stepsGen {
+		return st.cachedBreakdown, st.cachedBreakdownTotal
+	}
 
-	mcpNames := map[string]bool{}
+	mcpNames := make(map[string]bool, len(st.historicalMcpNames)+4)
+	for name := range st.historicalMcpNames {
+		mcpNames[name] = true
+	}
 	for i := range st.steps {
 		if st.steps[i].ToolName != "" && isMCPSource(st.steps[i].ToolSource) {
 			mcpNames[st.steps[i].ToolName] = true
@@ -297,5 +317,9 @@ func buildContextBreakdown(st *convState) ([]ContextBreakdownGroup, float64) {
 	if sum > 0 {
 		total = sum
 	}
+	st.cachedBreakdownRaw = raw
+	st.cachedBreakdownStepsGen = st.stepsGen
+	st.cachedBreakdown = out
+	st.cachedBreakdownTotal = total
 	return out, total
 }

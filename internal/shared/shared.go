@@ -155,6 +155,82 @@ func RuntimeDir() string {
 	return filepath.Join(os.TempDir(), "agytheme")
 }
 
+type parsedOriginRule struct {
+	schemeOnly   string
+	pluginPrefix string
+	scheme       string
+	host         string
+	port         string
+	pathPrefix   string
+}
+
+func compileOriginRules(allowed []string) []parsedOriginRule {
+	out := make([]parsedOriginRule, 0, len(allowed))
+	for _, raw := range allowed {
+		rule := strings.TrimSpace(raw)
+		if rule == "" {
+			continue
+		}
+		if strings.HasSuffix(rule, "://") {
+			out = append(out, parsedOriginRule{schemeOnly: strings.ToLower(strings.TrimSuffix(rule, "://"))})
+			continue
+		}
+		if len(rule) > 11 && strings.EqualFold(rule[:9], "plugin://") && strings.HasSuffix(rule, "--") {
+			out = append(out, parsedOriginRule{pluginPrefix: strings.ToLower(rule[9:])})
+			continue
+		}
+		ru, err := url.Parse(rule)
+		if err != nil || ru.Scheme == "" || ru.Host == "" || ru.User != nil {
+			continue
+		}
+		pathPrefix := ""
+		if ru.Path != "" && ru.Path != "/" {
+			pathPrefix = ru.Path
+		}
+		out = append(out, parsedOriginRule{
+			scheme:     strings.ToLower(ru.Scheme),
+			host:       strings.ToLower(ru.Hostname()),
+			port:       ru.Port(),
+			pathPrefix: pathPrefix,
+		})
+	}
+	return out
+}
+
+var defaultOriginRules = compileOriginRules(DefaultAllowedOrigins)
+
+func matchOriginRules(u *url.URL, rules []parsedOriginRule) bool {
+	scheme := strings.ToLower(u.Scheme)
+	host := strings.ToLower(u.Hostname())
+	rawHost := strings.ToLower(u.Host)
+	port := u.Port()
+	for _, r := range rules {
+		if r.schemeOnly != "" {
+			if scheme == r.schemeOnly {
+				return true
+			}
+			continue
+		}
+		if r.pluginPrefix != "" {
+			if scheme == "plugin" && strings.HasPrefix(rawHost, r.pluginPrefix) {
+				return true
+			}
+			continue
+		}
+		if scheme != r.scheme || host != r.host {
+			continue
+		}
+		if r.port != "" && port != r.port {
+			continue
+		}
+		if r.pathPrefix != "" && !strings.HasPrefix(u.Path, r.pathPrefix) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
 func IsAllowedOrigin(urlStr string, allowed []string) bool {
 	if urlStr == "" {
 		return false
@@ -163,46 +239,10 @@ func IsAllowedOrigin(urlStr string, allowed []string) bool {
 	if err != nil || u.Scheme == "" || u.User != nil {
 		return false
 	}
-	if allowed == nil {
-		allowed = DefaultAllowedOrigins
+	if allowed == nil || (len(allowed) == len(DefaultAllowedOrigins) && &allowed[0] == &DefaultAllowedOrigins[0]) {
+		return matchOriginRules(u, defaultOriginRules)
 	}
-	scheme := strings.ToLower(u.Scheme)
-	host := strings.ToLower(u.Hostname())
-	rawHost := strings.ToLower(u.Host)
-	for _, raw := range allowed {
-		rule := strings.TrimSpace(raw)
-		if rule == "" {
-			continue
-		}
-		if strings.HasSuffix(rule, "://") {
-			if scheme == strings.ToLower(strings.TrimSuffix(rule, "://")) {
-				return true
-			}
-			continue
-		}
-		if strings.HasPrefix(strings.ToLower(rule), "plugin://") && strings.HasSuffix(rule, "--") {
-			wantPrefix := strings.ToLower(strings.TrimPrefix(rule, "plugin://"))
-			if scheme == "plugin" && strings.HasPrefix(rawHost, wantPrefix) {
-				return true
-			}
-			continue
-		}
-		ru, err := url.Parse(rule)
-		if err != nil || ru.Scheme == "" || ru.Host == "" || ru.User != nil {
-			continue
-		}
-		if scheme != strings.ToLower(ru.Scheme) || host != strings.ToLower(ru.Hostname()) {
-			continue
-		}
-		if ru.Port() != "" && u.Port() != ru.Port() {
-			continue
-		}
-		if ru.Path != "" && ru.Path != "/" && !strings.HasPrefix(u.Path, ru.Path) {
-			continue
-		}
-		return true
-	}
-	return false
+	return matchOriginRules(u, compileOriginRules(allowed))
 }
 
 func ReadPortFromFile(portFile string) int {
@@ -252,7 +292,11 @@ func FetchTargetsFromPort(port int, timeout time.Duration) []CdpTarget {
 }
 
 func localHTTPGet(port int, path string, timeout time.Duration) ([]byte, error) {
-	nc, err := net.DialTimeout("tcp", "127.0.0.1:"+strconv.Itoa(port), timeout)
+	dialTimeout := timeout
+	if dialTimeout > 150*time.Millisecond {
+		dialTimeout = 150 * time.Millisecond
+	}
+	nc, err := net.DialTimeout("tcp", "127.0.0.1:"+strconv.Itoa(port), dialTimeout)
 	if err != nil {
 		return nil, err
 	}
