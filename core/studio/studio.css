@@ -410,17 +410,30 @@ button:focus-visible {
   background: var(--st-card-bg);
   box-shadow: var(--st-card-shadow);
   text-align: left;
-  overflow: hidden;
   cursor: pointer;
+  contain: layout style;
   transition:
-    box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
     background-color 0.2s ease;
 }
 
-.ag-st-card:hover {
+.ag-st-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   box-shadow: var(--st-card-hover-shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ag-st-card:hover {
   transform: translateY(-2px);
+}
+
+.ag-st-card:hover::after {
+  opacity: 1;
 }
 
 .ag-st-card:active {
@@ -430,6 +443,11 @@ button:focus-visible {
 .ag-st-card.is-active,
 .ag-st-card[data-active="true"] {
   box-shadow: var(--st-card-active-shadow);
+}
+
+.ag-st-card.is-active::after,
+.ag-st-card[data-active="true"]::after {
+  display: none;
 }
 
 .ag-st-card.is-active:hover,
@@ -444,11 +462,13 @@ button:focus-visible {
   width: 100%;
   aspect-ratio: 16 / 10;
   min-height: 196px;
+  border-radius: var(--st-radius-card) var(--st-radius-card) 0 0;
   background: var(--p-canvas, #15161A);
   border: none;
   overflow: hidden;
   user-select: none;
   isolation: isolate;
+  contain: layout style paint;
 }
 
 .ag-st-art-svg {
@@ -975,6 +995,7 @@ button:focus-visible {
   justify-content: space-between;
   gap: 12px;
   padding: 13px 16px;
+  border-radius: 0 0 var(--st-radius-card) var(--st-radius-card);
   background: var(--st-card-bg);
   transition: background-color 0.2s ease;
 }

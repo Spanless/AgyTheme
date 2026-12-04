@@ -10,11 +10,12 @@ var PARALLAX_MARGIN = 16;
 
 var rootEl = (ctx && ctx.root) || (typeof document !== 'undefined' ? document.documentElement : null);
 var doc = (rootEl && rootEl.ownerDocument) || (typeof document !== 'undefined' ? document : null);
+var win = (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
 
 var stripCanvas = null;
-var lastStripMode = '';
-var lastStripUrl = '';
+var stripStore = win ? (win.__agMonolithStrips = win.__agMonolithStrips || Object.create(null)) : Object.create(null);
 var appliedStripMode = '';
+var stripPendingMode = '';
 
 var STRIP_PIGMENTS = {
   light: [
@@ -59,68 +60,89 @@ function paintStripBristle(g, rnd, u, x, y, ang, len, wid, col, alpha, lift) {
   var dry = BRUSH_DRY;
   var nb = Math.max(6, Math.round(wid / (0.42 * u))), ca = Math.cos(ang), sa = Math.sin(ang), nx = -sa, ny = ca, curv = (rnd() - 0.5) * 0.30;
   var H0 = col.h + (rnd() - 0.5) * 8, S0 = col.s + (rnd() - 0.5) * 0.06, L0 = col.l + (rnd() - 0.5) * 0.05 + lift;
+  var K = 5;
+  var segs = [[], [], [], [], []];
   for (var bi = 0; bi < nb; bi++) {
     var t = (bi / (nb - 1) - 0.5) * wid + (rnd() - 0.5) * wid / nb * 0.5;
     var edge = Math.abs(bi / (nb - 1) - 0.5) * 2;
-    var l0 = rnd() * 0.14 * len, l1 = len * (0.64 + rnd() * 0.36) * (1 - edge * 0.18), lw = wid / nb * (1.15 + rnd() * 0.45) * (1 - dry * 0.26);
-    var bh = H0 + (rnd() - 0.5) * 5, bs = S0 + (rnd() - 0.5) * 0.06, bl = L0 + (rnd() - 0.5) * (0.05 + dry * 0.06);
-    var dr = dry * (0.5 + rnd() * 0.7), K = 5;
-    g.lineWidth = lw;
+    var l0 = rnd() * 0.14 * len, l1 = len * (0.64 + rnd() * 0.36) * (1 - edge * 0.18);
+    var dr = dry * (0.5 + rnd() * 0.7);
     for (var k = 0; k < K; k++) {
       var q = k / K;
       if (k > 1 && rnd() < dr * 0.40 * q) continue;
-      g.strokeStyle = hsla(bh, bs, bl, alpha * (1 - Math.pow(q, 1.6) * dr * 0.80) * (1 - edge * 0.24));
-      g.beginPath();
+      var dst = segs[k];
       for (var m = 0; m <= 3; m++) {
         var s = l0 + (l1 - l0) * (q + (1 / K) * m / 3 * 1.04), r = s / len, bend = curv * r * r * len;
-        var px = x + ca * s + nx * (t + bend), py = y + sa * s + ny * (t + bend);
-        if (m) g.lineTo(px, py); else g.moveTo(px, py);
+        dst.push(x + ca * s + nx * (t + bend), y + sa * s + ny * (t + bend));
       }
-      g.stroke();
     }
+  }
+  g.lineWidth = (wid / nb) * 1.38 * (1 - dry * 0.26);
+  for (var k = 0; k < K; k++) {
+    var arr = segs[k];
+    if (!arr.length) continue;
+    var q = k / K;
+    g.strokeStyle = hsla(H0 + (k - 2) * 0.9, S0, L0 + (k === 0 ? 0.025 : k === 4 ? -0.025 : 0), alpha * (1 - Math.pow(q, 1.6) * dry * 0.72) * 0.92);
+    g.beginPath();
+    for (var i = 0; i < arr.length; i += 8) {
+      g.moveTo(arr[i], arr[i + 1]);
+      g.lineTo(arr[i + 2], arr[i + 3]);
+      g.lineTo(arr[i + 4], arr[i + 5]);
+      g.lineTo(arr[i + 6], arr[i + 7]);
+    }
+    g.stroke();
   }
 }
 
-function applyImpastoStrip(dataUrl, mode) {
+function applyImpastoStrip(url, mode) {
   if (!rootEl || !rootEl.style || typeof rootEl.style.setProperty !== 'function') return;
-  if (!dataUrl) {
+  if (!url) {
     clearImpastoStrip();
     return;
   }
   if (appliedStripMode === mode) return;
-  var url = typeof agBlobUrl === 'function' ? agBlobUrl(dataUrl, doc && doc.defaultView) : dataUrl;
-  rootEl.style.setProperty('--ag-monolith-impasto-strip', 'url("' + url + '")');
+  var resolved = typeof agBlobUrl === 'function' ? agBlobUrl(url, win) : url;
+  rootEl.style.setProperty('--ag-monolith-impasto-strip', 'url("' + resolved + '")');
   appliedStripMode = mode;
 }
 
 function clearImpastoStrip() {
   appliedStripMode = '';
+  stripPendingMode = '';
   if (!rootEl || !rootEl.style || typeof rootEl.style.removeProperty !== 'function') return;
   rootEl.style.removeProperty('--ag-monolith-impasto-strip');
 }
 
 function ensureImpastoStrip(mode) {
-  if (lastStripMode !== mode || !lastStripUrl) {
-    lastStripMode = mode;
-    lastStripUrl = bakeImpastoStripDataUrl(mode);
+  var cached = stripStore[mode];
+  if (cached) {
+    applyImpastoStrip(cached, mode);
+    return;
   }
-  if (lastStripUrl) {
-    applyImpastoStrip(lastStripUrl, mode);
-  } else {
-    clearImpastoStrip();
-  }
+  if (stripPendingMode === mode) return;
+  stripPendingMode = mode;
+  bakeImpastoStripAsync(mode, function (url) {
+    if (url) stripStore[mode] = url;
+    if (stripPendingMode === mode) stripPendingMode = '';
+    if (url && (scene && typeof scene.isMounted === 'function' ? scene.isMounted() : Boolean(rootEl && rootEl.getAttribute('data-ag-theme') === 'monolith'))) {
+      if (rootEl && (rootEl.getAttribute('data-ag-theme-mode') || 'light') === mode) {
+        applyImpastoStrip(url, mode);
+      }
+    }
+  });
 }
 
-function bakeImpastoStripDataUrl(themeMode) {
-  if (!doc || typeof doc.createElement !== 'function') return '';
+function bakeImpastoStripAsync(themeMode, done) {
+  if (!doc || typeof doc.createElement !== 'function') { done(''); return; }
   if (!stripCanvas) {
     stripCanvas = doc.createElement('canvas');
   }
-  if (!stripCanvas || typeof stripCanvas.getContext !== 'function' || typeof stripCanvas.toDataURL !== 'function') {
-    return '';
+  if (!stripCanvas || typeof stripCanvas.getContext !== 'function') {
+    done('');
+    return;
   }
   var g = stripCanvas.getContext('2d');
-  if (!g) return '';
+  if (!g) { done(''); return; }
 
   stripCanvas.width = STRIP_W * STRIP_DPR;
   stripCanvas.height = STRIP_H * STRIP_DPR;
@@ -158,9 +180,18 @@ function bakeImpastoStripDataUrl(themeMode) {
   }
 
   try {
-    return stripCanvas.toDataURL('image/png') || '';
+    if (typeof stripCanvas.toBlob === 'function' && win && win.URL && typeof win.URL.createObjectURL === 'function') {
+      stripCanvas.toBlob(function (blob) {
+        if (blob && blob.size > 0) {
+          try { done(win.URL.createObjectURL(blob)); return; } catch (e) {}
+        }
+        try { done(typeof stripCanvas.toDataURL === 'function' ? stripCanvas.toDataURL('image/png') || '' : ''); } catch (e) { done(''); }
+      }, 'image/png');
+      return;
+    }
+    done(typeof stripCanvas.toDataURL === 'function' ? stripCanvas.toDataURL('image/png') || '' : '');
   } catch (e) {
-    return '';
+    done('');
   }
 }
 
@@ -168,12 +199,16 @@ function bakeImpastoStripDataUrl(themeMode) {
 // Light and Dark use independent pigment systems (sunlit garden vs. nocturne river reflections) baked into
 // paired colour and relief canvases so the shader can light raised paint ridges per pixel.
 
-function buildPainting(W, H, dpr, mode, kit) {
+function buildPainting(rawW, rawH, dpr, mode, kit) {
   var isDark = mode === 'dark';
   var r = kit.rng(isDark ? 20283 : 20261);
   var noise2 = kit.noise2;
   var cl = kit.cl;
-  var safeDpr = Math.max(1, dpr || 1);
+  // Cap painted impasto canvas to 1.4M px (oil strokes are broad; fine canvas weave stays native in shader).
+  var pScale = Math.min(1, Math.sqrt(1.4e6 / Math.max(1, rawW * rawH)));
+  var W = Math.max(1, Math.round(rawW * pScale));
+  var H = Math.max(1, Math.round(rawH * pScale));
+  var safeDpr = Math.max(1, (dpr || 1) * pScale);
   var M = Math.round(PARALLAX_MARGIN * safeDpr);
   var CW = W + 2 * M, CH = H + 2 * M;
   var u = Math.max(2, H / 100);
@@ -221,35 +256,59 @@ function buildPainting(W, H, dpr, mode, kit) {
     hg.fill();
     hg.restore();
 
+    var cBuckets = [[], [], []];
+    var hEven = [], hOdd = [];
+    var baseLw = (wid / nb) * 1.50;
     for (var bi = 0; bi < nb; bi++) {
       var frac = bi / (nb - 1) - 0.5;
       var edge = Math.abs(frac) * 2;
       var t = frac * wid + (r() - 0.5) * (wid / nb) * 0.45;
       var l0 = r() * 0.12 * len;
       var l1 = len * (0.68 + r() * 0.32) * (1 - edge * 0.16);
-      var lw = (wid / nb) * (1.28 + r() * 0.45);
-
-      var bh = H0 + (r() - 0.5) * 6;
-      var bs = clamp(S0 + (r() - 0.5) * 0.07, 0, 1);
-      var bl = clamp(L0 + (r() - 0.5) * 0.09 + (bi % 3 === 0 ? 0.035 : -0.02), 0.04, 0.98);
-
-      cg.strokeStyle = hsla(bh, bs, bl, alpha * (1 - edge * 0.22));
-      cg.lineWidth = lw;
-      var hVal = cl(clamp(thick * (160 + (bi % 2 === 0 ? 85 : 20)), 30, 255));
-      hg.strokeStyle = 'rgba(' + hVal + ',' + hVal + ',' + hVal + ',' + (alpha * 0.62).toFixed(2) + ')';
-      hg.lineWidth = lw * 0.72;
-
-      cg.beginPath(); hg.beginPath();
+      var cDst = cBuckets[bi % 3];
+      var hDst = (bi & 1) === 0 ? hEven : hOdd;
       for (var m = 0; m <= 4; m++) {
         var sr = m / 4;
         var dist = l0 + (l1 - l0) * sr;
         var bend = curv * sr * sr * len;
         var px = x + ca * dist + nx * (t + bend);
         var py = y + sa * dist + ny * (t + bend);
-        if (m) { cg.lineTo(px, py); hg.lineTo(px, py); }
-        else { cg.moveTo(px, py); hg.moveTo(px, py); }
+        cDst.push(px, py);
+        hDst.push(px, py);
+      }
+    }
+    var cToneD = [0.038, 0.0, -0.032];
+    var cHueD = [2.4, 0.0, -2.4];
+    var cLwMul = [0.96, 1.04, 1.0];
+    for (var cb = 0; cb < 3; cb++) {
+      var carr = cBuckets[cb];
+      if (!carr.length) continue;
+      cg.lineWidth = baseLw * cLwMul[cb];
+      cg.strokeStyle = hsla(H0 + cHueD[cb], S0, clamp(L0 + cToneD[cb], 0.04, 0.98), alpha * 0.91);
+      cg.beginPath();
+      for (var ck = 0; ck < carr.length; ck += 10) {
+        cg.moveTo(carr[ck], carr[ck + 1]);
+        cg.lineTo(carr[ck + 2], carr[ck + 3]);
+        cg.lineTo(carr[ck + 4], carr[ck + 5]);
+        cg.lineTo(carr[ck + 6], carr[ck + 7]);
+        cg.lineTo(carr[ck + 8], carr[ck + 9]);
       }
       cg.stroke();
+    }
+    hg.lineWidth = baseLw * 0.72;
+    for (var hp = 0; hp < 2; hp++) {
+      var arr = hp === 0 ? hEven : hOdd;
+      if (!arr.length) continue;
+      var hVal = cl(clamp(thick * (160 + (hp === 0 ? 85 : 20)), 30, 255));
+      hg.strokeStyle = 'rgba(' + hVal + ',' + hVal + ',' + hVal + ',' + (alpha * 0.62).toFixed(2) + ')';
+      hg.beginPath();
+      for (var k = 0; k < arr.length; k += 10) {
+        hg.moveTo(arr[k], arr[k + 1]);
+        hg.lineTo(arr[k + 2], arr[k + 3]);
+        hg.lineTo(arr[k + 4], arr[k + 5]);
+        hg.lineTo(arr[k + 6], arr[k + 7]);
+        hg.lineTo(arr[k + 8], arr[k + 9]);
+      }
       hg.stroke();
     }
   }
@@ -376,7 +435,7 @@ function buildPainting(W, H, dpr, mode, kit) {
     }
   }
 
-  return { tex: { uPaint: colorCv, uRelief: heightCv }, uni: { uMarginX: M / CW, uMarginY: M / CH, uPxX: (2.0 * Math.max(dpr, 1.0)) / CW, uPxY: (2.0 * Math.max(dpr, 1.0)) / CH } };
+  return { tex: { uPaint: colorCv, uRelief: heightCv }, uni: { uMarginX: M / CW, uMarginY: M / CH, uPxX: (2.0 * safeDpr) / CW, uPxY: (2.0 * safeDpr) / CH } };
 }
 
 var PAINTING_FRAGMENT = [
@@ -440,8 +499,6 @@ var scene = agLiveScene(ctx, {
   },
   onUnmount: function () {
     clearImpastoStrip();
-    lastStripMode = '';
-    lastStripUrl = '';
   }
 });
 

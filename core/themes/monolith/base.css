@@ -20,10 +20,6 @@ html[data-ag-theme="monolith"]:not([data-ag-page-type="plugin"], [data-ag-studio
   background-image: var(--ag-home-art-bg, var(--ag-canvas-bg, none)) !important;
 }
 
-html[data-ag-theme="monolith"] :is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body]):not([data-has-browser-hole="true"])::after {
-  box-shadow: none !important;
-}
-
 html[data-ag-theme="monolith"] :is(
   .agy-card, [class*="agy-card"], .agy-user-bubble, [data-testid="user-message-content"],
   .agy-sidebar-row, [data-testid="conversation-row-sidebar"],
@@ -69,11 +65,6 @@ html[data-ag-theme="monolith"] :where(#antigravity\.agentSidePanelInputBox)[id] 
   content: none !important;
 }
 
-html[data-ag-theme="monolith"] :where(#antigravity\.agentSidePanelInputBox)[id] :is(.surface-composer-card, div.bg-card:has([data-lexical-editor="true"])) button:not([data-testid="send-button"], .agy-send-button, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], [role="option"], [role="menuitem"], [role="listbox"] *, [role="menu"] *, [class*="bottom-full"] *, .bg-popover *, .surface-glass *, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden]):hover {
-  background-color: var(--ag-composer-ctrl-hover-bg) !important;
-  border-color: transparent !important;
-}
-
 html[data-ag-theme="monolith"] button[data-testid="input-cancel-button"] {
   border: none !important;
   box-shadow: none !important;
@@ -109,7 +100,7 @@ html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-
   opacity: 1 !important;
 }
 
-html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) * {
+html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) :is(span, svg, div) {
   color: var(--ag-send-btn-disabled-fg) !important;
 }
 
@@ -321,21 +312,13 @@ html[data-ag-theme="monolith"] :is(
   box-shadow: none !important;
 }
 
-/* Borderless L3 Tonal Nested Action Buttons inside Cards & Diff Bars (ZERO double-bordered buttons, button[class*="bg-primary"] kept safe!) */
+/* Borderless L3 Tonal Nested Action Buttons (delta over 10-theme-skeleton.css for bg-card buttons) */
 html[data-ag-theme="monolith"] :is(
   .agy-card, [class*="agy-card"],
   [data-testid*="tool-call"], [data-testid*="tool-card"],
   [data-testid*="diff-card"], [data-testid*="file-change"], [data-testid*="review-card"],
   [data-testid*="queued"], [class*="queued-message"]
-) :is(
-  button[class~="border"]:not([class*="border-transparent"], [class*="border-none"], [class*="border-0"]),
-  a[class~="border"]:not([class*="border-transparent"], [class*="border-none"], [class*="border-0"]),
-  button[class^="bg-secondary"], button[class*=" bg-secondary"],
-  button[class^="bg-muted"], button[class*=" bg-muted"],
-  button[class^="bg-background"], button[class*=" bg-background"],
-  button[class^="bg-card"], button[class*=" bg-card"],
-  button[data-testid*="review"], a[data-testid*="review"]
-):not(
+) :is(button[class^="bg-card"], button[class*=" bg-card"]):not(
   [class*="bg-primary"], [class*="bg-destructive"],
   [role="switch"], [role="option"], [role="menuitem"],
   [data-testid="send-button"], .agy-send-button,
@@ -352,15 +335,7 @@ html[data-ag-theme="monolith"] :is(
   [data-testid*="tool-call"], [data-testid*="tool-card"],
   [data-testid*="diff-card"], [data-testid*="file-change"], [data-testid*="review-card"],
   [data-testid*="queued"], [class*="queued-message"]
-) :is(
-  button[class~="border"]:not([class*="border-transparent"], [class*="border-none"], [class*="border-0"]),
-  a[class~="border"]:not([class*="border-transparent"], [class*="border-none"], [class*="border-0"]),
-  button[class^="bg-secondary"], button[class*=" bg-secondary"],
-  button[class^="bg-muted"], button[class*=" bg-muted"],
-  button[class^="bg-background"], button[class*=" bg-background"],
-  button[class^="bg-card"], button[class*=" bg-card"],
-  button[data-testid*="review"], a[data-testid*="review"]
-):not(
+) :is(button[class^="bg-card"], button[class*=" bg-card"]):not(
   [class*="bg-primary"], [class*="bg-destructive"],
   [role="switch"], [role="option"], [role="menuitem"],
   [data-testid="send-button"], .agy-send-button,

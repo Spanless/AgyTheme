@@ -199,10 +199,10 @@ html[data-ag-theme] :is(button[data-testid="send-button"], .agy-send-button, [da
   box-shadow: var(--ag-send-btn-hover-shadow, var(--ag-send-btn-shadow, none)) !important;
   opacity: 1 !important;
 }
-html[data-ag-theme] :is(button[data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"]) * { color: var(--ag-send-btn-fg, var(--primary-foreground)) !important; }
+html[data-ag-theme] :is(button[data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"]) :is(span, svg, div) { color: var(--ag-send-btn-fg, var(--primary-foreground)) !important; }
 html[data-ag-theme] :is(button[data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"]) :is(svg:not([data-ag-icon]), path, circle, rect, polygon):not([fill="none"]) { fill: var(--ag-send-btn-fg, var(--primary-foreground)) !important; }
 html[data-ag-theme] :is(button[data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"]) :is(svg:not([data-ag-icon])[fill="none"], [stroke]:not([stroke="none"])) { stroke: var(--ag-send-btn-fg, var(--primary-foreground)) !important; }
-html[data-ag-theme] [data-testid="voice-live-pill"] :is(.opacity-0, [class*="opacity-0"], [class*="opacity-0"] *) { opacity: 0 !important; visibility: hidden !important; display: none !important; }
+html[data-ag-theme] [data-testid="voice-live-pill"] :is(.opacity-0, [class*="opacity-0"], [class*="opacity-0"] :is(span, svg, div)) { opacity: 0 !important; visibility: hidden !important; display: none !important; }
 html[data-ag-theme] [data-testid="voice-live-pill"] :is(.opacity-100, [class*="opacity-100"]) { opacity: 1 !important; visibility: visible !important; display: flex !important; }
 html[data-ag-theme] button[data-testid="input-cancel-button"] {
   background: var(--ag-cancel-btn-bg, var(--ag-composer-cancel-bg, var(--ag-subbtn-bg, var(--secondary)))) !important;
@@ -556,7 +556,7 @@ html[data-ag-theme] :is([data-markdown-root], .prose, .markdown) hr {
   background: var(--ag-hr-bg, linear-gradient(90deg, transparent, var(--ag-hr-line, var(--ag-hr-color, var(--ag-hairline-strong, var(--border)))) 16%, var(--ag-hr-line, var(--ag-hr-color, var(--ag-hairline-strong, var(--border)))) 84%, transparent));
   box-shadow: var(--ag-hr-glow, none);
 }
-html[data-ag-theme] :is([data-markdown-root], .prose, .markdown) :is(ul li:not(:has(> input[type="checkbox"])), ol li)::marker { color: var(--ag-accent, var(--primary)); }
+html[data-ag-theme] :is([data-markdown-root], .prose, .markdown) :is(ul, ol) > li::marker { color: var(--ag-accent, var(--primary)); }
 html[data-ag-theme] :is([data-markdown-root], .prose, .markdown) ol li::marker { font-variant-numeric: tabular-nums; font-weight: 500; }
 html[data-ag-theme] :is([data-markdown-root], .prose, .markdown) a { color: var(--link); text-decoration: underline; text-decoration-color: var(--ag-link-underline, currentColor); text-underline-offset: 3px; text-decoration-thickness: 1px; transition: color 150ms ease, text-decoration-color 150ms ease; }
 html[data-ag-theme] :is([data-markdown-root], .prose, .markdown) a:hover { color: var(--ag-link-hover-fg, var(--ag-link-hover, var(--link))); text-decoration-color: currentColor; }
@@ -668,8 +668,8 @@ html[data-ag-theme][data-ag-has-hole="true"] [data-ag-scene-bg="true"],
 html[data-ag-theme] body[data-has-browser-hole="true"] [data-ag-scene-bg="true"] { display: none !important; opacity: 0 !important; visibility: hidden !important; }
 html[data-ag-theme][data-ag-studio-open="true"] [data-ag-scene-bg="true"] { opacity: 0 !important; visibility: hidden !important; }
 html[data-ag-theme] [data-ag-scene-bg="true"][data-reduced-motion="true"],
-html[data-ag-theme] [data-ag-scene-bg="true"][data-reduced-motion="true"] * { transition: none !important; }
+html[data-ag-theme] [data-ag-scene-bg="true"][data-reduced-motion="true"] :is(canvas, div, svg) { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  html[data-ag-theme] [data-ag-scene-bg="true"],
-  html[data-ag-theme] [data-ag-scene-bg="true"] * { transition: none !important; }
+  html[data-ag-theme] :is([data-ag-scene-bg="1"], [data-ag-scene-bg="true"]),
+  html[data-ag-theme] :is([data-ag-scene-bg="1"], [data-ag-scene-bg="true"]) :is(canvas, div, svg) { transition: none !important; }
 }

@@ -252,25 +252,5 @@ html[data-ag-theme="eclipse"][data-ag-scene-art]:not([data-ag-theme-mode="light"
 html[data-ag-theme="eclipse"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"],
 html[data-ag-theme="eclipse"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body,
 html[data-ag-theme="eclipse"][data-ag-page-type="plugin"] body.dark {
-  --shell: #000000 !important;
-  --background: #070709 !important;
-  --content: #070709 !important;
-  --card: #111114 !important;
-  --popover: #141419 !important;
-  --popover-foreground: #F5F5F7 !important;
-  --foreground: #F5F5F7 !important;
-  --secondary-foreground: #CCCDD5 !important;
-  --muted-foreground: #848692 !important;
-  --placeholder: #6A6C78 !important;
-  --primary: #F5C451 !important;
-  --primary-foreground: #08080A !important;
-  --secondary: #1C1C22 !important;
-  --muted: #0D0D10 !important;
-  --border: rgba(255, 255, 255, 0.08) !important;
-  --card-border: transparent !important;
-  --error: #E8857A !important;
-  --warning: #F5C451 !important;
-  --link: #F2BC57 !important;
-  --success: #7CC6DC !important;
   color: #F5F5F7;
 }
