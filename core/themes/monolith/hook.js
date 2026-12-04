@@ -180,6 +180,8 @@ function buildPainting(W, H, dpr, mode, kit) {
 
   var colorCv = kit.canvas(CW, CH), cg = colorCv.getContext('2d');
   var heightCv = kit.canvas(CW, CH), hg = heightCv.getContext('2d');
+  cg.lineCap = 'round'; cg.lineJoin = 'round';
+  hg.lineCap = 'round'; hg.lineJoin = 'round';
 
   // Sweeping directional currents wrap organically around the centered greeting clearing.
   function flowAngle(nx, ny) {
@@ -218,9 +220,6 @@ function buildPainting(W, H, dpr, mode, kit) {
     hg.ellipse(0, 0, len * 0.54, wid * 0.54, 0, 0, Math.PI * 2);
     hg.fill();
     hg.restore();
-
-    cg.lineCap = 'round'; cg.lineJoin = 'round';
-    hg.lineCap = 'round'; hg.lineJoin = 'round';
 
     for (var bi = 0; bi < nb; bi++) {
       var frac = bi / (nb - 1) - 0.5;
@@ -377,18 +376,21 @@ function buildPainting(W, H, dpr, mode, kit) {
     }
   }
 
-  return { tex: { uPaint: colorCv, uRelief: heightCv }, uni: { uMargin: M } };
+  return { tex: { uPaint: colorCv, uRelief: heightCv }, uni: { uMarginX: M / CW, uMarginY: M / CH, uPxX: (2.0 * Math.max(dpr, 1.0)) / CW, uPxY: (2.0 * Math.max(dpr, 1.0)) / CH } };
 }
 
 var PAINTING_FRAGMENT = [
   'uniform sampler2D uPaint;',
   'uniform sampler2D uRelief;',
-  'uniform float uMargin;',
-  'vec2 layerUv(float k){ vec2 off=(uMouse-0.5)*k*uDpr*uAct; return clamp((vUv*uRes+uMargin+off)/(uRes+2.0*uMargin),0.002,0.998); }',
+  'uniform float uMarginX;',
+  'uniform float uMarginY;',
+  'uniform float uPxX;',
+  'uniform float uPxY;',
+  'vec2 layerUv(float k){ vec2 off=(uMouse-0.5)*k*uDpr*uAct/max(uRes,vec2(1.0)); vec2 m=vec2(uMarginX,uMarginY); return clamp(m+vUv*(1.0-2.0*m)+off,0.002,0.998); }',
   'void main(){',
   '  vec2 R=uRes/max(uDpr,1.0);',
   '  float asp=R.x/max(R.y,1.0);',
-  '  vec2 px=(2.0*max(uDpr,1.0))/(uRes+2.0*uMargin);',
+  '  vec2 px=vec2(uPxX,uPxY);',
   '  vec2 uv=layerUv(12.0);',
   '  vec3 paint=texture(uPaint,uv).rgb;',
   '  float hC=texture(uRelief,uv).r;',
@@ -425,6 +427,8 @@ if (typeof agLiveScene !== 'function') {
 
 var scene = agLiveScene(ctx, {
   id: 'monolith',
+  reuseOnResize: true,
+  staticIdle: true,
   fragment: function () { return PAINTING_FRAGMENT; },
   build: buildPainting,
   onSync: function (info) {

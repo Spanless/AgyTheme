@@ -204,7 +204,7 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode=
   --ag-studio-muted: #665E54;
 }
 
-/* Scene-art translucent rice-paper veil: reveals sumi-ink diffusion, vermilion border & collector seals */
+/* Scene-art translucent rice-paper veil over the 穿云 landscape still */
 html[data-ag-theme="washi"][data-ag-scene-art][data-ag-theme-mode="light"],
 html[data-ag-theme="washi"][data-ag-scene-art]:not([data-ag-theme-mode="dark"]),
 html[data-ag-theme="washi"][data-ag-scene-art] body.light,

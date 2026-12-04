@@ -28,14 +28,19 @@
     const rootEl = safeCtx.root || (doc ? doc.documentElement : null);
     const win = (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
     const DPR_CAP = 1.5;
-    const ACTIVE_MS = 16;
-    const IDLE_MS = 48;
-    const POINTER_LIVE_MS = 2200;
+    const ACTIVE_MS = 33;
+    const POINTER_LIVE_MS = 900;
     const REBUILD_TOLERANCE = 0.06;
     const MIN_W = 420;
     const MIN_H = 280;
     const LOST_RETRY_MS = 4000;
     const FADE_OUT_MS = 420;
+    const REUSE_ON_RESIZE = Boolean(spec.reuseOnResize);
+    const STATIC_IDLE = Boolean(spec.staticIdle);
+    function idleMs(m) {
+      const v = typeof spec.idleMs === 'function' ? spec.idleMs(m) : spec.idleMs;
+      return typeof v === 'number' && v > 0 ? v : 100;
+    }
 
     const VS = '#version 300 es\nin vec2 p; out vec2 vUv; void main(){ vUv=p*.5+.5; gl_Position=vec4(p,0.,1.); }';
     const HEAD = [
@@ -172,10 +177,14 @@
     let routeHandler = null;
     let pointerHandler = null;
     let visibilityHandler = null;
+    let focusHandler = null;
+    let blurHandler = null;
     let motionMql = null;
     let motionHandler = null;
     let dclHandler = null;
     let syncRafId = null;
+    let idleTimerId = 0;
+    let focused = !doc || typeof doc.hasFocus !== 'function' ? true : Boolean(doc.hasFocus());
 
     let canvas = null;
     let gl = null;
@@ -186,11 +195,18 @@
     let vao = null;
     let vbo = null;
     const programs = Object.create(null);
+    const staticPrograms = Object.create(null);
     let textures = Object.create(null);
+    let staticFbo = null;
+    let staticTex = null;
+    let staticW = 0;
+    let staticH = 0;
+    let staticFloatOk = false;
     let built = null;
     // Generated maps survive teardown so returning to home only re-uploads textures instead of repainting.
     let cache = null;
     let needsBuild = false;
+    let needsStaticBake = false;
     let shown = false;
     let lostAt = 0;
     let glFailed = false;
@@ -203,13 +219,18 @@
     let running = false;
     let stillOnly = false;
     let lastDraw = 0;
+    let lastTick = 0;
     const ART_W = 960;
     const ART_H = 600;
     const ART_DELAY_MS = 900;
     // Shared across hot re-injections so a remount re-applies the still instead of repainting it.
     const artStore = win ? (win.__agSceneArtStore = win.__agSceneArtStore || Object.create(null)) : Object.create(null);
     const artCache = {
-      key(m) { return spec.id + ':' + m + ':' + (typeof spec.fragment === 'function' ? String(spec.fragment(m)).length : 0); },
+      key(m) {
+        const fragLen = typeof spec.fragment === 'function' ? String(spec.fragment(m)).length : 0;
+        const statLen = typeof spec.staticFragment === 'function' ? String(spec.staticFragment(m)).length : 0;
+        return spec.id + ':' + m + ':' + fragLen + ':' + statLen;
+      },
       get(m) { return artStore[this.key(m)] || ''; },
       set(m, v) { artStore[this.key(m)] = v; }
     };
@@ -325,6 +346,13 @@
     function sync() {
       if (!mounted) return;
       const info = readInfo();
+      if (rootEl) {
+        if (info.hole) {
+          if (attr(rootEl, 'data-ag-has-hole') !== 'true') rootEl.setAttribute('data-ag-has-hole', 'true');
+        } else if (attr(rootEl, 'data-ag-has-hole') !== null) {
+          rootEl.removeAttribute('data-ag-has-hole');
+        }
+      }
       if (typeof spec.onSync === 'function') {
         try { spec.onSync(info, api); } catch (e) {}
       }
@@ -353,13 +381,41 @@
       show(info.main, r.width, r.height);
     }
 
-    function compile(type, src) {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-        const log = gl.getShaderInfoLog(s);
-        gl.deleteShader(s);
+    function supportsFbo(g) {
+      return Boolean(
+        g &&
+        typeof g.createFramebuffer === 'function' &&
+        typeof g.bindFramebuffer === 'function' &&
+        typeof g.framebufferTexture2D === 'function' &&
+        typeof g.deleteFramebuffer === 'function'
+      );
+    }
+
+    function hasStaticPass(m, g) {
+      return Boolean(staticFloatOk && typeof spec.staticFragment === 'function' && spec.staticFragment(m) && supportsFbo(g));
+    }
+
+    function linkProgram(g, fragSrc) {
+      const p = g.createProgram();
+      const vs = compile(g, g.VERTEX_SHADER, VS);
+      const fs = compile(g, g.FRAGMENT_SHADER, HEAD + fragSrc);
+      g.attachShader(p, vs);
+      g.attachShader(p, fs);
+      g.bindAttribLocation(p, 0, 'p');
+      g.linkProgram(p);
+      g.deleteShader(vs);
+      g.deleteShader(fs);
+      if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error('agytheme scene link: ' + g.getProgramInfoLog(p));
+      return { p, loc: Object.create(null) };
+    }
+
+    function compile(g, type, src) {
+      const s = g.createShader(type);
+      g.shaderSource(s, src);
+      g.compileShader(s);
+      if (!g.getShaderParameter(s, g.COMPILE_STATUS)) {
+        const log = g.getShaderInfoLog(s);
+        g.deleteShader(s);
         throw new Error('agytheme scene shader: ' + log);
       }
       return s;
@@ -367,18 +423,16 @@
 
     function programFor(m) {
       if (programs[m]) return programs[m];
-      const p = gl.createProgram();
-      const vs = compile(gl.VERTEX_SHADER, VS);
-      const fs = compile(gl.FRAGMENT_SHADER, HEAD + spec.fragment(m));
-      gl.attachShader(p, vs);
-      gl.attachShader(p, fs);
-      gl.bindAttribLocation(p, 0, 'p');
-      gl.linkProgram(p);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('agytheme scene link: ' + gl.getProgramInfoLog(p));
-      programs[m] = { p, loc: Object.create(null) };
+      const useStatic = hasStaticPass(m, gl);
+      const src = useStatic && typeof spec.liveFragment === 'function' ? spec.liveFragment(m) : spec.fragment(m);
+      programs[m] = linkProgram(gl, src);
       return programs[m];
+    }
+
+    function staticProgramFor(m) {
+      if (staticPrograms[m]) return staticPrograms[m];
+      staticPrograms[m] = linkProgram(gl, spec.staticFragment(m));
+      return staticPrograms[m];
     }
 
     function uniformLoc(entry, name) {
@@ -400,6 +454,14 @@
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      staticFloatOk = false;
+      if (gl.RGBA16F && gl.HALF_FLOAT && supportsFbo(gl) && typeof gl.getExtension === 'function') {
+        try {
+          staticFloatOk = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+        } catch (e) {
+          staticFloatOk = false;
+        }
+      }
       return true;
     }
 
@@ -407,6 +469,19 @@
       try { e.preventDefault(); } catch (err) {}
       lostAt = Date.now();
       teardown();
+    }
+
+    function buildMatchesSize(b, wPx, hPx) {
+      if (!b || b.mode !== mode) return false;
+      if (REUSE_ON_RESIZE) {
+        const curAsp = wPx / Math.max(1, hPx);
+        const oldAsp = b.w / Math.max(1, b.h);
+        return wPx <= b.w * 1.25 && hPx <= b.h * 1.25 && Math.abs(curAsp - oldAsp) / Math.max(0.1, oldAsp) <= 0.22;
+      }
+      return (
+        Math.abs(wPx - b.w) / Math.max(1, b.w) <= REBUILD_TOLERANCE &&
+        Math.abs(hPx - b.h) / Math.max(1, b.h) <= REBUILD_TOLERANCE
+      );
     }
 
     function show(main, w, h) {
@@ -439,26 +514,40 @@
       const nextDpr = Math.min(DPR_CAP, Math.max(1, (win && win.devicePixelRatio) || 1));
       const nw = Math.max(1, Math.round(w * nextDpr));
       const nh = Math.max(1, Math.round(h * nextDpr));
-      if (nw !== cw || nh !== ch || nextDpr !== dpr) {
+      const sizeChanged = nw !== cw || nh !== ch || nextDpr !== dpr;
+      if (sizeChanged) {
         cw = nw;
         ch = nh;
         dpr = nextDpr;
         canvas.width = cw;
         canvas.height = ch;
       }
-      const stale =
-        !built ||
-        built.mode !== mode ||
-        Math.abs(cw - built.w) / built.w > REBUILD_TOLERANCE ||
-        Math.abs(ch - built.h) / built.h > REBUILD_TOLERANCE;
+      const stale = !buildMatchesSize(built, cw, ch);
       if (stale) needsBuild = true;
+      if (hasStaticPass(mode, gl)) {
+        const sScale = typeof spec.staticScale === 'number' && spec.staticScale > 0 && spec.staticScale <= 1 ? spec.staticScale : 1;
+        const wantSW = Math.max(1, Math.round(cw * sScale));
+        const wantSH = Math.max(1, Math.round(ch * sScale));
+        if (stale || !staticTex || wantSW !== staticW || wantSH !== staticH) {
+          needsStaticBake = true;
+        }
+      } else {
+        needsStaticBake = false;
+        if (staticTex || staticFbo) freeStaticFbo();
+      }
       stillOnly = isReducedMotion();
       if (doc.hidden) {
         stopLoop();
         return;
       }
+      const needsFrame = !shown || needsBuild || needsStaticBake || sizeChanged;
+      if (needsFrame) lastDraw = 0;
+      if (!focused && !needsFrame) {
+        stopLoop();
+        return;
+      }
       if (!t0) t0 = clock();
-      if (!running || stillOnly || needsBuild) startLoop();
+      if (!running || stillOnly || needsFrame) startLoop();
     }
 
     function upload(src) {
@@ -489,29 +578,135 @@
       textures = Object.create(null);
     }
 
+    function freeStaticFbo() {
+      if (gl) {
+        if (staticTex) {
+          try { gl.deleteTexture(staticTex); } catch (e) {}
+        }
+        if (staticFbo) {
+          try { gl.deleteFramebuffer(staticFbo); } catch (e) {}
+        }
+      }
+      staticTex = null;
+      staticFbo = null;
+      staticW = 0;
+      staticH = 0;
+    }
+
+    function bakeStaticLayer() {
+      needsStaticBake = false;
+      if (!gl || !built || !hasStaticPass(mode, gl)) {
+        freeStaticFbo();
+        return;
+      }
+      const scale = typeof spec.staticScale === 'number' && spec.staticScale > 0 && spec.staticScale <= 1 ? spec.staticScale : 1;
+      const sw = Math.max(1, Math.round(cw * scale));
+      const sh = Math.max(1, Math.round(ch * scale));
+      if (!staticTex || !staticFbo || staticW !== sw || staticH !== sh) {
+        freeStaticFbo();
+        staticTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, staticTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, sw, sh, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        staticFbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, staticFbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, staticTex, 0);
+        if (typeof gl.checkFramebufferStatus === 'function' && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          staticFloatOk = false;
+          freeStaticFbo();
+          for (const m in programs) {
+            try { gl.deleteProgram(programs[m].p); } catch (e) {}
+            delete programs[m];
+          }
+          return;
+        }
+        staticW = sw;
+        staticH = sh;
+      } else {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, staticFbo);
+      }
+      const entry = staticProgramFor(mode);
+      gl.viewport(0, 0, sw, sh);
+      gl.useProgram(entry.p);
+      gl.bindVertexArray(vao);
+      gl.uniform2f(uniformLoc(entry, 'uRes'), sw, sh);
+      gl.uniform1f(uniformLoc(entry, 'uTime'), typeof spec.artTime === 'number' ? spec.artTime : (spec.timeOffset || 0));
+      gl.uniform1f(uniformLoc(entry, 'uDpr'), dpr * scale);
+      gl.uniform2f(uniformLoc(entry, 'uMouse'), 0.5, 0.5);
+      gl.uniform1f(uniformLoc(entry, 'uAct'), 0);
+      gl.uniform1f(uniformLoc(entry, 'uDark'), mode === 'dark' ? 1 : 0);
+      for (const k in built.uni) gl.uniform1f(uniformLoc(entry, k), built.uni[k]);
+      let unit = 0;
+      for (const k in textures) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, textures[k]);
+        gl.uniform1i(uniformLoc(entry, k), unit);
+        unit++;
+      }
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+
     function build() {
       needsBuild = false;
       freeTextures();
-      let out = null;
-      if (cache && cache.mode === mode && Math.abs(cw - cache.w) / cache.w <= REBUILD_TOLERANCE && Math.abs(ch - cache.h) / cache.h <= REBUILD_TOLERANCE) {
-        out = cache.out;
-      } else {
-        out = typeof spec.build === 'function' ? spec.build(cw, ch, dpr, mode, kit) || {} : {};
-        cache = { w: cw, h: ch, mode, out };
+      if (!buildMatchesSize(cache, cw, ch)) {
+        const out = typeof spec.build === 'function' ? spec.build(cw, ch, dpr, mode, kit) || {} : {};
+        cache = { w: cw, h: ch, mode, tex: out.tex || {}, uni: out.uni || {} };
       }
-      const tex = out.tex || {};
-      for (const k in tex) textures[k] = upload(tex[k]);
-      built = { w: cw, h: ch, mode, uni: out.uni || {} };
+      for (const k in cache.tex) textures[k] = upload(cache.tex[k]);
+      built = { w: cache.w, h: cache.h, mode, uni: cache.uni };
+      if (hasStaticPass(mode, gl)) needsStaticBake = true;
+      else if (staticTex || staticFbo) freeStaticFbo();
+    }
+
+    function captureStillFromLiveCanvas() {
+      if (!canvas || !doc || artCache.get(mode)) return false;
+      try {
+        const flat = kit.canvas(ART_W, ART_H);
+        const fctx = flat.getContext('2d');
+        if (!fctx || typeof fctx.drawImage !== 'function' || typeof flat.toDataURL !== 'function') return false;
+        fctx.drawImage(canvas, 0, 0, ART_W, ART_H);
+        let url = flat.toDataURL('image/webp', 0.72);
+        if (url.indexOf('data:image/webp') !== 0) url = flat.toDataURL('image/jpeg', 0.78);
+        if (!url) return false;
+        artCache.set(mode, url);
+        applyArt();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    // spec.prepass(gl, frame) may render into its own framebuffers before the main pass; the textures it returns
+    // are bound for the main pass under their keys. It must leave blending off. spec.release(gl) frees its objects.
+    function runPrepass(g, frame) {
+      if (typeof spec.prepass !== 'function') return null;
+      const extra = spec.prepass(g, frame);
+      if (extra) g.bindFramebuffer(g.FRAMEBUFFER, null);
+      return extra;
+    }
+
+    function releasePrepass(g) {
+      if (!g || typeof spec.release !== 'function') return;
+      try { spec.release(g); } catch (e) {}
     }
 
     function draw(now) {
       if (!gl || !built) return;
+      if (needsStaticBake) bakeStaticLayer();
+      const time = (now - t0) / 1000 + (spec.timeOffset || 0);
+      const extra = runPrepass(gl, { mode, w: cw, h: ch, dpr, time, mouse: ptr, act, still: stillOnly });
       const entry = programFor(mode);
       gl.viewport(0, 0, cw, ch);
       gl.useProgram(entry.p);
       gl.bindVertexArray(vao);
       gl.uniform2f(uniformLoc(entry, 'uRes'), cw, ch);
-      gl.uniform1f(uniformLoc(entry, 'uTime'), (now - t0) / 1000 + (spec.timeOffset || 0));
+      gl.uniform1f(uniformLoc(entry, 'uTime'), time);
       gl.uniform1f(uniformLoc(entry, 'uDpr'), dpr);
       gl.uniform2f(uniformLoc(entry, 'uMouse'), ptr.x, ptr.y);
       gl.uniform1f(uniformLoc(entry, 'uAct'), act);
@@ -521,6 +716,18 @@
       for (const k in textures) {
         gl.activeTexture(gl.TEXTURE0 + unit);
         gl.bindTexture(gl.TEXTURE_2D, textures[k]);
+        gl.uniform1i(uniformLoc(entry, k), unit);
+        unit++;
+      }
+      if (staticTex) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, staticTex);
+        gl.uniform1i(uniformLoc(entry, 'uStatic'), unit);
+        unit++;
+      }
+      for (const k in extra) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, extra[k]);
         gl.uniform1i(uniformLoc(entry, k), unit);
         unit++;
       }
@@ -539,15 +746,29 @@
         return;
       }
       const now = typeof ts === 'number' && ts > 0 ? ts : clock();
+      const dt = lastTick > 0 ? Math.min(0.1, Math.max(0.008, (now - lastTick) / 1000)) : 0.016;
+      lastTick = now;
+      let live = false;
+      let settled = false;
       try {
         if (needsBuild) build();
-        const live = now - ptr.last < POINTER_LIVE_MS;
-        act += ((live ? 1 : 0) - act) * (live ? 0.06 : 0.015);
-        if (act < 0.002) act = 0;
-        ptr.x += (ptr.tx - ptr.x) * 0.07;
-        ptr.y += (ptr.ty - ptr.y) * 0.07;
-        const budget = live || act > 0 ? ACTIVE_MS : IDLE_MS;
-        if (stillOnly || now - lastDraw >= budget - 2) {
+        live = now - ptr.last < POINTER_LIVE_MS;
+        const rate = live ? 6.5 : 4.2;
+        const alpha = 1 - Math.exp(-rate * dt);
+        act += ((live ? 1 : 0) - act) * alpha;
+        if (!live && act < 0.004) act = 0;
+        const pAlpha = 1 - Math.exp(-7.5 * dt);
+        ptr.x += (ptr.tx - ptr.x) * pAlpha;
+        ptr.y += (ptr.ty - ptr.y) * pAlpha;
+        const ptrSettled = Math.abs(ptr.tx - ptr.x) < 0.0015 && Math.abs(ptr.ty - ptr.y) < 0.0015;
+        if (ptrSettled) {
+          ptr.x = ptr.tx;
+          ptr.y = ptr.ty;
+        }
+        settled = !live && act === 0 && ptrSettled;
+        const active = live || act > 0 || !ptrSettled;
+        const budget = active ? ACTIVE_MS : idleMs(mode);
+        if (stillOnly || !focused || !shown || now - lastDraw >= budget - 2) {
           lastDraw = now;
           draw(now);
         }
@@ -557,15 +778,37 @@
         teardown();
         return;
       }
-      if (stillOnly) {
+      if (stillOnly || !focused) {
         running = false;
         return;
       }
-      schedule();
+      const hasTimers = Boolean(win && typeof win.setTimeout === 'function');
+      if (STATIC_IDLE && settled && shown && hasTimers) {
+        running = false;
+        return;
+      }
+      if (settled && shown && hasTimers) {
+        scheduleIdle(idleMs(mode));
+      } else {
+        schedule();
+      }
+    }
+
+    function scheduleIdle(ms) {
+      if (!running || rafId || idleTimerId || !win || typeof win.setTimeout !== 'function') return;
+      idleTimerId = win.setTimeout(function () {
+        idleTimerId = 0;
+        if (!running || !mounted || !gl || (doc && doc.hidden) || !focused) return;
+        schedule();
+      }, ms);
     }
 
     function schedule() {
       if (!running || rafId || !win || typeof win.requestAnimationFrame !== 'function') return;
+      if (idleTimerId && win && typeof win.clearTimeout === 'function') {
+        try { win.clearTimeout(idleTimerId); } catch (e) {}
+        idleTimerId = 0;
+      }
       let ran = false;
       let returned = false;
       const id = win.requestAnimationFrame(function (ts) {
@@ -581,11 +824,17 @@
 
     function startLoop() {
       running = true;
+      lastTick = 0;
       schedule();
     }
 
     function stopLoop() {
       running = false;
+      lastTick = 0;
+      if (idleTimerId && win && typeof win.clearTimeout === 'function') {
+        try { win.clearTimeout(idleTimerId); } catch (e) {}
+      }
+      idleTimerId = 0;
       if (rafId && win && typeof win.cancelAnimationFrame === 'function') {
         try { win.cancelAnimationFrame(rafId); } catch (e) {}
       }
@@ -615,10 +864,16 @@
     function teardown(fade) {
       stopLoop();
       if (gl) {
+        releasePrepass(gl);
         freeTextures();
+        freeStaticFbo();
         for (const m in programs) {
           try { gl.deleteProgram(programs[m].p); } catch (e) {}
           delete programs[m];
+        }
+        for (const m in staticPrograms) {
+          try { gl.deleteProgram(staticPrograms[m].p); } catch (e) {}
+          delete staticPrograms[m];
         }
         try { if (vbo) gl.deleteBuffer(vbo); } catch (e) {}
         try { if (vao) gl.deleteVertexArray(vao); } catch (e) {}
@@ -648,14 +903,21 @@
       vbo = null;
       host = null;
       built = null;
+      staticFloatOk = false;
       needsBuild = false;
+      needsStaticBake = false;
       shown = false;
       cw = 0;
       ch = 0;
     }
 
     function isSceneNode(n) {
-      return Boolean(n && n.nodeType === 1 && typeof n.getAttribute === 'function' && n.getAttribute('data-ag-scene-bg'));
+      return Boolean(
+        n &&
+        n.nodeType === 1 &&
+        typeof n.getAttribute === 'function' &&
+        (n.getAttribute('data-ag-scene-bg') || n.getAttribute('data-ag-probe'))
+      );
     }
 
     function isOnlySceneMutation(rec) {
@@ -672,17 +934,21 @@
       if (!node || node.nodeType !== 1 || !node.closest) return false;
       return Boolean(
         node.closest(
+          '.bg-sidebar, aside, [data-testid="sidebar"], [data-testid="conversation-row-sidebar"], ' +
           '[data-markdown-root], [data-lexical-editor="true"], [role="listbox"], [role="menu"], ' +
-          '[data-radix-popper-content-wrapper], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-telemetry-dock'
+          '[data-radix-popper-content-wrapper], #ag-live-metrics-pill, .ag-live-metrics-pill, ' +
+          '#ag-telemetry-dock, [data-ag-probe="1"]'
         )
       );
     }
 
     function onPointer(e) {
-      if (!running || !rect.width) return;
+      if (!gl || !shown || !rect.width || !focused || (doc && doc.hidden)) return;
       ptr.tx = (e.clientX - rect.left) / rect.width;
       ptr.ty = 1 - (e.clientY - rect.top) / rect.height;
       ptr.last = clock();
+      if (!running && !stillOnly) startLoop();
+      else if (idleTimerId) schedule();
     }
 
     function attach() {
@@ -719,10 +985,20 @@
         resizeHandler = requestSync;
         routeHandler = requestSync;
         pointerHandler = onPointer;
+        focusHandler = function () {
+          focused = true;
+          requestSync();
+        };
+        blurHandler = function () {
+          focused = false;
+          stopLoop();
+        };
         win.addEventListener('resize', resizeHandler, { passive: true });
         win.addEventListener('popstate', routeHandler, { passive: true });
         win.addEventListener('agytheme:route-change', routeHandler, { passive: true });
         win.addEventListener('pointermove', pointerHandler, { passive: true });
+        win.addEventListener('focus', focusHandler, { passive: true });
+        win.addEventListener('blur', blurHandler, { passive: true });
         if (typeof win.matchMedia === 'function') {
           try {
             motionMql = win.matchMedia('(prefers-reduced-motion: reduce)');
@@ -761,10 +1037,12 @@
             win.removeEventListener('agytheme:route-change', routeHandler);
           }
           if (pointerHandler) win.removeEventListener('pointermove', pointerHandler);
+          if (focusHandler) win.removeEventListener('focus', focusHandler);
+          if (blurHandler) win.removeEventListener('blur', blurHandler);
           if (dclHandler) win.removeEventListener('DOMContentLoaded', dclHandler);
         } catch (e) {}
       }
-      resizeHandler = routeHandler = pointerHandler = dclHandler = null;
+      resizeHandler = routeHandler = pointerHandler = focusHandler = blurHandler = dclHandler = null;
       if (motionMql && motionHandler && typeof motionMql.removeEventListener === 'function') {
         try { motionMql.removeEventListener('change', motionHandler); } catch (e) {}
       }
@@ -802,14 +1080,18 @@
         g.bindAttribLocation(p, 0, 'p');
         g.linkProgram(p);
         if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p));
-        g.useProgram(p);
-        g.bindVertexArray(g.createVertexArray());
+        const quad = g.createVertexArray();
+        g.bindVertexArray(quad);
         g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
         g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
         g.enableVertexAttribArray(0);
         g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
         const out = typeof spec.build === 'function' ? spec.build(ART_W, ART_H, 1, m, kit) || {} : {};
         const tex = out.tex || {};
+        const artT = typeof spec.artTime === 'number' ? spec.artTime : 24 + (spec.timeOffset || 0);
+        const extra = runPrepass(g, { mode: m, w: ART_W, h: ART_H, dpr: 1, time: artT, mouse: { x: 0.5, y: 0.5 }, act: 0, still: true });
+        g.useProgram(p);
+        g.bindVertexArray(quad);
         let unit = 0;
         for (const k in tex) {
           const t = g.createTexture();
@@ -833,9 +1115,15 @@
           g.uniform1i(g.getUniformLocation(p, k), unit);
           unit++;
         }
+        for (const k in extra) {
+          g.activeTexture(g.TEXTURE0 + unit);
+          g.bindTexture(g.TEXTURE_2D, extra[k]);
+          g.uniform1i(g.getUniformLocation(p, k), unit);
+          unit++;
+        }
         g.viewport(0, 0, ART_W, ART_H);
         g.uniform2f(g.getUniformLocation(p, 'uRes'), ART_W, ART_H);
-        g.uniform1f(g.getUniformLocation(p, 'uTime'), typeof spec.artTime === 'number' ? spec.artTime : 24 + (spec.timeOffset || 0));
+        g.uniform1f(g.getUniformLocation(p, 'uTime'), artT);
         g.uniform1f(g.getUniformLocation(p, 'uDpr'), 1);
         g.uniform2f(g.getUniformLocation(p, 'uMouse'), 0.5, 0.5);
         g.uniform1f(g.getUniformLocation(p, 'uAct'), 0);
@@ -845,13 +1133,14 @@
         g.drawArrays(g.TRIANGLES, 0, 3);
         const flat = kit.canvas(ART_W, ART_H);
         flat.getContext('2d').drawImage(c, 0, 0);
-        let url = flat.toDataURL('image/webp', 0.8);
-        if (url.indexOf('data:image/webp') !== 0) url = flat.toDataURL('image/jpeg', 0.82);
+        let url = flat.toDataURL('image/webp', 0.72);
+        if (url.indexOf('data:image/webp') !== 0) url = flat.toDataURL('image/jpeg', 0.78);
         return url;
       } catch (e) {
         try { console.warn('[agytheme] scene art skipped:', e && e.message ? e.message : e); } catch (err) {}
         return '';
       } finally {
+        releasePrepass(g);
         for (const t of made) {
           try { g.deleteTexture(t); } catch (e) {}
         }
@@ -899,6 +1188,13 @@
         const m = mode;
         const run = function () {
           if (!mounted || artCache.get(m)) return;
+          // Reuse the already-rendered live home canvas (zero extra WebGL context / shader compile / build).
+          if (m === mode && gl && canvas && built && shown && !(doc && doc.hidden)) {
+            try {
+              draw(clock());
+              if (captureStillFromLiveCanvas()) return;
+            } catch (e) {}
+          }
           const url = renderStill(m);
           if (!url) return;
           artCache.set(m, url);
@@ -945,6 +1241,9 @@
       teardown();
       while (retiring.length) finishRetire(retiring[0]);
       cache = null;
+      if (rootEl && attr(rootEl, 'data-ag-has-hole') !== null) {
+        try { rootEl.removeAttribute('data-ag-has-hole'); } catch (e) {}
+      }
       t0 = 0;
       act = 0;
       if (typeof spec.onUnmount === 'function') {
