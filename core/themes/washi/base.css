@@ -12,15 +12,6 @@ html[data-ag-theme="washi"] {
 }
 
 /* Borderless L0 Shell <-> L1 Reading Canvas Seam */
-html[data-ag-theme="washi"] .agy-inset-shell {
-  --card-edge: transparent !important;
-  --sash-line: transparent !important;
-}
-
-html[data-ag-theme="washi"] :is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body]):not([data-has-browser-hole="true"])::after {
-  box-shadow: none !important;
-}
-
 html[data-ag-theme="washi"] :is(.bg-sidebar, aside):not([data-has-browser-hole="true"]) {
   border: none !important;
   box-shadow: none !important;
@@ -313,16 +304,6 @@ html[data-ag-theme="washi"] [data-testid="breadcrumb-segment"] {
 /* ---- Single-Slab Borderless Composer & Carved 6px Square Vermilion Seal Send Key ---- */
 html[data-ag-theme="washi"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer, .surface-composer.bg-card-border) {
   padding: 0 !important;
-}
-
-html[data-ag-theme="washi"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer > .surface-composer-card,
-html[data-ag-theme="washi"] :is(.surface-composer, :where(#antigravity\.agentSidePanelInputBox)[id]) .surface-composer-card,
-html[data-ag-theme="washi"] :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"], [role="menu"], [class*="bottom-full"]),
-html[data-ag-theme="washi"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer:focus-within > .surface-composer-card,
-html[data-ag-theme="washi"] :is(.surface-composer, :where(#antigravity\.agentSidePanelInputBox)[id]):focus-within .surface-composer-card,
-html[data-ag-theme="washi"] :where(#antigravity\.agentSidePanelInputBox)[id]:focus-within > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"], [role="menu"], [class*="bottom-full"]) {
-  border: none !important;
-  box-shadow: none !important;
 }
 
 html[data-ag-theme="washi"] :where(#antigravity\.agentSidePanelInputBox)[id] > div:first-child:not(.surface-composer-card, .bg-card, [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [data-radix-popper-content-wrapper], :empty, .opacity-0, [class*="opacity-0"], [hidden], [aria-hidden="true"]) button:not(.opacity-0, [class*="opacity-0"], :empty, [hidden], [aria-hidden="true"]):is(:hover, :focus-visible, [data-state="open"], [aria-expanded="true"]) {

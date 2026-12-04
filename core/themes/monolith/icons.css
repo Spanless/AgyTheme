@@ -8,58 +8,12 @@
    ========================================================================== */
 
 /* Hide original React SVG child shapes ONLY for the 22 keys covered by this icon pack */
-html[data-ag-theme="monolith"] svg:is(
-  [data-ag-icon="sidebar-toggle"],
-  [data-ag-icon="nav-back"],
-  [data-ag-icon="nav-forward"],
-  [data-ag-icon="search"],
-  [data-ag-icon="new-chat"],
-  [data-ag-icon="automation"],
-  [data-ag-icon="skills"],
-  [data-ag-icon="studio"],
-  [data-ag-icon="folder"],
-  [data-ag-icon="filter"],
-  [data-ag-icon="pin"],
-  [data-ag-icon="settings"],
-  [data-ag-icon="telemetry"],
-  [data-ag-icon="panel-right"],
-  [data-ag-icon="more"],
-  [data-ag-icon="local"],
-  [data-ag-icon="branch"],
-  [data-ag-icon="attach"],
-  [data-ag-icon="shield"],
-  [data-ag-icon="mic"],
-  [data-ag-icon="send"],
-  [data-ag-icon="stop"]
-) > * {
+html[data-ag-theme="monolith"] svg[data-ag-icon]:not([data-ag-icon="hero-logo"]) > :is(path, circle, rect, line, polyline, polygon, ellipse, g, use, text) {
   opacity: 0 !important;
 }
 
 /* Shared multi-tone background host styling — strictly clears mask-image so full pigment colors render cleanly */
-html[data-ag-theme="monolith"] svg:is(
-  [data-ag-icon="sidebar-toggle"],
-  [data-ag-icon="nav-back"],
-  [data-ag-icon="nav-forward"],
-  [data-ag-icon="search"],
-  [data-ag-icon="new-chat"],
-  [data-ag-icon="automation"],
-  [data-ag-icon="skills"],
-  [data-ag-icon="studio"],
-  [data-ag-icon="folder"],
-  [data-ag-icon="filter"],
-  [data-ag-icon="pin"],
-  [data-ag-icon="settings"],
-  [data-ag-icon="telemetry"],
-  [data-ag-icon="panel-right"],
-  [data-ag-icon="more"],
-  [data-ag-icon="local"],
-  [data-ag-icon="branch"],
-  [data-ag-icon="attach"],
-  [data-ag-icon="shield"],
-  [data-ag-icon="mic"],
-  [data-ag-icon="send"],
-  [data-ag-icon="stop"]
-) {
+html[data-ag-theme="monolith"] svg[data-ag-icon]:not([data-ag-icon="hero-logo"]) {
   background-color: transparent !important;
   background-size: contain !important;
   background-repeat: no-repeat !important;
@@ -82,112 +36,112 @@ html[data-ag-theme="monolith"] svg[data-ag-icon="hero-logo"] {
    ========================================================================== */
 
 /* 1. sidebar-toggle: Tuscan canvas frame with sage wash & ochre index rail */
-html[data-ag-theme="monolith"] svg[data-ag-icon="sidebar-toggle"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="sidebar-toggle"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='3' y='4' width='6.5' height='16' rx='1.5' fill='%232E8A5E' fill-opacity='0.18'/%3E%3Crect x='3' y='4' width='18' height='16' rx='2' stroke='%231E261D' stroke-width='1.75'/%3E%3Cpath d='M9.5 4V20' stroke='%231E261D' stroke-width='1.65'/%3E%3Crect x='5.2' y='7.5' width='2.2' height='9' rx='1' fill='%23C48A14'/%3E%3C/svg%3E") !important;
 }
 
 /* 2. nav-back: Mahlstick directional arrow left */
-html[data-ag-theme="monolith"] svg[data-ag-icon="nav-back"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="nav-back"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H7' stroke='%231E261D' stroke-width='1.85'/%3E%3Cpath d='M11.5 6.8L6 12L11.5 17.2' stroke='%232E8A5E' stroke-width='2.05'/%3E%3C/svg%3E") !important;
 }
 
 /* 3. nav-forward: Mahlstick directional arrow right */
-html[data-ag-theme="monolith"] svg[data-ag-icon="nav-forward"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="nav-forward"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12H17' stroke='%231E261D' stroke-width='1.85'/%3E%3Cpath d='M12.5 6.8L18 12L12.5 17.2' stroke='%232E8A5E' stroke-width='2.05'/%3E%3C/svg%3E") !important;
 }
 
 /* 4. search: Botanical magnifier with ochre brass rim & sage glass lens */
-html[data-ag-theme="monolith"] svg[data-ag-icon="search"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="search"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Ccircle cx='10.5' cy='10.5' r='6.2' fill='%232E8A5E' fill-opacity='0.16' stroke='%23C48A14' stroke-width='1.9'/%3E%3Cpath d='M7.8 8.3A3.6 3.6 0 0 1 11.4 7' stroke='%23FFFFFF' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M15.2 15.2L20 20' stroke='%231E261D' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='10.5' cy='10.5' r='4.3' stroke='%231E261D' stroke-opacity='0.30' stroke-width='0.9'/%3E%3C/svg%3E") !important;
 }
 
 /* 5. new-chat: Wet-tip oil brush loaded with Alizarin Rose pigment */
-html[data-ag-theme="monolith"] svg[data-ag-icon="new-chat"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="new-chat"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M19.8 4.2C20.5 4.9 20.4 6 19.6 6.8L12.6 13.8L10.2 11.4L17.2 4.4C18 3.6 19.1 3.5 19.8 4.2Z' fill='%231E261D'/%3E%3Cpath d='M12.8 13.6L10.4 11.2L8.6 13L11 15.4L12.8 13.6Z' fill='%23C48A14'/%3E%3Cpath d='M8.8 13.2C6.4 13.4 4.8 15.4 4.2 19.8C8.6 19.2 10.6 17.6 10.8 15.2L8.8 13.2Z' fill='%23D43E6C'/%3E%3Cpath d='M6.3 17.7C6.8 16.4 7.7 15.5 8.8 15' stroke='%23FFFFFF' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E") !important;
 }
 
 /* 6. automation: Botanical impasto swirl in Sage, Tangerine, Ochre & Alizarin Rose */
-html[data-ag-theme="monolith"] svg[data-ag-icon="automation"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="automation"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cpath d='M12.2 12.2C12.2 10.6 13.8 9.7 15 10.7C16.7 12.1 16 15.2 13.5 16.2C10.2 17.5 6.7 15 6.4 11.3C6 6.8 10 3.5 14.5 4.2C18.5 4.8 20.8 8.6 19.8 12.8' stroke='%232E8A5E' stroke-width='1.85'/%3E%3Cpath d='M9.2 18.8C12.5 20.2 16.4 19.4 18.8 16.8' stroke='%23D96A2C' stroke-width='1.75'/%3E%3Ccircle cx='12.3' cy='12.1' r='2' fill='%23C48A14'/%3E%3Ccircle cx='5.4' cy='5.6' r='1.2' fill='%238254BE'/%3E%3Ccircle cx='19.2' cy='5.4' r='1.1' fill='%23D43E6C'/%3E%3C/svg%3E") !important;
 }
 
 /* 7. skills: 2x2 botanical mineral pigment swatch chart (Sage · Ochre · Alizarin Rose · Iris Violet) */
-html[data-ag-theme="monolith"] svg[data-ag-icon="skills"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="skills"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='3.8' y='3.8' width='7' height='7' rx='1.6' fill='%232E8A5E'/%3E%3Crect x='13.2' y='3.8' width='7' height='7' rx='1.6' fill='%23C48A14'/%3E%3Crect x='3.8' y='13.2' width='7' height='7' rx='1.6' fill='%23D43E6C'/%3E%3Crect x='13.2' y='13.2' width='7' height='7' rx='1.6' fill='%238254BE' fill-opacity='0.28' stroke='%238254BE' stroke-width='1.65'/%3E%3C/svg%3E") !important;
 }
 
 /* 8. studio: Painter's palette with Alizarin Rose, Ochre, Cerulean, Sage & Tangerine daubs */
-html[data-ag-theme="monolith"] svg[data-ag-icon="studio"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="studio"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M12 3.4C7 3.4 3.2 7.2 3.2 12.1C3.2 16.9 7 20.4 11.7 20.4C13.3 20.4 14.3 19.3 14.3 18C14.3 17.2 14 16.7 14 16.1C14 15.2 14.8 14.6 15.8 14.6H17.4C19.5 14.6 20.8 13.1 20.8 10.9C20.8 6.5 16.8 3.4 12 3.4Z' fill='%23ECF0EA' stroke='%231E261D' stroke-width='1.65'/%3E%3Ccircle cx='7.6' cy='10.2' r='1.65' fill='%23D43E6C'/%3E%3Ccircle cx='11.6' cy='7.4' r='1.65' fill='%23C48A14'/%3E%3Ccircle cx='16.1' cy='8.8' r='1.65' fill='%233A72C4'/%3E%3Ccircle cx='8.4' cy='15' r='1.55' fill='%232E8A5E'/%3E%3Ccircle cx='16.2' cy='12.2' r='1.2' fill='%23D96A2C'/%3E%3Ccircle cx='11.6' cy='16.8' r='1.2' fill='%23F5F7F3' stroke='%231E261D' stroke-width='1.1'/%3E%3C/svg%3E") !important;
 }
 
 /* 9. folder: Framed Tuscan garden canvas painting */
-html[data-ag-theme="monolith"] svg[data-ag-icon="folder"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="folder"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='2.8' y='4.2' width='18.4' height='15.6' rx='2' fill='%23F5F7F3' stroke='%23C48A14' stroke-width='2'/%3E%3Crect x='4.6' y='6' width='14.8' height='12' rx='0.8' fill='%233A72C4' fill-opacity='0.14'/%3E%3Ccircle cx='15.6' cy='9.2' r='1.8' fill='%23D43E6C'/%3E%3Cpath d='M4.6 15.6L9.4 11.2L13.2 14.6L15.6 12.6L19.4 16V18H4.6V15.6Z' fill='%232E8A5E'/%3E%3Crect x='4.6' y='6' width='14.8' height='12' rx='0.8' stroke='%231E261D' stroke-opacity='0.48' stroke-width='1'/%3E%3C/svg%3E") !important;
 }
 
 /* 10. filter: Stepped impasto pigment datum bars (Sage · Ochre · Alizarin Rose) */
-html[data-ag-theme="monolith"] svg[data-ag-icon="filter"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="filter"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cpath d='M3.8 6.5H20.2' stroke='%232E8A5E' stroke-width='2.3'/%3E%3Cpath d='M6.8 12H17.2' stroke='%23C48A14' stroke-width='2.3'/%3E%3Cpath d='M9.8 17.5H14.2' stroke='%23D43E6C' stroke-width='2.3'/%3E%3C/svg%3E") !important;
 }
 
 /* 11. pin: Ochre brass gallery tack with Alizarin Rose jewel cap */
-html[data-ag-theme="monolith"] svg[data-ag-icon="pin"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="pin"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 14V20.5' stroke='%231E261D' stroke-width='1.9'/%3E%3Cpath d='M7.5 4.2H16.5L15 10.2L17.8 13.8H6.2L9 10.2L7.5 4.2Z' fill='%23C48A14' stroke='%231E261D' stroke-width='1.45'/%3E%3Ccircle cx='12' cy='7.4' r='1.5' fill='%23D43E6C'/%3E%3C/svg%3E") !important;
 }
 
 /* 12. settings: Crossed artist palette knives (Alizarin Rose & Tangerine handles) */
-html[data-ag-theme="monolith"] svg[data-ag-icon="settings"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="settings"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 19.5L9.8 14.2' stroke='%23D43E6C' stroke-width='2.4'/%3E%3Cpath d='M19.5 19.5L14.2 14.2' stroke='%23D96A2C' stroke-width='2.4'/%3E%3Cpath d='M9.6 14.4L12.6 11.4L19.4 4.6C17.4 4.2 15.2 4.8 13.8 6.4L9.6 11.6V14.4Z' fill='%232E8A5E' fill-opacity='0.24' stroke='%231E261D' stroke-width='1.55'/%3E%3Cpath d='M14.4 14.4L11.4 11.4L4.6 4.6C6.6 4.2 8.8 4.8 10.2 6.4L14.4 11.6V14.4Z' fill='%23ECF0EA' stroke='%231E261D' stroke-width='1.55'/%3E%3Ccircle cx='12' cy='12' r='1.4' fill='%23C48A14'/%3E%3C/svg%3E") !important;
 }
 
 /* 13. telemetry: 4 painterly impasto pigment bars matching telemetry.css */
-html[data-ag-theme="monolith"] svg[data-ag-icon="telemetry"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="telemetry"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M3 20H21' stroke='%231E261D' stroke-width='1.7' stroke-linecap='round'/%3E%3Crect x='3.6' y='12.2' width='3.1' height='5.6' rx='1' fill='%232E8A5E'/%3E%3Crect x='8.3' y='7.4' width='3.1' height='10.4' rx='1' fill='%23C48A14'/%3E%3Crect x='13' y='10' width='3.1' height='7.8' rx='1' fill='%23D43E6C'/%3E%3Crect x='17.7' y='4.2' width='3.1' height='13.6' rx='1' fill='%23D96A2C'/%3E%3C/svg%3E") !important;
 }
 
 /* 14. panel-right: Tuscan canvas frame with right sage inspector rail */
-html[data-ag-theme="monolith"] svg[data-ag-icon="panel-right"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="panel-right"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='14.5' y='4' width='6.5' height='16' rx='1.5' fill='%232E8A5E' fill-opacity='0.18'/%3E%3Crect x='3' y='4' width='18' height='16' rx='2' stroke='%231E261D' stroke-width='1.75'/%3E%3Cpath d='M14.5 4V20' stroke='%231E261D' stroke-width='1.65'/%3E%3Crect x='16.6' y='7.5' width='2.2' height='9' rx='1' fill='%23C48A14'/%3E%3C/svg%3E") !important;
 }
 
 /* 15. more: Three botanical oil pigment daubs (Sage · Ochre · Alizarin Rose) */
-html[data-ag-theme="monolith"] svg[data-ag-icon="more"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="more"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Ccircle cx='5.4' cy='12' r='2.1' fill='%232E8A5E'/%3E%3Ccircle cx='12' cy='12' r='2.1' fill='%23C48A14'/%3E%3Ccircle cx='18.6' cy='12' r='2.1' fill='%23D43E6C'/%3E%3C/svg%3E") !important;
 }
 
 /* 16. local: Atelier A-frame artist easel with Tuscan landscape canvas */
-html[data-ag-theme="monolith"] svg[data-ag-icon="local"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="local"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.8V5.5M8.2 16.2L5.8 21M15.8 16.2L18.2 21M12 16.2V19.6' stroke='%231E261D' stroke-width='1.65'/%3E%3Crect x='4.8' y='5.5' width='14.4' height='10.5' rx='1.5' fill='%23F5F7F3' stroke='%23C48A14' stroke-width='1.75'/%3E%3Cpath d='M7.2 12.6C9.2 10.2 11.4 10.6 13.8 11.8C15.1 12.4 16.2 11.8 17 11' stroke='%232E8A5E' stroke-width='1.85'/%3E%3Ccircle cx='15.4' cy='8.6' r='1.25' fill='%23D43E6C'/%3E%3C/svg%3E") !important;
 }
 
 /* 17. branch: Oil-glaze pigment branch fork (Sage · Ochre · Alizarin Rose) */
-html[data-ag-theme="monolith"] svg[data-ag-icon="branch"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="branch"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 8.4V15.6M7 14C7 11.5 17 12.5 17 8.8' stroke='%231E261D' stroke-width='1.85'/%3E%3Ccircle cx='7' cy='6' r='2.3' fill='%232E8A5E'/%3E%3Ccircle cx='7' cy='18' r='2.3' fill='%23C48A14'/%3E%3Ccircle cx='17' cy='6.4' r='2.5' fill='%23D43E6C'/%3E%3C/svg%3E") !important;
 }
 
 /* 18. attach: Botanical brass gallery clasp & rose pin */
-html[data-ag-theme="monolith"] svg[data-ag-icon="attach"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="attach"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4.8V19.2' stroke='%232E8A5E' stroke-width='2.15'/%3E%3Cpath d='M4.8 12H19.2' stroke='%231E261D' stroke-width='2.15'/%3E%3Ccircle cx='12' cy='12' r='2.1' fill='%23D43E6C'/%3E%3C/svg%3E") !important;
 }
 
 /* 19. shield: Sage curator crest shield with Alizarin Rose check */
-html[data-ag-theme="monolith"] svg[data-ag-icon="shield"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="shield"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linejoin='round'%3E%3Cpath d='M12 3.2L19.4 6V12.4C19.4 16.4 16.1 19.2 12 20.8C7.9 19.2 4.6 16.4 4.6 12.4V6L12 3.2Z' fill='%232E8A5E' fill-opacity='0.16' stroke='%232E8A5E' stroke-width='1.85'/%3E%3Cpath d='M9 11.8L11.2 14L15.4 9.5' stroke='%23D43E6C' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") !important;
 }
 
 /* 20. mic: Botanical studio brass microphone */
-html[data-ag-theme="monolith"] svg[data-ag-icon="mic"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="mic"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3.5' width='6' height='9.5' rx='3' fill='%23C48A14' fill-opacity='0.26' stroke='%23C48A14' stroke-width='1.8'/%3E%3Cpath d='M5.8 11.2A6.2 6.2 0 0 0 18.2 11.2M12 17.4V20.5M8.5 20.5H15.5' stroke='%231E261D' stroke-width='1.75'/%3E%3Ccircle cx='12' cy='7.4' r='1.15' fill='%23D43E6C'/%3E%3C/svg%3E") !important;
 }
 
 /* 21. send: Angled steel palette knife with gold ferrule & plum-walnut handle (high contrast on Alizarin Rose CTA) */
-html[data-ag-theme="monolith"] svg[data-ag-icon="send"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="send"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linejoin='round'%3E%3Cpath d='M4.6 19.4L9.2 14.8' stroke='%233A1224' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M8.8 15.2L10.8 13.2' stroke='%23F7D47A' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M10.4 13.6L14.2 6.6C15.5 4.8 18 4.2 19.6 4.4C19.8 6 19.2 8.5 17.4 9.8L10.4 13.6Z' fill='%23FFFFFF' stroke='%23591632' stroke-opacity='0.35' stroke-width='0.9'/%3E%3Cpath d='M12.2 11.4L17.4 6.4' stroke='%23F7D47A' stroke-opacity='0.78' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E") !important;
 }
 
 /* 22. stop: Sculpted Alizarin Rose pigment pastel block */
-html[data-ag-theme="monolith"] svg[data-ag-icon="stop"] {
+html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) svg[data-ag-icon="stop"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='5.8' y='5.8' width='12.4' height='12.4' rx='2.2' fill='%23D43E6C' stroke='%23C48A14' stroke-width='1.7'/%3E%3Cpath d='M8.4 8.6H15.6' stroke='%23FFF8FA' stroke-opacity='0.72' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") !important;
 }
 

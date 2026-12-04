@@ -130,11 +130,4 @@ html[data-ag-theme="classic"] body.theme-light {
 html[data-ag-theme="classic"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]),
 html[data-ag-theme="classic"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) body {
   color-scheme: light;
-  --popover: #FFFFFF !important;
-  --popover-foreground: #111318 !important;
-  --primary-foreground: #FFFFFF !important;
-  --secondary: #E4E7EE !important;
-  --muted: #EFF0F4 !important;
-  --placeholder: #6B717D !important;
-  --error: #DC2626 !important;
 }

@@ -9,59 +9,13 @@
    ========================================================================== */
 
 /* Hide original SVG primitives only for explicitly themed semantic keys */
-html[data-ag-theme="eclipse"] svg:is(
-  [data-ag-icon="sidebar-toggle"],
-  [data-ag-icon="nav-back"],
-  [data-ag-icon="nav-forward"],
-  [data-ag-icon="search"],
-  [data-ag-icon="new-chat"],
-  [data-ag-icon="automation"],
-  [data-ag-icon="skills"],
-  [data-ag-icon="studio"],
-  [data-ag-icon="folder"],
-  [data-ag-icon="filter"],
-  [data-ag-icon="pin"],
-  [data-ag-icon="settings"],
-  [data-ag-icon="telemetry"],
-  [data-ag-icon="panel-right"],
-  [data-ag-icon="more"],
-  [data-ag-icon="local"],
-  [data-ag-icon="branch"],
-  [data-ag-icon="attach"],
-  [data-ag-icon="shield"],
-  [data-ag-icon="mic"],
-  [data-ag-icon="send"],
-  [data-ag-icon="stop"]
-) > * {
+html[data-ag-theme="eclipse"] svg[data-ag-icon]:not([data-ag-icon="hero-logo"]) > :is(path, circle, rect, line, polyline, polygon, ellipse, g, use, text) {
   opacity: 0 !important;
   visibility: hidden !important;
 }
 
 /* Shared dual-tone optical background-image canvas (mask explicitly disabled) */
-html[data-ag-theme="eclipse"] svg:is(
-  [data-ag-icon="sidebar-toggle"],
-  [data-ag-icon="nav-back"],
-  [data-ag-icon="nav-forward"],
-  [data-ag-icon="search"],
-  [data-ag-icon="new-chat"],
-  [data-ag-icon="automation"],
-  [data-ag-icon="skills"],
-  [data-ag-icon="studio"],
-  [data-ag-icon="folder"],
-  [data-ag-icon="filter"],
-  [data-ag-icon="pin"],
-  [data-ag-icon="settings"],
-  [data-ag-icon="telemetry"],
-  [data-ag-icon="panel-right"],
-  [data-ag-icon="more"],
-  [data-ag-icon="local"],
-  [data-ag-icon="branch"],
-  [data-ag-icon="attach"],
-  [data-ag-icon="shield"],
-  [data-ag-icon="mic"],
-  [data-ag-icon="send"],
-  [data-ag-icon="stop"]
-) {
+html[data-ag-theme="eclipse"] svg[data-ag-icon]:not([data-ag-icon="hero-logo"]) {
   background-color: transparent !important;
   background-size: contain !important;
   background-repeat: no-repeat !important;

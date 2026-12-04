@@ -463,7 +463,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   height: 12px;
 }
 
-#ag-live-metrics-tooltip * {
+#ag-live-metrics-tooltip :is(div, span, button, p, i, u, b) {
   box-sizing: border-box;
 }
 

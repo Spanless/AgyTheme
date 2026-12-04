@@ -9,6 +9,7 @@
     activeTheme: '',
     themes: [],
     themesSig: '',
+    galleryDirty: false,
     settings: null,
     doctor: null,
     themeReqSeq: 0,
@@ -17,6 +18,10 @@
     themeCssPendingId: '',
     settingsInFlight: false,
     doctorInFlight: false,
+    lastSettingsAt: 0,
+    lastDoctorAt: 0,
+    accentRaf: 0,
+    pollInFlight: false,
     userCheckedUpdate: false,
     userCheckedDoctor: false,
     doctorCheckNoticeTimer: 0,
@@ -215,6 +220,31 @@
     return lum > 0.58;
   }
 
+  const dom = {
+    tabBtns: [],
+    galleryPanel: null,
+    settingsPanel: null,
+    scroller: null,
+    grid: null,
+    segRows: [],
+    modSwByKey: Object.create(null),
+    modTagByKey: Object.create(null),
+    dynSw: null,
+    autoSw: null,
+    rbBtn: null,
+    updDot: null,
+    verDot: null,
+    verEl: null,
+    updNote: null,
+    updBtn: null,
+    progEl: null,
+    progBar: null,
+    docDot: null,
+    docNote: null,
+    relaunchBtn: null,
+    toastEl: null
+  };
+
   function syncAccentContrast() {
     try {
       const root = document.documentElement;
@@ -228,8 +258,23 @@
         return;
       }
       const lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
-      root.style.setProperty('--st-accent-fg', lum > 0.62 ? '#110D06' : '#FFFFFF');
+      const fg = lum > 0.62 ? '#110D06' : '#FFFFFF';
+      if (root.style.getPropertyValue('--st-accent-fg') !== fg) {
+        root.style.setProperty('--st-accent-fg', fg);
+      }
     } catch (e) {}
+  }
+
+  function scheduleAccentContrast() {
+    if (typeof requestAnimationFrame !== 'function') {
+      syncAccentContrast();
+      return;
+    }
+    if (st.accentRaf) return;
+    st.accentRaf = requestAnimationFrame(() => {
+      st.accentRaf = 0;
+      syncAccentContrast();
+    });
   }
 
   function setMode(mode) {
@@ -239,12 +284,17 @@
     const root = document.documentElement;
     if (root.getAttribute('data-ag-theme-mode') !== want) root.setAttribute('data-ag-theme-mode', want);
     if (root.getAttribute('data-ag-page-type') !== 'plugin') root.setAttribute('data-ag-page-type', 'plugin');
-    root.style.colorScheme = want;
+    if (root.style.colorScheme !== want) root.style.colorScheme = want;
     if (document.body) document.body.classList.toggle('dark', want === 'dark');
-    syncAccentContrast();
+    scheduleAccentContrast();
     if (changed && st.themes.length > 0) {
       st.themesSig = '';
-      renderGallery();
+      if (document.hidden || st.tab !== 'gallery') {
+        st.galleryDirty = true;
+      } else {
+        st.galleryDirty = false;
+        renderGallery();
+      }
     }
   }
 
@@ -266,24 +316,24 @@
     const id = typeof themeId === 'string' ? themeId.trim() : '';
     if (!id) {
       if (typeof fallbackCss === 'string') setThemePackStyle(fallbackCss);
-      syncAccentContrast();
+      scheduleAccentContrast();
       return;
     }
     if (Object.prototype.hasOwnProperty.call(st.themeCssCache, id)) {
       setThemePackStyle(st.themeCssCache[id]);
-      syncAccentContrast();
+      scheduleAccentContrast();
       return;
     }
     if (typeof fallbackCss === 'string' && fallbackCss) {
       setThemePackStyle(fallbackCss);
-      syncAccentContrast();
+      scheduleAccentContrast();
     }
     if (typeof fetch !== 'function') {
-      syncAccentContrast();
+      scheduleAccentContrast();
       return;
     }
     if (st.themeCssPendingId === id) {
-      syncAccentContrast();
+      scheduleAccentContrast();
       return;
     }
     const seq = ++st.themeCssReqSeq;
@@ -307,10 +357,10 @@
           if (seq !== st.themeCssReqSeq) return;
           if (st.activeTheme && st.activeTheme !== id) return;
           setThemePackStyle(css);
-          syncAccentContrast();
+          scheduleAccentContrast();
         } else if (seq === st.themeCssReqSeq && typeof fallbackCss === 'string' && fallbackCss) {
           setThemePackStyle(fallbackCss);
-          syncAccentContrast();
+          scheduleAccentContrast();
         }
       })
       .catch(() => {
@@ -318,7 +368,7 @@
         if (typeof fallbackCss === 'string' && fallbackCss) {
           setThemePackStyle(fallbackCss);
         }
-        syncAccentContrast();
+        scheduleAccentContrast();
       })
       .finally(() => {
         if (st.themeCssPendingId === id) st.themeCssPendingId = '';
@@ -351,9 +401,9 @@
       fetchStudioThemeCss(nextTheme, fallbackCss);
     } else if (typeof d.css === 'string') {
       setThemePackStyle(d.css);
-      syncAccentContrast();
+      scheduleAccentContrast();
     } else {
-      syncAccentContrast();
+      scheduleAccentContrast();
     }
   }
 
@@ -372,12 +422,17 @@
 
   function scheduleSafeRefresh() {
     Promise.resolve().then(() => {
-      try {
-        loadSettings();
-      } catch (e) {}
-      try {
-        loadDoctor(false);
-      } catch (e) {}
+      const now = Date.now();
+      if (!st.settings || now - st.lastSettingsAt > 3000) {
+        try {
+          loadSettings();
+        } catch (e) {}
+      }
+      if (!st.doctor || now - st.lastDoctorAt > 3000) {
+        try {
+          loadDoctor(false);
+        } catch (e) {}
+      }
     });
   }
 
@@ -387,7 +442,7 @@
     st.tab = tab;
     postToHost({ type: 'agytheme:tab-changed', tab });
 
-    const tabBtns = document.querySelectorAll('.ag-st-tab[data-tab]');
+    const tabBtns = dom.tabBtns.length ? dom.tabBtns : document.querySelectorAll('.ag-st-tab[data-tab]');
     for (let i = 0; i < tabBtns.length; i++) {
       const btn = tabBtns[i];
       const on = btn.getAttribute('data-tab') === tab;
@@ -396,8 +451,8 @@
       btn.tabIndex = on ? 0 : -1;
     }
 
-    const galleryPanel = byId('ag-st-panel-gallery');
-    const settingsPanel = byId('ag-st-panel-settings');
+    const galleryPanel = dom.galleryPanel || byId('ag-st-panel-gallery');
+    const settingsPanel = dom.settingsPanel || byId('ag-st-panel-settings');
     const onGallery = tab === 'gallery';
     const onSettings = tab === 'settings';
 
@@ -413,10 +468,16 @@
     }
 
     try {
-      const scroller = byId('ag-st-scroll');
+      const scroller = dom.scroller || byId('ag-st-scroll');
       if (scroller) scroller.scrollTop = 0;
     } catch (e) {}
 
+    if (onGallery && st.galleryDirty && !document.hidden) {
+      st.galleryDirty = false;
+      try {
+        renderGallery();
+      } catch (e) {}
+    }
     if (onSettings) {
       clearConfirmTimers();
       st.relaunchError = '';
@@ -689,6 +750,39 @@
     app.appendChild(scroller);
     app.appendChild(toast);
     document.body.appendChild(app);
+
+    dom.tabBtns = [tabGallery, tabSettings];
+    dom.galleryPanel = galleryPanel;
+    dom.settingsPanel = settingsPanel;
+    dom.scroller = scroller;
+    dom.grid = grid;
+    dom.segRows = [];
+    document.querySelectorAll('[data-set-seg]').forEach((seg) => {
+      dom.segRows.push({
+        key: seg.getAttribute('data-set-seg'),
+        el: seg,
+        buttons: Array.prototype.slice.call(seg.querySelectorAll('button[data-val]'))
+      });
+    });
+    for (let i = 0; i < MODULE_ITEMS.length; i++) {
+      const k = MODULE_ITEMS[i].key;
+      dom.modSwByKey[k] = document.querySelector('[data-set-mod="' + k + '"]');
+      dom.modTagByKey[k] = document.querySelector('[data-mod-tag="' + k + '"]');
+    }
+    dom.dynSw = byId('ag-st-dynbg-sw');
+    dom.autoSw = byId('ag-st-autoupd-sw');
+    dom.rbBtn = rbBtn;
+    dom.updDot = updDot;
+    dom.verDot = verDot;
+    dom.verEl = verNum;
+    dom.updNote = updNote;
+    dom.updBtn = updBtn;
+    dom.progEl = prog;
+    dom.progBar = progBar;
+    dom.docDot = docDot;
+    dom.docNote = docNote;
+    dom.relaunchBtn = relaunchBtn;
+    dom.toastEl = toast;
 
     bindEvents();
   }
@@ -1612,23 +1706,35 @@
   }
 
   function renderGallery() {
-    const grid = byId('ag-st-grid');
+    const grid = dom.grid || byId('ag-st-grid');
     if (!grid) return;
     grid.textContent = '';
     if (!Array.isArray(st.themes) || st.themes.length === 0) {
+      st.themesSig = '';
       grid.appendChild(createEl('div', 'ag-st-empty', '暂无主题'));
       return;
     }
+    st.themesSig = themesSignature(st.themes);
     const sorted = st.themes.slice().sort((a, b) => (Number(a.order) || 99) - (Number(b.order) || 99));
-    for (let i = 0; i < sorted.length; i++) {
-      grid.appendChild(renderThemeCard(sorted[i]));
+    if (typeof document.createDocumentFragment === 'function') {
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < sorted.length; i++) {
+        frag.appendChild(renderThemeCard(sorted[i]));
+      }
+      grid.appendChild(frag);
+    } else {
+      for (let i = 0; i < sorted.length; i++) {
+        grid.appendChild(renderThemeCard(sorted[i]));
+      }
     }
   }
 
   function syncGalleryActiveState() {
-    const cards = document.querySelectorAll('.ag-st-card[data-theme-id]');
+    const grid = dom.grid || byId('ag-st-grid');
+    const cards = grid ? grid.children : document.querySelectorAll('.ag-st-card[data-theme-id]');
     for (let i = 0; i < cards.length; i++) {
       const card = cards[i];
+      if (!card.hasAttribute('data-theme-id')) continue;
       const on = card.getAttribute('data-theme-id') === st.activeTheme;
       card.classList.toggle('is-active', on);
       card.setAttribute('data-active', on ? 'true' : 'false');
@@ -1671,15 +1777,15 @@
     const busy = phase === 'downloading' || phase === 'verifying' || phase === 'installing' || phase === 'restarting';
     const avail = Boolean(u.updateAvailable && u.latestVersion);
 
-    const tabDot = byId('ag-st-upd-dot');
+    const tabDot = dom.updDot || byId('ag-st-upd-dot');
     if (tabDot) tabDot.classList.toggle('is-on', avail && phase !== 'done');
 
-    const verDot = byId('ag-st-ver-dot');
-    const verEl = byId('ag-st-ver');
-    const noteEl = byId('ag-st-upd-note');
-    const btn = byId('ag-st-upd-btn');
-    const progEl = byId('ag-st-prog');
-    const barEl = byId('ag-st-prog-bar');
+    const verDot = dom.verDot || byId('ag-st-ver-dot');
+    const verEl = dom.verEl || byId('ag-st-ver');
+    const noteEl = dom.updNote || byId('ag-st-upd-note');
+    const btn = dom.updBtn || byId('ag-st-upd-btn');
+    const progEl = dom.progEl || byId('ag-st-prog');
+    const barEl = dom.progBar || byId('ag-st-prog-bar');
     if (!verEl || !btn || !noteEl) return;
 
     if (busy) {
@@ -1737,19 +1843,20 @@
       const cfg = s.config || {};
       const feats = s.installedFeatures || {};
 
-      document.querySelectorAll('[data-set-seg]').forEach((seg) => {
-        const key = seg.getAttribute('data-set-seg');
-        const cur = cfg[key];
-        seg.querySelectorAll('button[data-val]').forEach((b) => {
+      for (let i = 0; i < dom.segRows.length; i++) {
+        const seg = dom.segRows[i];
+        const cur = cfg[seg.key];
+        for (let j = 0; j < seg.buttons.length; j++) {
+          const b = seg.buttons[j];
           const on = b.getAttribute('data-val') === cur;
           b.classList.toggle('is-on', on);
           b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
-      });
+        }
+      }
 
       for (let i = 0; i < MODULE_ITEMS.length; i++) {
         const item = MODULE_ITEMS[i];
-        const sw = document.querySelector('[data-set-mod="' + item.key + '"]');
+        const sw = dom.modSwByKey[item.key];
         if (!sw) continue;
         const installed = !item.feature || feats[item.feature] !== false;
         const modVal =
@@ -1760,25 +1867,25 @@
         sw.classList.toggle('is-on', on);
         sw.setAttribute('aria-checked', on ? 'true' : 'false');
         sw.disabled = !installed;
-        const tag = document.querySelector('[data-mod-tag="' + item.key + '"]');
+        const tag = dom.modTagByKey[item.key];
         if (tag) tag.style.display = installed ? 'none' : 'inline';
       }
 
-      const dynSw = byId('ag-st-dynbg-sw');
+      const dynSw = dom.dynSw || byId('ag-st-dynbg-sw');
       if (dynSw) {
         const dynOn = cfg.dynamicBackground !== false;
         dynSw.classList.toggle('is-on', dynOn);
         dynSw.setAttribute('aria-checked', dynOn ? 'true' : 'false');
       }
 
-      const autoSw = byId('ag-st-autoupd-sw');
+      const autoSw = dom.autoSw || byId('ag-st-autoupd-sw');
       if (autoSw) {
         const on = Boolean(cfg.autoUpdate);
         autoSw.classList.toggle('is-on', on);
         autoSw.setAttribute('aria-checked', on ? 'true' : 'false');
       }
 
-      const rbBtn = byId('ag-st-rb-btn');
+      const rbBtn = dom.rbBtn || byId('ag-st-rb-btn');
       if (rbBtn) {
         const show = Boolean(s.rollbackAvailable);
         rbBtn.style.display = show ? 'inline-flex' : 'none';
@@ -1787,9 +1894,9 @@
       }
     }
 
-    const docDot = byId('ag-st-doc-dot');
-    const docNote = byId('ag-st-doc-note');
-    const relaunchBtn = byId('ag-st-relaunch-btn');
+    const docDot = dom.docDot || byId('ag-st-doc-dot');
+    const docNote = dom.docNote || byId('ag-st-doc-note');
+    const relaunchBtn = dom.relaunchBtn || byId('ag-st-relaunch-btn');
     if (docDot && docNote && relaunchBtn) {
       const doc = st.doctor;
       const disconnected = Boolean(doc && doc.cdpReachable === false);
@@ -1900,6 +2007,7 @@
     st.settingsInFlight = true;
     return apiFetch('/api/settings', 'GET')
       .then((data) => {
+        st.lastSettingsAt = Date.now();
         applySettingsData(data, false);
         if (!Array.isArray(st.themes) || st.themes.length === 0) {
           return loadThemesFallback();
@@ -1940,6 +2048,7 @@
     st.doctorInFlight = true;
     return apiFetch('/api/doctor', 'GET')
       .then((data) => {
+        st.lastDoctorAt = Date.now();
         st.doctor = data;
         renderSettings();
         if (fromUser && data && data.ok && data.cdpReachable !== false) {
@@ -1978,9 +2087,19 @@
       });
   }
 
+  function stopUpdatePoll() {
+    if (st.pollTimer) {
+      clearInterval(st.pollTimer);
+      st.pollTimer = 0;
+    }
+    st.pollInFlight = false;
+  }
+
   function startUpdatePoll() {
     if (st.pollTimer) return;
     st.pollTimer = setInterval(() => {
+      if (st.pollInFlight) return;
+      st.pollInFlight = true;
       apiFetch('/api/update/status', 'GET')
         .then((u) => {
           if (!st.settings) st.settings = {};
@@ -1988,12 +2107,14 @@
           if (u.currentVersion) st.settings.version = u.currentVersion;
           renderUpdateSection();
           if (u.phase === 'done' || u.phase === 'error' || u.phase === 'idle') {
-            clearInterval(st.pollTimer);
-            st.pollTimer = 0;
+            stopUpdatePoll();
             if (u.phase === 'done') setTimeout(() => loadSettings(), 2200);
           }
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          st.pollInFlight = false;
+        });
     }, 300);
   }
 
@@ -2229,6 +2350,16 @@
       postToHost({ type: 'agytheme:close-studio' });
     }
   });
+  window.addEventListener('pagehide', stopUpdatePoll);
+  window.addEventListener('beforeunload', stopUpdatePoll);
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && st.galleryDirty && st.tab === 'gallery') {
+        st.galleryDirty = false;
+        try { renderGallery(); } catch (e) {}
+      }
+    });
+  }
 
   setMode(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   buildDom();

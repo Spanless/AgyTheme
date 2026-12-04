@@ -251,25 +251,5 @@ html[data-ag-theme="eclipse"][data-ag-scene-art]:not([data-ag-theme-mode="dark"]
 /* ---- Plugin Frame / Studio & Telemetry Iframe Surface ---- */
 html[data-ag-theme="eclipse"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]),
 html[data-ag-theme="eclipse"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) body {
-  --shell: #ECECEF !important;
-  --background: #F9F9FA !important;
-  --content: #F9F9FA !important;
-  --card: #F1F1F4 !important;
-  --popover: #FFFFFF !important;
-  --popover-foreground: #0D0D10 !important;
-  --foreground: #0D0D10 !important;
-  --secondary-foreground: #383940 !important;
-  --muted-foreground: #6E707A !important;
-  --placeholder: #7C7E89 !important;
-  --primary: #141418 !important;
-  --primary-foreground: #FFFFFF !important;
-  --secondary: #E3E3E8 !important;
-  --muted: #EFEFF2 !important;
-  --border: rgba(13, 13, 16, 0.08) !important;
-  --card-border: transparent !important;
-  --error: #C86048 !important;
-  --warning: #C98A18 !important;
-  --link: #8C52A8 !important;
-  --success: #2882A0 !important;
   color: #0D0D10;
 }

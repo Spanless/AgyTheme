@@ -2,13 +2,9 @@
 html,
 body,
 body[data-agy-theme],
-body[data-agy-theme] :where(.font-sans),
 body[data-agy-font],
 body[data-agy-font="google-sans"],
-body[data-agy-font="inter"],
-body[data-agy-font] :where(.font-sans),
-body[data-agy-theme] :where(.font-mono),
-body[data-agy-font] :where(.font-mono) {
+body[data-agy-font="inter"] {
   --vscode-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif !important;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif !important;
   --default-font-family: var(--font-sans) !important;
@@ -104,9 +100,9 @@ samp,
 [class*="language-"],
 .monaco-editor,
 .xterm,
-pre *,
+pre :is(code, span, div, a),
 [class*="group/file-title"],
-[class*="group/file-title"] *,
+[class*="group/file-title"] :is(span, a, div, p),
 [class*="file-title"],
 [class*="file-path"],
 [data-path],
@@ -145,4 +141,14 @@ pre *,
 
 :is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body]):not([data-has-browser-hole="true"])::after {
   box-shadow: none !important;
+}
+
+/* Light/dark and theme switches flip every color at once; letting each element ease its own colors meant hundreds
+   of concurrent transitions in the frame that already restyles the whole page. 20-theme-sync.js sets this for
+   two frames around a switch. */
+html[data-ag-theme-switching],
+html[data-ag-theme-switching] *,
+html[data-ag-theme-switching] *::before,
+html[data-ag-theme-switching] *::after {
+  transition: none !important;
 }

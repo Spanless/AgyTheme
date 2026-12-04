@@ -211,7 +211,7 @@ type SceneEnv = {
 };
 
 // Minimal DOM + WebGL2 stand-ins so the real engine and real theme hooks run end to end in a VM.
-function createSceneEnv(themeId: string, opts: { webgl: boolean; timers?: boolean }): SceneEnv {
+function createSceneEnv(themeId: string, opts: { webgl: boolean; timers?: boolean; compileGate?: { done: boolean } }): SceneEnv {
   const engineSrc = fs.readFileSync(path.join(ROOT_DIR, 'core', 'runtime', '24-live-scene.js'), 'utf8');
   const hookSrc = fs.readFileSync(path.join(THEMES_DIR, themeId, 'hook.js'), 'utf8');
   const stats = { draws: 0, lost: 0, cancels: 0 };
@@ -245,14 +245,20 @@ function createSceneEnv(themeId: string, opts: { webgl: boolean; timers?: boolea
     return {
       createShader: obj, shaderSource: noop, compileShader: noop, getShaderParameter: () => true, getShaderInfoLog: () => '',
       deleteShader: noop, createProgram: obj, attachShader: noop, bindAttribLocation: noop, linkProgram: noop,
-      getProgramParameter: () => true, getProgramInfoLog: () => '', deleteProgram: noop, createVertexArray: obj,
+      // 0x91B1 is COMPLETION_STATUS_KHR: with a compile gate the driver reports "still compiling" until it opens.
+      getProgramParameter: (_p: unknown, pname: number) => (pname === 0x91b1 && opts.compileGate ? opts.compileGate.done : true), getProgramInfoLog: () => '', deleteProgram: noop, createVertexArray: obj,
       bindVertexArray: noop, deleteVertexArray: noop, createBuffer: obj, bindBuffer: noop, bufferData: noop,
       deleteBuffer: noop, enableVertexAttribArray: noop, vertexAttribPointer: noop, createTexture: obj,
       bindTexture: noop, deleteTexture: noop, pixelStorei: noop, texImage2D: noop, texParameteri: noop,
       viewport: noop, useProgram: noop, getUniformLocation: obj, uniform1f: noop, uniform2f: noop, uniform1i: noop,
       activeTexture: noop,
       drawArrays: () => { stats.draws++; },
-      getExtension: (name: string) => (name === 'WEBGL_lose_context' ? { loseContext: () => { stats.lost++; } } : null)
+      getExtension: (name: string) =>
+        name === 'WEBGL_lose_context'
+          ? { loseContext: () => { stats.lost++; } }
+          : name === 'KHR_parallel_shader_compile' && opts.compileGate
+          ? { COMPLETION_STATUS_KHR: 0x91b1 }
+          : null
     };
   };
 
@@ -515,6 +521,55 @@ describe('live WebGL scene backgrounds', () => {
 
       env.flushTimers();
       expect(env.sceneCanvas()).toBeUndefined();
+      env.hook.unmount();
+    });
+
+    test(`${themeId}: a shader still compiling keeps the scene hidden without blocking`, () => {
+      const gate = { done: false };
+      const env = createSceneEnv(themeId, { webgl: true, compileGate: gate });
+      env.hook.mount();
+      env.stepFrames(1000);
+      env.stepFrames(1016);
+      expect(env.sceneCanvas()?.style.opacity).toBe('0');
+      expect(env.stats.draws).toBe(0);
+      expect(env.queuedRafs.length).toBe(1);
+
+      gate.done = true;
+      env.stepFrames(1033);
+      expect(env.stats.draws).toBeGreaterThan(0);
+      expect(env.sceneCanvas()?.style.opacity).toBe('1');
+      env.hook.unmount();
+    });
+
+    test(`${themeId}: the chrome still waits for its shader without blocking`, () => {
+      const gate = { done: false };
+      const env = createSceneEnv(themeId, { webgl: true, timers: true, compileGate: gate });
+      env.setConversationActive(true);
+      env.hook.mount();
+      env.flushTimers();
+      expect(env.rootProps.has('--ag-scene-art')).toBe(false);
+      env.flushTimers();
+      expect(env.rootProps.has('--ag-scene-art')).toBe(false);
+
+      gate.done = true;
+      env.flushTimers();
+      expect(env.rootProps.get('--ag-scene-art')).toContain('data:image/');
+      env.hook.unmount();
+    });
+
+    test(`${themeId}: switching light/dark hides the old painting until the new one draws`, () => {
+      const env = createSceneEnv(themeId, { webgl: true });
+      env.hook.mount();
+      env.stepFrames(1000);
+      const painting = env.sceneCanvas();
+      expect(painting?.style.opacity).toBe('1');
+
+      env.hook.update('light');
+      expect(env.sceneCanvas()).toBe(painting);
+      expect(painting?.style.opacity).toBe('0');
+
+      env.stepFrames(1100);
+      expect(painting?.style.opacity).toBe('1');
       env.hook.unmount();
     });
 

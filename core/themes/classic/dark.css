@@ -129,11 +129,4 @@ html[data-ag-theme="classic"]:not([data-ag-theme-mode="light"]) body[data-agy-th
 html[data-ag-theme="classic"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"],
 html[data-ag-theme="classic"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body {
   color-scheme: dark;
-  --popover: #22252C !important;
-  --popover-foreground: #F5F6F9 !important;
-  --primary-foreground: #FFFFFF !important;
-  --secondary: #282B33 !important;
-  --muted: #1A1C22 !important;
-  --placeholder: #808592 !important;
-  --error: #F06A6A !important;
 }
