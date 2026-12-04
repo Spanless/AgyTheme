@@ -8,7 +8,7 @@
   if (window.top !== window && !IS_SWARM_PLUGIN_FRAME) return;
   if (!boot || typeof boot !== 'object') return;
 
-  const PATCH_VERSION = boot.version || '0.1.0';
+  let PATCH_VERSION = boot.version || '0.1.0';
   const ENABLED = boot.enabled !== false;
   const CSS_TEXT = boot.cssText || '';
   const CUSTOM_CSS_TEXT = boot.customCss || '';
@@ -121,6 +121,7 @@
         }
         delete el.__ag_attr_ver;
       }
+      window.__ag_i18n_applied = false;
     } catch (e) {}
   }
 
@@ -269,9 +270,19 @@
     window.__ag_settings_click_fn = null;
     window.__ag_studio_url = '';
     window.__ag_apply_theme = null;
+    window.__ag_hot_swap_theme = null;
     window.__ag_get_themes = null;
     window.__ag_get_theme_payload = null;
     window.__ag_theme_css = null;
+    window.__ag_render_metrics = null;
+    window.__ag_request_metrics = null;
+    window.__ag_probe_metrics_context = null;
+    window.__ag_refresh_wait_ui = null;
+    window.__ag_render_metrics_for_pane = null;
+    window.__ag_discover_conversation_panes = null;
+    window.__ag_get_watched_cascade_ids = null;
+    window.__ag_last_metrics = null;
+    window.__ag_last_metrics_by_cid = null;
     window.__ag_native_theme_active = false;
     window.__ag_body_ready = false;
     applyThemeVars({});
@@ -356,6 +367,7 @@
     }
     if (!needsMove) {
       let seenIdx = 0;
+      let seenCount = 1;
       for (let sib = base.nextElementSibling; sib; sib = sib.nextElementSibling) {
         const orderPos = ORDERED_STYLE_IDS.indexOf(sib.id);
         if (orderPos !== -1) {
@@ -364,25 +376,14 @@
             break;
           }
           seenIdx = orderPos;
-        } else if (sib.tagName === 'LINK' || sib.tagName === 'STYLE') {
+          seenCount++;
+        } else if ((sib.tagName === 'LINK' || sib.tagName === 'STYLE') && sib.id !== 'ag-studio-host-style') {
           needsMove = true;
           break;
         }
       }
-      if (!needsMove && present.length > 1) {
-        for (let i = 1; i < present.length; i++) {
-          let foundAfter = false;
-          for (let sib = base.nextElementSibling; sib; sib = sib.nextElementSibling) {
-            if (sib === present[i]) {
-              foundAfter = true;
-              break;
-            }
-          }
-          if (!foundAfter && base.nextElementSibling !== undefined) {
-            needsMove = true;
-            break;
-          }
-        }
+      if (!needsMove && seenCount !== present.length && base.nextElementSibling !== undefined) {
+        needsMove = true;
       }
     }
     if (needsMove) {
@@ -391,4 +392,3 @@
       }
     }
   }
-  ensureStylesAtEndOfHead();

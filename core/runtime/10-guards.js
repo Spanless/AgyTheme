@@ -1,13 +1,12 @@
   // Clears stale settingsOpen query param left when the settings modal fails to mount.
   window.__ag_settings_click_fn = (e) => {
     if (MODULES.deadlockHealer === false) return;
+    if (!window.location.search.includes('settingsOpen=true')) return;
     const btn = e.target && e.target.closest && e.target.closest('[data-testid="settings-button"]');
     if (!btn) return;
 
     const hasDialog = !!document.querySelector('[role="dialog"]');
-    const urlHasSettings = window.location.search.includes('settingsOpen=true');
-
-    if (!hasDialog && urlHasSettings) {
+    if (!hasDialog) {
       const url = new URL(window.location.href);
       url.searchParams.delete('settingsOpen');
       url.searchParams.delete('settingsScreen');
@@ -28,11 +27,11 @@
     );
   }
 
+  const isMacZoom = detectedOs === 'darwin';
   window.__ag_zoom_keydown_fn = (e) => {
     if (MODULES.zoomShortcuts === false || MODULES.deadlockHealer === false) return;
     if (e.isComposing) return;
-    const isMac = detectedOs === 'darwin';
-    const modKey = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+    const modKey = isMacZoom ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
     if (!modKey || e.altKey) return;
 
     const native = window.electronNative;

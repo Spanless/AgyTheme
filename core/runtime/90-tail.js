@@ -1,6 +1,6 @@
   window.__AGYTHEME_CTX__ = {
     version: PATCH_VERSION,
-    theme: typeof window.__ag_get_theme_payload === 'function' ? window.__ag_get_theme_payload().theme : DEFAULT_THEME,
+    theme: typeof activeThemeId === 'string' && activeThemeId ? activeThemeId : DEFAULT_THEME,
     themes: THEMES.slice(),
     studioUrl: STUDIO_URL,
     preset: DEFAULT_PRESET,
@@ -36,14 +36,17 @@
 
   function finishDomMount() {
     if (MODULES.theme !== false && typeof syncThemePreset === 'function') {
-      syncThemePreset();
-      if (window.__ag_theme_mode_observer && document.body) {
-        try {
-          window.__ag_theme_mode_observer.observe(document.body, {
-            attributes: true,
-            attributeFilter: ['class']
-          });
-        } catch (e) {}
+      if (typeof themeSyncedWithBody === 'undefined' || !themeSyncedWithBody) {
+        syncThemePreset();
+        if (window.__ag_theme_mode_observer && document.body) {
+          try {
+            window.__ag_theme_mode_observer.observe(document.body, {
+              attributes: true,
+              attributeFilter: ['class']
+            });
+          } catch (e) {}
+        }
+        themeSyncedWithBody = true;
       }
     } else {
       document.documentElement.removeAttribute('data-ag-theme');
@@ -51,16 +54,19 @@
       document.documentElement.removeAttribute('data-ag-theme-mode');
     }
     if (MODULES.i18n && document.body && typeof scanBodyFn === 'function') {
-      scanBodyFn(document.body);
-      if (window.__ag_i18n_observer && typeof I18N_OBS_OPTS !== 'undefined') {
-        try {
-          window.__ag_i18n_observer.observe(document.body, I18N_OBS_OPTS);
-        } catch (e) {}
+      if (typeof i18nSyncedWithBody === 'undefined' || !i18nSyncedWithBody) {
+        scanBodyFn(document.body);
+        if (window.__ag_i18n_observer && typeof I18N_OBS_OPTS !== 'undefined') {
+          try {
+            window.__ag_i18n_observer.observe(document.body, I18N_OBS_OPTS);
+          } catch (e) {}
+        }
+        i18nSyncedWithBody = true;
       }
-    } else if (document.body) {
+    } else if (document.body && window.__ag_i18n_applied) {
       restoreAllTranslations(document.body);
     }
-    if (typeof checkRouteAndMountMetrics === 'function') {
+    if (!IS_SWARM_PLUGIN_FRAME && typeof checkRouteAndMountMetrics === 'function') {
       checkRouteAndMountMetrics();
     }
     ensureStylesAtEndOfHead();

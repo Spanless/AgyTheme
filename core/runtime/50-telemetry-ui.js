@@ -1,3 +1,6 @@
+  var ensureMetricsPill;
+  var checkRouteAndMountMetrics;
+  if (typeof IS_SWARM_PLUGIN_FRAME === 'undefined' || !IS_SWARM_PLUGIN_FRAME) {
   try {
     for (const staleId of [
       'ag-live-metrics-pill',
@@ -113,7 +116,7 @@
     return '';
   }
 
-  function discoverConversationPanes() {
+  function discoverConversationPanes(preMainCid) {
     const panes = [];
     try {
       const boxes = document.querySelectorAll('[id="' + SELECTORS.inputBoxId + '"]');
@@ -143,7 +146,7 @@
             pillId: 'ag-live-metrics-pill',
             inputBox: box,
             container: (box.closest && box.closest('[data-testid="conversation-view"]')) || document,
-            cid: extractCascadeId()
+            cid: typeof preMainCid === 'string' ? preMainCid : extractCascadeId()
           });
         }
       }
@@ -159,13 +162,13 @@
     return null;
   }
 
-  function getWatchedCascadeIds() {
+  function getWatchedCascadeIds(preMainCid) {
     const out = [];
     const add = (id) => {
       const s = String(id || '').trim();
       if (AG_UUID_RE.test(s) && !out.includes(s)) out.push(s);
     };
-    add(extractCascadeId());
+    add(typeof preMainCid === 'string' ? preMainCid : extractCascadeId());
     try {
       document.querySelectorAll('[data-testid="side-question-tab-content"]').forEach((sc) => {
         add(extractSideCascadeId(sc));
@@ -181,24 +184,85 @@
   const PILL_FIT_LEVELS = ['full', 'short', 'units', 'min'];
   const PILL_MEASURE_HOST_ID = 'ag-pill-measure-host';
 
+  function normalizePillShapeText(raw, stripTags) {
+    const s = String(raw || '');
+    if (!s) return '';
+    let out = '';
+    let inTag = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s.charCodeAt(i);
+      if (stripTags) {
+        if (ch === 60) {
+          inTag = true;
+          continue;
+        }
+        if (inTag) {
+          if (ch === 62) inTag = false;
+          continue;
+        }
+      }
+      out += ch >= 48 && ch <= 57 ? '0' : s[i];
+    }
+    return out;
+  }
+
   // Digits share identical glyph width under tabular-nums; collapse digits to avoid re-measuring on every streaming tick.
   function pillContentShapeSig(bodyRaw, stateRaw, ringShown) {
-    const bodyShape = String(bodyRaw || '').replace(/<[^>]*>/g, '').replace(/[0-9]/g, '0');
-    const stateShape = String(stateRaw || '').replace(/[0-9]/g, '0');
+    const bodyShape = normalizePillShapeText(bodyRaw, true);
+    const stateShape = normalizePillShapeText(stateRaw, false);
     return bodyShape + '|' + stateShape + '|' + ringShown;
   }
 
+  function getPillParts(pill) {
+    let body = pill.__agBodyEl;
+    if (!body || body.isConnected === false) {
+      body = pill.querySelector('.ag-lm-body');
+      pill.__agBodyEl = body || null;
+    }
+    let state = pill.__agStateEl;
+    if (!state || state.isConnected === false) {
+      state = pill.querySelector('.ag-lm-state');
+      pill.__agStateEl = state || null;
+    }
+    let ring = pill.__agRingEl;
+    if (!ring || ring.isConnected === false) {
+      ring = pill.querySelector('.ag-lm-ring-btn');
+      pill.__agRingEl = ring || null;
+    }
+    return { body, state, ring };
+  }
+
   function readPillShapeSig(pill) {
-    const bodyEl = pill.querySelector('.ag-lm-body');
-    const stateEl = pill.querySelector('.ag-lm-state');
-    const ringEl = pill.querySelector('.ag-lm-ring-btn');
-    const bodyRaw = bodyEl ? bodyEl.__agRaw || bodyEl.textContent : '';
+    const { body: bodyEl, state: stateEl, ring: ringEl } = getPillParts(pill);
+    const bodyRaw = bodyEl ? bodyEl.__agShapeRaw || bodyEl.__agRaw || bodyEl.textContent : '';
     const stateRaw = stateEl ? stateEl.textContent : '';
     const ringShown = ringEl && ringEl.style && ringEl.style.display !== 'none' ? '1' : '0';
-    return {
-      sig: pillContentShapeSig(bodyRaw, stateRaw, ringShown),
+    if (
+      pill.__agLastShapeBody === bodyRaw &&
+      pill.__agLastShapeState === stateRaw &&
+      pill.__agLastShapeRing === ringShown &&
+      pill.__agLastShapeObj
+    ) {
+      return pill.__agLastShapeObj;
+    }
+    const bodyShape =
+      bodyEl && bodyEl.__agShapeNormSrc === bodyRaw && bodyEl.__agShapeNorm !== undefined
+        ? bodyEl.__agShapeNorm
+        : normalizePillShapeText(bodyRaw, !(bodyEl && bodyEl.__agShapeNoTags));
+    if (bodyEl) {
+      bodyEl.__agShapeNormSrc = bodyRaw;
+      bodyEl.__agShapeNorm = bodyShape;
+    }
+    const stateShape = normalizePillShapeText(stateRaw, false);
+    const res = {
+      sig: bodyShape + '|' + stateShape + '|' + ringShown,
       hasVisibleContent: Boolean(bodyRaw || stateRaw || ringShown === '1')
     };
+    pill.__agLastShapeBody = bodyRaw;
+    pill.__agLastShapeState = stateRaw;
+    pill.__agLastShapeRing = ringShown;
+    pill.__agLastShapeObj = res;
+    return res;
   }
 
   function ensurePillMeasureHost() {
@@ -468,6 +532,9 @@
 
   const nativePane = {
     store: null,
+    storeFailAt: 0,
+    topBarFailAt: 0,
+    prefsCache: null,
     showCid: {},
     sent: new WeakMap(),
     ready: new WeakSet(),
@@ -486,14 +553,26 @@
     try {
       if (typeof localStorage !== 'undefined') localStorage.setItem(key, String(val));
     } catch (e) {}
+    if (nativePane.prefsCache) {
+      if (key === DOCK_KEY_MODE) {
+        nativePane.prefsCache.barMode = val === 'hit' || val === 'out' ? val : 'dur';
+      } else if (key === DOCK_KEY_SCOPE) {
+        nativePane.prefsCache.distScope = val === 'turn' ? 'turn' : 'session';
+      }
+    }
   }
 
   function panePrefs() {
+    if (nativePane.prefsCache) {
+      return { barMode: nativePane.prefsCache.barMode, distScope: nativePane.prefsCache.distScope };
+    }
     const mode = dockStorageGet(DOCK_KEY_MODE);
-    return {
+    const prefs = {
       barMode: mode === 'hit' || mode === 'out' ? mode : 'dur',
       distScope: dockStorageGet(DOCK_KEY_SCOPE) === 'turn' ? 'turn' : 'session'
     };
+    nativePane.prefsCache = prefs;
+    return { barMode: prefs.barMode, distScope: prefs.distScope };
   }
 
   function dockButtonEl() {
@@ -503,6 +582,8 @@
   function hostStore() {
     const cached = nativePane.store;
     if (cached) return cached;
+    const now = Date.now();
+    if (nativePane.storeFailAt && now - nativePane.storeFailAt < 5000) return null;
     try {
       const root = document.getElementById('root') || (document.body && document.body.firstElementChild);
       const key = root ? Object.keys(root).find((k) => k.startsWith('__reactContainer$') || k.startsWith('__reactFiber$')) : '';
@@ -515,6 +596,7 @@
           const s = p.store.getState();
           if (s && s.sidePanelV2 && s.sidePanel) {
             nativePane.store = p.store;
+            nativePane.storeFailAt = 0;
             return p.store;
           }
         }
@@ -522,6 +604,7 @@
         if (f.child) stack.push(f.child);
       }
     } catch (e) {}
+    nativePane.storeFailAt = now;
     return null;
   }
 
@@ -590,18 +673,35 @@
     return null;
   }
 
-  function postPaneState(frame) {
+  function postPaneState(frame, force) {
     const shown = (frame.cid && nativePane.showCid[frame.cid]) || frame.cid;
-    const msg = { type: 'agytheme:state', cid: shown, snap: snapForCid(shown), theme: hostThemeMode(), prefs: panePrefs() };
+    const snap = snapForCid(shown);
+    const theme = hostThemeMode();
+    const prefs = panePrefs();
+    const sig =
+      shown +
+      '|' +
+      theme +
+      '|' +
+      prefs.barMode +
+      '|' +
+      prefs.distScope +
+      '|' +
+      (snap
+        ? snap.visualState + '|' + (snap.isExecuting ? '1' : '0') + '|' + snap.chipText + '|' + snap.noteClass + '|' + snap.noteHtml
+        : '');
+    if (!force && nativePane.sent.get(frame.win) === sig) return;
+    nativePane.sent.set(frame.win, sig);
+    const msg = { type: 'agytheme:state', cid: shown, snap, theme, prefs };
     try {
       frame.win.postMessage(msg, '*');
     } catch (e) {}
   }
 
-  function postPaneStates() {
+  function postPaneStates(force) {
     if (!SIDE_PANE) return;
     const frames = paneFrames();
-    for (let i = 0; i < frames.length; i++) postPaneState(frames[i]);
+    for (let i = 0; i < frames.length; i++) postPaneState(frames[i], force);
   }
 
   function flushPendingFocus(frame) {
@@ -662,7 +762,7 @@
     if (!frame) return;
     if (d.type === 'agytheme:ready') {
       nativePane.ready.add(frame.win);
-      postPaneState(frame);
+      postPaneState(frame, true);
       flushPendingFocus(frame);
     } else if (d.type === 'agytheme:hb') {
       window.__ag_last_daemon_hb = Date.now();
@@ -794,6 +894,12 @@
       return btn;
     }
 
+    const now = Date.now();
+    if (btn.isConnected && btn.hasAttribute('data-ag-floating') && nativePane.topBarFailAt && now - nativePane.topBarFailAt < 30000) {
+      if (btn.style.display !== 'inline-flex') btn.style.display = 'inline-flex';
+      return btn;
+    }
+
     const tb = findTopBarContext();
     if (tb && tb.firstRight && tb.firstRight.parentElement) {
       const parent = tb.firstRight.parentElement;
@@ -801,16 +907,18 @@
         parent.insertBefore(btn, tb.firstRight);
       }
       if (btn.hasAttribute('data-ag-floating')) btn.removeAttribute('data-ag-floating');
+      nativePane.topBarFailAt = 0;
     } else if (document.body) {
       if (btn.parentElement !== document.body) document.body.appendChild(btn);
       btn.setAttribute('data-ag-floating', '1');
+      nativePane.topBarFailAt = now;
     }
     if (btn.style.display !== 'inline-flex') btn.style.display = 'inline-flex';
     return btn;
   }
 
-  function syncDockToggleButton() {
-    const mainCid = extractCascadeId();
+  function syncDockToggleButton(preMainCid) {
+    const mainCid = typeof preMainCid === 'string' ? preMainCid : extractCascadeId();
     const btn = ensureDockToggleButton(Boolean(SIDE_PANE && MODULES.metrics && mainCid));
     if (!btn) return;
     const st = nativePaneState(mainCid);
@@ -842,17 +950,23 @@
   }
 
   function setPillContent(pill, bodyHtml, ringHtml, ringLabel, level) {
-    const body = pill.querySelector('.ag-lm-body');
+    const { body, ring } = getPillParts(pill);
     if (body && body.__agRaw !== bodyHtml) {
       body.__agRaw = bodyHtml;
+      body.__agShapeRaw = bodyHtml;
+      body.__agShapeNoTags = false;
+      body.__agStructKey = '';
+      body.__agValEls = null;
+      body.__agTtftEl = null;
       body.innerHTML = bodyHtml;
     }
-    const ring = pill.querySelector('.ag-lm-ring-btn');
     if (ring) {
       const disp = ringHtml ? '' : 'none';
       if (ring.style.display !== disp) ring.style.display = disp;
       if (ringHtml && ring.__agRaw !== ringHtml) {
         ring.__agRaw = ringHtml;
+        ring.__agSvgEl = null;
+        ring.__agArcEl = null;
         ring.innerHTML = ringHtml;
       }
       if ((ring.getAttribute('aria-label') || '') !== ringLabel) ring.setAttribute('aria-label', ringLabel);
@@ -860,16 +974,114 @@
     if (pill.getAttribute('data-level') !== level) pill.setAttribute('data-level', level);
   }
 
+  function patchPillInPlace(pill, view, layout) {
+    const { body, ring } = getPillParts(pill);
+    if (!body || !ring) return false;
+    const last = view.last || {};
+    const sess = view.session || {};
+    const ctx = view.ctx || {};
+    const sessionHit = view.cacheMode === 'session';
+    const isDetailed = layout === 'detailed';
+    const structKey = layout + '|' + (sessionHit ? '1' : '0');
+    const v0 = tmFmtSec(last.ttft);
+    const v1 = tmFmtTps(last.tps) + '/s';
+    const v2 = tmFmtPct(sessionHit ? sess.hit : last.hit);
+    const v3 = isDetailed ? tmFmtTok(last.out) : '';
+    const isSlow = tmIsSlowTtft(last.ttft, sess.ttftMed);
+    const shapeRaw = '首字' + v0 + '吞吐' + v1 + (sessionHit ? '累计缓存读' : '缓存读') + v2 + (isDetailed ? '输出' + v3 : '');
+    const level = tmLevel(ctx);
+    const ringLabel = contextRingLabel(ctx);
+
+    let patchedBody = false;
+    if (body.__agStructKey === structKey && body.__agValEls && body.__agValEls.length === (isDetailed ? 4 : 3)) {
+      const els = body.__agValEls;
+      if (els[0].isConnected !== false) {
+        if (els[0].textContent !== v0) els[0].textContent = v0;
+        if (els[1].textContent !== v1) els[1].textContent = v1;
+        if (els[2].textContent !== v2) els[2].textContent = v2;
+        if (isDetailed && els[3].textContent !== v3) els[3].textContent = v3;
+        if (body.__agTtftEl && body.__agTtftEl.classList) {
+          body.__agTtftEl.classList.toggle('is-slow', isSlow);
+        }
+        body.__agShapeRaw = shapeRaw;
+        body.__agShapeNoTags = true;
+        body.__agRaw = '';
+        patchedBody = true;
+      }
+    }
+    if (!patchedBody) {
+      const bodyHtml = renderPillMetrics(view, layout);
+      if (body.__agRaw !== bodyHtml) {
+        body.__agRaw = bodyHtml;
+        body.innerHTML = bodyHtml;
+      }
+      body.__agShapeRaw = shapeRaw;
+      body.__agShapeNoTags = true;
+      const valEls = typeof body.querySelectorAll === 'function' ? body.querySelectorAll('.ag-lm-v') : null;
+      if (valEls && valEls.length === (isDetailed ? 4 : 3)) {
+        body.__agStructKey = structKey;
+        body.__agValEls = valEls;
+        body.__agTtftEl = body.querySelector ? body.querySelector('.ag-lm-ttft') : null;
+      } else {
+        body.__agStructKey = '';
+        body.__agValEls = null;
+        body.__agTtftEl = null;
+      }
+    }
+
+    if (ring.style.display !== '') ring.style.display = '';
+    if (ring.__agSvgEl && ring.__agArcEl && ring.__agSvgEl.isConnected !== false) {
+      const pct = tmClamp(tmNum(ctx.pct), 0, 100);
+      const arc = pct > 0 ? Math.max((TM_RING_C * pct) / 100, 1.4) : 0;
+      const dash = arc.toFixed(2) + ' ' + TM_RING_C.toFixed(2);
+      if (ring.__agSvgEl.getAttribute('data-level') !== level) ring.__agSvgEl.setAttribute('data-level', level);
+      if (ctx.compacting) {
+        if (ring.__agSvgEl.getAttribute('data-state') !== 'compacting') ring.__agSvgEl.setAttribute('data-state', 'compacting');
+      } else if (ring.__agSvgEl.hasAttribute('data-state')) {
+        ring.__agSvgEl.removeAttribute('data-state');
+      }
+      if (ring.__agArcEl.getAttribute('stroke-dasharray') !== dash) ring.__agArcEl.setAttribute('stroke-dasharray', dash);
+      ring.__agRaw = '';
+    } else {
+      const ringHtml = renderContextRing(ctx);
+      if (ring.__agRaw !== ringHtml) {
+        ring.__agRaw = ringHtml;
+        ring.innerHTML = ringHtml;
+      }
+      if (typeof ring.querySelector === 'function') {
+        ring.__agSvgEl = ring.querySelector('.ag-lm-ring');
+        ring.__agArcEl = ring.querySelector('.ag-lm-ring-arc');
+      }
+    }
+    if ((ring.getAttribute('aria-label') || '') !== ringLabel) ring.setAttribute('aria-label', ringLabel);
+    if (pill.getAttribute('data-level') !== level) pill.setAttribute('data-level', level);
+    return true;
+  }
+
   function paintPill(pill, m, fallbackLabel) {
     const view = payloadView(m);
     if (view) {
-      const ctx = view.ctx || {};
-      setPillContent(pill, renderPillMetrics(view, getTelemetryLayout()), renderContextRing(ctx), contextRingLabel(ctx), tmLevel(ctx));
+      const layout = getTelemetryLayout();
+      const rawSig = m && typeof m.sig === 'string' ? m.sig : '';
+      const paintSig = rawSig ? 'v|' + rawSig + '|' + layout : '';
+      if (paintSig && pill.__agPaintSig === paintSig && pill.hasAttribute('data-ag-has-data')) {
+        return true;
+      }
+      if (!patchPillInPlace(pill, view, layout)) {
+        const ctx = view.ctx || {};
+        setPillContent(pill, renderPillMetrics(view, layout), renderContextRing(ctx), contextRingLabel(ctx), tmLevel(ctx));
+      }
+      pill.__agPaintSig = paintSig;
       if (!pill.hasAttribute('data-ag-has-data')) pill.setAttribute('data-ag-has-data', '1');
       return true;
     }
+    const emptySig = 'e|' + (fallbackLabel || '');
+    if (pill.__agPaintSig === emptySig && !pill.hasAttribute('data-ag-has-data')) {
+      return false;
+    }
     const statusHtml = fallbackLabel ? '<span class="ag-lm-status">' + escapeStatusHtml(fallbackLabel) + '</span>' : '';
     setPillContent(pill, statusHtml, '', '', 'ok');
+    pill.__agPaintSig = emptySig;
     if (pill.hasAttribute('data-ag-has-data')) pill.removeAttribute('data-ag-has-data');
     return false;
   }
@@ -947,7 +1159,6 @@
         scheduleShowMetricsTooltip(paneKey, zone);
       };
       pill.addEventListener('mouseover', onPointer);
-      pill.addEventListener('mousemove', onPointer);
 
       pill.addEventListener('mouseleave', () => {
         pill.__agZone = '';
@@ -1083,6 +1294,7 @@
       ps.roObserved = row;
       ps.roObservedLeft = leftGroup;
       ps.roObservedRight = rightGroup;
+      const lastWidths = typeof WeakMap === 'function' ? new WeakMap() : null;
       const runRelayout = () => {
         ps.roRaf = 0;
         ps.toolbarDirty = true;
@@ -1096,7 +1308,37 @@
           positionMetricsTooltip(p, tt, curPane.inputBox);
         }
       };
-      ps.ro = new ResizeObserver(() => {
+      ps.ro = new ResizeObserver((entries) => {
+        // Ignore pure vertical height changes (e.g. multi-line typing in composer) unless width changed.
+        if (lastWidths && Array.isArray(entries) && entries.length > 0) {
+          let widthChanged = false;
+          for (let i = 0; i < entries.length; i++) {
+            const ent = entries[i];
+            if (!ent || !ent.target) continue;
+            const w = ent.contentRect ? Math.round(ent.contentRect.width) : -1;
+            if (w < 0) {
+              widthChanged = true;
+              break;
+            }
+            const prevW = lastWidths.get(ent.target);
+            if (prevW !== w) {
+              lastWidths.set(ent.target, w);
+              if (prevW !== undefined) {
+                widthChanged = true;
+              } else if (ent.target === row && ps.toolbarMetrics && Math.abs(w - ps.toolbarMetrics.rowWidth) > 1) {
+                widthChanged = true;
+              }
+            }
+          }
+          if (!widthChanged) {
+            const tt = metricsTooltipEl();
+            if (tt && isMetricsTooltipOpen(tt) && (window.__ag_tt_owner_pane || 'main') === paneKey) {
+              const p = document.getElementById(pillId);
+              if (p) positionMetricsTooltip(p, tt, inputBox);
+            }
+            return;
+          }
+        }
         ps.toolbarDirty = true;
         if (typeof requestAnimationFrame === 'function') {
           if (ps.roRaf) return;
@@ -1145,7 +1387,7 @@
     }
   }
 
-  function ensureMetricsPill(forceLayout = false, resetHysteresis = false) {
+  ensureMetricsPill = function ensureMetricsPill(forceLayout = false, resetHysteresis = false) {
     const panes = discoverConversationPanes();
     pruneStalePills(panes);
     let mainPill = null;
@@ -1156,13 +1398,15 @@
     return mainPill;
   }
 
-  function applyPendingWaitVisualsForPane(pane, now) {
+  function applyPendingWaitVisualsForPane(pane, now, paintedCid, preLive) {
     const { key: paneKey, pillId, inputBox, container, cid: curCid } = pane;
     const ps = getOrCreatePaneState(paneKey);
     const m = curCid && metricsByCid[curCid] ? metricsByCid[curCid] : null;
     const st = m && m.status ? m.status : null;
     const live =
-      typeof readLiveCascadeRuntimeState === 'function'
+      preLive !== undefined
+        ? preLive
+        : typeof readLiveCascadeRuntimeState === 'function'
         ? readLiveCascadeRuntimeState(curCid, inputBox, container)
         : null;
 
@@ -1170,6 +1414,14 @@
     const activity = deriveActivity({ st, live });
     const liveMatched = Boolean(live && live.matched);
     const liveProgressLen = liveMatched ? Number(live.activeProgressLen) || 0 : 0;
+    let contentLen = liveProgressLen;
+    if (contentLen <= 0 && activity.isExecuting && typeof readActiveStreamProgressLen === 'function') {
+      contentLen = readActiveStreamProgressLen(container);
+      // Seed baseline DOM length on idle->executing transition so existing prose does not register as live streaming.
+      if (ps.waitTracker && ps.waitTracker.cid === curCid && !ps.waitTracker.waitStartMs) {
+        ps.waitTracker = Object.assign({}, ps.waitTracker, { contentLen });
+      }
+    }
     ps.waitTracker = advanceWaitTracker(ps.waitTracker, {
       now,
       cid: curCid,
@@ -1179,17 +1431,13 @@
         st && typeof st.totalGenerations === 'number' ? st.totalGenerations : 0,
         liveMatched && typeof live.totalStepsLen === 'number' ? live.totalStepsLen : 0
       ],
-      contentLen:
-        liveProgressLen > 0
-          ? liveProgressLen
-          : typeof readActiveStreamProgressLen === 'function'
-          ? readActiveStreamProgressLen(container)
-          : 0,
+      contentLen,
       unconnected: Boolean(
         curCid && liveMatched && live.hasProvider && Number(live.aspStatus) === 0 && !live.hasTrajectory
       )
     });
     const { waitSec, unconnSec, isStreaming } = ps.waitTracker;
+    const slowWaitSec = typeof WAIT_DEFAULTS === 'object' && WAIT_DEFAULTS ? WAIT_DEFAULTS.SLOW_WAIT_SEC : 60;
     const snap = computeStatusSnapshot({
       now,
       st,
@@ -1201,7 +1449,10 @@
       documentHidden: Boolean(document.hidden),
       navigatorOnline: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
       hasConversation: Boolean(curCid),
-      curModel: typeof getSelectedModelLabel === 'function' ? getSelectedModelLabel(inputBox) : '',
+      curModel:
+        activity.isExecuting && waitSec >= slowWaitSec && typeof getSelectedModelLabel === 'function'
+          ? getSelectedModelLabel(inputBox)
+          : '',
       isStreaming
     });
     ps.lastSnap = snap;
@@ -1224,17 +1475,19 @@
 
       let pillShapeChanged = false;
       if (showPill) {
-        const prevShape = readPillShapeSig(pill).sig;
-        const fallbackLabel =
-          snap.visualState === 'error'
-            ? (snap.chipText || '连接异常')
-            : snap.visualState === 'slow'
-            ? (snap.chipText || '等待响应…')
-            : snap.isExecuting
-            ? (snap.chipText || '生成中…')
-            : '';
-        paintPill(pill, m, fallbackLabel);
-        pillShapeChanged = prevShape !== readPillShapeSig(pill).sig;
+        if (!(hasData && paintedCid && curCid === paintedCid)) {
+          const prevShape = readPillShapeSig(pill).sig;
+          const fallbackLabel =
+            snap.visualState === 'error'
+              ? (snap.chipText || '连接异常')
+              : snap.visualState === 'slow'
+              ? (snap.chipText || '等待响应…')
+              : snap.isExecuting
+              ? (snap.chipText || '生成中…')
+              : '';
+          paintPill(pill, m, fallbackLabel);
+          pillShapeChanged = prevShape !== readPillShapeSig(pill).sig;
+        }
       } else {
         paintPill(pill, null, '');
         const ctx = findInputToolbarContext(inputBox);
@@ -1261,7 +1514,7 @@
       } else if (pill.hasAttribute('data-compacting')) {
         pill.removeAttribute('data-compacting');
       }
-      const stateEl = pill.querySelector('.ag-lm-state');
+      const stateEl = getPillParts(pill).state;
       let stateTextChanged = false;
       if (stateEl) {
         const stateText =
@@ -1333,21 +1586,26 @@
     }
   }
 
-  function applyPendingWaitVisuals() {
+  function applyPendingWaitVisuals(prePanes, preMainCid, paintedCid, preLiveByKey) {
     if (!MODULES.metrics) {
       syncLiveProbeTimer();
       return null;
     }
     const now = Date.now();
-    const panes = discoverConversationPanes();
-    pruneStalePills(panes);
+    const panes = Array.isArray(prePanes) ? prePanes : discoverConversationPanes();
+    if (!Array.isArray(prePanes)) pruneStalePills(panes);
     let mainSnap = null;
+    let mainCid = typeof preMainCid === 'string' ? preMainCid : '';
     for (let i = 0; i < panes.length; i++) {
-      const snap = applyPendingWaitVisualsForPane(panes[i], now);
-      if (panes[i].key === 'main') mainSnap = snap;
+      const preLive = preLiveByKey && Object.prototype.hasOwnProperty.call(preLiveByKey, panes[i].key) ? preLiveByKey[panes[i].key] : undefined;
+      const snap = applyPendingWaitVisualsForPane(panes[i], now, paintedCid, preLive);
+      if (panes[i].key === 'main') {
+        mainSnap = snap;
+        if (!mainCid) mainCid = panes[i].cid;
+      }
     }
-    syncDockToggleButton();
-    postPaneStates();
+    syncDockToggleButton(mainCid || undefined);
+    postPaneStates(false);
     syncLiveProbeTimer();
     return mainSnap;
   }
@@ -1356,8 +1614,9 @@
 
   const PANE_ROUTE_SKIP_SELECTOR =
     '.bg-sidebar, aside, [data-testid="sidebar"], [data-testid="conversation-row-sidebar"], ' +
-    '[data-markdown-root], .monaco-editor, .monaco-diff-editor, .xterm, ' +
-    '[data-testid="user-message-content"], [data-ag-scene-bg], [data-ag-probe="1"], #ag-studio-overlay';
+    '[data-markdown-root], [data-lexical-editor="true"], .monaco-editor, .monaco-diff-editor, .xterm, .prose, .markdown, ' +
+    '[data-testid="user-message-content"], [data-ag-scene-bg], [data-ag-probe="1"], #ag-studio-overlay, ' +
+    '#ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-dock-btn, #ag-pill-measure-host';
 
   function ensurePaneRouteObserver() {
     if (!MODULES.metrics || !document.body || typeof MutationObserver === 'undefined') return;
@@ -1368,6 +1627,20 @@
         window.__ag_pane_route_raf = null;
         checkRouteAndMountMetrics();
       });
+    };
+    const skipCache = new WeakMap();
+    const isSkippedTarget = (el) => {
+      if (!el || el.nodeType !== 1 || !el.closest) return false;
+      const cached = skipCache.get(el);
+      if (cached !== undefined) return cached;
+      const p = el.parentElement;
+      if (p && skipCache.get(p) === true) {
+        skipCache.set(el, true);
+        return true;
+      }
+      const res = Boolean(el.closest(PANE_ROUTE_SKIP_SELECTOR));
+      skipCache.set(el, res);
+      return res;
     };
     window.__ag_pane_route_observer = new MutationObserver((mutations) => {
       let hitPane = false;
@@ -1380,12 +1653,7 @@
           }
           continue;
         }
-        if (
-          m.target &&
-          m.target.nodeType === 1 &&
-          m.target.closest &&
-          m.target.closest(PANE_ROUTE_SKIP_SELECTOR)
-        ) {
+        if (isSkippedTarget(m.target)) {
           continue;
         }
         const checkList = (nodes) => {
@@ -1436,6 +1704,7 @@
       boot.telemetryCacheMode = prefs.telemetryCacheMode;
     }
     const panes = discoverConversationPanes();
+    pruneStalePills(panes);
     for (let i = 0; i < panes.length; i++) {
       const pane = panes[i];
       const pill = document.getElementById(pane.pillId);
@@ -1444,41 +1713,70 @@
         ensureMetricsPillForPane(pane, true, true);
       }
     }
-    applyPendingWaitVisuals();
+    applyPendingWaitVisuals(panes);
   };
 
   window.__ag_render_metrics = function (payload) {
     window.__ag_last_daemon_hb = Date.now();
     if (!payload || typeof payload !== 'object') return;
     const payloadCid = String(payload.cid || payload.cascadeId || '').trim();
-    const watched = getWatchedCascadeIds();
-    if (!payloadCid || !watched.includes(payloadCid)) return;
+    if (!payloadCid) return;
+
+    const panes = discoverConversationPanes();
+    let mainCid = '';
+    let matchedWatched = false;
+    for (let i = 0; i < panes.length; i++) {
+      if (panes[i].key === 'main') mainCid = panes[i].cid || '';
+      if (panes[i].cid === payloadCid) matchedWatched = true;
+    }
+    if (!mainCid) mainCid = extractCascadeId();
+    if (!matchedWatched) {
+      if (payloadCid === mainCid) {
+        matchedWatched = true;
+      } else {
+        const watched = getWatchedCascadeIds();
+        if (!watched.includes(payloadCid)) return;
+      }
+    }
 
     storeMetricsPayload(payloadCid, payload);
-    const mainCid = extractCascadeId();
     if (payloadCid === mainCid) {
       window.__ag_last_metrics = payload;
     }
     if (!MODULES.metrics) return;
 
-    const panes = discoverConversationPanes();
     pruneStalePills(panes);
+    // Read live runtime state before DOM mutations so loading-banner rect reads never cause a forced reflow.
+    const preLiveByKey = {};
+    if (typeof readLiveCascadeRuntimeState === 'function') {
+      for (let i = 0; i < panes.length; i++) {
+        const p = panes[i];
+        preLiveByKey[p.key] = readLiveCascadeRuntimeState(p.cid, p.inputBox, p.container);
+      }
+    }
     const tt = metricsTooltipEl();
+    const hasView = Boolean(payloadView(payload));
     for (let i = 0; i < panes.length; i++) {
       const pane = panes[i];
       if (pane.cid !== payloadCid) continue;
-      if (!payloadView(payload)) continue;
+      if (!hasView) continue;
       const ps = getOrCreatePaneState(pane.key);
-      let pill = document.getElementById(pane.pillId);
+      let pill = ps.pillEl;
+      if (!pill || pill.isConnected === false || pill.id !== pane.pillId) {
+        pill = document.getElementById(pane.pillId);
+        ps.pillEl = pill || null;
+      }
       const needsMount = !pill || !pill.isConnected || !pane.inputBox.contains(pill);
       const prevFitSig = ps.fitSig || '';
       if (needsMount) {
         pill = ensureMetricsPillForPane(pane, false, false);
+        ps.pillEl = pill || null;
       }
       if (pill && paintPill(pill, payload, '')) {
         const nextFitSig = readPillShapeSig(pill).sig;
         if (needsMount || ps.toolbarDirty || !ps.layoutSig || prevFitSig !== nextFitSig) {
           pill = ensureMetricsPillForPane(pane, false, false) || pill;
+          ps.pillEl = pill || null;
         }
       }
       if (isMetricsTooltipOpen(tt) && (window.__ag_tt_owner_pane || 'main') === pane.key) {
@@ -1488,7 +1786,7 @@
     }
 
     ensurePaneRouteObserver();
-    applyPendingWaitVisuals();
+    applyPendingWaitVisuals(panes, mainCid, hasView ? payloadCid : '', preLiveByKey);
   };
 
   let lastDispatchedRoutePath = (window.location && window.location.pathname) || '';
@@ -1496,6 +1794,7 @@
     const curPath = (window.location && window.location.pathname) || '';
     if (curPath === lastDispatchedRoutePath) return;
     lastDispatchedRoutePath = curPath;
+    nativePane.topBarFailAt = 0;
     try {
       const ev =
         typeof CustomEvent === 'function'
@@ -1510,14 +1809,14 @@
   }
   window.__ag_emit_route_change = emitRouteChangeIfNeeded;
 
-  function checkRouteAndMountMetrics() {
+  checkRouteAndMountMetrics = function checkRouteAndMountMetrics() {
     emitRouteChangeIfNeeded();
     if (!MODULES.metrics) return;
     const mainCid = extractCascadeId();
-    const panes = discoverConversationPanes();
+    const panes = discoverConversationPanes(mainCid);
     pruneStalePills(panes);
 
-    const watchedIds = getWatchedCascadeIds();
+    const watchedIds = getWatchedCascadeIds(mainCid);
     const watchedSig = watchedIds.join(',');
     window.__ag_watched_cascade_id = mainCid || '';
     if (window.__ag_last_watched_sig !== watchedSig) {
@@ -1550,15 +1849,26 @@
         if (pill) paintPill(pill, pane.cid ? metricsByCid[pane.cid] : null, '');
       }
       if (pane.cid && payloadView(metricsByCid[pane.cid])) {
-        ensureMetricsPillForPane(pane, false, false);
+        const curPill = ps.pillEl && ps.pillEl.isConnected ? ps.pillEl : document.getElementById(pane.pillId);
+        if (!curPill || !curPill.isConnected || !pane.inputBox.contains(curPill) || !ps.layoutSig || ps.toolbarDirty) {
+          ensureMetricsPillForPane(pane, false, false);
+        }
       }
     }
 
     ensurePaneRouteObserver();
-    applyPendingWaitVisuals();
-  }
+    applyPendingWaitVisuals(panes, mainCid);
+  };
 
   window.__ag_on_route_change = checkRouteAndMountMetrics;
+
+  function scheduleRouteMetricsCheck() {
+    if (window.__ag_route_check_timer) clearTimeout(window.__ag_route_check_timer);
+    window.__ag_route_check_timer = setTimeout(() => {
+      window.__ag_route_check_timer = null;
+      if (typeof window.__ag_on_route_change === 'function') window.__ag_on_route_change();
+    }, 40);
+  }
 
   if (!window.__ag_history_hooked) {
     window.__ag_history_hooked = true;
@@ -1567,20 +1877,20 @@
     history.pushState = function () {
       const res = origPush.apply(this, arguments);
       if (typeof window.__ag_emit_route_change === 'function') window.__ag_emit_route_change();
-      setTimeout(() => window.__ag_on_route_change && window.__ag_on_route_change(), 40);
+      scheduleRouteMetricsCheck();
       return res;
     };
     history.replaceState = function () {
       const res = origReplace.apply(this, arguments);
       if (typeof window.__ag_emit_route_change === 'function') window.__ag_emit_route_change();
-      setTimeout(() => window.__ag_on_route_change && window.__ag_on_route_change(), 40);
+      scheduleRouteMetricsCheck();
       return res;
     };
   }
 
   const _onPopState = () => {
     emitRouteChangeIfNeeded();
-    setTimeout(() => checkRouteAndMountMetrics(), 40);
+    scheduleRouteMetricsCheck();
   };
   const _onVisibility = () => {
     if (!document.hidden) {
@@ -1602,10 +1912,21 @@
       return;
     }
     if (e.key === 'Escape') {
+      if (
+        !window.__ag_tt_pinned &&
+        !window.__ag_tt_show_timer &&
+        !window.__ag_tt_hide_timer &&
+        !isMetricsTooltipOpen(metricsTooltipEl())
+      ) {
+        return;
+      }
       _closeMetricsTooltip();
     }
   };
   const _onDocClick = (e) => {
+    if (!window.__ag_tt_pinned && !window.__ag_tt_show_timer && !isMetricsTooltipOpen(metricsTooltipEl())) {
+      return;
+    }
     const t = e && e.target;
     if (!t || !t.closest) return;
     if (
@@ -1669,6 +1990,14 @@
         ps.ro = null;
         ps.roObserved = null;
       }
+      if (ps && ps.roRaf && typeof cancelAnimationFrame === 'function') {
+        try { cancelAnimationFrame(ps.roRaf); } catch (e) {}
+        ps.roRaf = 0;
+      }
+    }
+    if (window.__ag_route_check_timer) {
+      clearTimeout(window.__ag_route_check_timer);
+      window.__ag_route_check_timer = null;
     }
     if (window.__ag_pane_route_observer) {
       try { window.__ag_pane_route_observer.disconnect(); } catch (e) {}
@@ -1698,4 +2027,11 @@
     if (measureHost) {
       try { measureHost.remove(); } catch (e) {}
     }
+    window.__ag_render_metrics = null;
+    window.__ag_on_route_change = null;
+    window.__ag_refresh_wait_ui = null;
+    window.__ag_apply_prefs = null;
+    window.__ag_get_watched_cascade_ids = null;
+    window.__ag_emit_route_change = null;
   });
+  }

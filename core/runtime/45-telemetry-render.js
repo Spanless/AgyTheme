@@ -18,8 +18,15 @@
     return fixed.indexOf('.') >= 0 ? fixed.replace(/\.?0+$/, '') : fixed;
   }
 
+  const TM_INT_FMT =
+    typeof Intl === 'object' && Intl && typeof Intl.NumberFormat === 'function'
+      ? new Intl.NumberFormat('en-US')
+      : null;
+
   function tmFmtInt(n) {
-    return Math.round(tmNum(n)).toLocaleString('en-US');
+    const v = Math.round(tmNum(n));
+    if (v > -1000 && v < 1000) return String(v);
+    return TM_INT_FMT ? TM_INT_FMT.format(v) : v.toLocaleString('en-US');
   }
 
   function tmFmtTok(n) {
@@ -79,17 +86,42 @@
     return h > 0 ? h + ':' + mm + ':' + ss : mm + ':' + ss;
   }
 
+  let _tmTodayStart = 0;
+  let _tmTodayEnd = 0;
+  let _tmTodayYear = 0;
+  function tmEnsureTodayBounds() {
+    const now = Date.now();
+    if (now >= _tmTodayStart && now < _tmTodayEnd) return;
+    const d = new Date(now);
+    _tmTodayYear = d.getFullYear();
+    _tmTodayStart = new Date(_tmTodayYear, d.getMonth(), d.getDate()).getTime();
+    _tmTodayEnd = new Date(_tmTodayYear, d.getMonth(), d.getDate() + 1).getTime();
+  }
+
+  function tmPad2(x) {
+    return x < 10 ? '0' + x : String(x);
+  }
+
   function tmFmtTime(ms, sameDayAs) {
     const t = tmNum(ms);
     if (t <= 0) return '';
+    tmEnsureTodayBounds();
     const d = new Date(t);
-    const today = new Date().toDateString();
-    const ref = tmNum(sameDayAs) > 0 ? new Date(sameDayAs).toDateString() : today;
-    const pad = (x) => String(x).padStart(2, '0');
-    const hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
-    if (d.toDateString() === ref) return ref === today ? hm + ':' + pad(d.getSeconds()) : hm;
+    const hm = tmPad2(d.getHours()) + ':' + tmPad2(d.getMinutes());
+    const refMs = tmNum(sameDayAs);
+    const isToday = t >= _tmTodayStart && t < _tmTodayEnd;
+    if (refMs <= 0) {
+      if (isToday) return hm + ':' + tmPad2(d.getSeconds());
+    } else if (refMs >= _tmTodayStart && refMs < _tmTodayEnd) {
+      if (isToday) return hm + ':' + tmPad2(d.getSeconds());
+    } else {
+      const rd = new Date(refMs);
+      if (d.getFullYear() === rd.getFullYear() && d.getMonth() === rd.getMonth() && d.getDate() === rd.getDate()) {
+        return hm;
+      }
+    }
     const md = d.getMonth() + 1 + '月' + d.getDate() + '日 ' + hm;
-    return d.getFullYear() === new Date().getFullYear() ? md : d.getFullYear() + '年' + md;
+    return d.getFullYear() === _tmTodayYear ? md : d.getFullYear() + '年' + md;
   }
 
   function tmFmtPct(p) {

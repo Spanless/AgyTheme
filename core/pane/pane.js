@@ -17,6 +17,10 @@
     hoverIdx: -1,
     chartMeta: null,
     chartRaf: 0,
+    themePaintRaf: 0,
+    moveRaf: 0,
+    pendingMove: null,
+    lastHoverSig: '',
     // Distance from right edge keeps scrolled-back views anchored while auto-following at the tail.
     tlFromRight: 0,
     chartRo: null,
@@ -26,7 +30,9 @@
     themeCssReqSeq: 0,
     themeCssPendingId: '',
     metricsEs: null,
-    metricsStreamCid: ''
+    metricsStreamCid: '',
+    bootThemeTimer: 0,
+    lastChartKey: ''
   };
 
   const urlParams = (() => {
@@ -109,7 +115,7 @@
     const root = document.documentElement;
     if (root.getAttribute('data-ag-theme-mode') !== want) root.setAttribute('data-ag-theme-mode', want);
     if (root.getAttribute('data-ag-page-type') !== 'plugin') root.setAttribute('data-ag-page-type', 'plugin');
-    root.style.colorScheme = want;
+    if (root.style.colorScheme !== want) root.style.colorScheme = want;
     if (document.body) document.body.classList.toggle('dark', want === 'dark');
   }
 
@@ -140,11 +146,11 @@
   function applyChartThemeStyles(root) {
     const dock = root || byId('ag-telemetry-dock');
     if (!dock) return;
-    const tokens = readThemeTokens();
+    const tokens = st.themeTokens || readThemeTokens();
     if (!tokens) return;
     const barRx = tokens.barRadius !== null ? String(tokens.barRadius) : '';
     if (barRx !== '') {
-      const rects = dock.querySelectorAll('.ag-u-bar rect, .ag-dk-fband, .ag-dk-fempty');
+      const rects = dock.querySelectorAll('.ag-u-bar rect:not(.ag-u-hit), .ag-dk-fempty');
       for (let i = 0; i < rects.length; i++) {
         if (rects[i].getAttribute('rx') !== barRx) rects[i].setAttribute('rx', barRx);
         if (rects[i].getAttribute('ry') !== barRx) rects[i].setAttribute('ry', barRx);
@@ -154,26 +160,29 @@
     if (uSvg) {
       const lvl = uSvg.getAttribute('data-level') || '';
       if (!lvl && tokens.curve) {
-        uSvg.style.setProperty('--ag-ctx-col', tokens.curve);
-      } else {
+        if (uSvg.style.getPropertyValue('--ag-ctx-col') !== tokens.curve) {
+          uSvg.style.setProperty('--ag-ctx-col', tokens.curve);
+        }
+      } else if (uSvg.style.getPropertyValue('--ag-ctx-col')) {
         uSvg.style.removeProperty('--ag-ctx-col');
       }
     }
   }
 
   function repaintChartsForTheme() {
-    const box = byId('ag-dock-chart-box');
-    if (box) box.__agRawSvg = '';
-    const body = byId('ag-dock-body');
-    if (body) body.__agRaw = '';
-    render(true);
-    paintChart();
-    applyChartThemeStyles();
+    const run = () => {
+      st.themePaintRaf = 0;
+      readThemeTokens();
+      const box = byId('ag-dock-chart-box');
+      if (box) box.__agRawSvg = '';
+      paintChart();
+      applyChartThemeStyles();
+    };
     if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => {
-        paintChart();
-        applyChartThemeStyles();
-      });
+      if (st.themePaintRaf) return;
+      st.themePaintRaf = requestAnimationFrame(run);
+    } else {
+      run();
     }
   }
 
@@ -196,7 +205,6 @@
     const cacheKey = id || '__active__';
     if (Object.prototype.hasOwnProperty.call(st.themeCssCache, cacheKey)) {
       setThemePackStyle(st.themeCssCache[cacheKey]);
-      readThemeTokens();
       repaintChartsForTheme();
       return;
     }
@@ -204,12 +212,10 @@
       setThemePackStyle(fallbackCss);
     }
     if (typeof fetch !== 'function') {
-      readThemeTokens();
       repaintChartsForTheme();
       return;
     }
     if (st.themeCssPendingId === cacheKey) {
-      readThemeTokens();
       repaintChartsForTheme();
       return;
     }
@@ -231,11 +237,9 @@
           if (seq !== st.themeCssReqSeq) return;
           if (id && st.activeTheme && st.activeTheme !== id) return;
           setThemePackStyle(css);
-          readThemeTokens();
           repaintChartsForTheme();
         } else if (seq === st.themeCssReqSeq && typeof fallbackCss === 'string' && fallbackCss) {
           setThemePackStyle(fallbackCss);
-          readThemeTokens();
           repaintChartsForTheme();
         }
       })
@@ -244,7 +248,6 @@
         if (typeof fallbackCss === 'string' && fallbackCss) {
           setThemePackStyle(fallbackCss);
         }
-        readThemeTokens();
         repaintChartsForTheme();
       })
       .finally(() => {
@@ -267,8 +270,16 @@
       .catch(() => {});
   }
 
+  function cancelBootInitialTheme() {
+    if (st.bootThemeTimer) {
+      clearTimeout(st.bootThemeTimer);
+      st.bootThemeTimer = 0;
+    }
+  }
+
   function applyThemePack(d) {
     if (!d || typeof d !== 'object') return;
+    cancelBootInitialTheme();
     const root = document.documentElement;
     if (root.getAttribute('data-ag-page-type') !== 'plugin') root.setAttribute('data-ag-page-type', 'plugin');
     if (d.mode === 'dark' || d.mode === 'light') {
@@ -289,10 +300,8 @@
       fetchThemeCss(nextTheme, fallbackCss);
     } else if (typeof d.css === 'string') {
       setThemePackStyle(d.css);
-      readThemeTokens();
       repaintChartsForTheme();
     } else {
-      readThemeTokens();
       repaintChartsForTheme();
     }
   }
@@ -323,22 +332,29 @@
   function showHover(html, anchor, compact) {
     const hc = byId('ag-telemetry-hover');
     if (!hc || !html) return;
-    hc.className = 'ag-dk-hover is-visible' + (compact ? ' is-compact' : '');
-    if (hc.__agRaw !== html) {
+    const nextCls = 'ag-dk-hover is-visible' + (compact ? ' is-compact' : '');
+    const clsChanged = hc.className !== nextCls;
+    if (clsChanged) hc.className = nextCls;
+    const htmlChanged = hc.__agRaw !== html;
+    if (htmlChanged) {
       hc.__agRaw = html;
       hc.innerHTML = html;
     }
     const vw = document.documentElement.clientWidth || window.innerWidth || 320;
     const vh = document.documentElement.clientHeight || window.innerHeight || 600;
-    const cw = hc.offsetWidth || 244;
-    const ch = hc.offsetHeight || 160;
+    if (htmlChanged || clsChanged || !hc.__agW || !hc.__agH) {
+      hc.__agW = hc.offsetWidth || 244;
+      hc.__agH = hc.offsetHeight || 160;
+    }
+    const cw = hc.__agW;
+    const ch = hc.__agH;
     const x = typeof anchor.x === 'number' ? anchor.x : vw / 2;
     const left = Math.max(8, Math.min(Math.round(x - cw / 2), vw - cw - 8));
     const below = Math.round(anchor.bottom + 8);
     const above = Math.round(anchor.top - ch - 8);
     const top = below + ch <= vh - 8 ? below : above >= 8 ? above : Math.max(8, vh - ch - 8);
-    hc.style.left = left + 'px';
-    hc.style.top = top + 'px';
+    const tf = 'translate3d(' + left + 'px,' + top + 'px,0)';
+    if (hc.style.transform !== tf) hc.style.transform = tf;
   }
 
   function chartAnchor(idx) {
@@ -360,13 +376,19 @@
     const hc = byId('ag-telemetry-hover');
     if (!hc) return;
     if (!force && st.pinnedIdx >= 0 && st.view) {
+      const pinSig = 'pin:' + st.pinnedIdx;
+      if (st.lastHoverSig === pinSig && hc.classList.contains('is-visible')) {
+        return;
+      }
       const html = renderDockStepHover(st.view, st.pinnedIdx, true);
       const anchor = chartAnchor(st.pinnedIdx);
       if (html && anchor) {
+        st.lastHoverSig = pinSig;
         showHover(html, anchor, false);
         return;
       }
     }
+    st.lastHoverSig = '';
     hc.classList.remove('is-visible');
   }
 
@@ -375,29 +397,43 @@
     const view = st.view;
     if (!box || !view) return;
     const scroller = byId('ag-dock-tl-scroll');
-    const viewW = Math.round(scroller ? scroller.clientWidth : box.getBoundingClientRect().width || box.clientWidth || 0);
-    if (viewW < 40) return;
-    const n = Array.isArray(view.history) ? view.history.length : 0;
-    const width = Math.max(viewW, n * TL_MIN_SLOT);
     const taxis = byId('ag-dock-turn-axis');
+    const bar = byId('ag-dock-tl-bar');
+    const n = Array.isArray(view.history) ? view.history.length : 0;
+    const viewW = Math.round(scroller ? scroller.clientWidth : box.clientWidth || box.getBoundingClientRect().width || 0);
+    if (viewW < 40) return;
+    const width = Math.max(viewW, n * TL_MIN_SLOT);
+    const showBar = width - viewW > 0.5;
+    // Toggle scrollbar visibility before reading box.clientHeight so flex height settles once (no double SVG render).
+    if (bar && bar.hidden === showBar) bar.hidden = !showBar;
+    const height = Math.round(box.clientHeight || box.getBoundingClientRect().height || 0);
+    if (height < 24) return;
     const wpx = width + 'px';
     if (box.style.width !== wpx) box.style.width = wpx;
     if (taxis && taxis.style.width !== wpx) taxis.style.width = wpx;
-    const height = Math.round(box.getBoundingClientRect().height || box.clientHeight || 0);
-    if (height < 24) return;
+
+    const tokens = st.themeTokens || readThemeTokens();
     const res = renderDockUnifiedChart(view, {
       width,
       height,
       barMode: st.barMode,
       hoverIdx: st.hoverIdx,
-      pinnedIdx: st.pinnedIdx
+      pinnedIdx: st.pinnedIdx,
+      barRadius: tokens && tokens.barRadius !== null ? tokens.barRadius : undefined
     });
     st.chartMeta = res.meta;
+    let svgChanged = false;
     if (box.__agRawSvg !== res.html) {
       box.__agRawSvg = res.html;
       box.innerHTML = res.html;
+      svgChanged = true;
     }
-    applyChartThemeStyles(box);
+    if (svgChanged && tokens && tokens.curve) {
+      const uSvg = box.querySelector('svg[data-ag-unified]');
+      if (uSvg && !uSvg.getAttribute('data-level')) {
+        uSvg.style.setProperty('--ag-ctx-col', tokens.curve);
+      }
+    }
     if (taxis) {
       const axisHtml = renderDockTurnAxis(view, res.meta);
       if (taxis.__agRawAxis !== axisHtml) {
@@ -405,38 +441,43 @@
         taxis.innerHTML = axisHtml;
       }
     }
+    let nextScrollLeft = 0;
     if (scroller) {
-      const maxLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      const maxLeft = Math.max(0, width - viewW);
       scroller.classList.toggle('is-scrollable', maxLeft > 0);
-      const target = Math.max(0, maxLeft - Math.max(0, st.tlFromRight || 0));
-      if (Math.abs(scroller.scrollLeft - target) > 0.5) scroller.scrollLeft = target;
+      nextScrollLeft = Math.max(0, maxLeft - Math.max(0, st.tlFromRight || 0));
+      if (Math.abs(scroller.scrollLeft - nextScrollLeft) > 0.5) scroller.scrollLeft = nextScrollLeft;
     }
-    syncTimelineBar();
+    syncTimelineBar(width, viewW, nextScrollLeft);
   }
 
-  function syncTimelineBar() {
+  function syncTimelineBar(preSw, preCw, preScrollLeft) {
     const scroller = byId('ag-dock-tl-scroll');
     const bar = byId('ag-dock-tl-bar');
     if (!scroller) return;
+    const sw = typeof preSw === 'number' ? preSw : scroller.scrollWidth;
+    const cw = typeof preCw === 'number' ? preCw : scroller.clientWidth;
+    const curScrollLeft = typeof preScrollLeft === 'number' ? preScrollLeft : scroller.scrollLeft;
     const taxisWrap = byId('ag-dock-taxis-wrap');
-    if (taxisWrap && Math.abs(taxisWrap.scrollLeft - scroller.scrollLeft) > 0.5) {
-      taxisWrap.scrollLeft = scroller.scrollLeft;
+    const needAxisSync = taxisWrap && Math.abs(taxisWrap.scrollLeft - curScrollLeft) > 0.5;
+    if (!bar) {
+      if (needAxisSync) taxisWrap.scrollLeft = curScrollLeft;
+      return;
     }
-    if (!bar) return;
-    const sw = scroller.scrollWidth;
-    const cw = scroller.clientWidth;
     const maxLeft = Math.max(0, sw - cw);
     const show = maxLeft > 0.5;
+    if (needAxisSync) taxisWrap.scrollLeft = curScrollLeft;
     if (bar.hidden === show) bar.hidden = !show;
     if (!show) return;
     const thumb = bar.querySelector('.ag-dk-tlthumb');
     const trackW = bar.clientWidth;
     if (!thumb || trackW <= 0) return;
     const thumbW = Math.max(24, Math.round((cw / sw) * trackW));
-    const left = (scroller.scrollLeft / maxLeft) * (trackW - thumbW);
+    const left = (curScrollLeft / maxLeft) * (trackW - thumbW);
     const wpx = thumbW + 'px';
     if (thumb.style.width !== wpx) thumb.style.width = wpx;
-    thumb.style.transform = 'translateX(' + left.toFixed(1) + 'px)';
+    const tf = 'translate3d(' + left.toFixed(1) + 'px,0,0)';
+    if (thumb.style.transform !== tf) thumb.style.transform = tf;
   }
 
   function bindTimelineBar() {
@@ -503,6 +544,22 @@
     });
   }
 
+  function bindTurnAxisWheel() {
+    const scroller = byId('ag-dock-tl-scroll');
+    const taxisWrap = byId('ag-dock-taxis-wrap');
+    if (taxisWrap && scroller && !taxisWrap.__agTlBound) {
+      taxisWrap.__agTlBound = true;
+      taxisWrap.addEventListener('wheel', (e) => {
+        if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
+        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? scroller.clientWidth : 1;
+        const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * unit;
+        if (!d) return;
+        e.preventDefault();
+        scroller.scrollLeft += d;
+      }, { passive: false });
+    }
+  }
+
   function attachChartObserver() {
     if (st.chartRo) {
       try { st.chartRo.disconnect(); } catch (e) {}
@@ -529,18 +586,7 @@
         scroller.scrollLeft += d;
       }, { passive: false });
     }
-    const taxisWrap = byId('ag-dock-taxis-wrap');
-    if (taxisWrap && scroller && !taxisWrap.__agTlBound) {
-      taxisWrap.__agTlBound = true;
-      taxisWrap.addEventListener('wheel', (e) => {
-        if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
-        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? scroller.clientWidth : 1;
-        const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * unit;
-        if (!d) return;
-        e.preventDefault();
-        scroller.scrollLeft += d;
-      }, { passive: false });
-    }
+    bindTurnAxisWheel();
     bindTimelineBar();
     const target = scroller || byId('ag-dock-chart-box');
     if (!target || typeof ResizeObserver === 'undefined') return;
@@ -558,14 +604,23 @@
     const hist = Array.isArray(view.history) ? view.history : [];
     const active = idx >= 0 && idx < hist.length;
     svg.classList.toggle('is-active', active);
-    svg.querySelectorAll('.ag-u-bar.is-hl').forEach((el) => el.classList.remove('is-hl'));
+    if (svg.__agHlBar) {
+      svg.__agHlBar.classList.remove('is-hl');
+      svg.__agHlBar = null;
+    } else {
+      const prev = svg.querySelector('.ag-u-bar.is-hl');
+      if (prev) prev.classList.remove('is-hl');
+    }
     if (!active) return;
     const bar = svg.querySelector('.ag-u-bar[data-i="' + idx + '"]');
-    if (bar) bar.classList.add('is-hl');
+    if (bar) {
+      bar.classList.add('is-hl');
+      svg.__agHlBar = bar;
+    }
     const cx = (meta.x0 + idx * meta.slot + meta.bw / 2).toFixed(1);
     const cy = (meta.top + (meta.H - meta.top - 2) * (1 - tmClamp(tmNum(hist[idx].ctx) / meta.limit, 0, 1))).toFixed(1);
-    const guide = svg.querySelector('.ag-u-guide');
-    const dot = svg.querySelector('.ag-u-dot');
+    const guide = svg.__agGuide || (svg.__agGuide = svg.querySelector('.ag-u-guide'));
+    const dot = svg.__agDot || (svg.__agDot = svg.querySelector('.ag-u-dot'));
     if (guide) {
       guide.setAttribute('x1', cx);
       guide.setAttribute('x2', cx);
@@ -585,17 +640,89 @@
     }
   }
 
-  function setCtxFocus(sec, key) {
-    if (!sec) return;
+  function setCtxFocus(bwrap, key) {
+    if (!bwrap) return;
     if (key) {
-      if (sec.getAttribute('data-ctx-focus') !== key) sec.setAttribute('data-ctx-focus', key);
-    } else if (sec.hasAttribute('data-ctx-focus')) {
-      sec.removeAttribute('data-ctx-focus');
+      if (bwrap.getAttribute('data-ctx-focus') !== key) bwrap.setAttribute('data-ctx-focus', key);
+    } else if (bwrap.hasAttribute('data-ctx-focus')) {
+      bwrap.removeAttribute('data-ctx-focus');
     }
   }
 
   function savePrefs() {
     postToHost({ type: 'agytheme:prefs', barMode: st.barMode, distScope: st.distScope });
+  }
+
+  function patchPinChip() {
+    const body = byId('ag-dock-body');
+    if (!body || !st.view) return false;
+    const tlSec = body.querySelector('.ag-dk-sec-tl');
+    const wrap = tlSec ? tlSec.querySelector('.ag-dk-twrap') : null;
+    if (!wrap) return false;
+    const chipHtml = renderDockPinChip(st.view, st.pinnedIdx);
+    if (tlSec.__agPinHtml !== chipHtml) {
+      const existing = wrap.querySelector('.ag-dk-pin');
+      if (existing) existing.remove();
+      if (chipHtml) wrap.insertAdjacentHTML('beforeend', chipHtml);
+      tlSec.__agPinHtml = chipHtml;
+    }
+    return true;
+  }
+
+  function patchBarModeUi() {
+    const body = byId('ag-dock-body');
+    if (!body || !st.view) return false;
+    const tlSec = body.querySelector('.ag-dk-sec-tl');
+    const pills = tlSec ? tlSec.querySelector('[data-ag-barmode]') : null;
+    if (!pills) return false;
+    const btns = pills.querySelectorAll('button[data-mode]');
+    for (let i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle('is-active', btns[i].getAttribute('data-mode') === st.barMode);
+    }
+    tlSec.__agBarMode = st.barMode;
+    st.lastChartKey = '';
+    paintChart();
+    return true;
+  }
+
+  function patchDistSection() {
+    const body = byId('ag-dock-body');
+    if (!body || !st.view) return false;
+    const sec = body.querySelector('.ag-dk-sec-dist');
+    if (!sec) return false;
+    const tokens = st.themeTokens || readThemeTokens();
+    const html = renderDockDistSectionInner(
+      st.view,
+      st.distScope,
+      tokens && tokens.barRadius !== null ? tokens.barRadius : undefined
+    );
+    if (sec.__agRaw !== html) {
+      sec.__agRaw = html;
+      sec.innerHTML = html;
+    }
+    return true;
+  }
+
+  function patchCtxSection() {
+    const body = byId('ag-dock-body');
+    if (!body || !st.view) return false;
+    const sec = body.querySelector('.ag-dk-sec-ctx');
+    if (!sec) return false;
+    const level = tmLevel((st.view && st.view.ctx) || {});
+    if (sec.getAttribute('data-level') !== level) sec.setAttribute('data-level', level);
+    const html = renderDockCtxSectionInner(st.view, st.ctxExpanded);
+    if (sec.__agRaw !== html) {
+      const prevSub = sec.querySelector('.ag-dk-csub');
+      const prevSubKey = prevSub ? prevSub.getAttribute('data-ag-ctx-sub') : '';
+      const prevSubTop = prevSub ? prevSub.scrollTop : 0;
+      sec.__agRaw = html;
+      sec.innerHTML = html;
+      if (prevSubKey && prevSubTop > 0) {
+        const nextSub = sec.querySelector('.ag-dk-csub[data-ag-ctx-sub="' + prevSubKey + '"]');
+        if (nextSub) nextSub.scrollTop = prevSubTop;
+      }
+    }
+    return true;
   }
 
   function toggleCtxBreakdown(key) {
@@ -604,7 +731,7 @@
     const grp = list.find((g) => g && g.key === key && g.expandable && Array.isArray(g.items) && g.items.length > 0);
     if (!grp) return;
     st.ctxExpanded = st.ctxExpanded === key ? '' : key;
-    render(true);
+    if (!patchCtxSection()) render(true);
     hideHover(true);
   }
 
@@ -625,9 +752,11 @@
     if (modeBtn) {
       const next = modeBtn.getAttribute('data-mode');
       if (next === 'dur' || next === 'hit' || next === 'out') {
-        st.barMode = next;
-        savePrefs();
-        render(true);
+        if (st.barMode !== next) {
+          st.barMode = next;
+          savePrefs();
+          if (!patchBarModeUi()) render(true);
+        }
       }
       return;
     }
@@ -635,23 +764,45 @@
     if (scopeBtn) {
       const next = scopeBtn.getAttribute('data-scope');
       if (next === 'turn' || next === 'session') {
-        st.distScope = next;
-        savePrefs();
-        render(true);
-        hideHover(true);
+        if (st.distScope !== next) {
+          st.distScope = next;
+          savePrefs();
+          if (!patchDistSection()) render(true);
+          hideHover(true);
+        }
       }
       return;
     }
     if (t.closest('[data-ag-unpin]')) {
       st.pinnedIdx = -1;
-      render(true);
+      st.lastHoverSig = '';
+      if (patchPinChip()) {
+        highlightBar(st.hoverIdx);
+      } else {
+        render(true);
+      }
       hideHover(true);
       return;
     }
     if (t.closest('svg[data-ag-unified]') && st.hoverIdx >= 0) {
       st.pinnedIdx = st.pinnedIdx === st.hoverIdx ? -1 : st.hoverIdx;
-      render(true);
-      if (st.pinnedIdx < 0) hideHover(true);
+      st.lastHoverSig = '';
+      if (patchPinChip()) {
+        highlightBar(st.hoverIdx >= 0 ? st.hoverIdx : st.pinnedIdx);
+        if (st.pinnedIdx >= 0) {
+          const html = renderDockStepHover(st.view, st.pinnedIdx, true);
+          const anchor = chartAnchor(st.pinnedIdx);
+          if (html && anchor) {
+            st.lastHoverSig = 'bar:' + st.pinnedIdx + ':1';
+            showHover(html, anchor, false);
+          }
+        } else {
+          hideHover(true);
+        }
+      } else {
+        render(true);
+        if (st.pinnedIdx < 0) hideHover(true);
+      }
     }
   }
 
@@ -661,19 +812,19 @@
     highlightBar(st.pinnedIdx);
   }
 
-  function onBodyMove(e) {
+  function processBodyMove(ev) {
     const view = st.view;
-    const target = e.target && e.target.closest ? e.target : null;
+    const target = ev && ev.target && ev.target.closest ? ev.target : null;
     if (!view || !target) return;
     const body = byId('ag-dock-body');
     const flowEl = () => body.querySelector('.ag-dk-flow[data-ag-flow-scope]');
-    const ctxSecEl = () => body.querySelector('.ag-dk-sec-ctx');
+    const ctxBarWrap = () => body.querySelector('.ag-dk-sec-ctx .ag-dk-bwrap');
 
     const ctxKeyEl = target.closest('[data-ag-ctx-key], [data-ag-ctx-seg]');
     const ctxFocusKey = ctxKeyEl
       ? ctxKeyEl.getAttribute('data-ag-ctx-key') || ctxKeyEl.getAttribute('data-ag-ctx-seg') || ''
       : '';
-    setCtxFocus(ctxSecEl(), ctxFocusKey);
+    setCtxFocus(ctxBarWrap(), ctxFocusKey);
 
     const chartSvg = target.closest('svg[data-ag-unified]');
     if (chartSvg && st.chartMeta) {
@@ -681,7 +832,7 @@
       const rect = chartSvg.getBoundingClientRect();
       const meta = st.chartMeta;
       if (!rect.width || !meta.slot || hist.length === 0) return;
-      const x = ((e.clientX - rect.left) / rect.width) * meta.W;
+      const x = ((ev.clientX - rect.left) / rect.width) * meta.W;
       if (x < meta.x0 - meta.slot / 2) {
         if (st.hoverIdx !== -1) {
           clearBarHover();
@@ -690,7 +841,10 @@
         return;
       }
       const idx = Math.max(0, Math.min(hist.length - 1, Math.floor((x - meta.x0) / meta.slot)));
+      const sig = 'bar:' + idx + ':' + (st.pinnedIdx === idx ? '1' : '0');
+      if (st.hoverIdx === idx && st.lastHoverSig === sig) return;
       st.hoverIdx = idx;
+      st.lastHoverSig = sig;
       highlightBar(idx);
       const html = renderDockStepHover(view, idx, st.pinnedIdx === idx);
       const anchor = chartAnchor(idx);
@@ -701,8 +855,12 @@
 
     const tseg = target.closest('.ag-dk-tseg[data-ag-turn]');
     if (tseg) {
-      const html = renderDockTurnHover(view, st.turns, Number(tseg.getAttribute('data-ag-turn')) || 0);
+      const turnNum = Number(tseg.getAttribute('data-ag-turn')) || 0;
+      const sig = 'turn:' + turnNum;
+      if (st.lastHoverSig === sig) return;
+      const html = renderDockTurnHover(view, st.turns, turnNum);
       if (html) {
+        st.lastHoverSig = sig;
         const r = tseg.getBoundingClientRect();
         showHover(html, { top: r.top, bottom: r.bottom, x: r.left + r.width / 2 }, false);
       }
@@ -715,10 +873,12 @@
       const keyEl = target.closest('[data-ag-fkey]');
       const focusKey = keyEl ? keyEl.getAttribute('data-ag-fkey') || '' : '';
       setFlowFocus(flow, focusKey);
-      const html = renderDockFlowHover(view, scope, focusKey);
+      const sig = 'flow:' + scope + ':' + focusKey;
+      const html = st.lastHoverSig === sig ? (byId('ag-telemetry-hover') && byId('ag-telemetry-hover').__agRaw) : renderDockFlowHover(view, scope, focusKey);
       if (html) {
+        st.lastHoverSig = sig;
         const r = flow.getBoundingClientRect();
-        const y = Math.max(r.top, Math.min(r.bottom, e.clientY));
+        const y = Math.max(r.top, Math.min(r.bottom, ev.clientY));
         showHover(html, { top: y - 14, bottom: y + 14 }, false);
       }
       return;
@@ -727,8 +887,12 @@
     const tipEl = target.closest('[data-ag-tip]');
     if (tipEl) {
       setFlowFocus(flowEl(), '');
-      const html = renderDockContextHover(view, tipEl.getAttribute('data-ag-tip'));
+      const tipKey = tipEl.getAttribute('data-ag-tip') || '';
+      const sig = 'tip:' + tipKey;
+      if (st.lastHoverSig === sig) return;
+      const html = renderDockContextHover(view, tipKey);
       if (html) {
+        st.lastHoverSig = sig;
         const r = tipEl.getBoundingClientRect();
         showHover(html, { top: r.top, bottom: r.bottom, x: r.left + r.width / 2 }, true);
       }
@@ -739,12 +903,35 @@
     hideHover(false);
   }
 
+  function onBodyMove(e) {
+    if (!st.view || !e) return;
+    st.pendingMove = { target: e.target, clientX: e.clientX, clientY: e.clientY };
+    if (typeof requestAnimationFrame === 'function') {
+      if (st.moveRaf) return;
+      st.moveRaf = requestAnimationFrame(() => {
+        st.moveRaf = 0;
+        const ev = st.pendingMove;
+        st.pendingMove = null;
+        if (ev) processBodyMove(ev);
+      });
+    } else {
+      const ev = st.pendingMove;
+      st.pendingMove = null;
+      processBodyMove(ev);
+    }
+  }
+
   function onBodyLeave() {
+    if (st.moveRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(st.moveRaf);
+      st.moveRaf = 0;
+    }
+    st.pendingMove = null;
     clearBarHover();
     const body = byId('ag-dock-body');
     if (body) {
       setFlowFocus(body.querySelector('.ag-dk-flow[data-ag-flow-scope]'), '');
-      setCtxFocus(body.querySelector('.ag-dk-sec-ctx'), '');
+      setCtxFocus(body.querySelector('.ag-dk-sec-ctx .ag-dk-bwrap'), '');
     }
     hideHover(false);
   }
@@ -759,14 +946,28 @@
     const hist = Array.isArray(st.view.history) ? st.view.history : [];
     if (e.key === 'Escape') {
       st.pinnedIdx = -1;
-      render(true);
+      st.lastHoverSig = '';
+      if (patchPinChip()) {
+        highlightBar(st.hoverIdx);
+      } else {
+        render(true);
+      }
       hideHover(true);
     } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && hist.length > 0) {
       e.preventDefault();
       const step = e.key === 'ArrowLeft' ? -1 : 1;
-      st.pinnedIdx = Math.max(0, Math.min(hist.length - 1, st.pinnedIdx + step));
-      render(true);
-      revealTimelineIdx(st.pinnedIdx);
+      const nextIdx = Math.max(0, Math.min(hist.length - 1, st.pinnedIdx + step));
+      if (nextIdx === st.pinnedIdx) return;
+      st.pinnedIdx = nextIdx;
+      st.lastHoverSig = '';
+      if (patchPinChip()) {
+        revealTimelineIdx(st.pinnedIdx);
+        highlightBar(st.pinnedIdx);
+        hideHover(false);
+      } else {
+        render(true);
+        revealTimelineIdx(st.pinnedIdx);
+      }
     }
   }
 
@@ -806,38 +1007,144 @@
     if (!st.view) {
       const msg = st.cid ? '等待首次模型调用数据…' : '打开一个对话后显示用量统计';
       const emptyHtml = '<div class="ag-dk-empty-state">' + msg + '</div>';
-      if (body.__agRaw !== emptyHtml) {
+      if (body.__agMounted || body.__agRaw !== emptyHtml) {
+        if (st.chartRo) {
+          try { st.chartRo.disconnect(); } catch (e) {}
+          st.chartRo = null;
+        }
+        body.__agMounted = false;
         body.__agRaw = emptyHtml;
         body.innerHTML = emptyHtml;
         st.chartMeta = null;
+        st.lastChartKey = '';
       }
       hideHover(true);
       return;
     }
-    const histLen = Array.isArray(st.view.history) ? st.view.history.length : 0;
+    const hist = Array.isArray(st.view.history) ? st.view.history : [];
+    const histLen = hist.length;
     if (st.pinnedIdx >= histLen) st.pinnedIdx = -1;
-    const html = renderDockBody(st.view, {
-      barMode: st.barMode,
-      distScope: st.distScope,
-      pinnedIdx: st.pinnedIdx,
-      ctxExpanded: st.ctxExpanded
-    });
-    if (force || body.__agRaw !== html) {
-      const prevSub = body.querySelector('.ag-dk-csub');
-      const prevSubKey = prevSub ? prevSub.getAttribute('data-ag-ctx-sub') : '';
-      const prevSubTop = prevSub ? prevSub.scrollTop : 0;
-      body.__agRaw = html;
+    const tokens = st.themeTokens || readThemeTokens();
+    const barRadius = tokens && tokens.barRadius !== null ? tokens.barRadius : undefined;
+    const turnSegs = tmTurnSegmentsFromHistory(hist, tmNum(st.view.turn && st.view.turn.index));
+    const hasTurnAxis = turnSegs.length > 0 && turnSegs.some((s) => s.turn > 0);
+    const chartKey =
+      (st.payload && typeof st.payload.sig === 'string' && st.payload.sig
+        ? st.payload.sig
+        : String(histLen) + ':' + tmNum(st.view.ctx && st.view.ctx.used)) +
+      '|' +
+      st.barMode +
+      '|' +
+      st.pinnedIdx +
+      '|' +
+      (barRadius !== undefined ? barRadius : '');
+
+    if (!body.__agMounted) {
+      const html = renderDockBody(st.view, {
+        barMode: st.barMode,
+        distScope: st.distScope,
+        pinnedIdx: st.pinnedIdx,
+        ctxExpanded: st.ctxExpanded,
+        barRadius
+      });
+      body.__agMounted = true;
+      body.__agRaw = '';
       body.innerHTML = html;
-      if (prevSubKey && prevSubTop > 0) {
-        const nextSub = body.querySelector('.ag-dk-csub[data-ag-ctx-sub="' + prevSubKey + '"]');
-        if (nextSub) nextSub.scrollTop = prevSubTop;
+      const ctxSec = body.querySelector('.ag-dk-sec-ctx');
+      const tlSec = body.querySelector('.ag-dk-sec-tl');
+      const distSec = body.querySelector('.ag-dk-sec-dist');
+      if (ctxSec) ctxSec.__agRaw = renderDockCtxSectionInner(st.view, st.ctxExpanded);
+      if (tlSec) {
+        tlSec.__agPinHtml = renderDockPinChip(st.view, st.pinnedIdx);
+        tlSec.__agBarMode = st.barMode;
       }
+      if (distSec) distSec.__agRaw = renderDockDistSectionInner(st.view, st.distScope, barRadius);
+      st.lastHoverSig = '';
+      st.lastChartKey = chartKey;
       attachChartObserver();
       paintChart();
-      applyChartThemeStyles(body);
       if (st.pinnedIdx >= 0) hideHover(false);
-    } else {
-      scheduleChartPaint();
+      return;
+    }
+
+    // Incremental section-level patch keeps #ag-dock-tl-scroll, ResizeObserver, and scroll/wheel bindings alive.
+    let anyChanged = false;
+    const ctxSec = body.querySelector('.ag-dk-sec-ctx');
+    if (ctxSec) {
+      const level = tmLevel((st.view && st.view.ctx) || {});
+      if (ctxSec.getAttribute('data-level') !== level) ctxSec.setAttribute('data-level', level);
+      const ctxHtml = renderDockCtxSectionInner(st.view, st.ctxExpanded);
+      if (force || ctxSec.__agRaw !== ctxHtml) {
+        const prevSub = ctxSec.querySelector('.ag-dk-csub');
+        const prevSubKey = prevSub ? prevSub.getAttribute('data-ag-ctx-sub') : '';
+        const prevSubTop = prevSub ? prevSub.scrollTop : 0;
+        ctxSec.__agRaw = ctxHtml;
+        ctxSec.innerHTML = ctxHtml;
+        if (prevSubKey && prevSubTop > 0) {
+          const nextSub = ctxSec.querySelector('.ag-dk-csub[data-ag-ctx-sub="' + prevSubKey + '"]');
+          if (nextSub) nextSub.scrollTop = prevSubTop;
+        }
+        anyChanged = true;
+      }
+    }
+
+    const tlSec = body.querySelector('.ag-dk-sec-tl');
+    if (tlSec) {
+      const chipHtml = renderDockPinChip(st.view, st.pinnedIdx);
+      if (force || tlSec.__agPinHtml !== chipHtml) {
+        const wrap = tlSec.querySelector('.ag-dk-twrap');
+        if (wrap) {
+          const existing = wrap.querySelector('.ag-dk-pin');
+          if (existing) existing.remove();
+          if (chipHtml) wrap.insertAdjacentHTML('beforeend', chipHtml);
+        }
+        tlSec.__agPinHtml = chipHtml;
+        anyChanged = true;
+      }
+      if (force || tlSec.__agBarMode !== st.barMode) {
+        const pills = tlSec.querySelector('[data-ag-barmode]');
+        if (pills) {
+          const btns = pills.querySelectorAll('button[data-mode]');
+          for (let i = 0; i < btns.length; i++) {
+            btns[i].classList.toggle('is-active', btns[i].getAttribute('data-mode') === st.barMode);
+          }
+        }
+        tlSec.__agBarMode = st.barMode;
+        anyChanged = true;
+      }
+      const existingAxisWrap = byId('ag-dock-taxis-wrap');
+      if (hasTurnAxis && !existingAxisWrap) {
+        tlSec.insertAdjacentHTML(
+          'beforeend',
+          '<div class="ag-dk-taxis-wrap" id="ag-dock-taxis-wrap"><div class="ag-dk-taxis" id="ag-dock-turn-axis" data-ag-taxis="1"></div></div>'
+        );
+        bindTurnAxisWheel();
+        anyChanged = true;
+      } else if (!hasTurnAxis && existingAxisWrap) {
+        existingAxisWrap.remove();
+        anyChanged = true;
+      }
+    }
+
+    const distSec = body.querySelector('.ag-dk-sec-dist');
+    if (distSec) {
+      const distHtml = renderDockDistSectionInner(st.view, st.distScope, barRadius);
+      if (force || distSec.__agRaw !== distHtml) {
+        distSec.__agRaw = distHtml;
+        distSec.innerHTML = distHtml;
+        anyChanged = true;
+      }
+    }
+
+    const chartChanged = force || st.lastChartKey !== chartKey;
+    if (chartChanged) {
+      st.lastChartKey = chartKey;
+      st.lastHoverSig = '';
+      paintChart();
+      if (st.pinnedIdx >= 0) hideHover(false);
+    } else if (anyChanged && st.pinnedIdx >= 0) {
+      st.lastHoverSig = '';
+      hideHover(false);
     }
   }
 
@@ -982,7 +1289,6 @@
     }
   });
   window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('resize', () => scheduleChartPaint());
 
   setTheme(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   buildDom();
@@ -995,7 +1301,10 @@
   }
   render(true);
   postToHost({ type: 'agytheme:ready' });
-  bootInitialTheme();
+  st.bootThemeTimer = setTimeout(() => {
+    st.bootThemeTimer = 0;
+    if (!st.activeTheme) bootInitialTheme();
+  }, 150);
   window.addEventListener('beforeunload', closeMetricsStream);
   window.addEventListener('pagehide', closeMetricsStream);
   document.addEventListener('visibilitychange', ensureMetricsStream);
@@ -1003,6 +1312,19 @@
   document.addEventListener('pointerenter', ensureMetricsStream);
   if (typeof ResizeObserver === 'function' && document.documentElement) {
     try {
-      new ResizeObserver(() => ensureMetricsStream()).observe(document.documentElement);
+      new ResizeObserver((entries) => {
+        const cr = entries && entries[0] && entries[0].contentRect;
+        if (cr) {
+          if (cr.width <= 0 || cr.height <= 0) {
+            closeMetricsStream();
+            return;
+          }
+          if (!document.hidden && st.cid && (!st.metricsEs || st.metricsStreamCid !== st.cid)) {
+            connectMetricsStream(st.cid);
+          }
+          return;
+        }
+        ensureMetricsStream();
+      }).observe(document.documentElement);
     } catch (e) {}
   }

@@ -23,7 +23,14 @@
   box-sizing: border-box;
 }
 
-#ag-telemetry-dock * {
+#ag-telemetry-dock div,
+#ag-telemetry-dock section,
+#ag-telemetry-dock span,
+#ag-telemetry-dock button,
+#ag-telemetry-dock i,
+#ag-telemetry-dock b,
+#ag-telemetry-dock u,
+#ag-telemetry-dock svg {
   box-sizing: border-box;
 }
 
@@ -227,12 +234,12 @@
 #ag-telemetry-dock .ag-dk-cbar > i:hover { opacity: 1; filter: brightness(1.08); }
 #ag-telemetry-dock .ag-dk-cbar > i + i { box-shadow: inset 1.5px 0 0 var(--ag-dk-card-bg, var(--card, var(--ag-dk-bg))); }
 
-#ag-telemetry-dock .ag-dk-sec-ctx[data-ctx-focus] .ag-dk-cbar > i { opacity: 0.28; }
-#ag-telemetry-dock .ag-dk-sec-ctx[data-ctx-focus="msg"] .ag-dk-cbar > i[data-ag-ctx-seg="msg"],
-#ag-telemetry-dock .ag-dk-sec-ctx[data-ctx-focus="mcp"] .ag-dk-cbar > i[data-ag-ctx-seg="mcp"],
-#ag-telemetry-dock .ag-dk-sec-ctx[data-ctx-focus="tools"] .ag-dk-cbar > i[data-ag-ctx-seg="tools"],
-#ag-telemetry-dock .ag-dk-sec-ctx[data-ctx-focus="sys"] .ag-dk-cbar > i[data-ag-ctx-seg="sys"],
-#ag-telemetry-dock .ag-dk-sec-ctx[data-ctx-focus="cfg"] .ag-dk-cbar > i[data-ag-ctx-seg="cfg"] {
+#ag-telemetry-dock .ag-dk-bwrap[data-ctx-focus] .ag-dk-cbar > i { opacity: 0.28; }
+#ag-telemetry-dock .ag-dk-bwrap[data-ctx-focus="msg"] .ag-dk-cbar > i[data-ag-ctx-seg="msg"],
+#ag-telemetry-dock .ag-dk-bwrap[data-ctx-focus="mcp"] .ag-dk-cbar > i[data-ag-ctx-seg="mcp"],
+#ag-telemetry-dock .ag-dk-bwrap[data-ctx-focus="tools"] .ag-dk-cbar > i[data-ag-ctx-seg="tools"],
+#ag-telemetry-dock .ag-dk-bwrap[data-ctx-focus="sys"] .ag-dk-cbar > i[data-ag-ctx-seg="sys"],
+#ag-telemetry-dock .ag-dk-bwrap[data-ctx-focus="cfg"] .ag-dk-cbar > i[data-ag-ctx-seg="cfg"] {
   opacity: 1;
   filter: brightness(1.08);
 }
@@ -579,7 +586,6 @@
 #ag-telemetry-dock .ag-u-dot { fill: var(--ag-dk-card-bg, var(--card, var(--ag-dk-bg))); stroke: var(--ag-ctx-col); stroke-width: 2; visibility: hidden; }
 #ag-telemetry-dock .ag-u-svg.is-active .ag-u-guide,
 #ag-telemetry-dock .ag-u-svg.is-active .ag-u-dot { visibility: visible; }
-#ag-telemetry-dock .ag-u-bar { transition: opacity 0.1s ease; }
 #ag-telemetry-dock .ag-u-bar.is-old { opacity: 0.48; }
 #ag-telemetry-dock .ag-u-svg.is-active .ag-u-bar { opacity: 0.22; }
 #ag-telemetry-dock .ag-u-svg.is-active .ag-u-bar.is-hl { opacity: 1; }
@@ -992,6 +998,8 @@
 
 #ag-telemetry-hover {
   position: fixed;
+  left: 0;
+  top: 0;
   z-index: 2147483647;
   width: 244px;
   padding: 10px 12px;
@@ -1008,15 +1016,15 @@
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(3px);
-  transition: opacity 0.1s ease, transform 0.1s ease, visibility 0.1s;
+  transform: translate3d(0, 0, 0);
+  will-change: transform, opacity;
+  transition: opacity 0.1s ease, visibility 0.1s;
   box-sizing: border-box;
 }
 
 #ag-telemetry-hover.is-visible {
   opacity: 1 !important;
   visibility: visible !important;
-  transform: translateY(0);
 }
 
 #ag-telemetry-hover.is-compact {
@@ -1026,7 +1034,11 @@
   padding: 8px 11px;
 }
 
-#ag-telemetry-hover * {
+#ag-telemetry-hover div,
+#ag-telemetry-hover span,
+#ag-telemetry-hover i,
+#ag-telemetry-hover b,
+#ag-telemetry-hover u {
   box-sizing: border-box;
 }
 

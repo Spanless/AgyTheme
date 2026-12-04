@@ -70,6 +70,9 @@
     let bootTimers = [];
     let routePoll = 0;
     let lastOpenPath = '';
+    let layoutRaf = 0;
+    let lastBoundsSig = '';
+    let lastSidebarWidth = -1;
 
     function resolvePaneDerivedUrl() {
       try {
@@ -187,7 +190,13 @@
       if (!style) {
         style = document.createElement('style');
         style.id = STUDIO_STYLE_ID;
-        head.appendChild(style);
+        // Insert before #agytheme-style so ensureStylesAtEndOfHead never moves all 5 AgyTheme sheets.
+        const baseStyle = document.getElementById('agytheme-style');
+        if (baseStyle && baseStyle.parentNode === head && typeof head.insertBefore === 'function') {
+          head.insertBefore(style, baseStyle);
+        } else {
+          head.appendChild(style);
+        }
       }
       const css =
         '#' + STUDIO_ITEM_ID + '{list-style:none;margin:0;padding:0;}\n' +
@@ -276,24 +285,54 @@
       }
     }
 
-    function hasNativeStudioNav(sidebar) {
+    function scanSidebarNav(sidebar) {
+      let hasNative = false;
+      let skillsAnchor = null;
+      let autoAnchor = null;
+      let inboxAnchor = null;
       try {
-        if (!sidebar || !sidebar.querySelectorAll) return false;
+        if (!sidebar || !sidebar.querySelectorAll) return { hasNative, anchor: null };
         const items = sidebar.querySelectorAll('a, button, [role="button"]');
         for (let i = 0; i < items.length; i++) {
           const el = items[i];
           if (!el || el.id === STUDIO_BTN_ID) continue;
-          const href = (el.getAttribute && el.getAttribute('href')) || '';
+          if (el.closest && el.closest('[data-testid="conversation-row-sidebar"]')) continue;
+          const href = String((el.getAttribute && el.getAttribute('href')) || '');
           const sidecarId = (el.getAttribute && el.getAttribute('data-sidecar-id')) || '';
           const testId = (el.getAttribute && el.getAttribute('data-testid')) || '';
           if (/\/studio\b|agytheme/i.test(href) || /agytheme/i.test(sidecarId) || /agytheme/i.test(testId)) {
-            return true;
+            return { hasNative: true, anchor: null };
           }
-          const txt = String(el.textContent || '').trim();
-          if (txt === 'AgyTheme' || txt === '主题画廊') return true;
+          const rawTxt = String(el.textContent || '').trim();
+          if (rawTxt === 'AgyTheme' || rawTxt === '主题画廊') {
+            return { hasNative: true, anchor: null };
+          }
+          const lowHref = href.toLowerCase();
+          const txt = rawTxt.replace(/\s+/g, ' ').toLowerCase();
+          if (
+            lowHref.indexOf('/customizations') !== -1 ||
+            lowHref.indexOf('/skills') !== -1 ||
+            txt === '技能与自定义' ||
+            txt === 'skills & customizations' ||
+            txt === 'customizations' ||
+            txt === '自定义' ||
+            txt === 'skills'
+          ) {
+            skillsAnchor = el;
+          } else if (
+            lowHref.indexOf('/automations') !== -1 ||
+            txt === '自动化任务' ||
+            txt === '自动化' ||
+            txt === 'automations' ||
+            txt === 'automation'
+          ) {
+            autoAnchor = el;
+          } else if (lowHref.indexOf('/inbox') !== -1 || txt === '收件箱' || txt === 'inbox') {
+            inboxAnchor = el;
+          }
         }
       } catch (e) {}
-      return false;
+      return { hasNative, anchor: skillsAnchor || autoAnchor || inboxAnchor };
     }
 
     function normalizeNavText(el) {
@@ -303,58 +342,28 @@
         .toLowerCase();
     }
 
-    function findNavAnchor(sidebar) {
-      try {
-        if (!sidebar || !sidebar.querySelectorAll) return null;
-        const items = sidebar.querySelectorAll('a, button, [role="button"]');
-        let skillsAnchor = null;
-        let autoAnchor = null;
-        let inboxAnchor = null;
-        for (let i = 0; i < items.length; i++) {
-          const el = items[i];
-          if (!el || el.id === STUDIO_BTN_ID) continue;
-          if (el.closest && el.closest('[data-testid="conversation-row-sidebar"]')) continue;
-          const href = String((el.getAttribute && el.getAttribute('href')) || '').toLowerCase();
-          const txt = normalizeNavText(el);
-          if (
-            href.indexOf('/customizations') !== -1 ||
-            href.indexOf('/skills') !== -1 ||
-            txt === '技能与自定义' ||
-            txt === 'skills & customizations' ||
-            txt === 'customizations' ||
-            txt === '自定义' ||
-            txt === 'skills'
-          ) {
-            skillsAnchor = el;
-          } else if (
-            href.indexOf('/automations') !== -1 ||
-            txt === '自动化任务' ||
-            txt === '自动化' ||
-            txt === 'automations' ||
-            txt === 'automation'
-          ) {
-            autoAnchor = el;
-          } else if (href.indexOf('/inbox') !== -1 || txt === '收件箱' || txt === 'inbox') {
-            inboxAnchor = el;
-          }
-        }
-        return skillsAnchor || autoAnchor || inboxAnchor;
-      } catch (e) {
-        return null;
-      }
-    }
-
-    function syncButtonState() {
+    function syncButtonState(knownSidebarWidth) {
       const btn = document.getElementById(STUDIO_BTN_ID);
       if (!btn) return;
       const isOpen = Boolean(window.__ag_studio_open);
-      btn.setAttribute('data-active', isOpen ? 'true' : 'false');
-      if (isOpen) btn.setAttribute('aria-current', 'page');
-      else btn.removeAttribute('aria-current');
-      const sidebar = findSidebarRoot();
-      if (sidebar && typeof sidebar.getBoundingClientRect === 'function') {
-        const w = sidebar.getBoundingClientRect().width;
-        btn.setAttribute('data-compact', w > 0 && w < 110 ? 'true' : 'false');
+      const wantActive = isOpen ? 'true' : 'false';
+      if (btn.getAttribute('data-active') !== wantActive) btn.setAttribute('data-active', wantActive);
+      if (isOpen) {
+        if (btn.getAttribute('aria-current') !== 'page') btn.setAttribute('aria-current', 'page');
+      } else if (btn.hasAttribute('aria-current')) {
+        btn.removeAttribute('aria-current');
+      }
+      let w = typeof knownSidebarWidth === 'number' ? knownSidebarWidth : -1;
+      if (w < 0) {
+        const sidebar = observedSidebar && observedSidebar.isConnected ? observedSidebar : findSidebarRoot();
+        if (sidebar && typeof sidebar.getBoundingClientRect === 'function') {
+          w = sidebar.getBoundingClientRect().width;
+        }
+      }
+      if (w >= 0) {
+        lastSidebarWidth = w;
+        const wantCompact = w > 0 && w < 110 ? 'true' : 'false';
+        if (btn.getAttribute('data-compact') !== wantCompact) btn.setAttribute('data-compact', wantCompact);
       }
     }
 
@@ -453,6 +462,10 @@
       if (!url) {
         removeById(STUDIO_ITEM_ID);
         removeById(STUDIO_BTN_ID);
+        if (sidebarObs) {
+          try { sidebarObs.disconnect(); } catch (e) {}
+          observedSidebarParent = null;
+        }
         return;
       }
       const sidebar = findSidebarRoot();
@@ -478,7 +491,11 @@
           try { sidebarRo.disconnect(); } catch (e) {}
         }
         try {
-          sidebarRo = new ResizeObserver(() => {
+          sidebarRo = new ResizeObserver((entries) => {
+            if (entries && entries.length > 0 && entries[0] && entries[0].contentRect) {
+              const rw = entries[0].contentRect.width;
+              if (Number.isFinite(rw) && rw >= 0) lastSidebarWidth = rw;
+            }
             if (
               observedSidebarParent &&
               observedSidebarParent !== document.body &&
@@ -488,15 +505,15 @@
               syncSidebarObserverTarget(document.body);
               scheduleEnsure();
             }
-            syncButtonState();
-            if (window.__ag_studio_open) syncOverlayBounds();
+            scheduleLayoutSync();
           });
           sidebarRo.observe(sidebar);
           observedSidebar = sidebar;
         } catch (e) {}
       }
 
-      if (hasNativeStudioNav(sidebar)) {
+      const navScan = scanSidebarNav(sidebar);
+      if (navScan.hasNative) {
         nativeNavDetected = true;
         removeById(STUDIO_ITEM_ID);
         removeById(STUDIO_BTN_ID);
@@ -509,7 +526,7 @@
         const isDelegated = existing.getAttribute && existing.getAttribute('data-ag-click-delegated') === '1';
         if (!isDelegated && existing.parentNode && typeof existing.parentNode.replaceChild === 'function') {
           // Evict any legacy anonymous click listener bound by an older generation before delegated onclick existed.
-          const fresh = buildStudioButton(findNavAnchor(sidebar));
+          const fresh = buildStudioButton(navScan.anchor);
           existing.parentNode.replaceChild(fresh, existing);
           if (typeof window.__ag_tag_icons === 'function') {
             try { window.__ag_tag_icons(fresh); } catch (e) {}
@@ -517,11 +534,11 @@
         } else {
           bindStudioButtonClick(existing);
         }
-        syncButtonState();
+        syncButtonState(lastSidebarWidth >= 0 ? lastSidebarWidth : undefined);
         return;
       }
 
-      const anchor = findNavAnchor(sidebar);
+      const anchor = navScan.anchor;
       if (!anchor || !anchor.parentNode) return;
 
       removeById(STUDIO_ITEM_ID);
@@ -562,7 +579,7 @@
       if (typeof window.__ag_tag_icons === 'function') {
         try { window.__ag_tag_icons(btn); } catch (e) {}
       }
-      syncButtonState();
+      syncButtonState(lastSidebarWidth >= 0 ? lastSidebarWidth : undefined);
     }
 
     function findMainContentSheet(sidebar) {
@@ -592,7 +609,7 @@
       }
       try {
         sheetRo = new ResizeObserver(() => {
-          if (window.__ag_studio_open) syncOverlayBounds();
+          if (window.__ag_studio_open) scheduleLayoutSync();
         });
         sheetRo.observe(sheet);
         observedSheet = sheet;
@@ -608,16 +625,19 @@
 
       let sidebarRight = 0;
       let sidebarTop = 0;
-      const sidebar = findSidebarRoot();
+      let sidebarW = -1;
+      const sidebar = observedSidebar && observedSidebar.isConnected ? observedSidebar : findSidebarRoot();
       if (sidebar && typeof sidebar.getBoundingClientRect === 'function') {
         const r = sidebar.getBoundingClientRect();
+        sidebarW = r.width;
+        lastSidebarWidth = sidebarW;
         if (r.width > 0 && r.right > 0 && r.right < vw - 160) {
           sidebarRight = Math.max(0, Math.round(r.right));
           sidebarTop = Math.max(0, Math.round(r.top));
         }
       }
 
-      const sheet = findMainContentSheet(sidebar);
+      const sheet = observedSheet && observedSheet.isConnected ? observedSheet : findMainContentSheet(sidebar);
       if (sheet) observeMainContentSheet(sheet);
 
       let left = sidebarRight;
@@ -639,12 +659,35 @@
         }
       }
 
-      overlay.style.left = left + 'px';
-      overlay.style.top = top + 'px';
-      overlay.style.width = width + 'px';
-      overlay.style.height = height + 'px';
-      overlay.style.right = 'auto';
-      overlay.style.bottom = 'auto';
+      const sig = left + ',' + top + ',' + width + ',' + height;
+      if (sig !== lastBoundsSig) {
+        lastBoundsSig = sig;
+        overlay.style.left = left + 'px';
+        overlay.style.top = top + 'px';
+        overlay.style.width = width + 'px';
+        overlay.style.height = height + 'px';
+        overlay.style.right = 'auto';
+        overlay.style.bottom = 'auto';
+      }
+      return sidebarW;
+    }
+
+    function scheduleLayoutSync() {
+      if (layoutRaf) return;
+      const run = () => {
+        layoutRaf = 0;
+        if (window.__ag_studio_open) {
+          const w = syncOverlayBounds();
+          syncButtonState(w);
+        } else {
+          syncButtonState(lastSidebarWidth >= 0 ? lastSidebarWidth : undefined);
+        }
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        layoutRaf = requestAnimationFrame(run);
+      } else {
+        run();
+      }
     }
 
     function pushThemeToStudio() {
@@ -658,9 +701,10 @@
     function pushThemeToPanes() {
       try {
         if (!document.querySelectorAll) return;
+        const frames = document.querySelectorAll(PANE_FRAME_SEL);
+        if (!frames || frames.length === 0) return;
         const available = Boolean(resolveStudioUrl());
         const payload = Object.assign({}, getThemePayload(), { studioAvailable: available });
-        const frames = document.querySelectorAll(PANE_FRAME_SEL);
         for (let i = 0; i < frames.length; i++) {
           const w = frames[i] && frames[i].contentWindow;
           if (w && typeof w.postMessage === 'function') {
@@ -710,6 +754,7 @@
     function startRouteWatcher() {
       if (routePoll) return;
       lastOpenPath = (window.location && window.location.pathname) || '';
+      const pollMs = window.__ag_history_hooked ? 2500 : 600;
       routePoll = setInterval(() => {
         if (!window.__ag_studio_open) {
           stopRouteWatcher();
@@ -719,7 +764,7 @@
         if (cur !== lastOpenPath) {
           closeStudio();
         }
-      }, 600);
+      }, pollMs);
     }
 
     function stopRouteWatcher() {
@@ -743,7 +788,7 @@
         if (retryUrl === alt && alt !== curSrc) studioFallbackTried = true;
         syncStudioIframeUrl(retryUrl, tab, true);
       }
-      syncOverlayBounds();
+      const sidebarW = syncOverlayBounds();
       refs.overlay.classList.add('is-open');
       window.__ag_studio_open = true;
       try {
@@ -751,7 +796,7 @@
           document.documentElement.setAttribute('data-ag-studio-open', 'true');
         }
       } catch (e) {}
-      syncButtonState();
+      syncButtonState(sidebarW);
       startRouteWatcher();
       const targetTab = tab === 'settings' ? 'settings' : tab === 'gallery' ? 'gallery' : '';
       if (targetTab) {
@@ -779,7 +824,7 @@
         }
       } catch (e) {}
       stopRouteWatcher();
-      syncButtonState();
+      syncButtonState(lastSidebarWidth >= 0 ? lastSidebarWidth : undefined);
     }
 
     function toggleStudio() {
@@ -790,7 +835,7 @@
     function isCloseTriggerInSidebar(target) {
       if (!target || typeof target.closest !== 'function') return false;
       if (target.closest('#' + STUDIO_BTN_ID)) return false;
-      const sidebar = findSidebarRoot();
+      const sidebar = observedSidebar && observedSidebar.isConnected ? observedSidebar : findSidebarRoot();
       if (!sidebar || !sidebar.contains || !sidebar.contains(target)) return false;
       if (
         target.closest('[data-testid="conversation-row-sidebar"]') ||
@@ -831,8 +876,7 @@
     };
 
     const onResize = () => {
-      syncButtonState();
-      if (window.__ag_studio_open) syncOverlayBounds();
+      scheduleLayoutSync();
     };
 
     const onOpenStudioEvent = (ev) => {
@@ -841,8 +885,8 @@
     };
 
     const onThemeChangedEvent = () => {
-      pushThemeToStudio();
-      pushThemeToPanes();
+      // 20-theme-sync.js already broadcasts agytheme:theme to Studio and panes before dispatching this event.
+      postStudioAvailabilityToPanes(Boolean(resolveStudioUrl()));
     };
 
     const onRouteNavigate = () => {
@@ -887,9 +931,10 @@
             try {
               window.__ag_apply_theme(d.theme);
             } catch (err) {}
+          } else if (typeof window.__ag_apply_theme !== 'function') {
+            pushThemeToStudio();
+            pushThemeToPanes();
           }
-          pushThemeToStudio();
-          pushThemeToPanes();
         } else if (d.type === 'agytheme:tab-changed' && (d.tab === 'gallery' || d.tab === 'settings')) {
           window.__ag_studio_tab = d.tab;
         } else if (d.type === 'agytheme:studio-reconnect') {
@@ -903,6 +948,8 @@
         }
         return;
       }
+
+      if (d.type !== 'agytheme:ready' && d.type !== 'agytheme:open-studio') return;
 
       let isFromPane = false;
       try {
@@ -923,7 +970,11 @@
         const available = Boolean(resolveStudioUrl());
         try {
           e.source.postMessage({ type: 'agytheme:studio-available', available }, '*');
-          e.source.postMessage(Object.assign({}, getThemePayload(), { studioAvailable: available }), '*');
+          // 20-theme-sync.js already handles agytheme:ready and replies with agytheme:theme;
+          // only push theme here if 20-theme-sync.js is not present.
+          if (typeof window.__ag_apply_theme !== 'function') {
+            e.source.postMessage(Object.assign({}, getThemePayload(), { studioAvailable: available }), '*');
+          }
         } catch (err) {}
       } else if (d.type === 'agytheme:open-studio') {
         const opened = openStudio(d.tab || 'settings');
@@ -983,10 +1034,18 @@
     }
 
     ensureSidebarEntry();
-    bootTimers.push(setTimeout(ensureSidebarEntry, 350));
-    bootTimers.push(setTimeout(ensureSidebarEntry, 1200));
-    pushThemeToPanes();
-    bootTimers.push(setTimeout(pushThemeToPanes, 450));
+    const ensureIfMissing = () => {
+      if (nativeNavDetected) return;
+      const btn = document.getElementById(STUDIO_BTN_ID);
+      if (btn && btn.isConnected && btn.getAttribute('data-ag-click-delegated') === '1' && observedSidebar && observedSidebar.isConnected) {
+        return;
+      }
+      ensureSidebarEntry();
+    };
+    bootTimers.push(setTimeout(ensureIfMissing, 350));
+    bootTimers.push(setTimeout(ensureIfMissing, 1200));
+    postStudioAvailabilityToPanes(Boolean(resolveStudioUrl()));
+    bootTimers.push(setTimeout(() => postStudioAvailabilityToPanes(Boolean(resolveStudioUrl())), 450));
 
     // Refresh any pre-existing Studio iframe immediately when sidecar restarts onto a new port/token.
     const liveStudioUrl = resolveStudioUrl();
@@ -1006,8 +1065,8 @@
           }
         } catch (e) {}
         studioReady = !studioIframeReloaded && (window.__ag_studio_ready !== false);
-        syncOverlayBounds();
-        syncButtonState();
+        const reW = syncOverlayBounds();
+        syncButtonState(reW);
         startRouteWatcher();
         if (!studioIframeReloaded) {
           pushThemeToStudio();
@@ -1017,6 +1076,10 @@
 
     const cleanup = () => {
       clearStudioLoadTimer();
+      if (layoutRaf && typeof cancelAnimationFrame === 'function') {
+        try { cancelAnimationFrame(layoutRaf); } catch (e) {}
+        layoutRaf = 0;
+      }
       if (ensureTimer) {
         clearTimeout(ensureTimer);
         ensureTimer = 0;
