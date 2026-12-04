@@ -41,7 +41,7 @@ html[data-ag-theme="monolith"] :is(
   button[data-testid="input-cancel-button"],
   pre, :not(pre) > code, kbd, [id="ag-live-metrics-tooltip"], [id="ag-telemetry-hover"], [id="ag-telemetry-dock-btn"]
 ),
-html[data-ag-theme="monolith"] :is([class*="rounded-md"], [class*="rounded-lg"], [class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(img, svg, [role="switch"], [data-ag-dot], .surface-composer, .surface-composer-card, :where(#antigravity\.agentSidePanelInputBox)[id], [data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"]),
+html[data-ag-theme="monolith"] :is(.rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl):not(img, svg, [role="switch"], [data-ag-dot], .surface-composer, .surface-composer-card, :where(#antigravity\.agentSidePanelInputBox)[id], [data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"]),
 html[data-ag-theme="monolith"] :is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body]),
 html[data-ag-theme="monolith"] :is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body])::after,
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"] :is(button:not([role="switch"]), input, select, textarea, .card, [role="dialog"]) {
@@ -387,8 +387,8 @@ html[data-ag-theme="monolith"] :is([class*="diff-del"], [class*="diff-remove"], 
 /* Borderless tonal hover highlight on menu items + uppercase catalogue headers */
 html[data-ag-theme="monolith"] :is(
   [role="menuitem"], [role="option"]:not([data-disabled]), .agy-overlay-item,
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"])
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card) :is(button, [role="option"], [role="menuitem"]),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full :is(button, [role="option"], [role="menuitem"])
 ):is(:hover, [data-highlighted], [aria-selected="true"], [data-selected="true"]) {
   border-color: transparent !important;
   box-shadow: none !important;
@@ -396,9 +396,9 @@ html[data-ag-theme="monolith"] :is(
 
 html[data-ag-theme="monolith"] :is(
   [role="menuitem"], [role="option"]:not([data-disabled]), .agy-overlay-item,
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"])
-):is(:hover, [data-highlighted], [aria-selected="true"], [data-selected="true"]) [class*="text-muted-foreground"] {
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card) :is(button, [role="option"], [role="menuitem"]),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full :is(button, [role="option"], [role="menuitem"])
+):is(:hover, [data-highlighted], [aria-selected="true"], [data-selected="true"]) .text-muted-foreground {
   color: var(--ag-menu-item-hover-muted-fg) !important;
 }
 

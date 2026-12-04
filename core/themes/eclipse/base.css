@@ -36,7 +36,7 @@ html[data-ag-theme="eclipse"] :is(.agy-sheet[data-sheet-inset] [data-main-conten
   box-shadow: none !important;
 }
 
-html[data-ag-theme="eclipse"]:not([data-ag-page-type="plugin"], [data-ag-studio-open="true"], [data-has-browser-hole="true"], [data-ag-compact="true"]) body:not([data-has-browser-hole="true"]) [data-main-content-body]:not([data-has-browser-hole="true"]):not(:has([data-has-browser-hole="true"])) {
+html[data-ag-theme="eclipse"]:not([data-ag-page-type="plugin"], [data-ag-studio-open="true"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-compact="true"]) body:not([data-has-browser-hole="true"]) [data-main-content-body]:not([data-has-browser-hole="true"]) {
   background-image: var(--ag-home-art-bg, var(--ag-eclipse-top-halo)) !important;
 }
 
@@ -401,8 +401,8 @@ html[data-ag-theme="eclipse"] #ag-sidebar-studio-btn[data-active="true"] .ag-sb-
 
 /* ---- Floating Popovers, Refined Model Menus & Solar-Gold Checkmarks ---- */
 html[data-ag-theme="eclipse"] :is(
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [aria-hidden="true"], [hidden]):not(:has([data-lexical-editor="true"])),
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div[class*="bottom-full"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bottom-full:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
   [data-testid="model-selector-panel"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
   [role="menu"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
   [role="listbox"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
@@ -420,14 +420,14 @@ html[data-ag-theme="eclipse"] :is(
 
 /* Strip concentric nested surfaces & residual double borders inside model menus, popovers, and dialogs */
 html[data-ag-theme="eclipse"] :is(
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full,
   [data-radix-popper-content-wrapper] > :is(div, [data-side]),
   [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]),
   [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup],
   [data-radix-menu-content], [data-radix-popover-content],
   [data-testid="model-selector-panel"], .agy-overlay, .bg-popover, [role="dialog"]
-) :is([role="listbox"], [role="menu"], .bg-popover, .bg-card, .surface-glass, .agy-overlay, .agy-card, [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-testid="model-selector-panel"]):not([class*="absolute"], [class*="fixed"], [style*="position: fixed"], [style*="position: absolute"]) {
+) :is([role="listbox"], [role="menu"], .bg-popover, .bg-card, .surface-glass, .agy-overlay, .agy-card, [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-testid="model-selector-panel"]):not(.absolute, .fixed, [style*="position: fixed"], [style*="position: absolute"]) {
   background-color: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -439,7 +439,7 @@ html[data-ag-theme="eclipse"] :is(
   [data-testid="model-selector-panel"], [role="menu"], [role="listbox"], [role="dialog"],
   [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup],
   [data-radix-menu-content], [data-radix-popover-content], .agy-overlay
-) :is(div, ul, ol, section, nav):is([class~="border"], [class*="border-"], [class*="ring-"]):not([class~="rounded-full"], [class*="absolute"], [class*="fixed"], [style*="position: fixed"], [style*="position: absolute"], [class~="border-t"], [class~="border-b"], [class~="border-l"], [class~="border-r"], [class*="border-t-"], [class*="border-b-"], [class*="border-l-"], [class*="border-r-"], button, [role="menuitem"], [role="option"], [role="switch"]) {
+) :is(div, ul, ol, section, nav):is(.border, [class*="border-"], [class*="ring-"]):not(.rounded-full, .absolute, .fixed, [style*="position: fixed"], [style*="position: absolute"], .border-t, .border-b, .border-l, .border-r, [class*="border-t-"], [class*="border-b-"], [class*="border-l-"], [class*="border-r-"], button, [role="menuitem"], [role="option"], [role="switch"]) {
   border: none !important;
   box-shadow: none !important;
   outline: none !important;
@@ -447,14 +447,14 @@ html[data-ag-theme="eclipse"] :is(
 
 html[data-ag-theme="eclipse"] :is([role="option"]:not([data-disabled]), [data-testid="title-menu-bar-option"]),
 html[data-ag-theme="eclipse"] :is([role="menu"] [role="menuitem"], .agy-overlay .agy-overlay-item) > span:not([class*="text-muted"]),
-html[data-ag-theme="eclipse"] :is([role="menu"] [role="menuitem"], .agy-overlay .agy-overlay-item) :is(span[class*="flex-1"], span.truncate):not([class*="text-muted"]) {
+html[data-ag-theme="eclipse"] :is([role="menu"] [role="menuitem"], .agy-overlay .agy-overlay-item) :is(span.flex-1, span.truncate):not([class*="text-muted"]) {
   font-weight: 500;
 }
 
 /* Borderless menu rows & seamless inline badges (zero harsh pill seams) */
 html[data-ag-theme="eclipse"] :is(
-  [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay, [class*="bottom-full"],
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
+  [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay, .bottom-full,
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card)
 ) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [data-testid="model-selector-item"], .agy-overlay-item, button:not([role="switch"])) {
   border: none !important;
   box-shadow: none !important;
@@ -464,16 +464,16 @@ html[data-ag-theme="eclipse"] :is(
 
 html[data-ag-theme="eclipse"] :is(
   [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay,
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
-) span:is([class~="border"], [class*="rounded"]):not([role="switch"], [role="switch"] *) {
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card)
+) span:is(.border, [class*="rounded"]):not([role="switch"], [role="switch"] *) {
   border-color: transparent !important;
   box-shadow: none !important;
 }
 
 /* Distinct hover vs selected tonal elevation (zero single-side borders) */
 html[data-ag-theme="eclipse"] body :is(
-  [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay, [class*="bottom-full"],
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
+  [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay, .bottom-full,
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card)
 ) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [data-testid="model-selector-item"], .agy-overlay-item, button:not([role="switch"])):is(:hover, [data-highlighted]) {
   background-color: var(--ag-menu-item-hover-bg, var(--ag-menu-hover-bg)) !important;
   background-image: none !important;
@@ -483,8 +483,8 @@ html[data-ag-theme="eclipse"] body :is(
 }
 
 html[data-ag-theme="eclipse"] body :is(
-  [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay, [class*="bottom-full"],
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
+  [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay, .bottom-full,
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card)
 ) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [data-testid="model-selector-item"], .agy-overlay-item, button:not([role="switch"])):is([aria-selected="true"], [data-selected="true"], [aria-checked="true"], [data-checked="true"]) {
   background-color: var(--ag-menu-item-active-bg) !important;
   background-image: none !important;
@@ -500,7 +500,7 @@ html[data-ag-theme="eclipse"] body :is(
   [role="listbox"] [role="option"][aria-selected="true"],
   [role="listbox"] [role="option"][data-selected="true"],
   [data-testid="model-selector-panel"] :is([role="menuitem"], [role="option"], [data-testid="model-selector-item"], button:not([role="switch"])):is([aria-checked="true"], [data-checked="true"], [aria-selected="true"], [data-selected="true"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is([role="menuitem"], [role="option"], button:not([role="switch"])):is([aria-checked="true"], [data-checked="true"], [aria-selected="true"], [data-selected="true"])
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card) :is([role="menuitem"], [role="option"], button:not([role="switch"])):is([aria-checked="true"], [data-checked="true"], [aria-selected="true"], [data-selected="true"])
 ) svg:not([data-ag-icon]) {
   color: var(--ag-accent) !important;
 }

@@ -74,7 +74,7 @@
     }
 
     const CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR =
-      'code, pre, kbd, samp, style, script, noscript, [data-ag-no-i18n], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [data-lexical-editor="true"], [contenteditable="true"], [data-testid="code-block"], .view-lines, .shiki, #ag-studio-overlay, #ag-studio-iframe, [data-ag-scene-bg], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-dock-btn, #ag-telemetry-dock, #ag-telemetry-hover';
+      'code, pre, kbd, samp, style, script, noscript, [data-ag-no-i18n], [data-markdown-root], [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [data-lexical-editor="true"], [contenteditable="true"], [data-testid="code-block"], .view-lines, .shiki, #ag-studio-overlay, #ag-studio-iframe, [data-ag-scene-bg], [data-ag-probe="1"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-dock-btn, #ag-telemetry-dock, #ag-telemetry-hover';
     const TEXT_IMMUTABLE_EXCLUDE_SELECTOR = 'textarea, input, ' + CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR;
 
     const mergedExcludeParts = splitTopLevelSelectors(DEFAULT_EXCLUDE_I18N);

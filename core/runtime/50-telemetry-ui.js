@@ -179,28 +179,77 @@
   const TT_SHOW_DELAY_MS = 85;
   const TT_HIDE_DELAY_MS = 180;
   const PILL_FIT_LEVELS = ['full', 'short', 'units', 'min'];
+  const PILL_MEASURE_HOST_ID = 'ag-pill-measure-host';
+
+  // Digits share identical glyph width under tabular-nums; collapse digits to avoid re-measuring on every streaming tick.
+  function pillContentShapeSig(bodyRaw, stateRaw, ringShown) {
+    const bodyShape = String(bodyRaw || '').replace(/<[^>]*>/g, '').replace(/[0-9]/g, '0');
+    const stateShape = String(stateRaw || '').replace(/[0-9]/g, '0');
+    return bodyShape + '|' + stateShape + '|' + ringShown;
+  }
+
+  function readPillShapeSig(pill) {
+    const bodyEl = pill.querySelector('.ag-lm-body');
+    const stateEl = pill.querySelector('.ag-lm-state');
+    const ringEl = pill.querySelector('.ag-lm-ring-btn');
+    const bodyRaw = bodyEl ? bodyEl.__agRaw || bodyEl.textContent : '';
+    const stateRaw = stateEl ? stateEl.textContent : '';
+    const ringShown = ringEl && ringEl.style && ringEl.style.display !== 'none' ? '1' : '0';
+    return {
+      sig: pillContentShapeSig(bodyRaw, stateRaw, ringShown),
+      hasVisibleContent: Boolean(bodyRaw || stateRaw || ringShown === '1')
+    };
+  }
+
+  function ensurePillMeasureHost() {
+    if (!document.body) return null;
+    let host = document.getElementById(PILL_MEASURE_HOST_ID);
+    if (!host) {
+      host = document.createElement('div');
+      host.id = PILL_MEASURE_HOST_ID;
+      host.setAttribute('aria-hidden', 'true');
+      host.setAttribute('data-ag-probe', '1');
+      host.style.cssText =
+        'position:fixed !important;left:-10000px !important;top:0 !important;width:1200px !important;height:48px !important;' +
+        'overflow:hidden !important;visibility:hidden !important;pointer-events:none !important;contain:strict !important;';
+      document.body.appendChild(host);
+    }
+    return host;
+  }
 
   function measurePillFitWidths(pill) {
-    if (!document.body) return null;
-    const probe = pill.cloneNode(true);
-    probe.removeAttribute('id');
-    // Strip row-mode so bottom-mode's full-width CSS cannot poison intrinsic width measurement.
-    probe.removeAttribute('data-ag-row-mode');
-    probe.removeAttribute('data-ag-fit');
-    probe.setAttribute('aria-hidden', 'true');
-    probe.setAttribute('data-ag-probe', '1');
-    probe.style.cssText =
-      'position:fixed !important;left:-10000px !important;top:0 !important;display:inline-flex !important;' +
-      'visibility:hidden !important;pointer-events:none !important;width:auto !important;' +
-      'min-width:0 !important;max-width:none !important;flex:none !important;margin:0 !important;';
-    document.body.appendChild(probe);
-    const widths = {};
-    for (const lv of PILL_FIT_LEVELS) {
-      probe.setAttribute('data-ag-fit', lv);
-      widths[lv] = Math.ceil(probe.getBoundingClientRect().width || 0);
+    const host = ensurePillMeasureHost();
+    if (!host) return null;
+    const probes = [];
+    try {
+      for (let i = 0; i < PILL_FIT_LEVELS.length; i++) {
+        const lv = PILL_FIT_LEVELS[i];
+        const probe = pill.cloneNode(true);
+        probe.removeAttribute('id');
+        const innerId = probe.querySelector && probe.querySelector('[id]');
+        if (innerId) innerId.removeAttribute('id');
+        // Strip row-mode so bottom-mode's full-width CSS cannot poison intrinsic width measurement.
+        probe.removeAttribute('data-ag-row-mode');
+        probe.setAttribute('aria-hidden', 'true');
+        probe.setAttribute('data-ag-probe', '1');
+        probe.setAttribute('data-ag-fit', lv);
+        probe.style.cssText =
+          'position:absolute !important;left:0 !important;top:0 !important;display:inline-flex !important;' +
+          'visibility:hidden !important;pointer-events:none !important;width:auto !important;' +
+          'min-width:0 !important;max-width:none !important;flex:none !important;margin:0 !important;';
+        host.appendChild(probe);
+        probes.push(probe);
+      }
+      const widths = {};
+      for (let i = 0; i < PILL_FIT_LEVELS.length; i++) {
+        widths[PILL_FIT_LEVELS[i]] = Math.ceil(probes[i].getBoundingClientRect().width || 0);
+      }
+      return widths;
+    } finally {
+      for (let i = 0; i < probes.length; i++) {
+        probes[i].remove();
+      }
     }
-    probe.remove();
-    return widths;
   }
 
   function getTelemetryLayout() {
@@ -732,6 +781,19 @@
     }
     if (!btn) return null;
 
+    // Fast path: button is already anchored right before a top-bar button; avoid full DOM button scan & reflow.
+    if (
+      btn.isConnected &&
+      btn.parentElement &&
+      btn.parentElement !== document.body &&
+      !btn.hasAttribute('data-ag-floating') &&
+      btn.nextElementSibling &&
+      btn.nextElementSibling.tagName === 'BUTTON'
+    ) {
+      if (btn.style.display !== 'inline-flex') btn.style.display = 'inline-flex';
+      return btn;
+    }
+
     const tb = findTopBarContext();
     if (tb && tb.firstRight && tb.firstRight.parentElement) {
       const parent = tb.firstRight.parentElement;
@@ -905,55 +967,59 @@
       });
     }
 
-    const rowWidth = Math.round(row.getBoundingClientRect().width || 0);
+    const needReobserve =
+      ps.roObserved !== row || ps.roObservedLeft !== leftGroup || ps.roObservedRight !== rightGroup;
+    const needToolbarMeasure = forceLayout || resetHysteresis || needReobserve || ps.toolbarDirty !== false || !ps.toolbarMetrics;
+    if (needToolbarMeasure) {
+      const rw = Math.round(row.getBoundingClientRect().width || 0);
+      const measureIntrinsicWidth = (el, depth) => {
+        if (!el || el === pill) return 0;
+        let cs = null;
+        try { cs = getComputedStyle(el); } catch (e) {}
+        if (cs && cs.display === 'none') return 0;
+        const kids = el.children;
+        const grows = cs && (parseFloat(cs.flexGrow || '0') || 0) > 0;
+        // Unwrap flex-growing containers so expanded empty space is not miscounted as occupied toolbar width.
+        if (depth < 4 && (depth === 0 || grows) && kids && kids.length > 0) {
+          let w = 0;
+          let visible = 0;
+          for (let i = 0; i < kids.length; i++) {
+            const ch = kids[i];
+            if (ch === pill) continue;
+            const cw = measureIntrinsicWidth(ch, depth + 1);
+            if (cw > 0) {
+              w += cw;
+              visible++;
+            }
+          }
+          if (cs) {
+            const gap = parseFloat(cs.columnGap || cs.gap || '0') || 0;
+            const pad = (parseFloat(cs.paddingLeft || '0') || 0) + (parseFloat(cs.paddingRight || '0') || 0);
+            if (visible > 1 && gap > 0) w += Math.ceil(gap * (visible - 1));
+            if (pad > 0) w += Math.ceil(pad);
+          }
+          return w;
+        }
+        return Math.ceil((el.getBoundingClientRect && el.getBoundingClientRect().width) || 0);
+      };
+      ps.toolbarMetrics = {
+        rowWidth: rw,
+        leftUsed: measureIntrinsicWidth(leftGroup, 0),
+        rightUsed: measureIntrinsicWidth(rightGroup, 0)
+      };
+      ps.toolbarDirty = false;
+    }
+    const rowWidth = ps.toolbarMetrics.rowWidth;
+    const leftUsed = ps.toolbarMetrics.leftUsed;
+    const rightUsed = ps.toolbarMetrics.rightUsed;
     if (resetHysteresis) ps.rowMode = '';
     const prevMode = ps.rowMode || '';
 
-    const measureIntrinsicWidth = (el, depth) => {
-      if (!el || el === pill) return 0;
-      let cs = null;
-      try { cs = getComputedStyle(el); } catch (e) {}
-      if (cs && cs.display === 'none') return 0;
-      const kids = el.children;
-      const grows = cs && (parseFloat(cs.flexGrow || '0') || 0) > 0;
-      // Unwrap flex-growing containers so expanded empty space is not miscounted as occupied toolbar width.
-      if (depth < 4 && (depth === 0 || grows) && kids && kids.length > 0) {
-        let w = 0;
-        let visible = 0;
-        for (let i = 0; i < kids.length; i++) {
-          const ch = kids[i];
-          if (ch === pill) continue;
-          const cw = measureIntrinsicWidth(ch, depth + 1);
-          if (cw > 0) {
-            w += cw;
-            visible++;
-          }
-        }
-        if (cs) {
-          const gap = parseFloat(cs.columnGap || cs.gap || '0') || 0;
-          const pad = (parseFloat(cs.paddingLeft || '0') || 0) + (parseFloat(cs.paddingRight || '0') || 0);
-          if (visible > 1 && gap > 0) w += Math.ceil(gap * (visible - 1));
-          if (pad > 0) w += Math.ceil(pad);
-        }
-        return w;
-      }
-      return Math.ceil((el.getBoundingClientRect && el.getBoundingClientRect().width) || 0);
-    };
-    const leftUsed = measureIntrinsicWidth(leftGroup, 0);
-    const rightUsed = measureIntrinsicWidth(rightGroup, 0);
-
-    const stateEl = pill.querySelector('.ag-lm-state');
-    const body = pill.querySelector('.ag-lm-body');
-    const ringEl = pill.querySelector('.ag-lm-ring-btn');
-    const ringShown = ringEl && ringEl.style && ringEl.style.display !== 'none' ? '1' : '0';
-    const bodyRaw = body ? body.__agRaw || body.textContent : '';
-    const stateRaw = stateEl ? stateEl.textContent : '';
-    const contentSig = bodyRaw + '|' + stateRaw + '|' + ringShown;
-    if (ps.fitSig !== contentSig || !ps.fitWidths) {
+    const { sig: contentSig, hasVisibleContent } = readPillShapeSig(pill);
+    if (forceLayout || ps.fitSig !== contentSig || !ps.fitWidths) {
       const measured = measurePillFitWidths(pill);
       if (measured) {
         ps.fitWidths = measured;
-        const hasVisibleContent = Boolean(bodyRaw || stateRaw || ringShown === '1');
         const minW = measured[PILL_FIT_LEVELS[PILL_FIT_LEVELS.length - 1]] || 0;
         ps.fitSig = !hasVisibleContent || minW > 0 ? contentSig : '';
       }
@@ -1006,8 +1072,6 @@
       row.insertBefore(pill, rightGroup);
     }
 
-    const needReobserve =
-      ps.roObserved !== row || ps.roObservedLeft !== leftGroup || ps.roObservedRight !== rightGroup;
     if (needReobserve && typeof ResizeObserver !== 'undefined') {
       if (ps.ro) {
         try { ps.ro.disconnect(); } catch (e) {}
@@ -1021,6 +1085,7 @@
       ps.roObservedRight = rightGroup;
       const runRelayout = () => {
         ps.roRaf = 0;
+        ps.toolbarDirty = true;
         const curPane = getPaneByKey(paneKey);
         if (!curPane) return;
         const p = document.getElementById(pillId);
@@ -1032,6 +1097,7 @@
         }
       };
       ps.ro = new ResizeObserver(() => {
+        ps.toolbarDirty = true;
         if (typeof requestAnimationFrame === 'function') {
           if (ps.roRaf) return;
           ps.roRaf = requestAnimationFrame(runRelayout);
@@ -1103,6 +1169,7 @@
     ps.cid = curCid;
     const activity = deriveActivity({ st, live });
     const liveMatched = Boolean(live && live.matched);
+    const liveProgressLen = liveMatched ? Number(live.activeProgressLen) || 0 : 0;
     ps.waitTracker = advanceWaitTracker(ps.waitTracker, {
       now,
       cid: curCid,
@@ -1113,8 +1180,11 @@
         liveMatched && typeof live.totalStepsLen === 'number' ? live.totalStepsLen : 0
       ],
       contentLen:
-        (liveMatched ? Number(live.activeProgressLen) || 0 : 0) +
-        (typeof readActiveStreamProgressLen === 'function' ? readActiveStreamProgressLen(container) : 0),
+        liveProgressLen > 0
+          ? liveProgressLen
+          : typeof readActiveStreamProgressLen === 'function'
+          ? readActiveStreamProgressLen(container)
+          : 0,
       unconnected: Boolean(
         curCid && liveMatched && live.hasProvider && Number(live.aspStatus) === 0 && !live.hasTrajectory
       )
@@ -1152,12 +1222,9 @@
       const disp = showPill ? 'inline-flex' : 'none';
       if (pill.style.display !== disp) pill.style.display = disp;
 
-      let pillContentChanged = false;
+      let pillShapeChanged = false;
       if (showPill) {
-        const bodyEl = pill.querySelector('.ag-lm-body');
-        const ringBtn = pill.querySelector('.ag-lm-ring-btn');
-        const prevRaw = bodyEl ? bodyEl.__agRaw || '' : '';
-        const prevRing = ringBtn && ringBtn.style ? ringBtn.style.display || '' : '';
+        const prevShape = readPillShapeSig(pill).sig;
         const fallbackLabel =
           snap.visualState === 'error'
             ? (snap.chipText || '连接异常')
@@ -1167,9 +1234,7 @@
             ? (snap.chipText || '生成中…')
             : '';
         paintPill(pill, m, fallbackLabel);
-        const nextRaw = bodyEl ? bodyEl.__agRaw || '' : '';
-        const nextRing = ringBtn && ringBtn.style ? ringBtn.style.display || '' : '';
-        pillContentChanged = prevRaw !== nextRaw || prevRing !== nextRing;
+        pillShapeChanged = prevShape !== readPillShapeSig(pill).sig;
       } else {
         paintPill(pill, null, '');
         const ctx = findInputToolbarContext(inputBox);
@@ -1208,7 +1273,7 @@
           stateTextChanged = true;
         }
       }
-      if (showPill && (wasHidden || !ps.layoutSig || stateTextChanged || pillContentChanged)) {
+      if (showPill && (wasHidden || !ps.layoutSig || ps.toolbarDirty || stateTextChanged || pillShapeChanged)) {
         pill = ensureMetricsPillForPane(pane, false, false) || pill;
       }
       const wantTitle = !showPill || hasData ? '' : snap.dotTitle || '';
@@ -1290,7 +1355,9 @@
   window.__ag_refresh_wait_ui = applyPendingWaitVisuals;
 
   const PANE_ROUTE_SKIP_SELECTOR =
-    '[data-markdown-root], .monaco-editor, .monaco-diff-editor, .xterm, [data-testid="user-message-content"], [data-ag-scene-bg], #ag-studio-overlay';
+    '.bg-sidebar, aside, [data-testid="sidebar"], [data-testid="conversation-row-sidebar"], ' +
+    '[data-markdown-root], .monaco-editor, .monaco-diff-editor, .xterm, ' +
+    '[data-testid="user-message-content"], [data-ag-scene-bg], [data-ag-probe="1"], #ag-studio-overlay';
 
   function ensurePaneRouteObserver() {
     if (!MODULES.metrics || !document.body || typeof MutationObserver === 'undefined') return;
@@ -1401,9 +1468,18 @@
       const pane = panes[i];
       if (pane.cid !== payloadCid) continue;
       if (!payloadView(payload)) continue;
-      let pill = ensureMetricsPillForPane(pane, false, false);
+      const ps = getOrCreatePaneState(pane.key);
+      let pill = document.getElementById(pane.pillId);
+      const needsMount = !pill || !pill.isConnected || !pane.inputBox.contains(pill);
+      const prevFitSig = ps.fitSig || '';
+      if (needsMount) {
+        pill = ensureMetricsPillForPane(pane, false, false);
+      }
       if (pill && paintPill(pill, payload, '')) {
-        pill = ensureMetricsPillForPane(pane, false, false) || pill;
+        const nextFitSig = readPillShapeSig(pill).sig;
+        if (needsMount || ps.toolbarDirty || !ps.layoutSig || prevFitSig !== nextFitSig) {
+          pill = ensureMetricsPillForPane(pane, false, false) || pill;
+        }
       }
       if (isMetricsTooltipOpen(tt) && (window.__ag_tt_owner_pane || 'main') === pane.key) {
         const res = hydrateTooltipForPane(pane.key, tt.getAttribute('data-mode'));
@@ -1617,5 +1693,9 @@
     if (window.__ag_tt_hide_timer) {
       clearTimeout(window.__ag_tt_hide_timer);
       window.__ag_tt_hide_timer = null;
+    }
+    const measureHost = document.getElementById(PILL_MEASURE_HOST_ID);
+    if (measureHost) {
+      try { measureHost.remove(); } catch (e) {}
     }
   });

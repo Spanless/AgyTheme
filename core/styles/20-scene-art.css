@@ -1,6 +1,7 @@
 /* Scene-art surfaces: theme hooks bake one still of their home scene into --ag-scene-art and flag
-   html[data-ag-scene-art]. Chrome surfaces reveal that same painting through a tinted veil; background-attachment
-   fixed keeps every surface aligned to one canvas so the shell, sidebar and settings rail read as a single picture. */
+   html[data-ag-scene-art]. Chrome surfaces reveal that same painting through a tinted veil; scroll attachment
+   anchors the 100vw x 100vh image to the non-scrolling shell/sidebar border box while keeping Blink
+   compositor-thread scrolling active. */
 
 html[data-ag-scene-art] {
   --ag-art-veil-shell: 84%;
@@ -26,7 +27,7 @@ html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole
   background-size: 100vw 100vh, 100vw 100vh !important;
   background-position: 0 0, 0 0 !important;
   background-repeat: no-repeat !important;
-  background-attachment: fixed, fixed !important;
+  background-attachment: scroll, scroll !important;
 }
 
 /* The settings rail sits on a dialog plate, so it carries its own denser veil of the dialog colour. */
@@ -37,8 +38,8 @@ html[data-ag-scene-art] [role="dialog"] .bg-sidebar:not([data-has-browser-hole="
       color-mix(in srgb, var(--ag-dialog-rail-bg, var(--sidebar)) var(--ag-art-veil-rail), transparent),
       color-mix(in srgb, var(--ag-dialog-rail-bg, var(--sidebar)) calc(var(--ag-art-veil-rail) - 10%), transparent)),
     var(--ag-scene-art) !important;
-  background-size: 100% 100%, 100vw 100vh !important;
-  background-attachment: scroll, fixed !important;
+  background-size: 100% 100%, cover !important;
+  background-attachment: scroll, scroll !important;
   background-repeat: no-repeat !important;
 }
 

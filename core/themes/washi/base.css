@@ -422,8 +422,8 @@ html[data-ag-theme="washi"] :is(
   .agy-overlay:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
   .bg-popover:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
   [data-radix-menu-content], [data-radix-popover-content],
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [aria-hidden="true"], [hidden]):not(:has([data-lexical-editor="true"])),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]):not(:has([data-lexical-editor="true"])),
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
   .surface-glass:not(.surface-composer, .surface-composer-card, .agy-user-bubble, [data-has-browser-hole="true"], :empty, .opacity-0, [aria-hidden="true"], [hidden])
 ) {
   box-shadow: var(--ag-menu-shadow) !important;
@@ -431,8 +431,8 @@ html[data-ag-theme="washi"] :is(
 }
 
 html[data-ag-theme="washi"] :is(
-  div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full,
   .bg-popover, [data-select-popup], .agy-overlay, [data-radix-popover-content]
 ) :is([role="listbox"], [role="menu"]) {
   background-color: transparent !important;
@@ -440,7 +440,7 @@ html[data-ag-theme="washi"] :is(
   box-shadow: none !important;
 }
 
-html[data-ag-theme="washi"] :is([role="menu"], [role="listbox"], .agy-overlay, .bg-popover, [data-radix-popover-content], :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])), :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]) [class*="text-secondary-foreground"] {
+html[data-ag-theme="washi"] :is([role="menu"], [role="listbox"], .agy-overlay, .bg-popover, [data-radix-popover-content], :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card), :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full) .text-secondary-foreground {
   color: var(--ag-menu-header-fg) !important;
   font-weight: 400;
 }
@@ -451,7 +451,7 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"] :is(h1, h2, .ag-studio-t
   letter-spacing: 0.04em;
 }
 
-html[data-ag-theme="washi"] * {
+html[data-ag-theme="washi"] {
   scrollbar-width: thin;
   scrollbar-color: var(--ag-scrollbar-thumb) transparent;
 }

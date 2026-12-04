@@ -8,7 +8,7 @@
       '[data-markdown-root], .prose, .markdown, [data-testid="user-message-content"], ' +
       '.monaco-editor, .monaco-diff-editor, .xterm, ' +
       '#ag-telemetry-dock, #ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-hover, ' +
-      '#ag-studio-overlay, #ag-studio-iframe, [data-ag-scene-bg]';
+      '#ag-studio-overlay, #ag-studio-iframe, [data-ag-scene-bg], [data-ag-probe="1"]';
     const EXCLUDE_SELECTOR =
       FAST_SKIP_ANCESTOR +
       ', [data-ag-icon-ignore], ' +

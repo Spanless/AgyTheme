@@ -35,17 +35,17 @@ html[data-ag-theme] [data-main-content-body] > canvas[data-ag-scene-bg="1"] {
 html[data-ag-theme][data-ag-studio-open="true"] [data-ag-scene-bg="1"],
 html[data-ag-theme][data-ag-compact="true"] [data-ag-scene-bg="1"],
 html[data-ag-theme][data-has-browser-hole="true"] [data-ag-scene-bg="1"],
+html[data-ag-theme][data-ag-has-hole="true"] [data-ag-scene-bg="1"],
 html[data-ag-theme] body[data-has-browser-hole="true"] [data-ag-scene-bg="1"],
 html[data-ag-theme] [data-has-browser-hole="true"] [data-ag-scene-bg="1"],
-html[data-ag-theme] [data-main-content-body]:has([data-has-browser-hole="true"]) [data-ag-scene-bg="1"],
 html[data-ag-theme][data-ag-page-type="plugin"] [data-ag-scene-bg="1"] {
   display: none !important;
 }
 html[data-ag-theme][data-ag-studio-open="true"]:not([data-ag-page-type="plugin"]) [data-main-content-body],
 html[data-ag-theme][data-has-browser-hole="true"]:not([data-ag-page-type="plugin"]) [data-main-content-body],
+html[data-ag-theme][data-ag-has-hole="true"]:not([data-ag-page-type="plugin"]) [data-main-content-body],
 html[data-ag-theme]:not([data-ag-page-type="plugin"]) body[data-has-browser-hole="true"] [data-main-content-body],
 html[data-ag-theme]:not([data-ag-page-type="plugin"]) [data-main-content-body][data-has-browser-hole="true"],
-html[data-ag-theme]:not([data-ag-page-type="plugin"]) [data-main-content-body]:has([data-has-browser-hole="true"]),
 html[data-ag-theme] [data-has-browser-hole="true"] {
   background-image: none !important;
 }
@@ -219,7 +219,7 @@ html[data-ag-theme] button[data-testid="input-cancel-button"]:hover {
 /* 3. 100% Opaque Popovers, Menus, Submenus, Listboxes, Base UI Portals, Typeahead Popups & Dialogs */
 html[data-ag-theme] :is(
   :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [aria-hidden="true"], [hidden]):not(:has([data-lexical-editor="true"])),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]):not(:has([data-lexical-editor="true"])),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
   :where(#antigravity\.agentSidePanelInputBox)[id] :is([role="listbox"], [role="menu"], .bg-popover):not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
   [role="menu"]:not(:empty, .opacity-0, [hidden]), [role="listbox"]:not(:empty, .opacity-0, [hidden]), [data-select-popup]:not(:empty, .opacity-0, [hidden]), [data-menu-popup]:not(:empty, .opacity-0, [hidden]), [data-popover-popup]:not(:empty, .opacity-0, [hidden]), [data-hover-card-popup]:not(:empty, .opacity-0, [hidden]), [data-tooltip-popup]:not(:empty, .opacity-0, [hidden]), .agy-overlay:not(:empty, .opacity-0, [hidden]), .bg-popover:not(:empty, .opacity-0, [hidden]),
   [class^="bg-popover/"]:not(button, a, span, svg, :empty, .opacity-0, [hidden]), [class*=" bg-popover/"]:not(button, a, span, svg, :empty, .opacity-0, [hidden]),
@@ -240,19 +240,19 @@ html[data-ag-theme] :is(
   isolation: isolate;
 }
 html[data-ag-theme] :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):is(:empty, .opacity-0, [hidden]),
-html[data-ag-theme] :where(#antigravity\.agentSidePanelInputBox)[id] :is([class*="bottom-full"], [role="listbox"], [role="menu"], .bg-popover):is(:empty, .opacity-0, [hidden]) {
+html[data-ag-theme] :where(#antigravity\.agentSidePanelInputBox)[id] :is(.bottom-full, [role="listbox"], [role="menu"], .bg-popover):is(:empty, .opacity-0, [hidden]) {
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
   pointer-events: none !important;
 }
-html[data-ag-theme] :is([data-radix-popper-content-wrapper], :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [hidden]):not(:has([data-lexical-editor="true"])), :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:empty, .opacity-0, [hidden]):not(:has([data-lexical-editor="true"])), :where(#antigravity\.agentSidePanelInputBox)[id] :is([role="listbox"], [role="menu"]):not(:empty, .opacity-0, [hidden])) {
+html[data-ag-theme] :is([data-radix-popper-content-wrapper], :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [hidden]), :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full:not(:empty, .opacity-0, [hidden]), :where(#antigravity\.agentSidePanelInputBox)[id] :is([role="listbox"], [role="menu"]):not(:empty, .opacity-0, [hidden])) {
   z-index: 60 !important;
 }
-/* Nuclear zero-double-border guard inside any popup/menu/submenu/dialog (strips nested Base UI data-side wrappers too; preserves positioned flyouts, rounded-full indicators & border-t/b/l/r dividers) */
+/* Zero-double-border guard inside any popup/menu/submenu/dialog (exact class keys keep Blink bloom-filter rejections O(1)) */
 html[data-ag-theme] :is(
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full,
   [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]),
   [data-base-ui-portal] [role="presentation"][style*="position: fixed"]:not(.toast-viewport) > :is(div, [data-side]),
   [data-base-ui-portal] > [data-side] > :is(div, [data-side]),
@@ -264,16 +264,16 @@ html[data-ag-theme] :is(
   [data-testid="model-selector-panel"], .bg-popover, .agy-fastpick, .quick-input-widget
 ) :is(
   .bg-card, [class*="bg-card/"], .bg-popover, [class*="bg-popover/"],
-  .surface-glass, .agy-overlay, .agy-card, [class*="agy-card"], [role="listbox"], [role="menu"],
+  .surface-glass, .agy-overlay, .agy-card, [role="listbox"], [role="menu"],
   [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-tooltip-popup]
-):not([class*="absolute"], [class*="fixed"], [style*="position: fixed"], [style*="position: absolute"]) {
+):not(.absolute, .fixed, [style*="position: fixed"], [style*="position: absolute"]) {
   border: none !important;
   box-shadow: none !important;
   outline: none !important;
 }
 html[data-ag-theme] :is(
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full,
   [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]),
   [data-base-ui-portal] [role="presentation"][style*="position: fixed"]:not(.toast-viewport) > :is(div, [data-side]),
   [data-base-ui-portal] > [data-side] > :is(div, [data-side]),
@@ -283,15 +283,15 @@ html[data-ag-theme] :is(
   .agy-overlay, [role="menu"], [role="listbox"], [role="dialog"],
   [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-tooltip-popup],
   [data-testid="model-selector-panel"], .bg-popover, .agy-fastpick, .quick-input-widget
-) :is(div, ul, ol, section, nav, aside, form):is([class~="border"], [class*="border-"], [class*="ring-"], [class*="outline-"]):not([class~="rounded-full"], [class~="border-t"], [class~="border-b"], [class~="border-l"], [class~="border-r"], [class*="border-t-"], [class*="border-b-"], [class*="border-l-"], [class*="border-r-"]):not(button, input, textarea, select, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="checkbox"], [role="switch"], [role="radio"], [role="separator"], [role="progressbar"], [class*="absolute"], [class*="fixed"], [style*="position: fixed"], [style*="position: absolute"]) {
+) :is(div, ul, ol, section, nav, aside, form):is(.border, [class*="border-"], [class*="ring-"], [class*="outline-"]):not(.rounded-full, .border-t, .border-b, .border-l, .border-r, [class*="border-t-"], [class*="border-b-"], [class*="border-l-"], [class*="border-r-"], button, input, textarea, select, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="checkbox"], [role="switch"], [role="radio"], [role="separator"], [role="progressbar"], .absolute, .fixed, [style*="position: fixed"], [style*="position: absolute"]) {
   border: none !important;
   box-shadow: none !important;
   outline: none !important;
 }
 /* Soften abrupt opaque inner background boxes on non-hovered menu footer wrappers (e.g. border-t usage footer) */
 html[data-ag-theme] :is(
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full,
   [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]),
   [data-base-ui-portal] [role="presentation"][style*="position: fixed"]:not(.toast-viewport) > :is(div, [data-side]),
   [data-base-ui-portal] > [data-side] > :is(div, [data-side]),
@@ -301,14 +301,14 @@ html[data-ag-theme] :is(
   .agy-overlay, [role="menu"], [role="listbox"],
   [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup],
   [data-testid="model-selector-panel"], .bg-popover, .agy-fastpick, .quick-input-widget
-) :is(div, footer, section):is([class~="border-t"], [class*="border-t-"]):not([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button, a, [data-highlighted], [aria-selected="true"], [data-selected="true"], [aria-checked="true"], [data-checked="true"], [data-active="true"], [class*="bg-primary"], [class*="bg-destructive"]) {
+) :is(div, footer, section):is(.border-t, [class*="border-t-"]):not([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button, a, [data-highlighted], [aria-selected="true"], [data-selected="true"], [aria-checked="true"], [data-checked="true"], [data-active="true"], [class*="bg-primary"], [class*="bg-destructive"]) {
   background-color: transparent !important;
   background-image: none !important;
   border-top-color: var(--ag-hairline, var(--ag-menu-border, var(--border))) !important;
 }
 html[data-ag-theme] :is(
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full,
   [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]),
   [data-base-ui-portal] [role="presentation"][style*="position: fixed"]:not(.toast-viewport) > :is(div, [data-side]),
   [data-base-ui-portal] > [data-side] > :is(div, [data-side]),
@@ -317,13 +317,13 @@ html[data-ag-theme] :is(
   .agy-overlay, [role="menu"], [role="listbox"],
   [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup],
   [data-testid="model-selector-panel"], .bg-popover
-) :is([class~="border-t"], [class*="border-t-"]) div:is([class*="bg-muted"], [class*="bg-card"], [class*="bg-secondary"], [class*="bg-background"], [class*="bg-accent"]):not([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button, a, [data-highlighted], [aria-selected="true"], [data-selected="true"], [aria-checked="true"], [data-checked="true"], [data-active="true"], [role="progressbar"], [class*="rounded-full"], [class*="h-1"], [class*="h-2"], [class*="bg-primary"], [class*="bg-destructive"]) {
+) :is(.border-t, [class*="border-t-"]) div:is(.bg-muted, .bg-card, .bg-secondary, .bg-background, .bg-accent):not([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button, a, [data-highlighted], [aria-selected="true"], [data-selected="true"], [aria-checked="true"], [data-checked="true"], [data-active="true"], [role="progressbar"], .rounded-full, .h-1, .h-2, [class*="bg-primary"], [class*="bg-destructive"]) {
   background-color: transparent !important;
   background-image: none !important;
 }
 html[data-ag-theme] :is(
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full,
   [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]),
   [data-base-ui-portal] [role="presentation"][style*="position: fixed"]:not(.toast-viewport) > :is(div, [data-side]),
   [data-base-ui-portal] > [data-side] > :is(div, [data-side]),
@@ -333,9 +333,9 @@ html[data-ag-theme] :is(
   [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup],
   [data-testid="model-selector-panel"], .bg-popover
 ) :is(
-  :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button):is([class~="border-t"], [class*="border-t-"]),
-  :is([class~="border-t"], [class*="border-t-"]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button):is([class*="bg-muted"], [class*="bg-card"], [class*="bg-secondary"], [class*="bg-background"], [class*="bg-accent"])
-):not(:hover, :focus-visible, [data-highlighted], [aria-selected="true"], [data-selected="true"], [aria-checked="true"], [data-checked="true"], [data-active="true"], [data-state="open"], [data-popup-open], [class*="bg-primary"], [class*="bg-destructive"]):not(:has(svg.lucide-check:not(.opacity-0, .invisible, [hidden]))) {
+  :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button):is(.border-t, [class*="border-t-"]),
+  :is(.border-t, [class*="border-t-"]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button):is(.bg-muted, .bg-card, .bg-secondary, .bg-background, .bg-accent)
+):not(:hover, :focus-visible, [data-highlighted], [aria-selected="true"], [data-selected="true"], [aria-checked="true"], [data-checked="true"], [data-active="true"], [data-state="open"], [data-popup-open], [class*="bg-primary"], [class*="bg-destructive"]):not(:has(> svg.lucide-check:not(.opacity-0, .invisible, [hidden]), > :not(.opacity-0, .invisible, [hidden]) > svg.lucide-check:not(.opacity-0, .invisible, [hidden]))) {
   background-color: transparent !important;
   background-image: none !important;
 }
@@ -351,9 +351,9 @@ html[data-ag-theme] :is(
 }
 html[data-ag-theme] :is(
   [role="option"]:not([data-disabled]), [data-testid="title-menu-bar-option"], .agy-overlay .agy-overlay-item,
-  [role="menu"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], .agy-overlay-item, [class*="truncate"], [class*="text-xs"], [class*="text-[13px]"], span):not([class*="text-muted"], [class*="opacity-"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], span, svg):not([class*="text-muted"], [class*="opacity-"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], span, svg):not([class*="text-muted"], [class*="opacity-"])
+  [role="menu"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], .agy-overlay-item, .truncate, .text-xs, span):not([class*="text-muted"], [class*="opacity-"]),
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], span, svg):not([class*="text-muted"], [class*="opacity-"]),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], span, svg):not([class*="text-muted"], [class*="opacity-"])
 ) {
   color: var(--ag-menu-item-fg, var(--popover-foreground, var(--foreground))) !important;
 }
@@ -363,8 +363,8 @@ html[data-ag-theme] :is(
   :is([data-select-popup], [data-menu-popup], [data-popover-popup]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]):not([data-disabled]),
   .agy-overlay .agy-overlay-item,
   [data-testid="model-selector-panel"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button):not([data-disabled], [class*="bg-primary"], [class*="bg-destructive"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"])
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"])
 ):is(:hover, [data-highlighted], [data-popup-open], [aria-selected="true"], [data-selected="true"]) {
   background-color: var(--ag-menu-item-hover-bg, var(--ag-menu-hover-bg, var(--secondary))) !important;
   border-color: transparent !important;
@@ -379,18 +379,9 @@ html[data-ag-theme] :is(
   :is([data-select-popup], [data-menu-popup], [data-popover-popup]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]):not([data-disabled]),
   .agy-overlay .agy-overlay-item,
   [data-testid="model-selector-panel"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button):not([data-disabled], [class*="bg-primary"], [class*="bg-destructive"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"])
-):is([aria-checked="true"], [data-checked="true"], [aria-selected="true"], [data-selected="true"], [data-active="true"]),
-html[data-ag-theme] :is(
-  [role="menu"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
-  [role="listbox"] [role="option"]:not([data-disabled]),
-  :is([data-select-popup], [data-menu-popup], [data-popover-popup]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]):not([data-disabled]),
-  .agy-overlay .agy-overlay-item,
-  [data-testid="model-selector-panel"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button):not([data-disabled], [class*="bg-primary"], [class*="bg-destructive"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"])
-):has(svg.lucide-check:not(.opacity-0, .invisible, [hidden])):not(:has(:is(.opacity-0, .invisible, [hidden]) svg.lucide-check)) {
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"])
+):is([aria-checked="true"], [data-checked="true"], [aria-selected="true"], [data-selected="true"], [data-active="true"], :has(> svg.lucide-check:not(.opacity-0, .invisible, [hidden]), > :not(.opacity-0, .invisible, [hidden]) > svg.lucide-check:not(.opacity-0, .invisible, [hidden]))) {
   background-color: var(--ag-menu-item-active-bg, var(--ag-menu-item-hover-bg, var(--ag-menu-hover-bg, var(--secondary)))) !important;
   color: var(--ag-menu-item-hover-fg, var(--ag-menu-item-fg, var(--foreground))) !important;
   border-color: transparent !important;
@@ -398,47 +389,19 @@ html[data-ag-theme] :is(
   border-radius: 6px;
   font-weight: 500;
 }
-/* Item text is reached through child/grandchild hops on purpose: an any-depth descendant here made every sidebar
-   span walk its whole ancestor chain against these item lists on each virtual-list insert. */
+/* Item text is reached through direct child hops on purpose to avoid whole-document ancestor walks on every span. */
 html[data-ag-theme] :is(
   [role="menu"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
   [role="listbox"] [role="option"]:not([data-disabled]),
   :is([data-select-popup], [data-menu-popup], [data-popover-popup]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]):not([data-disabled]),
   .agy-overlay .agy-overlay-item,
   [data-testid="model-selector-panel"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button):not([data-disabled], [class*="bg-primary"], [class*="bg-destructive"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"])
-):is(:hover, [data-highlighted], [data-popup-open], [aria-selected="true"], [data-selected="true"], [aria-checked="true"], [data-checked="true"], [data-active="true"]) > :is(span, div, svg, kbd):not([class*="text-muted"]),
-html[data-ag-theme] :is(
-  [role="menu"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
-  [role="listbox"] [role="option"]:not([data-disabled]),
-  :is([data-select-popup], [data-menu-popup], [data-popover-popup]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]):not([data-disabled]),
-  .agy-overlay .agy-overlay-item,
-  [data-testid="model-selector-panel"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button):not([data-disabled], [class*="bg-primary"], [class*="bg-destructive"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"])
-):is(:hover, [data-highlighted], [data-popup-open], [aria-selected="true"], [data-selected="true"], [aria-checked="true"], [data-checked="true"], [data-active="true"]) > * > :is(span, div, svg, kbd):not([class*="text-muted"]),
-html[data-ag-theme] :is(
-  [role="menu"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
-  [role="listbox"] [role="option"]:not([data-disabled]),
-  :is([data-select-popup], [data-menu-popup], [data-popover-popup]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]):not([data-disabled]),
-  .agy-overlay .agy-overlay-item,
-  [data-testid="model-selector-panel"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button):not([data-disabled], [class*="bg-primary"], [class*="bg-destructive"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"])
-):has(svg.lucide-check:not(.opacity-0, .invisible, [hidden])):not(:has(:is(.opacity-0, .invisible, [hidden]) svg.lucide-check)) > :is(span, div, svg, kbd):not([class*="text-muted"]),
-html[data-ag-theme] :is(
-  [role="menu"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
-  [role="listbox"] [role="option"]:not([data-disabled]),
-  :is([data-select-popup], [data-menu-popup], [data-popover-popup]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]):not([data-disabled]),
-  .agy-overlay .agy-overlay-item,
-  [data-testid="model-selector-panel"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], button):not([data-disabled], [class*="bg-primary"], [class*="bg-destructive"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"])
-):has(svg.lucide-check:not(.opacity-0, .invisible, [hidden])):not(:has(:is(.opacity-0, .invisible, [hidden]) svg.lucide-check)) > * > :is(span, div, svg, kbd):not([class*="text-muted"]) {
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card) :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]),
+  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full :is(button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"])
+):is(:hover, [data-highlighted], [data-popup-open], [aria-selected="true"], [data-selected="true"], [aria-checked="true"], [data-checked="true"], [data-active="true"]) > :is(span, div, svg, kbd):not([class*="text-muted"]) {
   color: var(--ag-menu-item-hover-fg, var(--ag-menu-item-fg, var(--foreground))) !important;
 }
-html[data-ag-theme] :is([role="menu"], [role="listbox"], [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]), [data-radix-menu-content], [data-radix-popover-content], .bg-popover, .agy-overlay, :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])), :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"]))) :is([class*="text-muted-foreground"], [class*="text-muted"], h2, h3, h4) {
+html[data-ag-theme] :is([role="menu"], [role="listbox"], [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]), [data-radix-menu-content], [data-radix-popover-content], .bg-popover, .agy-overlay, :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card), :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full) :is(.text-muted-foreground, [class*="text-muted"], h2, h3, h4) {
   color: var(--ag-menu-header-fg, var(--muted-foreground)) !important;
   font-weight: 400;
 }
@@ -701,7 +664,7 @@ html[data-ag-theme] ::-webkit-scrollbar-corner { background: transparent; }
 /* 7. Shared Scene Backdrop & Composer Crest Lifecycle Guards */
 html[data-ag-theme] [data-ag-scene-bg="true"] { pointer-events: none !important; user-select: none; -webkit-user-select: none; }
 html[data-ag-theme][data-has-browser-hole="true"] [data-ag-scene-bg="true"],
-html[data-ag-theme]:has([data-has-browser-hole="true"]) [data-ag-scene-bg="true"],
+html[data-ag-theme][data-ag-has-hole="true"] [data-ag-scene-bg="true"],
 html[data-ag-theme] body[data-has-browser-hole="true"] [data-ag-scene-bg="true"] { display: none !important; opacity: 0 !important; visibility: hidden !important; }
 html[data-ag-theme][data-ag-studio-open="true"] [data-ag-scene-bg="true"] { opacity: 0 !important; visibility: hidden !important; }
 html[data-ag-theme] [data-ag-scene-bg="true"][data-reduced-motion="true"],
