@@ -320,7 +320,9 @@ func (s *convState) buildTurnSummariesCached(valid []GenItem, monotonic, hasStep
 		s.cachedTurnFallbackLim == fallbackLim &&
 		s.cachedTurnValidStart <= len(valid) &&
 		len(s.cachedTurnUserSteps) <= nUser &&
-		slices.Equal(s.cachedTurnUserSteps, userStepIdxs[:len(s.cachedTurnUserSteps)])
+		slices.Equal(s.cachedTurnUserSteps, userStepIdxs[:len(s.cachedTurnUserSteps)]) &&
+		(s.cachedTurnValidStart >= len(valid) ||
+			(s.cachedTurnUserPos < nUser && float64(userStepIdxs[s.cachedTurnUserPos]) <= valid[s.cachedTurnValidStart].MaxStepIdx))
 
 	var out []TurnSummary
 	uPos := 0

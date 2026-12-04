@@ -431,7 +431,7 @@ function eclipseGpuFor(gl) {
 }
 
 function eclipsePrepass(gl, frame) {
-  if (!eclipseGpu || !gl || frame.mode !== 'light' || frame.still || typeof gl.createFramebuffer !== 'function') return null;
+  if (!eclipseGpu || !gl || frame.mode !== 'light' || frame.offscreen || typeof gl.createFramebuffer !== 'function') return null;
   var R = eclipseGpuFor(gl);
   if (R === false) return false;
   return R && R.tex ? { uCloud: R.tex } : null;
@@ -1151,7 +1151,7 @@ var DARK_LIVE_FRAGMENT = [
   '  vec2 C = vec2(max(0.95 * R.x, 0.76 * R.x + 0.104 * R.y), 0.03 * R.y) + par * 14.0;',
   '  vec2 q = (P - C) / Rp;',
   '  float rr = dot(q, q);',
-  '  if(rr >= 0.99){',
+  '  if(rr >= 0.985){',
   '    vec2 piv = vec2(0.2 * R.x, 2.4 * R.y);',
   '    vec2 Ps = piv + r2(t * 0.00024) * (P - piv) + par * 5.5;',
   '    col += starHero(Ps, 104.0, 119.0, 0.14 * dustOcc, t);',
@@ -1172,7 +1172,7 @@ var DARK_LIVE_FRAGMENT = [
   '    }',
   '    vec2 qn = q / max(rl, 1e-4);',
   '    float dirLit = dot(qn, normalize(L.xy)), hgt = max(rl - 1.0, 0.0);',
-  '    float glareArc = smoothstep(-0.35, 0.92, dirLit);',
+  '    float glareArc = smoothstep(-0.35, 0.92, dirLit) * smoothstep(2.64, 2.15, rl);',
   '    col *= (1.0 - clamp(exp(-hgt * 4.0) * glareArc * 0.86 + exp(-hgt * 1.6) * glareArc * 0.34, 0.0, 0.90));',
   '    if(rr < 1.0){',
   '      float edge = 1.0 - smoothstep(0.993, 1.0, rl);',
