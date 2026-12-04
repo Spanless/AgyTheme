@@ -1,241 +1,239 @@
-/* 印象厚涂 (Monolith Impasto Atelier R11) — Dark: 柔橄榄护眼油画底 × 七色粗砺厚涂
-   Soft Tuscan Olive-Charcoal (45% lower green chroma — ZERO Matrix glare, ZERO screen-door grid, ZERO grey/brown/purple/blue):
-   4-level solid opaque tonal hierarchy: L0 #0E120F shell/sidebar -> L1 #151A16 canvas -> L2 #1F2620 cards/composer -> L3 #29332B selected/interactive (#334036 hover),
-   WCAG AAA ink (#F5F7F3 >16:1 / #D4DBD1 / #8E9B8C / #738072), warm peach-apricot inline code (#F4C89E on #232B24),
-   living oil pigments: Alizarin Rose (#E65882), Tuscan Sage (#6EC494), Warm Ochre (#F2C65A), Soft Coral (#F06A6A) */
+/* 印象厚涂 (Monolith) — Dark: 精修托斯卡纳橄榄墨 × 浓郁七彩夜画 (4-Level Refined Olive-Ink Hierarchy)
+ * L0 Deep Olive-Ink Shell (#0B0F0C) -> L1 Reading Canvas (#121713) -> L2 Solid Plates (#1B221C / #1F2720) -> L3 Interactive Blocks (#262F27 / #303B31)
+ * Scoped strictly under html[data-ag-theme="monolith"][data-ag-theme-mode="dark"]
+ */
 
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"],
 html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.theme-dark,
 html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark {
-  /* L1 Soft Tuscan Olive-Charcoal Canvas & WCAG AAA gallery ink */
-  --background: #151A16 !important;
-  --content: #151A16 !important;
-  --foreground: #F5F7F3 !important;
-  --secondary-foreground: #D4DBD1 !important;
-  --muted-foreground: #8E9B8C !important;
-  --placeholder: #738072 !important;
+  /* L1 Refined Tuscan Olive-Ink Canvas & WCAG AAA Ink */
+  --background: #121713 !important;
+  --content: #121713 !important;
+  --foreground: #F4F6F0 !important;
+  --secondary-foreground: #D3DBD0 !important;
+  --muted-foreground: #899687 !important;
+  --placeholder: #6F7D6E !important;
 
-  /* L0 Tuscan Olive-Charcoal Shell & Sidebar (borderless luminance separation from L1 canvas) */
-  --sidebar: #0E120F !important;
-  --shell: #0E120F !important;
-  --vscode-sideBar-background: #0E120F !important;
-  --sidebar-secondary: #29332B !important;
-  --sidebar-muted: #141915 !important;
+  /* L0 Deep Olive-Ink Shell & Sidebar */
+  --sidebar: #0B0F0C !important;
+  --shell: #0B0F0C !important;
+  --vscode-sideBar-background: #0B0F0C !important;
+  --sidebar-secondary: #262F27 !important;
+  --sidebar-muted: #0F1410 !important;
   --sidebar-border: transparent !important;
 
-  /* L2 Solid Olive Oil Slabs & Floating Plates (100% opaque, borderless defaults) */
-  --border: rgba(212, 219, 209, 0.09) !important;
-  --card: #1F2620 !important;
+  /* L2 Solid Olive-Ink Slabs & Floating Plates */
+  --border: rgba(211, 219, 208, 0.09) !important;
+  --card: #1B221C !important;
   --card-border: transparent !important;
   --card-edge: transparent !important;
   --sash-line: transparent !important;
-  --popover: #222A23 !important;
-  --popover-foreground: #F5F7F3 !important;
+  --popover: #1F2720 !important;
+  --popover-foreground: #F4F6F0 !important;
 
-  /* Living Oil Pigment Primary — Alizarin Rose & L3 interactive fills */
-  --primary: #E65882 !important;
+  /* Living Oil Accents — Alizarin Rose & L3 Interactive Fills */
+  --primary: #E25B7E !important;
   --primary-foreground: #FFF8FA !important;
-  --secondary: #29332B !important;
-  --muted: #1B211C !important;
+  --secondary: #262F27 !important;
+  --muted: #161C17 !important;
 
-  /* 100% solid opaque museum plates (zero translucent bleed, zero frosted blur) */
-  --glass: #222A23 !important;
-  --glass-border: rgba(212, 219, 209, 0.12) !important;
-  --glass-highlight: rgba(245, 247, 243, 0.05) !important;
-  --scrim: rgba(7, 9, 7, 0.78) !important;
-  --onyx-frame: #0E120F !important;
-  --onyx-well: #111612 !important;
-  --onyx-raised: #1F2620 !important;
-  --onyx-selected: #29332B !important;
-  --onyx-key: #29332B !important;
+  /* Opaque Olive-Ink Museum Plates */
+  --glass: #1F2720 !important;
+  --glass-border: rgba(211, 219, 208, 0.12) !important;
+  --glass-highlight: rgba(244, 246, 240, 0.05) !important;
+  --scrim: rgba(5, 8, 6, 0.80) !important;
+  --onyx-frame: #0B0F0C !important;
+  --onyx-well: #0E130F !important;
+  --onyx-raised: #1B221C !important;
+  --onyx-selected: #262F27 !important;
+  --onyx-key: #262F27 !important;
   --home-glow: transparent !important;
 
-  /* 100% smooth, velvety, fatigue-free reading surface (ZERO screen-door grid overlay) */
   --ag-canvas-bg: none;
   --ag-sidebar-bg-glow: none;
 
-  /* Code, selection & calm Tuscan oil-pigment semantic accents */
+  /* Code, Selection & Botanical Oil Semantic Accents */
   --code-foreground: #F4E9DC !important;
-  --editor-selection-background: rgba(110, 196, 148, 0.20) !important;
-  --editor-comment-selection-background: rgba(242, 198, 90, 0.18) !important;
+  --editor-selection-background: rgba(104, 194, 148, 0.21) !important;
+  --editor-comment-selection-background: rgba(235, 191, 88, 0.18) !important;
   --error: #F06A6A !important;
-  --warning: #F2C65A !important;
-  --link: #EC829E !important;
-  --success: #6EC494 !important;
+  --warning: #EBBF58 !important;
+  --link: #F086A2 !important;
+  --success: #68C294 !important;
 
-  /* Impasto Tuscan Olive Atelier design tokens */
-  --ag-header-bg: #151A16;
-  --ag-accent: #E65882;
-  --ag-accent-hover: #F26A93;
+  /* Refined Tuscan Olive-Ink Design Tokens */
+  --ag-header-bg: #121713;
+  --ag-accent: #E25B7E;
+  --ag-accent-hover: #F06E90;
   --ag-accent-fg: #FFF8FA;
-  --ag-accent-muted: rgba(230, 88, 130, 0.16);
+  --ag-accent-muted: rgba(226, 91, 126, 0.16);
   --ag-accent-border: transparent;
   --ag-link-hover: #FFA6BE;
-  --ag-strong-fg: #F2C65A;
-  --ag-gold: #F2C65A;
-  --ag-ochre: #F2C65A;
+  --ag-strong-fg: #EBBF58;
+  --ag-gold: #EBBF58;
+  --ag-ochre: #EBBF58;
   --ag-radius: 7px;
   --ag-composer-outer-radius: 12px;
   --ag-composer-inner-radius: 12px;
   --ag-send-radius: 7px;
-  --ag-hairline: rgba(212, 219, 209, 0.09);
-  --ag-hairline-strong: rgba(212, 219, 209, 0.15);
-  --ag-gilt-edge: rgba(242, 198, 90, 0.24);
+  --ag-hairline: rgba(211, 219, 208, 0.09);
+  --ag-hairline-strong: rgba(211, 219, 208, 0.15);
+  --ag-gilt-edge: rgba(235, 191, 88, 0.28);
 
-  /* Single-Slab Borderless Solid Color-Block Composer (L2 #1F2620 slab + #19201A top strip, ZERO double borders) */
+  /* Single-Slab Refined Olive-Ink Composer */
   --ag-composer-outer-border: transparent;
-  --ag-composer-focus-border: rgba(242, 198, 90, 0.24);
-  --ag-composer-tray-bg: #1F2620;
+  --ag-composer-focus-border: rgba(235, 191, 88, 0.28);
+  --ag-composer-tray-bg: #1B221C;
   --ag-composer-tray-border: transparent;
-  --ag-composer-tray-shadow: 0 12px 30px -10px rgba(5, 8, 6, 0.56);
-  --ag-composer-tray-focus-border: rgba(242, 198, 90, 0.24);
-  --ag-composer-tray-focus-shadow: 0 16px 38px -10px rgba(5, 8, 6, 0.68);
-  --ag-composer-card-bg: #1F2620;
+  --ag-composer-tray-shadow: 0 12px 32px -10px rgba(4, 7, 5, 0.62);
+  --ag-composer-tray-focus-border: rgba(235, 191, 88, 0.28);
+  --ag-composer-tray-focus-shadow: 0 16px 40px -10px rgba(4, 7, 5, 0.74);
+  --ag-composer-card-bg: #1B221C;
   --ag-composer-card-border: transparent;
-  --ag-composer-card-shadow: 0 12px 30px -10px rgba(5, 8, 6, 0.56);
-  --ag-composer-card-focus-border: rgba(242, 198, 90, 0.24);
-  --ag-composer-card-focus-shadow: 0 16px 38px -10px rgba(5, 8, 6, 0.68);
-  --ag-composer-top-bg: #19201A;
+  --ag-composer-card-shadow: 0 12px 32px -10px rgba(4, 7, 5, 0.62);
+  --ag-composer-card-focus-border: rgba(235, 191, 88, 0.28);
+  --ag-composer-card-focus-shadow: 0 16px 40px -10px rgba(4, 7, 5, 0.74);
+  --ag-composer-top-bg: #161C17;
   --ag-composer-top-border: transparent;
-  --ag-composer-top-fg: #D4DBD1;
-  --ag-composer-top-hover-bg: #29332B;
-  --ag-composer-top-hover-fg: #F5F7F3;
-  --ag-composer-ctrl-fg: #D4DBD1;
-  --ag-composer-ctrl-hover-bg: #29332B;
-  --ag-composer-ctrl-hover-fg: #F5F7F3;
+  --ag-composer-top-fg: #D3DBD0;
+  --ag-composer-top-hover-bg: #262F27;
+  --ag-composer-top-hover-fg: #F4F6F0;
+  --ag-composer-ctrl-fg: #D3DBD0;
+  --ag-composer-ctrl-hover-bg: #262F27;
+  --ag-composer-ctrl-hover-fg: #F4F6F0;
   --ag-composer-cancel-bg: rgba(240, 106, 106, 0.16);
   --ag-composer-cancel-fg: #FFA8A8;
   --ag-composer-cancel-hover-bg: rgba(240, 106, 106, 0.26);
   --ag-composer-cancel-hover-fg: #FFF8FA;
 
-  /* Tactile Impasto Alizarin Rose Palette-Knife Send Key */
-  --ag-send-btn-bg: linear-gradient(150deg, #F4749A 0%, #E65882 54%, #CC3D68 100%);
-  --ag-send-btn-bg-solid: #E65882;
+  /* Sculpted Alizarin Rose Send Key */
+  --ag-send-btn-bg: linear-gradient(150deg, #EF7393 0%, #E25B7E 54%, #C23E61 100%);
+  --ag-send-btn-bg-solid: #E25B7E;
   --ag-send-btn-fg: #FFF8FA;
-  --ag-send-btn-hover-bg: linear-gradient(150deg, #FF84A9 0%, #F26A93 54%, #DA4A75 100%);
-  --ag-send-btn-active-bg: linear-gradient(150deg, #D94B75 0%, #CC3D68 54%, #B32E57 100%);
+  --ag-send-btn-hover-bg: linear-gradient(150deg, #FA83A2 0%, #F06E90 54%, #D24B6E 100%);
+  --ag-send-btn-active-bg: linear-gradient(150deg, #D24A6D 0%, #C23E61 54%, #A62D4E 100%);
   --ag-send-btn-border: transparent;
   --ag-send-btn-hover-border: transparent;
-  --ag-send-btn-shadow: inset 0 1px 0 rgba(255, 240, 245, 0.34), 0 4px 12px -3px rgba(230, 88, 130, 0.40);
-  --ag-send-btn-hover-shadow: inset 0 1px 0 rgba(255, 244, 248, 0.44), 0 6px 16px -3px rgba(242, 106, 147, 0.46);
-  --ag-send-btn-active-shadow: inset 0 2px 4px rgba(88, 14, 38, 0.50);
-  --ag-send-btn-disabled-bg: #29332B;
+  --ag-send-btn-shadow: inset 0 1px 0 rgba(255, 240, 245, 0.34), 0 4px 12px -3px rgba(226, 91, 126, 0.40);
+  --ag-send-btn-hover-shadow: inset 0 1px 0 rgba(255, 244, 248, 0.44), 0 6px 16px -3px rgba(240, 110, 144, 0.46);
+  --ag-send-btn-active-shadow: inset 0 2px 4px rgba(78, 12, 34, 0.52);
+  --ag-send-btn-disabled-bg: #262F27;
   --ag-send-btn-disabled-border: transparent;
-  --ag-send-btn-disabled-fg: #738072;
-  --ag-input-focus-border: rgba(242, 198, 90, 0.32);
+  --ag-send-btn-disabled-fg: #6F7D6E;
+  --ag-input-focus-border: rgba(235, 191, 88, 0.34);
   --ag-input-focus-shadow: none;
 
-  /* L3 Interactive Tonal Blocks — Sidebar, Nested Buttons & Soft Olive Selection (ZERO borders, ZERO single-side bars) */
-  --ag-sidebar-btn-bg: #1F2620;
-  --ag-sidebar-btn-hover-bg: #29332B;
+  /* L3 Interactive Tonal Blocks — Sidebar & Selection */
+  --ag-sidebar-btn-bg: #1B221C;
+  --ag-sidebar-btn-hover-bg: #262F27;
   --ag-sidebar-outline-border: transparent;
-  --ag-sidebar-fg: #D4DBD1;
-  --ag-sidebar-row-fg: #D4DBD1;
-  --ag-sidebar-row-hover-bg: #1A201B;
-  --ag-sidebar-row-hover-fg: #F5F7F3;
-  --ag-sidebar-header-fg: #8E9B8C;
-  --ag-sidebar-header-title-fg: #F5F7F3;
-  --ag-sidebar-selected-bg: #29332B;
+  --ag-sidebar-fg: #D3DBD0;
+  --ag-sidebar-row-fg: #D3DBD0;
+  --ag-sidebar-row-hover-bg: #161C17;
+  --ag-sidebar-row-hover-fg: #F4F6F0;
+  --ag-sidebar-header-fg: #899687;
+  --ag-sidebar-header-title-fg: #F4F6F0;
+  --ag-sidebar-selected-bg: #262F27;
   --ag-sidebar-selected-sheen: none;
   --ag-sidebar-selected-border: transparent;
   --ag-sidebar-selected-inner-bevel: transparent;
   --ag-sidebar-selected-drop: none;
-  --ag-sidebar-selected-fg: #F5F7F3;
-  --ag-sidebar-selected-muted-fg: #B2BEB0;
-  --ag-sidebar-muted-fg: #8E9B8C;
-  --ag-subbtn-bg: #29332B;
-  --ag-subbtn-hover-bg: #334036;
+  --ag-sidebar-selected-fg: #F4F6F0;
+  --ag-sidebar-selected-muted-fg: #B0BEB0;
+  --ag-sidebar-muted-fg: #899687;
+  --ag-subbtn-bg: #262F27;
+  --ag-subbtn-hover-bg: #303B31;
 
-  /* 100% opaque solid Tuscan olive plate menus, popovers & dialogs */
-  --ag-menu-bg: #222A23 !important;
-  --ag-menu-border: rgba(212, 219, 209, 0.12);
-  --ag-menu-shadow: 0 18px 42px -12px rgba(5, 8, 6, 0.72);
-  --ag-menu-item-fg: #EDF1EB;
-  --ag-menu-item-hover-bg: #29332B;
-  --ag-menu-hover-bg: #29332B;
-  --ag-menu-item-active-bg: #29332B;
-  --ag-menu-item-hover-fg: #F5F7F3;
-  --ag-menu-item-hover-muted-fg: #B2BEB0;
+  /* Menus, Popovers & Dialogs */
+  --ag-menu-bg: #1F2720 !important;
+  --ag-menu-border: rgba(211, 219, 208, 0.12);
+  --ag-menu-shadow: 0 18px 42px -12px rgba(4, 7, 5, 0.76);
+  --ag-menu-item-fg: #ECEFE9;
+  --ag-menu-item-hover-bg: #262F27;
+  --ag-menu-hover-bg: #262F27;
+  --ag-menu-item-active-bg: #262F27;
+  --ag-menu-item-hover-fg: #F4F6F0;
+  --ag-menu-item-hover-muted-fg: #B0BEB0;
   --ag-menu-item-active-border: transparent;
-  --ag-menu-header-fg: #8E9B8C;
-  --ag-dialog-bg: #222A23 !important;
-  --ag-dialog-border: rgba(212, 219, 209, 0.13);
-  --ag-dialog-shadow: 0 26px 64px -16px rgba(5, 8, 6, 0.78);
-  --ag-dialog-title-fg: #F5F7F3;
-  --ag-dialog-item-fg: #D4DBD1;
+  --ag-menu-header-fg: #899687;
+  --ag-dialog-bg: #1F2720 !important;
+  --ag-dialog-border: rgba(211, 219, 208, 0.13);
+  --ag-dialog-shadow: 0 26px 64px -16px rgba(4, 7, 5, 0.82);
+  --ag-dialog-title-fg: #F4F6F0;
+  --ag-dialog-item-fg: #D3DBD0;
 
-  /* Editorial typography, complementary warm peach-apricot inline code, recessed olive-charcoal code slabs & solid L2 user bubbles */
-  --ag-prose-fg: #D4DBD1;
-  --ag-prose-heading-fg: #F5F7F3;
-  --ag-prose-strong-fg: #F2C65A;
-  --ag-inline-code-bg: #232B24;
-  --ag-code-bg: #232B24;
+  /* Prose, Warm Peach-Apricot Inline Code & User Bubbles */
+  --ag-prose-fg: #D3DBD0;
+  --ag-prose-heading-fg: #F4F6F0;
+  --ag-prose-strong-fg: #EBBF58;
+  --ag-inline-code-bg: #202821;
+  --ag-code-bg: #202821;
   --ag-inline-code-border: transparent;
-  --ag-inline-code-fg: #F4C89E;
-  --ag-code-fg: #F4C89E;
-  --ag-pre-bg: #101411;
-  --ag-code-block-bg: #101411;
-  --ag-codeblock-bg: #101411;
+  --ag-inline-code-fg: #F3C79B;
+  --ag-code-fg: #F3C79B;
+  --ag-pre-bg: #0E130F;
+  --ag-code-block-bg: #0E130F;
+  --ag-codeblock-bg: #0E130F;
   --ag-code-block-border: transparent;
   --ag-code-block-shadow: none;
-  --ag-quote-bg: #1B211C;
-  --ag-blockquote-bg: #1B211C;
+  --ag-quote-bg: #161C17;
+  --ag-blockquote-bg: #161C17;
   --ag-blockquote-border: transparent;
-  --ag-table-head-bg: #1F2620;
-  --ag-table-zebra-bg: #19201A;
-  --ag-kbd-bg: #29332B;
+  --ag-table-head-bg: #1B221C;
+  --ag-table-zebra-bg: #161C17;
+  --ag-kbd-bg: #262F27;
   --ag-kbd-border: transparent;
   --ag-kbd-shadow: none;
-  --ag-user-bubble-bg: #232C24;
+  --ag-user-bubble-bg: #1E261F;
   --ag-user-bubble-border: transparent;
-  --ag-user-bubble-fg: #F5F7F3;
+  --ag-user-bubble-fg: #F4F6F0;
   --ag-user-bubble-shadow: none;
-  --ag-tool-card-bg: #1F2620;
+  --ag-tool-card-bg: #1B221C;
   --ag-tool-card-border: transparent;
-  --ag-tool-card-header-bg: #242D25;
-  --ag-diff-add-bg: rgba(110, 196, 148, 0.14);
+  --ag-tool-card-header-bg: #202821;
+  --ag-diff-add-bg: rgba(104, 194, 148, 0.14);
   --ag-diff-add-border: transparent;
-  --ag-diff-add-fg: #90D9AE;
+  --ag-diff-add-fg: #8ED9B0;
   --ag-diff-del-bg: rgba(240, 106, 106, 0.15);
   --ag-diff-del-border: transparent;
   --ag-diff-del-fg: #FFA8A8;
 
-  /* Studio page harmonization tokens */
-  --ag-studio-bg: #151A16;
-  --ag-studio-surface: #1F2620;
-  --ag-studio-surface-hover: #334036;
-  --ag-studio-border: rgba(212, 219, 209, 0.09);
-  --ag-studio-border-strong: rgba(212, 219, 209, 0.15);
-  --ag-studio-hairline: rgba(212, 219, 209, 0.09);
-  --ag-studio-fg: #F5F7F3;
-  --ag-studio-muted: #8E9B8C;
-  --ag-studio-accent: #E65882;
+  /* Studio Page Harmonization Tokens */
+  --ag-studio-bg: #121713;
+  --ag-studio-surface: #1B221C;
+  --ag-studio-surface-hover: #303B31;
+  --ag-studio-border: rgba(211, 219, 208, 0.09);
+  --ag-studio-border-strong: rgba(211, 219, 208, 0.15);
+  --ag-studio-hairline: rgba(211, 219, 208, 0.09);
+  --ag-studio-fg: #F4F6F0;
+  --ag-studio-muted: #899687;
+  --ag-studio-accent: #E25B7E;
   --ag-studio-accent-fg: #FFF8FA;
-  --ag-studio-active-bg: #29332B;
-  --ag-studio-active-fg: #F5F7F3;
+  --ag-studio-active-bg: #262F27;
+  --ag-studio-active-fg: #F4F6F0;
 }
 
 /* Plugin & iframe frame dark overrides */
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"],
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body,
 html[data-ag-theme="monolith"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="light"]) body.dark {
-  --background: #151A16 !important;
-  --content: #151A16 !important;
-  --card: #1F2620 !important;
-  --popover: #222A23 !important;
-  --popover-foreground: #F5F7F3 !important;
-  --foreground: #F5F7F3 !important;
-  --muted-foreground: #8E9B8C !important;
-  --primary: #E65882 !important;
+  --background: #121713 !important;
+  --content: #121713 !important;
+  --card: #1B221C !important;
+  --popover: #1F2720 !important;
+  --popover-foreground: #F4F6F0 !important;
+  --foreground: #F4F6F0 !important;
+  --muted-foreground: #899687 !important;
+  --primary: #E25B7E !important;
   --primary-foreground: #FFF8FA !important;
-  --secondary: #29332B !important;
-  --muted: #1B211C !important;
-  --placeholder: #738072 !important;
-  --border: rgba(212, 219, 209, 0.09) !important;
-  --link: #EC829E !important;
-  --success: #6EC494 !important;
-  --warning: #F2C65A !important;
+  --secondary: #262F27 !important;
+  --muted: #161C17 !important;
+  --placeholder: #6F7D6E !important;
+  --border: rgba(211, 219, 208, 0.09) !important;
+  --link: #F086A2 !important;
+  --success: #68C294 !important;
+  --warning: #EBBF58 !important;
   --error: #F06A6A !important;
 }

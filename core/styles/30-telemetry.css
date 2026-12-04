@@ -253,19 +253,10 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   color: var(--ag-lm-crit) !important;
 }
 
+/* The live state breathes through opacity only, which the compositor runs off the main thread. A gradient sweep
+   (background-position under background-clip: text) restyled and repainted the pill on every frame of a turn. */
 :is(#ag-live-metrics-pill, .ag-live-metrics-pill):is([data-state="running"], [data-state="slow"], [data-state="error"][data-ag-live="1"]) .ag-lm-body {
-  background-image: linear-gradient(
-    90deg,
-    var(--ag-lm-shim) 0%,
-    var(--ag-lm-shim) 36%,
-    var(--ag-lm-shim-hi) 50%,
-    var(--ag-lm-shim) 64%,
-    var(--ag-lm-shim) 100%
-  );
-  background-size: 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: ag-lm-shimmer var(--ag-lm-shim-dur, 2.2s) linear infinite;
+  animation: ag-lm-breathe var(--ag-lm-shim-dur, 2.2s) ease-in-out infinite;
 }
 
 :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-state="running"][data-compacting="1"] .ag-lm-body {
@@ -287,18 +278,17 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
 }
 
 :is(#ag-live-metrics-pill, .ag-live-metrics-pill):is([data-state="running"], [data-state="slow"], [data-state="error"][data-ag-live="1"]) .ag-lm-body :is(.ag-lm-k, .ag-lm-v, .ag-lm-status) {
-  -webkit-text-fill-color: transparent !important;
+  -webkit-text-fill-color: color-mix(in srgb, var(--ag-lm-shim-hi) 62%, var(--ag-lm-shim)) !important;
 }
 
-@keyframes ag-lm-shimmer {
-  from { background-position: 100% 0; }
-  to { background-position: 0% 0; }
+@keyframes ag-lm-breathe {
+  0%, 100% { opacity: 0.62; }
+  50% { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   :is(#ag-live-metrics-pill, .ag-live-metrics-pill):is([data-state="running"], [data-state="slow"], [data-state="error"][data-ag-live="1"]) .ag-lm-body {
     animation: none;
-    background-position: 50% 0;
   }
 }
 

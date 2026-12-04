@@ -1884,3 +1884,868 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
     expect(grid?.children?.length).toBeGreaterThanOrEqual(4);
   });
 });
+
+describe('60-i18n-engine Antigravity 2.37 dynamic, split-node, contextual & exclusion behavior', () => {
+  type DomNode = {
+    nodeType: 1 | 3;
+    tagName: string;
+    attrs: Map<string, string>;
+    childNodes: DomNode[];
+    parentNode: DomNode | null;
+    parentElement: DomNode | null;
+    isConnected: boolean;
+    nodeValue: string;
+    readonly previousSibling: DomNode | null;
+    readonly nextSibling: DomNode | null;
+    readonly nextElementSibling: DomNode | null;
+    readonly textContent: string;
+    append: (...children: DomNode[]) => DomNode;
+    hasAttribute: (k: string) => boolean;
+    getAttribute: (k: string) => string | null;
+    setAttribute: (k: string, v: string) => void;
+    removeAttribute: (k: string) => void;
+    matches: (sel: string) => boolean;
+    closest: (sel: string) => DomNode | null;
+    querySelector: (sel: string) => DomNode | null;
+  };
+
+  const matchCompound = (el: DomNode, rawSel: string): boolean => {
+    const sel = rawSel.trim();
+    if (!sel || el.nodeType !== 1) return false;
+    const tagMatch = sel.match(/^[a-z][a-z0-9-]*/i);
+    if (tagMatch && el.tagName !== tagMatch[0].toUpperCase()) return false;
+    let rest = tagMatch ? sel.slice(tagMatch[0].length) : sel;
+    while (rest.length > 0) {
+      if (rest.startsWith('#')) {
+        const m = rest.match(/^#([a-z0-9_-]+)/i);
+        if (!m || el.attrs.get('id') !== m[1]) return false;
+        rest = rest.slice(m[0].length);
+      } else if (rest.startsWith('.')) {
+        const m = rest.match(/^\.([a-z0-9_-]+)/i);
+        if (!m || !(el.attrs.get('class') || '').split(/\s+/).includes(m[1]!)) return false;
+        rest = rest.slice(m[0].length);
+      } else if (rest.startsWith('[')) {
+        const m = rest.match(/^\[([a-z0-9_-]+)(?:(\*|\^)?="([^"]*)")?\]/i);
+        if (!m) return false;
+        const val = el.attrs.get(m[1]!);
+        if (m[3] === undefined) {
+          if (val === undefined) return false;
+        } else if (m[2] === '*') {
+          if (!val || !val.includes(m[3])) return false;
+        } else if (m[2] === '^') {
+          if (!val || !val.startsWith(m[3])) return false;
+        } else if (val !== m[3]) {
+          return false;
+        }
+        rest = rest.slice(m[0].length);
+      } else {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const matchComplex = (el: DomNode, rawSel: string): boolean => {
+    const parts = rawSel.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0 || !matchCompound(el, parts[parts.length - 1]!)) return false;
+    let cur = el.parentElement;
+    for (let i = parts.length - 2; i >= 0; i--) {
+      while (cur && !matchCompound(cur, parts[i]!)) cur = cur.parentElement;
+      if (!cur) return false;
+      cur = cur.parentElement;
+    }
+    return true;
+  };
+
+  const makeText = (val: string): DomNode => {
+    const node: DomNode = {
+      nodeType: 3,
+      tagName: '',
+      attrs: new Map(),
+      childNodes: [],
+      parentNode: null,
+      parentElement: null,
+      isConnected: true,
+      nodeValue: val,
+      get previousSibling() {
+        const p = node.parentNode;
+        if (!p) return null;
+        const idx = p.childNodes.indexOf(node);
+        return idx > 0 ? p.childNodes[idx - 1] ?? null : null;
+      },
+      get nextSibling() {
+        const p = node.parentNode;
+        if (!p) return null;
+        const idx = p.childNodes.indexOf(node);
+        return idx >= 0 && idx + 1 < p.childNodes.length ? p.childNodes[idx + 1] ?? null : null;
+      },
+      get nextElementSibling() {
+        return null;
+      },
+      get textContent() {
+        return node.nodeValue;
+      },
+      append: () => node,
+      hasAttribute: () => false,
+      getAttribute: () => null,
+      setAttribute: () => {},
+      removeAttribute: () => {},
+      matches: () => false,
+      closest: () => null,
+      querySelector: () => null
+    };
+    return node;
+  };
+
+  const makeEl = (tag: string, attrs: Record<string, string> = {}, ...children: Array<DomNode | string>): DomNode => {
+    const map = new Map(Object.entries(attrs));
+    const el: DomNode = {
+      nodeType: 1,
+      tagName: tag.toUpperCase(),
+      attrs: map,
+      childNodes: [],
+      parentNode: null,
+      parentElement: null,
+      isConnected: true,
+      nodeValue: '',
+      get previousSibling() {
+        const p = el.parentNode;
+        if (!p) return null;
+        const idx = p.childNodes.indexOf(el);
+        return idx > 0 ? p.childNodes[idx - 1] ?? null : null;
+      },
+      get nextSibling() {
+        const p = el.parentNode;
+        if (!p) return null;
+        const idx = p.childNodes.indexOf(el);
+        return idx >= 0 && idx + 1 < p.childNodes.length ? p.childNodes[idx + 1] ?? null : null;
+      },
+      get nextElementSibling() {
+        let cur = el.nextSibling;
+        while (cur && cur.nodeType !== 1) cur = cur.nextSibling;
+        return cur;
+      },
+      get textContent() {
+        return el.childNodes.map((c) => (c.nodeType === 3 ? c.nodeValue : c.textContent)).join('');
+      },
+      append(...nodes: DomNode[]) {
+        for (const n of nodes) {
+          n.parentNode = el;
+          n.parentElement = el;
+          el.childNodes.push(n);
+        }
+        return el;
+      },
+      hasAttribute: (k) => map.has(k),
+      getAttribute: (k) => map.get(k) ?? null,
+      setAttribute: (k, v) => {
+        map.set(k, String(v));
+      },
+      removeAttribute: (k) => {
+        map.delete(k);
+      },
+      matches: (sel) => sel.split(',').some((s) => matchComplex(el, s)),
+      closest: (sel) => {
+        let cur: DomNode | null = el;
+        while (cur) {
+          if (cur.matches(sel)) return cur;
+          cur = cur.parentElement;
+        }
+        return null;
+      },
+      querySelector: (sel) => {
+        const stack = [...el.childNodes].reverse();
+        while (stack.length > 0) {
+          const cur = stack.pop()!;
+          if (cur.nodeType === 1) {
+            if (cur.matches(sel)) return cur;
+            for (let i = cur.childNodes.length - 1; i >= 0; i--) stack.push(cur.childNodes[i]!);
+          }
+        }
+        return null;
+      }
+    };
+    for (const ch of children) {
+      el.append(typeof ch === 'string' ? makeText(ch) : ch);
+    }
+    return el;
+  };
+
+  const runI18nOnBody = (
+    body: DomNode,
+    opts: { dict?: Record<string, string>; swarmFrame?: boolean } = {}
+  ) => {
+    const fullDict =
+      opts.dict ??
+      (JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'core', 'i18n.json'), 'utf8')) as Record<string, string>);
+    const extra: Record<string, unknown> = {
+      __AG_BOOT_PAYLOAD__: {
+        version: '2.37.0-test',
+        platform: 'darwin',
+        enabled: true,
+        preset: 'light',
+        cssText: '',
+        i18nDict: fullDict,
+        modules: { theme: false, i18n: true, metrics: false, deadlockHealer: false, zoomShortcuts: false }
+      }
+    };
+    if (opts.swarmFrame) {
+      extra.location = {
+        protocol: 'plugin:',
+        hostname: 'swarm--demo',
+        pathname: '/',
+        href: 'plugin://swarm--demo/',
+        search: ''
+      };
+    }
+    const sandbox = createSandbox(extra);
+    if (opts.swarmFrame) {
+      sandbox.top = {};
+    }
+    sandbox.document.body = body;
+    sandbox.document.createTreeWalker = (
+      root: DomNode,
+      whatToShow: number,
+      filter?: { acceptNode: (n: DomNode) => number }
+    ) => {
+      const accepted: DomNode[] = [];
+      const visit = (n: DomNode) => {
+        for (const ch of n.childNodes) {
+          const want = ch.nodeType === 1 ? (whatToShow & 1) !== 0 : (whatToShow & 4) !== 0;
+          const res = want && filter ? filter.acceptNode(ch) : 1;
+          if (res === 2) continue;
+          if (want && res === 1) accepted.push(ch);
+          if (ch.nodeType === 1) visit(ch);
+        }
+      };
+      visit(root);
+      let idx = -1;
+      return {
+        get currentNode() {
+          return idx >= 0 && idx < accepted.length ? accepted[idx] : null;
+        },
+        nextNode() {
+          idx++;
+          return idx < accepted.length;
+        }
+      };
+    };
+
+    const code = [
+      readRuntimePart('00-head.js'),
+      readRuntimePart('60-i18n-engine.js'),
+      readRuntimePart('90-tail.js')
+    ].join('\n');
+    vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
+    return sandbox;
+  };
+
+  test('translates quota, plan, model retry, floating composer, and voice dynamic templates', () => {
+    const planDiv = makeEl('div', {}, makeText('Your plan: '), makeText('Google AI Ultra'));
+    const genReset = makeEl('div', {}, 'Gemini 3 Pro, resets in 2h 30m');
+    const winReset = makeEl('div', {}, '5h limit, resets in <1m');
+    const credBanner = makeEl(
+      'div',
+      {},
+      "You need at least 50 AI Credits to send messages. To continue using Gemini 4 now, purchase more AI Credits. Your plan's baseline quota will refresh on Dec 5."
+    );
+    const overageDesc = makeEl(
+      'div',
+      {},
+      "When toggled on, Jetski will use your AI credits to fulfill model requests once you're out of model quota. Jetski will always use your model quota first before using AI credits."
+    );
+    const modelsSel = makeEl('span', {}, '3 models selected');
+    const modelRetry = makeEl('span', {}, 'Model unavailable, retrying in 5s (attempt 2/5)');
+    const attachedBadge = makeEl(
+      'span',
+      { 'data-testid': 'aux-pane-floating-composer-attachment-badge' },
+      makeEl('svg'),
+      makeEl('span', {}, makeText('2'), makeText(' Attached'))
+    );
+    const taskRun = makeEl('span', {}, '1 task running');
+    const subTaskRun = makeEl('span', {}, '3 subagents/tasks running');
+    const subBlocked = makeEl('span', {}, '2 subagents blocked');
+    const durLeft = makeEl('span', {}, '2h 30m left');
+    const thinkFor = makeEl('span', {}, 'Thinking for 8s…');
+    const workSec = makeEl('span', {}, 'Working · 15s');
+    const stillThink = makeEl('span', {}, 'Still thinking, 45 seconds');
+    const voiceStart = makeEl('span', {}, 'Started voice chat · 2:15 PM');
+    const voiceStop = makeEl('span', {}, 'Stopped voice chat · 3m 12s');
+    const voiceRetry = makeEl('span', {}, 'Retrying transcription (attempt 2)…');
+    const splitStatus = makeEl('button', { 'aria-label': 'Working — restore split view' });
+    const splitTasks = makeEl('button', { 'aria-label': '2 tasks running — restore split view' });
+    const voiceSpeed = makeEl('button', { 'aria-label': 'Voice speed, 1.25x' });
+    const voiceDot = makeEl('button', { 'aria-label': 'Arlo, voice 1 of 9' });
+    const micMute = makeEl('button', { 'aria-label': 'Mute MacBook Pro Microphone' });
+
+    const body = makeEl(
+      'body',
+      {},
+      planDiv,
+      genReset,
+      winReset,
+      credBanner,
+      overageDesc,
+      modelsSel,
+      modelRetry,
+      attachedBadge,
+      taskRun,
+      subTaskRun,
+      subBlocked,
+      durLeft,
+      thinkFor,
+      workSec,
+      stillThink,
+      voiceStart,
+      voiceStop,
+      voiceRetry,
+      splitStatus,
+      splitTasks,
+      voiceSpeed,
+      voiceDot,
+      micMute
+    );
+    runI18nOnBody(body);
+
+    expect(planDiv.textContent).toBe('当前套餐：Google AI Ultra');
+    expect(genReset.textContent).toBe('Gemini 3 Pro，2 小时 30 分钟后重置');
+    expect(winReset.textContent).toBe('5 小时限额，不到 1 分钟后重置');
+    expect(credBanner.textContent).toBe(
+      '您需要至少 50 AI 积分才能发送消息。要立即继续使用 Gemini 4，请购买更多 AI 积分。您的套餐基础配额将于 Dec 5 刷新。'
+    );
+    expect(overageDesc.textContent).toBe(
+      '开启后，当模型配额用尽时，Jetski 将使用您的 AI 积分继续响应模型请求。Jetski 始终会优先消耗您的模型配额，再使用 AI 积分。'
+    );
+    expect(modelsSel.textContent).toBe('已选择 3 个模型');
+    expect(modelRetry.textContent).toBe('模型暂不可用，5 秒后重试（第 2/5 次尝试）');
+    expect(attachedBadge.textContent).toBe('2 个附件');
+    expect(taskRun.textContent).toBe('1 个任务运行中');
+    expect(subTaskRun.textContent).toBe('3 个子代理/任务运行中');
+    expect(subBlocked.textContent).toBe('2 个子代理已阻塞');
+    expect(durLeft.textContent).toBe('剩余 2 小时 30 分钟');
+    expect(thinkFor.textContent).toBe('正在思考 8s…');
+    expect(workSec.textContent).toBe('工作中 · 15s');
+    expect(stillThink.textContent).toBe('仍在思考，已用时 45 秒');
+    expect(voiceStart.textContent).toBe('已开始语音对话 · 2:15 PM');
+    expect(voiceStop.textContent).toBe('已结束语音对话 · 3 分钟 12 秒');
+    expect(voiceRetry.textContent).toBe('正在重试转写（第 2 次尝试）…');
+    expect(splitStatus.getAttribute('aria-label')).toBe('正在工作 — 恢复分栏视图');
+    expect(splitTasks.getAttribute('aria-label')).toBe('2 个任务运行中 — 恢复分栏视图');
+    expect(voiceSpeed.getAttribute('aria-label')).toBe('语音倍速，1.25x');
+    expect(voiceDot.getAttribute('aria-label')).toBe('Arlo，第 1 / 9 个音色');
+    expect(micMute.getAttribute('aria-label')).toBe('静音 MacBook Pro Microphone');
+  });
+
+  test('groups contiguous text runs alongside element siblings and translates mixed kbd/link layouts safely', () => {
+    const zipRow = makeEl('div', {}, makeEl('svg'), makeText('Zipping '), makeText('project-dir'), makeText('…'));
+    const showMoreBtn = makeEl('button', {}, makeEl('svg'), makeText('Show '), makeText('5'), makeText(' more'));
+    const deckCounter = makeEl(
+      'span',
+      { 'data-testid': 'card-deck-counter' },
+      makeEl('span', { class: 'sr-only' }, 'Card '),
+      makeText('1'),
+      makeText(' of '),
+      makeText('4')
+    );
+    const dragUploadKbd = makeEl('kbd', {}, 'Shift');
+    const dragUpload = makeEl(
+      'div',
+      { 'data-testid': 'input-card-drag-highlight' },
+      makeEl('p', {}, makeEl('span', {}, makeText('Hold '), dragUploadKbd, makeText(' to upload')))
+    );
+    const dragAgentKbd = makeEl('kbd', {}, 'Shift');
+    const dragAgent = makeEl(
+      'div',
+      { 'data-testid': 'input-card-drag-highlight' },
+      makeEl('p', {}, makeEl('span', {}, makeText('Hold '), dragAgentKbd, makeText(' to add to Agent')))
+    );
+    const tipKbd = makeEl('kbd', {}, '⌘⇧A');
+    const welcomeTip = makeEl(
+      'p',
+      { 'data-testid': 'post-onboarding-welcome-tip' },
+      makeEl('span', {}, 'Tip:'),
+      makeText(' Press'),
+      makeText(' '),
+      tipKbd,
+      makeText(' to switch to the Gemini app. Your agents keep working in the background.')
+    );
+    const bizLink = makeEl('a', { href: 'https://antigravity.google/docs/enterprise' }, 'documentation');
+    const bizRow = makeEl(
+      'div',
+      {},
+      makeText('For Antigravity Business consumption options, see'),
+      makeText(' '),
+      bizLink,
+      makeText('.')
+    );
+
+    const body = makeEl('body', {}, zipRow, showMoreBtn, deckCounter, dragUpload, dragAgent, welcomeTip, bizRow);
+    runI18nOnBody(body);
+
+    expect(zipRow.textContent).toBe('正在打包 project-dir…');
+    expect(showMoreBtn.textContent).toBe('再显示 5 项...');
+    expect(deckCounter.childNodes[1]!.nodeValue).toBe('1 / 4');
+    expect(dragUploadKbd.textContent).toBe('Shift');
+    expect(dragUpload.textContent).toBe('按住Shift 即可上传');
+    expect(dragAgentKbd.textContent).toBe('Shift');
+    expect(dragAgent.textContent).toBe('按住Shift 即可添加到智能体');
+    expect(tipKbd.textContent).toBe('⌘⇧A');
+    expect(welcomeTip.textContent).toBe('提示： 按下 ⌘⇧A 即可切换至 Gemini 应用，您的智能体会在后台继续运行。');
+    expect(bizLink.textContent).toBe('文档');
+    expect(bizRow.childNodes[0]!.nodeValue).toContain('Antigravity Business');
+  });
+
+  test('translates feeds, schedules, permissions, browser/CUA, git/diff, SSH, plugins, and remote session patterns', () => {
+    const showAll = makeEl('button', {}, makeText('Show all ('), makeText('12'), makeText(')'));
+    const restoreCleared = makeEl('button', {}, makeText('Restore '), makeText('3'), makeText(' cleared'));
+    const resetCleared = makeEl('button', {}, makeText('Reset ('), makeText('3'), makeText(' cleared)'));
+    const hideNonAdmin = makeEl('button', {}, makeText('Hide non-admin ('), makeText('4'), makeText(')'));
+    const showHidden = makeEl('button', {}, makeText('Show all ('), makeText('4'), makeText(' hidden)'));
+    const showSidebar = makeEl('span', {}, 'Show in Sidebar (3/8)');
+    const startSub = makeEl('div', {}, 'Starting 3 subagents');
+    const waitTimers = makeEl('div', {}, 'Waiting for 2 timers');
+    const waitBg = makeEl('div', {}, 'Waiting on 2 background tasks');
+    const stepsProg = makeEl('span', {}, '3/5 steps · 1 failed · 2 skipped');
+    const schedMin = makeEl('span', {}, 'Every 15 minutes on weekdays');
+    const schedHr = makeEl('span', {}, 'Every 2 hours');
+    const schedDaily = makeEl('span', {}, 'Daily at 9:00 AM');
+    const schedMonth = makeEl('span', {}, 'Monthly on the 15th at 9:00 AM and 5:00 PM');
+    const schedDays = makeEl('span', {}, 'Mon, Wed and Fri at 8:30 AM');
+    const nextRun = makeEl('span', {}, 'Next run tomorrow around 9:00 AM');
+    const triggered = makeEl('span', {}, 'Triggered 5m ago');
+    const readsRow = makeEl(
+      'p',
+      { 'data-testid': 'automation-instructions-reads' },
+      makeText('Reads '),
+      makeText('repo'),
+      makeText(', read-only')
+    );
+    const noSettings = makeEl('p', {}, makeText('No settings match “'), makeText('proxy'), makeText('”'));
+    const allowTo = makeEl('div', {}, 'Allow this plugin to read files?');
+    const allowedIn = makeEl('span', {}, 'Allowed in AgyTheme');
+    const disabledAdmin = makeEl('span', {}, 'Auto Mode (disabled by admin)');
+    const conflictKey = makeEl('div', {}, 'Conflicts with "New Conversation" (press Enter to replace)');
+    const browserAct = makeEl('span', {}, 'Using browser · Navigating (4s)');
+    const cuaUnavail = makeEl('div', {}, '2 agents working, live preview unavailable');
+    const livePrevDetail = makeEl('div', {}, 'Live preview unavailable · not installed');
+    const certProceed = makeEl('button', {}, makeText('Proceed to '), makeText('localhost'), makeText(' (unsafe)'));
+    const portNone = makeEl('div', {}, 'Nothing is running on port 3000');
+    const gitPush = makeEl('span', {}, 'Push 2 commits to main');
+    const gitCommit = makeEl('div', {}, makeText('Commit '), makeText('3'), makeText(' file '), makeText('changes'), makeText(' to'));
+    const hiddenLines = makeEl('span', {}, makeText('… ('), makeText('12'), makeText(' '), makeText('lines'), makeText(' above hidden)'));
+    const sshConn = makeEl('div', {}, 'Connecting to devbox…');
+    const toolsEn = makeEl('span', {}, '5 tools enabled');
+    const skillsTok = makeEl('span', {}, 'Skills: 1,240 tokens');
+    const instIn = makeEl('span', {}, 'Installed in ~/.agy');
+    const inclBy = makeEl('span', {}, 'Included by config.json');
+    const replies = makeEl('span', {}, '5 replies');
+    const reacted = makeEl('span', {}, 'You reacted with 👍');
+    const reqField = makeEl('span', {}, 'API Key (required)');
+    const intentSteps = makeEl('span', {}, 'Summary (Steps 1–4) (Intent Only)');
+    const ptrWait = makeEl('span', {}, 'Agent · waiting for the pointer');
+    const readOnlyVal = makeEl('span', {}, 'workspace, read-only');
+    const digitArchived = makeEl('span', {}, '2026 Q1 (Archived)');
+    const localRunVal = makeEl('span', {}, 'Gemini 4 · This computer');
+    const remoteRunVal = makeEl('span', {}, 'Gemini 4 · Remote');
+    const forkedFrom = makeEl('span', {}, 'Forked from Main');
+    const credExpire = makeEl('span', {}, 'Credentials expire in 2 hours. Refresh credentials to keep this automation running');
+    const proceedPlan = makeEl('span', {}, 'Proceed with implementation plan and 2 comments');
+    const searchMarket = makeEl('span', {}, 'Search for "figma" in the Marketplace');
+    const waitingOnYou = makeEl('span', {}, '2 waiting on you');
+    const siteBtn = makeEl('button', { 'aria-label': 'Connection is secure. View site information' });
+    const addLabelBtn = makeEl('button', { 'aria-label': 'Add label for work@example.com' });
+    const installBtn = makeEl('button', { 'aria-label': 'Install Cloudflare' });
+    const toggleSwitch = makeEl('div', { role: 'switch', 'aria-label': 'Toggle GitHub' });
+    const bundleBtn = makeEl('button', { 'aria-label': 'Add bundle Workspace' });
+    const rmAttBtn = makeEl('button', { 'aria-label': 'Remove screenshot.png' });
+    const rmProjBtn = makeEl('button', { 'aria-label': 'Remove from Project' });
+    const catInstSpan = makeEl('span', { 'aria-label': 'Plugin: Installed in ~/.agy' });
+    const nonInteractiveInstallTitle = makeEl('span', { title: 'Install bun and fix tests' });
+    const nonInteractiveRemoveTitle = makeEl('span', { title: 'Remove deprecated hooks' });
+
+    const body = makeEl(
+      'body',
+      {},
+      showAll,
+      restoreCleared,
+      resetCleared,
+      hideNonAdmin,
+      showHidden,
+      showSidebar,
+      startSub,
+      waitTimers,
+      waitBg,
+      stepsProg,
+      schedMin,
+      schedHr,
+      schedDaily,
+      schedMonth,
+      schedDays,
+      nextRun,
+      triggered,
+      readsRow,
+      noSettings,
+      allowTo,
+      allowedIn,
+      disabledAdmin,
+      conflictKey,
+      browserAct,
+      cuaUnavail,
+      livePrevDetail,
+      certProceed,
+      portNone,
+      gitPush,
+      gitCommit,
+      hiddenLines,
+      sshConn,
+      toolsEn,
+      skillsTok,
+      instIn,
+      inclBy,
+      replies,
+      reacted,
+      reqField,
+      intentSteps,
+      ptrWait,
+      readOnlyVal,
+      digitArchived,
+      localRunVal,
+      remoteRunVal,
+      forkedFrom,
+      credExpire,
+      proceedPlan,
+      searchMarket,
+      waitingOnYou,
+      siteBtn,
+      addLabelBtn,
+      installBtn,
+      toggleSwitch,
+      bundleBtn,
+      rmAttBtn,
+      rmProjBtn,
+      catInstSpan,
+      nonInteractiveInstallTitle,
+      nonInteractiveRemoveTitle
+    );
+    runI18nOnBody(body);
+
+    expect(showAll.textContent).toBe('显示全部 (12)');
+    expect(restoreCleared.textContent).toBe('恢复已清除的 3 项');
+    expect(resetCleared.textContent).toBe('重置（已清除 3 项）');
+    expect(hideNonAdmin.textContent).toBe('隐藏非管理员 (4)');
+    expect(showHidden.textContent).toBe('显示全部（已隐藏 4 项）');
+    expect(showSidebar.textContent).toBe('在侧边栏显示 (3/8)');
+    expect(startSub.textContent).toBe('正在启动 3 个子代理');
+    expect(waitTimers.textContent).toBe('等待 2 个计时器');
+    expect(waitBg.textContent).toBe('正在等待 2 个后台任务');
+    expect(stepsProg.textContent).toBe('3/5 步 · 1 失败 · 2 跳过');
+    expect(schedMin.textContent).toBe('工作日 每 15 分钟');
+    expect(schedHr.textContent).toBe('每 2 小时');
+    expect(schedDaily.textContent).toBe('每日 9:00 AM');
+    expect(schedMonth.textContent).toBe('每月 15 日 9:00 AM、5:00 PM');
+    expect(schedDays.textContent).toBe('周一、周三、周五 8:30 AM');
+    expect(nextRun.textContent).toBe('下次运行：明天约 9:00 AM');
+    expect(triggered.textContent).toBe('触发于 5 分钟前');
+    expect(readsRow.textContent).toBe('读取 repo，只读');
+    expect(noSettings.textContent).toBe('没有匹配“proxy”的设置');
+    expect(allowTo.textContent).toBe('允许 this plugin 执行：read files？');
+    expect(allowedIn.textContent).toBe('已在 AgyTheme 中允许');
+    expect(disabledAdmin.textContent).toBe('Auto Mode（已由管理员禁用）');
+    expect(conflictKey.textContent).toBe('与“New Conversation”冲突（按 Enter 替换）');
+    expect(browserAct.textContent).toBe('正在使用浏览器 · Navigating（4s）');
+    expect(cuaUnavail.textContent).toBe('2 个智能体正在运行，暂不可用实时预览');
+    expect(livePrevDetail.textContent).toBe('实时预览不可用 · 未安装');
+    expect(certProceed.textContent).toBe('继续前往 localhost（不安全）');
+    expect(portNone.textContent).toBe('端口 3000 上没有正在运行的服务');
+    expect(gitPush.textContent).toBe('推送 2 个提交至 main');
+    expect(gitCommit.textContent).toBe('将 3 个文件变更提交至');
+    expect(hiddenLines.textContent).toBe('…（上方已隐藏 12 行）');
+    expect(sshConn.textContent).toBe('正在连接 devbox…');
+    expect(toolsEn.textContent).toBe('已启用 5 个工具');
+    expect(skillsTok.textContent).toBe('技能：1,240 tokens');
+    expect(instIn.textContent).toBe('安装于 ~/.agy');
+    expect(inclBy.textContent).toBe('引用自 config.json');
+    expect(replies.textContent).toBe('5 条回复');
+    expect(reacted.textContent).toBe('你 回应了 👍');
+    expect(reqField.textContent).toBe('API 密钥（必填）');
+    expect(intentSteps.textContent).toBe('Summary（步骤 1–4）（仅意图）');
+    expect(ptrWait.textContent).toBe('Agent · 等待指针');
+    expect(readOnlyVal.textContent).toBe('workspace，只读');
+    expect(digitArchived.textContent).toBe('2026 Q1（已归档）');
+    expect(localRunVal.textContent).toBe('Gemini 4 · 本机');
+    expect(remoteRunVal.textContent).toBe('Gemini 4 · 远程');
+    expect(forkedFrom.textContent).toBe('分叉自 Main');
+    expect(credExpire.textContent).toBe('凭证将在 2 小时 后过期，请刷新凭证以保持此自动化任务运行。');
+    expect(proceedPlan.textContent).toBe('按实施计划继续并附上 2 条评论');
+    expect(searchMarket.textContent).toBe('在插件市场中搜索“figma”');
+    expect(waitingOnYou.textContent).toBe('2 项等待您处理');
+    expect(siteBtn.getAttribute('aria-label')).toBe('连接安全。查看网站信息');
+    expect(addLabelBtn.getAttribute('aria-label')).toBe('为 work@example.com 添加标签');
+    expect(installBtn.getAttribute('aria-label')).toBe('安装 Cloudflare');
+    expect(toggleSwitch.getAttribute('aria-label')).toBe('切换 GitHub');
+    expect(bundleBtn.getAttribute('aria-label')).toBe('添加组合包 Workspace');
+    expect(rmAttBtn.getAttribute('aria-label')).toBe('移除 screenshot.png');
+    expect(rmProjBtn.getAttribute('aria-label')).toBe('从项目移除');
+    expect(catInstSpan.getAttribute('aria-label')).toBe('Plugin：安装于 ~/.agy');
+    expect(nonInteractiveInstallTitle.getAttribute('title')).toBe('Install bun and fix tests');
+    expect(nonInteractiveRemoveTitle.getAttribute('title')).toBe('Remove deprecated hooks');
+  });
+
+  test('scopes ambiguous short words strictly to their UI containers and leaves unrelated occurrences untouched', () => {
+    const settingsPlanHeading = makeEl('h3', {}, 'Plan');
+    const settingsPlanSection = makeEl(
+      'div',
+      { class: 'space-y-2' },
+      makeEl('div', {}, settingsPlanHeading),
+      makeEl('div', {}, 'Your plan: Google AI Ultra')
+    );
+    const agentPlanHeading = makeEl('h3', {}, 'Plan');
+    const useVoiceBtn = makeEl('button', { 'data-testid': 'voice-picker-use' }, makeText('Use '), makeText('Arlo'));
+    const plainUse = makeEl('span', {}, 'Use Arlo');
+    const endCallBtn = makeEl('button', { 'data-testid': 'voice-call-end' }, 'End');
+    const plainEnd = makeEl('span', {}, 'End');
+    const feedsHeading = makeEl('div', { 'data-testid': 'feeds-view' }, makeEl('h1', {}, 'Feeds'));
+    const plainFeeds = makeEl('span', {}, 'Feeds');
+    const resolveBtn = makeEl('button', { 'data-testid': 'conversation-resolve-button' }, 'Resolve');
+    const plainResolve = makeEl('span', {}, 'Resolve');
+    const allFilterBtn = makeEl('button', { 'data-testid': 'filter-environment-all' }, 'All');
+    const plainAll = makeEl('span', {}, 'All');
+    const okBtn = makeEl('button', { 'data-testid': 'webview-prompt-ok' }, 'OK');
+    const plainOk = makeEl('span', {}, 'OK');
+    const fyiBadge = makeEl('div', { 'data-testid': 'session-message-fyi-badge' }, makeEl('span', {}, 'FYI'));
+    const plainFyi = makeEl('span', {}, 'FYI');
+    const authHere = makeEl('div', { 'data-banner-key': 'auth-status' }, makeEl('button', {}, 'here'));
+    const plainHere = makeEl('span', {}, 'here');
+    const eventOpt = makeEl('div', { 'data-testid': 'trigger-option-selector' }, makeEl('button', {}, 'Event'));
+    const plainEvent = makeEl('span', {}, 'Event');
+    const selfLabel = makeEl('span', {}, 'Self');
+    const selfGroup = makeEl('div', {}, selfLabel, makeEl('div', { 'data-testid': 'trigger-cel-self-row' }));
+    const plainSelf = makeEl('span', {}, 'Self');
+    const repoOpt = makeEl('div', { 'data-testid': 'filter-sort-by' }, makeEl('span', {}, 'Repo'));
+    const plainRepo = makeEl('span', {}, 'Repo');
+    const appsHeading = makeEl('h3', {}, 'Apps');
+    const plainApps = makeEl('p', {}, 'Apps');
+    const runsHeading = makeEl('section', { 'data-testid': 'automation-runs' }, makeEl('h3', {}, 'Runs'));
+    const plainRuns = makeEl('span', {}, 'Runs');
+    const playBtn = makeEl('button', { 'aria-label': 'Play' });
+    const seekSlider = makeEl('div', { role: 'slider', 'aria-label': 'Seek' });
+    const cancelBtn = makeEl('button', { 'aria-label': 'Cancel' });
+    const autoSummary = makeEl(
+      'p',
+      {},
+      makeText('Runs '),
+      makeEl('button', { 'data-testid': 'automation-schedule-value' }, 'Daily at 9:00 AM'),
+      makeText(' '),
+      makeText('in'),
+      makeText(' '),
+      makeEl('button', { 'data-testid': 'sidecar-project-link' }, 'AgyTheme'),
+      makeText(' '),
+      makeText('with'),
+      makeText(' '),
+      makeEl('button', { 'data-testid': 'automation-model-value' }, 'Gemini 4 Neon'),
+      makeText(' '),
+      makeText('on this computer.')
+    );
+    const nonSwarmThreads = makeEl('span', {}, 'Threads');
+    const nonSwarmFrom = makeEl('span', {}, 'From coordinator');
+
+    const body = makeEl(
+      'body',
+      {},
+      settingsPlanSection,
+      agentPlanHeading,
+      useVoiceBtn,
+      plainUse,
+      endCallBtn,
+      plainEnd,
+      feedsHeading,
+      plainFeeds,
+      resolveBtn,
+      plainResolve,
+      allFilterBtn,
+      plainAll,
+      okBtn,
+      plainOk,
+      fyiBadge,
+      plainFyi,
+      authHere,
+      plainHere,
+      eventOpt,
+      plainEvent,
+      selfGroup,
+      plainSelf,
+      repoOpt,
+      plainRepo,
+      appsHeading,
+      plainApps,
+      runsHeading,
+      plainRuns,
+      playBtn,
+      seekSlider,
+      cancelBtn,
+      autoSummary,
+      nonSwarmThreads,
+      nonSwarmFrom
+    );
+    runI18nOnBody(body);
+
+    expect(settingsPlanHeading.textContent).toBe('方案套餐');
+    expect(agentPlanHeading.textContent).toBe('计划');
+    expect(useVoiceBtn.textContent).toBe('使用 Arlo');
+    expect(plainUse.textContent).toBe('Use Arlo');
+    expect(endCallBtn.textContent).toBe('结束');
+    expect(plainEnd.textContent).toBe('End');
+    expect(feedsHeading.textContent).toBe('动态');
+    expect(plainFeeds.textContent).toBe('Feeds');
+    expect(resolveBtn.textContent).toBe('标为已解决');
+    expect(plainResolve.textContent).toBe('Resolve');
+    expect(allFilterBtn.textContent).toBe('全部');
+    expect(plainAll.textContent).toBe('All');
+    expect(okBtn.textContent).toBe('确定');
+    expect(plainOk.textContent).toBe('OK');
+    expect(fyiBadge.textContent).toBe('仅供参考');
+    expect(plainFyi.textContent).toBe('FYI');
+    expect(authHere.textContent).toBe('此处登录');
+    expect(plainHere.textContent).toBe('here');
+    expect(eventOpt.textContent).toBe('事件');
+    expect(plainEvent.textContent).toBe('Event');
+    expect(selfLabel.textContent).toBe('自身');
+    expect(plainSelf.textContent).toBe('Self');
+    expect(repoOpt.textContent).toBe('仓库');
+    expect(plainRepo.textContent).toBe('Repo');
+    expect(appsHeading.textContent).toBe('应用');
+    expect(plainApps.textContent).toBe('Apps');
+    expect(runsHeading.textContent).toBe('运行记录');
+    expect(plainRuns.textContent).toBe('Runs');
+    expect(playBtn.getAttribute('aria-label')).toBe('播放');
+    expect(seekSlider.getAttribute('aria-label')).toBe('拖动进度');
+    expect(cancelBtn.getAttribute('aria-label')).toBe('Cancel');
+    expect(autoSummary.textContent).toBe('运行：每日 9:00 AM，位于 AgyTheme，使用 Gemini 4 Neon，运行于本机。');
+    expect(nonSwarmThreads.textContent).toBe('Threads');
+    expect(nonSwarmFrom.textContent).toBe('From coordinator');
+  });
+
+  test('translates Swarm plugin frame dynamic templates and Swarm-only short labels', () => {
+    const showPosts = makeEl('button', {}, 'Show 50 earlier posts (120 older)');
+    const loadPosts = makeEl('span', {}, 'Loading earlier posts… (120 older)');
+    const retryPosts = makeEl('button', {}, 'Retry loading 10 earlier posts');
+    const waitAt = makeEl('span', {}, 'Waiting on @extractor');
+    const workAt = makeEl('span', {}, 'Working for @extractor');
+    const openAt = makeEl('button', {}, 'Open @translator');
+    const tasksDone = makeEl('span', {}, '3 of 5 tasks done');
+    const coordDone = makeEl('span', {}, 'Coordinator · 3 of 5 done');
+    const goSeq = makeEl('button', {}, 'Go to #12 (extractor)');
+    const postMissing = makeEl('div', {}, 'Post #12 was not found');
+    const stuckAt = makeEl('div', {}, '@worker-1 looks stuck');
+    const quotaAt = makeEl('div', {}, '@worker-2 ran out of quota');
+    const errAt = makeEl('div', {}, '@worker-3 hit an error');
+    const fromWho = makeEl('span', {}, 'From coordinator');
+    const toWho = makeEl('span', {}, 'To extractor');
+    const everyoneCh = makeEl('span', {}, 'Everyone in #main');
+    const threadsLbl = makeEl('span', {}, 'Threads');
+    const nowLbl = makeEl('span', {}, 'Now');
+    const progressLbl = makeEl('span', {}, 'Progress');
+    const stuckLbl = makeEl('span', {}, 'Stuck');
+    const movingLbl = makeEl('span', {}, 'Moving');
+    const restingLbl = makeEl('span', {}, 'Resting');
+    const retiredLbl = makeEl('span', {}, 'Retired');
+
+    const body = makeEl(
+      'body',
+      {},
+      showPosts,
+      loadPosts,
+      retryPosts,
+      waitAt,
+      workAt,
+      openAt,
+      tasksDone,
+      coordDone,
+      goSeq,
+      postMissing,
+      stuckAt,
+      quotaAt,
+      errAt,
+      fromWho,
+      toWho,
+      everyoneCh,
+      threadsLbl,
+      nowLbl,
+      progressLbl,
+      stuckLbl,
+      movingLbl,
+      restingLbl,
+      retiredLbl
+    );
+    runI18nOnBody(body, { swarmFrame: true });
+
+    expect(showPosts.textContent).toBe('显示更早的 50 条帖子（还有 120 条）');
+    expect(loadPosts.textContent).toBe('正在加载更早的帖子…（还有 120 条）');
+    expect(retryPosts.textContent).toBe('重试加载更早的 10 条帖子');
+    expect(waitAt.textContent).toBe('等待 @extractor');
+    expect(workAt.textContent).toBe('正为 @extractor 执行任务');
+    expect(openAt.textContent).toBe('打开 @translator');
+    expect(tasksDone.textContent).toBe('已完成 3 / 5 项任务');
+    expect(coordDone.textContent).toBe('协调器 · 已完成 3 / 5');
+    expect(goSeq.textContent).toBe('前往第 #12 条（extractor）');
+    expect(postMissing.textContent).toBe('未找到第 #12 条帖子');
+    expect(stuckAt.textContent).toBe('@worker-1 似乎卡住了');
+    expect(quotaAt.textContent).toBe('@worker-2 额度已用尽');
+    expect(errAt.textContent).toBe('@worker-3 遇到错误');
+    expect(fromWho.textContent).toBe('来自 coordinator');
+    expect(toWho.textContent).toBe('发给 extractor');
+    expect(everyoneCh.textContent).toBe('#main 中的所有人');
+    expect(threadsLbl.textContent).toBe('线程');
+    expect(nowLbl.textContent).toBe('当前');
+    expect(progressLbl.textContent).toBe('进度');
+    expect(stuckLbl.textContent).toBe('阻塞');
+    expect(movingLbl.textContent).toBe('推进中');
+    expect(restingLbl.textContent).toBe('空闲');
+    expect(retiredLbl.textContent).toBe('已退出');
+  });
+
+  test('preserves all immutable exclusion guards including markdown, code, editors, and AgyTheme widgets', () => {
+    const codeEl = makeEl('code', {}, '20% left');
+    const preEl = makeEl('pre', {}, 'Your plan: Google AI Ultra');
+    const mdEl = makeEl('div', { 'data-markdown-root': 'true' }, makeEl('p', {}, 'Show all (12)'));
+    const userMsg = makeEl('div', { 'data-testid': 'user-message-content' }, makeEl('span', {}, 'Settings'));
+    const monaco = makeEl('div', { class: 'monaco-editor' }, makeEl('input', { placeholder: 'Settings' }), makeEl('span', {}, 'Settings'));
+    const xterm = makeEl('div', { class: 'xterm' }, makeEl('span', {}, '2 tasks running'));
+    const lexical = makeEl('div', { 'data-lexical-editor': 'true' }, makeEl('span', {}, 'Settings'));
+    const studioOverlay = makeEl('div', { id: 'ag-studio-overlay' }, makeEl('span', {}, 'Settings'));
+    const metricsPill = makeEl('div', { id: 'ag-live-metrics-pill' }, makeEl('span', {}, 'Settings'));
+    const noI18nBtn = makeEl('button', { id: 'ag-sidebar-studio-btn', 'data-ag-no-i18n': 'true', title: 'Settings' }, 'Settings');
+    const normalInput = makeEl('input', { placeholder: 'Settings' });
+
+    const body = makeEl(
+      'body',
+      {},
+      codeEl,
+      preEl,
+      mdEl,
+      userMsg,
+      monaco,
+      xterm,
+      lexical,
+      studioOverlay,
+      metricsPill,
+      noI18nBtn,
+      normalInput
+    );
+    runI18nOnBody(body, { dict: { Settings: '设置' } });
+
+    expect(codeEl.textContent).toBe('20% left');
+    expect(preEl.textContent).toBe('Your plan: Google AI Ultra');
+    expect(mdEl.textContent).toBe('Show all (12)');
+    expect(userMsg.textContent).toBe('Settings');
+    expect(monaco.childNodes[0]!.getAttribute('placeholder')).toBe('Settings');
+    expect(monaco.childNodes[1]!.textContent).toBe('Settings');
+    expect(xterm.textContent).toBe('2 tasks running');
+    expect(lexical.textContent).toBe('Settings');
+    expect(studioOverlay.textContent).toBe('Settings');
+    expect(metricsPill.textContent).toBe('Settings');
+    expect(noI18nBtn.textContent).toBe('Settings');
+    expect(noI18nBtn.getAttribute('title')).toBe('Settings');
+    expect(normalInput.getAttribute('placeholder')).toBe('设置');
+  });
+});

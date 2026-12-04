@@ -240,6 +240,14 @@ html[data-ag-theme="eclipse"] body.theme-light {
   --ag-studio-accent-soft: rgba(140, 82, 168, 0.10);
 }
 
+/* ---- Scene-Art Sidebar & Shell Veil (Light Mode Parity) ---- */
+html[data-ag-theme="eclipse"][data-ag-scene-art][data-ag-theme-mode="light"],
+html[data-ag-theme="eclipse"][data-ag-scene-art]:not([data-ag-theme-mode="dark"]),
+html[data-ag-theme="eclipse"][data-ag-scene-art]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) {
+  --ag-art-veil-shell: 84%;
+  --ag-art-veil-shell-end: 72%;
+}
+
 /* ---- Plugin Frame / Studio & Telemetry Iframe Surface ---- */
 html[data-ag-theme="eclipse"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]),
 html[data-ag-theme="eclipse"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) body {

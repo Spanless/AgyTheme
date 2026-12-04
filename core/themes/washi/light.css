@@ -203,3 +203,13 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode=
   --ag-studio-ink: #161412;
   --ag-studio-muted: #665E54;
 }
+
+/* Scene-art translucent rice-paper veil: reveals sumi-ink diffusion, vermilion border & collector seals */
+html[data-ag-theme="washi"][data-ag-scene-art][data-ag-theme-mode="light"],
+html[data-ag-theme="washi"][data-ag-scene-art]:not([data-ag-theme-mode="dark"]),
+html[data-ag-theme="washi"][data-ag-scene-art] body.light,
+html[data-ag-theme="washi"][data-ag-scene-art] body.theme-light {
+  --ag-art-veil-shell: 74%;
+  --ag-art-veil-shell-end: 56%;
+  --ag-art-veil-rail: 84%;
+}

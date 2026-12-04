@@ -40,9 +40,9 @@
   ];
 
   const THEME_FALLBACK_NAMES = {
-    washi: '宣纸朱砂',
-    eclipse: '日蚀星穹',
-    monolith: '印象厚涂',
+    washi: '宣墨',
+    eclipse: '星空',
+    monolith: '画册',
     classic: '原生纯净'
   };
 

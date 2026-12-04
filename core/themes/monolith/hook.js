@@ -1,11 +1,12 @@
 // 印象厚涂 (Monolith) runtime hook — compiled into THEME_HOOKS["monolith"] = function(ctx) { ... }
-// Home: a bright, flat bristle-brush painting rendered live behind the UI by the shared scene engine
-// (runtime/24-live-scene.js). Composer: a matching flat bristle rim strip exposed as
-// --ag-monolith-impasto-strip, kept in both home and chat views.
+// Light: sunlit Impressionist garden impasto around a warm ivory clearing with per-pixel oil ridge lighting.
+// Dark: jewel-toned 7-pigment nocturnal impasto around a deep Tuscan olive-ink clearing.
+// Composer: mode-aware impasto rim strip exposed as --ag-monolith-impasto-strip across home and chat views.
 
 var STRIP_W = 640;
 var STRIP_H = 14;
 var STRIP_DPR = 2;
+var PARALLAX_MARGIN = 16;
 
 var rootEl = (ctx && ctx.root) || (typeof document !== 'undefined' ? document.documentElement : null);
 var doc = (rootEl && rootEl.ownerDocument) || (typeof document !== 'undefined' ? document : null);
@@ -15,10 +16,26 @@ var lastStripMode = '';
 var lastStripUrl = '';
 var appliedStripMode = '';
 
-// Curated, hue-ordered pigments [h, s, l] shared by the home painting and the composer rim. Saturation is held
-// below neon so the full spectrum reads as paint rather than a gradient.
-var SCENE_PIGMENTS = [[214, 0.52, 0.56], [184, 0.42, 0.50], [132, 0.30, 0.52], [50, 0.66, 0.64], [26, 0.68, 0.62], [346, 0.56, 0.64], [272, 0.36, 0.60]];
-var BRUSH_DRY = 0.55;
+var STRIP_PIGMENTS = {
+  light: [
+    [158, 0.56, 0.54],
+    [204, 0.68, 0.58],
+    [112, 0.54, 0.58],
+    [46, 0.86, 0.66],
+    [22, 0.82, 0.64],
+    [344, 0.74, 0.65]
+  ],
+  dark: [
+    [218, 0.62, 0.34],
+    [186, 0.60, 0.32],
+    [152, 0.54, 0.32],
+    [43, 0.80, 0.48],
+    [24, 0.72, 0.44],
+    [340, 0.64, 0.44],
+    [268, 0.50, 0.40]
+  ]
+};
+var BRUSH_DRY = 0.50;
 
 function mulberry32(seed) {
   var a = seed >>> 0;
@@ -38,24 +55,21 @@ function hsla(h, s, l, a) {
   return 'hsla(' + (((h % 360) + 360) % 360).toFixed(1) + ',' + (clamp(s, 0, 1) * 100).toFixed(1) + '%,' + (clamp(l, 0, 1) * 100).toFixed(1) + '%,' + a.toFixed(3) + ')';
 }
 
-// One flat dry-brush stroke: a fan of bristles that share the stroke colour with small value shifts. Outer bristles
-// carry less paint and the tail thins out and breaks, which is what reads as a brush rather than a marker.
-// u is the bristle scale unit in canvas pixels.
-function paintBristle(g, rnd, u, x, y, ang, len, wid, col, alpha, lift) {
+function paintStripBristle(g, rnd, u, x, y, ang, len, wid, col, alpha, lift) {
   var dry = BRUSH_DRY;
-  var nb = Math.max(6, Math.round(wid / (0.42 * u))), ca = Math.cos(ang), sa = Math.sin(ang), nx = -sa, ny = ca, curv = (rnd() - 0.5) * 0.32;
+  var nb = Math.max(6, Math.round(wid / (0.42 * u))), ca = Math.cos(ang), sa = Math.sin(ang), nx = -sa, ny = ca, curv = (rnd() - 0.5) * 0.30;
   var H0 = col.h + (rnd() - 0.5) * 8, S0 = col.s + (rnd() - 0.5) * 0.06, L0 = col.l + (rnd() - 0.5) * 0.05 + lift;
   for (var bi = 0; bi < nb; bi++) {
     var t = (bi / (nb - 1) - 0.5) * wid + (rnd() - 0.5) * wid / nb * 0.5;
     var edge = Math.abs(bi / (nb - 1) - 0.5) * 2;
-    var l0 = rnd() * 0.14 * len, l1 = len * (0.62 + rnd() * 0.38) * (1 - edge * 0.18), lw = wid / nb * (1.1 + rnd() * 0.5) * (1 - dry * 0.3);
-    var bh = H0 + (rnd() - 0.5) * 5, bs = S0 + (rnd() - 0.5) * 0.06, bl = L0 + (rnd() - 0.5) * (0.05 + dry * 0.07);
+    var l0 = rnd() * 0.14 * len, l1 = len * (0.64 + rnd() * 0.36) * (1 - edge * 0.18), lw = wid / nb * (1.15 + rnd() * 0.45) * (1 - dry * 0.26);
+    var bh = H0 + (rnd() - 0.5) * 5, bs = S0 + (rnd() - 0.5) * 0.06, bl = L0 + (rnd() - 0.5) * (0.05 + dry * 0.06);
     var dr = dry * (0.5 + rnd() * 0.7), K = 5;
     g.lineWidth = lw;
     for (var k = 0; k < K; k++) {
       var q = k / K;
-      if (k > 1 && rnd() < dr * 0.44 * q) continue;
-      g.strokeStyle = hsla(bh, bs, bl, alpha * (1 - Math.pow(q, 1.6) * dr * 0.85) * (1 - edge * 0.25));
+      if (k > 1 && rnd() < dr * 0.40 * q) continue;
+      g.strokeStyle = hsla(bh, bs, bl, alpha * (1 - Math.pow(q, 1.6) * dr * 0.80) * (1 - edge * 0.24));
       g.beginPath();
       for (var m = 0; m <= 3; m++) {
         var s = l0 + (l1 - l0) * (q + (1 / K) * m / 3 * 1.04), r = s / len, bend = curv * r * r * len;
@@ -74,7 +88,8 @@ function applyImpastoStrip(dataUrl, mode) {
     return;
   }
   if (appliedStripMode === mode) return;
-  rootEl.style.setProperty('--ag-monolith-impasto-strip', 'url("' + dataUrl + '")');
+  var url = typeof agBlobUrl === 'function' ? agBlobUrl(dataUrl, doc && doc.defaultView) : dataUrl;
+  rootEl.style.setProperty('--ag-monolith-impasto-strip', 'url("' + url + '")');
   appliedStripMode = mode;
 }
 
@@ -96,7 +111,6 @@ function ensureImpastoStrip(mode) {
   }
 }
 
-// The rim walks the same pigment spectrum left to right, in the same flat bristle hand as the home painting.
 function bakeImpastoStripDataUrl(themeMode) {
   if (!doc || typeof doc.createElement !== 'function') return '';
   if (!stripCanvas) {
@@ -114,32 +128,33 @@ function bakeImpastoStripDataUrl(themeMode) {
   g.lineCap = 'round';
   g.lineJoin = 'round';
 
-  var rand = mulberry32(themeMode === 'dark' ? 0xE658824E : 0xD43E6C2E);
-  var lift = themeMode === 'dark' ? 0 : 0.03;
-  var n = SCENE_PIGMENTS.length, k, i;
+  var isDark = themeMode === 'dark';
+  var pigments = isDark ? STRIP_PIGMENTS.dark : STRIP_PIGMENTS.light;
+  var rand = mulberry32(isDark ? 0xD89B424E : 0xD8486B2E);
+  var n = pigments.length, k, i;
+
   function pigAt(t) {
-    var p = SCENE_PIGMENTS[clamp(Math.floor(t * n), 0, n - 1)];
-    return { h: p[0], s: p[1], l: p[2] + lift };
+    var p = pigments[clamp(Math.floor(t * n), 0, n - 1)];
+    return { h: p[0], s: p[1], l: p[2] };
   }
 
-  // Ground keeps every gap between bristles inside the local hue.
   var ground = g.createLinearGradient(0, 0, STRIP_W, 0);
   for (k = 0; k < n; k++) {
-    var gp = SCENE_PIGMENTS[k];
-    ground.addColorStop((k + 0.5) / n, hsla(gp[0], gp[1] * 0.92, gp[2] + lift - 0.06, 1));
+    var gp = pigments[k];
+    ground.addColorStop((k + 0.5) / n, hsla(gp[0], gp[1] * 0.92, gp[2] - 0.05, 1));
   }
   g.fillStyle = ground;
   g.fillRect(0, 0, STRIP_W, STRIP_H);
 
   for (i = 0; i < 72; i++) {
     var t = i / 71;
-    paintBristle(g, rand, 1.4, -14 + t * (STRIP_W + 20) + (rand() - 0.5) * 10, STRIP_H * (0.3 + rand() * 0.4), (rand() - 0.5) * 0.12,
+    paintStripBristle(g, rand, 1.4, -14 + t * (STRIP_W + 20) + (rand() - 0.5) * 10, STRIP_H * (0.3 + rand() * 0.4), (rand() - 0.5) * 0.12,
       26 + rand() * 30, 9 + rand() * 6, pigAt(clamp(t + (rand() - 0.5) * 0.06, 0, 0.999)), 0.95, 0);
   }
   for (i = 0; i < 40; i++) {
     var u = rand();
-    paintBristle(g, rand, 1.4, u * STRIP_W - 8, STRIP_H * (0.2 + rand() * 0.6), (rand() - 0.5) * 0.16,
-      12 + rand() * 14, 4 + rand() * 3, pigAt(clamp(u + (rand() - 0.5) * 0.05, 0, 0.999)), 0.97, rand() < 0.3 ? 0.10 : 0.03);
+    paintStripBristle(g, rand, 1.4, u * STRIP_W - 8, STRIP_H * (0.2 + rand() * 0.6), (rand() - 0.5) * 0.16,
+      12 + rand() * 14, 4 + rand() * 3, pigAt(clamp(u + (rand() - 0.5) * 0.05, 0, 0.999)), 0.97, rand() < 0.32 ? 0.09 : 0.03);
   }
 
   try {
@@ -149,89 +164,258 @@ function bakeImpastoStripDataUrl(themeMode) {
   }
 }
 
-// ---- Live scene: flat bristle-brush painting -------------------------------------------------------------
-// Opaque dry-brush strokes in a few curated pigments, with no lighting, relief or gloss. A broad base layer and a
-// detail layer are baked once per size/mode; the shader only offsets them for a gentle pointer parallax. Neighbouring
-// colour zones are hue-adjacent and interleave stroke by stroke rather than blending, so edges never turn muddy.
-// The calm centre deepens to indigo in dark mode (light greeting text) and lifts to ivory in light mode (dark text).
-
-var SCENE_CALM = {
-  dark: { h: 230, s: 0.34, l: 0.33, edge: 0.56, lift: 0, centre: -0.06, ground: -0.07, tooth: 0.022 },
-  light: { h: 38, s: 0.34, l: 0.93, edge: 0.80, lift: 0.03, centre: 0.06, ground: -0.04, tooth: 0.03, tint: true }
-};
-var PARALLAX_MARGIN = 16;
+// ---- Live scene: sculpted Impressionist oil painting + per-pixel impasto heightmap -----------------------
+// Light and Dark use independent pigment systems (sunlit garden vs. nocturne river reflections) baked into
+// paired colour and relief canvases so the shader can light raised paint ridges per pixel.
 
 function buildPainting(W, H, dpr, mode, kit) {
-  var rnd = kit.rng(23), noise2 = kit.noise2, u = H / 100;
-  var tone = SCENE_CALM[mode === 'dark' ? 'dark' : 'light'];
-  var M = Math.round(PARALLAX_MARGIN * dpr), CW = W + 2 * M, CH = H + 2 * M;
-  function sm(a, b, v) { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }
-  function cen(x, y) { var dx = (x / W - 0.5) / 0.40, dy = (y / H - 0.47) / 0.31; return Math.exp(-(dx * dx + dy * dy)); }
-  // dith jitters the zone index per stroke so zone borders interleave instead of meeting on a seam.
-  function field(x, y, dith, useRnd) {
-    var n = noise2(x / (42 * u) + 3.1, y / (42 * u) + 1.7) * 0.8 + noise2(x / (16 * u) + 9, y / (16 * u) + 4) * 0.2;
-    var e = clamp((n - 0.24) / 0.52 + (x / W - y / H) * 0.14 + (dith || 0), 0, 0.999);
-    var c = cen(x, y), pg = SCENE_PIGMENTS[Math.floor(e * SCENE_PIGMENTS.length)];
-    var calm = useRnd ? rnd() < sm(0.10, 0.62, c) : c > 0.4;
-    if (calm) {
-      var k = sm(0.2, 0.95, c), l = tone.edge + (tone.l - tone.edge) * k;
-      if (!tone.tint) return { h: tone.h, s: tone.s, l: l, c: c, calm: true };
-      // Ivory reads as chipped flakes against saturated zones, so the rim starts as a pale tint of the local pigment.
-      var dh = ((tone.h - pg[0]) % 360 + 540) % 360 - 180;
-      return { h: pg[0] + dh * k, s: pg[1] * 0.55 * (1 - k) + tone.s * k, l: l, c: c, calm: true };
-    }
-    return { h: pg[0], s: pg[1] * (1 - 0.2 * c), l: pg[2] + tone.lift + tone.centre * c, c: c, calm: false };
-  }
-  function flow(x, y) { return -0.30 + 0.20 * Math.sin(x / (44 * u) + y / (76 * u)) + (noise2(x / (28 * u), y / (28 * u)) - 0.5) * 0.36; }
+  var isDark = mode === 'dark';
+  var r = kit.rng(isDark ? 20283 : 20261);
+  var noise2 = kit.noise2;
+  var cl = kit.cl;
+  var safeDpr = Math.max(1, dpr || 1);
+  var M = Math.round(PARALLAX_MARGIN * safeDpr);
+  var CW = W + 2 * M, CH = H + 2 * M;
+  var u = Math.max(2, H / 100);
 
-  // Ground: a blurred low-res copy of the field, so gaps between bristles read as the same hue, a touch deeper.
-  var LW = 96, LH = 54, lo = kit.canvas(LW, LH), lc = lo.getContext('2d'), i, j, f;
-  for (j = 0; j < LH; j++) {
-    for (i = 0; i < LW; i++) {
-      f = field((i + 0.5) / LW * CW - M, (j + 0.5) / LH * CH - M, 0, false);
-      lc.fillStyle = hsla(f.h, f.s * 0.92, f.l + tone.ground, 1);
-      lc.fillRect(i, j, 1, 1);
+  var colorCv = kit.canvas(CW, CH), cg = colorCv.getContext('2d');
+  var heightCv = kit.canvas(CW, CH), hg = heightCv.getContext('2d');
+
+  // Sweeping directional currents wrap organically around the centered greeting clearing.
+  function flowAngle(nx, ny) {
+    var dx = nx - 0.50, dy = ny - 0.48;
+    var dist = Math.hypot(dx, dy);
+    var swirl = Math.atan2(dy, dx) + Math.PI * 0.5;
+    var wave = -0.34 + 0.38 * Math.sin(nx * 5.2 + ny * 2.8) + (noise2(nx * 4.4 + 2.1, ny * 4.4 + 1.3) - 0.5) * 0.55;
+    var mixSwirl = clamp((dist - 0.14) / 0.36, 0, 1) * 0.48;
+    return wave * (1 - mixSwirl) + (swirl * 0.42 - 0.25) * mixSwirl;
+  }
+
+  function centerCalm(nx, ny) {
+    var dx = (nx - 0.50) / 0.36, dy = (ny - 0.48) / 0.29;
+    return Math.exp(-(dx * dx + dy * dy));
+  }
+
+  function paintOilStroke(x, y, ang, len, wid, h, s, l, alpha, thick) {
+    var nb = Math.max(7, Math.round(wid / (0.38 * u)));
+    var ca = Math.cos(ang), sa = Math.sin(ang), nx = -sa, ny = ca;
+    var curv = (r() - 0.5) * 0.36;
+    var H0 = h + (r() - 0.5) * 9;
+    var S0 = clamp(s + (r() - 0.5) * 0.08, 0, 1);
+    var L0 = clamp(l + (r() - 0.5) * 0.06, 0.04, 0.98);
+
+    hg.save();
+    hg.translate(x + ca * len * 0.5, y + sa * len * 0.5);
+    hg.rotate(ang);
+    var hGrad = hg.createRadialGradient(0, -wid * 0.1, wid * 0.05, 0, 0, Math.max(len, wid) * 0.65);
+    var peak = cl(clamp(thick * 225, 40, 250));
+    var mid = cl(peak * 0.55);
+    hGrad.addColorStop(0, 'rgba(' + peak + ',' + peak + ',' + peak + ',' + (alpha * 0.72).toFixed(2) + ')');
+    hGrad.addColorStop(0.75, 'rgba(' + mid + ',' + mid + ',' + mid + ',' + (alpha * 0.35).toFixed(2) + ')');
+    hGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    hg.fillStyle = hGrad;
+    hg.beginPath();
+    hg.ellipse(0, 0, len * 0.54, wid * 0.54, 0, 0, Math.PI * 2);
+    hg.fill();
+    hg.restore();
+
+    cg.lineCap = 'round'; cg.lineJoin = 'round';
+    hg.lineCap = 'round'; hg.lineJoin = 'round';
+
+    for (var bi = 0; bi < nb; bi++) {
+      var frac = bi / (nb - 1) - 0.5;
+      var edge = Math.abs(frac) * 2;
+      var t = frac * wid + (r() - 0.5) * (wid / nb) * 0.45;
+      var l0 = r() * 0.12 * len;
+      var l1 = len * (0.68 + r() * 0.32) * (1 - edge * 0.16);
+      var lw = (wid / nb) * (1.28 + r() * 0.45);
+
+      var bh = H0 + (r() - 0.5) * 6;
+      var bs = clamp(S0 + (r() - 0.5) * 0.07, 0, 1);
+      var bl = clamp(L0 + (r() - 0.5) * 0.09 + (bi % 3 === 0 ? 0.035 : -0.02), 0.04, 0.98);
+
+      cg.strokeStyle = hsla(bh, bs, bl, alpha * (1 - edge * 0.22));
+      cg.lineWidth = lw;
+      var hVal = cl(clamp(thick * (160 + (bi % 2 === 0 ? 85 : 20)), 30, 255));
+      hg.strokeStyle = 'rgba(' + hVal + ',' + hVal + ',' + hVal + ',' + (alpha * 0.62).toFixed(2) + ')';
+      hg.lineWidth = lw * 0.72;
+
+      cg.beginPath(); hg.beginPath();
+      for (var m = 0; m <= 4; m++) {
+        var sr = m / 4;
+        var dist = l0 + (l1 - l0) * sr;
+        var bend = curv * sr * sr * len;
+        var px = x + ca * dist + nx * (t + bend);
+        var py = y + sa * dist + ny * (t + bend);
+        if (m) { cg.lineTo(px, py); hg.lineTo(px, py); }
+        else { cg.moveTo(px, py); hg.moveTo(px, py); }
+      }
+      cg.stroke();
+      hg.stroke();
     }
   }
-  var B = kit.canvas(CW, CH), b = B.getContext('2d'), D = kit.canvas(CW, CH), d = D.getContext('2d');
-  b.imageSmoothingEnabled = true;
-  b.filter = 'blur(' + (3 * dpr) + 'px)';
-  b.drawImage(lo, -8 * dpr, -8 * dpr, CW + 16 * dpr, CH + 16 * dpr);
-  b.filter = 'none';
-  b.translate(M, M); d.translate(M, M);
-  b.lineCap = d.lineCap = 'round'; b.lineJoin = d.lineJoin = 'round';
 
-  function dz() { return (rnd() - 0.5) * 0.09; }
-  var area = (W / u) * (H / u), x, y;
-  for (i = 0; i < area / 30; i++) {
-    x = rnd() * W * 1.1 - W * 0.05; y = rnd() * H * 1.1 - H * 0.05; f = field(x, y, dz(), true);
-    paintBristle(b, rnd, u, x, y, flow(x, y) + (rnd() - 0.5) * 0.14, (16 + rnd() * 12) * u, (5 + rnd() * 3.5) * u, f, 0.95, 0);
+  cg.translate(M, M);
+  hg.translate(M, M);
+
+  var i, nx, ny, c, pg, ang, len, wid;
+
+  if (!isDark) {
+    // Light: vibrant sunlit Impressionist garden clearing
+    var bgL = cg.createRadialGradient(W * 0.50, H * 0.48, W * 0.06, W * 0.50, H * 0.48, W * 0.72);
+    bgL.addColorStop(0, '#FDFBF4');
+    bgL.addColorStop(0.45, '#F8F2E4');
+    bgL.addColorStop(1, '#DCEAE4');
+    cg.fillStyle = bgL; cg.fillRect(-M, -M, CW, CH);
+    hg.fillStyle = '#181818'; hg.fillRect(-M, -M, CW, CH);
+
+    function pickSunlitPigment(px, py, calmVal) {
+      var n = noise2(px * 2.9 + 1.4, py * 2.9 + 3.2) * 0.72 + noise2(px * 6.5 + 8.1, py * 6.5 + 2.4) * 0.28;
+      if (calmVal > 0.34 && r() < clamp((calmVal - 0.22) / 0.52, 0, 1)) {
+        var k = clamp((calmVal - 0.22) / 0.68, 0, 1);
+        var tintH = px > 0.52 ? 42 : 168;
+        return { h: 42 * k + tintH * (1 - k), s: 0.24 + 0.14 * (1 - k), l: 0.90 + 0.065 * k, thick: 0.45 };
+      }
+      var zone = (px * 0.62 - py * 0.38 + (n - 0.5) * 0.72);
+      if (zone < -0.14) return { h: 158 + (r() - 0.5) * 18, s: 0.56, l: 0.54, thick: 0.85 };
+      if (zone < 0.06)  return { h: 204 + (r() - 0.5) * 16, s: 0.68, l: 0.58, thick: 0.82 };
+      if (zone < 0.22)  return { h: 112 + (r() - 0.5) * 24, s: 0.54, l: 0.58, thick: 0.88 };
+      if (zone < 0.38)  return { h: 46 + (r() - 0.5) * 12,  s: 0.86, l: 0.68, thick: 0.95 };
+      if (zone < 0.54)  return { h: 22 + (r() - 0.5) * 14,  s: 0.82, l: 0.66, thick: 0.96 };
+      return { h: 344 + (r() - 0.5) * 16, s: 0.74, l: 0.67, thick: 0.94 };
+    }
+
+    for (i = 0; i < 640; i++) {
+      nx = -0.04 + ((i % 32) + r()) / 32 * 1.08;
+      ny = -0.04 + (Math.floor(i / 32) + r()) / 20 * 1.08;
+      c = centerCalm(nx, ny);
+      pg = pickSunlitPigment(nx, ny, c);
+      ang = flowAngle(nx, ny) + (r() - 0.5) * 0.24;
+      len = (10 + r() * 11) * u;
+      wid = (3.8 + r() * 3.8) * u;
+      paintOilStroke(nx * W - Math.cos(ang) * len * 0.5, ny * H - Math.sin(ang) * len * 0.5, ang, len, wid, pg.h, pg.s, pg.l, 0.92, pg.thick);
+    }
+    for (i = 0; i < 380; i++) {
+      nx = -0.02 + r() * 1.04; ny = -0.02 + r() * 1.04;
+      c = centerCalm(nx, ny);
+      if (c > 0.66 && r() < 0.75) continue;
+      pg = pickSunlitPigment(nx, ny, c);
+      ang = flowAngle(nx, ny) + (r() - 0.5) * 0.42;
+      len = (5.5 + r() * 7.5) * u;
+      wid = (2.1 + r() * 2.6) * u;
+      paintOilStroke(nx * W - Math.cos(ang) * len * 0.5, ny * H - Math.sin(ang) * len * 0.5, ang, len, wid, pg.h, pg.s, pg.l + (r() < 0.32 ? 0.08 : -0.03), 0.94, pg.thick * 1.12);
+    }
+    for (i = 0; i < 190; i++) {
+      nx = r(); ny = r();
+      c = centerCalm(nx, ny);
+      if (c > 0.52) continue;
+      ang = flowAngle(nx, ny) + (r() - 0.5) * 0.35;
+      len = (3.2 + r() * 4.8) * u;
+      wid = (1.3 + r() * 1.8) * u;
+      var isSun = r() < 0.58;
+      var hlH = isSun ? (48 + (r() - 0.5) * 14) : (r() < 0.5 ? 348 : 178);
+      paintOilStroke(nx * W - Math.cos(ang) * len * 0.5, ny * H - Math.sin(ang) * len * 0.5, ang, len, wid, hlH, isSun ? 0.88 : 0.72, isSun ? 0.84 : 0.76, 0.96, 1.35);
+    }
+  } else {
+    // Dark: jewel-toned 7-pigment nocturnal impasto surrounding a calm Tuscan olive-ink clearing
+    var bgD = cg.createRadialGradient(W * 0.50, H * 0.48, W * 0.06, W * 0.50, H * 0.48, W * 0.74);
+    bgD.addColorStop(0, '#101511');
+    bgD.addColorStop(0.50, '#0C1214');
+    bgD.addColorStop(1, '#0A0F16');
+    cg.fillStyle = bgD; cg.fillRect(-M, -M, CW, CH);
+    hg.fillStyle = '#141414'; hg.fillRect(-M, -M, CW, CH);
+
+    function pickJewelNocturne(px, py, calmVal) {
+      var n = noise2(px * 2.9 + 2.4, py * 2.9 + 1.9) * 0.72 + noise2(px * 6.5 + 7.1, py * 6.5 + 3.8) * 0.28;
+      if (calmVal > 0.30 && r() < clamp((calmVal - 0.19) / 0.48, 0, 1)) {
+        var k = clamp((calmVal - 0.19) / 0.68, 0, 1);
+        return { h: 136 + (r() - 0.5) * 14, s: 0.22 - 0.06 * k, l: 0.135 - 0.045 * k, thick: 0.42 };
+      }
+      var zone = (px * 0.64 - py * 0.36 + (n - 0.5) * 0.76);
+      if (zone < -0.18) return { h: 152 + (r() - 0.5) * 18, s: 0.56, l: 0.27, thick: 0.86 };
+      if (zone < -0.02) return { h: 186 + (r() - 0.5) * 16, s: 0.62, l: 0.29, thick: 0.86 };
+      if (zone < 0.14)  return { h: 218 + (r() - 0.5) * 16, s: 0.64, l: 0.30, thick: 0.86 };
+      if (zone < 0.28)  return { h: 268 + (r() - 0.5) * 18, s: 0.52, l: 0.31, thick: 0.88 };
+      if (zone < 0.42)  return { h: 340 + (r() - 0.5) * 16, s: 0.66, l: 0.36, thick: 0.94 };
+      if (zone < 0.56)  return { h: 24 + (r() - 0.5) * 14,  s: 0.74, l: 0.39, thick: 0.96 };
+      return { h: 43 + (r() - 0.5) * 12, s: 0.82, l: 0.44, thick: 1.00 };
+    }
+
+    for (i = 0; i < 640; i++) {
+      nx = -0.04 + ((i % 32) + r()) / 32 * 1.08;
+      ny = -0.04 + (Math.floor(i / 32) + r()) / 20 * 1.08;
+      c = centerCalm(nx, ny);
+      pg = pickJewelNocturne(nx, ny, c);
+      ang = flowAngle(nx, ny) + (r() - 0.5) * 0.24;
+      len = (10 + r() * 12) * u;
+      wid = (3.8 + r() * 3.8) * u;
+      paintOilStroke(nx * W - Math.cos(ang) * len * 0.5, ny * H - Math.sin(ang) * len * 0.5, ang, len, wid, pg.h, pg.s, pg.l, 0.94, pg.thick);
+    }
+    for (i = 0; i < 390; i++) {
+      nx = -0.02 + r() * 1.04; ny = -0.02 + r() * 1.04;
+      c = centerCalm(nx, ny);
+      if (c > 0.64 && r() < 0.76) continue;
+      pg = pickJewelNocturne(nx, ny, c);
+      ang = flowAngle(nx, ny) + (r() - 0.5) * 0.38;
+      len = (5.5 + r() * 7.5) * u;
+      wid = (2.0 + r() * 2.5) * u;
+      paintOilStroke(nx * W - Math.cos(ang) * len * 0.5, ny * H - Math.sin(ang) * len * 0.5, ang, len, wid, pg.h, pg.s, pg.l + (r() < 0.34 ? 0.07 : -0.025), 0.95, pg.thick * 1.15);
+    }
+    for (i = 0; i < 190; i++) {
+      nx = r(); ny = r();
+      c = centerCalm(nx, ny);
+      if (c > 0.48) continue;
+      pg = pickJewelNocturne(nx, ny, c);
+      ang = flowAngle(nx, ny) + (r() - 0.5) * 0.30;
+      len = (3.0 + r() * 4.8) * u;
+      wid = (1.2 + r() * 1.7) * u;
+      var isGold = r() < 0.35;
+      var hiH = isGold ? (44 + (r() - 0.5) * 14) : pg.h;
+      var hiS = isGold ? 0.86 : clamp(pg.s + 0.08, 0, 0.92);
+      var hiL = isGold ? 0.62 : clamp(pg.l + 0.16, 0.34, 0.66);
+      paintOilStroke(nx * W - Math.cos(ang) * len * 0.5, ny * H - Math.sin(ang) * len * 0.5, ang, len, wid, hiH, hiS, hiL, 0.96, 1.38);
+    }
   }
-  for (i = 0; i < area / 18; i++) {
-    x = rnd() * W * 1.06 - W * 0.03; y = rnd() * H * 1.06 - H * 0.03; f = field(x, y, dz(), true);
-    if (rnd() > 0.1 + 0.9 * (1 - f.c) * (1 - f.c)) continue;
-    paintBristle(d, rnd, u, x, y, flow(x, y) + (rnd() - 0.5) * 0.24, (7 + rnd() * 8) * u, (2.4 + rnd() * 2) * u, f, 0.96, 0.02);
-  }
-  for (i = 0; i < area / 28; i++) {
-    x = rnd() * W; y = rnd() * H; f = field(x, y, dz(), true);
-    if ((f.calm && f.c > 0.5) || rnd() > Math.pow(1 - f.c, 2.4) * 0.7) continue;
-    var pop = rnd() < 0.06;
-    if (pop) { var pp = SCENE_PIGMENTS[Math.floor(rnd() * SCENE_PIGMENTS.length)]; f = { h: pp[0], s: pp[1], l: pp[2] + tone.lift }; }
-    paintBristle(d, rnd, u, x, y, flow(x, y) + (rnd() - 0.5) * 0.3, (3.5 + rnd() * 4.5) * u, (1.4 + rnd() * 1.3) * u, f, 0.97, pop ? 0 : (rnd() < 0.3 ? 0.10 : 0.04));
-  }
-  return { tex: { uBase: B, uDet: D }, uni: { uMargin: M, uTooth: tone.tooth } };
+
+  return { tex: { uPaint: colorCv, uRelief: heightCv }, uni: { uMargin: M } };
 }
 
-// Textures arrive premultiplied (spec.premultiplyAlpha) so the detail layer's soft bristle edges filter cleanly.
 var PAINTING_FRAGMENT = [
-  'uniform sampler2D uBase; uniform sampler2D uDet; uniform float uMargin; uniform float uTooth;',
-  'vec2 layerUv(float k){ vec2 off=(uMouse-.5)*k*uDpr*uAct; return (vUv*uRes+uMargin+off)/(uRes+2.*uMargin); }',
+  'uniform sampler2D uPaint;',
+  'uniform sampler2D uRelief;',
+  'uniform float uMargin;',
+  'vec2 layerUv(float k){ vec2 off=(uMouse-0.5)*k*uDpr*uAct; return clamp((vUv*uRes+uMargin+off)/(uRes+2.0*uMargin),0.002,0.998); }',
   'void main(){',
-  '  vec3 col=texture(uBase,layerUv(6.)).rgb;',
-  '  vec4 det=texture(uDet,layerUv(16.));',
-  '  col=col*(1.-det.a)+det.rgb;',
-  '  col+=(h12(floor(gl_FragCoord.xy/uDpr))-.5)*uTooth;',
-  '  o=vec4(clamp(col,0.,1.)+dith(),1.);',
+  '  vec2 R=uRes/max(uDpr,1.0);',
+  '  float asp=R.x/max(R.y,1.0);',
+  '  vec2 px=(2.0*max(uDpr,1.0))/(uRes+2.0*uMargin);',
+  '  vec2 uv=layerUv(12.0);',
+  '  vec3 paint=texture(uPaint,uv).rgb;',
+  '  float hC=texture(uRelief,uv).r;',
+  '  float hL=texture(uRelief,uv-vec2(px.x,0.0)).r;',
+  '  float hR=texture(uRelief,uv+vec2(px.x,0.0)).r;',
+  '  float hD=texture(uRelief,uv-vec2(0.0,px.y)).r;',
+  '  float hU=texture(uRelief,uv+vec2(0.0,px.y)).r;',
+  '  vec2 scr=gl_FragCoord.xy/max(uDpr,1.0);',
+  '  float tooth=(sin(scr.x*1.45)*sin(scr.y*1.45))*(uDark>0.5?0.011:0.015);',
+  '  vec3 N=normalize(vec3((hL-hR)*2.6,(hD-hU)*2.6,1.0));',
+  '  vec2 lightPos=mix(vec2(0.28,0.78),uMouse,uAct*0.75);',
+  '  vec3 L=normalize(vec3((lightPos-vUv)*vec2(asp,1.0),0.72));',
+  '  vec3 H=normalize(L+vec3(0.0,0.0,1.0));',
+  '  float diff=dot(N,L);',
+  '  float spec=pow(max(dot(N,H),1e-5),22.0)*smoothstep(0.18,0.85,hC);',
+  '  float ridgeLight=clamp((diff-0.65)*0.45,-0.14,0.18);',
+  '  vec3 lin=pow(max(paint,vec3(1e-5)),vec3(2.2));',
+  '  if(uDark>0.5){',
+  '    float curDist=length((vUv-uMouse)*vec2(asp,1.0));',
+  '    float spot=1.0+uAct*0.24*exp(-curDist*curDist/(0.28*0.28));',
+  '    lin=lin*(1.0+ridgeLight*1.35+tooth)*spot;',
+  '    lin+=vec3(0.98,0.82,0.54)*spec*0.14*spot;',
+  '  }else{',
+  '    lin=lin*(1.0+ridgeLight*0.92+tooth);',
+  '    lin+=vec3(1.0,0.97,0.88)*spec*0.16;',
+  '  }',
+  '  o=vec4(outLin(lin),1.0);',
   '}'
 ].join('\n');
 
@@ -241,7 +425,6 @@ if (typeof agLiveScene !== 'function') {
 
 var scene = agLiveScene(ctx, {
   id: 'monolith',
-  premultiplyAlpha: true,
   fragment: function () { return PAINTING_FRAGMENT; },
   build: buildPainting,
   onSync: function (info) {

@@ -1,5 +1,6 @@
 # Personal dev environment (scratch scripts, logs, local tools)
 .dev/
+.claude/
 node_modules/
 .DS_Store
 

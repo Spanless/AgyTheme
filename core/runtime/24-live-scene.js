@@ -1,6 +1,27 @@
   // Shared WebGL2 home-scene engine for theme hooks. It is a hoisted function declaration with zero top-level
   // statements because hooks compiled into 20-theme-sync.js mount synchronously before this file's body runs.
   // Scenes are generated procedurally at mount (no baked images) and lit per-pixel; only light moves.
+  // Images handed to CSS through custom properties go in as short blob: URLs. A data: URL there is re-tokenised on
+  // every style recalc that substitutes it, which made each streamed chat block pay for ~100 KB of base64.
+  function agBlobUrl(dataUrl, win) {
+    if (!dataUrl || dataUrl.indexOf('data:') !== 0 || !win || !win.URL || typeof win.URL.createObjectURL !== 'function' ||
+        typeof win.Blob !== 'function' || typeof win.atob !== 'function') return dataUrl;
+    const cache = win.__agBlobUrls || (win.__agBlobUrls = new Map());
+    const hit = cache.get(dataUrl);
+    if (hit) return hit;
+    try {
+      const comma = dataUrl.indexOf(',');
+      const bin = win.atob(dataUrl.slice(comma + 1));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = win.URL.createObjectURL(new win.Blob([bytes], { type: dataUrl.slice(5, comma).split(';')[0] }));
+      cache.set(dataUrl, url);
+      return url;
+    } catch (e) {
+      return dataUrl;
+    }
+  }
+
   function agLiveScene(ctx, spec) {
     const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
     const doc = (safeCtx.root && safeCtx.root.ownerDocument) || (typeof document !== 'undefined' ? document : null);
@@ -182,6 +203,18 @@
     let running = false;
     let stillOnly = false;
     let lastDraw = 0;
+    const ART_W = 960;
+    const ART_H = 600;
+    const ART_DELAY_MS = 900;
+    // Shared across hot re-injections so a remount re-applies the still instead of repainting it.
+    const artStore = win ? (win.__agSceneArtStore = win.__agSceneArtStore || Object.create(null)) : Object.create(null);
+    const artCache = {
+      key(m) { return spec.id + ':' + m + ':' + (typeof spec.fragment === 'function' ? String(spec.fragment(m)).length : 0); },
+      get(m) { return artStore[this.key(m)] || ''; },
+      set(m, v) { artStore[this.key(m)] = v; }
+    };
+    let artTimer = 0;
+    let artApplied = '';
     let t0 = 0;
     let act = 0;
     const ptr = { tx: 0.5, ty: 0.5, x: 0.5, y: 0.5, last: -1e9 };
@@ -742,12 +775,148 @@
       visibilityHandler = null;
     }
 
+    // One still frame of the scene, exported as --ag-scene-art so chrome surfaces (sidebar, shell, dialogs) can
+    // reveal the same painting as the home canvas without running a second render loop.
+    function renderStill(m) {
+      if (!doc || typeof spec.fragment !== 'function') return '';
+      const c = kit.canvas(ART_W, ART_H);
+      let g = null;
+      try {
+        g = c.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+      } catch (e) {
+        g = null;
+      }
+      if (!g) return '';
+      const made = [];
+      try {
+        const shader = function (type, src) {
+          const s = g.createShader(type);
+          g.shaderSource(s, src);
+          g.compileShader(s);
+          if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(s));
+          return s;
+        };
+        const p = g.createProgram();
+        g.attachShader(p, shader(g.VERTEX_SHADER, VS));
+        g.attachShader(p, shader(g.FRAGMENT_SHADER, HEAD + spec.fragment(m)));
+        g.bindAttribLocation(p, 0, 'p');
+        g.linkProgram(p);
+        if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p));
+        g.useProgram(p);
+        g.bindVertexArray(g.createVertexArray());
+        g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
+        g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
+        g.enableVertexAttribArray(0);
+        g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+        const out = typeof spec.build === 'function' ? spec.build(ART_W, ART_H, 1, m, kit) || {} : {};
+        const tex = out.tex || {};
+        let unit = 0;
+        for (const k in tex) {
+          const t = g.createTexture();
+          made.push(t);
+          g.activeTexture(g.TEXTURE0 + unit);
+          g.bindTexture(g.TEXTURE_2D, t);
+          const src = tex[k];
+          if (src && src.data) {
+            g.texImage2D(g.TEXTURE_2D, 0, g.R16F, src.w, src.h, 0, g.RED, g.FLOAT, src.data);
+          } else {
+            g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true);
+            if (spec.premultiplyAlpha) g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+            g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, src);
+            g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+            g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+          }
+          g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+          g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+          g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
+          g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+          g.uniform1i(g.getUniformLocation(p, k), unit);
+          unit++;
+        }
+        g.viewport(0, 0, ART_W, ART_H);
+        g.uniform2f(g.getUniformLocation(p, 'uRes'), ART_W, ART_H);
+        g.uniform1f(g.getUniformLocation(p, 'uTime'), typeof spec.artTime === 'number' ? spec.artTime : 24 + (spec.timeOffset || 0));
+        g.uniform1f(g.getUniformLocation(p, 'uDpr'), 1);
+        g.uniform2f(g.getUniformLocation(p, 'uMouse'), 0.5, 0.5);
+        g.uniform1f(g.getUniformLocation(p, 'uAct'), 0);
+        g.uniform1f(g.getUniformLocation(p, 'uDark'), m === 'dark' ? 1 : 0);
+        const uni = out.uni || {};
+        for (const k in uni) g.uniform1f(g.getUniformLocation(p, k), uni[k]);
+        g.drawArrays(g.TRIANGLES, 0, 3);
+        const flat = kit.canvas(ART_W, ART_H);
+        flat.getContext('2d').drawImage(c, 0, 0);
+        let url = flat.toDataURL('image/webp', 0.8);
+        if (url.indexOf('data:image/webp') !== 0) url = flat.toDataURL('image/jpeg', 0.82);
+        return url;
+      } catch (e) {
+        try { console.warn('[agytheme] scene art skipped:', e && e.message ? e.message : e); } catch (err) {}
+        return '';
+      } finally {
+        for (const t of made) {
+          try { g.deleteTexture(t); } catch (e) {}
+        }
+        try {
+          const lose = g.getExtension('WEBGL_lose_context');
+          if (lose) lose.loseContext();
+        } catch (e) {}
+      }
+    }
+
+    function applyArt() {
+      if (!mounted || !rootEl || !rootEl.style) return;
+      const url = artCache.get(mode);
+      if (!url) return;
+      if (artApplied !== mode) {
+        rootEl.style.setProperty('--ag-scene-art', 'url("' + agBlobUrl(url, win) + '")');
+        artApplied = mode;
+      }
+      if (attr(rootEl, 'data-ag-scene-art') !== spec.id) rootEl.setAttribute('data-ag-scene-art', spec.id);
+    }
+
+    function clearArt() {
+      if (artTimer && win) {
+        try { win.clearTimeout(artTimer); } catch (e) {}
+      }
+      artTimer = 0;
+      artApplied = '';
+      if (!rootEl) return;
+      try {
+        rootEl.style.removeProperty('--ag-scene-art');
+        if (attr(rootEl, 'data-ag-scene-art') === spec.id) rootEl.removeAttribute('data-ag-scene-art');
+      } catch (e) {}
+    }
+
+    function scheduleArt() {
+      if (!mounted || !doc || !win || typeof win.setTimeout !== 'function' || isPluginContext()) return;
+      if (artCache.get(mode)) {
+        applyArt();
+        return;
+      }
+      if (artTimer) return;
+      artTimer = win.setTimeout(function () {
+        artTimer = 0;
+        if (!mounted) return;
+        const m = mode;
+        const run = function () {
+          if (!mounted || artCache.get(m)) return;
+          const url = renderStill(m);
+          if (!url) return;
+          artCache.set(m, url);
+          if (m === mode) applyArt();
+          else scheduleArt();
+        };
+        if (typeof win.requestIdleCallback === 'function') win.requestIdleCallback(run, { timeout: 2500 });
+        else run();
+      }, ART_DELAY_MS);
+    }
+
     function mount() {
       if (mounted) unmount();
       mounted = true;
       glFailed = false;
       lostAt = 0;
       if (!doc || isPluginContext()) return;
+      scheduleArt();
       if (getBody()) {
         attach();
       } else if (win && typeof win.addEventListener === 'function') {
@@ -761,6 +930,8 @@
 
     function update(next) {
       if (next === 'dark' || next === 'light') mode = next;
+      if (artApplied && artApplied !== mode && !artCache.get(mode)) clearArt();
+      if (mounted) scheduleArt();
       if (typeof spec.onMode === 'function') {
         try { spec.onMode(mode, api); } catch (e) {}
       }
@@ -769,6 +940,7 @@
 
     function unmount() {
       mounted = false;
+      clearArt();
       detach();
       teardown();
       while (retiring.length) finishRetire(retiring[0]);

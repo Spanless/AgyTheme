@@ -202,3 +202,12 @@ html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark
   --ag-studio-ink: #FAF8F5;
   --ag-studio-muted: #A69F95;
 }
+
+/* Scene-art translucent pine-soot veil: reveals aged Xuan paper, gold veins, cinnabar wash, border & seal */
+html[data-ag-theme="washi"][data-ag-scene-art][data-ag-theme-mode="dark"],
+html[data-ag-theme="washi"][data-ag-scene-art]:not([data-ag-theme-mode="light"]) body.dark,
+html[data-ag-theme="washi"][data-ag-scene-art]:not([data-ag-theme-mode="light"]) body.theme-dark {
+  --ag-art-veil-shell: 46%;
+  --ag-art-veil-shell-end: 18%;
+  --ag-art-veil-rail: 68%;
+}

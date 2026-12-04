@@ -237,7 +237,7 @@ html[data-ag-theme="eclipse"] .agy-user-bubble {
 }
 
 /* ---- Single-Slab Composer + Razor-Thin Prismatic Corona Top Edge ---- */
-html[data-ag-theme="eclipse"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border) {
+html[data-ag-theme="eclipse"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer, .surface-composer.bg-card-border) {
   position: relative;
   padding: 0 !important;
   background: var(--ag-composer-card-bg) !important;
@@ -246,7 +246,7 @@ html[data-ag-theme="eclipse"] :is([id="antigravity.agentSidePanelInputBox"], .su
   box-shadow: var(--ag-composer-card-shadow) !important;
 }
 
-html[data-ag-theme="eclipse"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer:not([id="antigravity.agentSidePanelInputBox"] *))::before {
+html[data-ag-theme="eclipse"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer:not(:where(#antigravity\.agentSidePanelInputBox)[id] *))::before {
   content: "";
   position: absolute;
   top: 0;
@@ -263,21 +263,21 @@ html[data-ag-theme="eclipse"] :is([id="antigravity.agentSidePanelInputBox"], .su
   transition: opacity 200ms ease;
 }
 
-html[data-ag-theme="eclipse"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer:not([id="antigravity.agentSidePanelInputBox"] *)):focus-within::before {
+html[data-ag-theme="eclipse"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer:not(:where(#antigravity\.agentSidePanelInputBox)[id] *)):focus-within::before {
   opacity: 1;
 }
 
-html[data-ag-theme="eclipse"] :is([id="antigravity.agentSidePanelInputBox"], .surface-composer, .surface-composer.bg-card-border):focus-within {
+html[data-ag-theme="eclipse"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer, .surface-composer.bg-card-border):focus-within {
   border-color: var(--ag-composer-focus-border) !important;
   box-shadow: var(--ag-composer-card-focus-shadow) !important;
 }
 
 html[data-ag-theme="eclipse"] body[data-agy-theme][data-newux-theme="onyx"] .surface-composer > .surface-composer-card,
 html[data-ag-theme="eclipse"] .surface-composer-card,
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"], [role="menu"], [class*="bottom-full"]),
-html[data-ag-theme="eclipse"] :is(.surface-composer, [id="antigravity.agentSidePanelInputBox"]):focus-within .surface-composer-card,
+html[data-ag-theme="eclipse"] :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"], [role="menu"], [class*="bottom-full"]),
+html[data-ag-theme="eclipse"] :is(.surface-composer, :where(#antigravity\.agentSidePanelInputBox)[id]):focus-within .surface-composer-card,
 html[data-ag-theme="eclipse"] .surface-composer-card:focus-within,
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"]:focus-within > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"], [role="menu"], [class*="bottom-full"]) {
+html[data-ag-theme="eclipse"] :where(#antigravity\.agentSidePanelInputBox)[id]:focus-within > div.bg-card:has([data-lexical-editor="true"]):not([role="listbox"], [role="menu"], [class*="bottom-full"]) {
   background: var(--ag-composer-card-bg) !important;
   border: none !important;
   box-shadow: none !important;
@@ -285,25 +285,25 @@ html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"]:focus-wi
 }
 
 /* Flush deeper top context strip — seamless single-slab join (excludes hidden/empty/popovers) */
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]):has(+ .surface-composer-card),
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]):has(+ div.bg-card [data-lexical-editor="true"]) {
+html[data-ag-theme="eclipse"] :where(#antigravity\.agentSidePanelInputBox)[id] > div:first-child:not(.surface-composer-card, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]):has(+ .surface-composer-card),
+html[data-ag-theme="eclipse"] :where(#antigravity\.agentSidePanelInputBox)[id] > div:first-child:not(.surface-composer-card, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]):has(+ div.bg-card [data-lexical-editor="true"]) {
   background-color: var(--ag-composer-top-bg) !important;
   border: none !important;
   margin-bottom: 0 !important;
   border-radius: var(--ag-composer-outer-radius, 13px) var(--ag-composer-outer-radius, 13px) 0 0 !important;
 }
 
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]) + .surface-composer-card,
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] > div:first-child:not(.surface-composer-card, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]) + div.bg-card:has([data-lexical-editor="true"]) {
+html[data-ag-theme="eclipse"] :where(#antigravity\.agentSidePanelInputBox)[id] > div:first-child:not(.surface-composer-card, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]) + .surface-composer-card,
+html[data-ag-theme="eclipse"] :where(#antigravity\.agentSidePanelInputBox)[id] > div:first-child:not(.surface-composer-card, :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden], [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [class*="fixed"], .bg-card, .bg-popover, .surface-glass, [data-radix-popper-content-wrapper]) + div.bg-card:has([data-lexical-editor="true"]) {
   border-top-left-radius: 0 !important;
   border-top-right-radius: 0 !important;
 }
 
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] :is(.surface-composer-card, div.bg-card:has([data-lexical-editor="true"])) button:not([data-testid="send-button"], .agy-send-button, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], .opacity-0, [class*="opacity-0"], [aria-hidden="true"], :empty, [hidden], [role="listbox"] *, [role="menu"] *, [class*="bottom-full"] *, [data-radix-popper-content-wrapper] *, .bg-popover *, .surface-glass *) {
+html[data-ag-theme="eclipse"] :where(#antigravity\.agentSidePanelInputBox)[id] :is(.surface-composer-card, div.bg-card:has([data-lexical-editor="true"])) button:not([data-testid="send-button"], .agy-send-button, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], .opacity-0, [class*="opacity-0"], [aria-hidden="true"], :empty, [hidden], [role="listbox"] *, [role="menu"] *, [class*="bottom-full"] *, [data-radix-popper-content-wrapper] *, .bg-popover *, .surface-glass *) {
   border: none !important;
 }
 
-html[data-ag-theme="eclipse"] [id="antigravity.agentSidePanelInputBox"] :is(.surface-composer-card, div.bg-card:has([data-lexical-editor="true"])) button:not([data-testid="send-button"], .agy-send-button, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], .opacity-0, [class*="opacity-0"], [aria-hidden="true"], :empty, [hidden], [role="listbox"] *, [role="menu"] *, [class*="bottom-full"] *, [data-radix-popper-content-wrapper] *, .bg-popover *, .surface-glass *):hover {
+html[data-ag-theme="eclipse"] :where(#antigravity\.agentSidePanelInputBox)[id] :is(.surface-composer-card, div.bg-card:has([data-lexical-editor="true"])) button:not([data-testid="send-button"], .agy-send-button, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], .opacity-0, [class*="opacity-0"], [aria-hidden="true"], :empty, [hidden], [role="listbox"] *, [role="menu"] *, [class*="bottom-full"] *, [data-radix-popper-content-wrapper] *, .bg-popover *, .surface-glass *):hover {
   background-color: var(--ag-composer-ctrl-hover-bg) !important;
 }
 
@@ -334,10 +334,10 @@ html[data-ag-theme="eclipse"] button[data-testid="input-cancel-button"] {
 
 /* ---- L3 Borderless Tonal Sidebar Buttons, Rows, Selected Blocks & Tabs (Zero Single-Side Bars) ---- */
 html[data-ag-theme="eclipse"] :is(
-  .bg-sidebar a[class*="border"],
-  .bg-sidebar button[class*="border"],
-  aside a[class*="inline-flex items-center"][class*="border"],
-  aside button[class*="inline-flex items-center"][class*="border"]
+  .bg-sidebar a[class~="border"],
+  .bg-sidebar button[class~="border"],
+  aside a[class*="inline-flex items-center"][class~="border"],
+  aside button[class*="inline-flex items-center"][class~="border"]
 ):not([data-selected="true"], [data-active="true"], .is-active, [aria-selected="true"], [aria-current="page"]) {
   background-color: var(--ag-sidebar-btn-bg) !important;
   border: none !important;
@@ -347,10 +347,10 @@ html[data-ag-theme="eclipse"] :is(
 }
 
 html[data-ag-theme="eclipse"] :is(
-  .bg-sidebar a[class*="border"],
-  .bg-sidebar button[class*="border"],
-  aside a[class*="inline-flex items-center"][class*="border"],
-  aside button[class*="inline-flex items-center"][class*="border"]
+  .bg-sidebar a[class~="border"],
+  .bg-sidebar button[class~="border"],
+  aside a[class*="inline-flex items-center"][class~="border"],
+  aside button[class*="inline-flex items-center"][class~="border"]
 ):not([data-selected="true"], [data-active="true"], .is-active, [aria-selected="true"], [aria-current="page"]):hover {
   background-color: var(--ag-sidebar-btn-hover-bg) !important;
 }
@@ -401,8 +401,8 @@ html[data-ag-theme="eclipse"] #ag-sidebar-studio-btn[data-active="true"] .ag-sb-
 
 /* ---- Floating Popovers, Refined Model Menus & Solar-Gold Checkmarks ---- */
 html[data-ag-theme="eclipse"] :is(
-  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [aria-hidden="true"], [hidden]):not(:has([data-lexical-editor="true"])),
-  [id="antigravity.agentSidePanelInputBox"] > div[class*="bottom-full"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [aria-hidden="true"], [hidden]):not(:has([data-lexical-editor="true"])),
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div[class*="bottom-full"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
   [data-testid="model-selector-panel"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
   [role="menu"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
   [role="listbox"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
@@ -420,8 +420,8 @@ html[data-ag-theme="eclipse"] :is(
 
 /* Strip concentric nested surfaces & residual double borders inside model menus, popovers, and dialogs */
 html[data-ag-theme="eclipse"] :is(
-  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
-  [id="antigravity.agentSidePanelInputBox"] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])),
+  :where(#antigravity\.agentSidePanelInputBox)[id] [class*="bottom-full"]:not(:has([data-lexical-editor="true"])),
   [data-radix-popper-content-wrapper] > :is(div, [data-side]),
   [data-base-ui-portal] [role="presentation"][data-side] > :is(div, [data-side]),
   [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup],
@@ -454,7 +454,7 @@ html[data-ag-theme="eclipse"] :is([role="menu"] [role="menuitem"], .agy-overlay 
 /* Borderless menu rows & seamless inline badges (zero harsh pill seams) */
 html[data-ag-theme="eclipse"] :is(
   [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay, [class*="bottom-full"],
-  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
 ) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [data-testid="model-selector-item"], .agy-overlay-item, button:not([role="switch"])) {
   border: none !important;
   box-shadow: none !important;
@@ -464,8 +464,8 @@ html[data-ag-theme="eclipse"] :is(
 
 html[data-ag-theme="eclipse"] :is(
   [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay,
-  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
-) span:is([class*="border"], [class*="rounded"]):not([role="switch"], [role="switch"] *) {
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
+) span:is([class~="border"], [class*="rounded"]):not([role="switch"], [role="switch"] *) {
   border-color: transparent !important;
   box-shadow: none !important;
 }
@@ -473,7 +473,7 @@ html[data-ag-theme="eclipse"] :is(
 /* Distinct hover vs selected tonal elevation (zero single-side borders) */
 html[data-ag-theme="eclipse"] body :is(
   [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay, [class*="bottom-full"],
-  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
 ) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [data-testid="model-selector-item"], .agy-overlay-item, button:not([role="switch"])):is(:hover, [data-highlighted]) {
   background-color: var(--ag-menu-item-hover-bg, var(--ag-menu-hover-bg)) !important;
   background-image: none !important;
@@ -484,7 +484,7 @@ html[data-ag-theme="eclipse"] body :is(
 
 html[data-ag-theme="eclipse"] body :is(
   [role="menu"], [role="listbox"], [data-testid="model-selector-panel"], .agy-overlay, [class*="bottom-full"],
-  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"]))
 ) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [data-testid="model-selector-item"], .agy-overlay-item, button:not([role="switch"])):is([aria-selected="true"], [data-selected="true"], [aria-checked="true"], [data-checked="true"]) {
   background-color: var(--ag-menu-item-active-bg) !important;
   background-image: none !important;
@@ -500,7 +500,7 @@ html[data-ag-theme="eclipse"] body :is(
   [role="listbox"] [role="option"][aria-selected="true"],
   [role="listbox"] [role="option"][data-selected="true"],
   [data-testid="model-selector-panel"] :is([role="menuitem"], [role="option"], [data-testid="model-selector-item"], button:not([role="switch"])):is([aria-checked="true"], [data-checked="true"], [aria-selected="true"], [data-selected="true"]),
-  [id="antigravity.agentSidePanelInputBox"] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is([role="menuitem"], [role="option"], button:not([role="switch"])):is([aria-checked="true"], [data-checked="true"], [aria-selected="true"], [data-selected="true"])
+  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card):not(:has([data-lexical-editor="true"])) :is([role="menuitem"], [role="option"], button:not([role="switch"])):is([aria-checked="true"], [data-checked="true"], [aria-selected="true"], [data-selected="true"])
 ) svg:not([data-ag-icon]) {
   color: var(--ag-accent) !important;
 }

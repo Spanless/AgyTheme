@@ -1,7 +1,8 @@
-// 宣纸墨韵 (Washi) runtime hook — compiled into THEME_HOOKS["washi"] = function(ctx) { ... }
-// Home: a Ma Yuan one-corner landscape rendered live behind the UI by the shared scene engine
-// (runtime/24-live-scene.js). Light mode is ink on xuan paper; dark mode is gold on indigo-dyed paper whose gold
-// flakes catch the cursor light. Mist drifts and parts around the cursor; river lines flow.
+// 宣纸朱砂 (Washi) runtime hook — compiled into THEME_HOOKS["washi"] = function(ctx) { ... }
+// Home: "古卷泼墨" rendered live behind the UI by the shared scene engine (runtime/24-live-scene.js) — aged Xuan paper,
+// Five Shades of Pine-Soot Ink fluid diffusion with capillary mulberry fiber feathering, hushed cinnabar ink-bleed,
+// liquid imperial gold veins, weathered Song double vermilion border, faint outer-margin reverse-bleed calligraphy,
+// and carved collector seals in both Dark (candlelit smoked Xuan) and Light (sunlit rice-ivory Xuan) modes.
 // Composer: a small ink-plum crest; greeting: a cinnabar seal host attribute styled by base.css.
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -334,139 +335,358 @@ function clearExtras() {
 
 // ---- Live scene -------------------------------------------------------------------------------------------
 
-function buildScroll(W, H, dpr, mode, kit) {
-  const rng = kit.rng, noise2 = kit.noise2, mk = kit.canvas, cl = kit.cl, gray = kit.gray, poly = kit.poly, resample = kit.resample;
-  const night = mode === 'dark';
-  const rnd=rng(41), u=H/100, X=x=>x*W, Y=y=>y*H;
-  const paper=mk(W,H), line=mk(W,H), wash=mk(W,H), seal=mk(W,H);
-  const p=paper.getContext('2d'); p.fillStyle='rgb(128,128,128)'; p.fillRect(0,0,W,H); p.lineCap='round';
-  const nf=Math.round(W*H/(70*dpr*dpr));
-  for(let i=0;i<nf;i++){ const x=rnd()*W, y=rnd()*H, an=rnd()*Math.PI*2, len=(1+rnd()*5)*u, b=(rnd()-.5)*len*.6;
-    const v=cl(128+(rnd()<.55?1:-1)*(18+rnd()*40)); p.strokeStyle=`rgba(${v},${v},${v},${.25+rnd()*.45})`; p.lineWidth=(.3+rnd()*.6)*dpr;
-    const ex=x+Math.cos(an)*len, ey=y+Math.sin(an)*len; p.beginPath(); p.moveTo(x,y);
-    p.quadraticCurveTo((x+ex)/2-Math.sin(an)*b,(y+ey)/2+Math.cos(an)*b,ex,ey); p.stroke(); }
-  const L=line.getContext('2d'), Wc=wash.getContext('2d'), S=seal.getContext('2d');
-  for(const c of [L,Wc,S]){ c.fillStyle='#000'; c.fillRect(0,0,W,H); c.lineCap='round'; c.lineJoin='round'; }
-  function vline(ctx,pts,w0,w1,val,dry,seed){ for(let i=0;i<pts.length-1;i++){ const a=pts[i], b=pts[i+1], n=noise2(i*.21,seed);
-      if(dry&&noise2(i*.55,seed+9)>.74) continue;
-      ctx.strokeStyle=gray(val*(.75+.25*n)); ctx.lineWidth=w0+(w1-w0)*n; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); } }
+// Organic handmade aged Xuan paper texture:
+// R = tangled organic mulberry fibers (centered 128), G = aged tea-water foxing stains, B = antique cold-gold micro-flecks
+function buildAgedXuanPaper(W, H, dpr, seed, kit) {
+  const rng = kit.rng, mk = kit.canvas, cl = kit.cl;
+  const rnd = rng(seed || 1122), u = H / 100;
+  const c = mk(W, H);
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgb(128,128,0)';
+  g.fillRect(0, 0, W, H);
+  g.lineCap = 'round';
 
-  const rockV=[[-.02,.37],[.04,.335],[.08,.355],[.12,.33],[.165,.375],[.205,.405],[.235,.47],[.215,.535],[.245,.60],[.29,.67],[.325,.78],[.35,.90],[.365,1.03],[-.02,1.03]];
-  const rock=[];
-  for(let i=0;i<rockV.length;i++){ const A=rockV[i], B=rockV[(i+1)%rockV.length], n=i>=rockV.length-2?1:4;
-    for(let k=0;k<n;k++){ const t=k/n, jj=k?1:0; rock.push([X(A[0]+(B[0]-A[0])*t)+(rnd()-.5)*1.4*u*jj, Y(A[1]+(B[1]-A[1])*t)+(rnd()-.5)*1.4*u*jj]); } }
-  const ridge=rock.slice(0,(rockV.length-2)*4+1);
-  const rockPath=new Path2D(); rock.forEach((q,i)=>i?rockPath.lineTo(q[0],q[1]):rockPath.moveTo(q[0],q[1])); rockPath.closePath();
-
-  Wc.save(); Wc.clip(rockPath);
-  Wc.fillStyle=gray(night?.50:.15); Wc.fillRect(0,0,W,H);
-  const facets=[];
-  for(let i=0;i<9;i++){ const s=ridge[3+Math.floor(rnd()*(ridge.length-8))]; let ang=Math.PI/2+(rnd()-.35)*.6, x=s[0], y=s[1]+.6*u; const len=(12+rnd()*26)*u, pts=[[x,y]];
-    for(let k=0;k<5;k++){ ang+=(rnd()-.5)*.35; x+=Math.cos(ang)*len/5; y+=Math.sin(ang)*len/5; pts.push([x,y]); } facets.push(pts); }
-  Wc.globalCompositeOperation='lighter'; Wc.filter=`blur(${1.8*u}px)`;
-  for(const f of facets){ Wc.strokeStyle=gray(night?.16:.13); Wc.lineWidth=3.2*u; Wc.beginPath(); f.forEach((q,i)=>i?Wc.lineTo(q[0]+1.8*u,q[1]):Wc.moveTo(q[0]+1.8*u,q[1])); Wc.stroke(); }
-  Wc.strokeStyle=gray(night?.14:.12); Wc.lineWidth=4*u; Wc.beginPath(); ridge.forEach((q,i)=>i?Wc.lineTo(q[0],q[1]+1.6*u):Wc.moveTo(q[0],q[1]+1.6*u)); Wc.stroke();
-  Wc.filter='none'; Wc.globalCompositeOperation='multiply';
-  const fg=Wc.createLinearGradient(0,Y(.6),0,Y(.98)); fg.addColorStop(0,'#fff'); fg.addColorStop(1,night?'#888':'#2a2a2a'); Wc.fillStyle=fg; Wc.fillRect(0,Y(.6),W,H);
-  Wc.globalCompositeOperation='source-over'; Wc.restore();
-
-  vline(L,resample(ridge.filter(q=>q[1]<Y(.86)),.8*u,.18*u,rnd),night?.7*dpr:.35*u,night?1.3*dpr:1.5*u,night?.85:.92,!night,3.1);
-  for(let i=0;i<facets.length;i++) vline(L,resample(facets[i],.8*u,.2*u,rnd),night?.45*dpr:.2*u,night?.85*dpr:.75*u,night?.5:.68,true,7+i);
-
-  L.globalCompositeOperation='lighten';
-  function dry(x,y,ang,len,wid,val){
-    const nb=night?5:8, ca=Math.cos(ang), sa=Math.sin(ang), nx=-sa, ny=ca, bend=(rnd()-.5)*.25*len;
-    for(let i=0;i<nb;i++){ const off=(i/(nb-1)-.5)*wid+(rnd()-.5)*wid/nb, lim=.4+rnd()*.6;
-      for(let k=0;k<6;k++){ const t0=k/6, t1=(k+1)/6; if(t1>lim) break; if(rnd()<.14) continue;
-        const b0=bend*t0*t0, b1=bend*t1*t1;
-        L.strokeStyle=gray(val*(1-t0*.7)*(.75+rnd()*.25)); L.lineWidth=wid/nb*(1.25-.7*t0)*(.7+rnd()*.6);
-        L.beginPath(); L.moveTo(x+ca*len*t0+nx*(off+b0),y+sa*len*t0+ny*(off+b0)); L.lineTo(x+ca*len*t1+nx*(off+b1),y+sa*len*t1+ny*(off+b1)); L.stroke(); } }
+  for (let i = 0; i < 40; i++) {
+    const fx = rnd() * W, fy = rnd() * H, fr = (6 + rnd() * 22) * u;
+    const isEdge = fx < W * 0.28 || fx > W * 0.78 || fy < H * 0.16 || fy > H * 0.84;
+    const val = isEdge ? cl(168 + rnd() * 68) : cl(104 + rnd() * 48);
+    const rg = g.createRadialGradient(fx, fy, 0, fx, fy, fr);
+    rg.addColorStop(0.0, 'rgba(128,' + val + ',0,0.16)');
+    rg.addColorStop(1.0, 'rgba(128,128,0,0.0)');
+    g.fillStyle = rg;
+    g.beginPath();
+    g.arc(fx, fy, fr, 0, Math.PI * 2);
+    g.fill();
   }
-  const axes=[];
-  for(const f of facets) for(let k=0;k<(night?3:4);k++){ const i=Math.floor(rnd()*(f.length-1)), t=rnd(), A=f[i], B=f[i+1]; axes.push([A[0]+(B[0]-A[0])*t+(.5+rnd()*2.5)*u, A[1]+(B[1]-A[1])*t]); }
-  for(let k=0;k<(night?7:10);k++){ const r=ridge[2+Math.floor(rnd()*(ridge.length-6))]; axes.push([r[0]+rnd()*2*u, r[1]+(1+rnd()*3)*u]); }
-  for(const [x,y] of axes){ if(!L.isPointInPath(rockPath,x,y)) continue;
-    const an=Math.PI/2+.55+(rnd()-.5)*.5, len=(5+rnd()*6)*u, wid=(2.2+rnd()*2)*u;
-    if(!night){ Wc.save(); Wc.clip(rockPath); Wc.globalCompositeOperation='lighter'; Wc.filter=`blur(${1.2*u}px)`; Wc.strokeStyle=gray(.10); Wc.lineWidth=wid*1.3;
-      Wc.beginPath(); Wc.moveTo(x,y); Wc.lineTo(x+Math.cos(an)*len*.8,y+Math.sin(an)*len*.8); Wc.stroke(); Wc.restore(); }
-    dry(x,y,an,len,night?wid*.6:wid,night?.13+rnd()*.12:.45+rnd()*.4); }
 
-  const trunk=[[.205,.405],[.222,.386],[.245,.364],[.272,.353],[.298,.350],[.322,.357]].map(q=>[X(q[0]),Y(q[1])]);
-  const tp=resample(trunk,.6*u,.12*u,rnd);
-  for(let i=0;i<tp.length-1;i++){ const t=i/(tp.length-1), w=(1.3-.95*t)*u, a=tp[i], b=tp[i+1];
-    if(night){ const dx=b[0]-a[0], dy=b[1]-a[1], d=Math.hypot(dx,dy)||1, nx=-dy/d*w/2, ny=dx/d*w/2; L.strokeStyle=gray(.75); L.lineWidth=.5*dpr;
-      for(const s of [1,-1]){ L.beginPath(); L.moveTo(a[0]+nx*s,a[1]+ny*s); L.lineTo(b[0]+nx*s,b[1]+ny*s); L.stroke(); } }
-    else { L.strokeStyle=gray(.9); L.lineWidth=w; L.beginPath(); L.moveTo(a[0],a[1]); L.lineTo(b[0],b[1]); L.stroke(); } }
-  const twig=[[.245,.364],[.258,.338],[.272,.326]].map(q=>[X(q[0]),Y(q[1])]);
-  vline(L,resample(twig,.6*u,.1*u,rnd),night?.5*dpr:.25*u,night?.7*dpr:.5*u,night?.7:.85,false,21);
-  for(const [cx,cy] of [[.242,.349],[.270,.339],[.298,.338],[.322,.350],[.273,.322]]){ const x0=X(cx), y0=Y(cy);
-    for(let k=0;k<20;k++){ const an=-Math.PI-.25+(Math.PI+.5)*k/19+(rnd()-.5)*.08, len=(1.5+rnd()*.8)*u;
-      L.strokeStyle=gray(night?.62:.82); L.lineWidth=night?.45*dpr:.16*u; L.beginPath(); L.moveTo(x0,y0); L.lineTo(x0+Math.cos(an)*len,y0+Math.sin(an)*len); L.stroke(); } }
+  const nFibers = Math.min(5400, Math.round((W * H) / (135 * dpr)));
+  for (let i = 0; i < nFibers; i++) {
+    const x = rnd() * W, y = rnd() * H, an = rnd() * Math.PI * 2;
+    const isLong = rnd() < 0.18;
+    const len = isLong ? (2.2 + rnd() * 5.6) * u : (0.55 + rnd() * 2.0) * u;
+    const bend = (rnd() - 0.5) * len * 0.68;
+    const v = cl(128 + (rnd() < 0.52 ? 1 : -1) * (13 + rnd() * 34));
+    const a = isLong ? 0.15 + rnd() * 0.22 : 0.15 + rnd() * 0.24;
+    g.strokeStyle = 'rgba(' + v + ',128,0,' + a.toFixed(3) + ')';
+    g.lineWidth = Math.max(0.55, (0.28 + rnd() * 0.45) * dpr);
+    const ex = x + Math.cos(an) * len, ey = y + Math.sin(an) * len;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo((x + ex) * 0.5 - Math.sin(an) * bend, (y + ey) * 0.5 + Math.cos(an) * bend, ex, ey);
+    g.stroke();
+  }
 
-  function hill(peaks,seed){ const pts=[]; for(let x=.40;x<=1.03;x+=.003){ let y=.70; for(const [px,ph,pw,sh] of peaks){ const t=Math.abs(x-px)/pw; if(t<1){ const bmp=Math.pow(.5+.5*Math.cos(Math.PI*t),sh); y=Math.min(y,.70-ph*bmp); } } y+=(noise2(x*22,seed)-.5)*.010+(noise2(x*85,seed+4)-.5)*.003; pts.push([X(x),Y(y)]); } return pts; }
-  const far=hill([[.58,.065,.13,1.2],[.77,.092,.15,1.5],[.93,.075,.12,1.3]],2.2), near=hill([[.50,.03,.09,1.1],[.63,.058,.11,1.6],[.72,.04,.07,1.3],[.87,.07,.12,1.8],[.98,.045,.08,1.2]],5.6);
-  for(const [pts,dv,lv] of [[far,night?.22:.07,.26],[near,night?.34:.13,.45]]){
-    Wc.filter=`blur(${.35*u}px)`; Wc.fillStyle=gray(dv); poly(Wc,[...pts,[X(1.03),Y(.73)],[X(.40),Y(.73)]]); Wc.fill(); Wc.filter='none';
-    if(night) for(let i=0;i<pts.length-1;i++){ const f=Math.max(0,Math.min(1,(noise2(i*.025,lv*10)-.32)*3)); if(f<=0) continue; L.strokeStyle=gray(lv*f); L.lineWidth=.55*dpr; L.beginPath(); L.moveTo(pts[i][0],pts[i][1]); L.lineTo(pts[i+1][0],pts[i+1][1]); L.stroke(); } }
-  Wc.globalCompositeOperation='multiply'; const hg=Wc.createLinearGradient(0,Y(.60),0,Y(.71)); hg.addColorStop(0,'#fff'); hg.addColorStop(1,'#444');
-  Wc.fillStyle=hg; Wc.fillRect(X(.38),Y(.60),W,Y(.13)); Wc.globalCompositeOperation='source-over';
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 240; i++) {
+    let fx = rnd(), fy = rnd();
+    if (rnd() < 0.46) {
+      fx = rnd() * 0.30;
+      fy = rnd();
+    }
+    const cdx = (fx - 0.56) / 0.23, cdy = (fy - 0.50) / 0.17;
+    if (cdx * cdx + cdy * cdy < 1.0 && rnd() < 0.88) continue;
+    const sz = (0.45 + Math.pow(rnd(), 2.8) * 1.45) * dpr;
+    g.fillStyle = 'rgb(0,0,' + cl(75 + rnd() * 180) + ')';
+    g.fillRect(fx * W, fy * H, sz, sz);
+  }
+  g.globalCompositeOperation = 'source-over';
+  return c;
+}
 
-  if(night){ L.fillStyle=gray(.06); L.beginPath(); L.arc(X(.80),Y(.22),4.2*u,0,Math.PI*2); L.fill(); L.strokeStyle=gray(.8); L.lineWidth=.8*dpr; L.stroke(); }
+function drawSquareSeal(ctx, cx, cy, w, h, ch1, ch2, rnd, u, col, poly) {
+  const sx = cx - w / 2, sy = cy - h / 2;
+  const jr = function () { return (rnd() - 0.5) * 0.12 * u; };
+  ctx.save();
+  ctx.fillStyle = col;
+  poly(ctx, [[sx + jr(), sy + jr()], [sx + w + jr(), sy + jr()], [sx + w + jr(), sy + h + jr()], [sx + jr(), sy + h + jr()]]);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = Math.max(0.65, 0.10 * u);
+  const pad = 0.14 * u;
+  poly(ctx, [[sx + pad, sy + pad], [sx + w - pad, sy + pad], [sx + w - pad, sy + h - pad], [sx + pad, sy + h - pad]]);
+  ctx.stroke();
+  ctx.fillStyle = '#000';
+  ctx.font = 'bold ' + Math.round(w * 0.64) + 'px "Songti SC","STSong",serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(ch1, cx, sy + h * 0.31);
+  ctx.fillText(ch2, cx, sy + h * 0.71);
+  for (let k = 0; k < 26; k++) {
+    ctx.beginPath();
+    ctx.arc(sx + rnd() * w, sy + rnd() * h, (0.04 + rnd() * 0.12) * u, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
 
-  const fs=Math.round(2.6*u), ix=X(.935), iy=Y(.10);
-  L.font=`${fs}px "Songti SC","STSong","Noto Serif CJK SC",serif`; L.textAlign='center'; L.textBaseline='top'; L.fillStyle=gray(night?.62:.75);
-  [...'溪山无尽'].forEach((ch,i)=>L.fillText(ch,ix,iy+i*fs*1.22));
-  const sw=2.9*u, sh=5.2*u, sx=ix-sw/2, sy=iy+4*fs*1.22+1.2*u, jr=()=>(rnd()-.5)*.25*u;
-  S.fillStyle='#fff'; poly(S,[[sx+jr(),sy+jr()],[sx+sw+jr(),sy+jr()],[sx+sw+jr(),sy+sh+jr()],[sx+jr(),sy+sh+jr()]]); S.fill();
-  S.fillStyle='#000'; S.font=`bold ${Math.round(sw*.74)}px "Songti SC","STSong",serif`; S.textAlign='center'; S.textBaseline='middle';
-  S.fillText('墨',ix,sy+sh*.28); S.fillText('韵',ix,sy+sh*.72);
-  for(let k=0;k<40;k++){ S.beginPath(); S.arc(sx+rnd()*sw,sy+rnd()*sh,(.08+rnd()*.2)*u,0,Math.PI*2); S.fill(); }
-  return { tex:{ uPaper:paper, uLine:line, uWash:wash, uSeal:seal } };
+function drawOvalLeadSeal(ctx, cx, cy, rx, ry, ch1, ch2, rnd, u, col) {
+  ctx.save();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = Math.max(0.9, 0.16 * u);
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = col;
+  ctx.font = 'bold ' + Math.round(rx * 1.15) + 'px "Songti SC","STSong",serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(ch1, cx, cy - ry * 0.34);
+  ctx.fillText(ch2, cx, cy + ry * 0.36);
+  ctx.globalCompositeOperation = 'destination-out';
+  for (let k = 0; k < 16; k++) {
+    ctx.beginPath();
+    ctx.arc(cx + (rnd() - 0.5) * rx * 2.1, cy + (rnd() - 0.5) * ry * 2.1, (0.05 + rnd() * 0.11) * u, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function woodblockLine(ctx, x0, y0, x1, y1, lw, alpha, seed, u, noise2) {
+  const dist = Math.hypot(x1 - x0, y1 - y0);
+  const segs = Math.max(12, Math.round(dist / Math.max(1, 0.9 * u)));
+  ctx.save();
+  ctx.lineCap = 'round';
+  const isVert = Math.abs(x1 - x0) < Math.abs(y1 - y0);
+  for (let i = 0; i < segs; i++) {
+    const t0 = i / segs, t1 = (i + 1) / segs;
+    const n = noise2(i * 0.24, seed);
+    if (n < 0.14) continue;
+    const jit0 = (noise2(i * 0.48, seed + 5.1) - 0.5) * 0.16 * u;
+    const jit1 = (noise2((i + 1) * 0.48, seed + 5.1) - 0.5) * 0.16 * u;
+    const ax = x0 + (x1 - x0) * t0 + (isVert ? jit0 : 0);
+    const ay = y0 + (y1 - y0) * t0 + (isVert ? 0 : jit0);
+    const bx = x0 + (x1 - x0) * t1 + (isVert ? jit1 : 0);
+    const by = y0 + (y1 - y0) * t1 + (isVert ? 0 : jit1);
+    ctx.strokeStyle = 'rgba(255,0,0,' + (alpha * (0.55 + 0.45 * n)).toFixed(3) + ')';
+    ctx.lineWidth = lw * (0.76 + 0.44 * n);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Builds uPaper (fibers/foxing/gold-dust) and uOverlay (R=weathered double border, G=outer-margin reverse-bleed script, B=carved seals)
+function buildScroll(W, H, dpr, mode, kit) {
+  const rng = kit.rng, noise2 = kit.noise2, mk = kit.canvas, poly = kit.poly;
+  const safeDpr = Math.max(1, dpr || 1);
+  const rnd = rng(1122), u = H / 100;
+  const X = function (x) { return x * W; };
+  const Y = function (y) { return y * H; };
+
+  const paper = buildAgedXuanPaper(W, H, safeDpr, 1122, kit);
+  const ov = mk(W, H), oc = ov.getContext('2d');
+  const ruleL = mk(W, H), tmpG = mk(W, H), ghostL = mk(W, H), sealL = mk(W, H);
+  const rc = ruleL.getContext('2d'), tgc = tmpG.getContext('2d'), gc = ghostL.getContext('2d'), sc = sealL.getContext('2d');
+
+  // Weathered Song double vermilion border inset cleanly around the scroll
+  const mL = X(0.026), mR = X(0.974), mT = Y(0.068), mB = Y(0.944);
+  const gap = Math.max(2.4, 0.52 * u);
+  const thickW = Math.max(1.25, 0.24 * u), thinW = Math.max(0.7, 0.12 * u);
+
+  woodblockLine(rc, mL, mT, mR, mT, thickW, 0.50, 1.1, u, noise2);
+  woodblockLine(rc, mL, mB, mR, mB, thickW, 0.50, 2.2, u, noise2);
+  woodblockLine(rc, mL, mT, mL, mB, thickW, 0.56, 3.3, u, noise2);
+  woodblockLine(rc, mR, mT, mR, mB, thickW, 0.56, 4.4, u, noise2);
+  woodblockLine(rc, mL + gap, mT + gap, mR - gap, mT + gap, thinW, 0.34, 5.5, u, noise2);
+  woodblockLine(rc, mL + gap, mB - gap, mR - gap, mB - gap, thinW, 0.34, 6.6, u, noise2);
+  woodblockLine(rc, mL + gap, mT + gap, mL + gap, mB - gap, thinW, 0.38, 7.7, u, noise2);
+  woodblockLine(rc, mR - gap, mT + gap, mR - gap, mB - gap, thinW, 0.38, 8.8, u, noise2);
+
+  // Spine divider tucked inside sidebar right edge + faint far-right column ticks (keeps center 100% open)
+  const sx = X(0.194);
+  woodblockLine(rc, sx, mT + gap, sx, mB - gap, thinW * 0.9, 0.28, 13.4, u, noise2);
+  woodblockLine(rc, X(0.918), mT + gap, X(0.918), mB - gap, thinW * 0.85, 0.26, 15.2, u, noise2);
+  woodblockLine(rc, X(0.864), mT + gap, X(0.864), mB - gap, thinW * 0.85, 0.16, 17.8, u, noise2);
+
+  // Faint outer-margin vertical calligraphy bleeding softly from reverse side (透背墨影)
+  const fs = Math.max(11, Math.round(2.35 * u));
+  tgc.font = fs + 'px "Songti SC","STSong",serif';
+  tgc.textAlign = 'center';
+  tgc.textBaseline = 'top';
+  const marginCols = [
+    { x: 0.068, y: 0.14, txt: '清风徐来水波不兴白露横江水光接天', a: 0.42 },
+    { x: 0.128, y: 0.18, txt: '浩浩乎如冯虚御风而不知其所止', a: 0.32 },
+    { x: 0.946, y: 0.18, txt: '惟江上之清风与山间之明月取之无禁', a: 0.40 },
+    { x: 0.892, y: 0.14, txt: '造物者之无尽藏也而吾与子之所共适', a: 0.26 }
+  ];
+  for (let ci = 0; ci < marginCols.length; ci++) {
+    const col = marginCols[ci];
+    const chars = Array.from(col.txt);
+    for (let i = 0; i < chars.length; i++) {
+      const cy = Y(col.y) + i * fs * 1.28;
+      if (cy > mB - fs * 1.2) break;
+      const n = 0.60 + 0.40 * noise2(col.x * 20, i * 0.65);
+      tgc.fillStyle = 'rgba(0,255,0,' + (col.a * n).toFixed(3) + ')';
+      tgc.fillText(chars[i], X(col.x), cy);
+    }
+  }
+  gc.save();
+  gc.filter = 'blur(' + Math.max(0.7, 0.16 * u) + 'px)';
+  gc.drawImage(tmpG, 0, 0);
+  gc.filter = 'none';
+  gc.restore();
+
+  // Hand-carved collector's cinnabar seals (引首椭圆印 + 左下/右下藏书方印)
+  drawOvalLeadSeal(sc, X(0.946), Y(0.118), 0.95 * u, 1.85 * u, '墨', '缘', rnd, u, 'rgba(0,0,255,0.88)');
+  drawSquareSeal(sc, X(0.082), Y(0.848), 2.35 * u, 4.10 * u, '宣', '和', rnd, u, 'rgba(0,0,255,0.92)', poly);
+  drawSquareSeal(sc, X(0.892), Y(0.858), 2.10 * u, 3.65 * u, '墨', '韵', rnd, u, 'rgba(0,0,255,0.88)', poly);
+
+  // Additive RGB channel pack (R=border, G=ghosted script, B=seals) without CPU imageData readback
+  oc.fillStyle = '#000';
+  oc.fillRect(0, 0, W, H);
+  oc.globalCompositeOperation = 'lighter';
+  oc.drawImage(ruleL, 0, 0);
+  oc.drawImage(ghostL, 0, 0);
+  oc.drawImage(sealL, 0, 0);
+  oc.globalCompositeOperation = 'source-over';
+
+  return { tex: { uPaper: paper, uOverlay: ov } };
 }
 
 
 var SCROLL_FRAGMENT = [
-  'uniform sampler2D uPaper; uniform sampler2D uLine; uniform sampler2D uWash; uniform sampler2D uSeal;',
+  'uniform sampler2D uPaper;',
+  'uniform sampler2D uOverlay;',
+  'float fbm6(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<6;i++){ s+=a*vn(p); p=mat2(1.62,1.18,-1.18,1.62)*p; a*=0.5; } return s; }',
+  'mat2 r2(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }',
+  'float sq(float x){ return x*x; }',
+  'vec3 softRoll(vec3 c){ float k=0.68; vec3 ex=max(c-k,0.0); return min(c,k)+(1.0-k)*ex/(ex+(1.0-k)); }',
   'void main(){',
-  '  vec2 R=uRes/uDpr, P=gl_FragCoord.xy/uDpr, uv=vUv, px=1./uRes; float asp=R.x/R.y, t=uTime;',
-  '  float fib=texture(uPaper,uv).r-.5;',
-  '  float fx=texture(uPaper,uv+vec2(px.x,0.)).r-texture(uPaper,uv-vec2(px.x,0.)).r;',
-  '  float fy=texture(uPaper,uv+vec2(0.,px.y)).r-texture(uPaper,uv-vec2(0.,px.y)).r;',
-  '  vec3 Nf=normalize(vec3(-fx*1.6,-fy*1.6,1.));',
-  '  float mott=fbm(P*.008), line=texture(uLine,uv).r, wash=texture(uWash,uv).r, seal=texture(uSeal,uv).r;',
-  '  vec2 amb=vec2(.62+.30*cos(t*.035),.70+.18*sin(t*.027)), lp=mix(amb,uMouse,uAct);',
-  '  vec3 L=normalize(vec3((lp-uv)*vec2(asp,1.),.35)); float ld=length((uv-lp)*vec2(asp,1.));',
-  '  float mb=fbm(vec2(P.x*.0035-t*.010,P.y*.020+1.7)), mb2=fbm(vec2(P.x*.0050+t*.007,P.y*.028+9.2));',
-  '  float mist=smoothstep(.42,.78,mb)*exp(-pow((uv.y-.31)/.07,2.))+smoothstep(.45,.80,mb2)*exp(-pow((uv.y-.13)/.09,2.))*.8+smoothstep(.5,.85,mb)*exp(-pow((uv.y-.57)/.05,2.))*.5;',
-  '  mist*=1.-uAct*.65*exp(-ld*ld/(.10*.10));',
-  '  float hor=.30*R.y, w=hor-P.y, water=0.;',
-  '  if(w>0.){',
-  '    float v=7.*log(1.+w/14.);',
-  '    float wob=2.4*sin(P.x*.016+t*.22+v*1.3)+1.4*sin(P.x*.037-t*.16+v*2.1);',
-  '    float vv=v+wob*7./(14.+w), dpx=abs(fract(vv)-.5)*(14.+w)/7., lw=.55+w*.006;',
-  '    float row=floor(vv), ln=1.-smoothstep(lw*.5,lw*.5+.8,dpx);',
-  '    float dash=smoothstep(.40,.62,vn(vec2(P.x*.018-t*.04+row*13.1,row*3.7)));',
-  '    water=ln*dash*smoothstep(.30,.48,uv.x)*smoothstep(1.,.92,uv.x)*smoothstep(0.,.02,w/R.y)*(1.-.5*w/hor)*(1.-smoothstep(.02,.08,wash));',
+  '  vec2 R=uRes/uDpr, P=gl_FragCoord.xy/uDpr, uv=vUv, px=1.0/uRes;',
+  '  float asp=R.x/R.y, t=uTime;',
+  '  vec3 pap=texture(uPaper,uv).rgb;',
+  '  float fib=pap.r-0.5, fox=pap.g, goldDust=pap.b;',
+  '  float fx=texture(uPaper,uv+vec2(px.x*1.4,0.0)).r-texture(uPaper,uv-vec2(px.x*1.4,0.0)).r;',
+  '  float fy=texture(uPaper,uv+vec2(0.0,px.y*1.4)).r-texture(uPaper,uv-vec2(0.0,px.y*1.4)).r;',
+  '  float deckle=(fbm(vec2(P.x*0.008,P.y*0.13))-0.5)*0.10;',
+  '  float pulp=(vn(P*0.38)-0.5)*0.50+(vn(r2(0.77)*P*0.92)-0.5)*0.40;',
+  '  vec3 Npap=normalize(vec3(-fx*2.4,-fy*2.4,1.0));',
+  '  float flicker=0.975+0.025*sin(t*2.6)*sin(t*1.4+0.9);',
+  '  vec2 amb=vec2(0.32+0.34*cos(t*0.032),0.58+0.22*sin(t*0.022));',
+  '  vec2 lp=mix(amb,uMouse,uAct);',
+  '  vec3 L=normalize(vec3((lp-uv)*vec2(asp,1.0),0.42));',
+  '  vec3 H=normalize(L+vec3(0.0,0.0,1.0));',
+  '  float ld=length((uv-lp)*vec2(asp,1.0));',
+  '  float near=exp(-ld*ld/(0.32*0.32))*flicker;',
+  '  vec2 curVec=(uv-uMouse)*vec2(asp,1.0);',
+  '  vec2 curPush=curVec*exp(-dot(curVec,curVec)*9.0)*0.038*uAct;',
+  '  vec2 p=(uv-vec2(0.34,0.48))*vec2(asp,1.0)*1.38-curPush;',
+  '  float slow=t*0.0095;',
+  '  vec2 q=vec2(fbm6(p+vec2(1.4,2.8)+vec2(slow*0.52,-slow*0.34)),fbm6(p+vec2(6.3,4.1)+vec2(-slow*0.40,slow*0.46)));',
+  '  vec2 r=vec2(fbm6(p+1.82*q+vec2(2.7,8.9)+vec2(slow*0.26,slow*0.20)),fbm6(p+1.82*q+vec2(9.1,1.6)+vec2(-slow*0.24,-slow*0.28)));',
+  '  vec2 cap=vec2(fib,pulp*0.25+deckle)*0.056;',
+  '  float f=fbm6(p+2.12*r+cap);',
+  '  float f2=fbm(p*1.65-1.32*q+vec2(3.5,6.2)+cap*1.4);',
+  '  float centerR=length((uv-vec2(0.56,0.50))*vec2(asp*0.84,1.06));',
+  '  float rimEnergy=smoothstep(0.14,0.84,centerR);',
+  '  float leftFlow=exp(-sq((uv.x-0.12)/0.28));',
+  '  vec2 rTop=(uv-vec2(0.90,0.20))*vec2(asp,1.0);',
+  '  vec2 rBot=(uv-vec2(0.88,0.84))*vec2(asp,1.0);',
+  '  float rightFlow=exp(-dot(rTop,rTop)*2.1)+exp(-dot(rBot,rBot)*2.2)*0.72;',
+  '  float zoneRich=clamp(0.28+0.72*rimEnergy+0.48*leftFlow+0.36*rightFlow,0.0,1.28);',
+  '  float wash1=smoothstep(0.26,0.70,f);',
+  '  float waterEdge1=exp(-sq((f-0.43)/0.026));',
+  '  float waterEdge2=exp(-sq((f-0.61)/0.020));',
+  '  float capRing=clamp(waterEdge1*0.62+waterEdge2*0.46,0.0,0.88);',
+  '  float darkCurl=smoothstep(0.52,0.82,f*0.62+(1.0-r.y)*0.48);',
+  '  float vermPocket=smoothstep(0.54,0.84,q.y)*smoothstep(0.42,0.76,f2)*(0.20+0.95*leftFlow+0.55*rightFlow);',
+  '  float gran=(vn(P*0.72+r*2.8)-0.5)*0.14+fib*0.30+deckle+pulp*0.07;',
+  '  float bandF=smoothstep(0.36,0.65,f)*(1.0-smoothstep(0.52,0.79,f));',
+  '  float bandF2=smoothstep(0.42,0.70,f2)*(1.0-smoothstep(0.56,0.84,f2));',
+  '  float veinBreak=smoothstep(0.30,0.68,vn(p*4.6+r*2.2));',
+  '  float rimScale=0.26+0.86*rimEnergy;',
+  '  vec3 ov=texture(uOverlay,uv).rgb;',
+  '  float ruleAmt=clamp(ov.r*(0.78+fib*0.48),0.0,1.0);',
+  '  float ghostAmt=clamp(ov.g*(0.76+fib*0.45),0.0,1.0);',
+  '  float sealAmt=clamp(ov.b*(0.86+fib*0.45),0.0,1.0);',
+  '  vec3 col;',
+  '  if(uDark>0.5){',
+  '    vec3 agedPaper=vec3(0.022,0.0175,0.0135);',
+  '    vec3 parchmentHi=vec3(0.064,0.049,0.033);',
+  '    vec3 teaInkWash=vec3(0.042,0.030,0.020);',
+  '    vec3 denseInk=vec3(0.010,0.0088,0.0086);',
+  '    vec3 charredInk=vec3(0.0028,0.0025,0.0026);',
+  '    vec3 antiqueVerm=vec3(0.155,0.025,0.015);',
+  '    col=mix(agedPaper,parchmentHi*0.62,smoothstep(0.24,0.78,q.x)*(0.55+0.45*zoneRich));',
+  '    col=mix(col,vec3(0.032,0.021,0.012),clamp((fox-0.5)*1.45,0.0,0.58));',
+  '    col=mix(col,mix(teaInkWash,denseInk,smoothstep(0.35,0.76,r.x))*(0.85+0.35*zoneRich),wash1*0.84);',
+  '    col+=parchmentHi*waterEdge1*0.42*zoneRich;',
+  '    col=mix(col,charredInk,darkCurl*0.76);',
+  '    col*=(1.0-capRing*0.36);',
+  '    col=mix(col,antiqueVerm*(0.72+0.48*near),clamp(vermPocket*0.74,0.0,0.68));',
+  '    col*=(1.0+gran*0.72);',
+  '    float pA=exp(-sq((r.x-0.51)/(0.011*1.12)))*bandF*veinBreak*rimScale;',
+  '    float pB=exp(-sq((q.y-0.49)/(0.0085*1.12)))*bandF2*veinBreak*rimScale;',
+  '    vec3 Ng1=normalize(vec3((h22(floor(P*1.45))-0.5)*1.18,1.0));',
+  '    vec3 Ng2=normalize(vec3((h22(floor(P*2.15+19.7))-0.5)*1.08,1.0));',
+  '    vec3 Hkey=normalize(normalize(vec3(-0.34,0.28,0.90))+vec3(0.0,0.0,1.0));',
+  '    vec3 Hfill=normalize(normalize(vec3(0.38,-0.24,0.89))+vec3(0.0,0.0,1.0));',
+  '    float facSteady=pow(max(dot(Ng1,Hkey),0.0),7.5)*0.62+pow(max(dot(Ng2,Hfill),0.0),9.0)*0.38;',
+  '    float facSoft=pow(max(dot(Ng1,H),0.0),10.0)*(0.16+0.52*near);',
+  '    float powderTex=clamp(facSteady*1.22+facSoft*0.55,0.0,1.45);',
+  '    float microGrain=smoothstep(0.18,0.88,facSteady);',
+  '    vec2 wv=(uv-vec2(0.28,0.42))*vec2(asp*0.70,0.95);',
+  '    float scrollShade=0.66+0.38*exp(-dot(wv,wv)*1.15)+0.28*near;',
+  '    vec3 backBronze=vec3(0.38,0.225,0.042)*1.08;',
+  '    vec3 bodyGold=vec3(0.76,0.510,0.095)*1.08;',
+  '    vec3 brightDust=vec3(1.18,0.890,0.300)*1.08;',
+  '    float backMask=clamp(pB*(0.62+0.38*microGrain)*0.72,0.0,0.76);',
+  '    col=mix(col,mix(backBronze,bodyGold*0.88,microGrain)*(0.76*scrollShade),backMask);',
+  '    float frontDensity=clamp(pA*0.92+pB*0.36,0.0,1.0);',
+  '    float edgePowder=0.54+0.58*microGrain;',
+  '    float frontMask=clamp(frontDensity*mix(edgePowder,1.0,smoothstep(0.35,0.85,frontDensity))*0.84,0.0,0.88);',
+  '    vec3 frontCol=mix(backBronze*0.95,bodyGold,smoothstep(0.10,0.72,frontDensity))*(0.78*scrollShade)+brightDust*smoothstep(0.36,1.02,powderTex)*(0.38+0.34*frontDensity)*scrollShade;',
+  '    col=mix(col,frontCol,frontMask);',
+  '    col=softRoll(col);',
+  '    col=mix(col,col*0.38+vec3(0.003,0.0025,0.0025),ghostAmt*0.74);',
+  '    vec3 ruleCol=vec3(0.34,0.055,0.030)*(0.76+0.45*near);',
+  '    col=mix(col,ruleCol,ruleAmt*0.68);',
+  '    col=mix(col,vec3(0.48,0.058,0.028)*(0.78+0.44*near),sealAmt*0.90);',
+  '    float papDiff=1.0+(dot(Npap,L)-L.z)*0.48;',
+  '    float papSheen=pow(max(dot(Npap,H),0.0),18.0)*0.012*(0.35+0.90*near);',
+  '    col=col*papDiff*(0.92+0.36*near)+vec3(1.0,0.84,0.60)*papSheen;',
+  '    col*=(1.0-0.22*exp(-centerR*centerR*3.8));',
+  '  }else{',
+  '    float veinA=exp(-sq((r.x-0.51)/0.011))*bandF;',
+  '    float veinB=exp(-sq((q.y-0.49)/0.0085))*bandF2;',
+  '    float goldVein=clamp((veinA*0.88+veinB*0.64)*veinBreak*rimScale,0.0,1.0);',
+  '    vec3 Ng=normalize(vec3((h22(floor(P*1.25))-0.5)*1.15,1.0));',
+  '    float gSpec=pow(max(dot(Ng,H),0.0),34.0);',
+  '    vec3 xuanBright=vec3(0.945,0.916,0.855);',
+  '    vec3 xuanWarm=vec3(0.865,0.818,0.732);',
+  '    vec3 teaStain=vec3(0.765,0.692,0.578);',
+  '    vec3 paleInk=vec3(0.680,0.635,0.562);',
+  '    vec3 midInk=vec3(0.360,0.328,0.292);',
+  '    vec3 deepInk=vec3(0.115,0.102,0.092);',
+  '    vec3 charInkL=vec3(0.038,0.034,0.031);',
+  '    vec3 lightVerm=vec3(0.66,0.16,0.095);',
+  '    float lightInkZone=clamp(0.10+0.78*rimEnergy+0.58*leftFlow+0.42*rightFlow,0.0,1.25);',
+  '    float centerCalm=1.0-0.82*exp(-centerR*centerR*4.2);',
+  '    col=mix(xuanBright,xuanWarm,smoothstep(0.22,0.80,q.x)*(0.40+0.55*zoneRich));',
+  '    col=mix(col,teaStain,clamp((fox-0.48)*1.15,0.0,0.36)*(0.45+0.55*rimEnergy));',
+  '    vec3 washTone=mix(paleInk,midInk,smoothstep(0.32,0.78,r.x));',
+  '    col=mix(col,washTone,clamp(wash1*0.58*lightInkZone*centerCalm,0.0,0.64));',
+  '    col=mix(col,deepInk,clamp(capRing*0.24*lightInkZone*centerCalm,0.0,0.30));',
+  '    col=mix(col,xuanBright,clamp(waterEdge1*0.22*(1.0-wash1*0.5),0.0,0.22));',
+  '    float curlAmt=clamp(darkCurl*(0.44*rimEnergy+0.34*leftFlow+0.24*rightFlow)*centerCalm,0.0,0.56);',
+  '    col=mix(col,mix(deepInk,charInkL,smoothstep(0.62,0.88,darkCurl)),curlAmt);',
+  '    col=mix(col,lightVerm,clamp(vermPocket*0.30*centerCalm,0.0,0.26));',
+  '    col*=(1.0+gran*0.16);',
+  '    vec3 lightGold=vec3(0.62,0.41,0.11)*(0.78+0.30*near)+vec3(1.0,0.90,0.62)*gSpec*(0.28+0.85*near);',
+  '    col=mix(col,lightGold,clamp(goldVein*0.56*centerCalm,0.0,0.60));',
+  '    col=mix(col,lightGold*0.94,clamp(goldDust*(0.36+0.54*near)*0.42*centerCalm,0.0,0.48));',
+  '    col=mix(col,vec3(0.24,0.21,0.18),ghostAmt*0.30);',
+  '    col=mix(col,vec3(0.58,0.10,0.055),ruleAmt*0.56);',
+  '    col=mix(col,vec3(0.56,0.052,0.024)*(0.92+fib*0.45),sealAmt*0.92);',
+  '    float papDiffL=1.0+(dot(Npap,L)-L.z)*0.24;',
+  '    float papSheenL=pow(max(dot(Npap,H),0.0),20.0)*0.028*(0.30+0.70*near);',
+  '    col=col*papDiffL+vec3(1.0,0.96,0.86)*papSheenL;',
+  '    col*=mix(0.92,1.0,1.0-smoothstep(0.35,1.38,length((uv-0.5)*vec2(asp,1.0))));',
   '  }',
-  '  float near=exp(-ld*ld/(.22*.22));',
-  '  vec3 paperD=vec3(.885,.835,.745)*(.96+.06*mott)*(1.+fib*.05);',
-  '  float D=1.-(1.-wash*.80)*(1.-line*.95); D=clamp(D*(.88+fib*.5),0.,1.); D=max(D,water*.30);',
-  '  vec3 colD=paperD*mix(vec3(1.),vec3(.035,.034,.036),D);',
-  '  colD*=mix(vec3(1.),vec3(.94,.96,1.),smoothstep(0.,.3,D)*(1.-smoothstep(.3,.8,D)));',
-  '  colD=mix(colD,paperD*1.02,clamp(mist*.85,0.,.9));',
-  '  colD*=1.+(dot(Nf,L)-L.z)*.35;',
-  '  colD=mix(colD,vec3(.50,.035,.016)*(.9+fib*.6),seal*.92);',
-  '  vec3 paperN=vec3(.0085,.0120,.0250)*(.80+.40*mott)*(1.+fib*.25)*(1.-wash*.45);',
-  '  paperN+=vec3(.010,.013,.022)*pow(max(dot(Nf,normalize(L+vec3(0,0,1))),0.),24.)*near*.8;',
-  '  float g=max(line,water*.55)*(1.-mist*.75);',
-  '  vec3 Ng=normalize(vec3((h22(floor(P*1.2))-.5)*1.1,1.)); float sp=pow(max(dot(Ng,normalize(L+vec3(0,0,1))),0.),40.);',
-  '  vec3 gcol=vec3(.50,.34,.13)*(.22+1.1*near*max(L.z+.3,0.))+vec3(1.,.82,.50)*sp*(.10+.9*near);',
-  '  vec3 colN=mix(paperN,gcol,clamp(g,0.,1.)*.92);',
-  '  colN=mix(colN,vec3(.020,.026,.046),clamp(mist*.55,0.,.7));',
-  '  colN=mix(colN,vec3(.36,.030,.016)*(.85+fib*.5),seal*.88);',
-  '  vec3 col=mix(colD,colN,uDark);',
-  '  col*=mix(mix(.93,.7,uDark),1.,smoothstep(1.35,.3,length((uv-.5)*vec2(asp,1.))));',
-  '  o=vec4(outLin(col),1.);',
+  '  o=vec4(outLin(col),1.0);',
   '}'
 ].join('\n');
 
@@ -476,6 +696,7 @@ if (typeof agLiveScene !== 'function') {
 
 return agLiveScene(ctx, {
   id: 'washi',
+  artTime: 524,
   fragment: function () { return SCROLL_FRAGMENT; },
   build: buildScroll,
   onSync: function (info, api) {

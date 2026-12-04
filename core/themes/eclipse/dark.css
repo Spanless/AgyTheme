@@ -239,6 +239,15 @@ html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body[data-agy-th
   --ag-studio-accent-soft: rgba(245, 196, 81, 0.14);
 }
 
+/* ---- Scene-Art Sidebar & Shell Veil (subtly reveals midnight-sapphire galactic dust arm) ---- */
+html[data-ag-theme="eclipse"][data-ag-scene-art][data-ag-theme-mode="dark"],
+html[data-ag-theme="eclipse"][data-ag-scene-art]:not([data-ag-theme-mode="light"]) body.dark,
+html[data-ag-theme="eclipse"][data-ag-scene-art]:not([data-ag-theme-mode="light"]) body.theme-dark,
+html[data-ag-theme="eclipse"][data-ag-scene-art]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark {
+  --ag-art-veil-shell: 48%;
+  --ag-art-veil-shell-end: 22%;
+}
+
 /* ---- Plugin Frame / Studio & Telemetry Iframe Surface ---- */
 html[data-ag-theme="eclipse"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"],
 html[data-ag-theme="eclipse"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body,
