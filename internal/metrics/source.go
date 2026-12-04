@@ -149,7 +149,7 @@ func (s *Source) edit(fn func()) {
 const (
 	followRetryMin  = time.Second
 	followRetryMax  = 30 * time.Second
-	refreshDebounce = 80 * time.Millisecond
+	refreshDebounce = 250 * time.Millisecond
 )
 
 func (s *Source) follow(ctx context.Context, c *conv) {

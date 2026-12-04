@@ -1,6 +1,9 @@
 package metrics
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"math"
 	"regexp"
@@ -148,6 +151,7 @@ func buildPayload(cid, sig string, st *convState, cfg ReaderConfig, nowMs float6
 		}
 	}
 	if len(valid) == 0 {
+		empty.Sig = contentSig(empty, cfg)
 		return empty
 	}
 
@@ -469,7 +473,7 @@ func buildPayload(cid, sig string, st *convState, cfg ReaderConfig, nowMs float6
 		breakdownTotal:  breakdownTotal,
 	})
 
-	return &Payload{
+	out := &Payload{
 		Cid:       cid,
 		CascadeID: cid,
 		HasData:   true,
@@ -523,6 +527,8 @@ func buildPayload(cid, sig string, st *convState, cfg ReaderConfig, nowMs float6
 			SessionCacheRate:   sessionCacheRate + "%",
 		},
 	}
+	out.Sig = contentSig(out, cfg)
+	return out
 }
 
 func nonNilTurns(t []TurnSummary) []TurnSummary {
@@ -544,4 +550,21 @@ func historyStepStartMs(st *convState, valid []GenItem) map[int64]float64 {
 
 func payloadSig(version uint64, cfg ReaderConfig) string {
 	return fmt.Sprintf("v%d|lim:%s:%s|cm:%s", version, jsNum(cfg.ManualContextLimit), jsNum(cfg.FallbackContextLimit), cfg.TelemetryCacheMode)
+}
+
+func contentSig(p *Payload, cfg ReaderConfig) string {
+	if p == nil {
+		return ""
+	}
+	prev := p.Sig
+	p.Sig = ""
+	b, err := json.Marshal(p)
+	p.Sig = prev
+	if err != nil {
+		return prev
+	}
+	h := sha256.New()
+	h.Write(b)
+	fmt.Fprintf(h, "|lim:%s:%s|cm:%s", jsNum(cfg.ManualContextLimit), jsNum(cfg.FallbackContextLimit), cfg.TelemetryCacheMode)
+	return "h:" + hex.EncodeToString(h.Sum(nil))[:16]
 }

@@ -369,6 +369,43 @@ func isValidThemeID(id string) bool {
 	return true
 }
 
+var themePackFiles = [...]string{
+	"theme.json",
+	"base.css",
+	"light.css",
+	"dark.css",
+	"telemetry.css",
+	"icons.css",
+	"hook.js",
+}
+
+func themeFilesFor(prefix string) []string {
+	out := make([]string, len(themePackFiles))
+	for i, name := range themePackFiles {
+		out[i] = prefix + name
+	}
+	return out
+}
+
+func (s Source) listThemeFiles() []string {
+	if s.FS == nil {
+		return nil
+	}
+	entries, err := fs.ReadDir(s.FS, "themes")
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		if !e.IsDir() || !isValidThemeID(e.Name()) {
+			continue
+		}
+		out = append(out, themeFilesFor("themes/"+e.Name()+"/")...)
+	}
+	sort.Strings(out)
+	return out
+}
+
 func (s Source) DiscoverThemes() []ThemePack {
 	if s.FS == nil {
 		return nil
@@ -407,15 +444,7 @@ func (s Source) DiscoverThemes() []ThemePack {
 		if m.Swatches.Light == nil {
 			m.Swatches.Light = []string{}
 		}
-		files := []string{
-			prefix + "theme.json",
-			prefix + "base.css",
-			prefix + "light.css",
-			prefix + "dark.css",
-			prefix + "telemetry.css",
-			prefix + "icons.css",
-			prefix + "hook.js",
-		}
+		files := themeFilesFor(prefix)
 		packs = append(packs, ThemePack{
 			Manifest:     m,
 			BaseCSS:      s.read(prefix + "base.css"),
@@ -626,13 +655,6 @@ func (c *Controller) RebuildIfNeeded() bool {
 
 func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	src := c.opts.Source
-	styleFiles := src.list("styles", ".css")
-	runtimeFiles := src.list("runtime", ".js")
-	themePacks := src.DiscoverThemes()
-	coreFiles := append(append(append([]string{}, styleFiles...), "i18n.json"), runtimeFiles...)
-	for _, p := range themePacks {
-		coreFiles = append(coreFiles, p.Files...)
-	}
 	safe := c.opts.Cli.SafeMode
 	userDir := c.UserDir()
 	userFiles := []string{}
@@ -650,7 +672,17 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		userSigs = append(userSigs, fileSig(f))
 	}
 	userSigs = append(userSigs, fileSig(statePath))
-	sig := src.sig(coreFiles) + "|" + strings.Join(userSigs, "|") +
+
+	var styleFiles, runtimeFiles []string
+	coreSig := "embedded"
+	if src.Dir != "" {
+		styleFiles = src.list("styles", ".css")
+		runtimeFiles = src.list("runtime", ".js")
+		coreFiles := append(append(append([]string{}, styleFiles...), "i18n.json"), runtimeFiles...)
+		coreFiles = append(coreFiles, src.listThemeFiles()...)
+		coreSig = src.sig(coreFiles)
+	}
+	sig := coreSig + "|" + strings.Join(userSigs, "|") +
 		fmt.Sprintf("|safe:%v|cli:%s|sidePane:%v|studio:%s", safe, c.opts.Cli.Channel, c.opts.SidePane, c.opts.StudioURL)
 
 	c.mu.RLock()
@@ -659,6 +691,12 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	if unchanged {
 		return false, false
 	}
+
+	if src.Dir == "" {
+		styleFiles = src.list("styles", ".css")
+		runtimeFiles = src.list("runtime", ".js")
+	}
+	themePacks := src.DiscoverThemes()
 
 	userCfg := map[string]any{}
 	if !safe {
