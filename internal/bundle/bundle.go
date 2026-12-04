@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -53,6 +54,7 @@ type ActiveConfig struct {
 	Selectors            map[string]any
 	AllowedOrigins       []string
 	Endpoints            []Endpoint
+	HasCustomJS          bool
 }
 
 func (c *ActiveConfig) ModuleOn(name string) bool {
@@ -230,12 +232,75 @@ type Source struct {
 	Dir string
 }
 
+var (
+	embeddedCoreOnce       sync.Once
+	embeddedCoreSub        fs.FS
+	embeddedManifestsOnce  sync.Once
+	embeddedManifests      []ThemeManifest
+	embeddedManifestDirs   map[string]string
+	embeddedManifestsRaw   json.RawMessage
+	embeddedPackMu         sync.Mutex
+	embeddedPackCache      map[string]*ThemePack
+	embeddedI18nOnce       sync.Once
+	embeddedI18n           map[string]string
+	embeddedI18nHash       [32]byte
+	embeddedI18nRaw        json.RawMessage
+	embeddedListsOnce      sync.Once
+	embeddedStyleFiles     []string
+	embeddedRuntimeFiles   []string
+	embeddedHasThemeFiles  bool
+	embeddedHasI18nFiles   bool
+	embeddedHasMetricsFile bool
+	embeddedHasGuardsFile  bool
+)
+
 func EmbeddedSource() Source {
-	sub, err := fs.Sub(agytheme.CoreFS, "core")
-	if err != nil {
-		panic(err)
-	}
-	return Source{FS: sub}
+	embeddedCoreOnce.Do(func() {
+		sub, err := fs.Sub(agytheme.CoreFS, "core")
+		if err != nil {
+			panic(err)
+		}
+		embeddedCoreSub = sub
+	})
+	return Source{FS: embeddedCoreSub}
+}
+
+func (s Source) isEmbedded() bool {
+	return s.Dir == "" && s.FS == embeddedCoreSub && embeddedCoreSub != nil
+}
+
+func loadEmbeddedI18n(src Source) (map[string]string, [32]byte, json.RawMessage) {
+	embeddedI18nOnce.Do(func() {
+		raw := shared.StripUtf8Bom(src.read("i18n.json"))
+		var base map[string]any
+		_ = json.Unmarshal([]byte(raw), &base)
+		dict := make(map[string]string, len(base))
+		for k, v := range base {
+			if str, ok := v.(string); ok {
+				dict[k] = str
+			}
+		}
+		embeddedI18n = dict
+		noEsc, err := shared.MarshalNoEscape(dict)
+		if err != nil {
+			noEsc = []byte("{}")
+		}
+		embeddedI18nHash = sha256.Sum256(noEsc)
+		embeddedI18nRaw = json.RawMessage(noEsc)
+	})
+	return embeddedI18n, embeddedI18nHash, embeddedI18nRaw
+}
+
+func loadEmbeddedFileMeta(src Source) (styleFiles, runtimeFiles []string, hasBaseCSS, hasI18n, hasMetrics, hasGuards bool) {
+	embeddedListsOnce.Do(func() {
+		embeddedStyleFiles = src.list("styles", ".css")
+		embeddedRuntimeFiles = src.list("runtime", ".js")
+		embeddedHasThemeFiles = src.exists("styles/00-base.css")
+		embeddedHasI18nFiles = src.exists("i18n.json") && src.exists("runtime/60-i18n-engine.js")
+		embeddedHasMetricsFile = src.exists("runtime/50-telemetry-ui.js")
+		embeddedHasGuardsFile = src.exists("runtime/10-guards.js")
+	})
+	return embeddedStyleFiles, embeddedRuntimeFiles, embeddedHasThemeFiles, embeddedHasI18nFiles, embeddedHasMetricsFile, embeddedHasGuardsFile
 }
 
 func DirSource(dir string) Source {
@@ -319,6 +384,39 @@ type ThemePack struct {
 	IconsCSS     string
 	HookJS       string
 	Files        []string
+
+	precomputed     bool
+	tokenCSS        string
+	craftCSS        string
+	compiledHook    string
+	deltaHash       string
+	tokensNoEscJSON json.RawMessage
+	craftNoEscJSON  json.RawMessage
+}
+
+func (p *ThemePack) precompute() {
+	if p.precomputed {
+		return
+	}
+	p.tokenCSS = joinCSS(p.LightCSS, p.DarkCSS)
+	p.craftCSS = joinCSS(p.BaseCSS, p.IconsCSS)
+	p.compiledHook = compileThemeHooks([]ThemePack{*p})
+	th := sha256.New()
+	th.Write([]byte(p.Manifest.ID))
+	th.Write([]byte{0})
+	th.Write([]byte(p.tokenCSS))
+	th.Write([]byte{0})
+	th.Write([]byte(p.craftCSS))
+	th.Write([]byte{0})
+	th.Write([]byte(p.HookJS))
+	p.deltaHash = hex.EncodeToString(th.Sum(nil))[:12]
+	tokMap := map[string]string{p.Manifest.ID: p.tokenCSS}
+	craftMap := map[string]string{p.Manifest.ID: p.craftCSS}
+	tokNoEsc, _ := shared.MarshalNoEscape(tokMap)
+	craftNoEsc, _ := shared.MarshalNoEscape(craftMap)
+	p.tokensNoEscJSON = json.RawMessage(tokNoEsc)
+	p.craftNoEscJSON = json.RawMessage(craftNoEsc)
+	p.precomputed = true
 }
 
 func joinCSS(parts ...string) string {
@@ -333,11 +431,17 @@ func joinCSS(parts ...string) string {
 
 // TokenCSS returns Layer 1 native :root & --ag-* theme tokens (light.css + dark.css).
 func (p ThemePack) TokenCSS() string {
+	if p.precomputed {
+		return p.tokenCSS
+	}
 	return joinCSS(p.LightCSS, p.DarkCSS)
 }
 
 // CraftCSS returns Layer 2 host structural & artistic craft rules (base.css + icons.css, excluding pane telemetry.css).
 func (p ThemePack) CraftCSS() string {
+	if p.precomputed {
+		return p.craftCSS
+	}
 	return joinCSS(p.BaseCSS, p.IconsCSS)
 }
 
@@ -410,6 +514,129 @@ func (s Source) DiscoverThemes() []ThemePack {
 	if s.FS == nil {
 		return nil
 	}
+	if s.isEmbedded() {
+		manifests := loadEmbeddedManifests(s)
+		out := make([]ThemePack, 0, len(manifests))
+		for _, m := range manifests {
+			if p, ok := loadEmbeddedThemePack(s, m.ID); ok {
+				out = append(out, p)
+			}
+		}
+		return out
+	}
+	return s.discoverThemesUncached()
+}
+
+func loadEmbeddedManifests(s Source) []ThemeManifest {
+	embeddedManifestsOnce.Do(func() {
+		entries, err := fs.ReadDir(s.FS, "themes")
+		if err != nil {
+			return
+		}
+		dirs := make(map[string]string, len(entries))
+		manifests := make([]ThemeManifest, 0, len(entries))
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
+			}
+			dirID := e.Name()
+			if !isValidThemeID(dirID) {
+				continue
+			}
+			rawManifest := s.read("themes/" + dirID + "/theme.json")
+			if strings.TrimSpace(rawManifest) == "" {
+				continue
+			}
+			var m ThemeManifest
+			if err := json.Unmarshal([]byte(shared.StripUtf8Bom(rawManifest)), &m); err != nil {
+				continue
+			}
+			if m.ID == "" {
+				m.ID = dirID
+			}
+			if !isValidThemeID(m.ID) {
+				continue
+			}
+			if m.Swatches.Dark == nil {
+				m.Swatches.Dark = []string{}
+			}
+			if m.Swatches.Light == nil {
+				m.Swatches.Light = []string{}
+			}
+			dirs[m.ID] = dirID
+			manifests = append(manifests, m)
+		}
+		sort.Slice(manifests, func(i, j int) bool {
+			if manifests[i].Order != manifests[j].Order {
+				return manifests[i].Order < manifests[j].Order
+			}
+			return manifests[i].ID < manifests[j].ID
+		})
+		embeddedManifests = manifests
+		embeddedManifestDirs = dirs
+		raw, _ := shared.MarshalNoEscape(manifests)
+		embeddedManifestsRaw = json.RawMessage(raw)
+	})
+	return embeddedManifests
+}
+
+func loadEmbeddedThemePack(s Source, id string) (ThemePack, bool) {
+	manifests := loadEmbeddedManifests(s)
+	embeddedPackMu.Lock()
+	if embeddedPackCache != nil {
+		if p, ok := embeddedPackCache[id]; ok {
+			cp := *p
+			embeddedPackMu.Unlock()
+			return cp, true
+		}
+	}
+	embeddedPackMu.Unlock()
+
+	var manifest ThemeManifest
+	found := false
+	for _, m := range manifests {
+		if m.ID == id {
+			manifest = m
+			found = true
+			break
+		}
+	}
+	if !found {
+		return ThemePack{}, false
+	}
+	dirID := embeddedManifestDirs[id]
+	if dirID == "" {
+		dirID = id
+	}
+	prefix := "themes/" + dirID + "/"
+	pack := &ThemePack{
+		Manifest:     manifest,
+		BaseCSS:      s.read(prefix + "base.css"),
+		LightCSS:     s.read(prefix + "light.css"),
+		DarkCSS:      s.read(prefix + "dark.css"),
+		TelemetryCSS: s.read(prefix + "telemetry.css"),
+		IconsCSS:     s.read(prefix + "icons.css"),
+		HookJS:       s.read(prefix + "hook.js"),
+		Files:        themeFilesFor(prefix),
+	}
+	pack.precompute()
+
+	embeddedPackMu.Lock()
+	if embeddedPackCache == nil {
+		embeddedPackCache = make(map[string]*ThemePack, len(manifests))
+	}
+	if existing, ok := embeddedPackCache[id]; ok {
+		cp := *existing
+		embeddedPackMu.Unlock()
+		return cp, true
+	}
+	embeddedPackCache[id] = pack
+	cp := *pack
+	embeddedPackMu.Unlock()
+	return cp, true
+}
+
+func (s Source) discoverThemesUncached() []ThemePack {
 	entries, err := fs.ReadDir(s.FS, "themes")
 	if err != nil {
 		return nil
@@ -466,12 +693,100 @@ func (s Source) DiscoverThemes() []ThemePack {
 }
 
 func (s Source) ThemeManifests() []ThemeManifest {
-	packs := s.DiscoverThemes()
-	out := make([]ThemeManifest, 0, len(packs))
-	for _, p := range packs {
-		out = append(out, p.Manifest)
+	if s.FS == nil {
+		return nil
 	}
+	if s.isEmbedded() {
+		return slices.Clone(loadEmbeddedManifests(s))
+	}
+	entries, err := fs.ReadDir(s.FS, "themes")
+	if err != nil {
+		return nil
+	}
+	out := make([]ThemeManifest, 0, len(entries))
+	for _, e := range entries {
+		if !e.IsDir() || !isValidThemeID(e.Name()) {
+			continue
+		}
+		rawManifest := s.read("themes/" + e.Name() + "/theme.json")
+		if strings.TrimSpace(rawManifest) == "" {
+			continue
+		}
+		var m ThemeManifest
+		if err := json.Unmarshal([]byte(shared.StripUtf8Bom(rawManifest)), &m); err != nil {
+			continue
+		}
+		if m.ID == "" {
+			m.ID = e.Name()
+		}
+		if !isValidThemeID(m.ID) {
+			continue
+		}
+		if m.Swatches.Dark == nil {
+			m.Swatches.Dark = []string{}
+		}
+		if m.Swatches.Light == nil {
+			m.Swatches.Light = []string{}
+		}
+		out = append(out, m)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Order != out[j].Order {
+			return out[i].Order < out[j].Order
+		}
+		return out[i].ID < out[j].ID
+	})
 	return out
+}
+
+func ResolveThemeIDFromManifests(requested string, manifests []ThemeManifest) string {
+	want := strings.TrimSpace(requested)
+	has := func(id string) bool {
+		for _, m := range manifests {
+			if m.ID == id {
+				return true
+			}
+		}
+		return false
+	}
+	if want != "" && has(want) {
+		return want
+	}
+	if want == "" && has(DefaultTheme) {
+		return DefaultTheme
+	}
+	if has(FallbackTheme) {
+		return FallbackTheme
+	}
+	if len(manifests) > 0 {
+		return manifests[0].ID
+	}
+	return ""
+}
+
+func (s Source) FindThemePack(requested string) (ThemePack, bool) {
+	if s.FS == nil {
+		return ThemePack{}, false
+	}
+	if s.isEmbedded() {
+		manifests := loadEmbeddedManifests(s)
+		if len(manifests) == 0 {
+			return ThemePack{}, false
+		}
+		id := ResolveThemeIDFromManifests(requested, manifests)
+		return loadEmbeddedThemePack(s, id)
+	}
+	packs := s.DiscoverThemes()
+	if len(packs) == 0 {
+		return ThemePack{}, false
+	}
+	id := ResolveThemeID(requested, packs)
+	for _, p := range packs {
+		if p.Manifest.ID == id {
+			return p, true
+		}
+	}
+	return ThemePack{}, false
 }
 
 func ResolveThemeID(requested string, packs []ThemePack) string {
@@ -539,14 +854,96 @@ type Options struct {
 	StudioURL string
 }
 
+type ThemeDelta struct {
+	ID        string          `json:"id"`
+	Hash      string          `json:"hash"`
+	TokensCSS string          `json:"tokensCss"`
+	CraftCSS  string          `json:"craftCss"`
+	HookJS    string          `json:"-"`
+	Version   string          `json:"version"`
+	Themes    []ThemeManifest `json:"themes,omitempty"`
+}
+
+type bootPayloadWire struct {
+	Version            string          `json:"version"`
+	Platform           string          `json:"platform"`
+	Enabled            bool            `json:"enabled"`
+	Theme              string          `json:"theme"`
+	ThemeHash          string          `json:"themeHash,omitempty"`
+	Themes             json.RawMessage `json:"themes,omitempty"`
+	ThemeCSS           json.RawMessage `json:"themeCss,omitempty"`
+	ThemeTokensCSS     json.RawMessage `json:"themeTokensCss,omitempty"`
+	ThemeCraftCSS      json.RawMessage `json:"themeCraftCss,omitempty"`
+	Preset             string          `json:"preset"`
+	TelemetryLayout    string          `json:"telemetryLayout"`
+	TelemetryCacheMode string          `json:"telemetryCacheMode"`
+	DynamicBackground  bool            `json:"dynamicBackground"`
+	CSSText            string          `json:"cssText"`
+	CustomCSS          string          `json:"customCss"`
+	ThemeVars          map[string]any  `json:"themeVars"`
+	I18nDict           json.RawMessage `json:"i18nDict"`
+	Modules            map[string]any  `json:"modules"`
+	Selectors          map[string]any  `json:"selectors"`
+	UserConfig         bootUserConfig  `json:"userConfig"`
+	CustomJS           string          `json:"customJs"`
+	SidePane           bool            `json:"sidePane"`
+	StudioURL          string          `json:"studioUrl,omitempty"`
+}
+
+type lazyScriptPlan struct {
+	baseTemplate string
+	hooksCode    string
+	boot         bootPayloadWire
+}
+
+func assembleScript(plan *lazyScriptPlan) string {
+	if plan == nil {
+		return ""
+	}
+	bootJSON, err := shared.MarshalNoEscape(plan.boot)
+	if err != nil {
+		bootJSON = []byte("{}")
+	}
+	tpl := plan.baseTemplate
+	hookIdx := strings.Index(tpl, hooksPlaceholder)
+	bootIdx := strings.LastIndex(tpl, placeholder)
+	var b strings.Builder
+	b.Grow(len(tpl) + len(plan.hooksCode) + len(bootJSON) + 8)
+	pos := 0
+	if hookIdx >= 0 && (bootIdx < 0 || hookIdx < bootIdx) {
+		b.WriteString(tpl[:hookIdx])
+		b.WriteString(plan.hooksCode)
+		pos = hookIdx + len(hooksPlaceholder)
+	}
+	if bootIdx >= pos {
+		b.WriteString(tpl[pos:bootIdx])
+		b.WriteString("})(")
+		b.Write(bootJSON)
+		b.WriteString(");")
+		pos = bootIdx + len(placeholder)
+	}
+	b.WriteString(tpl[pos:])
+	return b.String()
+}
+
 type Controller struct {
 	opts Options
 
-	mu           sync.RWMutex
-	sig          string
-	script       string
-	patchVersion string
-	activeConfig ActiveConfig
+	mu               sync.RWMutex
+	sig              string
+	hasBuilt         bool
+	scriptBuilt      bool
+	scriptPlan       *lazyScriptPlan
+	nonThemeHash     string
+	nonThemeSum      []byte
+	nonThemeCacheKey string
+	cachedCoreKey    string
+	cachedBaseCSS    string
+	cachedBaseTpl    string
+	script           string
+	patchVersion     string
+	activeConfig     ActiveConfig
+	themeDelta       ThemeDelta
 }
 
 const (
@@ -595,8 +992,27 @@ func (c *Controller) UserDir() string { return filepath.Join(c.opts.RootDir, "us
 
 func (c *Controller) State() (ActiveConfig, string, string) {
 	c.mu.RLock()
-	defer c.mu.RUnlock()
+	if c.scriptBuilt || c.scriptPlan == nil {
+		cfg, script, ver := c.activeConfig, c.script, c.patchVersion
+		c.mu.RUnlock()
+		return cfg, script, ver
+	}
+	c.mu.RUnlock()
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.scriptBuilt && c.scriptPlan != nil {
+		c.script = assembleScript(c.scriptPlan)
+		c.scriptBuilt = true
+		c.scriptPlan = nil
+	}
 	return c.activeConfig, c.script, c.patchVersion
+}
+
+func (c *Controller) ConfigAndVersion() (ActiveConfig, string) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.activeConfig, c.patchVersion
 }
 
 func (c *Controller) Config() ActiveConfig {
@@ -605,11 +1021,27 @@ func (c *Controller) Config() ActiveConfig {
 	return c.activeConfig
 }
 
+func (c *Controller) PatchVersion() string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.patchVersion
+}
+
+func (c *Controller) ThemeDelta() (ThemeDelta, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if !c.activeConfig.Enabled || !c.activeConfig.ModuleOn("theme") || c.themeDelta.ID == "" {
+		return ThemeDelta{}, false
+	}
+	return c.themeDelta, true
+}
+
 type BootPayload struct {
 	Version            string            `json:"version"`
 	Platform           string            `json:"platform"`
 	Enabled            bool              `json:"enabled"`
 	Theme              string            `json:"theme"`
+	ThemeHash          string            `json:"themeHash,omitempty"`
 	Themes             []ThemeManifest   `json:"themes,omitempty"`
 	ThemeCSS           map[string]string `json:"themeCss,omitempty"`
 	ThemeTokensCSS     map[string]string `json:"themeTokensCss,omitempty"`
@@ -654,6 +1086,11 @@ func (c *Controller) RebuildIfNeeded() bool {
 }
 
 func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
+	structuralChanged, _, prefsChanged = c.RebuildStatus()
+	return structuralChanged, prefsChanged
+}
+
+func (c *Controller) RebuildStatus() (structuralChanged, themeOnly, prefsChanged bool) {
 	src := c.opts.Source
 	safe := c.opts.Cli.SafeMode
 	userDir := c.UserDir()
@@ -686,17 +1123,36 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		fmt.Sprintf("|safe:%v|cli:%s|sidePane:%v|studio:%s", safe, c.opts.Cli.Channel, c.opts.SidePane, c.opts.StudioURL)
 
 	c.mu.RLock()
-	unchanged := sig == c.sig && c.script != ""
+	unchanged := sig == c.sig && c.hasBuilt
+	prevCoreKey := c.cachedCoreKey
+	prevBaseCSS := c.cachedBaseCSS
+	prevBaseTpl := c.cachedBaseTpl
+	prevNTKey := c.nonThemeCacheKey
+	prevNTSum := c.nonThemeSum
+	prevNTHash := c.nonThemeHash
 	c.mu.RUnlock()
 	if unchanged {
-		return false, false
+		return false, false, false
 	}
 
-	if src.Dir == "" {
-		styleFiles = src.list("styles", ".css")
-		runtimeFiles = src.list("runtime", ".js")
+	embedded := src.isEmbedded()
+	var hasBaseCSSFile, hasI18nFiles, hasMetricsFile, hasGuardsFile bool
+	var themePacks []ThemePack
+	var embeddedList []ThemeManifest
+	if embedded {
+		styleFiles, runtimeFiles, hasBaseCSSFile, hasI18nFiles, hasMetricsFile, hasGuardsFile = loadEmbeddedFileMeta(src)
+		embeddedList = loadEmbeddedManifests(src)
+	} else {
+		if src.Dir == "" {
+			styleFiles = src.list("styles", ".css")
+			runtimeFiles = src.list("runtime", ".js")
+		}
+		themePacks = src.DiscoverThemes()
+		hasBaseCSSFile = src.exists("styles/00-base.css")
+		hasI18nFiles = src.exists("i18n.json") && src.exists("runtime/60-i18n-engine.js")
+		hasMetricsFile = src.exists("runtime/50-telemetry-ui.js")
+		hasGuardsFile = src.exists("runtime/10-guards.js")
 	}
-	themePacks := src.DiscoverThemes()
 
 	userCfg := map[string]any{}
 	if !safe {
@@ -718,7 +1174,12 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	if channel == "" {
 		channel = "auto"
 	}
-	themeID := ResolveThemeID(strOf(userCfg["theme"]), themePacks)
+	var themeID string
+	if embedded {
+		themeID = ResolveThemeIDFromManifests(strOf(userCfg["theme"]), embeddedList)
+	} else {
+		themeID = ResolveThemeID(strOf(userCfg["theme"]), themePacks)
+	}
 	preset := NormalizePreset(strOf(userCfg["preset"]))
 	telemetryLayout := "compact"
 	if strOf(userCfg["telemetryLayout"]) == "detailed" {
@@ -774,10 +1235,10 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		v, ok := state.Features[feature]
 		return !ok || v
 	}
-	hasTheme := installed("theme") && (src.exists("styles/00-base.css") || len(themePacks) > 0)
-	hasI18n := installed("i18n") && src.exists("i18n.json") && src.exists("runtime/60-i18n-engine.js")
-	hasMetrics := installed("metrics") && src.exists("runtime/50-telemetry-ui.js")
-	hasGuards := installed("fixes") && src.exists("runtime/10-guards.js")
+	hasTheme := installed("theme") && (hasBaseCSSFile || len(themePacks) > 0 || len(embeddedList) > 0)
+	hasI18n := installed("i18n") && hasI18nFiles
+	hasMetrics := installed("metrics") && hasMetricsFile
+	hasGuards := installed("fixes") && hasGuardsFile
 	if !hasTheme {
 		modules["theme"] = false
 	}
@@ -842,106 +1303,209 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		Endpoints:            endpoints,
 	}
 
-	var cssParts []string
-	for _, f := range styleFiles {
-		if feat, ok := FeatureOfCoreFile(f); ok && !installed(feat) {
-			continue
-		}
-		base := f[strings.LastIndex(f, "/")+1:]
-		if base == "30-telemetry.css" {
-			if !cfg.ModuleOn("metrics") {
+	themeModOff := false
+	if v, ok := modules["theme"].(bool); ok && !v {
+		themeModOff = true
+	}
+	coreKey := fmt.Sprintf("%s|ft:%v,%v,%v,%v|m:%v,%v",
+		coreSig, installed("theme"), installed("i18n"), installed("metrics"), installed("fixes"),
+		!themeModOff, cfg.ModuleOn("metrics"))
+
+	var baseCSS, baseTemplate string
+	if coreKey == prevCoreKey && prevBaseTpl != "" {
+		baseCSS = prevBaseCSS
+		baseTemplate = prevBaseTpl
+	} else {
+		var cssParts []string
+		for _, f := range styleFiles {
+			if feat, ok := FeatureOfCoreFile(f); ok && !installed(feat) {
 				continue
 			}
-		} else if v, ok := modules["theme"].(bool); ok && !v {
-			continue
+			base := f[strings.LastIndex(f, "/")+1:]
+			if base == "30-telemetry.css" {
+				if !cfg.ModuleOn("metrics") {
+					continue
+				}
+			} else if themeModOff {
+				continue
+			}
+			cssParts = append(cssParts, src.read(f))
 		}
-		cssParts = append(cssParts, src.read(f))
+		baseCSS = strings.Join(cssParts, "\n\n")
+
+		runtimeParts := make([]string, 0, len(runtimeFiles))
+		for _, f := range runtimeFiles {
+			if feat, ok := FeatureOfCoreFile(f); ok && !installed(feat) {
+				continue
+			}
+			runtimeParts = append(runtimeParts, src.read(f))
+		}
+		baseTemplate = strings.Join(runtimeParts, "\n")
 	}
-	baseCSS := strings.Join(cssParts, "\n\n")
+
 	customCSS := ""
 	if !safe && cfg.ModuleOn("customCss") {
 		customCSS = readText(filepath.Join(userDir, "custom.css"))
 	}
-	merged := map[string]string{}
+	var dictHash []byte
+	i18nDictRaw := json.RawMessage("{}")
 	if cfg.ModuleOn("i18n") {
-		var base map[string]any
-		_ = json.Unmarshal([]byte(shared.StripUtf8Bom(src.read("i18n.json"))), &base)
-		for k, v := range base {
-			if s, ok := v.(string); ok {
-				merged[k] = s
-			}
-		}
+		var overrideMap map[string]string
 		if !safe {
 			var override map[string]any
-			shared.ReadJSONFile(filepath.Join(userDir, "i18n.override.json"), &override)
-			for k, v := range NormalizeOverrideDict(override) {
-				merged[k] = v
+			if shared.ReadJSONFile(filepath.Join(userDir, "i18n.override.json"), &override) {
+				overrideMap = NormalizeOverrideDict(override)
 			}
 		}
+		if embedded {
+			baseDict, baseSum, baseRaw := loadEmbeddedI18n(src)
+			if len(overrideMap) == 0 {
+				dictHash = baseSum[:]
+				i18nDictRaw = baseRaw
+			} else {
+				merged := make(map[string]string, len(baseDict)+len(overrideMap))
+				for k, v := range baseDict {
+					merged[k] = v
+				}
+				for k, v := range overrideMap {
+					merged[k] = v
+				}
+				dictJSON, _ := json.Marshal(merged)
+				sum := sha256.Sum256(dictJSON)
+				dictHash = sum[:]
+				noEsc, _ := shared.MarshalNoEscape(merged)
+				i18nDictRaw = json.RawMessage(noEsc)
+			}
+		} else {
+			merged := map[string]string{}
+			var base map[string]any
+			_ = json.Unmarshal([]byte(shared.StripUtf8Bom(src.read("i18n.json"))), &base)
+			for k, v := range base {
+				if s, ok := v.(string); ok {
+					merged[k] = s
+				}
+			}
+			for k, v := range overrideMap {
+				merged[k] = v
+			}
+			dictJSON, _ := json.Marshal(merged)
+			sum := sha256.Sum256(dictJSON)
+			dictHash = sum[:]
+			noEsc, _ := shared.MarshalNoEscape(merged)
+			i18nDictRaw = json.RawMessage(noEsc)
+		}
+	} else {
+		sum := sha256.Sum256([]byte("{}"))
+		dictHash = sum[:]
 	}
+
 	customJS := ""
 	if !safe && cfg.ModuleOn("customJs") {
 		customJS = readText(filepath.Join(userDir, "custom.js"))
 	}
+	cfg.HasCustomJS = strings.TrimSpace(customJS) != ""
+
 	var themeManifests []ThemeManifest
-	var themeCSS map[string]string
-	var themeTokensCSS map[string]string
-	var themeCraftCSS map[string]string
+	var themesJSON []byte
+	var themesRaw json.RawMessage
+	var themeTokensCSSJSON []byte
+	var themeCraftCSSJSON []byte
+	var themeTokensRaw json.RawMessage
+	var themeCraftRaw json.RawMessage
 	hooksCode := ""
-	if cfg.ModuleOn("theme") && len(themePacks) > 0 {
-		themeManifests = make([]ThemeManifest, 0, len(themePacks))
+	var delta ThemeDelta
+	if cfg.ModuleOn("theme") && (len(themePacks) > 0 || len(embeddedList) > 0) {
 		var activePack *ThemePack
-		for i := range themePacks {
-			themeManifests = append(themeManifests, themePacks[i].Manifest)
-			if themePacks[i].Manifest.ID == themeID {
-				activePack = &themePacks[i]
+		if embedded {
+			if p, ok := loadEmbeddedThemePack(src, themeID); ok {
+				activePack = &p
 			}
+			themeManifests = embeddedManifests
+			themesJSON = embeddedManifestsRaw
+			themesRaw = embeddedManifestsRaw
+		} else {
+			for i := range themePacks {
+				if themePacks[i].Manifest.ID == themeID {
+					activePack = &themePacks[i]
+					break
+				}
+			}
+			if activePack == nil && len(themePacks) > 0 {
+				activePack = &themePacks[0]
+			}
+			themeManifests = make([]ThemeManifest, 0, len(themePacks))
+			for i := range themePacks {
+				themeManifests = append(themeManifests, themePacks[i].Manifest)
+			}
+			raw, _ := shared.MarshalNoEscape(themeManifests)
+			themesJSON = raw
+			themesRaw = json.RawMessage(raw)
 		}
-		if activePack == nil {
-			activePack = &themePacks[0]
+		if activePack != nil {
+			if !activePack.precomputed {
+				activePack.precompute()
+			}
+			activeID := activePack.Manifest.ID
+			hooksCode = activePack.compiledHook
+			themeTokensCSSJSON = activePack.tokensNoEscJSON
+			themeCraftCSSJSON = activePack.craftNoEscJSON
+			themeTokensRaw = activePack.tokensNoEscJSON
+			themeCraftRaw = activePack.craftNoEscJSON
+			delta = ThemeDelta{
+				ID:        activeID,
+				Hash:      activePack.deltaHash,
+				TokensCSS: activePack.tokenCSS,
+				CraftCSS:  activePack.craftCSS,
+				HookJS:    activePack.HookJS,
+				Themes:    themeManifests,
+			}
+		} else {
+			themesJSON = []byte("null")
+			themeTokensCSSJSON = []byte("null")
+			themeCraftCSSJSON = []byte("null")
 		}
-		activeID := activePack.Manifest.ID
-		themeTokensCSS = map[string]string{activeID: activePack.TokenCSS()}
-		themeCraftCSS = map[string]string{activeID: activePack.CraftCSS()}
-		// Leave themeCSS nil when dual-layer maps are populated to avoid duplicating the active theme CSS in bootJSON.
-		hooksCode = compileActiveThemeHook(themePacks, activeID)
+	} else {
+		themesJSON = []byte("null")
+		themeTokensCSSJSON = []byte("null")
+		themeCraftCSSJSON = []byte("null")
 	}
+	themeCSSJSON := []byte("null")
 
-	runtimeParts := make([]string, 0, len(runtimeFiles))
-	for _, f := range runtimeFiles {
-		if feat, ok := FeatureOfCoreFile(f); ok && !installed(feat) {
-			continue
-		}
-		runtimeParts = append(runtimeParts, src.read(f))
-	}
-	template := strings.Join(runtimeParts, "\n")
-	if strings.Contains(template, hooksPlaceholder) {
-		template = strings.Replace(template, hooksPlaceholder, hooksCode, 1)
-	}
-
-	dictJSON, _ := json.Marshal(merged)
-	themesJSON, _ := json.Marshal(themeManifests)
-	themeCSSJSON, _ := json.Marshal(themeCSS)
-	themeTokensCSSJSON, _ := json.Marshal(themeTokensCSS)
-	themeCraftCSSJSON, _ := json.Marshal(themeCraftCSS)
 	// Exclude telemetryLayout/telemetryCacheMode/dynamicBackground from patchVersion so switching them uses lightweight live patching instead of full re-injection.
-	cfgJSON, _ := json.Marshal(map[string]any{
-		"theme": themeID, "preset": preset, "modules": modules, "themeVars": themeVars, "selectors": selectors,
+	nonThemeCfgJSON, _ := json.Marshal(map[string]any{
+		"preset": preset, "modules": modules, "themeVars": themeVars, "selectors": selectors,
 	})
+	ntCacheKey := coreKey + "|" + fmt.Sprintf("%v|%v|%s", enabled, c.opts.SidePane, c.opts.StudioURL) +
+		"|" + string(themesJSON) + "|" + customCSS + "|" + string(dictHash) + "|" + customJS + "|" + string(nonThemeCfgJSON)
+
+	var nonThemeSum []byte
+	var nonThemeHash string
+	if ntCacheKey == prevNTKey && len(prevNTSum) > 0 {
+		nonThemeSum = prevNTSum
+		nonThemeHash = prevNTHash
+	} else {
+		nh := sha256.New()
+		fmt.Fprint(nh, enabled)
+		fmt.Fprint(nh, c.opts.SidePane)
+		nh.Write([]byte(c.opts.StudioURL))
+		nh.Write([]byte(baseTemplate))
+		nh.Write([]byte(baseCSS))
+		nh.Write(themesJSON)
+		nh.Write([]byte(customCSS))
+		nh.Write(dictHash)
+		nh.Write([]byte(customJS))
+		nh.Write(nonThemeCfgJSON)
+		nonThemeSum = nh.Sum(nil)
+		nonThemeHash = hex.EncodeToString(nonThemeSum)[:16]
+	}
+
 	h := sha256.New()
-	fmt.Fprint(h, enabled)
-	fmt.Fprint(h, c.opts.SidePane)
-	h.Write([]byte(c.opts.StudioURL))
-	h.Write([]byte(template))
-	h.Write([]byte(baseCSS))
-	h.Write(themesJSON)
+	h.Write(nonThemeSum)
+	h.Write([]byte(themeID))
+	h.Write([]byte(hooksCode))
 	h.Write(themeCSSJSON)
 	h.Write(themeTokensCSSJSON)
 	h.Write(themeCraftCSSJSON)
-	h.Write([]byte(customCSS))
-	h.Write(dictJSON)
-	h.Write([]byte(customJS))
-	h.Write(cfgJSON)
 	hash := hex.EncodeToString(h.Sum(nil))[:8]
 
 	channelTag := "stable"
@@ -949,58 +1513,68 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		channelTag = "insiders"
 	}
 	patchVersion := fmt.Sprintf("%s-%s-%s", agytheme.Version, channelTag, hash)
+	delta.Version = patchVersion
 
-	boot := BootPayload{
-		Version:            patchVersion,
-		Platform:           shared.Platform(),
-		Enabled:            enabled,
-		Theme:              themeID,
-		Themes:             themeManifests,
-		ThemeCSS:           themeCSS,
-		ThemeTokensCSS:     themeTokensCSS,
-		ThemeCraftCSS:      themeCraftCSS,
-		Preset:             preset,
-		TelemetryLayout:    telemetryLayout,
-		TelemetryCacheMode: telemetryCacheMode,
-		DynamicBackground:  dynamicBackground,
-		CSSText:            baseCSS,
-		CustomCSS:          customCSS,
-		ThemeVars:          themeVars,
-		I18nDict:           merged,
-		Modules:            modules,
-		Selectors:          selectors,
-		UserConfig: bootUserConfig{
-			Enabled: enabled, Channel: channel, Theme: themeID, Preset: preset,
-			TelemetryLayout: telemetryLayout, TelemetryCacheMode: telemetryCacheMode, DynamicBackground: dynamicBackground,
-			ContextLimit: contextLimit, Modules: modules, ThemeVars: themeVars,
+	plan := &lazyScriptPlan{
+		baseTemplate: baseTemplate,
+		hooksCode:    hooksCode,
+		boot: bootPayloadWire{
+			Version:            patchVersion,
+			Platform:           shared.Platform(),
+			Enabled:            enabled,
+			Theme:              themeID,
+			ThemeHash:          delta.Hash,
+			Themes:             themesRaw,
+			ThemeTokensCSS:     themeTokensRaw,
+			ThemeCraftCSS:      themeCraftRaw,
+			Preset:             preset,
+			TelemetryLayout:    telemetryLayout,
+			TelemetryCacheMode: telemetryCacheMode,
+			DynamicBackground:  dynamicBackground,
+			CSSText:            baseCSS,
+			CustomCSS:          customCSS,
+			ThemeVars:          themeVars,
+			I18nDict:           i18nDictRaw,
+			Modules:            modules,
+			Selectors:          selectors,
+			UserConfig: bootUserConfig{
+				Enabled: enabled, Channel: channel, Theme: themeID, Preset: preset,
+				TelemetryLayout: telemetryLayout, TelemetryCacheMode: telemetryCacheMode, DynamicBackground: dynamicBackground,
+				ContextLimit: contextLimit, Modules: modules, ThemeVars: themeVars,
+			},
+			CustomJS:  customJS,
+			SidePane:  c.opts.SidePane,
+			StudioURL: c.opts.StudioURL,
 		},
-		CustomJS:  customJS,
-		SidePane:  c.opts.SidePane,
-		StudioURL: c.opts.StudioURL,
-	}
-	bootJSON, err := shared.MarshalNoEscape(boot)
-	if err != nil {
-		bootJSON = []byte("{}")
-	}
-	script := template
-	if idx := strings.LastIndex(template, placeholder); idx >= 0 {
-		script = template[:idx] + "})(" + string(bootJSON) + ");" + template[idx+len(placeholder):]
 	}
 
 	c.mu.Lock()
-	hadScript := c.script != ""
+	hadScript := c.hasBuilt
 	prevPatch := c.patchVersion
+	prevNonTheme := c.nonThemeHash
+	prevEnabled := c.activeConfig.Enabled
 	prevLayout := c.activeConfig.TelemetryLayout
 	prevCache := c.activeConfig.TelemetryCacheMode
 	prevDynamic := c.activeConfig.DynamicBackground
 	c.activeConfig = cfg
-	c.script = script
+	c.hasBuilt = true
+	c.scriptBuilt = false
+	c.script = ""
+	c.scriptPlan = plan
+	c.cachedCoreKey = coreKey
+	c.cachedBaseCSS = baseCSS
+	c.cachedBaseTpl = baseTemplate
+	c.nonThemeCacheKey = ntCacheKey
+	c.nonThemeSum = nonThemeSum
 	c.patchVersion = patchVersion
+	c.nonThemeHash = nonThemeHash
+	c.themeDelta = delta
 	c.sig = sig
 	c.mu.Unlock()
 	structuralChanged = !hadScript || prevPatch != patchVersion
-	prefsChanged = hadScript && !structuralChanged && (prevLayout != telemetryLayout || prevCache != telemetryCacheMode || prevDynamic != dynamicBackground)
-	return structuralChanged, prefsChanged
+	themeOnly = hadScript && structuralChanged && prevEnabled && enabled && prevNonTheme == nonThemeHash && cfg.ModuleOn("theme") && delta.ID != ""
+	prefsChanged = hadScript && (!structuralChanged || themeOnly) && (prevLayout != telemetryLayout || prevCache != telemetryCacheMode || prevDynamic != dynamicBackground)
+	return structuralChanged, themeOnly, prefsChanged
 }
 
 func rawModsBool(userCfg map[string]any, key string) (bool, bool) {

@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -25,6 +27,7 @@ import (
 
 const (
 	SyncInterval        = 2500 * time.Millisecond
+	IdleSyncInterval    = 12500 * time.Millisecond
 	UpdateCheckInterval = 2 * time.Hour
 )
 
@@ -89,6 +92,65 @@ func SidecarLogFile(rootDir string) string {
 	return filepath.Join(rootDir, "logs", "sidecar.log")
 }
 
+func portFileStatSig(path string) string {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+	return strconv.FormatInt(fi.ModTime().UnixNano(), 10) + ":" + strconv.FormatInt(fi.Size(), 10)
+}
+
+// startPortFileWatcher watches the parent directories of DevToolsActivePort files and fires
+// onChange only when a DevToolsActivePort file itself is created, removed, or modified.
+func startPortFileWatcher(endpoints []bundle.Endpoint, onChange func()) (func(), bool) {
+	portFiles := make([]string, 0, len(endpoints))
+	dirs := make([]string, 0, len(endpoints))
+	seenFile := map[string]bool{}
+	seenDir := map[string]bool{}
+	for _, ep := range endpoints {
+		pf := strings.TrimSpace(ep.PortFile)
+		if pf == "" || seenFile[pf] {
+			continue
+		}
+		seenFile[pf] = true
+		portFiles = append(portFiles, pf)
+		dir := filepath.Dir(pf)
+		if dir != "" && !seenDir[dir] {
+			seenDir[dir] = true
+			dirs = append(dirs, dir)
+		}
+	}
+	if len(dirs) == 0 {
+		return nil, false
+	}
+
+	var mu sync.Mutex
+	sigs := make(map[string]string, len(portFiles))
+	for _, pf := range portFiles {
+		sigs[pf] = portFileStatSig(pf)
+	}
+
+	stop, ok := startConfigWatcher(dirs, func() {
+		changed := false
+		mu.Lock()
+		for _, pf := range portFiles {
+			cur := portFileStatSig(pf)
+			if cur != sigs[pf] {
+				sigs[pf] = cur
+				changed = true
+			}
+		}
+		mu.Unlock()
+		if changed {
+			onChange()
+		}
+	})
+	if !ok {
+		return nil, false
+	}
+	return stop, true
+}
+
 func readAutoUpdate(rootDir string) bool {
 	raw := map[string]any{}
 	if !shared.ReadJSONFile(filepath.Join(rootDir, "user", "config.json"), &raw) {
@@ -128,19 +190,42 @@ type Options struct {
 func WaitForPidLock(channel string, stop <-chan os.Signal) func() {
 	pidFile := PidFile(channel)
 	announced := false
+	confirmedPid := 0
+	backoffs := [...]time.Duration{
+		100 * time.Millisecond,
+		200 * time.Millisecond,
+		500 * time.Millisecond,
+		1 * time.Second,
+		5 * time.Second,
+	}
+	step := 0
 	for {
 		old := shared.ReadPidFile(pidFile)
-		if old <= 0 || old == os.Getpid() || !shared.IsConfirmedDaemonPid(old) {
+		if old <= 0 || old == os.Getpid() {
 			break
+		}
+		if old == confirmedPid {
+			if !shared.IsPidAlive(old) {
+				break
+			}
+		} else {
+			if !shared.IsConfirmedDaemonPid(old) {
+				break
+			}
+			confirmedPid = old
 		}
 		if !announced {
 			fmt.Printf("[Daemon] Another AgyTheme daemon (PID %d) is running; waiting for it to exit.\n", old)
 			announced = true
 		}
+		wait := backoffs[step]
+		if step < len(backoffs)-1 {
+			step++
+		}
 		select {
 		case <-stop:
 			os.Exit(0)
-		case <-time.After(5 * time.Second):
+		case <-time.After(wait):
 		}
 	}
 	_ = os.MkdirAll(filepath.Dir(pidFile), 0o700)
@@ -158,7 +243,8 @@ func Run(opts Options) {
 	sidePane := false
 	studioURL := ""
 	syncNow := make(chan struct{}, 1)
-	var mgr *cdp.Manager
+	var mgrPtr atomic.Pointer[cdp.Manager]
+	var lastAPISaveNano atomic.Int64
 	var upd *updater.Updater
 	if opts.Sidecar && !opts.Cli.RunOnce {
 		pluginDir := installer.PluginDir(installer.DefaultPluginsDir())
@@ -174,46 +260,56 @@ func Run(opts Options) {
 			StudioPage: bundle.NewStudioPage(opts.Source),
 			Updater:    upd,
 			OnConfigChanged: func() {
+				lastAPISaveNano.Store(time.Now().UnixNano())
 				select {
 				case syncNow <- struct{}{}:
 				default:
 				}
 			},
 			Doctor: func() pane.DoctorStatus {
+				m := mgrPtr.Load()
 				attached := 0
-				if mgr != nil {
-					attached = mgr.AttachedCount()
+				if m != nil {
+					attached = m.AttachedCount()
 				}
 				if attached > 0 {
 					return pane.DoctorStatus{OK: true, Summary: "运行正常 · CDP 已连接", CdpReachable: true}
 				}
-				if mgr != nil && mgr.HasPendingRelaunch() {
+				if m != nil && m.HasPendingRelaunch() {
 					return pane.DoctorStatus{OK: false, Summary: "等待对话空闲后自动连接", CdpReachable: false, PendingRelaunch: true}
 				}
 				return pane.DoctorStatus{OK: false, Summary: "未连接到 Antigravity 调试端口", CdpReachable: false}
 			},
 			Relaunch: func(force bool) (bool, error) {
-				if mgr == nil {
+				m := mgrPtr.Load()
+				if m == nil {
 					return false, fmt.Errorf("服务尚未就绪")
 				}
-				return mgr.RelaunchHost(force)
+				return m.RelaunchHost(force)
 			},
 			Metrics: func(cid string) (*metrics.Payload, bool) {
-				if mgr == nil {
+				m := mgrPtr.Load()
+				if m == nil {
 					return nil, false
 				}
-				return mgr.MetricsPayload(cid)
+				return m.MetricsPayload(cid)
 			},
 			WatchCid: func(cid string) {
-				if mgr != nil {
-					mgr.WatchPaneCid(cid)
+				if m := mgrPtr.Load(); m != nil {
+					m.WatchPaneCid(cid)
+				}
+			},
+			SetPaneWatched: func(cids []string) {
+				if m := mgrPtr.Load(); m != nil {
+					m.SetPaneWatched(cids)
 				}
 			},
 			Subscribe: func() (<-chan string, func()) {
-				if mgr == nil {
+				m := mgrPtr.Load()
+				if m == nil {
 					return nil, func() {}
 				}
-				return mgr.SubscribeMetrics()
+				return m.SubscribeMetrics()
 			},
 		}
 		if addr, stop, err := pane.ListenFromEnvWithAPI(bundle.NewPanePage(opts.Source), api); err == nil {
@@ -229,7 +325,8 @@ func Run(opts Options) {
 	}
 	ctrl := bundle.NewController(bundle.Options{RootDir: opts.RootDir, Source: opts.Source, Cli: opts.Cli, SidePane: sidePane, StudioURL: studioURL})
 	ls := metrics.NewLSClientFromEnv()
-	mgr = cdp.NewManager(ctrl, ls, opts.Cli.RunOnce, opts.Cli.SafeMode)
+	mgr := cdp.NewManager(ctrl, ls, opts.Cli.RunOnce, opts.Cli.SafeMode)
+	mgrPtr.Store(mgr)
 	if opts.Sidecar && !opts.Cli.RunOnce {
 		logPath := SidecarLogFile(opts.RootDir)
 		redirectSidecarOutput(logPath)
@@ -262,7 +359,8 @@ func Run(opts Options) {
 		mgr.LogTrim()
 	}
 	ctrl.RebuildIfNeeded()
-	cfg, _, patchVersion := ctrl.State()
+	cfg := ctrl.Config()
+	patchVersion := ctrl.PatchVersion()
 	mode := "daemon"
 	if opts.Sidecar {
 		mode = "sidecar"
@@ -294,14 +392,72 @@ func Run(opts Options) {
 			}
 		}()
 	}
-	ticker := time.NewTicker(SyncInterval)
+	stopWatch, watching := startConfigWatcher([]string{ctrl.UserDir(), opts.RootDir}, func() {
+		// Suppress self-write echo right after /api/settings already woke syncNow.
+		if time.Now().UnixNano()-lastAPISaveNano.Load() < int64(150*time.Millisecond) {
+			return
+		}
+		select {
+		case syncNow <- struct{}{}:
+		default:
+		}
+	})
+	defer stopWatch()
+
+	// Watch DevToolsActivePort parent directories only while detached so Antigravity launches attach immediately without noise during normal use.
+	var stopPortWatch func()
+	syncPortWatch := func() {
+		if mgr.AttachedCount() > 0 {
+			if stopPortWatch != nil {
+				stopPortWatch()
+				stopPortWatch = nil
+			}
+			return
+		}
+		if stopPortWatch == nil {
+			stopPortWatch, _ = startPortFileWatcher(ctrl.Config().Endpoints, func() {
+				select {
+				case syncNow <- struct{}{}:
+				default:
+				}
+			})
+		}
+	}
+	syncPortWatch()
+	defer func() {
+		if stopPortWatch != nil {
+			stopPortWatch()
+		}
+	}()
+
+	curInterval := SyncInterval
+	if watching && mgr.AttachedCount() > 0 {
+		curInterval = IdleSyncInterval
+	}
+	ticker := time.NewTicker(curInterval)
 	defer ticker.Stop()
+	adjustInterval := func() {
+		syncPortWatch()
+		if !watching {
+			return
+		}
+		want := SyncInterval
+		if mgr.AttachedCount() > 0 {
+			want = IdleSyncInterval
+		}
+		if want != curInterval {
+			curInterval = want
+			ticker.Reset(want)
+		}
+	}
 	for {
 		select {
 		case <-ticker.C:
 			mgr.Sync()
+			adjustInterval()
 		case <-syncNow:
 			mgr.Sync()
+			adjustInterval()
 		}
 	}
 }

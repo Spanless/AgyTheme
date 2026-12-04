@@ -11,12 +11,34 @@ import (
 type jnum float64
 
 func (n *jnum) UnmarshalJSON(b []byte) error {
-	s := strings.Trim(string(b), `"`)
-	if s == "" || s == "null" {
+	for len(b) > 0 && b[0] == '"' {
+		b = b[1:]
+	}
+	for len(b) > 0 && b[len(b)-1] == '"' {
+		b = b[:len(b)-1]
+	}
+	if len(b) == 0 || (len(b) == 4 && b[0] == 'n' && b[1] == 'u' && b[2] == 'l' && b[3] == 'l') {
 		*n = 0
 		return nil
 	}
-	f, err := strconv.ParseFloat(s, 64)
+	// Fast path for non-negative decimal integers (99%+ of protobuf token counters).
+	if len(b) <= 18 {
+		var u uint64
+		allDigits := true
+		for i := 0; i < len(b); i++ {
+			c := b[i]
+			if c < '0' || c > '9' {
+				allDigits = false
+				break
+			}
+			u = u*10 + uint64(c-'0')
+		}
+		if allDigits {
+			*n = jnum(u)
+			return nil
+		}
+	}
+	f, err := strconv.ParseFloat(string(b), 64)
 	if err != nil {
 		return nil
 	}
@@ -144,7 +166,39 @@ type wireGen struct {
 
 const retryReasonAPI = "RETRY_REASON_API_RETRYABLE"
 
-func (w *wireGen) genItem(idx int64) GenItem {
+func rawTokenBreakdownEqual(a, b *rawTokenBreakdown) bool {
+	if a == b {
+		return true
+	}
+	if a == nil || b == nil || a.Total != b.Total || len(a.Groups) != len(b.Groups) {
+		return false
+	}
+	for i := range a.Groups {
+		ga, gb := &a.Groups[i], &b.Groups[i]
+		if ga.Name != gb.Name || ga.Type != gb.Type || ga.Source != gb.Source || ga.Tokens != gb.Tokens || len(ga.Children) != len(gb.Children) {
+			return false
+		}
+		for j := range ga.Children {
+			if ga.Children[j] != gb.Children[j] {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (w *wireGen) breakdown() *rawTokenBreakdown {
+	tb := w.ChatModel.ChatStartMetadata.ContextWindowMetadata.TokenBreakdown
+	if tb == nil || len(tb.Groups) == 0 {
+		return nil
+	}
+	return &rawTokenBreakdown{
+		Groups: toRawTokenGroups(tb.Groups),
+		Total:  float64(tb.TotalTokens),
+	}
+}
+
+func (w *wireGen) genItem(idx int64, includeBreakdown bool) GenItem {
 	cm := &w.ChatModel
 	u := cm.Usage
 	ttft := durationSec(cm.TimeToFirstToken)
@@ -173,11 +227,8 @@ func (w *wireGen) genItem(idx int64) GenItem {
 		TotDur:     ttft + stream,
 	}
 	g.Ctx = g.InTok + g.CacheWrite + g.CacheRead
-	if tb := cm.ChatStartMetadata.ContextWindowMetadata.TokenBreakdown; tb != nil && len(tb.Groups) > 0 {
-		g.Breakdown = &rawTokenBreakdown{
-			Groups: toRawTokenGroups(tb.Groups),
-			Total:  float64(tb.TotalTokens),
-		}
+	if includeBreakdown {
+		g.Breakdown = w.breakdown()
 	}
 	if n := len(cm.RetryInfos); n > 0 {
 		last := cm.RetryInfos[n-1]
@@ -208,6 +259,25 @@ type GenItem struct {
 }
 
 func (g *GenItem) apiFailure() bool { return g.APIError && g.ErrMsg != "" && !IsCancelText(g.ErrMsg) }
+
+func (g *GenItem) same(o *GenItem) bool {
+	return g.Idx == o.Idx &&
+		g.InTok == o.InTok &&
+		g.OutTok == o.OutTok &&
+		g.CacheWrite == o.CacheWrite &&
+		g.CacheRead == o.CacheRead &&
+		g.Ctx == o.Ctx &&
+		g.MaxCtx == o.MaxCtx &&
+		g.MaxStepIdx == o.MaxStepIdx &&
+		g.ModelName == o.ModelName &&
+		g.ThinkTok == o.ThinkTok &&
+		g.RespTok == o.RespTok &&
+		g.TTFT == o.TTFT &&
+		g.Stream == o.Stream &&
+		g.TotDur == o.TotDur &&
+		g.ErrMsg == o.ErrMsg &&
+		g.APIError == o.APIError
+}
 
 const (
 	stepTypeUserInput       = "CORTEX_STEP_TYPE_USER_INPUT"
@@ -289,14 +359,28 @@ type stepInfo struct {
 
 func (s *stepInfo) settled() bool { return !isActiveStatus(s.Status) }
 
-func parseStep(raw json.RawMessage) stepInfo {
-	var w wireStep
-	_ = json.Unmarshal(raw, &w)
+func (s *stepInfo) sameStruct(o *stepInfo) bool {
+	return s.Type == o.Type &&
+		s.Status == o.Status &&
+		s.StartMs == o.StartMs &&
+		s.ErrText == o.ErrText &&
+		s.RetryErr == o.RetryErr &&
+		s.CpMetaIdx == o.CpMetaIdx &&
+		s.SummaryBytes == o.SummaryBytes &&
+		s.ToolName == o.ToolName &&
+		s.ToolSource == o.ToolSource
+}
+
+func (s *stepInfo) sameMeta(o *stepInfo) bool {
+	return s.Type == o.Type && s.ToolName == o.ToolName && s.ToolSource == o.ToolSource
+}
+
+func (w *wireStep) toStepInfo(rawLen int) stepInfo {
 	s := stepInfo{
 		Type:         w.Type,
 		Status:       w.Status,
 		StartMs:      timestampMs(w.Metadata.CreatedAt),
-		Bytes:        len(raw),
+		Bytes:        rawLen,
 		CpMetaIdx:    -1,
 		SummaryBytes: -1,
 		ToolSource:   strings.TrimSpace(w.Metadata.ToolSource),
@@ -323,6 +407,12 @@ func parseStep(raw json.RawMessage) stepInfo {
 		s.SummaryBytes = len(*w.Checkpoint.SessionSummary)
 	}
 	return s
+}
+
+func parseStep(raw json.RawMessage) stepInfo {
+	var w wireStep
+	_ = json.Unmarshal(raw, &w)
+	return w.toStepInfo(len(raw))
 }
 
 type agentStateUpdate struct {

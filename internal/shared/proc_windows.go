@@ -10,6 +10,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -58,12 +59,52 @@ func detachProcess(cmd *exec.Cmd) {
 }
 
 func processCommandLine(pid int) string {
+	if pid > 0 {
+		if h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid)); err == nil {
+			var buf [windows.MAX_LONG_PATH]uint16
+			size := uint32(len(buf))
+			qerr := windows.QueryFullProcessImageName(h, 0, &buf[0], &size)
+			_ = windows.CloseHandle(h)
+			if qerr == nil && size > 0 {
+				return strings.ToLower(windows.UTF16ToString(buf[:size]))
+			}
+		}
+	}
 	res := RunCmd(1500*time.Millisecond, "tasklist", "/FI", "PID eq "+strconv.Itoa(pid), "/FO", "CSV", "/NH")
 	out := strings.ToLower(res.Stdout)
 	if !strings.Contains(out, "\""+strconv.Itoa(pid)+"\"") {
 		return ""
 	}
 	return out
+}
+
+// FindWindowsPidsByImageNames enumerates matching PIDs in-process via CreateToolhelp32Snapshot,
+// avoiding repeated tasklist.exe child-process spawns on polling ticks.
+func FindWindowsPidsByImageNames(names []string) ([]int, bool) {
+	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return nil, false
+	}
+	defer windows.CloseHandle(snap)
+	var pe windows.ProcessEntry32
+	pe.Size = uint32(unsafe.Sizeof(pe))
+	if err := windows.Process32First(snap, &pe); err != nil {
+		return nil, false
+	}
+	var pids []int
+	for {
+		exe := windows.UTF16ToString(pe.ExeFile[:])
+		for _, want := range names {
+			if strings.EqualFold(exe, want) {
+				pids = append(pids, int(pe.ProcessID))
+				break
+			}
+		}
+		if err := windows.Process32Next(snap, &pe); err != nil {
+			break
+		}
+	}
+	return pids, true
 }
 
 func SpawnBreakaway(exe string, args ...string) (int, error) {

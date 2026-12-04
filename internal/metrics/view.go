@@ -2,6 +2,7 @@ package metrics
 
 import (
 	"math"
+	"slices"
 	"sort"
 )
 
@@ -131,17 +132,71 @@ func turnOf(stepIdx float64, userStepIdxs []int64) int {
 	return i
 }
 
-func median(xs []float64) float64 {
-	if len(xs) == 0 {
+func medianInPlace(s []float64) float64 {
+	n := len(s)
+	if n == 0 {
 		return 0
 	}
-	s := append([]float64(nil), xs...)
-	sort.Float64s(s)
-	n := len(s)
+	slices.Sort(s)
 	if n%2 == 1 {
 		return s[n/2]
 	}
 	return (s[n/2-1] + s[n/2]) / 2
+}
+
+func medianSortedPlusOne(s []float64, extra float64, hasExtra bool) float64 {
+	if !hasExtra {
+		n := len(s)
+		if n == 0 {
+			return 0
+		}
+		if n%2 == 1 {
+			return s[n/2]
+		}
+		return (s[n/2-1] + s[n/2]) / 2
+	}
+	n := len(s) + 1
+	pos, _ := slices.BinarySearch(s, extra)
+	at := func(k int) float64 {
+		if k < pos {
+			return s[k]
+		}
+		if k == pos {
+			return extra
+		}
+		return s[k-1]
+	}
+	if n%2 == 1 {
+		return at(n / 2)
+	}
+	return (at(n/2-1) + at(n/2)) / 2
+}
+
+func insertSortedFloat(s []float64, v float64) []float64 {
+	pos, _ := slices.BinarySearch(s, v)
+	s = append(s, 0)
+	copy(s[pos+1:], s[pos:])
+	s[pos] = v
+	return s
+}
+
+type sessionAccum struct {
+	in, cw, cr, out, think, resp, streamDur, dur float64
+	peak                                         float64
+	errors                                       int
+	ttftsSorted                                  []float64
+	tpssSorted                                   []float64
+	extraTTFT                                    float64
+	hasExtraTTFT                                 bool
+	extraTps                                     float64
+	hasExtraTps                                  bool
+}
+
+func median(xs []float64) float64 {
+	if len(xs) == 0 {
+		return 0
+	}
+	return medianInPlace(append([]float64(nil), xs...))
 }
 
 func compactionDrop(prev, cur float64) bool {
@@ -185,16 +240,60 @@ type viewInput struct {
 	stepStartMs     map[int64]float64
 	breakdown       []ContextBreakdownGroup
 	breakdownTotal  float64
+	preSess         *sessionAccum
 }
 
 func BuildView(in viewInput) *View {
 	valid := in.valid
 	n := len(valid)
-	calls := make([]CallView, n)
+	histStart := max(0, n-HistoryLimit)
+	histLen := n - histStart
+	hist := make([]CallView, histLen)
 	cpPos := 0
-	for i, g := range valid {
-		calls[i] = makeCallView(i+1, g, in.userStepIdxs)
-		calls[i].At = in.stepStartMs[int64(g.MaxStepIdx)]
+	if histStart > 0 && len(in.checkpointIdxs) > 0 {
+		prevStep := valid[histStart-1].MaxStepIdx
+		cpPos = sort.Search(len(in.checkpointIdxs), func(j int) bool {
+			return float64(in.checkpointIdxs[j]) > prevStep
+		})
+	}
+	uPos := 0
+	nUser := len(in.userStepIdxs)
+	prevStepCursor := -1.0
+	for k := 0; k < histLen; k++ {
+		i := histStart + k
+		g := valid[i]
+		turnNum := 0
+		if g.MaxStepIdx >= 0 && nUser > 0 {
+			if g.MaxStepIdx >= prevStepCursor {
+				for uPos < nUser && float64(in.userStepIdxs[uPos]) <= g.MaxStepIdx {
+					uPos++
+				}
+				turnNum = uPos
+				prevStepCursor = g.MaxStepIdx
+			} else {
+				turnNum = turnOf(g.MaxStepIdx, in.userStepIdxs)
+				uPos = turnNum
+				prevStepCursor = g.MaxStepIdx
+			}
+		}
+		hist[k] = CallView{
+			N:     i + 1,
+			Turn:  turnNum,
+			Model: g.ModelName,
+			TTFT:  round2(g.TTFT),
+			Gen:   round2(g.Stream),
+			Dur:   round2(g.TotDur),
+			Tps:   round1(callTps(g)),
+			In:    g.InTok,
+			CW:    g.CacheWrite,
+			CR:    g.CacheRead,
+			Ctx:   g.Ctx,
+			Out:   g.OutTok,
+			Think: g.ThinkTok,
+			Resp:  g.RespTok,
+			Hit:   pctOf(g.CacheRead, g.Ctx),
+			At:    in.stepStartMs[int64(g.MaxStepIdx)],
+		}
 		if i == 0 {
 			continue
 		}
@@ -203,13 +302,13 @@ func BuildView(in viewInput) *View {
 			cpPos++
 		}
 		if cpPos < len(in.checkpointIdxs) && g.MaxStepIdx >= 0 && float64(in.checkpointIdxs[cpPos]) <= g.MaxStepIdx {
-			calls[i].Cp = true
+			hist[k].Cp = true
 		}
 		if compactionDrop(valid[i-1].Ctx, g.Ctx) {
-			calls[i].Cp = true
+			hist[k].Cp = true
 		}
 	}
-	last := calls[n-1]
+	last := hist[histLen-1]
 	lastG := valid[n-1]
 
 	limit := in.contextLimit
@@ -224,20 +323,75 @@ func BuildView(in viewInput) *View {
 	case pct >= 75:
 		level = "warn"
 	}
+	sess := SessionView{Turns: len(in.userStepIdxs), Calls: n}
 	peak := 0.0
-	for _, g := range valid {
-		peak = math.Max(peak, g.Ctx)
+	if ps := in.preSess; ps != nil {
+		peak = ps.peak
+		sess.In = ps.in
+		sess.CW = ps.cw
+		sess.CR = ps.cr
+		sess.Out = ps.out
+		sess.Think = ps.think
+		sess.Resp = ps.resp
+		sess.StreamDur = ps.streamDur
+		sess.Dur = ps.dur
+		sess.Errors = ps.errors
+		sess.Prompt = sess.In + sess.CW + sess.CR
+		sess.Hit = pctOf(sess.CR, sess.Prompt)
+		sess.StreamDur = round2(sess.StreamDur)
+		sess.Dur = round2(sess.Dur)
+		sess.TTFTMed = round2(medianSortedPlusOne(ps.ttftsSorted, ps.extraTTFT, ps.hasExtraTTFT))
+		sess.TpsMed = round1(medianSortedPlusOne(ps.tpssSorted, ps.extraTps, ps.hasExtraTps))
+	} else {
+		ttfts := make([]float64, 0, n)
+		tpss := make([]float64, 0, n)
+		for i := range valid {
+			g := &valid[i]
+			if g.Ctx > peak {
+				peak = g.Ctx
+			}
+			sess.In += g.InTok
+			sess.CW += g.CacheWrite
+			sess.CR += g.CacheRead
+			sess.Out += g.OutTok
+			sess.Think += g.ThinkTok
+			sess.Resp += g.RespTok
+			sess.StreamDur += g.Stream
+			sess.Dur += g.TotDur
+			if g.TTFT > 0 {
+				ttfts = append(ttfts, g.TTFT)
+			}
+			if t := callTps(*g); t > 0 {
+				tpss = append(tpss, t)
+			}
+		}
+		for i := range in.all {
+			if in.all[i].apiFailure() {
+				sess.Errors++
+			}
+		}
+		sess.Prompt = sess.In + sess.CW + sess.CR
+		sess.Hit = pctOf(sess.CR, sess.Prompt)
+		sess.StreamDur = round2(sess.StreamDur)
+		sess.Dur = round2(sess.Dur)
+		sess.TTFTMed = round2(medianInPlace(ttfts))
+		sess.TpsMed = round1(medianInPlace(tpss))
 	}
-	segStart := 0
-	for i := n - 1; i > 0; i-- {
-		if calls[i].Cp {
-			segStart = i
+
+	// Growth only inspects the trailing 10 deltas, which always lie inside hist (HistoryLimit = 64).
+	segStart := histStart
+	for k := histLen - 1; k > 0; k-- {
+		if hist[k].Cp {
+			segStart = histStart + k
 			break
 		}
 	}
 	from := n - 11
 	if from < segStart {
 		from = segStart
+	}
+	if from < 0 {
+		from = 0
 	}
 	growth, growthN, callsLeft := 0.0, 0, -1
 	if deltas := n - 1 - from; deltas >= 3 {
@@ -282,41 +436,6 @@ func BuildView(in viewInput) *View {
 	turn.StreamDur = round2(turn.StreamDur)
 	turn.Dur = round2(turn.Dur)
 
-	sess := SessionView{Turns: len(in.userStepIdxs), Calls: n}
-	ttfts := make([]float64, 0, n)
-	tpss := make([]float64, 0, n)
-	for _, g := range valid {
-		sess.In += g.InTok
-		sess.CW += g.CacheWrite
-		sess.CR += g.CacheRead
-		sess.Out += g.OutTok
-		sess.Think += g.ThinkTok
-		sess.Resp += g.RespTok
-		sess.StreamDur += g.Stream
-		sess.Dur += g.TotDur
-		if g.TTFT > 0 {
-			ttfts = append(ttfts, g.TTFT)
-		}
-		if t := callTps(g); t > 0 {
-			tpss = append(tpss, t)
-		}
-	}
-	for _, g := range in.all {
-		if g.apiFailure() {
-			sess.Errors++
-		}
-	}
-	sess.Prompt = sess.In + sess.CW + sess.CR
-	sess.Hit = pctOf(sess.CR, sess.Prompt)
-	sess.StreamDur = round2(sess.StreamDur)
-	sess.Dur = round2(sess.Dur)
-	sess.TTFTMed = round2(median(ttfts))
-	sess.TpsMed = round1(median(tpss))
-
-	hist := calls
-	if len(hist) > HistoryLimit {
-		hist = hist[len(hist)-HistoryLimit:]
-	}
 	cacheMode := "session"
 	if in.cacheMode == "step" {
 		cacheMode = "step"
@@ -327,6 +446,6 @@ func BuildView(in viewInput) *View {
 		Ctx:       ctx,
 		Turn:      turn,
 		Session:   sess,
-		History:   append([]CallView(nil), hist...),
+		History:   hist,
 	}
 }

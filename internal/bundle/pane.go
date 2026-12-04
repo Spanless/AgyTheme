@@ -8,13 +8,15 @@ import (
 var (
 	paneStyles    = []string{"styles/30-telemetry.css", "pane/dock.css", "pane/pane.css"}
 	paneScripts   = []string{"runtime/45-telemetry-render.js", "pane/dock-render.js", "pane/pane.js"}
+	paneAssets    = append(append([]string{}, paneStyles...), paneScripts...)
 	studioStyles  = []string{"studio/studio.css"}
 	studioScripts = []string{"studio/studio.js"}
+	studioAssets  = append(append([]string{}, studioStyles...), studioScripts...)
 )
 
 type PanePage struct {
 	src  Source
-	mu   sync.Mutex
+	mu   sync.RWMutex
 	sig  string
 	page []byte
 }
@@ -24,7 +26,16 @@ func NewPanePage(src Source) *PanePage { return &PanePage{src: src} }
 func (p *PanePage) Source() Source { return p.src }
 
 func (p *PanePage) Bytes() []byte {
-	sig := p.src.sig(append(append([]string{}, paneStyles...), paneScripts...))
+	if p.src.Dir == "" {
+		p.mu.RLock()
+		if p.page != nil {
+			page := p.page
+			p.mu.RUnlock()
+			return page
+		}
+		p.mu.RUnlock()
+	}
+	sig := p.src.sig(paneAssets)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.page == nil || sig != p.sig {
@@ -36,7 +47,7 @@ func (p *PanePage) Bytes() []byte {
 
 type StudioPage struct {
 	src  Source
-	mu   sync.Mutex
+	mu   sync.RWMutex
 	sig  string
 	page []byte
 }
@@ -44,7 +55,16 @@ type StudioPage struct {
 func NewStudioPage(src Source) *StudioPage { return &StudioPage{src: src} }
 
 func (p *StudioPage) Bytes() []byte {
-	sig := p.src.sig(append(append([]string{}, studioStyles...), studioScripts...))
+	if p.src.Dir == "" {
+		p.mu.RLock()
+		if p.page != nil {
+			page := p.page
+			p.mu.RUnlock()
+			return page
+		}
+		p.mu.RUnlock()
+	}
+	sig := p.src.sig(studioAssets)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.page == nil || sig != p.sig {
