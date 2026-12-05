@@ -20,15 +20,20 @@ func DefaultTargetDir() string {
 	return filepath.Join(home, ".gemini", "antigravity", InstallDirName)
 }
 
-func BinaryName() string {
-	if runtime.GOOS == "windows" {
+func BinaryNameForOS(goos string) string {
+	if strings.EqualFold(strings.TrimSpace(goos), "windows") {
 		return binaryBaseName + ".exe"
 	}
 	return binaryBaseName
 }
 
+func BinaryName() string {
+	return BinaryNameForOS(runtime.GOOS)
+}
+
 func StopRunningDaemonProcesses() []int {
 	stopped := []int{}
+	var activePaths []string
 	dirs := []string{shared.RuntimeDir()}
 	if tmp := os.TempDir(); tmp != "" && tmp != dirs[0] {
 		dirs = append(dirs, tmp)
@@ -44,15 +49,20 @@ func StopRunningDaemonProcesses() []int {
 				continue
 			}
 			pidPath := filepath.Join(dir, name)
-			pid := shared.ReadPidFile(pidPath)
-			if shared.IsConfirmedDaemonPid(pid) && shared.TerminatePid(pid) == nil {
-				stopped = append(stopped, pid)
+			pid, active := shared.ReadActiveLockPid(pidPath)
+			if active && pid > 0 && pid != os.Getpid() {
+				if shared.TerminatePid(pid) == nil {
+					stopped = append(stopped, pid)
+					activePaths = append(activePaths, pidPath)
+				}
 			}
-			_ = os.Remove(pidPath)
 		}
 	}
-	for _, pid := range stopped {
-		for i := 0; i < 20 && shared.IsPidAlive(pid); i++ {
+	for _, pidPath := range activePaths {
+		for i := 0; i < 20; i++ {
+			if _, active := shared.ReadActiveLockPid(pidPath); !active {
+				break
+			}
 			shared.SleepMs(100)
 		}
 	}

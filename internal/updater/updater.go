@@ -17,16 +17,43 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	agytheme "github.com/Spanless/AgyTheme"
-	"github.com/Spanless/AgyTheme/internal/bundle"
 	"github.com/Spanless/AgyTheme/internal/installer"
 	"github.com/Spanless/AgyTheme/internal/shared"
 )
+
+type persistedState struct {
+	Version        string          `json:"version,omitempty"`
+	PrevVersion    string          `json:"prevVersion,omitempty"`
+	Features       map[string]bool `json:"features,omitempty"`
+	RolledBackFrom string          `json:"rolledBackFrom,omitempty"`
+}
+
+// UpdateLockFile returns the OS advisory lock path shared across Sidecar, MCP Server, and CLI update/install/rollback operations.
+func UpdateLockFile() string {
+	return filepath.Join(shared.RuntimeDir(), "agytheme-update.lock")
+}
+
+// AcquireUpdateLock acquires the cross-process OS advisory lock for binary swap operations.
+func AcquireUpdateLock() (*shared.InstanceLock, error) {
+	lock, holder, ok, err := shared.TryAcquireInstanceLock(UpdateLockFile())
+	if err != nil {
+		return nil, fmt.Errorf("无法获取更新锁: %w", err)
+	}
+	if !ok {
+		if holder > 0 {
+			return nil, fmt.Errorf("另一个 AgyTheme 进程 (PID %d) 正在执行更新或回滚，请稍候", holder)
+		}
+		return nil, errors.New("另一个 AgyTheme 进程正在执行更新或回滚，请稍候")
+	}
+	return lock, nil
+}
 
 const (
 	DefaultAPIBaseURL = "https://api.github.com/repos/Spanless/AgyTheme"
@@ -74,9 +101,10 @@ type Status struct {
 }
 
 type RollbackResult struct {
-	Version     string `json:"version"`
-	PrevVersion string `json:"prevVersion,omitempty"`
-	RestoredTo  string `json:"restoredTo"`
+	Version        string `json:"version"`
+	PrevVersion    string `json:"prevVersion,omitempty"`
+	RestoredTo     string `json:"restoredTo"`
+	MetadataSynced bool   `json:"metadataSynced"`
 }
 
 type Config struct {
@@ -134,12 +162,30 @@ func (u *Updater) Status() Status {
 	return u.status
 }
 
+func (u *Updater) currentVersion() string {
+	u.mu.Lock()
+	v := u.cfg.CurrentVersion
+	u.mu.Unlock()
+	return normalizeVer(v)
+}
+
+func (u *Updater) rolledBackVersion() string {
+	var st persistedState
+	if shared.ReadJSONFile(filepath.Join(u.cfg.RootDir, "state.json"), &st) {
+		return normalizeVer(st.RolledBackFrom)
+	}
+	u.mu.Lock()
+	v := u.rolledBackFrom
+	u.mu.Unlock()
+	return normalizeVer(v)
+}
+
 func (u *Updater) PrevVersion() string {
 	prev := installer.PluginPrevBinary(u.cfg.PluginDir)
 	if !shared.FileExists(prev) {
 		return ""
 	}
-	var st bundle.InstallState
+	var st persistedState
 	if shared.ReadJSONFile(filepath.Join(u.cfg.RootDir, "state.json"), &st) && st.PrevVersion != "" {
 		return normalizeVer(st.PrevVersion)
 	}
@@ -202,7 +248,7 @@ type ghAsset struct {
 }
 
 func (u *Updater) Check(ctx context.Context) CheckResult {
-	cur := normalizeVer(u.cfg.CurrentVersion)
+	cur := u.currentVersion()
 	now := time.Now().Unix()
 
 	u.mu.Lock()
@@ -270,15 +316,20 @@ func (u *Updater) Check(ctx context.Context) CheckResult {
 	})
 }
 
+// BackgroundCheck skips outbound GitHub requests when autoUpdate is disabled.
+func (u *Updater) BackgroundCheck(ctx context.Context, autoUpdate bool) (CheckResult, bool) {
+	if !autoUpdate {
+		return CheckResult{}, false
+	}
+	return u.CheckAndAutoApply(ctx, true), true
+}
+
 func (u *Updater) CheckAndAutoApply(ctx context.Context, autoApply bool) CheckResult {
 	res := u.Check(ctx)
 	if !autoApply || !res.UpdateAvailable || res.AssetURL == "" {
 		return res
 	}
-	u.mu.Lock()
-	skipped := u.rolledBackFrom != "" && normalizeVer(u.rolledBackFrom) == normalizeVer(res.LatestVersion)
-	u.mu.Unlock()
-	if skipped {
+	if rb := u.rolledBackVersion(); rb != "" && rb == normalizeVer(res.LatestVersion) {
 		return res
 	}
 	u.StartApply()
@@ -289,12 +340,11 @@ func (u *Updater) MaybeAutoApplyCached() bool {
 	u.mu.Lock()
 	cached := u.last
 	applying := u.applying
-	rolledBack := u.rolledBackFrom
 	u.mu.Unlock()
 	if applying || cached == nil || !cached.UpdateAvailable || cached.AssetURL == "" {
 		return false
 	}
-	if rolledBack != "" && normalizeVer(rolledBack) == normalizeVer(cached.LatestVersion) {
+	if rb := u.rolledBackVersion(); rb != "" && rb == normalizeVer(cached.LatestVersion) {
 		return false
 	}
 	u.StartApply()
@@ -378,6 +428,19 @@ func (u *Updater) failApply(err error) error {
 }
 
 func (u *Updater) runApply(ctx context.Context) error {
+	updateLock, err := AcquireUpdateLock()
+	if err != nil {
+		return u.failApply(err)
+	}
+	releasedLock := false
+	releaseLock := func() {
+		if !releasedLock {
+			releasedLock = true
+			updateLock.Release()
+		}
+	}
+	defer releaseLock()
+
 	u.mu.Lock()
 	cached := u.last
 	u.mu.Unlock()
@@ -464,10 +527,11 @@ func (u *Updater) runApply(ctx context.Context) error {
 	if _, err := installer.WriteSidecar(u.cfg.PluginDir, bin, u.cfg.RootDir); err != nil {
 		return u.failApply(fmt.Errorf("更新 sidecar 配置失败: %w", err))
 	}
-	u.triggerPostSwap(bin)
+	releaseLock()
 
 	u.mu.Lock()
 	u.applying = false
+	u.rolledBackFrom = ""
 	u.cfg.CurrentVersion = rel.LatestVersion
 	u.status.Phase = "done"
 	u.status.Percent = 100
@@ -478,6 +542,8 @@ func (u *Updater) runApply(ctx context.Context) error {
 	u.status.CheckStatus = "up_to_date"
 	u.status.Error = ""
 	u.mu.Unlock()
+
+	u.triggerPostSwap(bin)
 	return nil
 }
 
@@ -487,7 +553,26 @@ func (u *Updater) Rollback() (RollbackResult, error) {
 		u.mu.Unlock()
 		return RollbackResult{}, errors.New("正在更新中，请稍候")
 	}
+	u.applying = true
 	u.mu.Unlock()
+	defer func() {
+		u.mu.Lock()
+		u.applying = false
+		u.mu.Unlock()
+	}()
+
+	updateLock, err := AcquireUpdateLock()
+	if err != nil {
+		return RollbackResult{}, err
+	}
+	releasedLock := false
+	releaseLock := func() {
+		if !releasedLock {
+			releasedLock = true
+			updateLock.Release()
+		}
+	}
+	defer releaseLock()
 
 	bin := u.pluginBinary()
 	prev := u.pluginPrevBinary()
@@ -495,7 +580,7 @@ func (u *Updater) Rollback() (RollbackResult, error) {
 		return RollbackResult{}, errors.New("没有可回滚的备份版本")
 	}
 
-	tmp := bin + ".rollback"
+	tmp := fmt.Sprintf("%s.%d.%d.rollback", bin, os.Getpid(), time.Now().UnixNano())
 	_ = os.Remove(tmp)
 	if shared.FileExists(bin) {
 		if err := os.Rename(bin, tmp); err != nil {
@@ -507,17 +592,25 @@ func (u *Updater) Rollback() (RollbackResult, error) {
 		return RollbackResult{}, fmt.Errorf("无法恢复备份程序: %w", err)
 	}
 	if shared.FileExists(tmp) {
-		_ = os.Rename(tmp, prev)
+		if err := os.Rename(tmp, prev); err != nil {
+			_ = os.Remove(tmp)
+		}
 	}
 
-	curVer, prevVer := u.swapStateVersions()
+	curVer, prevVer := u.swapStateVersions(bin)
+	metaErr := SyncPluginMetadata(bin, u.cfg.PluginDir)
+	if metaErr != nil {
+		fmt.Fprintf(os.Stderr, "[updater] warning: failed to sync plugin metadata after rollback: %v\n", metaErr)
+	}
 	if _, err := installer.WriteSidecar(u.cfg.PluginDir, bin, u.cfg.RootDir); err != nil {
 		return RollbackResult{}, fmt.Errorf("重写 sidecar 配置失败: %w", err)
 	}
-	u.triggerPostSwap(bin)
+	releaseLock()
 
 	u.mu.Lock()
-	if u.cfg.CurrentVersion != "" {
+	if prevVer != "" {
+		u.rolledBackFrom = normalizeVer(prevVer)
+	} else if u.cfg.CurrentVersion != "" {
 		u.rolledBackFrom = normalizeVer(u.cfg.CurrentVersion)
 	}
 	if curVer != "" {
@@ -526,15 +619,28 @@ func (u *Updater) Rollback() (RollbackResult, error) {
 	}
 	u.mu.Unlock()
 
-	return RollbackResult{Version: curVer, PrevVersion: prevVer, RestoredTo: bin}, nil
+	u.triggerPostSwap(bin)
+
+	return RollbackResult{Version: curVer, PrevVersion: prevVer, RestoredTo: bin, MetadataSynced: metaErr == nil}, nil
+}
+
+// SyncPluginMetadata runs the restored binary's stage-plugin command to align plugin.json,
+// README.md, and skills with the rolled-back binary. Older binaries only accept a positional path.
+func SyncPluginMetadata(bin, pluginDir string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd1 := exec.CommandContext(ctx, bin, "stage-plugin", "--out", pluginDir)
+	shared.HideWindow(cmd1)
+	if err := cmd1.Run(); err == nil {
+		return nil
+	}
+	cmd2 := exec.CommandContext(ctx, bin, "stage-plugin", pluginDir)
+	shared.HideWindow(cmd2)
+	return cmd2.Run()
 }
 
 func (u *Updater) pluginBinary() string {
-	name := "agytheme"
-	if u.cfg.GOOS == "windows" {
-		name = "agytheme.exe"
-	}
-	return filepath.Join(u.cfg.PluginDir, "bin", name)
+	return filepath.Join(u.cfg.PluginDir, "bin", installer.BinaryNameForOS(u.cfg.GOOS))
 }
 
 func (u *Updater) pluginPrevBinary() string {
@@ -547,6 +653,7 @@ func (u *Updater) triggerPostSwap(bin string) {
 		return
 	}
 	cmd := exec.Command(bin, "daemon", "--once", "--root", u.cfg.RootDir)
+	shared.HideWindow(cmd)
 	if err := cmd.Start(); err == nil {
 		go func() { _ = cmd.Wait() }()
 	}
@@ -567,13 +674,7 @@ func (u *Updater) installFromZip(zipPath, newVersion string) error {
 
 	var binData []byte
 	metaFiles := map[string][]byte{}
-	metaMap := map[string]string{
-		"agytheme/plugin.json":             "plugin.json",
-		"agytheme/README.md":               "README.md",
-		"agytheme/assets/logo.svg":         "assets/logo.svg",
-		"agytheme/skills/agytheme/SKILL.md": "skills/agytheme/SKILL.md",
-		"agytheme/SKILL.md":                "skills/agytheme/SKILL.md",
-	}
+	metaPreferred := map[string]bool{}
 
 	for _, f := range zr.File {
 		name := filepath.ToSlash(strings.TrimPrefix(f.Name, "./"))
@@ -583,11 +684,14 @@ func (u *Updater) installFromZip(zipPath, newVersion string) error {
 				return fmt.Errorf("读取新版本程序失败: %w", err)
 			}
 			binData = data
-		} else if dest, ok := metaMap[name]; ok {
-			if _, exists := metaFiles[dest]; !exists {
-				if data, err := readZipEntry(f, maxSumsBytes); err == nil {
-					metaFiles[dest] = data
+		} else if dest, preferred, ok := resolveZipMetaDest(name, f.FileInfo().IsDir()); ok {
+			if _, exists := metaFiles[dest]; !exists || (preferred && !metaPreferred[dest]) {
+				data, err := readZipEntry(f, maxSumsBytes)
+				if err != nil {
+					return fmt.Errorf("读取插件元数据 %s 失败: %w", dest, err)
 				}
+				metaFiles[dest] = data
+				metaPreferred[dest] = preferred
 			}
 		}
 	}
@@ -601,8 +705,18 @@ func (u *Updater) installFromZip(zipPath, newVersion string) error {
 		return fmt.Errorf("创建插件目录失败: %w", err)
 	}
 
-	staged := bin + ".new"
-	if err := os.WriteFile(staged, binData, 0o755); err != nil {
+	stagedFile, err := os.CreateTemp(filepath.Dir(bin), "."+filepath.Base(bin)+".*.new")
+	if err != nil {
+		return fmt.Errorf("创建临时程序文件失败: %w", err)
+	}
+	staged := stagedFile.Name()
+	if _, err := stagedFile.Write(binData); err != nil {
+		_ = stagedFile.Close()
+		_ = os.Remove(staged)
+		return fmt.Errorf("写入新程序失败: %w", err)
+	}
+	if err := stagedFile.Close(); err != nil {
+		_ = os.Remove(staged)
 		return fmt.Errorf("写入新程序失败: %w", err)
 	}
 	_ = os.Chmod(staged, 0o755)
@@ -625,45 +739,155 @@ func (u *Updater) installFromZip(zipPath, newVersion string) error {
 		return fmt.Errorf("替换程序失败: %w", err)
 	}
 
-	for rel, data := range metaFiles {
+	metaKeys := make([]string, 0, len(metaFiles))
+	for rel := range metaFiles {
+		metaKeys = append(metaKeys, rel)
+	}
+	sort.Strings(metaKeys)
+	const refRelPrefix = "skills/" + installer.PluginName + "/references/"
+	keptRefs := map[string]bool{}
+	for _, rel := range metaKeys {
 		dst := filepath.Join(u.cfg.PluginDir, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err == nil {
-			_ = installer.WriteFileAtomic(dst, data, 0o644)
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			u.restoreBinaryOnMetaFailure(bin, prev, hadOld)
+			return fmt.Errorf("创建插件元数据目录 %s 失败: %w", rel, err)
+		}
+		if err := installer.WriteFileAtomic(dst, metaFiles[rel], 0o644); err != nil {
+			u.restoreBinaryOnMetaFailure(bin, prev, hadOld)
+			return fmt.Errorf("写入插件元数据 %s 失败: %w", rel, err)
+		}
+		if strings.HasPrefix(rel, refRelPrefix) {
+			keptRefs[strings.TrimPrefix(rel, refRelPrefix)] = true
 		}
 	}
+	if err := pruneStaleSkillRefs(u.cfg.PluginDir, keptRefs); err != nil {
+		u.restoreBinaryOnMetaFailure(bin, prev, hadOld)
+		return fmt.Errorf("清理过期参考文档失败: %w", err)
+	}
 
-	u.recordStateVersion(newVersion, normalizeVer(u.cfg.CurrentVersion))
+	u.recordStateVersion(newVersion, u.currentVersion())
 	return nil
+}
+
+func pruneStaleSkillRefs(pluginDir string, kept map[string]bool) error {
+	refsDir := filepath.Join(pluginDir, "skills", installer.PluginName, "references")
+	entries, err := os.ReadDir(refsDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") || kept[e.Name()] {
+			continue
+		}
+		if err := os.Remove(filepath.Join(refsDir, e.Name())); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return nil
+}
+
+func resolveZipMetaDest(entryName string, isDir bool) (dest string, preferred bool, ok bool) {
+	if isDir {
+		return "", false, false
+	}
+	switch entryName {
+	case "agytheme/plugin.json":
+		return "plugin.json", true, true
+	case "agytheme/README.md":
+		return "README.md", true, true
+	case "agytheme/assets/logo.svg":
+		return "assets/logo.svg", true, true
+	case "agytheme/skills/agytheme/SKILL.md":
+		return "skills/agytheme/SKILL.md", true, true
+	case "agytheme/SKILL.md":
+		return "skills/agytheme/SKILL.md", false, true
+	}
+	for _, spec := range []struct {
+		prefix    string
+		preferred bool
+	}{
+		{prefix: "agytheme/skills/agytheme/references/", preferred: true},
+		{prefix: "agytheme/references/", preferred: false},
+	} {
+		if strings.HasPrefix(entryName, spec.prefix) && strings.HasSuffix(entryName, ".md") {
+			base := strings.TrimPrefix(entryName, spec.prefix)
+			if base != "" && !strings.ContainsAny(base, `/\`) && !strings.Contains(base, "..") && filepath.Base(base) == base {
+				return "skills/agytheme/references/" + base, spec.preferred, true
+			}
+		}
+	}
+	return "", false, false
+}
+
+func (u *Updater) restoreBinaryOnMetaFailure(bin, prev string, hadOld bool) {
+	if hadOld && shared.FileExists(prev) {
+		if os.Remove(bin) != nil {
+			_ = os.Rename(bin, fmt.Sprintf("%s.%d.failed", bin, time.Now().Unix()))
+		}
+		_ = os.Rename(prev, bin)
+		return
+	}
+	if !hadOld {
+		_ = os.Remove(bin)
+	}
 }
 
 func (u *Updater) recordStateVersion(newVer, prevVer string) {
 	statePath := filepath.Join(u.cfg.RootDir, "state.json")
-	var st bundle.InstallState
+	var st persistedState
 	shared.ReadJSONFile(statePath, &st)
 	if prevVer != "" && prevVer != newVer {
 		st.PrevVersion = prevVer
 	}
 	st.Version = newVer
+	st.RolledBackFrom = ""
 	if err := os.MkdirAll(filepath.Dir(statePath), 0o755); err == nil {
 		_ = installer.WriteFileAtomic(statePath, shared.MarshalPretty(st, "  "), 0o644)
 	}
 }
 
-func (u *Updater) swapStateVersions() (string, string) {
-	statePath := filepath.Join(u.cfg.RootDir, "state.json")
-	var st bundle.InstallState
+func readBinaryVersion(bin string) string {
+	res := shared.RunCmd(3*time.Second, bin, "version")
+	if res.Status != 0 {
+		return ""
+	}
+	v := normalizeVer(strings.TrimSpace(res.Stdout))
+	if semverRe.MatchString(v) {
+		return v
+	}
+	return ""
+}
+
+// SwapStateVersions swaps version and prevVersion in <rootDir>/state.json and records rolledBackFrom.
+// If prevVersion was absent in state.json and restoredBin is provided, it falls back to `<restoredBin> version`.
+func SwapStateVersions(rootDir, fallbackCurrent string, restoredBin ...string) (string, string) {
+	statePath := filepath.Join(rootDir, "state.json")
+	var st persistedState
 	shared.ReadJSONFile(statePath, &st)
 	cur := normalizeVer(st.Version)
 	if cur == "" {
-		cur = normalizeVer(u.cfg.CurrentVersion)
+		cur = normalizeVer(fallbackCurrent)
 	}
 	prev := normalizeVer(st.PrevVersion)
+	if prev == "" && len(restoredBin) > 0 && restoredBin[0] != "" {
+		prev = readBinaryVersion(restoredBin[0])
+	}
 	st.Version = prev
 	st.PrevVersion = cur
+	if cur != "" {
+		st.RolledBackFrom = cur
+	}
 	if err := os.MkdirAll(filepath.Dir(statePath), 0o755); err == nil {
 		_ = installer.WriteFileAtomic(statePath, shared.MarshalPretty(st, "  "), 0o644)
 	}
 	return prev, cur
+}
+
+func (u *Updater) swapStateVersions(restoredBin string) (string, string) {
+	return SwapStateVersions(u.cfg.RootDir, u.currentVersion(), restoredBin)
 }
 
 func (u *Updater) downloadFile(ctx context.Context, rawURL, dst string, limit int64, onProgress func(done, total int64)) error {
@@ -671,7 +895,7 @@ func (u *Updater) downloadFile(ctx context.Context, rawURL, dst string, limit in
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "AgyTheme/"+normalizeVer(u.cfg.CurrentVersion))
+	req.Header.Set("User-Agent", "AgyTheme/"+u.currentVersion())
 	resp, err := u.client().Do(req)
 	if err != nil {
 		return err
@@ -721,7 +945,7 @@ func (u *Updater) downloadBytes(ctx context.Context, rawURL string, limit int64)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "AgyTheme/"+normalizeVer(u.cfg.CurrentVersion))
+	req.Header.Set("User-Agent", "AgyTheme/"+u.currentVersion())
 	resp, err := u.client().Do(req)
 	if err != nil {
 		return nil, err
@@ -858,10 +1082,64 @@ func CompareVersion(a, b string) int {
 	if preB == "" {
 		return -1
 	}
-	if preA > preB {
+	return comparePrerelease(preA, preB)
+}
+
+func isASCIIUint(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func comparePrerelease(a, b string) int {
+	pa := strings.Split(a, ".")
+	pb := strings.Split(b, ".")
+	n := len(pa)
+	if len(pb) < n {
+		n = len(pb)
+	}
+	for i := 0; i < n; i++ {
+		ia, ib := pa[i], pb[i]
+		if ia == ib {
+			continue
+		}
+		na, nb := isASCIIUint(ia), isASCIIUint(ib)
+		switch {
+		case na && nb:
+			va, errA := strconv.ParseUint(ia, 10, 64)
+			vb, errB := strconv.ParseUint(ib, 10, 64)
+			if errA == nil && errB == nil {
+				if va > vb {
+					return 1
+				}
+				if va < vb {
+					return -1
+				}
+				continue
+			}
+		case na && !nb:
+			return -1
+		case !na && nb:
+			return 1
+		}
+		if ia > ib {
+			return 1
+		}
+		return -1
+	}
+	if len(pa) > len(pb) {
 		return 1
 	}
-	return -1
+	if len(pa) < len(pb) {
+		return -1
+	}
+	return 0
 }
 
 func splitVer(v string) ([3]int, string) {
