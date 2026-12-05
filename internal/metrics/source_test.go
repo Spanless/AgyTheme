@@ -406,3 +406,26 @@ func TestNewLSClientRejectsNonLoopbackAddress(t *testing.T) {
 		t.Fatal("expected ipv6 loopback address accepted")
 	}
 }
+
+func TestSourceApplyIgnoresNegativeTurnsTotalLength(t *testing.T) {
+	f := newFakeLS(t, testCid)
+	f.gens = []map[string]any{call{in: 1000, out: 200, maxCtx: 512000, steps: []int{1}, ttft: "0.5s", stream: "1s"}.json()}
+	f.steps = []map[string]any{step(0, "USER_INPUT", "DONE"), step(1, "PLANNER_RESPONSE", "DONE")}
+	src, _ := follow(t, f)
+	_ = payloadWhen(t, src, testCid, hasData)
+
+	// Send a negative turnsUpdate.totalLength; must not panic and must keep serving updates.
+	f.change(func(*fakeLS) {}, map[string]any{
+		"turnsUpdate": map[string]any{
+			"turns":       []any{map[string]any{"index": 0, "startStepIndex": 0}},
+			"totalLength": -1,
+		},
+	})
+	f.change(func(f *fakeLS) {
+		f.gens = append(f.gens, call{in: 1200, out: 300, maxCtx: 512000, steps: []int{1}, ttft: "0.5s", stream: "1s"}.json())
+	}, nil)
+	p := payloadWhen(t, src, testCid, func(p *Payload) bool { return p.Stats != nil && p.Stats.GenIdx == 2 })
+	if p.Stats.OutTok != 300 {
+		t.Fatalf("unexpected post-negative-totalLength payload: %+v", p.Stats)
+	}
+}

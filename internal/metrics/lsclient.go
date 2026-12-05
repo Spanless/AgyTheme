@@ -66,6 +66,9 @@ func (e *lsError) Error() string { return "language server: " + e.Code + ": " + 
 const lsUnaryTimeout = 15 * time.Second
 
 func (c *LSClient) call(ctx context.Context, method string, req, resp any) error {
+	if c == nil {
+		return errors.New("language server client not configured")
+	}
 	body, err := json.Marshal(req)
 	if err != nil {
 		return err
@@ -94,12 +97,80 @@ func (c *LSClient) call(ctx context.Context, method string, req, resp any) error
 		return e
 	}
 	br := bufio.NewReaderSize(io.LimitReader(res.Body, maxEnvelopeBytes), 32*1024)
-	if err := json.NewDecoder(br).Decode(resp); err != nil {
-		return err
+	if resp != nil {
+		if err := json.NewDecoder(br).Decode(resp); err != nil && !errors.Is(err, io.EOF) {
+			return err
+		}
+		// Drain trailing bytes so net/http reuses the keep-alive connection.
+		_, _ = io.Copy(io.Discard, io.LimitReader(br, 64))
+	} else {
+		// Drain unread unary response body so net/http keeps the connection reusable.
+		_, _ = io.Copy(io.Discard, io.LimitReader(br, 64<<10))
 	}
-	// Drain trailing newline so net/http reuses the keep-alive connection.
-	_, _ = io.Copy(io.Discard, io.LimitReader(br, 64))
 	return nil
+}
+
+// GetPluginEnabled queries LanguageServerService/GetAllPlugins for a plugin's enabled state.
+func (c *LSClient) GetPluginEnabled(ctx context.Context, pluginName string) (enabled bool, ok bool) {
+	if c == nil || strings.TrimSpace(pluginName) == "" {
+		return false, false
+	}
+	var resp struct {
+		Plugins []struct {
+			Name      string `json:"name"`
+			ID        string `json:"id"`
+			Enabled   *bool  `json:"enabled"`
+			Disabled  *bool  `json:"disabled"`
+			IsEnabled *bool  `json:"isEnabled"`
+			Manifest  *struct {
+				Name string `json:"name"`
+			} `json:"manifest"`
+		} `json:"plugins"`
+	}
+	if err := c.call(ctx, "GetAllPlugins", struct{}{}, &resp); err != nil {
+		return false, false
+	}
+	hasExplicitEnabledSchema := false
+	for _, p := range resp.Plugins {
+		if p.Enabled != nil || p.IsEnabled != nil {
+			hasExplicitEnabledSchema = true
+			break
+		}
+	}
+	for _, p := range resp.Plugins {
+		matched := p.Name == pluginName || p.ID == pluginName || (p.Manifest != nil && p.Manifest.Name == pluginName)
+		if !matched {
+			continue
+		}
+		if p.Enabled != nil {
+			return *p.Enabled, true
+		}
+		if p.IsEnabled != nil {
+			return *p.IsEnabled, true
+		}
+		if p.Disabled != nil {
+			return !*p.Disabled, true
+		}
+		// Proto3 omits false booleans: only infer disabled when another entry explicitly exposes enabled/isEnabled.
+		// If no entry exposes that schema, we cannot distinguish omitted enabled=false from disabled=false; let caller fall back.
+		if hasExplicitEnabledSchema {
+			return false, true
+		}
+		return false, false
+	}
+	return false, false
+}
+
+// RefreshMCPServer requests LanguageServerService/RefreshMcpServers to restart a plugin MCP server.
+func (c *LSClient) RefreshMCPServer(ctx context.Context, serverName string) error {
+	if c == nil {
+		return errors.New("language server client not configured")
+	}
+	req := map[string]any{}
+	if strings.TrimSpace(serverName) != "" {
+		req["serverName"] = strings.TrimSpace(serverName)
+	}
+	return c.call(ctx, "RefreshMcpServers", req, nil)
 }
 
 const (
@@ -109,6 +180,9 @@ const (
 )
 
 func (c *LSClient) stream(ctx context.Context, method string, req any, onMsg func(json.RawMessage) error) error {
+	if c == nil {
+		return errors.New("language server client not configured")
+	}
 	body, err := json.Marshal(req)
 	if err != nil {
 		return err

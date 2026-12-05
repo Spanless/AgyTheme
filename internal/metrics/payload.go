@@ -3,7 +3,6 @@ package metrics
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"math"
 	"slices"
 	"sync"
@@ -88,7 +87,6 @@ type Payload struct {
 
 	rawOnce  sync.Once
 	rawJSON  []byte
-	rawErr   error
 	hostOnce sync.Once
 	hostJSON []byte
 	paneOnce sync.Once
@@ -113,7 +111,7 @@ func (p *Payload) RawJSON() ([]byte, error) {
 			p.rawJSON = out
 		}
 	})
-	return p.rawJSON, p.rawErr
+	return p.rawJSON, nil
 }
 
 // RawHostJSON returns the cached slim JSON serialization for the Host Pill & Tooltip (~1 KB).
@@ -867,24 +865,6 @@ func historyStepStartMs(st *convState, valid []GenItem) map[int64]float64 {
 		}
 	}
 	return out
-}
-
-func payloadSig(version uint64, cfg ReaderConfig) string {
-	return fmt.Sprintf("v%d|lim:%s:%s|cm:%s", version, jsNum(cfg.ManualContextLimit), jsNum(cfg.FallbackContextLimit), cfg.TelemetryCacheMode)
-}
-
-func contentSig(p *Payload, cfg ReaderConfig) string {
-	if p == nil {
-		return ""
-	}
-	bp := payloadBufPool.Get().(*[]byte)
-	buf, _ := appendPayloadJSON((*bp)[:0], p, false)
-	sig := hashPayloadBytes(buf, cfg)
-	if cap(buf) <= 512*1024 {
-		*bp = buf[:0]
-		payloadBufPool.Put(bp)
-	}
-	return sig
 }
 
 func hashPayloadBytes(base []byte, cfg ReaderConfig) string {

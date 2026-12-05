@@ -445,11 +445,14 @@ func (s *Source) apply(st *convState, lv *live, u *agentStateUpdate) (structural
 				structural = true
 			}
 		}
-		if tu.TotalLength != nil && int64(*tu.TotalLength) < int64(len(st.turns)) {
-			st.turns = st.turns[:int64(*tu.TotalLength)]
-			st.invalidateTurnsCache()
-			lv.dirty = true
-			structural = true
+		if tu.TotalLength != nil {
+			n := int64(*tu.TotalLength)
+			if n >= 0 && n < int64(len(st.turns)) {
+				st.turns = st.turns[:n]
+				st.invalidateTurnsCache()
+				lv.dirty = true
+				structural = true
+			}
 		}
 	}
 	return structural
@@ -686,7 +689,7 @@ func (s *Source) pullGens(ctx context.Context, cid string, offset int) ([]GenIte
 	}
 	out := make([]GenItem, len(resp.GeneratorMetadata))
 	for i := range resp.GeneratorMetadata {
-		out[i] = resp.GeneratorMetadata[i].genItem(int64(offset+i), false)
+		out[i] = resp.GeneratorMetadata[i].genItem(int64(offset+i))
 	}
 	var latestBd *rawTokenBreakdown
 	for i := len(resp.GeneratorMetadata) - 1; i >= 0; i-- {

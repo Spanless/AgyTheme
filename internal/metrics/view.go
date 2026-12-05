@@ -192,35 +192,8 @@ type sessionAccum struct {
 	hasExtraTps                                  bool
 }
 
-func median(xs []float64) float64 {
-	if len(xs) == 0 {
-		return 0
-	}
-	return medianInPlace(append([]float64(nil), xs...))
-}
-
 func compactionDrop(prev, cur float64) bool {
 	return prev > 0 && cur < prev*0.6
-}
-
-func makeCallView(n int, g GenItem, userStepIdxs []int64) CallView {
-	return CallView{
-		N:     n,
-		Turn:  turnOf(g.MaxStepIdx, userStepIdxs),
-		Model: g.ModelName,
-		TTFT:  round2(g.TTFT),
-		Gen:   round2(g.Stream),
-		Dur:   round2(g.TotDur),
-		Tps:   round1(callTps(g)),
-		In:    g.InTok,
-		CW:    g.CacheWrite,
-		CR:    g.CacheRead,
-		Ctx:   g.Ctx,
-		Out:   g.OutTok,
-		Think: g.ThinkTok,
-		Resp:  g.RespTok,
-		Hit:   pctOf(g.CacheRead, g.Ctx),
-	}
 }
 
 type viewInput struct {
