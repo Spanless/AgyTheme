@@ -1,6 +1,6 @@
-/* Scene-art surfaces: theme hooks bake one still of their home scene into --ag-scene-art and flag
-   html[data-ag-scene-art]. Chrome surfaces reveal that painting through a tinted veil; scroll attachment
-   anchors the 100vw x 100vh image to the non-scrolling shell/sidebar border box while keeping compositor scrolling. */
+/* Scene-art surfaces: theme hooks bake one full-window still into --ag-scene-art and flag
+   html[data-ag-scene-art]. The live home canvas renders its sub-rect via uView in the same 100vw x 100vh
+   coordinate space; scroll attachment + --ag-sidebar-art-pos keep chrome aligned while keeping compositor scrolling. */
 
 html[data-ag-scene-art] {
   --ag-art-veil-shell: 84%;
@@ -25,6 +25,10 @@ html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole
   background-position: 0 0, 0 0 !important;
   background-repeat: no-repeat !important;
   background-attachment: scroll, scroll !important;
+}
+
+html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) body:not([data-has-browser-hole="true"]) .bg-sidebar:not([data-has-browser-hole="true"], .agy-inset-shell .bg-sidebar, .bg-sidebar .bg-sidebar, [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
+  background-position: 0 0, var(--ag-sidebar-art-pos, 0 0) !important;
 }
 
 html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) body:not([data-has-browser-hole="true"]) .agy-inset-shell:not([data-has-browser-hole="true"]) .bg-sidebar:not([data-has-browser-hole="true"], [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar, button, a, [data-selected="true"], [data-active="true"], .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"]) {

@@ -67,7 +67,7 @@ var DARK_FRAGMENT = [
   '  return acc;',
   '}',
   'void main(){',
-  '  vec2 R = uRes / uDpr, P = gl_FragCoord.xy / uDpr, uv = vUv;',
+  '  vec2 R = uRes / uDpr, P = agFragCoord() / uDpr, uv = vUv;',
   '  float asp = R.x / R.y, t = uTime;',
   '  vec2 par = (uMouse - 0.5) * uAct;',
   '  vec3 col = mix(vec3(0.0004, 0.0007, 0.0018), vec3(0.0009, 0.0015, 0.0036), smoothstep(0.0, 1.0, uv.y * 0.55 + (1.0 - uv.x) * 0.45));',
@@ -465,7 +465,7 @@ function buildLightScene(cw, ch, dpr, mode, kit) {
   var Pcx = Math.max(0.845 * asp, 0.50 * asp + Rp * 1.44);
   var Pcy = HY + Rp * 0.52;
   var FS = 0.098 * Math.min(asp / 1.3, 1.0);
-  var Fx = 0.215 * asp;
+  var Fx = 0.255 * asp;
   var Fy = HY - 0.068;
   var aimUp = clampNum(
     Math.atan2((Pcy + Rp * 0.36) - (Fy + 0.63 * FS), (Pcx - Rp * 0.10) - (Fx + 0.51 * FS)),
@@ -946,7 +946,7 @@ var LIGHT_FRAGMENT = [
 
   // Stargazer anchor and live lantern flicker shared between upright and reflected passes.
   '  float FS = 0.098 * min(asp / 1.3, 1.0);',
-  '  vec2 F = vec2((0.215 + parX * 0.082) * asp, HY - 0.068);',
+  '  vec2 F = vec2((0.255 + parX * 0.082) * asp, HY - 0.068);',
   '  float fl = 0.84 + 0.16 * sin(t * 8.7) * sin(t * 4.9 + 1.1);',
 
   '  vec3 col;',
@@ -1077,7 +1077,7 @@ var DARK_STATIC_FRAGMENT = [
   '  return acc;',
   '}',
   'void main(){',
-  '  vec2 R = uRes / max(uDpr, 1.0), P = gl_FragCoord.xy / max(uDpr, 1.0), uv = vUv;',
+  '  vec2 R = uRes / max(uDpr, 1.0), P = agFragCoord() / max(uDpr, 1.0), uv = vUv;',
   '  float asp = R.x / max(R.y, 1.0);',
   '  vec3 col = mix(vec3(0.0004, 0.0007, 0.0018), vec3(0.0009, 0.0015, 0.0036), smoothstep(0.0, 1.0, uv.y * 0.55 + (1.0 - uv.x) * 0.45));',
   '  vec2 pN = P / R.y;',
@@ -1139,7 +1139,7 @@ var DARK_LIVE_FRAGMENT = [
   '  return acc;',
   '}',
   'void main(){',
-  '  vec2 R = uRes / max(uDpr, 1.0), P = gl_FragCoord.xy / max(uDpr, 1.0), uv = vUv;',
+  '  vec2 R = uRes / max(uDpr, 1.0), P = agFragCoord() / max(uDpr, 1.0), uv = vUv;',
   '  float asp = R.x / max(R.y, 1.0), t = uTime;',
   '  vec2 par = (uMouse - 0.5) * uAct;',
   '  vec2 sUv = clamp(uv + par * (3.2 / max(R, vec2(1.0))), 0.001, 0.999);',
@@ -1676,7 +1676,7 @@ var LIGHT_LIVE_FRAGMENT = [
   '  vec2 par = (uMouse - 0.5) * uAct;',
   '  float parX = par.x;',
   '  float FS = 0.098 * min(asp / 1.3, 1.0);',
-  '  vec2 F = vec2((0.215 + parX * 0.082) * asp, HY - 0.068);',
+  '  vec2 F = vec2((0.255 + parX * 0.082) * asp, HY - 0.068);',
   '  float fl = 0.84 + 0.16 * sin(t * 8.7) * sin(t * 4.9 + 1.1);',
   '  bool isLake = uv.y < HY;',
   '  float d = 0.0, ripHL = 0.0, ripSH = 0.0, ripX = 0.0;',

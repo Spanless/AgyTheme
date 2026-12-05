@@ -1531,7 +1531,7 @@ describe('live WebGL scene backgrounds', () => {
     const rafQueue: Array<{ id: number; cb: (ts: number) => void; cancelled: boolean }> = [];
     const winListeners = new Map<string, Set<(e: unknown) => void>>();
     const resizeObserved = new Set<unknown>();
-    let resizeCb: (() => void) | null = null;
+    const resizeCbs: Array<() => void> = [];
     const ioInstances: Array<{ cb: (entries: Array<{ isIntersecting: boolean }>) => void; targets: unknown[]; disconnected: boolean }> = [];
     const moInstances: Array<{ cb: () => void; target: unknown; opts: Record<string, unknown>; disconnected: boolean }> = [];
 
@@ -1584,7 +1584,7 @@ describe('live WebGL scene backgrounds', () => {
     const fakeGl = createMockWebGL2(glStats, {});
 
     class MockResizeObserver {
-      constructor(cb: () => void) { resizeCb = cb; }
+      constructor(cb: () => void) { resizeCbs.push(cb); }
       observe(el: unknown) { resizeObserved.add(el); }
       unobserve(el: unknown) { resizeObserved.delete(el); }
       disconnect() { resizeObserved.clear(); }
@@ -1740,12 +1740,12 @@ describe('live WebGL scene backgrounds', () => {
     // 2. Main container starts 0x0 (hidden tab), then expands -> ResizeObserver wakes sync() without childList mutation.
     mainWidth = 0;
     mainHeight = 0;
-    resizeCb?.();
+    resizeCbs[0]?.();
     flushRaf();
     expect(hook.getStatus().blockReason).toBe('too-small');
     mainWidth = 1280;
     mainHeight = 800;
-    resizeCb?.();
+    resizeCbs[0]?.();
     flushRaf();
     flushRaf();
     expect(hook.getStatus().shown).toBe(true);
@@ -1767,5 +1767,578 @@ describe('live WebGL scene backgrounds', () => {
     expect(holeObs!.disconnected).toBe(true);
 
     hook.unmount();
+  });
+});
+
+describe('unified scene viewport, Worker ImageBitmap uploads, and cache versioning', () => {
+  type RecordedGlCall = {
+    viewports: Array<[number, number, number, number]>;
+    uView: Array<[number, number, number, number]>;
+    uRes: Array<[number, number]>;
+    uDpr: number[];
+    shaderSources: string[];
+    texImageUploads: Array<{ flipY: boolean; premul: boolean; internalFormat: number; src: unknown }>;
+    draws: number;
+  };
+
+  function createRecordingGl(out: RecordedGlCall) {
+    let curFlipY = false;
+    let curPremul = false;
+    const noop = () => {};
+    const obj = () => ({});
+    return {
+      TEXTURE_2D: 0x0de1,
+      TEXTURE0: 0x84c0,
+      RGBA: 0x1908,
+      RED: 0x1903,
+      R8: 0x8229,
+      R16F: 0x822d,
+      RGBA16F: 0x881a,
+      UNSIGNED_BYTE: 0x1401,
+      FLOAT: 0x1406,
+      HALF_FLOAT: 0x140b,
+      LINEAR: 0x2601,
+      CLAMP_TO_EDGE: 0x812f,
+      REPEAT: 0x2901,
+      TEXTURE_MIN_FILTER: 0x2801,
+      TEXTURE_MAG_FILTER: 0x2800,
+      TEXTURE_WRAP_S: 0x2802,
+      TEXTURE_WRAP_T: 0x2803,
+      UNPACK_FLIP_Y_WEBGL: 0x9240,
+      UNPACK_PREMULTIPLY_ALPHA_WEBGL: 0x9241,
+      UNPACK_ALIGNMENT: 0x0cf5,
+      VERTEX_SHADER: 0x8b31,
+      FRAGMENT_SHADER: 0x8b30,
+      COMPILE_STATUS: 0x8b81,
+      LINK_STATUS: 0x8b82,
+      ARRAY_BUFFER: 0x8892,
+      STATIC_DRAW: 0x88e4,
+      TRIANGLES: 0x0004,
+      FRAMEBUFFER: 0x8d40,
+      COLOR_ATTACHMENT0: 0x8ce0,
+      FRAMEBUFFER_COMPLETE: 0x8cd5,
+      createShader: obj,
+      shaderSource: (_s: unknown, src: string) => { out.shaderSources.push(src); },
+      compileShader: noop,
+      getShaderParameter: () => true,
+      getShaderInfoLog: () => '',
+      deleteShader: noop,
+      createProgram: obj,
+      attachShader: noop,
+      bindAttribLocation: noop,
+      linkProgram: noop,
+      getProgramParameter: () => true,
+      getProgramInfoLog: () => '',
+      deleteProgram: noop,
+      createVertexArray: obj,
+      bindVertexArray: noop,
+      deleteVertexArray: noop,
+      createBuffer: obj,
+      bindBuffer: noop,
+      bufferData: noop,
+      bufferSubData: noop,
+      deleteBuffer: noop,
+      enableVertexAttribArray: noop,
+      vertexAttribPointer: noop,
+      createTexture: obj,
+      bindTexture: noop,
+      deleteTexture: noop,
+      createFramebuffer: obj,
+      bindFramebuffer: noop,
+      framebufferTexture2D: noop,
+      deleteFramebuffer: noop,
+      checkFramebufferStatus: () => 0x8cd5,
+      pixelStorei: (pname: number, param: boolean | number) => {
+        if (pname === 0x9240) curFlipY = Boolean(param);
+        if (pname === 0x9241) curPremul = Boolean(param);
+      },
+      texImage2D: (...args: unknown[]) => {
+        const internalFormat = Number(args[2]);
+        const src = args[args.length - 1];
+        if (src && typeof src === 'object') {
+          out.texImageUploads.push({ flipY: curFlipY, premul: curPremul, internalFormat, src });
+        }
+      },
+      texParameteri: noop,
+      viewport: (x: number, y: number, w: number, h: number) => { out.viewports.push([x, y, w, h]); },
+      useProgram: noop,
+      getUniformLocation: (_p: unknown, name: string) => ({ name }),
+      uniform1f: (loc: { name?: string } | null, v: number) => {
+        if (loc?.name === 'uDpr') out.uDpr.push(v);
+      },
+      uniform2f: (loc: { name?: string } | null, x: number, y: number) => {
+        if (loc?.name === 'uRes') out.uRes.push([x, y]);
+      },
+      uniform4f: (loc: { name?: string } | null, x: number, y: number, z: number, w: number) => {
+        if (loc?.name === 'uView') out.uView.push([x, y, z, w]);
+      },
+      uniform1i: noop,
+      activeTexture: noop,
+      clearColor: noop,
+      clear: noop,
+      enable: noop,
+      disable: noop,
+      blendFunc: noop,
+      drawArrays: () => { out.draws++; },
+      getExtension: (name: string) =>
+        name === 'EXT_color_buffer_float' ? {} : name === 'WEBGL_lose_context' ? { loseContext: noop } : null
+    };
+  }
+
+  function createUnifiedTestHost(opts: {
+    themeId: 'washi' | 'eclipse' | 'monolith';
+    mode: 'dark' | 'light';
+    enableWorker: boolean;
+    customHookSrc?: string;
+    preSeedBuildCache?: Array<[string, unknown]>;
+    preSeedArtStore?: Record<string, string>;
+  }) {
+    const engineSrc = fs.readFileSync(path.join(ROOT_DIR, 'core', 'runtime', '24-live-scene.js'), 'utf8');
+    const hookSrc = opts.customHookSrc ?? fs.readFileSync(path.join(THEMES_DIR, opts.themeId, 'hook.js'), 'utf8');
+    const mainGlLog: RecordedGlCall = { viewports: [], uView: [], uRes: [], uDpr: [], shaderSources: [], texImageUploads: [], draws: 0 };
+    const stillGlLog: RecordedGlCall = { viewports: [], uView: [], uRes: [], uDpr: [], shaderSources: [], texImageUploads: [], draws: 0 };
+    const workerGlLog: RecordedGlCall = { viewports: [], uView: [], uRes: [], uDpr: [], shaderSources: [], texImageUploads: [], draws: 0 };
+    const workerArtGlLog: RecordedGlCall = { viewports: [], uView: [], uRes: [], uDpr: [], shaderSources: [], texImageUploads: [], draws: 0 };
+    const ctx2dOpts: Array<Record<string, unknown> | undefined> = [];
+    const bitmapCalls: Array<{ src: unknown; opts: unknown }> = [];
+    const revokedBlobUrls: string[] = [];
+    const workerPosted: Array<{ data: Record<string, unknown>; transfer?: unknown[] }> = [];
+    const workerSrcs: string[] = [];
+    const blobTextMap = new Map<string, string>();
+    const rootProps = new Map<string, string>();
+    const rootAttrs = new Map<string, string>([
+      ['data-ag-theme-mode', opts.mode],
+      ['data-ag-dynamic-bg', 'on']
+    ]);
+    const queuedRafs: Array<{ id: number; cb: (ts: number) => void }> = [];
+    const queuedTimers: Array<{ id: number; cb: () => void; ms: number; cleared: boolean }> = [];
+    const winListeners = new Map<string, Set<(ev: Record<string, unknown>) => void>>();
+    let nextRafId = 1;
+    let nextTimerId = 1;
+    let blobSeq = 0;
+    let liveCanvasCount = 0;
+    let mainRect = { left: 260, top: 40, width: 1200, height: 800 };
+    const sidebarRect = { left: 0, top: 40, width: 260, height: 800 };
+    let workerInstance: {
+      onmessage: ((ev: { data: Record<string, unknown> }) => void) | null;
+      selfOnMessage: ((ev: { data: Record<string, unknown> }) => void) | null;
+      terminated: boolean;
+    } | null = null;
+
+    class MockImageBitmap {
+      closed = false;
+      close() { this.closed = true; }
+      get [Symbol.toStringTag]() { return 'ImageBitmap'; }
+    }
+
+    class MockOffscreenCanvas {
+      width: number;
+      height: number;
+      constructor(w: number, h: number) { this.width = w; this.height = h; }
+      getContext(kind: string) {
+        return kind === 'webgl2' ? createRecordingGl(workerArtGlLog) : createMockCanvas2d();
+      }
+      convertToBlob() { return Promise.resolve({ size: 128, type: 'image/webp' }); }
+    }
+
+    const canvasCtx = (kind: string, contextOpts?: Record<string, unknown>) => {
+      if (kind === '2d') {
+        ctx2dOpts.push(contextOpts);
+        return createMockCanvas2d();
+      }
+      if (kind === 'webgl2') {
+        liveCanvasCount++;
+        return createRecordingGl(liveCanvasCount === 1 && !opts.enableWorker ? mainGlLog : stillGlLog);
+      }
+      return null;
+    };
+
+    const makeNode = (tag: string, attrs: Record<string, string> = {}, rectRef?: () => { left: number; top: number; width: number; height: number }) => {
+      const node = createFakeDomNode(tag, canvasCtx as (kind: string) => unknown, attrs, { left: 0, top: 0, width: 1200, height: 800 });
+      if (rectRef) {
+        node.getBoundingClientRect = () => {
+          const r = rectRef();
+          return { left: r.left, top: r.top, right: r.left + r.width, bottom: r.top + r.height, width: r.width, height: r.height };
+        };
+      }
+      if (tag.toLowerCase() === 'canvas' && opts.enableWorker) {
+        (node as unknown as { transferControlToOffscreen: () => unknown }).transferControlToOffscreen = () => ({
+          width: 0,
+          height: 0,
+          addEventListener() {},
+          getContext: (kind: string) => (kind === 'webgl2' ? createRecordingGl(workerGlLog) : null)
+        });
+      }
+      return node;
+    };
+
+    const mainEl = makeNode('div', { 'data-main-content-body': 'true' }, () => mainRect);
+    const homeGreeting = makeNode('div', { 'data-testid': 'home-greeting' }, () => ({ left: 660, top: 260, width: 380, height: 160 }));
+    const sidebarEl = makeNode('div', { class: 'bg-sidebar' }, () => sidebarRect);
+    mainEl.appendChild(homeGreeting);
+    const bodyEl = makeNode('body');
+    bodyEl.appendChild(sidebarEl);
+    bodyEl.appendChild(mainEl);
+
+    class ExecutingMockWorker {
+      onmessage: ((ev: { data: Record<string, unknown> }) => void) | null = null;
+      onerror: ((ev: unknown) => void) | null = null;
+      terminated = false;
+      selfOnMessage: ((ev: { data: Record<string, unknown> }) => void) | null = null;
+      constructor(url: string) {
+        const src = blobTextMap.get(url) || '';
+        workerSrcs.push(src);
+        const selfObj: Record<string, unknown> = {
+          performance: { now: () => 1000 },
+          OffscreenCanvas: MockOffscreenCanvas,
+          setTimeout: (cb: () => void) => { cb(); return 1; },
+          clearTimeout: () => {},
+          requestAnimationFrame: (cb: (ts: number) => void) => {
+            queuedRafs.push({ id: nextRafId++, cb });
+            return nextRafId - 1;
+          },
+          cancelAnimationFrame: () => {},
+          postMessage: (data: Record<string, unknown>) => {
+            this.onmessage?.({ data });
+          },
+          close: () => { this.terminated = true; }
+        };
+        new Function('self', 'OffscreenCanvas', src)(selfObj, MockOffscreenCanvas);
+        this.selfOnMessage = selfObj.onmessage as ((ev: { data: Record<string, unknown> }) => void) | null;
+        workerInstance = this;
+      }
+      postMessage(data: Record<string, unknown>, transfer?: unknown[]) {
+        workerPosted.push({ data, transfer });
+        this.selfOnMessage?.({ data });
+      }
+      terminate() { this.terminated = true; }
+    }
+
+    const rootEl = {
+      style: {
+        setProperty: (k: string, v: string) => rootProps.set(k, v),
+        removeProperty: (k: string) => rootProps.delete(k),
+        getPropertyValue: (k: string) => rootProps.get(k) || ''
+      },
+      getAttribute: (k: string) => rootAttrs.get(k) ?? null,
+      setAttribute: (k: string, v: string) => rootAttrs.set(k, v),
+      removeAttribute: (k: string) => rootAttrs.delete(k),
+      ownerDocument: null as unknown
+    };
+
+    const fakeWindow: Record<string, unknown> = {
+      innerWidth: 1460,
+      innerHeight: 840,
+      devicePixelRatio: 1,
+      ImageBitmap: MockImageBitmap,
+      Blob: class MockBlob {
+        parts: unknown[];
+        constructor(parts: unknown[]) { this.parts = parts; }
+      },
+      URL: {
+        createObjectURL: (b: { parts?: unknown[] }) => {
+          const u = `blob:test-${++blobSeq}`;
+          blobTextMap.set(u, Array.isArray(b?.parts) ? String(b.parts.join('')) : '');
+          return u;
+        },
+        revokeObjectURL: (u: string) => { revokedBlobUrls.push(u); }
+      },
+      addEventListener: (ev: string, fn: (e: Record<string, unknown>) => void) => {
+        if (!winListeners.has(ev)) winListeners.set(ev, new Set());
+        winListeners.get(ev)!.add(fn);
+      },
+      removeEventListener: (ev: string, fn: (e: Record<string, unknown>) => void) => {
+        winListeners.get(ev)?.delete(fn);
+      },
+      dispatchEvent: (ev: Record<string, unknown>) => {
+        for (const fn of Array.from(winListeners.get(String(ev.type)) || [])) fn(ev);
+      },
+      requestAnimationFrame: (cb: (ts: number) => void) => {
+        const id = nextRafId++;
+        queuedRafs.push({ id, cb });
+        return id;
+      },
+      cancelAnimationFrame: (id: number) => {
+        const idx = queuedRafs.findIndex((q) => q.id === id);
+        if (idx !== -1) queuedRafs.splice(idx, 1);
+      },
+      setTimeout: (cb: () => void, ms = 0) => {
+        const id = nextTimerId++;
+        queuedTimers.push({ id, cb, ms, cleared: false });
+        return id;
+      },
+      clearTimeout: (id: number) => {
+        const t = queuedTimers.find((x) => x.id === id);
+        if (t) t.cleared = true;
+      },
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+      getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }),
+      HTMLCanvasElement: opts.enableWorker ? { prototype: { transferControlToOffscreen() {} } } : undefined,
+      Worker: opts.enableWorker ? ExecutingMockWorker : undefined,
+      createImageBitmap: opts.enableWorker
+        ? (src: unknown, bmOpts?: unknown) => {
+            bitmapCalls.push({ src, opts: bmOpts });
+            return Promise.resolve(new MockImageBitmap());
+          }
+        : undefined
+    };
+
+    if (opts.preSeedBuildCache) {
+      fakeWindow.__agSceneBuildCache = new Map(opts.preSeedBuildCache);
+    }
+    if (opts.preSeedArtStore) {
+      fakeWindow.__agSceneArtStore = Object.assign(Object.create(null), opts.preSeedArtStore);
+    }
+
+    const fakeDoc = {
+      body: bodyEl,
+      documentElement: rootEl,
+      defaultView: fakeWindow,
+      hidden: false,
+      hasFocus: () => true,
+      createElement: (tag: string) => makeNode(tag),
+      querySelector: (sel: string) => {
+        if (sel.includes('home-greeting')) return homeGreeting;
+        if (sel.includes('data-main-content-body')) return mainEl;
+        if (sel.includes('.bg-sidebar')) return sidebarEl;
+        return null;
+      },
+      querySelectorAll: () => []
+    };
+    rootEl.ownerDocument = fakeDoc;
+
+    const agSdk: Record<string, unknown> = { createLiveScene: null, blobUrl: null };
+    const ctxObj = {
+      root: rootEl,
+      mode: opts.mode,
+      isPluginFrame: false,
+      createLiveScene: null as unknown,
+      blobUrl: null as unknown
+    };
+    const hook = vm.runInNewContext(
+      `${engineSrc}\nctx.createLiveScene = AG_THEME_SDK.createLiveScene;\nctx.blobUrl = AG_THEME_SDK.blobUrl;\n(function(ctx){\n${hookSrc}\n})(ctx);`,
+      {
+        window: fakeWindow,
+        document: fakeDoc,
+        AG_THEME_SDK: agSdk,
+        ctx: ctxObj,
+        Path2D: MockPath2D,
+        Float32Array,
+        Uint8Array,
+        Uint8ClampedArray,
+        Int32Array,
+        Math,
+        Date,
+        Map,
+        Set,
+        Object,
+        Array,
+        String,
+        Number,
+        Boolean,
+        Promise,
+        Error,
+        console: { log() {}, warn() {}, error() {} }
+      }
+    ) as { mount: () => void; update: (m: string) => void; unmount: () => void; getStatus: () => Record<string, unknown> };
+
+    return {
+      hook,
+      fakeWindow,
+      rootProps,
+      mainGlLog,
+      stillGlLog,
+      workerGlLog,
+      workerArtGlLog,
+      ctx2dOpts,
+      bitmapCalls,
+      revokedBlobUrls,
+      workerPosted,
+      workerSrcs,
+      getWorker: () => workerInstance,
+      setMainRect: (next: { left: number; top: number; width: number; height: number }) => { mainRect = next; },
+      stepFrames: (ts: number) => { queuedRafs.splice(0, queuedRafs.length).forEach((item) => item.cb(ts)); },
+      flushTimers: () => {
+        const pending = queuedTimers.splice(0, queuedTimers.length);
+        pending.forEach((t) => { if (!t.cleared) t.cb(); });
+      }
+    };
+  }
+
+  test('Worker OffscreenCanvas requests flipY/premultiplyAlpha in createImageBitmap, sets willReadFrequently on 2D canvases, and disables UNPACK_FLIP_Y_WEBGL on ImageBitmap uploads', async () => {
+    // 1. Washi dark: real Worker RGBA uploads + CPU-backed 2D canvases
+    const washi = createUnifiedTestHost({ themeId: 'washi', mode: 'dark', enableWorker: true });
+    washi.hook.mount();
+    await new Promise((r) => setTimeout(r, 0));
+    washi.stepFrames(1000);
+
+    expect(washi.ctx2dOpts.length).toBeGreaterThan(0);
+    expect(washi.ctx2dOpts.every((o) => o?.willReadFrequently === true)).toBe(true);
+    expect(washi.bitmapCalls.length).toBeGreaterThanOrEqual(2);
+    expect(washi.bitmapCalls.every((c) => {
+      const o = c.opts as { imageOrientation?: string; premultiplyAlpha?: string } | undefined;
+      return o?.imageOrientation === 'flipY' && o?.premultiplyAlpha === 'none';
+    })).toBe(true);
+    expect(washi.workerGlLog.texImageUploads.length).toBeGreaterThanOrEqual(2);
+    expect(washi.workerGlLog.texImageUploads.every((u) => u.flipY === false && u.premul === false)).toBe(true);
+    washi.hook.unmount();
+
+    // 2. Worker 4-channel pack (R8) + premultiplyAlpha RGBA texture:
+    //    pack channels bake flipY + premultiplyAlpha:'none' and compile PACK_VS (without uView),
+    //    RGBA texture bakes flipY + premultiplyAlpha:'premultiply', and WebGL disables UNPACK_* for all ImageBitmaps.
+    const packAndPremul = createUnifiedTestHost({
+      themeId: 'eclipse',
+      mode: 'light',
+      enableWorker: true,
+      customHookSrc: `
+        return ctx.createLiveScene(ctx, {
+          id: 'pack-premul-worker',
+          premultiplyAlpha: true,
+          fragment: function () { return 'void main(){ o = vec4(1.0); }'; },
+          build: function (w, h, _dpr, _mode, kit) {
+            var ch = [kit.canvas(32, 32), kit.canvas(32, 32), kit.canvas(32, 32), kit.canvas(32, 32)];
+            ch[0].getContext('2d').fillRect(0, 0, 32, 32);
+            var fig = kit.canvas(64, 64);
+            fig.getContext('2d').fillRect(0, 0, 64, 64);
+            return { tex: { uPack: { pack: ch, w: 32, h: 32 }, uFig: fig }, uni: {} };
+          }
+        });
+      `
+    });
+    packAndPremul.hook.mount();
+    await new Promise((r) => setTimeout(r, 0));
+    packAndPremul.stepFrames(1000);
+
+    expect(packAndPremul.bitmapCalls).toHaveLength(5);
+    expect(packAndPremul.bitmapCalls.slice(0, 4).every((c) => {
+      const o = c.opts as { imageOrientation?: string; premultiplyAlpha?: string } | undefined;
+      return o?.imageOrientation === 'flipY' && o?.premultiplyAlpha === 'none';
+    })).toBe(true);
+    expect(packAndPremul.bitmapCalls[4]?.opts).toEqual({ imageOrientation: 'flipY', premultiplyAlpha: 'premultiply' });
+    expect(packAndPremul.workerGlLog.texImageUploads).toHaveLength(5);
+    expect(packAndPremul.workerGlLog.texImageUploads.every((u) => u.flipY === false && u.premul === false)).toBe(true);
+    expect(packAndPremul.workerGlLog.shaderSources.some((s) => s.includes('vUv=p*.5+.5') && !s.includes('uView'))).toBe(true);
+    packAndPremul.hook.unmount();
+
+    // 3. Main-thread fallback (eclipse light with HTMLCanvasElement): WebGL keeps UNPACK_FLIP_Y and UNPACK_PREMULTIPLY_ALPHA enabled
+    const eclipseMain = createUnifiedTestHost({ themeId: 'eclipse', mode: 'light', enableWorker: false });
+    eclipseMain.hook.mount();
+    eclipseMain.stepFrames(1000);
+
+    expect(eclipseMain.mainGlLog.texImageUploads.length).toBeGreaterThan(0);
+    expect(eclipseMain.mainGlLog.texImageUploads.some((u) => u.flipY === true && u.premul === true)).toBe(true);
+    eclipseMain.hook.unmount();
+  });
+
+  test('hot re-injection evicts stale unversioned build and art cache entries and releases bitmaps and blob URLs', () => {
+    let legacyClosed = 0;
+    const legacyBitmap = { close: () => { legacyClosed++; } };
+    const env = createUnifiedTestHost({
+      themeId: 'monolith',
+      mode: 'dark',
+      enableWorker: false,
+      preSeedBuildCache: [['monolith:dark', { w: 1200, h: 800, mode: 'dark', tex: { uPaint: legacyBitmap }, uni: {} }]],
+      preSeedArtStore: { 'monolith:dark:10:0': 'blob:legacy-stale-art' }
+    });
+
+    const buildStore = env.fakeWindow.__agSceneBuildCache as Map<string, unknown>;
+    const artStore = env.fakeWindow.__agSceneArtStore as Record<string, string>;
+
+    expect(buildStore.has('monolith:dark')).toBe(false);
+    expect(legacyClosed).toBe(1);
+    expect(artStore['monolith:dark:10:0']).toBeUndefined();
+    expect(env.revokedBlobUrls).toContain('blob:legacy-stale-art');
+
+    env.hook.mount();
+    env.stepFrames(1000);
+    expect(Array.from(buildStore.keys())).toEqual(['v2:monolith:dark']);
+    env.hook.unmount();
+  });
+
+  test('unified viewport aligns live canvas (uView + full-window uRes) and aspect-matched full-window chrome still, updating uView without rebuild on sidebar collapse', async () => {
+    // 1. Main-thread WebGL2 path (monolith dark): 1460x840 window, main at (260, 40, 1200, 800)
+    const mainEnv = createUnifiedTestHost({ themeId: 'monolith', mode: 'dark', enableWorker: false });
+    mainEnv.hook.mount();
+    mainEnv.stepFrames(1000);
+
+    expect(mainEnv.rootProps.get('--ag-sidebar-art-pos')).toBe('0px -40px');
+    expect(mainEnv.mainGlLog.viewports[0]).toEqual([0, 0, 1200, 800]);
+    expect(mainEnv.mainGlLog.uRes[0]).toEqual([1460, 840]);
+    expect(mainEnv.mainGlLog.uView[0]?.[0]).toBeCloseTo(260 / 1460, 4);
+    expect(mainEnv.mainGlLog.uView[0]?.[1]).toBeCloseTo(0, 4);
+    expect(mainEnv.mainGlLog.uView[0]?.[2]).toBeCloseTo(1200 / 1460, 4);
+    expect(mainEnv.mainGlLog.uView[0]?.[3]).toBeCloseTo(800 / 840, 4);
+
+    // Chrome still renders full-window aspect-matched (1460/840) with uView = (0,0,1,1) and matching uDpr = aw / 1460
+    mainEnv.flushTimers();
+    expect(mainEnv.stillGlLog.uView[0]).toEqual([0, 0, 1, 1]);
+    expect(mainEnv.stillGlLog.uRes[0]?.[0]).toBeGreaterThan(960);
+    expect(mainEnv.stillGlLog.uRes[0]![0] / mainEnv.stillGlLog.uRes[0]![1]).toBeCloseTo(1460 / 840, 1);
+    expect(mainEnv.stillGlLog.uDpr[0]).toBeCloseTo(mainEnv.stillGlLog.uRes[0]![0] / 1460, 4);
+
+    // Collapsing sidebar updates uView immediately without rebuilding CPU textures
+    const buildsBeforeCollapse = mainEnv.ctx2dOpts.length;
+    mainEnv.setMainRect({ left: 0, top: 40, width: 1460, height: 800 });
+    (mainEnv.fakeWindow.dispatchEvent as (ev: Record<string, unknown>) => void)({ type: 'resize' });
+    mainEnv.stepFrames(1050);
+    mainEnv.stepFrames(1100);
+    expect(mainEnv.ctx2dOpts.length).toBe(buildsBeforeCollapse);
+    const lastView = mainEnv.mainGlLog.uView[mainEnv.mainGlLog.uView.length - 1]!;
+    expect(lastView[0]).toBeCloseTo(0, 4);
+    expect(lastView[2]).toBeCloseTo(1, 4);
+    mainEnv.hook.unmount();
+
+    // 2. Worker OffscreenCanvas path: uView + fullW/fullH + full-window pointer + Worker bakeArt uView/uDpr
+    const workerEnv = createUnifiedTestHost({ themeId: 'monolith', mode: 'dark', enableWorker: true });
+    workerEnv.hook.mount();
+    await new Promise((r) => setTimeout(r, 0));
+    workerEnv.stepFrames(1000);
+
+    expect(workerEnv.workerGlLog.viewports[0]).toEqual([0, 0, 1200, 800]);
+    expect(workerEnv.workerGlLog.uRes[0]).toEqual([1460, 840]);
+    expect(workerEnv.workerGlLog.uView[0]?.[0]).toBeCloseTo(260 / 1460, 4);
+    expect(workerEnv.workerGlLog.uView[0]?.[2]).toBeCloseTo(1200 / 1460, 4);
+
+    // Pointer inside mainEl normalizes against full 1460x840 window
+    (workerEnv.fakeWindow.dispatchEvent as (ev: Record<string, unknown>) => void)({
+      type: 'pointermove',
+      clientX: 730,
+      clientY: 420
+    });
+    const ptrMsg = workerEnv.workerPosted.find((m) => m.data.type === 'pointer')?.data;
+    expect(ptrMsg?.tx).toBeCloseTo(0.5, 4);
+    expect(ptrMsg?.ty).toBeCloseTo(0.5, 4);
+
+    // Worker bakeArt uses uView = (0,0,1,1) and aspect-matched resolution + uDpr
+    workerEnv.flushTimers();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(workerEnv.workerArtGlLog.uView[0]).toEqual([0, 0, 1, 1]);
+    expect(workerEnv.workerArtGlLog.uRes[0]![0] / workerEnv.workerArtGlLog.uRes[0]![1]).toBeCloseTo(1460 / 840, 1);
+    expect(workerEnv.workerArtGlLog.uDpr[0]).toBeCloseTo(workerEnv.workerArtGlLog.uRes[0]![0] / 1460, 4);
+
+    // Collapsing sidebar on Worker updates uView immediately without re-sending textures
+    const bitmapsBeforeCollapse = workerEnv.bitmapCalls.length;
+    workerEnv.setMainRect({ left: 0, top: 40, width: 1460, height: 800 });
+    (workerEnv.fakeWindow.dispatchEvent as (ev: Record<string, unknown>) => void)({ type: 'resize' });
+    workerEnv.stepFrames(1050);
+    workerEnv.stepFrames(1100);
+    expect(workerEnv.bitmapCalls.length).toBe(bitmapsBeforeCollapse);
+    const lastWorkerView = workerEnv.workerGlLog.uView[workerEnv.workerGlLog.uView.length - 1]!;
+    expect(lastWorkerView[0]).toBeCloseTo(0, 4);
+    expect(lastWorkerView[2]).toBeCloseTo(1, 4);
+    workerEnv.hook.unmount();
+  });
+
+  test('washi, eclipse, and monolith shaders use agFragCoord() for unified viewport coordinates', () => {
+    const washiHook = fs.readFileSync(path.join(THEMES_DIR, 'washi', 'hook.js'), 'utf8');
+    const eclipseHook = fs.readFileSync(path.join(THEMES_DIR, 'eclipse', 'hook.js'), 'utf8');
+    const monolithHook = fs.readFileSync(path.join(THEMES_DIR, 'monolith', 'hook.js'), 'utf8');
+
+    expect(washiHook).toContain('P=agFragCoord()/uDpr');
+    expect(washiHook).toContain('h22(floor(agFragCoord()))');
+    expect(eclipseHook).toContain('P = agFragCoord() / uDpr');
+    expect(eclipseHook).toContain('P = agFragCoord() / max(uDpr, 1.0)');
+    expect(eclipseHook).toContain('var Fx = 0.255 * asp;');
+    expect(monolithHook).toContain('vec2 scr=agFragCoord()/max(uDpr,1.0);');
   });
 });

@@ -311,7 +311,7 @@ var SCROLL_FRAGMENT = [
   'float sq(float x){ return x*x; }',
   'vec3 goldRoll(vec3 c){ float m=max(c.r,max(c.g,c.b)); float k=0.78; if(m<=k) return c; float nm=k+(1.0-k)*(m-k)/((m-k)+(1.0-k)); return mix(c*(nm/m),vec3(nm,nm*0.90,nm*0.58),clamp((m-1.15)*0.34,0.0,0.40)); }',
   'void main(){',
-  '  vec2 R=uRes/uDpr, P=gl_FragCoord.xy/uDpr, uv=vUv, px=1.0/uRes;',
+  '  vec2 R=uRes/uDpr, P=agFragCoord()/uDpr, uv=vUv, px=1.0/uRes;',
   '  float asp=R.x/R.y, t=uTime;',
   '  vec3 pap=texture(uPaper,uv).rgb;',
   '  float fib=pap.r-0.5, fox=pap.g, goldDust=pap.b;',
@@ -377,7 +377,7 @@ var SCROLL_FRAGMENT = [
   '  float pB=exp(-sq((q.y-0.49)/(0.0085*1.12)))*bandF2*veinBreak*rimScale;',
   '  float goldMask=0.0;',
   '  if(pA+pB>0.002){',
-  '    vec3 Ng1=normalize(vec3((h22(floor(gl_FragCoord.xy))-0.5)*1.15,1.0));',
+  '    vec3 Ng1=normalize(vec3((h22(floor(agFragCoord()))-0.5)*1.15,1.0));',
   '    const vec3 Hkey=vec3(-0.1753,0.1444,0.9739);',
   '    const vec3 Hfill=vec3(0.2071,-0.1139,0.9717);',
   '    float d1=max(dot(Ng1,Hkey),0.0), d2=max(dot(Ng1,Hfill),0.0);',
@@ -422,7 +422,7 @@ var SCROLL_STATIC_FRAGMENT = [
   'mat2 r2(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }',
   'float sq(float x){ return x*x; }',
   'void main(){',
-  '  vec2 R=uRes/uDpr, P=gl_FragCoord.xy/uDpr, uv=vUv;',
+  '  vec2 R=uRes/uDpr, P=agFragCoord()/uDpr, uv=vUv;',
   '  float asp=R.x/R.y, slow=uTime*0.0095;',
   '  vec3 pap=texture(uPaper,uv).rgb;',
   '  float fib=pap.r-0.5, fox=pap.g;',
@@ -475,7 +475,7 @@ var SCROLL_STATIC_FRAGMENT = [
   '  float pB=exp(-sq((q.y-0.49)/(0.0085*1.12)))*bandF2*veinBreak*rimScale;',
   '  float goldSpec=0.0;',
   '  if(pA+pB>0.002){',
-  '    vec3 Ng1=normalize(vec3((h22(floor(gl_FragCoord.xy))-0.5)*1.15,1.0));',
+  '    vec3 Ng1=normalize(vec3((h22(floor(agFragCoord()))-0.5)*1.15,1.0));',
   '    const vec3 Hkey=vec3(-0.1753,0.1444,0.9739);',
   '    const vec3 Hfill=vec3(0.2071,-0.1139,0.9717);',
   '    float d1=max(dot(Ng1,Hkey),0.0), d2=max(dot(Ng1,Hfill),0.0);',
@@ -1034,7 +1034,9 @@ function xuanSyncQuiet(main) {
     const target = greeting.matches('h1, h2, h3, p, span') ? greeting : greeting.querySelector('h1, h2') || greeting;
     const m = main.getBoundingClientRect();
     if (!m.width || !m.height) return;
-    const qKey = Math.round(m.width) + 'x' + Math.round(m.height) + ':' + (target.textContent ? target.textContent.length : 0);
+    const vw = Math.max(1, (win && win.innerWidth) || m.width);
+    const vh = Math.max(1, (win && win.innerHeight) || m.height);
+    const qKey = Math.round(vw) + 'x' + Math.round(vh) + ':' + Math.round(m.left) + ':' + (target.textContent ? target.textContent.length : 0);
     if (qKey === lastQuietKey) return;
     let r = null;
     if (typeof doc.createRange === 'function') {
@@ -1046,10 +1048,10 @@ function xuanSyncQuiet(main) {
     if (!r.width || !r.height) return;
     lastQuietKey = qKey;
     xuanQuiet = [
-      (r.left + r.width / 2 - m.left) / m.width,
-      (r.top + r.height / 2 - m.top) / m.height,
-      (r.width / 2 + 24) / 0.79 / m.width,
-      (r.height / 2 + 25) / 0.79 / m.height
+      (r.left + r.width / 2) / vw,
+      (r.top + r.height / 2) / vh,
+      (r.width / 2 + 24) / 0.79 / vw,
+      (r.height / 2 + 25) / 0.79 / vh
     ];
   } catch (e) {}
 }
