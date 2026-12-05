@@ -38,8 +38,10 @@ env_value() {
 }
 
 sign_tmp=""
+plugin_stage=""
 cleanup() {
   [ -z "$sign_tmp" ] || rm -rf "$sign_tmp"
+  [ -z "$plugin_stage" ] || rm -rf "$plugin_stage"
 }
 trap cleanup EXIT INT TERM
 
@@ -277,9 +279,22 @@ for target in $TARGETS; do
 done
 [ "$sign_enabled" = 0 ] || sign_windows
 
+host="$bins/agytheme-$(go env GOOS)-$(go env GOARCH)"
+[ "$(go env GOOS)" = windows ] && host="${host}.exe"
+
+stage_plugin_for_os() {
+  target_os="$1"
+  dest="$2"
+  if [ -x "$host" ]; then
+    "$host" stage-plugin --os "$target_os" --out "$dest"
+  else
+    go run -ldflags "-X ${MODULE}.Version=${version}" ./cmd/agytheme stage-plugin --os "$target_os" --out "$dest"
+  fi
+}
+
 plugin_stage="$out.plugin"
 rm -rf "$plugin_stage"
-go run -ldflags "-X ${MODULE}.Version=${version}" ./cmd/agytheme stage-plugin "$plugin_stage/base"
+stage_plugin_for_os "$(go env GOOS)" "$plugin_stage/base"
 cp SKILL.md "$plugin_stage/base/SKILL.md"
 if command -v agy >/dev/null 2>&1 || [ -x "$HOME/.local/bin/agy" ]; then
   agy_bin="$(command -v agy 2>/dev/null || echo "$HOME/.local/bin/agy")"
@@ -290,9 +305,12 @@ fi
 pack_plugin() {
   zip_name="${PRODUCT}-${version}-$1.zip"
   shift
+  stage_os="$1"
   rm -rf "$plugin_stage/pack"
-  mkdir -p "$plugin_stage/pack/agytheme/bin"
-  cp -R "$plugin_stage/base/." "$plugin_stage/pack/agytheme/"
+  mkdir -p "$plugin_stage/pack/agytheme/bin" "$plugin_stage/pack/agytheme/references"
+  stage_plugin_for_os "$stage_os" "$plugin_stage/pack/agytheme"
+  cp SKILL.md "$plugin_stage/pack/agytheme/SKILL.md"
+  cp references/*.md "$plugin_stage/pack/agytheme/references/"
   for os in "$@"; do
     cp "$bins"/agytheme-"$os"-* "$plugin_stage/pack/agytheme/bin/"
   done
@@ -300,8 +318,16 @@ pack_plugin() {
   chmod 755 "$plugin_stage"/pack/agytheme/bin/*
   (cd "$plugin_stage/pack" && zip -qrX "$out/${zip_name}" agytheme -x '*.DS_Store' '*/.DS_Store')
   zip_listing="$(unzip -Z1 "$out/${zip_name}")"
+  echo "$zip_listing" | grep -qx 'agytheme/plugin.json' || fail "${zip_name} is missing agytheme/plugin.json"
+  echo "$zip_listing" | grep -qx 'agytheme/mcp_config.json' || fail "${zip_name} is missing agytheme/mcp_config.json"
   echo "$zip_listing" | grep -qx 'agytheme/SKILL.md' || fail "${zip_name} is missing agytheme/SKILL.md"
+  echo "$zip_listing" | grep -q '^agytheme/references/.*\.md$' || fail "${zip_name} is missing agytheme/references/*.md"
+  echo "$zip_listing" | grep -q '^agytheme/skills/agytheme/references/.*\.md$' || fail "${zip_name} is missing agytheme/skills/agytheme/references/*.md"
   echo "$zip_listing" | grep -q '^agytheme/bin/agytheme-' || fail "${zip_name} is missing platform binaries"
+  want_mcp_bin="agytheme"
+  [ "$stage_os" = windows ] && want_mcp_bin="agytheme.exe"
+  unzip -p "$out/${zip_name}" 'agytheme/mcp_config.json' | grep -Fq "\"\${PLUGIN_ROOT}/bin/${want_mcp_bin}\"" \
+    || fail "${zip_name} mcp_config.json does not target \${PLUGIN_ROOT}/bin/${want_mcp_bin}"
   if echo "$zip_listing" | grep -q '\.DS_Store'; then
     fail "${zip_name} contains .DS_Store"
   fi
@@ -315,6 +341,7 @@ pack_plugin windows-universal windows
 pack_plugin linux-universal linux
 pack_plugin all-platforms darwin windows linux
 rm -rf "$plugin_stage"
+plugin_stage=""
 
 sha256() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi
@@ -322,8 +349,6 @@ sha256() {
 (cd "$out" && sha256 "${PRODUCT}-${version}"-*.zip > SHA256SUMS)
 [ -s "$out/SHA256SUMS" ] || fail "SHA256SUMS is empty"
 
-host="$bins/agytheme-$(go env GOOS)-$(go env GOARCH)"
-[ "$(go env GOOS)" = windows ] && host="${host}.exe"
 if [ -x "$host" ]; then
   reported="$("$host" version)"
   case "$reported" in
