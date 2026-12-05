@@ -657,6 +657,7 @@
       g.viewport(0, 0, w, h);
       g.useProgram(staticEntry.p);
       g.bindVertexArray(vao);
+      if (typeof g.uniform4f === 'function') g.uniform4f(uniformLoc(g, staticEntry, 'uView'), 0, 0, 1, 1);
       g.uniform2f(uniformLoc(g, staticEntry, 'uRes'), w, h);
       g.uniform1f(uniformLoc(g, staticEntry, 'uTime'), staticTime);
       g.uniform1f(uniformLoc(g, staticEntry, 'uDpr'), 1);
@@ -988,6 +989,7 @@
       g.viewport(0, 0, rw, rh);
       g.useProgram(entry.p);
       g.bindVertexArray(vao);
+      if (typeof g.uniform4f === 'function') g.uniform4f(uniformLoc(g, entry, 'uView'), 0, 0, 1, 1);
       g.uniform2f(uniformLoc(g, entry, 'uRes'), rw, rh);
       g.uniform1f(uniformLoc(g, entry, 'uTime'), timeVal);
       g.uniform1f(uniformLoc(g, entry, 'uDpr'), 1);

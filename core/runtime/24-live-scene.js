@@ -40,6 +40,7 @@
     var livePackHolder = { entry: null };
 
     var VS = '';
+    var PACK_VS = '';
     var HEAD = '';
     var PACK_FS = '';
     var cfg = {
@@ -56,6 +57,12 @@
     var mode = 'light';
     var cw = 0;
     var ch = 0;
+    var fullW = 0;
+    var fullH = 0;
+    var viewU = 0;
+    var viewV = 0;
+    var viewDu = 1;
+    var viewDv = 1;
     var dpr = 1;
     var needsResize = false;
     var needsStaticBake = false;
@@ -201,12 +208,14 @@
       staticH = 0;
     }
 
+    // ImageBitmap textures already carry flipY/premultiplyAlpha from createImageBitmap; enabling UNPACK_* triggers
+    // GL_INVALID_VALUE or vertical flip in Chromium Worker WebGL2.
     function uploadChannelBitmap(g, bm) {
       var t = g.createTexture();
       g.bindTexture(g.TEXTURE_2D, t);
-      g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true);
-      g.texImage2D(g.TEXTURE_2D, 0, g.R8, g.RED, g.UNSIGNED_BYTE, bm);
       g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      g.texImage2D(g.TEXTURE_2D, 0, g.R8, g.RED, g.UNSIGNED_BYTE, bm);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
@@ -222,7 +231,7 @@
       if (!supportsFbo(g)) return fallbackToBaseChannel();
       if (!packHolder.entry) {
         var p = g.createProgram();
-        var vs = compile(g, g.VERTEX_SHADER, VS);
+        var vs = compile(g, g.VERTEX_SHADER, PACK_VS);
         var fs = compile(g, g.FRAGMENT_SHADER, PACK_FS);
         g.attachShader(p, vs);
         g.attachShader(p, fs);
@@ -289,11 +298,9 @@
         g.texImage2D(g.TEXTURE_2D, 0, g.R8, desc.w, desc.h, 0, g.RED, g.UNSIGNED_BYTE, desc.data);
         g.pixelStorei(g.UNPACK_ALIGNMENT, 4);
       } else if (desc.kind === 'bitmap' && desc.bitmap) {
-        g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true);
-        if (cfg.premultiplyAlpha) g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-        g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, desc.bitmap);
-        g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+        g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, desc.bitmap);
         closeBitmap(desc.bitmap);
       }
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
@@ -326,8 +333,8 @@
         return;
       }
       var scale = cfg.staticScale > 0 && cfg.staticScale <= 1 ? cfg.staticScale : 1;
-      var sw = Math.max(1, Math.round(cw * scale));
-      var sh = Math.max(1, Math.round(ch * scale));
+      var sw = Math.max(1, Math.round(fullW * scale));
+      var sh = Math.max(1, Math.round(fullH * scale));
       if (!staticTex || !staticFbo || staticW !== sw || staticH !== sh) {
         freeStaticFbo();
         staticTex = gl.createTexture();
@@ -359,6 +366,7 @@
       gl.viewport(0, 0, sw, sh);
       gl.useProgram(entry.p);
       gl.bindVertexArray(vao);
+      if (typeof gl.uniform4f === 'function') gl.uniform4f(uniformLoc(entry, 'uView'), 0, 0, 1, 1);
       gl.uniform2f(uniformLoc(entry, 'uRes'), sw, sh);
       gl.uniform1f(uniformLoc(entry, 'uTime'), typeof cfg.artTime === 'number' ? cfg.artTime : cfg.timeOffset);
       gl.uniform1f(uniformLoc(entry, 'uDpr'), dpr * scale);
@@ -398,7 +406,8 @@
       gl.viewport(0, 0, cw, ch);
       gl.useProgram(entry.p);
       gl.bindVertexArray(vao);
-      gl.uniform2f(uniformLoc(entry, 'uRes'), cw, ch);
+      if (typeof gl.uniform4f === 'function') gl.uniform4f(uniformLoc(entry, 'uView'), viewU, viewV, viewDu, viewDv);
+      gl.uniform2f(uniformLoc(entry, 'uRes'), fullW, fullH);
       gl.uniform1f(uniformLoc(entry, 'uTime'), time);
       gl.uniform1f(uniformLoc(entry, 'uDpr'), dpr);
       gl.uniform2f(uniformLoc(entry, 'uMouse'), stillOnly ? 0.5 : ptr.x, stillOnly ? 0.5 : ptr.y);
@@ -576,9 +585,10 @@
             g.uniform1i(g.getUniformLocation(entry.p, bound[u][0]), u);
           }
           g.viewport(0, 0, msg.w, msg.h);
+          if (typeof g.uniform4f === 'function') g.uniform4f(g.getUniformLocation(entry.p, 'uView'), 0, 0, 1, 1);
           g.uniform2f(g.getUniformLocation(entry.p, 'uRes'), msg.w, msg.h);
           g.uniform1f(g.getUniformLocation(entry.p, 'uTime'), msg.artTime);
-          g.uniform1f(g.getUniformLocation(entry.p, 'uDpr'), 1);
+          g.uniform1f(g.getUniformLocation(entry.p, 'uDpr'), msg.dpr || 1);
           g.uniform2f(g.getUniformLocation(entry.p, 'uMouse'), 0.5, 0.5);
           g.uniform1f(g.getUniformLocation(entry.p, 'uAct'), 0);
           g.uniform1f(g.getUniformLocation(entry.p, 'uDark'), msg.mode === 'dark' ? 1 : 0);
@@ -637,6 +647,7 @@
       }
       if (msg.type === 'init') {
         VS = msg.vs || '';
+        PACK_VS = msg.packVs || VS;
         HEAD = msg.head || '';
         PACK_FS = msg.packFs || '';
         cfg.premultiplyAlpha = Boolean(msg.premultiplyAlpha);
@@ -651,6 +662,19 @@
         mode = msg.mode === 'dark' ? 'dark' : 'light';
         cw = Math.max(1, msg.w | 0);
         ch = Math.max(1, msg.h | 0);
+        fullW = Math.max(1, (msg.fullW || msg.w) | 0);
+        fullH = Math.max(1, (msg.fullH || msg.h) | 0);
+        if (Array.isArray(msg.view) && msg.view.length === 4) {
+          viewU = msg.view[0];
+          viewV = msg.view[1];
+          viewDu = msg.view[2];
+          viewDv = msg.view[3];
+        } else {
+          viewU = 0;
+          viewV = 0;
+          viewDu = 1;
+          viewDv = 1;
+        }
         dpr = msg.dpr || 1;
         stillOnly = Boolean(msg.stillOnly);
         paused = Boolean(msg.paused);
@@ -710,11 +734,27 @@
         if (msg.forceDraw) lastDraw = 0;
         if (!running || stillOnly || msg.forceDraw || !shown) startLoop();
       } else if (msg.type === 'resize') {
+        var prevCw = cw;
+        var prevCh = ch;
+        var prevFullW = fullW;
+        var prevFullH = fullH;
+        var prevDpr = dpr;
         cw = Math.max(1, msg.w | 0);
         ch = Math.max(1, msg.h | 0);
+        fullW = Math.max(1, (msg.fullW || msg.w) | 0);
+        fullH = Math.max(1, (msg.fullH || msg.h) | 0);
         dpr = msg.dpr || 1;
-        needsResize = true;
-        applyTextures(msg.textures || null, msg.uni || null);
+        if (Array.isArray(msg.view) && msg.view.length === 4) {
+          viewU = msg.view[0];
+          viewV = msg.view[1];
+          viewDu = msg.view[2];
+          viewDv = msg.view[3];
+        }
+        if (cw !== prevCw || ch !== prevCh) needsResize = true;
+        var fullChanged = fullW !== prevFullW || fullH !== prevFullH || Math.abs(dpr - prevDpr) > 0.005;
+        if (msg.textures || msg.uni || fullChanged) {
+          applyTextures(msg.textures || null, msg.uni || null);
+        }
         lastDraw = 0;
         if (!paused) startLoop();
       } else if (msg.type === 'mode') {
@@ -722,8 +762,16 @@
         if (typeof msg.w === 'number' && msg.w > 0 && typeof msg.h === 'number' && msg.h > 0) {
           cw = Math.max(1, msg.w | 0);
           ch = Math.max(1, msg.h | 0);
+          fullW = Math.max(1, (msg.fullW || msg.w) | 0);
+          fullH = Math.max(1, (msg.fullH || msg.h) | 0);
           dpr = msg.dpr || dpr;
           needsResize = true;
+        }
+        if (Array.isArray(msg.view) && msg.view.length === 4) {
+          viewU = msg.view[0];
+          viewV = msg.view[1];
+          viewDu = msg.view[2];
+          viewDv = msg.view[3];
         }
         if (typeof msg.idleMs === 'number' && msg.idleMs > 0) cfg.idleMs = msg.idleMs;
         if (typeof msg.stillOnly === 'boolean') stillOnly = msg.stillOnly;
@@ -744,12 +792,14 @@
   const WORKER_SRC = '(' + agSceneWorkerMain.toString() + ')();';
 
   const AG_SCENE_GL = (function () {
-    const VS = '#version 300 es\nin vec2 p; out vec2 vUv; void main(){ vUv=p*.5+.5; gl_Position=vec4(p,0.,1.); }';
+    const PACK_VS = '#version 300 es\nin vec2 p; out vec2 vUv; void main(){ vUv=p*.5+.5; gl_Position=vec4(p,0.,1.); }';
+    const VS = '#version 300 es\nin vec2 p; uniform vec4 uView; out vec2 vUv; void main(){ vUv=uView.xy+(p*.5+.5)*uView.zw; gl_Position=vec4(p,0.,1.); }';
     const HEAD = [
       '#version 300 es',
       'precision highp float;',
       'in vec2 vUv; out vec4 o;',
       'uniform vec2 uRes; uniform float uTime; uniform float uDpr; uniform vec2 uMouse; uniform float uAct; uniform float uDark;',
+      'vec2 agFragCoord(){ return vUv*uRes; }',
       'float h12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }',
       'vec2 h22(vec2 p){ vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yzx+33.33); return fract((p3.xx+p3.yz)*p3.zy); }',
       'float vn(vec2 p){ vec2 i=floor(p), f=fract(p), u=f*f*(3.-2.*f);',
@@ -795,10 +845,17 @@
           const d = kit.hashi(xi + 1, yi + 1);
           return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
         },
+        // Force CPU-backed 2D canvases so createImageBitmap transfers across threads without GPU SharedImage blackouts.
         canvas(w, h) {
           const c = doc.createElement('canvas');
           c.width = w;
           c.height = h;
+          if (typeof c.getContext === 'function') {
+            const orig = c.getContext.bind(c);
+            c.getContext = function (k, o) {
+              return k === '2d' ? orig(k, Object.assign({}, o, { willReadFrequently: true })) : orig(k, o);
+            };
+          }
           return c;
         },
         hex(c) {
@@ -903,10 +960,19 @@
       try { if (entry.fs) g.deleteShader(entry.fs); } catch (e) {}
     }
 
-    function uploadCanvasChannelTo(g, cv) {
+    function isImageBitmap(src, win) {
+      if (!src || typeof src !== 'object') return false;
+      if (win && typeof win.ImageBitmap === 'function' && src instanceof win.ImageBitmap) return true;
+      if (typeof ImageBitmap === 'function' && src instanceof ImageBitmap) return true;
+      return Object.prototype.toString.call(src) === '[object ImageBitmap]';
+    }
+
+    function uploadCanvasChannelTo(g, cv, win) {
       const t = g.createTexture();
+      const flipY = !isImageBitmap(cv, win);
       g.bindTexture(g.TEXTURE_2D, t);
-      g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true);
+      g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, flipY);
+      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       g.texImage2D(g.TEXTURE_2D, 0, g.R8, g.RED, g.UNSIGNED_BYTE, cv);
       g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
@@ -916,11 +982,11 @@
       return t;
     }
 
-    function uploadPackedTo(g, quadVao, packHolder, src, premul) {
-      if (!supportsFbo(g)) return uploadTo(g, quadVao, packHolder, src.pack[0], premul);
+    function uploadPackedTo(g, quadVao, packHolder, src, premul, win) {
+      if (!supportsFbo(g)) return uploadTo(g, quadVao, packHolder, src.pack[0], premul, win);
       if (!packHolder.entry) {
         const p = g.createProgram();
-        const vs = compile(g, g.VERTEX_SHADER, VS);
+        const vs = compile(g, g.VERTEX_SHADER, PACK_VS);
         const fs = compile(g, g.FRAGMENT_SHADER, PACK_FS);
         g.attachShader(p, vs);
         g.attachShader(p, fs);
@@ -931,7 +997,7 @@
         g.deleteShader(fs);
         if (!ok) {
           try { g.deleteProgram(p); } catch (e) {}
-          return uploadTo(g, quadVao, packHolder, src.pack[0], premul);
+          return uploadTo(g, quadVao, packHolder, src.pack[0], premul, win);
         }
         packHolder.entry = { p, loc: Object.create(null), vs: null, fs: null };
       }
@@ -952,10 +1018,10 @@
         g.bindFramebuffer(g.FRAMEBUFFER, null);
         try { g.deleteFramebuffer(fbo); } catch (e) {}
         try { g.deleteTexture(outTex); } catch (e) {}
-        return uploadTo(g, quadVao, packHolder, src.pack[0], premul);
+        return uploadTo(g, quadVao, packHolder, src.pack[0], premul, win);
       }
       const temps = [];
-      for (let i = 0; i < 4; i++) temps.push(uploadCanvasChannelTo(g, src.pack[i]));
+      for (let i = 0; i < 4; i++) temps.push(uploadCanvasChannelTo(g, src.pack[i], win));
       g.viewport(0, 0, w, h);
       g.useProgram(pe.p);
       g.bindVertexArray(quadVao);
@@ -975,9 +1041,9 @@
       return outTex;
     }
 
-    function uploadTo(g, quadVao, packHolder, src, premul) {
+    function uploadTo(g, quadVao, packHolder, src, premul, win) {
       if (src && Array.isArray(src.pack) && src.pack.length === 4) {
-        return uploadPackedTo(g, quadVao, packHolder, src, premul);
+        return uploadPackedTo(g, quadVao, packHolder, src, premul, win);
       }
       const t = g.createTexture();
       g.bindTexture(g.TEXTURE_2D, t);
@@ -988,8 +1054,9 @@
         g.texImage2D(g.TEXTURE_2D, 0, g.R8, src.w, src.h, 0, g.RED, g.UNSIGNED_BYTE, src.r8);
         g.pixelStorei(g.UNPACK_ALIGNMENT, 4);
       } else {
-        g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true);
-        if (premul) g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        const isBmp = isImageBitmap(src, win);
+        g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, !isBmp);
+        g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, Boolean(premul && !isBmp));
         g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, src);
         g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
@@ -1002,6 +1069,7 @@
     }
 
     return {
+      PACK_VS,
       VS,
       HEAD,
       PACK_FS,
@@ -1040,6 +1108,7 @@
       return typeof v === 'number' && v > 0 ? v : 100;
     }
 
+    const PACK_VS = AG_SCENE_GL.PACK_VS;
     const VS = AG_SCENE_GL.VS;
     const HEAD = AG_SCENE_GL.HEAD;
     const PACK_FS = AG_SCENE_GL.PACK_FS;
@@ -1100,9 +1169,32 @@
     let staticH = 0;
     let staticFloatOk = false;
     let built = null;
+    // Versioned caches so hot re-injection evicts entries built under older ImageBitmap/viewport semantics.
+    const SCENE_CACHE_VER = 'v2';
     const buildStore = win ? (win.__agSceneBuildCache = win.__agSceneBuildCache || new Map()) : new Map();
+    function releaseTexSource(src) {
+      if (!src || typeof src !== 'object') return;
+      if (typeof src.close === 'function') {
+        try { src.close(); } catch (e) {}
+      } else if (Array.isArray(src.pack)) {
+        for (let i = 0; i < src.pack.length; i++) releaseTexSource(src.pack[i]);
+      }
+    }
+    function releaseBuildEntry(entry) {
+      if (!entry || !entry.tex) return;
+      for (const k in entry.tex) releaseTexSource(entry.tex[k]);
+    }
+    if (buildStore.size > 0) {
+      const prefix = SCENE_CACHE_VER + ':';
+      for (const pair of Array.from(buildStore.entries())) {
+        if (typeof pair[0] !== 'string' || !pair[0].startsWith(prefix)) {
+          buildStore.delete(pair[0]);
+          releaseBuildEntry(pair[1]);
+        }
+      }
+    }
     function getBuildCache(m) {
-      const k = spec.id + ':' + m;
+      const k = SCENE_CACHE_VER + ':' + spec.id + ':' + m;
       const v = buildStore.get(k);
       if (v) {
         buildStore.delete(k);
@@ -1111,13 +1203,17 @@
       return v || null;
     }
     function setBuildCache(m, v) {
-      const k = spec.id + ':' + m;
+      const k = SCENE_CACHE_VER + ':' + spec.id + ':' + m;
+      const prev = buildStore.get(k);
+      if (prev && prev !== v) releaseBuildEntry(prev);
       buildStore.delete(k);
       buildStore.set(k, v);
       while (buildStore.size > 4) {
         const oldest = buildStore.keys().next().value;
         if (oldest === undefined) break;
+        const evicted = buildStore.get(oldest);
         buildStore.delete(oldest);
+        releaseBuildEntry(evicted);
       }
     }
     let needsBuild = false;
@@ -1127,7 +1223,6 @@
     let resizeDebounceTimer = 0;
     let lostRetryTimer = 0;
     let pendingSize = null;
-    let pendingArtCapture = false;
     let scrollHost = null;
     let hostScrollHandler = null;
     let lastScrollX = 0;
@@ -1139,6 +1234,15 @@
     let drawCount = 0;
     let cw = 0;
     let ch = 0;
+    let fullW = 0;
+    let fullH = 0;
+    let winW = 1;
+    let winH = 1;
+    let viewU = 0;
+    let viewV = 0;
+    let viewDu = 1;
+    let viewDv = 1;
+    let lastSidebarArtPos = '';
     let dpr = 1;
     let rect = { left: 0, top: 0, width: 1, height: 1 };
     const frameCtx = { mode: mode, w: 0, h: 0, dpr: 1, time: 0, mouse: null, act: 0, still: false };
@@ -1152,31 +1256,66 @@
     const ART_W = 960;
     const ART_H = 600;
     const ART_DELAY_MS = 900;
+    function readWindowSize(fallbackW, fallbackH) {
+      const w = Math.max(1, (win && win.innerWidth) || fallbackW || 1);
+      const h = Math.max(1, (win && win.innerHeight) || fallbackH || 1);
+      return { w, h };
+    }
+    function computeCanvasMetrics(w, h) {
+      const rawDpr = Math.min(DPR_CAP, Math.max(1, (win && win.devicePixelRatio) || 1));
+      const area = Math.max(1, w * h);
+      const nextDpr = Math.max(1, Math.min(rawDpr, Math.sqrt(MAX_PIXELS / area)));
+      return {
+        w: Math.max(1, Math.round(w * nextDpr)),
+        h: Math.max(1, Math.round(h * nextDpr)),
+        dpr: nextDpr
+      };
+    }
+    function computeArtSize() {
+      const ws = readWindowSize(rect.width, rect.height);
+      const aspect = Math.max(0.4, Math.min(3.5, ws.w / Math.max(1, ws.h)));
+      const area = ART_W * ART_H;
+      const aw = Math.max(320, Math.min(1440, Math.round(Math.sqrt(area * aspect))));
+      const ah = Math.max(200, Math.min(1080, Math.round(aw / aspect)));
+      // Scale uDpr so R = uRes / uDpr matches the window's CSS pixels on both still and live canvases.
+      return { w: aw, h: ah, dpr: aw / Math.max(1, ws.w), bucket: Math.round(aspect * 50) };
+    }
     const artStore = win ? (win.__agSceneArtStore = win.__agSceneArtStore || Object.create(null)) : Object.create(null);
     function revokeBlobUrl(url) {
       if (typeof url === 'string' && url.indexOf('blob:') === 0 && win && win.URL && typeof win.URL.revokeObjectURL === 'function') {
         try { win.URL.revokeObjectURL(url); } catch (e) {}
       }
     }
+    {
+      const artPrefix = SCENE_CACHE_VER + ':';
+      for (const ak of Object.keys(artStore)) {
+        if (!ak.startsWith(artPrefix)) {
+          revokeBlobUrl(artStore[ak]);
+          delete artStore[ak];
+        }
+      }
+    }
 
     const artCache = {
       key(m) {
+        const sz = computeArtSize();
         const fragLen = typeof spec.fragment === 'function' ? String(spec.fragment(m)).length : 0;
         const statLen = typeof spec.staticFragment === 'function' ? String(spec.staticFragment(m)).length : 0;
-        return spec.id + ':' + m + ':' + fragLen + ':' + statLen;
+        return SCENE_CACHE_VER + ':' + spec.id + ':' + m + ':' + sz.bucket + ':' + fragLen + ':' + statLen;
       },
       get(m) { return artStore[this.key(m)] || ''; },
-      set(m, v) {
-        const k = this.key(m);
-        const prev = artStore[k];
+      set(m, v, k) {
+        const key = k || this.key(m);
+        const prev = artStore[key];
         if (prev && prev !== v) revokeBlobUrl(prev);
-        artStore[k] = v;
+        artStore[key] = v;
       }
     };
     let artTimer = 0;
     let artIdleId = 0;
     let artBusy = false;
-    let artApplied = '';
+    let artAppliedKey = '';
+    let artAppliedMode = '';
     let t0 = 0;
     let act = 0;
     const ptr = { tx: 0.5, ty: 0.5, x: 0.5, y: 0.5, last: -1e9 };
@@ -1371,13 +1510,19 @@
       const out = Object.create(null);
       const transfer = [];
       const tasks = [];
+      // Bake flipY/premultiplyAlpha into ImageBitmap at creation because WebGL2 ignores UNPACK_* on ImageBitmap.
+      const channelBmpOpts = { imageOrientation: 'flipY', premultiplyAlpha: 'none' };
+      const rgbaBmpOpts = {
+        imageOrientation: 'flipY',
+        premultiplyAlpha: spec.premultiplyAlpha ? 'premultiply' : 'none'
+      };
       for (let i = 0; i < keys.length; i++) {
         const k = keys[i];
         const src = texMap[k];
         if (!src) continue;
         if (Array.isArray(src.pack) && src.pack.length === 4) {
           tasks.push(
-            Promise.all(src.pack.map((c) => win.createImageBitmap(c))).then((bms) => {
+            Promise.all(src.pack.map((c) => win.createImageBitmap(c, channelBmpOpts))).then((bms) => {
               out[k] = { kind: 'pack', bitmaps: bms, w: src.w, h: src.h, repeatX: Boolean(src.repeatX), repeatY: Boolean(src.repeatY) };
               for (let j = 0; j < bms.length; j++) transfer.push(bms[j]);
             })
@@ -1392,7 +1537,7 @@
           transfer.push(cp.buffer);
         } else {
           tasks.push(
-            win.createImageBitmap(src).then((bm) => {
+            win.createImageBitmap(src, rgbaBmpOpts).then((bm) => {
               out[k] = { kind: 'bitmap', bitmap: bm, repeatX: Boolean(src.repeatX), repeatY: Boolean(src.repeatY) };
               transfer.push(bm);
             })
@@ -1515,6 +1660,8 @@
       built = null;
       cw = 0;
       ch = 0;
+      fullW = 0;
+      fullH = 0;
       if (mounted && targetMain && targetMain.isConnected !== false && rect.width >= MIN_W && rect.height >= MIN_H) {
         show(targetMain, rect.width, rect.height);
       }
@@ -1640,6 +1787,21 @@
       }
     }
 
+    function syncSidebarOffset() {
+      if (!rootEl || !rootEl.style || !doc || typeof doc.querySelector !== 'function') return;
+      try {
+        const sb = doc.querySelector('.bg-sidebar:not(.agy-inset-shell .bg-sidebar, [role="dialog"] .bg-sidebar)');
+        if (!sb || typeof sb.getBoundingClientRect !== 'function') return;
+        const r = sb.getBoundingClientRect();
+        if (!r || !r.width || !r.height) return;
+        const pos = Math.round(-r.left) + 'px ' + Math.round(-r.top) + 'px';
+        if (pos !== lastSidebarArtPos) {
+          rootEl.style.setProperty('--ag-sidebar-art-pos', pos);
+          lastSidebarArtPos = pos;
+        }
+      } catch (e) {}
+    }
+
     function sync() {
       if (syncRafId !== null && win && typeof win.cancelAnimationFrame === 'function') {
         try { win.cancelAnimationFrame(syncRafId); } catch (e) {}
@@ -1647,6 +1809,10 @@
       }
       if (!mounted) return;
       const info = readInfo();
+      if (!info.plugin) {
+        syncSidebarOffset();
+        if (!artCache.get(mode) && !artTimer && !artIdleId && !artBusy) scheduleArt();
+      }
       dialogPaused = Boolean(info.dialog);
       observeMainHost(info.main);
       if (rootEl) {
@@ -1857,16 +2023,19 @@
       pendingSize = null;
     }
 
-    function sendWorkerResize(nw, nh, nextDpr) {
+    function sendWorkerResize(nw, nh, nfw, nfh, nextDpr) {
       cw = nw;
       ch = nh;
+      fullW = nfw;
+      fullH = nfh;
       dpr = nextDpr;
-      const stale = !buildMatchesSize(built, cw, ch);
+      const view = [viewU, viewV, viewDu, viewDv];
+      const stale = !buildMatchesSize(built, fullW, fullH);
       if (!stale) {
-        try { worker.postMessage({ type: 'resize', w: cw, h: ch, dpr: dpr }); } catch (e) {}
+        try { worker.postMessage({ type: 'resize', w: cw, h: ch, fullW: fullW, fullH: fullH, dpr: dpr, view: view }); } catch (e) {}
         return;
       }
-      const cache = ensureBuiltCache(cw, ch, dpr, mode);
+      const cache = ensureBuiltCache(fullW, fullH, dpr, mode);
       built = { w: cache.w, h: cache.h, mode: mode, uni: cache.uni };
       const wRef = worker;
       const gen = workerSeq;
@@ -1876,20 +2045,23 @@
           return;
         }
         try {
-          worker.postMessage({ type: 'resize', w: cw, h: ch, dpr: dpr, uni: cache.uni, textures: texDescs }, transfer);
+          worker.postMessage({ type: 'resize', w: cw, h: ch, fullW: fullW, fullH: fullH, dpr: dpr, view: view, uni: cache.uni, textures: texDescs }, transfer);
         } catch (e) {
           closeSerializedTextures(texDescs);
         }
       });
     }
 
-    function sendWorkerMode(nextMode, nw, nh, nextDpr) {
+    function sendWorkerMode(nextMode, nw, nh, nfw, nfh, nextDpr) {
       if (typeof nw === 'number' && nw > 0 && typeof nh === 'number' && nh > 0) {
         cw = nw;
         ch = nh;
+        fullW = nfw || nw;
+        fullH = nfh || nh;
         dpr = nextDpr || dpr;
       }
-      const cache = ensureBuiltCache(cw, ch, dpr, nextMode);
+      const view = [viewU, viewV, viewDu, viewDv];
+      const cache = ensureBuiltCache(fullW, fullH, dpr, nextMode);
       built = { w: cache.w, h: cache.h, mode: nextMode, uni: cache.uni };
       const wRef = worker;
       const gen = workerSeq;
@@ -1910,7 +2082,10 @@
               mode: nextMode,
               w: cw,
               h: ch,
+              fullW: fullW,
+              fullH: fullH,
               dpr: dpr,
+              view: view,
               idleMs: idleMs(nextMode),
               stillOnly: stillOnly,
               shaders: shadersForMode(nextMode),
@@ -1927,7 +2102,7 @@
       });
     }
 
-    function startWorkerCanvas(main, nw, nh, nextDpr) {
+    function startWorkerCanvas(main, nw, nh, nfw, nfh, nextDpr) {
       const gen = ++workerSeq;
       const cv = doc.createElement('canvas');
       cv.setAttribute('data-ag-scene-bg', '1');
@@ -1977,6 +2152,8 @@
       shown = false;
       cw = nw;
       ch = nh;
+      fullW = nfw;
+      fullH = nfh;
       dpr = nextDpr;
       stillOnly = isReducedMotion();
 
@@ -2033,8 +2210,9 @@
       };
 
       clearWorkerReadyTimer();
-      const cache = ensureBuiltCache(cw, ch, dpr, mode);
+      const cache = ensureBuiltCache(fullW, fullH, dpr, mode);
       built = { w: cache.w, h: cache.h, mode: mode, uni: cache.uni };
+      const initView = [viewU, viewV, viewDu, viewDv];
       serializeTextures(cache.tex, function (texDescs, transfer) {
         if (!mounted || worker !== w || gen !== workerSeq) {
           closeSerializedTextures(texDescs);
@@ -2051,7 +2229,10 @@
               canvas: offscreen,
               w: cw,
               h: ch,
+              fullW: fullW,
+              fullH: fullH,
               dpr: dpr,
+              view: initView,
               mode: mode,
               premultiplyAlpha: Boolean(spec.premultiplyAlpha),
               staticIdle: STATIC_IDLE,
@@ -2062,6 +2243,7 @@
               timeOffset: spec.timeOffset || 0,
               artTime: typeof spec.artTime === 'number' ? spec.artTime : null,
               vs: VS,
+              packVs: PACK_VS,
               head: HEAD,
               packFs: PACK_FS,
               shaders: shadersForMode(mode),
@@ -2089,17 +2271,19 @@
       return true;
     }
 
-    function applyCanvasSize(nw, nh, nextDpr) {
+    function applyCanvasSize(nw, nh, nfw, nfh, nextDpr) {
       cw = nw;
       ch = nh;
+      fullW = nfw;
+      fullH = nfh;
       dpr = nextDpr;
       needsResize = true;
-      const stale = !buildMatchesSize(built, cw, ch);
+      const stale = !buildMatchesSize(built, fullW, fullH);
       if (stale) needsBuild = true;
       if (hasStaticPass(mode, gl)) {
         const sScale = typeof spec.staticScale === 'number' && spec.staticScale > 0 && spec.staticScale <= 1 ? spec.staticScale : 1;
-        const wantSW = Math.max(1, Math.round(cw * sScale));
-        const wantSH = Math.max(1, Math.round(ch * sScale));
+        const wantSW = Math.max(1, Math.round(fullW * sScale));
+        const wantSH = Math.max(1, Math.round(fullH * sScale));
         if (stale || !staticTex || wantSW !== staticW || wantSH !== staticH) {
           needsStaticBake = true;
         }
@@ -2123,16 +2307,33 @@
         teardown(false);
       }
 
-      const rawDpr = Math.min(DPR_CAP, Math.max(1, (win && win.devicePixelRatio) || 1));
-      const area = Math.max(1, w * h);
-      const nextDpr = Math.max(1, Math.min(rawDpr, Math.sqrt(MAX_PIXELS / area)));
+      const ws = readWindowSize(w, h);
+      winW = ws.w;
+      winH = ws.h;
+      const fullMetrics = computeCanvasMetrics(winW, winH);
+      const nextDpr = fullMetrics.dpr;
+      const nfw = fullMetrics.w;
+      const nfh = fullMetrics.h;
       const nw = Math.max(1, Math.round(w * nextDpr));
       const nh = Math.max(1, Math.round(h * nextDpr));
+      const nextU = rect.left / winW;
+      const nextV = 1 - (rect.top + rect.height) / winH;
+      const nextDu = rect.width / winW;
+      const nextDv = rect.height / winH;
+      const viewChanged =
+        Math.abs(nextU - viewU) > 1e-4 ||
+        Math.abs(nextV - viewV) > 1e-4 ||
+        Math.abs(nextDu - viewDu) > 1e-4 ||
+        Math.abs(nextDv - viewDv) > 1e-4;
+      viewU = nextU;
+      viewV = nextV;
+      viewDu = nextDu;
+      viewDv = nextDv;
 
       let freshlyAttached = false;
       if (!canvas || canvas.parentNode !== main) {
         teardown(false);
-        if (wantWorker && startWorkerCanvas(main, nw, nh, nextDpr)) {
+        if (wantWorker && startWorkerCanvas(main, nw, nh, nfw, nfh, nextDpr)) {
           bindScrollHost(main);
           lastScrollX = 0;
           lastScrollY = 0;
@@ -2165,12 +2366,13 @@
       }
 
       bindScrollHost(main);
-      const sizeChanged = nw !== cw || nh !== ch || Math.abs(nextDpr - dpr) > 0.005;
+      const fullChanged = nfw !== fullW || nfh !== fullH || Math.abs(nextDpr - dpr) > 0.005;
+      const canvasChanged = nw !== cw || nh !== ch;
       if (freshlyAttached) {
         lastScrollX = 0;
         lastScrollY = 0;
         syncHostScroll(false);
-      } else if (sizeChanged) {
+      } else if (fullChanged || canvasChanged) {
         syncHostScroll(true);
       }
 
@@ -2180,23 +2382,28 @@
         const modeChanged = Boolean(built && built.mode !== mode);
         if (modeChanged) {
           clearResizeTimer();
-          sendWorkerMode(mode, nw, nh, nextDpr);
-        } else if (sizeChanged) {
-          if (shown && built && cw > 0 && ch > 0 && win && typeof win.setTimeout === 'function') {
-            pendingSize = { w: nw, h: nh, dpr: nextDpr };
+          sendWorkerMode(mode, nw, nh, nfw, nfh, nextDpr);
+        } else if (fullChanged) {
+          if (shown && built && fullW > 0 && fullH > 0 && win && typeof win.setTimeout === 'function') {
+            pendingSize = { w: nw, h: nh, fw: nfw, fh: nfh, dpr: nextDpr };
             if (resizeDebounceTimer) { try { win.clearTimeout(resizeDebounceTimer); } catch (e) {} }
             resizeDebounceTimer = win.setTimeout(function () {
               resizeDebounceTimer = 0;
               if (!mounted || !worker || !pendingSize) return;
               const ps = pendingSize;
               pendingSize = null;
-              sendWorkerResize(ps.w, ps.h, ps.dpr);
+              sendWorkerResize(ps.w, ps.h, ps.fw, ps.fh, ps.dpr);
+              if (workerReady && !artCache.get(mode) && !artTimer && !artIdleId && !artBusy) scheduleArt();
               if (!(doc && doc.hidden) && !dialogPaused && focused) postWorkerResume(true, false);
             }, RESIZE_DEBOUNCE_MS);
           } else {
             clearResizeTimer();
-            sendWorkerResize(nw, nh, nextDpr);
+            sendWorkerResize(nw, nh, nfw, nfh, nextDpr);
           }
+        } else if (canvasChanged || viewChanged) {
+          // Sidebar toggle/resize only changes the visible sub-rect while full-window textures and uStatic stay valid.
+          clearResizeTimer();
+          sendWorkerResize(nw, nh, nfw, nfh, nextDpr);
         } else {
           clearResizeTimer();
         }
@@ -2207,15 +2414,15 @@
         } else if ((dialogPaused && shown) || (!focused && shown)) {
           postWorkerPause();
         } else if (!shown || freshlyAttached || (!dialogPaused && focused)) {
-          postWorkerResume(!shown || freshlyAttached, !shown || freshlyAttached);
+          postWorkerResume(!shown || freshlyAttached || viewChanged || canvasChanged, !shown || freshlyAttached);
         }
         if (workerReady && !artCache.get(mode) && !artTimer && !artIdleId && !artBusy) scheduleArt();
         return;
       }
 
-      if (sizeChanged) {
-        if (shown && built && cw > 0 && ch > 0 && win && typeof win.setTimeout === 'function') {
-          pendingSize = { w: nw, h: nh, dpr: nextDpr };
+      if (fullChanged) {
+        if (shown && built && fullW > 0 && fullH > 0 && win && typeof win.setTimeout === 'function') {
+          pendingSize = { w: nw, h: nh, fw: nfw, fh: nfh, dpr: nextDpr };
           if (resizeDebounceTimer) {
             try { win.clearTimeout(resizeDebounceTimer); } catch (e) {}
           }
@@ -2224,22 +2431,28 @@
             if (!mounted || !gl || !pendingSize) return;
             const ps = pendingSize;
             pendingSize = null;
-            applyCanvasSize(ps.w, ps.h, ps.dpr);
+            applyCanvasSize(ps.w, ps.h, ps.fw, ps.fh, ps.dpr);
             lastDraw = 0;
+            if (!artCache.get(mode) && !artTimer && !artIdleId && !artBusy) scheduleArt();
             if (!(doc && doc.hidden) && !dialogPaused) startLoop();
           }, RESIZE_DEBOUNCE_MS);
         } else {
           clearResizeTimer();
-          applyCanvasSize(nw, nh, nextDpr);
+          applyCanvasSize(nw, nh, nfw, nfh, nextDpr);
         }
       } else {
         clearResizeTimer();
-        const stale = !buildMatchesSize(built, cw, ch);
+        if (canvasChanged) {
+          cw = nw;
+          ch = nh;
+          needsResize = true;
+        }
+        const stale = !buildMatchesSize(built, fullW, fullH);
         if (stale) needsBuild = true;
         if (hasStaticPass(mode, gl)) {
           const sScale = typeof spec.staticScale === 'number' && spec.staticScale > 0 && spec.staticScale <= 1 ? spec.staticScale : 1;
-          const wantSW = Math.max(1, Math.round(cw * sScale));
-          const wantSH = Math.max(1, Math.round(ch * sScale));
+          const wantSW = Math.max(1, Math.round(fullW * sScale));
+          const wantSH = Math.max(1, Math.round(fullH * sScale));
           if (stale || !staticTex || wantSW !== staticW || wantSH !== staticH) {
             needsStaticBake = true;
           }
@@ -2256,7 +2469,7 @@
         stopLoop();
         return;
       }
-      const needsFrame = !shown || needsBuild || needsStaticBake || needsResize || (sizeChanged && !pendingSize);
+      const needsFrame = !shown || needsBuild || needsStaticBake || needsResize || viewChanged || canvasChanged || (fullChanged && !pendingSize);
       if (needsFrame) lastDraw = 0;
       if ((!focused || dialogPaused) && !needsFrame) {
         stopLoop();
@@ -2264,13 +2477,13 @@
       }
       if (!t0) t0 = clock();
       if (!running || stillOnly || needsFrame) startLoop();
-      if (!artCache.get(mode) && !artTimer && !artBusy) scheduleArt();
+      if (!artCache.get(mode) && !artTimer && !artIdleId && !artBusy) scheduleArt();
     }
 
     const livePackHolder = { entry: null };
 
     function uploadTo(g, quadVao, packHolder, src) {
-      return AG_SCENE_GL.uploadTo(g, quadVao, packHolder, src, Boolean(spec.premultiplyAlpha));
+      return AG_SCENE_GL.uploadTo(g, quadVao, packHolder, src, Boolean(spec.premultiplyAlpha), win);
     }
 
     function upload(src) {
@@ -2312,8 +2525,8 @@
         return;
       }
       const scale = typeof spec.staticScale === 'number' && spec.staticScale > 0 && spec.staticScale <= 1 ? spec.staticScale : 1;
-      const sw = Math.max(1, Math.round(cw * scale));
-      const sh = Math.max(1, Math.round(ch * scale));
+      const sw = Math.max(1, Math.round(fullW * scale));
+      const sh = Math.max(1, Math.round(fullH * scale));
       if (!staticTex || !staticFbo || staticW !== sw || staticH !== sh) {
         freeStaticFbo();
         staticTex = gl.createTexture();
@@ -2345,6 +2558,7 @@
       gl.viewport(0, 0, sw, sh);
       gl.useProgram(entry.p);
       gl.bindVertexArray(vao);
+      if (typeof gl.uniform4f === 'function') gl.uniform4f(uniformLoc(entry, 'uView'), 0, 0, 1, 1);
       gl.uniform2f(uniformLoc(entry, 'uRes'), sw, sh);
       gl.uniform1f(uniformLoc(entry, 'uTime'), typeof spec.artTime === 'number' ? spec.artTime : (spec.timeOffset || 0));
       gl.uniform1f(uniformLoc(entry, 'uDpr'), dpr * scale);
@@ -2366,7 +2580,7 @@
     function build() {
       needsBuild = false;
       freeTextures();
-      const cache = ensureBuiltCache(cw, ch, dpr, mode);
+      const cache = ensureBuiltCache(fullW, fullH, dpr, mode);
       for (const k in cache.tex) textures[k] = upload(cache.tex[k]);
       built = { w: cache.w, h: cache.h, mode, uni: cache.uni };
       if (hasStaticPass(mode, gl)) needsStaticBake = true;
@@ -2403,56 +2617,6 @@
       onDone('');
     }
 
-    function canCaptureLiveAspect() {
-      const sw = cw || (canvas && canvas.width) || 0;
-      const sh = ch || (canvas && canvas.height) || 0;
-      if (!sw || !sh) return false;
-      const srcAsp = sw / sh;
-      const dstAsp = ART_W / ART_H;
-      const ratio = srcAsp > dstAsp ? srcAsp / dstAsp : dstAsp / srcAsp;
-      return ratio <= 1.65;
-    }
-
-    function captureStillFromLiveCanvas() {
-      if (!canvas || !gl || !doc || artBusy || artCache.get(mode)) return false;
-      const sw = canvas.width || cw;
-      const sh = canvas.height || ch;
-      if (!sw || !sh) return false;
-      try {
-        const m = mode;
-        const flat = kit.canvas(ART_W, ART_H);
-        const fctx = flat.getContext('2d');
-        if (!fctx || typeof fctx.drawImage !== 'function') return false;
-        const srcAsp = sw / sh;
-        const dstAsp = ART_W / ART_H;
-        let sx = 0, sy = 0, sWidth = sw, sHeight = sh;
-        if (srcAsp > dstAsp) {
-          sWidth = sh * dstAsp;
-          sx = (sw - sWidth) * 0.5;
-        } else if (srcAsp < dstAsp) {
-          sHeight = sw / dstAsp;
-          sy = (sh - sHeight) * 0.5;
-        }
-        fctx.drawImage(canvas, sx, sy, sWidth, sHeight, 0, 0, ART_W, ART_H);
-        artBusy = true;
-        encodeCanvasArt(flat, function (url) {
-          artBusy = false;
-          if (!mounted) {
-            revokeBlobUrl(url);
-            return;
-          }
-          if (!url) return;
-          artCache.set(m, url);
-          if (m === mode) applyArt();
-          else scheduleArt();
-        });
-        return true;
-      } catch (e) {
-        artBusy = false;
-        return false;
-      }
-    }
-
     function runPrepass(g, frame) {
       if (typeof spec.prepass !== 'function') return null;
       const extra = spec.prepass(g, frame);
@@ -2480,21 +2644,11 @@
         entry = programFor(mode);
         if (!programReady(gl, entry, parallelExt)) return false;
       }
-      const wantCapture = !neutral && pendingArtCapture && !artCache.get(mode);
-      const liveAspectOk = wantCapture ? canCaptureLiveAspect() : false;
-      if (wantCapture && !liveAspectOk) {
-        pendingArtCapture = false;
-        scheduleArt();
-      } else if (wantCapture && act > 0.005) {
-        if (!draw(now, true)) return false;
-        pendingArtCapture = false;
-        captureStillFromLiveCanvas();
-      }
-      const useNeutral = Boolean(neutral) || (wantCapture && liveAspectOk && act <= 0.005);
+      const useNeutral = Boolean(neutral);
       const time = (now - t0) / 1000 + (spec.timeOffset || 0);
       frameCtx.mode = mode;
-      frameCtx.w = cw;
-      frameCtx.h = ch;
+      frameCtx.w = fullW;
+      frameCtx.h = fullH;
       frameCtx.dpr = dpr;
       frameCtx.time = time;
       frameCtx.mouse = useNeutral ? NEUTRAL_PTR : ptr;
@@ -2510,7 +2664,8 @@
       gl.viewport(0, 0, cw, ch);
       gl.useProgram(entry.p);
       gl.bindVertexArray(vao);
-      gl.uniform2f(uniformLoc(entry, 'uRes'), cw, ch);
+      if (typeof gl.uniform4f === 'function') gl.uniform4f(uniformLoc(entry, 'uView'), viewU, viewV, viewDu, viewDv);
+      gl.uniform2f(uniformLoc(entry, 'uRes'), fullW, fullH);
       gl.uniform1f(uniformLoc(entry, 'uTime'), time);
       gl.uniform1f(uniformLoc(entry, 'uDpr'), dpr);
       gl.uniform2f(uniformLoc(entry, 'uMouse'), useNeutral ? 0.5 : ptr.x, useNeutral ? 0.5 : ptr.y);
@@ -2538,10 +2693,6 @@
       }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       drawCount++;
-      if (!neutral && pendingArtCapture && !artCache.get(mode)) {
-        pendingArtCapture = false;
-        captureStillFromLiveCanvas();
-      }
       if (!shown && canvas) {
         shown = true;
         canvas.style.transition = 'opacity 900ms ease';
@@ -2756,10 +2907,8 @@
       shown = false;
       cw = 0;
       ch = 0;
-      if (pendingArtCapture) {
-        pendingArtCapture = false;
-        if (mounted && !artCache.get(mode)) scheduleArt();
-      }
+      fullW = 0;
+      fullH = 0;
     }
 
     function isSceneNode(n) {
@@ -2815,8 +2964,8 @@
     function onPointer(e) {
       if ((!gl && !worker) || !shown || dialogPaused || !rect.width || !focused || (doc && doc.hidden)) return;
       if (e.clientX < rect.left || e.clientX > rect.left + rect.width || e.clientY < rect.top || e.clientY > rect.top + rect.height) return;
-      const tx = (e.clientX - rect.left) / rect.width;
-      const ty = 1 - (e.clientY - rect.top) / rect.height;
+      const tx = e.clientX / Math.max(1, winW);
+      const ty = 1 - e.clientY / Math.max(1, winH);
       ptr.tx = tx;
       ptr.ty = ty;
       ptr.last = clock();
@@ -2969,14 +3118,19 @@
       visibilityHandler = null;
     }
 
+    // Renders one full-window aspect-matched still for --ag-scene-art so chrome surfaces align pixel-for-pixel
+    // with the live home sub-viewport (uView).
     const STILL_POLL_MS = 60;
     const STILL_GIVE_UP_MS = 120000;
-    function renderStill(m, done) {
+    function renderStill(m, art, done) {
       if (!doc || typeof spec.fragment !== 'function') {
         done('');
         return;
       }
-      const c = kit.canvas(ART_W, ART_H);
+      const aw = art.w;
+      const ah = art.h;
+      const artDpr = art.dpr;
+      const c = kit.canvas(aw, ah);
       let g = null;
       try {
         g = c.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
@@ -3063,16 +3217,19 @@
           g.uniform1i(g.getUniformLocation(p, boundTex[i][0]), unit);
           unit++;
         }
-        for (const k in extra) {
-          g.activeTexture(g.TEXTURE0 + unit);
-          g.bindTexture(g.TEXTURE_2D, extra[k]);
-          g.uniform1i(g.getUniformLocation(p, k), unit);
-          unit++;
+        if (extra) {
+          for (const k in extra) {
+            g.activeTexture(g.TEXTURE0 + unit);
+            g.bindTexture(g.TEXTURE_2D, extra[k]);
+            g.uniform1i(g.getUniformLocation(p, k), unit);
+            unit++;
+          }
         }
-        g.viewport(0, 0, ART_W, ART_H);
-        g.uniform2f(g.getUniformLocation(p, 'uRes'), ART_W, ART_H);
+        g.viewport(0, 0, aw, ah);
+        if (typeof g.uniform4f === 'function') g.uniform4f(g.getUniformLocation(p, 'uView'), 0, 0, 1, 1);
+        g.uniform2f(g.getUniformLocation(p, 'uRes'), aw, ah);
         g.uniform1f(g.getUniformLocation(p, 'uTime'), artT);
-        g.uniform1f(g.getUniformLocation(p, 'uDpr'), 1);
+        g.uniform1f(g.getUniformLocation(p, 'uDpr'), artDpr);
         g.uniform2f(g.getUniformLocation(p, 'uMouse'), 0.5, 0.5);
         g.uniform1f(g.getUniformLocation(p, 'uAct'), 0);
         g.uniform1f(g.getUniformLocation(p, 'uDark'), m === 'dark' ? 1 : 0);
@@ -3092,13 +3249,17 @@
           if (!entry) {
             entry = linkProgram(g, spec.fragment(m));
             const cached = getBuildCache(m);
-            out = (cached && cached.tex) ? cached : (typeof spec.build === 'function' ? spec.build(ART_W, ART_H, 1, m, kit) || {} : {});
+            const cachedAspectOk = Boolean(
+              cached && cached.tex && cached.w > 0 && cached.h > 0 &&
+              Math.abs(cached.w / cached.h - aw / ah) <= 0.04
+            );
+            out = cachedAspectOk ? cached : (typeof spec.build === 'function' ? spec.build(aw, ah, artDpr, m, kit) || {} : {});
           }
           if (!programReady(g, entry, ext)) {
             later();
             return;
           }
-          const extra = runPrepass(g, { mode: m, w: ART_W, h: ART_H, dpr: 1, time: artT, mouse: { x: 0.5, y: 0.5 }, act: 0, still: true, offscreen: true });
+          const extra = runPrepass(g, { mode: m, w: aw, h: ah, dpr: artDpr, time: artT, mouse: { x: 0.5, y: 0.5 }, act: 0, still: true, offscreen: true });
           if (extra === false) {
             later();
             return;
@@ -3113,13 +3274,20 @@
       attempt();
     }
 
-    function requestWorkerArt(m, done) {
+    function requestWorkerArt(m, art, done) {
       if (!worker || !workerReady || typeof spec.fragment !== 'function') {
         done('', false);
         return;
       }
+      const aw = art.w;
+      const ah = art.h;
+      const artDpr = art.dpr;
       const cached = getBuildCache(m);
-      const out = (cached && cached.tex) ? cached : (typeof spec.build === 'function' ? spec.build(ART_W, ART_H, 1, m, kit) || {} : {});
+      const cachedAspectOk = Boolean(
+        cached && cached.tex && cached.w > 0 && cached.h > 0 &&
+        Math.abs(cached.w / cached.h - aw / ah) <= 0.04
+      );
+      const out = cachedAspectOk ? cached : (typeof spec.build === 'function' ? spec.build(aw, ah, artDpr, m, kit) || {} : {});
       const artT = typeof spec.artTime === 'number' ? spec.artTime : 24 + (spec.timeOffset || 0);
       const wRef = worker;
       const gen = workerSeq;
@@ -3137,8 +3305,9 @@
               type: 'bakeArt',
               id: reqId,
               mode: m,
-              w: ART_W,
-              h: ART_H,
+              w: aw,
+              h: ah,
+              dpr: artDpr,
               artTime: artT,
               frag: spec.fragment(m),
               uni: out.uni || {},
@@ -3156,11 +3325,13 @@
 
     function applyArt() {
       if (!mounted || !rootEl || !rootEl.style) return;
-      const url = artCache.get(mode);
+      const k = artCache.key(mode);
+      const url = artStore[k] || '';
       if (!url) return;
-      if (artApplied !== mode) {
+      if (artAppliedKey !== k) {
         rootEl.style.setProperty('--ag-scene-art', 'url("' + agBlobUrl(url, win) + '")');
-        artApplied = mode;
+        artAppliedKey = k;
+        artAppliedMode = mode;
       }
       if (attr(rootEl, 'data-ag-scene-art') !== spec.id) rootEl.setAttribute('data-ag-scene-art', spec.id);
     }
@@ -3174,10 +3345,13 @@
         try { win.cancelIdleCallback(artIdleId); } catch (e) {}
       }
       artIdleId = 0;
-      artApplied = '';
+      artAppliedKey = '';
+      artAppliedMode = '';
+      lastSidebarArtPos = '';
       if (!rootEl) return;
       try {
         rootEl.style.removeProperty('--ag-scene-art');
+        rootEl.style.removeProperty('--ag-sidebar-art-pos');
         if (attr(rootEl, 'data-ag-scene-art') === spec.id) rootEl.removeAttribute('data-ag-scene-art');
       } catch (e) {}
     }
@@ -3196,60 +3370,47 @@
         const run = function () {
           artIdleId = 0;
           if (!mounted || artCache.get(m)) return;
+          const art = computeArtSize();
+          const artKey = artCache.key(m);
           if (worker && workerReady && !modeNeedsPrepass(m)) {
             artBusy = true;
-            requestWorkerArt(m, function (url, aborted) {
+            requestWorkerArt(m, art, function (url, aborted) {
               artBusy = false;
               if (!mounted) {
                 revokeBlobUrl(url);
                 return;
               }
               if (url) {
-                artCache.set(m, url);
-                if (m === mode) applyArt();
+                artCache.set(m, url, artKey);
+                if (m === mode && artKey === artCache.key(mode)) applyArt();
                 else scheduleArt();
               } else if (!aborted && !glFailed && !lostAt && !hasBrowserHole()) {
                 artBusy = true;
-                renderStill(m, function (fbUrl) {
+                renderStill(m, art, function (fbUrl) {
                   artBusy = false;
                   if (!mounted) {
                     revokeBlobUrl(fbUrl);
                     return;
                   }
                   if (!fbUrl) return;
-                  artCache.set(m, fbUrl);
-                  if (m === mode) applyArt();
+                  artCache.set(m, fbUrl, artKey);
+                  if (m === mode && artKey === artCache.key(mode)) applyArt();
                   else scheduleArt();
                 });
               }
             });
             return;
           }
-          if (m === mode && gl && canvas && !glFailed && !(doc && doc.hidden) && canCaptureLiveAspect()) {
-            if (built && shown) {
-              try {
-                const now = clock();
-                if (draw(now, true)) {
-                  const captured = captureStillFromLiveCanvas();
-                  if (act > 0.005) draw(now, false);
-                  if (captured) return;
-                }
-              } catch (e) {}
-            } else {
-              pendingArtCapture = true;
-              return;
-            }
-          }
           artBusy = true;
-          renderStill(m, function (url) {
+          renderStill(m, art, function (url) {
             artBusy = false;
             if (!mounted) {
               revokeBlobUrl(url);
               return;
             }
             if (!url) return;
-            artCache.set(m, url);
-            if (m === mode) applyArt();
+            artCache.set(m, url, artKey);
+            if (m === mode && artKey === artCache.key(mode)) applyArt();
             else scheduleArt();
           });
         };
@@ -3290,7 +3451,7 @@
         canvas.style.transition = 'none';
         canvas.style.opacity = '0';
       }
-      if (artApplied && artApplied !== mode && !artCache.get(mode)) clearArt();
+      if (artAppliedMode && artAppliedMode !== mode && !artCache.get(mode)) clearArt();
       if (mounted) scheduleArt();
       if (typeof spec.onMode === 'function') {
         try { spec.onMode(mode, api); } catch (e) {}
@@ -3302,7 +3463,6 @@
       mounted = false;
       lastBlockReason = '';
       artBusy = false;
-      pendingArtCapture = false;
       dialogPaused = false;
       clearLostRetryTimer();
       clearArt();
@@ -3336,7 +3496,7 @@
         worker: Boolean(worker && workerReady),
         hasCanvas: Boolean(canvas && canvas.parentNode),
         hasGl: hasBackend,
-        hasArt: Boolean(artApplied === mode && artCache.get(mode)),
+        hasArt: Boolean(artAppliedMode === mode && artAppliedKey === artCache.key(mode) && artCache.get(mode)),
         draws: drawCount,
         blockReason: lastBlockReason || null,
         error: lastError || null
