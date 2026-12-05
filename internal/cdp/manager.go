@@ -129,7 +129,6 @@ func ParseCascadeIDList(raw any) []string {
 }
 
 type targetMeta struct {
-	typ      string
 	parentID string
 	channel  string
 }
@@ -141,7 +140,6 @@ type pushedSession struct {
 
 type Manager struct {
 	bundle   *bundle.Controller
-	relaunch *RelaunchController
 	runOnce  bool
 	safeMode bool
 	LogTrim  func()
@@ -153,10 +151,13 @@ type Manager struct {
 	meta            map[string]targetMeta
 	themeModes      map[string]string
 
-	syncMu        sync.Mutex
-	tick          int
-	lastDiscovery time.Time
-	lastCacheMode string
+	syncMu             sync.Mutex
+	tick               int
+	lastDiscovery      time.Time
+	lastCacheMode      string
+	lastManualCtxLim   float64
+	lastFallbackCtxLim float64
+	hasLastMetricsCfg  bool
 
 	metrics *metrics.Source
 
@@ -167,29 +168,9 @@ type Manager struct {
 
 const idleHeartbeatInterval = 45 * time.Second
 
-func (m *Manager) ConfigureRelaunch(spawn func(HostProc) error, pendingFile string, minColdStartWindowSec float64) {
-	m.relaunch.Spawn = spawn
-	m.relaunch.PendingFile = pendingFile
-	m.relaunch.MinColdStartWindowSec = minColdStartWindowSec
-}
-
-func (m *Manager) HasPendingRelaunch() bool {
-	return m.relaunch != nil && m.relaunch.HasPending()
-}
-
-func (m *Manager) RelaunchHost(force bool) (bool, error) {
-	if m.relaunch == nil {
-		return false, fmt.Errorf("重启控制器未初始化")
-	}
-	return m.relaunch.RelaunchNow(m.bundle.Config(), force)
-}
-
 func NewManager(b *bundle.Controller, ls *metrics.LSClient, runOnce, safeMode bool) *Manager {
-	rc := NewRelaunchController()
-	rc.SelfExecutable = shared.SelfExecutable()
 	m := &Manager{
 		bundle:          b,
-		relaunch:        rc,
 		runOnce:         runOnce,
 		safeMode:        safeMode,
 		attached:        map[string]*target{},
@@ -365,7 +346,6 @@ type target struct {
 	currentURL    string
 	initialDone   bool
 	navTimer      *time.Timer
-	newDocTimer   *time.Timer
 
 	activeCids        []string
 	pendingReqCids    []string
@@ -376,10 +356,40 @@ type target struct {
 	lastWatchedCids   []string
 	lastEmptyProbe    time.Time
 	pushed            map[string]pushedSession
-	cachedThemes      map[string]string
 	evalScriptID      string
 	modeScriptID      string
+	loadedThemes      map[string]bool
 	lastActivity      time.Time
+}
+
+func (t *target) hasLoadedTheme(id string) bool {
+	if id == "" {
+		return false
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.loadedThemes[id]
+}
+
+func (t *target) setLoadedThemes(activeID string) {
+	t.mu.Lock()
+	t.loadedThemes = map[string]bool{}
+	if activeID != "" {
+		t.loadedThemes[activeID] = true
+	}
+	t.mu.Unlock()
+}
+
+func (t *target) markThemeLoaded(id string) {
+	if id == "" {
+		return
+	}
+	t.mu.Lock()
+	if t.loadedThemes == nil {
+		t.loadedThemes = map[string]bool{}
+	}
+	t.loadedThemes[id] = true
+	t.mu.Unlock()
 }
 
 func (t *target) hasActiveCid(cid string) bool {
@@ -433,16 +443,59 @@ func (t *target) send(method string, params any) *Message {
 	return c.Send(method, params)
 }
 
-func (t *target) buildEffectiveScript() string {
-	_, script, _ := t.m.bundle.State()
-	if !t.isSwarm {
-		return script
-	}
+func (t *target) buildSwarmScript() string {
+	script := t.m.bundle.SwarmScript()
 	ep := t.ep()
 	if mode := t.m.resolveParentThemeMode(t.id, ep.Channel); mode != "" {
 		return "window.__ag_host_theme_mode = " + jsonStr(mode) + ";\n" + script
 	}
 	return script
+}
+
+func (t *target) buildNewDocScript() string {
+	if t.isSwarm {
+		return t.buildSwarmScript()
+	}
+	return t.m.bundle.NewDocShim()
+}
+
+func (t *target) buildInjectScript() string {
+	if t.isSwarm {
+		return t.buildSwarmScript()
+	}
+	if t.m.runOnce {
+		_, script, _ := t.m.bundle.State()
+		return script
+	}
+	return t.m.bundle.ActiveHostScript()
+}
+
+func (t *target) pushThemeChunk(themeID string) bool {
+	if themeID == "" || !t.confirmed() {
+		return false
+	}
+	var chunk string
+	var ok bool
+	if t.isSwarm {
+		chunk, ok = t.m.bundle.ThemeTokenChunkJS(themeID)
+	} else {
+		chunk, ok = t.m.bundle.ThemeChunkJS(themeID)
+	}
+	if !ok {
+		return false
+	}
+	res := t.send("Runtime.evaluate", map[string]any{"expression": chunk, "returnByValue": true})
+	if res == nil || res.Error != nil {
+		return false
+	}
+	if _, hasEx := res.ExceptionText(); hasEx {
+		return false
+	}
+	if loaded, _ := res.EvalValue().(bool); loaded {
+		t.markThemeLoaded(themeID)
+		return true
+	}
+	return false
 }
 
 func (t *target) verifyHost() bool {
@@ -458,57 +511,35 @@ func (t *target) updateNewDocScript() {
 	if !t.confirmed() {
 		return
 	}
-	t.mu.Lock()
-	if t.newDocTimer != nil {
-		t.newDocTimer.Stop()
-		t.newDocTimer = nil
-	}
-	t.mu.Unlock()
 	cfg := t.m.bundle.Config()
 	if t.evalScriptID != "" {
 		t.send("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": t.evalScriptID})
 		t.evalScriptID = ""
 	}
-	if cfg.Enabled {
-		res := t.send("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": t.buildEffectiveScript()})
-		if res != nil && len(res.Result) > 0 {
-			var r struct {
-				Identifier string `json:"identifier"`
-			}
-			if json.Unmarshal(res.Result, &r) == nil && r.Identifier != "" {
-				t.evalScriptID = r.Identifier
-			}
+	if !cfg.Enabled {
+		if t.modeScriptID != "" {
+			t.send("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": t.modeScriptID})
+			t.modeScriptID = ""
 		}
-	}
-}
-
-// scheduleNewDocScriptUpdate defers full Page.addScriptToEvaluateOnNewDocument refresh after a lightweight
-// hotSwapTheme so rapid theme switching does not build or push ~885 KB over CDP on every click.
-func (t *target) scheduleNewDocScriptUpdate() {
-	if !t.confirmed() {
 		return
 	}
-	t.mu.Lock()
-	if t.newDocTimer != nil {
-		t.newDocTimer.Stop()
+	src := t.buildNewDocScript()
+	if src == "" {
+		return
 	}
-	t.newDocTimer = time.AfterFunc(1200*time.Millisecond, func() {
-		t.mu.Lock()
-		t.newDocTimer = nil
-		closed := t.conn == nil
-		t.mu.Unlock()
-		if closed {
-			return
+	res := t.send("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": src})
+	if res != nil && len(res.Result) > 0 {
+		var r struct {
+			Identifier string `json:"identifier"`
 		}
-		t.opMu.Lock()
-		t.updateNewDocScript()
-		t.opMu.Unlock()
-	})
-	t.mu.Unlock()
+		if json.Unmarshal(res.Result, &r) == nil && r.Identifier != "" {
+			t.evalScriptID = r.Identifier
+		}
+	}
 }
 
 func (t *target) updateSwarmModeScript(mode string) {
-	if !t.isSwarm || !t.confirmed() || (mode != "dark" && mode != "light") {
+	if !t.isSwarm || !t.confirmed() || (mode != "dark" && mode != "light") || !t.m.bundle.Config().Enabled {
 		return
 	}
 	if t.modeScriptID != "" {
@@ -527,79 +558,12 @@ func (t *target) updateSwarmModeScript(mode string) {
 	}
 }
 
-func (t *target) hotSwapTheme(delta bundle.ThemeDelta) bool {
-	if !t.confirmed() || delta.ID == "" {
-		return false
-	}
-	var expr string
-	if t.cachedThemes != nil && t.cachedThemes[delta.ID] == delta.Hash {
-		spec, err := shared.MarshalNoEscape(struct {
-			ID      string `json:"id"`
-			Cached  bool   `json:"cached"`
-			Hash    string `json:"hash"`
-			Version string `json:"version"`
-		}{
-			ID:      delta.ID,
-			Cached:  true,
-			Hash:    delta.Hash,
-			Version: delta.Version,
-		})
-		if err != nil {
-			return false
-		}
-		expr = "(typeof window.__ag_hot_swap_theme === 'function' ? window.__ag_hot_swap_theme(" + string(spec) + ") : '')"
-	} else {
-		var b strings.Builder
-		b.WriteString("(typeof window.__ag_hot_swap_theme === 'function' ? window.__ag_hot_swap_theme({id:")
-		b.WriteString(jsonStr(delta.ID))
-		b.WriteString(",hash:")
-		b.WriteString(jsonStr(delta.Hash))
-		b.WriteString(",tokensCss:")
-		b.WriteString(jsonStr(delta.TokensCSS))
-		b.WriteString(",craftCss:")
-		b.WriteString(jsonStr(delta.CraftCSS))
-		b.WriteString(",version:")
-		b.WriteString(jsonStr(delta.Version))
-		b.WriteString(",themes:")
-		b.WriteString(jsonStr(delta.Themes))
-		if !t.isSwarm && strings.TrimSpace(delta.HookJS) != "" {
-			b.WriteString(",hookFn:function(ctx){\n")
-			b.WriteString(delta.HookJS)
-			if !strings.HasSuffix(delta.HookJS, "\n") {
-				b.WriteByte('\n')
-			}
-			b.WriteString("}")
-		} else {
-			b.WriteString(",hookFn:null")
-		}
-		b.WriteString("}) : '')")
-		expr = b.String()
-	}
-	res := t.send("Runtime.evaluate", map[string]any{"expression": expr, "returnByValue": true})
-	if res == nil || res.Error != nil {
-		return false
-	}
-	if _, hasExc := res.ExceptionText(); hasExc {
-		return false
-	}
-	got, _ := res.EvalValue().(string)
-	if got != delta.Version {
-		return false
-	}
-	if t.cachedThemes == nil {
-		t.cachedThemes = map[string]string{}
-	}
-	t.cachedThemes[delta.ID] = delta.Hash
-	t.lastActivity = time.Now()
-	return true
-}
-
 func (t *target) inject() bool {
 	if !t.confirmed() {
 		return false
 	}
-	_, _, patchVersion := t.m.bundle.State()
-	res := t.send("Runtime.evaluate", map[string]any{"expression": t.buildEffectiveScript(), "returnByValue": true})
+	cfg, patchVersion := t.m.bundle.ConfigAndVersion()
+	res := t.send("Runtime.evaluate", map[string]any{"expression": t.buildInjectScript(), "returnByValue": true})
 	if res == nil {
 		return false
 	}
@@ -611,9 +575,10 @@ func (t *target) inject() bool {
 		fmt.Fprintf(os.Stderr, "[Daemon] Injection failed on %s: %s\n", t.id, text)
 		return false
 	}
-	t.cachedThemes = map[string]string{}
-	if delta, ok := t.m.bundle.ThemeDelta(); ok {
-		t.cachedThemes[delta.ID] = delta.Hash
+	if cfg.Enabled && cfg.ModuleOn("theme") {
+		t.setLoadedThemes(cfg.Theme)
+	} else {
+		t.setLoadedThemes("")
 	}
 	kind := "target"
 	if t.isSwarm {
@@ -624,19 +589,29 @@ func (t *target) inject() bool {
 	return true
 }
 
-func (t *target) applyPrefs(layout, cacheMode string, dynamicBackground bool) {
-	if t.isSwarm || !t.confirmed() {
+func (t *target) applyPrefs(cfg bundle.ActiveConfig) {
+	if !t.confirmed() {
 		return
 	}
-	b, _ := shared.MarshalNoEscape(map[string]any{
-		"telemetryLayout":    layout,
-		"telemetryCacheMode": cacheMode,
-		"dynamicBackground":  dynamicBackground,
-	})
+	if cfg.Enabled && cfg.ModuleOn("theme") && cfg.Theme != "" && !t.hasLoadedTheme(cfg.Theme) {
+		t.pushThemeChunk(cfg.Theme)
+	}
+	prefs := map[string]any{"theme": cfg.Theme}
+	if !t.isSwarm {
+		prefs["telemetryLayout"] = cfg.TelemetryLayout
+		prefs["telemetryCacheMode"] = cfg.TelemetryCacheMode
+		prefs["dynamicBackground"] = cfg.DynamicBackground
+	}
+	b, _ := shared.MarshalNoEscape(prefs)
+	expr := "((p)=>{window.__ag_apply_scene_prefs&&window.__ag_apply_scene_prefs(p);})(" + string(b) + ")"
+	if !t.isSwarm {
+		expr = "((p)=>{window.__ag_last_daemon_hb=Date.now();window.__ag_apply_prefs&&window.__ag_apply_prefs(p);window.__ag_apply_scene_prefs&&window.__ag_apply_scene_prefs(p);})(" + string(b) + ")"
+	}
 	t.send("Runtime.evaluate", map[string]any{
-		"expression":    "((p)=>{window.__ag_last_daemon_hb=Date.now();window.__ag_apply_prefs&&window.__ag_apply_prefs(p);window.__ag_apply_scene_prefs&&window.__ag_apply_scene_prefs(p);})(" + string(b) + ")",
+		"expression":    expr,
 		"returnByValue": false,
 	})
+	t.updateNewDocScript()
 	t.lastActivity = time.Now()
 }
 
@@ -751,7 +726,7 @@ func (t *target) checkAndInject() bool {
 	cfg, patchVersion := t.m.bundle.ConfigAndVersion()
 	expr := `((() => { const _now = Date.now(), _stale = !window.__ag_last_daemon_hb || _now - window.__ag_last_daemon_hb > 30000; window.__ag_last_daemon_hb = _now; if (_stale && !document.hidden && window.__ag_refresh_wait_ui) window.__ag_refresh_wait_ui(); return window.__ag_patch_version === ` +
 		jsonStr(patchVersion) + " && (" + jsonStr(!cfg.Enabled) +
-		` || (window.__ag_body_ready === true && !!document.getElementById("agytheme-style"))); })())`
+		` || (window.__ag_body_ready === true && (window.__ag_style_ready === true || !!document.getElementById("agytheme-style")))); })())`
 	res := t.send("Runtime.evaluate", map[string]any{"expression": expr, "returnByValue": true})
 	if res == nil || res.Error != nil {
 		return false
@@ -802,6 +777,8 @@ func (t *target) handshake() bool {
 		t.send("Runtime.enable", nil)
 		t.send("Runtime.addBinding", map[string]any{"name": "__agRequestMetrics"})
 		t.send("Runtime.addBinding", map[string]any{"name": "__agSyncHostThemeMode"})
+		t.send("Runtime.addBinding", map[string]any{"name": "__agRequestTheme"})
+		t.send("Runtime.addBinding", map[string]any{"name": "__agRequestBoot"})
 	}
 	ok := t.inject()
 	t.updateNewDocScript()
@@ -853,6 +830,25 @@ func (t *target) handleEvent(msg *Message) {
 					go t.m.relayThemeModeToChildIframes(t.id, t.ep().Channel, mode)
 				}
 			}
+		case "__agRequestTheme":
+			themeID := strings.TrimSpace(p.Payload)
+			if themeID != "" {
+				go func(reqTheme string) {
+					t.opMu.Lock()
+					defer t.opMu.Unlock()
+					if t.pushThemeChunk(reqTheme) {
+						t.lastActivity = time.Now()
+					}
+				}(themeID)
+			}
+		case "__agRequestBoot":
+			go func() {
+				t.opMu.Lock()
+				defer t.opMu.Unlock()
+				if t.inject() {
+					t.syncMetrics(true)
+				}
+			}()
 		}
 		return
 	}
@@ -872,6 +868,14 @@ func (t *target) handleEvent(msg *Message) {
 		_ = json.Unmarshal(msg.Params, &p)
 		if p.Frame != nil && p.Frame.ParentID != "" {
 			return
+		}
+		if t.isSwarm && msg.Method == "Page.frameNavigated" {
+			cfg := t.m.bundle.Config()
+			if cfg.Enabled && cfg.ModuleOn("theme") {
+				t.setLoadedThemes(cfg.Theme)
+			} else {
+				t.setLoadedThemes("")
+			}
 		}
 		t.mu.Lock()
 		if t.navTimer != nil {
@@ -894,10 +898,6 @@ func (t *target) onClose() {
 	if t.navTimer != nil {
 		t.navTimer.Stop()
 		t.navTimer = nil
-	}
-	if t.newDocTimer != nil {
-		t.newDocTimer.Stop()
-		t.newDocTimer = nil
 	}
 	t.conn = nil
 	t.mu.Unlock()
@@ -931,9 +931,10 @@ func (m *Manager) attach(ct shared.CdpTarget, ep bundle.Endpoint) bool {
 		endpoint:    ep,
 		parentID:    ct.ParentID,
 		currentURL:  ct.URL,
-		pushed:      map[string]pushedSession{},
-		metricsWake: make(chan struct{}, 1),
-		metricsDone: make(chan struct{}),
+		pushed:       map[string]pushedSession{},
+		loadedThemes: map[string]bool{},
+		metricsWake:  make(chan struct{}, 1),
+		metricsDone:  make(chan struct{}),
 	}
 	t.hostConfirmed = t.isSwarm
 	m.mu.Lock()
@@ -1004,10 +1005,13 @@ func (m *Manager) attach(ct shared.CdpTarget, ep bundle.Endpoint) bool {
 		}()
 		result <- t.handshake()
 	}()
+	// Allow Dial (3s) plus sequential cold-boot handshake RPCs without aborting prematurely.
+	timer := time.NewTimer(10 * time.Second)
+	defer timer.Stop()
 	select {
 	case ok := <-result:
 		return ok
-	case <-time.After(3 * time.Second):
+	case <-timer.C:
 		return false
 	}
 }
@@ -1043,49 +1047,24 @@ func (m *Manager) Sync() {
 	if m.tick%24 == 1 && m.LogTrim != nil {
 		m.LogTrim()
 	}
-	structuralChanged, themeOnly, prefsChanged := m.bundle.RebuildStatus()
+	structuralChanged, prefsChanged := m.bundle.RebuildDiff()
 	cfg := m.bundle.Config()
-	cacheModeChanged := m.lastCacheMode != "" && m.lastCacheMode != cfg.TelemetryCacheMode
+	metricsCfgChanged := m.hasLastMetricsCfg && (m.lastCacheMode != cfg.TelemetryCacheMode ||
+		m.lastManualCtxLim != cfg.ManualContextLimit ||
+		m.lastFallbackCtxLim != cfg.FallbackContextLimit)
 	m.lastCacheMode = cfg.TelemetryCacheMode
+	m.lastManualCtxLim = cfg.ManualContextLimit
+	m.lastFallbackCtxLim = cfg.FallbackContextLimit
+	m.hasLastMetricsCfg = true
 	if !cfg.Enabled {
 		m.mu.Lock()
 		m.themeModes = map[string]string{}
 		m.mu.Unlock()
 	}
-	if (structuralChanged && !themeOnly) || cacheModeChanged {
+	if structuralChanged || metricsCfgChanged {
 		m.notifyListeners("*")
 	}
 	now := time.Now()
-	if themeOnly && !m.runOnce && m.AttachedCount() > 0 {
-		if delta, ok := m.bundle.ThemeDelta(); ok {
-			var wg sync.WaitGroup
-			for _, t := range m.snapshot() {
-				if !t.confirmed() {
-					continue
-				}
-				wg.Add(1)
-				go func(t *target) {
-					defer wg.Done()
-					t.opMu.Lock()
-					if t.hotSwapTheme(delta) {
-						t.scheduleNewDocScriptUpdate()
-					} else {
-						t.inject()
-						t.updateNewDocScript()
-					}
-					if prefsChanged {
-						t.applyPrefs(cfg.TelemetryLayout, cfg.TelemetryCacheMode, cfg.DynamicBackground)
-					}
-					if cacheModeChanged {
-						t.syncMetricsOpts(false, true)
-					}
-					t.opMu.Unlock()
-				}(t)
-			}
-			wg.Wait()
-			return
-		}
-	}
 	discover := m.runOnce || structuralChanged || m.AttachedCount() == 0 || now.Sub(m.lastDiscovery) >= targetDiscoveryInterval
 
 	if !discover {
@@ -1100,9 +1079,9 @@ func (m *Manager) Sync() {
 				defer wg.Done()
 				t.opMu.Lock()
 				if prefsChanged {
-					t.applyPrefs(cfg.TelemetryLayout, cfg.TelemetryCacheMode, cfg.DynamicBackground)
+					t.applyPrefs(cfg)
 				}
-				t.syncMetricsOpts(false, cacheModeChanged)
+				t.syncMetricsOpts(false, metricsCfgChanged)
 				t.pingHeartbeatIfQuiet(now)
 				t.opMu.Unlock()
 			}(t)
@@ -1114,6 +1093,7 @@ func (m *Manager) Sync() {
 	m.lastDiscovery = now
 	activeIDs := map[string]bool{}
 	seenRaw := map[string]bool{}
+	respondedChannels := map[string]bool{}
 	type item struct {
 		page shared.CdpTarget
 		ep   bundle.Endpoint
@@ -1141,13 +1121,14 @@ func (m *Manager) Sync() {
 		if len(targets) == 0 {
 			continue
 		}
+		respondedChannels[ep.Channel] = true
 		m.mu.Lock()
 		for _, tg := range targets {
 			if tg.ID == "" {
 				continue
 			}
 			seenRaw[tg.ID] = true
-			m.meta[tg.ID] = targetMeta{typ: tg.Type, parentID: tg.ParentID, channel: ep.Channel}
+			m.meta[tg.ID] = targetMeta{parentID: tg.ParentID, channel: ep.Channel}
 			if origin, ok := m.skipped[tg.ID]; ok && (!shared.IsAllowedOrigin(tg.URL, cfg.AllowedOrigins) || TargetOriginKey(tg.URL) != origin) {
 				delete(m.skipped, tg.ID)
 			}
@@ -1200,27 +1181,20 @@ func (m *Manager) Sync() {
 				go func(t *target) {
 					defer wg.Done()
 					t.opMu.Lock()
-					injected := false
 					if structuralChanged {
-						if themeOnly {
-							if delta, ok := m.bundle.ThemeDelta(); ok && t.hotSwapTheme(delta) {
-								t.scheduleNewDocScriptUpdate()
-								injected = true
-							}
-						}
-						if !injected {
-							t.updateNewDocScript()
-						}
+						t.updateNewDocScript()
 					}
-					if !injected {
-						// Verify patch version every discovery tick so the live sidecar self-heals if another process or reload overwrote the page.
-						injected = t.checkAndInject()
-					}
+					// Verify patch version every discovery tick so the live sidecar self-heals if another process or reload overwrote the page.
+					injected := t.checkAndInject()
 					if !structuralChanged && prefsChanged {
-						t.applyPrefs(cfg.TelemetryLayout, cfg.TelemetryCacheMode, cfg.DynamicBackground)
+						if injected {
+							t.updateNewDocScript()
+						} else {
+							t.applyPrefs(cfg)
+						}
 					}
 					if !injected {
-						t.syncMetricsOpts(false, cacheModeChanged)
+						t.syncMetricsOpts(false, metricsCfgChanged)
 					}
 					t.pingHeartbeatIfQuiet(now)
 					t.opMu.Unlock()
@@ -1232,16 +1206,10 @@ func (m *Manager) Sync() {
 	syncBatch(pendingPages)
 	syncBatch(pendingIframes)
 
-	if len(pendingPages) == 0 && m.AttachedCount() == 0 {
-		m.relaunch.MaybeAutoRelaunch(cfg, m.safeMode, m.runOnce)
-	} else if !m.runOnce {
-		m.relaunch.ClearPending()
-	}
-
 	var detachedIDs []string
 	m.mu.Lock()
 	for id, t := range m.attached {
-		if !activeIDs[id] {
+		if !activeIDs[id] && respondedChannels[t.ep().Channel] {
 			delete(m.attached, id)
 			delete(m.themeModes, id)
 			detachedIDs = append(detachedIDs, id)

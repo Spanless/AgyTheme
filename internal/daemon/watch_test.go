@@ -114,4 +114,27 @@ func TestPortFileWatcherIgnoresUnrelatedUserDataWrites(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("timed out waiting for DevToolsActivePort creation")
 	}
+
+	// Custom port file basename must also wake on create and in-place overwrite.
+	customDir := t.TempDir()
+	customPortFile := filepath.Join(customDir, "CustomDevToolsPort")
+	wakes2 := make(chan struct{}, 4)
+	stop2, ok2 := startPortFileWatcher([]bundle.Endpoint{{Channel: "stable", PortFile: customPortFile}}, func() {
+		select {
+		case wakes2 <- struct{}{}:
+		default:
+		}
+	})
+	if !ok2 {
+		t.Fatal("expected custom port file watcher to activate")
+	}
+	defer stop2()
+	if err := os.WriteFile(customPortFile, []byte("9333\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-wakes2:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for custom port file creation")
+	}
 }

@@ -17,7 +17,7 @@ const token = "ui-token"
 
 func serve(t *testing.T, src bundle.Source) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewServer(NewHandler(bundle.NewPanePage(src), token))
+	srv := httptest.NewServer(NewHandlerWithAPI(bundle.NewPanePage(src), token, nil))
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -68,7 +68,7 @@ func TestRefusesRequestsWithoutTheToken(t *testing.T) {
 	if status, _, _ := get(t, http.MethodGet, srv.URL+"/", map[string]string{"x-sidecar-token": "wrong"}); status != http.StatusForbidden {
 		t.Errorf("wrong token: status %d", status)
 	}
-	empty := httptest.NewServer(NewHandler(bundle.NewPanePage(bundle.EmbeddedSource()), ""))
+	empty := httptest.NewServer(NewHandlerWithAPI(bundle.NewPanePage(bundle.EmbeddedSource()), "", nil))
 	defer empty.Close()
 	if status, _, _ := get(t, http.MethodGet, empty.URL+"/?token=", map[string]string{"x-sidecar-token": ""}); status != http.StatusForbidden {
 		t.Errorf("empty server token: status %d", status)
@@ -89,15 +89,16 @@ func TestServesNothingElse(t *testing.T) {
 
 func TestInlinedSourcesCannotCloseTheirElement(t *testing.T) {
 	dir := sourceDir(t, map[string]string{
-		"runtime/45-telemetry-render.js": "var a = '</script><b>x</b>';",
-		"pane/dock-render.js":            "var b = '</script><i>y</i>';",
-		"styles/30-telemetry.css":        "/* </style> */",
-		"pane/dock.css":                  "/* </style> */",
+		"runtime/45-telemetry-render.js": "var a = '</script></SCRIPT><b>x</b>';",
+		"pane/dock-render.js":            "var b = '</Script><i>y</i>';",
+		"styles/30-telemetry.css":        "/* </style> </STYLE> */",
+		"pane/dock.css":                  "/* </Style> */",
 	})
 	srv := serve(t, bundle.DirSource(dir))
 
 	_, _, body := get(t, http.MethodGet, srv.URL+"/", map[string]string{"x-sidecar-token": token})
-	if strings.Count(body, "</script>") != 1 || strings.Count(body, "</style>") != 1 {
+	lower := strings.ToLower(body)
+	if strings.Count(lower, "</script>") != 1 || strings.Count(lower, "</style>") != 1 {
 		t.Fatalf("inlined sources leaked closing tags:\n%s", body)
 	}
 }
@@ -116,30 +117,10 @@ func TestPageFollowsSourceEdits(t *testing.T) {
 	}
 }
 
-func TestServesStudioPageAndRejectsUnauthenticated(t *testing.T) {
-	dir := sourceDir(t, map[string]string{
-		"studio/studio.css": ".studio-root { color: var(--foreground); }",
-		"studio/studio.js":  "window.__studio_loaded = true;",
-	})
-	srv := serve(t, bundle.DirSource(dir))
-
-	if status, _, _ := get(t, http.MethodGet, srv.URL+"/studio", nil); status != http.StatusForbidden {
-		t.Fatalf("unauthenticated /studio: status %d", status)
-	}
-	status, h, body := get(t, http.MethodGet, srv.URL+"/studio?token="+token, nil)
-	if status != http.StatusOK || !strings.HasPrefix(h.Get("Content-Type"), "text/html") {
-		t.Fatalf("GET /studio: status %d ct=%q", status, h.Get("Content-Type"))
-	}
-	if h.Get("Content-Security-Policy") == "" || h.Get("Cache-Control") != "no-store" {
-		t.Fatalf("studio headers: %v", h)
-	}
-	for _, part := range []string{`data-ag-page-type="plugin"`, ".studio-root", "window.__studio_loaded = true;"} {
-		if !strings.Contains(body, part) {
-			t.Errorf("studio page lacks %q", part)
-		}
-	}
-	if status, _, _ := get(t, http.MethodPost, srv.URL+"/studio", map[string]string{"x-sidecar-token": token}); status != http.StatusMethodNotAllowed {
-		t.Errorf("POST /studio: status %d", status)
+func TestLegacyStudioRouteReturnsNotFound(t *testing.T) {
+	srv := serve(t, bundle.EmbeddedSource())
+	if status, _, _ := get(t, http.MethodGet, srv.URL+"/studio?token="+token, nil); status != http.StatusNotFound {
+		t.Fatalf("legacy /studio should return 404 (Studio is MCP App only), got %d", status)
 	}
 }
 
@@ -147,12 +128,12 @@ func TestListenFromEnv(t *testing.T) {
 	page := bundle.NewPanePage(bundle.EmbeddedSource())
 	t.Setenv("ANTIGRAVITY_SIDECAR_WEB_PORT", "")
 	t.Setenv("ANTIGRAVITY_SIDECAR_UI_TOKEN", token)
-	if _, _, err := ListenFromEnv(page); err != ErrNoWebPort {
+	if _, _, err := ListenFromEnvWithAPI(page, nil); err != ErrNoWebPort {
 		t.Fatalf("no port: %v", err)
 	}
 
 	t.Setenv("ANTIGRAVITY_SIDECAR_WEB_PORT", freePort(t))
-	addr, stop, err := ListenFromEnv(page)
+	addr, stop, err := ListenFromEnvWithAPI(page, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

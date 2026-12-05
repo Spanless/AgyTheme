@@ -20,7 +20,7 @@ var FeatureGroups = []FeatureGroup{
 		ID:                "theme",
 		ConfigKeys:        []string{"theme"},
 		CoreFiles:         []string{"styles/00-base.css", "runtime/20-theme-sync.js", "runtime/22-icon-tagger.js"},
-		OptionalCoreFiles: []string{"styles/10-theme-skeleton.css", "styles/20-scene-art.css", "runtime/24-live-scene.js", "runtime/25-sidebar-entry.js"},
+		OptionalCoreFiles: []string{"styles/10-theme-skeleton.css", "styles/20-scene-art.css", "styles/25-icons.css", "runtime/24-live-scene.js"},
 		CorePrefixes:      []string{"themes/"},
 		Aliases:           []string{"theme", "style", "styles", "css", "dark", "light"},
 	},
@@ -35,9 +35,9 @@ var FeatureGroups = []FeatureGroup{
 		Aliases:   []string{"metrics", "status", "telemetry", "stats", "panel", "metricscapsule"},
 	},
 	{
-		ID: "fixes", ConfigKeys: []string{"deadlockHealer", "zoomShortcuts"},
+		ID: "fixes", ConfigKeys: []string{"zoomShortcuts"},
 		CoreFiles: []string{"runtime/10-guards.js"},
-		Aliases:   []string{"fixes", "fix", "guards", "deadlock", "deadlockhealer", "zoom", "zoomshortcuts"},
+		Aliases:   []string{"fixes", "fix", "guards", "zoom", "zoomshortcuts"},
 	},
 }
 

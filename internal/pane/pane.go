@@ -1,8 +1,10 @@
 package pane
 
 import (
+	"bytes"
 	"crypto/subtle"
 	"errors"
+	"html"
 	"net"
 	"net/http"
 	"os"
@@ -12,23 +14,13 @@ import (
 	"github.com/Spanless/AgyTheme/internal/bundle"
 )
 
-// Self-contained side-pane page; host runtime syncs UI context via postMessage while metrics stream and actions use same-origin /api/*.
+// Self-contained telemetry side-pane page; host runtime syncs UI context via postMessage while metrics and theme CSS use same-origin /api/*.
 const (
 	csp        = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
 	authCookie = "agy_pane_token"
 )
 
-func NewHandler(page *bundle.PanePage, token string) http.Handler {
-	return NewHandlerWithAPI(page, token, nil)
-}
-
 func NewHandlerWithAPI(page *bundle.PanePage, token string, api *API) http.Handler {
-	var studio *bundle.StudioPage
-	if api != nil && api.StudioPage != nil {
-		studio = api.StudioPage
-	} else if page != nil {
-		studio = bundle.NewStudioPage(page.Source())
-	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !authorized(r, token) {
 			http.Error(w, "forbidden", http.StatusForbidden)
@@ -37,20 +29,11 @@ func NewHandlerWithAPI(page *bundle.PanePage, token string, api *API) http.Handl
 		if api != nil && api.handle(w, r) {
 			return
 		}
-		var body []byte
-		switch r.URL.Path {
-		case "/":
-			body = page.Bytes()
-		case "/studio":
-			if studio == nil {
-				http.NotFound(w, r)
-				return
-			}
-			body = studio.Bytes()
-		default:
+		if r.URL.Path != "/" || page == nil {
 			http.NotFound(w, r)
 			return
 		}
+		body := page.Bytes()
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -70,9 +53,22 @@ func NewHandlerWithAPI(page *bundle.PanePage, token string, api *API) http.Handl
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Content-Security-Policy", csp)
 		if r.Method == http.MethodGet {
-			_, _ = w.Write(body)
+			_, _ = w.Write(injectUITokenMeta(body, token))
 		}
 	})
+}
+
+// Embed the validated UI token in no-store HTML so cross-site plugin:// iframes can send x-sidecar-token when SameSite cookies are withheld.
+func injectUITokenMeta(body []byte, token string) []byte {
+	if token == "" {
+		return body
+	}
+	marker := []byte(`<meta charset="utf-8">`)
+	if !bytes.Contains(body, marker) {
+		return body
+	}
+	meta := []byte(`<meta charset="utf-8">` + "\n" + `<meta name="ag-ui-token" content="` + html.EscapeString(token) + `">`)
+	return bytes.Replace(body, marker, meta, 1)
 }
 
 func authorized(r *http.Request, token string) bool {
@@ -99,10 +95,6 @@ func authorized(r *http.Request, token string) bool {
 var ErrNoWebPort = errors.New("no sidecar web port")
 
 // Antigravity injects ANTIGRAVITY_SIDECAR_WEB_PORT and ANTIGRAVITY_SIDECAR_UI_TOKEN into sidecars.
-func ListenFromEnv(page *bundle.PanePage) (addr string, stop func(), err error) {
-	return ListenFromEnvWithAPI(page, nil)
-}
-
 func ListenFromEnvWithAPI(page *bundle.PanePage, api *API) (addr string, stop func(), err error) {
 	port := strings.TrimSpace(os.Getenv("ANTIGRAVITY_SIDECAR_WEB_PORT"))
 	token := os.Getenv("ANTIGRAVITY_SIDECAR_UI_TOKEN")

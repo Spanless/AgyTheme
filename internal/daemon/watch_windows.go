@@ -13,7 +13,7 @@ import (
 
 // startConfigWatcher watches directories holding config.json/custom.css/state.json via Win32
 // change notifications so external edits trigger Sync immediately without tight polling.
-func startConfigWatcher(dirs []string, onChange func()) (func(), bool) {
+func startConfigWatcher(dirs []string, onChange func(), _ ...string) (func(), bool) {
 	const notifyMask = windows.FILE_NOTIFY_CHANGE_FILE_NAME |
 		windows.FILE_NOTIFY_CHANGE_LAST_WRITE |
 		windows.FILE_NOTIFY_CHANGE_SIZE
@@ -56,12 +56,14 @@ func startConfigWatcher(dirs []string, onChange func()) (func(), bool) {
 			_ = windows.CloseHandle(stopEv)
 		}()
 		var debounce *time.Timer
+		defer func() {
+			if debounce != nil {
+				debounce.Stop()
+			}
+		}()
 		for {
 			event, waitErr := windows.WaitForMultipleObjects(handles, false, windows.INFINITE)
 			if waitErr != nil || event == windows.WAIT_OBJECT_0 {
-				if debounce != nil {
-					debounce.Stop()
-				}
 				return
 			}
 			idx := int(event - windows.WAIT_OBJECT_0)

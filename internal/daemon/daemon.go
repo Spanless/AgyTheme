@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"net/url"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strconv"
@@ -38,20 +38,41 @@ func PidFile(channel string) string {
 	return filepath.Join(shared.RuntimeDir(), "agytheme-daemon-"+channel+".pid")
 }
 
-func AcquirePidLock(channel string) func() {
-	pidFile := PidFile(channel)
-	if old := shared.ReadPidFile(pidFile); old > 0 && old != os.Getpid() &&
-		shared.IsConfirmedDaemonPid(old) {
-		_ = shared.TerminatePid(old)
+func AcquirePidLock(channel string) (func(), error) {
+	return acquirePidLock(PidFile(channel), 31, 100*time.Millisecond)
+}
+
+func acquirePidLock(pidFile string, maxAttempts int, retryWait time.Duration) (func(), error) {
+	if maxAttempts <= 0 {
+		maxAttempts = 1
 	}
-	_ = os.MkdirAll(filepath.Dir(pidFile), 0o700)
-	_ = os.WriteFile(pidFile, []byte(strconv.Itoa(os.Getpid())), 0o600)
-	return func() {
-		raw, err := os.ReadFile(pidFile)
-		if err == nil && strings.TrimSpace(string(raw)) == strconv.Itoa(os.Getpid()) {
-			_ = os.Remove(pidFile)
+	terminated := map[int]bool{}
+	var lastOwner int
+	var lastErr error
+	for i := 0; i < maxAttempts; i++ {
+		lock, owner, ok, err := shared.TryAcquireInstanceLock(pidFile)
+		if err == nil && ok {
+			return func() { lock.Release() }, nil
+		}
+		lastErr = err
+		if owner > 0 && owner != os.Getpid() {
+			lastOwner = owner
+			if !terminated[owner] {
+				terminated[owner] = true
+				_ = shared.TerminatePid(owner)
+			}
+		}
+		if i+1 < maxAttempts && retryWait > 0 {
+			time.Sleep(retryWait)
 		}
 	}
+	if lastErr != nil {
+		return nil, fmt.Errorf("failed to acquire daemon lock %s: %w", pidFile, lastErr)
+	}
+	if lastOwner > 0 {
+		return nil, fmt.Errorf("failed to acquire daemon lock %s (still held by PID %d)", pidFile, lastOwner)
+	}
+	return nil, fmt.Errorf("failed to acquire daemon lock %s", pidFile)
 }
 
 func TrimLogFileIfOversized(path string, maxBytes, keepBytes int64) bool {
@@ -105,8 +126,10 @@ func portFileStatSig(path string) string {
 func startPortFileWatcher(endpoints []bundle.Endpoint, onChange func()) (func(), bool) {
 	portFiles := make([]string, 0, len(endpoints))
 	dirs := make([]string, 0, len(endpoints))
+	extraFiles := make([]string, 0, len(endpoints))
 	seenFile := map[string]bool{}
 	seenDir := map[string]bool{}
+	seenBase := map[string]bool{}
 	for _, ep := range endpoints {
 		pf := strings.TrimSpace(ep.PortFile)
 		if pf == "" || seenFile[pf] {
@@ -118,6 +141,10 @@ func startPortFileWatcher(endpoints []bundle.Endpoint, onChange func()) (func(),
 		if dir != "" && !seenDir[dir] {
 			seenDir[dir] = true
 			dirs = append(dirs, dir)
+		}
+		if base := filepath.Base(pf); base != "" && base != "." && !seenBase[base] {
+			seenBase[base] = true
+			extraFiles = append(extraFiles, base)
 		}
 	}
 	if len(dirs) == 0 {
@@ -144,11 +171,49 @@ func startPortFileWatcher(endpoints []bundle.Endpoint, onChange func()) (func(),
 		if changed {
 			onChange()
 		}
-	})
+	}, extraFiles...)
 	if !ok {
 		return nil, false
 	}
 	return stop, true
+}
+
+// RunAutoUpdateLoop skips outbound update checks completely unless autoUpdate is enabled in config.json.
+func RunAutoUpdateLoop(ctx context.Context, rootDir string, upd *updater.Updater, initialDelay, interval time.Duration) {
+	if upd == nil {
+		return
+	}
+	runCheck := func() {
+		if !readAutoUpdate(rootDir) {
+			return
+		}
+		reqCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		defer cancel()
+		upd.BackgroundCheck(reqCtx, true)
+	}
+	if initialDelay > 0 {
+		timer := time.NewTimer(initialDelay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+	}
+	runCheck()
+	if interval <= 0 {
+		return
+	}
+	checkTicker := time.NewTicker(interval)
+	defer checkTicker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-checkTicker.C:
+			runCheck()
+		}
+	}
 }
 
 func readAutoUpdate(rootDir string) bool {
@@ -173,67 +238,60 @@ func redirectSidecarOutput(path string) {
 	os.Stderr = f
 }
 
-// Sidecars start seconds after Antigravity; allow a wider cold-start relaunch window.
-const SidecarColdStartWindowSec = 40.0
-
-const PendingActivationName = "pending-activation.json"
-
 type Options struct {
 	RootDir string
 	Source  bundle.Source
 	Cli     bundle.CliOpts
-	// Sidecar mode waits on an existing PID lock rather than exiting to avoid Antigravity restart loops.
-	Sidecar       bool
-	SpawnRelaunch func(proc cdp.HostProc) error
+	// Sidecar mode waits on an existing OS lock rather than exiting to avoid Antigravity restart loops.
+	Sidecar bool
 }
 
 func WaitForPidLock(channel string, stop <-chan os.Signal) func() {
-	pidFile := PidFile(channel)
-	announced := false
-	confirmedPid := 0
-	backoffs := [...]time.Duration{
+	release, ok := waitForPidLock(PidFile(channel), stop, []time.Duration{
 		100 * time.Millisecond,
 		200 * time.Millisecond,
 		500 * time.Millisecond,
 		1 * time.Second,
 		5 * time.Second,
+	})
+	if !ok {
+		os.Exit(0)
 	}
+	return release
+}
+
+func waitForPidLock(pidFile string, stop <-chan os.Signal, backoffs []time.Duration) (func(), bool) {
+	if len(backoffs) == 0 {
+		backoffs = []time.Duration{100 * time.Millisecond}
+	}
+	announcedOwner := -1
+	announcedErr := ""
 	step := 0
 	for {
-		old := shared.ReadPidFile(pidFile)
-		if old <= 0 || old == os.Getpid() {
-			break
+		lock, owner, ok, err := shared.TryAcquireInstanceLock(pidFile)
+		if err == nil && ok {
+			return func() { lock.Release() }, true
 		}
-		if old == confirmedPid {
-			if !shared.IsPidAlive(old) {
-				break
+		if err != nil {
+			msg := err.Error()
+			if msg != announcedErr {
+				fmt.Fprintf(os.Stderr, "[Daemon] Transient error acquiring lock %s: %v; retrying.\n", pidFile, err)
+				announcedErr = msg
 			}
-		} else {
-			if !shared.IsConfirmedDaemonPid(old) {
-				break
-			}
-			confirmedPid = old
-		}
-		if !announced {
-			fmt.Printf("[Daemon] Another AgyTheme daemon (PID %d) is running; waiting for it to exit.\n", old)
-			announced = true
+		} else if owner != announcedOwner {
+			fmt.Printf("[Daemon] Another AgyTheme daemon (PID %d) is running; waiting for it to exit.\n", owner)
+			announcedOwner = owner
 		}
 		wait := backoffs[step]
 		if step < len(backoffs)-1 {
 			step++
 		}
+		timer := time.NewTimer(wait)
 		select {
 		case <-stop:
-			os.Exit(0)
-		case <-time.After(wait):
-		}
-	}
-	_ = os.MkdirAll(filepath.Dir(pidFile), 0o700)
-	_ = os.WriteFile(pidFile, []byte(strconv.Itoa(os.Getpid())), 0o600)
-	return func() {
-		raw, err := os.ReadFile(pidFile)
-		if err == nil && strings.TrimSpace(string(raw)) == strconv.Itoa(os.Getpid()) {
-			_ = os.Remove(pidFile)
+			timer.Stop()
+			return nil, false
+		case <-timer.C:
 		}
 	}
 }
@@ -241,10 +299,8 @@ func WaitForPidLock(channel string, stop <-chan os.Signal) func() {
 func Run(opts Options) {
 	paneNote := ""
 	sidePane := false
-	studioURL := ""
 	syncNow := make(chan struct{}, 1)
 	var mgrPtr atomic.Pointer[cdp.Manager]
-	var lastAPISaveNano atomic.Int64
 	var upd *updater.Updater
 	if opts.Sidecar && !opts.Cli.RunOnce {
 		pluginDir := installer.PluginDir(installer.DefaultPluginsDir())
@@ -252,41 +308,19 @@ func Run(opts Options) {
 			CurrentVersion: agytheme.Version,
 			PluginDir:      pluginDir,
 			RootDir:        opts.RootDir,
+			PostSwap: func(newBin, rootDir string) {
+				_, _ = installer.WriteMCPConfig(pluginDir, newBin, rootDir)
+				_ = installer.RefreshMCPServer()
+				cmd := exec.Command(newBin, "daemon", "--once", "--root", rootDir)
+				shared.HideWindow(cmd)
+				if err := cmd.Start(); err == nil {
+					go func() { _ = cmd.Wait() }()
+				}
+			},
 		})
 		api := &pane.API{
-			RootDir:    opts.RootDir,
-			PluginDir:  pluginDir,
-			Source:     opts.Source,
-			StudioPage: bundle.NewStudioPage(opts.Source),
-			Updater:    upd,
-			OnConfigChanged: func() {
-				lastAPISaveNano.Store(time.Now().UnixNano())
-				select {
-				case syncNow <- struct{}{}:
-				default:
-				}
-			},
-			Doctor: func() pane.DoctorStatus {
-				m := mgrPtr.Load()
-				attached := 0
-				if m != nil {
-					attached = m.AttachedCount()
-				}
-				if attached > 0 {
-					return pane.DoctorStatus{OK: true, Summary: "运行正常 · CDP 已连接", CdpReachable: true}
-				}
-				if m != nil && m.HasPendingRelaunch() {
-					return pane.DoctorStatus{OK: false, Summary: "等待对话空闲后自动连接", CdpReachable: false, PendingRelaunch: true}
-				}
-				return pane.DoctorStatus{OK: false, Summary: "未连接到 Antigravity 调试端口", CdpReachable: false}
-			},
-			Relaunch: func(force bool) (bool, error) {
-				m := mgrPtr.Load()
-				if m == nil {
-					return false, fmt.Errorf("服务尚未就绪")
-				}
-				return m.RelaunchHost(force)
-			},
+			RootDir: opts.RootDir,
+			Source:  opts.Source,
 			Metrics: func(cid string) (*metrics.Payload, bool) {
 				m := mgrPtr.Load()
 				if m == nil {
@@ -315,15 +349,12 @@ func Run(opts Options) {
 		if addr, stop, err := pane.ListenFromEnvWithAPI(bundle.NewPanePage(opts.Source), api); err == nil {
 			defer stop()
 			sidePane = true
-			if tok := os.Getenv("ANTIGRAVITY_SIDECAR_UI_TOKEN"); tok != "" {
-				studioURL = "http://" + addr + installer.StudioViewPath + "?token=" + url.QueryEscape(tok)
-			}
 			paneNote = "Side-pane panel on " + addr
 		} else {
 			paneNote = "Side-pane panel unavailable: " + err.Error()
 		}
 	}
-	ctrl := bundle.NewController(bundle.Options{RootDir: opts.RootDir, Source: opts.Source, Cli: opts.Cli, SidePane: sidePane, StudioURL: studioURL})
+	ctrl := bundle.NewController(bundle.Options{RootDir: opts.RootDir, Source: opts.Source, Cli: opts.Cli, SidePane: sidePane})
 	ls := metrics.NewLSClientFromEnv()
 	mgr := cdp.NewManager(ctrl, ls, opts.Cli.RunOnce, opts.Cli.SafeMode)
 	mgrPtr.Store(mgr)
@@ -333,12 +364,6 @@ func Run(opts Options) {
 		mgr.LogTrim = func() { TrimLogFileIfOversized(logPath, 0, 0) }
 	}
 
-	coldStartWindow := 0.0
-	if opts.Sidecar {
-		coldStartWindow = SidecarColdStartWindowSec
-	}
-	mgr.ConfigureRelaunch(opts.SpawnRelaunch, filepath.Join(opts.RootDir, PendingActivationName), coldStartWindow)
-
 	var release func()
 	if !opts.Cli.RunOnce {
 		sigs := make(chan os.Signal, 1)
@@ -346,7 +371,13 @@ func Run(opts Options) {
 		if opts.Sidecar {
 			release = WaitForPidLock(opts.Cli.Channel, sigs)
 		} else {
-			release = AcquirePidLock(opts.Cli.Channel)
+			var lockErr error
+			release, lockErr = AcquirePidLock(opts.Cli.Channel)
+			if lockErr != nil {
+				fmt.Fprintf(os.Stderr, "[Daemon] %v\n", lockErr)
+				mgr.CloseAll()
+				os.Exit(1)
+			}
 		}
 		go func() {
 			<-sigs
@@ -371,38 +402,28 @@ func Run(opts Options) {
 		fmt.Printf("[agytheme] %s\n", paneNote)
 	}
 
+	// Start watching user/root directories BEFORE the initial CDP Sync so any config.json
+	// edit written during startup handshake is queued into syncNow rather than missed until IdleSyncInterval.
+	stopWatch := func() {}
+	watching := false
+	if !opts.Cli.RunOnce {
+		stopWatch, watching = startConfigWatcher([]string{ctrl.UserDir(), opts.RootDir}, func() {
+			select {
+			case syncNow <- struct{}{}:
+			default:
+			}
+		})
+		defer stopWatch()
+	}
+
 	mgr.Sync()
 	if opts.Cli.RunOnce {
 		mgr.CloseAll()
 		return
 	}
 	if upd != nil {
-		go func() {
-			runCheck := func() {
-				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-				defer cancel()
-				upd.CheckAndAutoApply(ctx, readAutoUpdate(opts.RootDir))
-			}
-			time.Sleep(5 * time.Second)
-			runCheck()
-			checkTicker := time.NewTicker(UpdateCheckInterval)
-			defer checkTicker.Stop()
-			for range checkTicker.C {
-				runCheck()
-			}
-		}()
+		go RunAutoUpdateLoop(context.Background(), opts.RootDir, upd, 5*time.Second, UpdateCheckInterval)
 	}
-	stopWatch, watching := startConfigWatcher([]string{ctrl.UserDir(), opts.RootDir}, func() {
-		// Suppress self-write echo right after /api/settings already woke syncNow.
-		if time.Now().UnixNano()-lastAPISaveNano.Load() < int64(150*time.Millisecond) {
-			return
-		}
-		select {
-		case syncNow <- struct{}{}:
-		default:
-		}
-	})
-	defer stopWatch()
 
 	// Watch DevToolsActivePort parent directories only while detached so Antigravity launches attach immediately without noise during normal use.
 	var stopPortWatch func()

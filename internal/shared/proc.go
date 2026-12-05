@@ -5,8 +5,6 @@ import (
 	"context"
 	"os"
 	"os/exec"
-	"strconv"
-	"strings"
 	"time"
 )
 
@@ -22,7 +20,7 @@ func RunCmd(timeout time.Duration, name string, args ...string) CmdResult {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
-	hideWindow(cmd)
+	HideWindow(cmd)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	err := cmd.Run()
@@ -36,28 +34,10 @@ func RunCmd(timeout time.Duration, name string, args ...string) CmdResult {
 	return CmdResult{Stdout: out.String(), Status: status}
 }
 
-func RunShell(script string) int {
-	return RunCmd(15*time.Second, "/bin/sh", "-c", script).Status
-}
-
-func SpawnDetached(exe string, args ...string) (int, error) {
-	cmd := exec.Command(exe, args...)
-	cmd.Stdin = nil
-	cmd.Stdout = nil
-	cmd.Stderr = nil
-	detachProcess(cmd)
-	if err := cmd.Start(); err != nil {
-		return 0, err
-	}
-	pid := cmd.Process.Pid
-	_ = cmd.Process.Release()
-	return pid, nil
-}
-
 func SpawnDetachedHidden(exe string, args ...string) (int, error) {
 	cmd := exec.Command(exe, args...)
 	detachProcess(cmd)
-	hideWindow(cmd)
+	HideWindow(cmd)
 	if err := cmd.Start(); err != nil {
 		return 0, err
 	}
@@ -72,27 +52,4 @@ func SelfExecutable() string {
 		return os.Args[0]
 	}
 	return p
-}
-
-func IsConfirmedDaemonPid(pid int) bool {
-	if pid <= 0 || pid == os.Getpid() || !IsPidAlive(pid) {
-		return false
-	}
-	args := processCommandLine(pid)
-	if args == "" {
-		return false
-	}
-	return strings.Contains(strings.ToLower(args), "agytheme")
-}
-
-func ReadPidFile(path string) int {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return 0
-	}
-	n, err := strconv.Atoi(strings.TrimSpace(string(raw)))
-	if err != nil {
-		return 0
-	}
-	return n
 }

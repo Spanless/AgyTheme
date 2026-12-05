@@ -23,7 +23,7 @@ var darwinWatchedFiles = [...]string{
 
 // startConfigWatcher watches directories and known config files via macOS kqueue (EVFILT_VNODE)
 // so both atomic renames and in-place edits trigger Sync immediately without tight polling.
-func startConfigWatcher(dirs []string, onChange func()) (func(), bool) {
+func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (func(), bool) {
 	const vnodeMask = unix.NOTE_WRITE |
 		unix.NOTE_EXTEND |
 		unix.NOTE_ATTRIB |
@@ -98,10 +98,25 @@ func startConfigWatcher(dirs []string, onChange func()) (func(), bool) {
 		return func() {}, false
 	}
 
+	watchedNames := make([]string, 0, len(darwinWatchedFiles)+len(extraFiles))
+	seenName := make(map[string]bool, len(darwinWatchedFiles)+len(extraFiles))
+	for _, name := range darwinWatchedFiles {
+		seenName[name] = true
+		watchedNames = append(watchedNames, name)
+	}
+	for _, name := range extraFiles {
+		name = filepath.Base(name)
+		if name == "" || name == "." || seenName[name] {
+			continue
+		}
+		seenName[name] = true
+		watchedNames = append(watchedNames, name)
+	}
+
 	// Watch known config files directly too, because kqueue directory vnodes do not fire on in-place file writes.
 	syncFileWatches := func() {
 		for _, dir := range validDirs {
-			for _, name := range darwinWatchedFiles {
+			for _, name := range watchedNames {
 				p := filepath.Join(dir, name)
 				if _, already := fileFDs[p]; already {
 					continue
