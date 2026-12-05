@@ -149,10 +149,11 @@
       if (b.lblL < minPlacedL) minPlacedL = b.lblL;
     }
 
-    let html = '';
+    let segsHtml = '';
+    let lblsHtml = '';
     for (let i = 0; i < n; i++) {
       const b = boxes[i];
-      html +=
+      segsHtml +=
         '<div class="ag-dk-tseg' +
         (b.s.isCur ? ' is-cur' : '') +
         (b.show ? ' has-lbl' : '') +
@@ -162,13 +163,21 @@
         b.left.toFixed(1) +
         'px;width:' +
         b.segW.toFixed(1) +
-        'px">' +
-        (b.show
-          ? '<span class="ag-dk-tlbl" style="left:' + (b.lblL + b.lw / 2 - b.left).toFixed(1) + 'px">' + b.label + '</span>'
-          : '') +
-        '</div>';
+        'px"></div>';
+      if (b.show) {
+        lblsHtml +=
+          '<span class="ag-dk-tlbl" data-turn="' +
+          b.s.turn +
+          '"' +
+          (b.s.isCur ? ' data-cur="1"' : '') +
+          ' style="left:' +
+          (b.lblL + b.lw / 2).toFixed(1) +
+          'px">' +
+          b.label +
+          '</span>';
+      }
     }
-    return html;
+    return segsHtml + (lblsHtml ? '<div class="ag-dk-tlbls" aria-hidden="true">' + lblsHtml + '</div>' : '');
   }
 
   function tmFlowDistHtml(scope, stats, errors, subLabel, barRadius) {
@@ -257,7 +266,11 @@
           spineW +
           '" height="' +
           seg.h.toFixed(1) +
-          '" rx="2.5" fill="' +
+          '" rx="' +
+          emptyRx +
+          '" ry="' +
+          emptyRx +
+          '" fill="' +
           it.color +
           '"/>' +
           '<path class="ag-dk-frib" d="' +
@@ -288,9 +301,9 @@
           '">' +
           '<span class="ag-dk-fname"><i class="' +
           it.dotCls +
-          '"></i>' +
+          '"></i><span class="ag-dk-fntxt">' +
           it.label +
-          '</span>' +
+          '</span></span>' +
           '<span class="ag-dk-fval"><b>' +
           tmUnitHtml(tmFmtTok(it.val)) +
           '</b><span class="ag-dk-fpct">' +
@@ -314,7 +327,7 @@
       svgW +
       ' ' +
       svgH +
-      '" aria-hidden="true">' +
+      '" preserveAspectRatio="none" aria-hidden="true">' +
       svgBody +
       '</svg>' +
       '<div class="ag-dk-frows">' +
@@ -354,20 +367,43 @@
     let html = '<div class="ag-mp-bar ag-dk-cbar">';
     if (bTotal > 0 && limit > 0) {
       const fillPct = tmClamp((used > 0 ? used : bTotal) / limit, 0, 1) * 100;
+      const pos = [];
       for (let i = 0; i < groups.length; i++) {
         const g = groups[i];
-        const tok = Math.max(0, tmNum(g.tokens));
-        if (tok <= 0) continue;
-        const w = Math.max(0.6, (tok / bTotal) * fillPct);
-        const cls = CTX_BREAKDOWN_CLS[g.key] || 'ag-c-ctx-cfg';
-        html +=
-          '<i class="' +
-          cls +
-          '" data-ag-ctx-seg="' +
-          tmEsc(g.key) +
-          '" style="width:' +
-          w.toFixed(2) +
-          '%"></i>';
+        const tok = Math.max(0, tmNum(g && g.tokens));
+        if (tok > 0) pos.push({ g, tok });
+      }
+      if (pos.length > 0 && fillPct > 0) {
+        const posTotal = pos.reduce((acc, p) => acc + p.tok, 0);
+        const denom = Math.max(bTotal, posTotal);
+        const minW = Math.min(0.6, fillPct / pos.length);
+        const widths = pos.map((p) => Math.max(minW, (p.tok / denom) * fillPct));
+        const excess = widths.reduce((acc, w) => acc + w, 0) - fillPct;
+        if (excess > 0) {
+          const flexPool = widths.reduce((acc, w) => acc + Math.max(0, w - minW), 0);
+          if (flexPool > 0) {
+            for (let i = 0; i < widths.length; i++) {
+              if (widths[i] > minW) {
+                widths[i] -= excess * ((widths[i] - minW) / flexPool);
+              }
+            }
+          }
+        }
+        let rem = fillPct;
+        for (let i = 0; i < pos.length; i++) {
+          const w = Math.max(0, Math.min(rem, Math.floor(widths[i] * 100 + 0.5) / 100));
+          rem = Math.max(0, rem - w);
+          const g = pos[i].g;
+          const cls = CTX_BREAKDOWN_CLS[g.key] || 'ag-c-ctx-cfg';
+          html +=
+            '<i class="' +
+            cls +
+            '" data-ag-ctx-seg="' +
+            tmEsc(g.key) +
+            '" style="width:' +
+            w.toFixed(2) +
+            '%"></i>';
+        }
       }
     }
     return html + '</div>';
@@ -612,8 +648,11 @@
       (barMode === 'out' ? ' class="is-active"' : '') +
       '>输出</button>' +
       '</div></div>' +
+      '<div class="ag-dk-tlwrap">' +
       '<div class="ag-dk-tlscroll" id="ag-dock-tl-scroll">' +
       '<div class="ag-dk-cbox" id="ag-dock-chart-box"></div>' +
+      '</div>' +
+      '<span class="ag-dk-warn-lbl" id="ag-dock-warn-lbl" aria-hidden="true" hidden>75%</span>' +
       '</div>' +
       '<div class="ag-dk-tlbar" id="ag-dock-tl-bar" hidden><i class="ag-dk-tlthumb"></i></div>' +
       turnAxisHtml +
@@ -642,7 +681,8 @@
 
     const ctx = v.ctx || {};
     const sess = v.session || {};
-    let limit = Math.max(tmNum(ctx.limit), 1);
+    const realLimit = tmNum(ctx.limit);
+    let limit = Math.max(realLimit, 1);
     for (let i = 0; i < n; i++) {
       const cv = tmNum(hist[i].ctx);
       if (cv > limit) limit = cv;
@@ -665,7 +705,7 @@
       line += (i ? 'L' : 'M') + px.toFixed(1) + ' ' + py.toFixed(1);
     }
     const area = line + 'L' + pts[n - 1][0].toFixed(1) + ' ' + (H - 1) + 'L' + pts[0][0].toFixed(1) + ' ' + (H - 1) + 'Z';
-    const warnY = ctxY(limit * 0.75);
+    const warnY = realLimit > 0 ? ctxY(realLimit * 0.75) : ctxY(limit * 0.75);
     const level = tmLevel(ctx);
 
     let turnSeps = '';
@@ -712,32 +752,57 @@
         const wait = Math.max(0, tmNum(c.ttft));
         const gen = Math.max(0, tmNum(c.gen));
         const tot = wait + gen;
-        const h = Math.max(2.5, (Math.min(tot, cap) / cap) * maxBarH);
-        const genH = tot > 0 ? h * (gen / tot) : 0;
-        const waitH = h - genH;
-        if (genH > 0.4) {
-          inner += '<rect class="ag-f-resp" x="' + x.toFixed(1) + '" y="' + (H - 1 - genH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + genH.toFixed(1) + barRxAttr;
-        }
-        if (waitH > 0.4) {
-          const wCls = tmIsSlowTtft(wait, sess.ttftMed) ? 'ag-f-warn' : 'ag-f-wait';
-          inner += '<rect class="' + wCls + '" x="' + x.toFixed(1) + '" y="' + (H - 1 - genH - waitH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, waitH - 0.9).toFixed(1) + barRxAttr;
+        if (tot <= 0) {
+          inner += '<rect class="ag-f-empty" x="' + x.toFixed(1) + '" y="' + (H - 1 - 2.5).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="2.5' + barRxAttr;
+        } else {
+          const h = Math.max(2.5, (Math.min(tot, cap) / cap) * maxBarH);
+          const genH = h * (gen / tot);
+          const waitH = h - genH;
+          const hasGen = genH > 0.4;
+          const hasWait = waitH > 0.4;
+          if (hasGen) {
+            const gh = hasWait ? genH : h;
+            inner += '<rect class="ag-f-resp" x="' + x.toFixed(1) + '" y="' + (H - 1 - gh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + gh.toFixed(1) + barRxAttr;
+          }
+          if (hasWait) {
+            const wCls = tmIsSlowTtft(wait, sess.ttftMed) ? 'ag-f-warn' : 'ag-f-wait';
+            const gapPx = hasGen ? (waitH > 1.9 ? 0.9 : Math.max(0, waitH - 1)) : 0;
+            const wh = hasGen ? Math.max(0.4, waitH - gapPx) : h;
+            const wy = hasGen ? H - 1 - genH - waitH : H - 1 - h;
+            inner += '<rect class="' + wCls + '" x="' + x.toFixed(1) + '" y="' + wy.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + wh.toFixed(1) + barRxAttr;
+          }
         }
       } else if (mode === 'hit') {
-        const hit = tmClamp(tmNum(c.hit), 0, 100);
-        const h = Math.max(2.5, (hit / 100) * maxBarH);
-        const hCls = hit < 20 ? 'ag-f-warn' : 'ag-f-cache';
-        inner += '<rect class="' + hCls + '" x="' + x.toFixed(1) + '" y="' + (H - 1 - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + barRxAttr;
+        const stepPrompt = tmNum(c.cr) + tmCallFresh(c);
+        if (stepPrompt <= 0) {
+          inner += '<rect class="ag-f-empty" x="' + x.toFixed(1) + '" y="' + (H - 1 - 2.5).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="2.5' + barRxAttr;
+        } else {
+          const hit = tmClamp(tmNum(c.hit), 0, 100);
+          const h = Math.max(2.5, (hit / 100) * maxBarH);
+          const hCls = hit < 20 ? 'ag-f-warn' : 'ag-f-cache';
+          inner += '<rect class="' + hCls + '" x="' + x.toFixed(1) + '" y="' + (H - 1 - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + barRxAttr;
+        }
       } else {
         const out = Math.max(0, tmNum(c.out));
-        const resp = Math.max(0, tmNum(c.resp));
-        const h = Math.max(2.5, (out / cap) * maxBarH);
-        const respH = out > 0 ? h * tmClamp(resp / out, 0, 1) : 0;
-        const thinkH = h - respH;
-        if (respH > 0.4) {
-          inner += '<rect class="ag-f-resp" x="' + x.toFixed(1) + '" y="' + (H - 1 - respH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + respH.toFixed(1) + barRxAttr;
-        }
-        if (thinkH > 0.4) {
-          inner += '<rect class="ag-f-think" x="' + x.toFixed(1) + '" y="' + (H - 1 - respH - thinkH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, thinkH - 0.9).toFixed(1) + barRxAttr;
+        if (out <= 0) {
+          inner += '<rect class="ag-f-empty" x="' + x.toFixed(1) + '" y="' + (H - 1 - 2.5).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="2.5' + barRxAttr;
+        } else {
+          const resp = Math.max(0, tmNum(c.resp));
+          const h = Math.max(2.5, (out / cap) * maxBarH);
+          const respH = h * tmClamp(resp / out, 0, 1);
+          const thinkH = h - respH;
+          const hasResp = respH > 0.4;
+          const hasThink = thinkH > 0.4;
+          if (hasResp) {
+            const rh = hasThink ? respH : h;
+            inner += '<rect class="ag-f-resp" x="' + x.toFixed(1) + '" y="' + (H - 1 - rh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + rh.toFixed(1) + barRxAttr;
+          }
+          if (hasThink) {
+            const gapPx = hasResp ? (thinkH > 1.9 ? 0.9 : Math.max(0, thinkH - 1)) : 0;
+            const th = hasResp ? Math.max(0.4, thinkH - gapPx) : h;
+            const ty = hasResp ? H - 1 - respH - thinkH : H - 1 - h;
+            inner += '<rect class="ag-f-think" x="' + x.toFixed(1) + '" y="' + ty.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + th.toFixed(1) + barRxAttr;
+          }
         }
       }
       if (c.cp) {
@@ -762,7 +827,6 @@
       (n >= 2 ? '<path class="ag-u-area" d="' + area + '"/>' : '') +
       bars +
       '<line class="ag-u-warn" x1="0" y1="' + warnY.toFixed(1) + '" x2="' + W + '" y2="' + warnY.toFixed(1) + '"/>' +
-      (H >= 72 ? '<text class="ag-u-lbl" x="2" y="' + (warnY - 3).toFixed(1) + '">75%</text>' : '') +
       (n >= 2 ? '<path class="ag-u-line" d="' + line + '"/>' : '') +
       cpDots +
       '<line class="ag-u-guide" x1="' + activePt[0].toFixed(1) + '" y1="' + top + '" x2="' + activePt[0].toFixed(1) + '" y2="' + (H - 1) + '"/>' +
@@ -770,7 +834,7 @@
       '<line class="ag-u-grid" x1="0" y1="' + (H - 0.5) + '" x2="' + W + '" y2="' + (H - 0.5) + '"/>' +
       '</svg>';
 
-    return { html, meta: { W, H, top, x0, slot, bw, gap, limit } };
+    return { html, meta: { W, H, top, x0, slot, bw, gap, limit, warnY } };
   }
 
   function tmHoverRow(labelHtml, valHtml, extraCls) {
@@ -789,6 +853,12 @@
     return '<i class="ag-hc-dot ' + cls + '"></i>';
   }
 
+  function tmHitClass(prompt, hit) {
+    if (!(tmNum(prompt) > 0)) return '';
+    const h = tmNum(hit);
+    return h >= 85 ? 'is-good' : h < 30 ? 'is-warn' : '';
+  }
+
   function renderDockStepHover(view, idx, isPinned) {
     const v = view || {};
     const hist = Array.isArray(v.history) ? v.history : [];
@@ -800,7 +870,8 @@
     const ctxPct = limit > 0 ? (tmNum(c.ctx) / limit) * 100 : 0;
     const e2e = tmCallE2eTps(c);
     const fresh = tmCallFresh(c);
-    const hitCls = c.hit >= 85 ? 'is-good' : c.hit < 20 ? 'is-warn' : '';
+    const stepPrompt = tmNum(c.cr) + fresh;
+    const hitCls = stepPrompt > 0 ? (c.hit >= 85 ? 'is-good' : c.hit < 20 ? 'is-warn' : '') : '';
     const prev = idx > 0 ? hist[idx - 1] : null;
     let missWhy = '';
     if (tmNum(c.ctx) > 0 && tmNum(c.cr) <= 0) {
@@ -835,18 +906,6 @@
       (isPinned ? '已锁定 · 方向键切换 · 再次点击解除' : '点击锁定 · 方向键逐帧切换') +
       '</div>'
     );
-  }
-
-  function tmTurnFirstAt(view, turnIdx) {
-    const idx = tmHistoryTurnIndex(view && view.history);
-    const rec = idx ? idx.get(turnIdx) : null;
-    return rec ? rec.firstAt : 0;
-  }
-
-  function tmTurnEndAt(view, turnIdx) {
-    const idx = tmHistoryTurnIndex(view && view.history);
-    const rec = idx ? idx.get(turnIdx) : null;
-    return rec ? rec.endAt : 0;
   }
 
   function tmResolveTurnSummary(view, turns, turnIdx) {
@@ -909,7 +968,10 @@
   function renderDockTurnHover(view, turns, turnIdx) {
     const t = tmResolveTurnSummary(view, turns, turnIdx);
     if (!t) return '';
-    const thinkPct = t.out > 0 ? (t.think / t.out) * 100 : 0;
+    const freshPct = t.prompt > 0 ? tmClamp((t.fresh / t.prompt) * 100, 0, 100) : 0;
+    const thinkPct = t.out > 0 ? tmClamp((t.think / t.out) * 100, 0, 100) : 0;
+    const respPct = t.out > 0 ? tmClamp((t.resp / t.out) * 100, 0, 100) : 0;
+    const hitCls = tmHitClass(t.prompt, t.hit);
     return (
       '<div class="ag-hc-hd"><span class="ag-hc-title">' +
       (t.turnIndex > 0 ? '第 ' + t.turnIndex + ' 轮' : '前置调用') +
@@ -923,12 +985,12 @@
       (t.model ? tmHoverRow('模型', '<span class="ag-hc-trunc">' + tmEsc(t.model) + '</span>') : '') +
       '<div class="ag-hc-div"></div>' +
       tmHoverRow('输入合计', tmFmtTok(t.prompt)) +
-      tmHoverRow(tmHoverDot('ag-c-cache') + '缓存读', '<span class="is-good">' + tmFmtTok(t.cr) + '</span><u>' + tmFmtPct(t.hit) + '</u>') +
-      tmHoverRow(tmHoverDot('ag-c-fresh') + '读', tmFmtTok(t.fresh) + '<u>' + tmFmtPct(100 - t.hit) + '</u>') +
+      tmHoverRow(tmHoverDot('ag-c-cache') + '缓存读', '<span class="' + hitCls + '">' + tmFmtTok(t.cr) + '</span><u>' + tmFmtPct(t.hit) + '</u>') +
+      tmHoverRow(tmHoverDot('ag-c-fresh') + '读', tmFmtTok(t.fresh) + '<u>' + tmFmtPct(freshPct) + '</u>') +
       '<div class="ag-hc-div"></div>' +
       tmHoverRow('输出合计', tmFmtTok(t.out)) +
       tmHoverRow(tmHoverDot('ag-c-think') + '思考', tmFmtTok(t.think) + '<u>' + tmFmtPct(thinkPct) + '</u>') +
-      tmHoverRow(tmHoverDot('ag-c-resp') + '输出', tmFmtTok(t.resp) + '<u>' + tmFmtPct(100 - thinkPct) + '</u>') +
+      tmHoverRow(tmHoverDot('ag-c-resp') + '输出', tmFmtTok(t.resp) + '<u>' + tmFmtPct(respPct) + '</u>') +
       '<div class="ag-hc-div"></div>' +
       tmHoverRow('流式 / 端到端', tmFmtTps(t.tps) + '/s<u>/ ' + tmFmtTps(t.e2eTps) + '/s</u>') +
       tmHoverRow('耗时（流式）', tmFmtSec(t.totDur) + '<u>(' + tmFmtSec(t.streamDur) + ')</u>') +
@@ -955,10 +1017,13 @@
     const fresh = isTurn ? tmNum(turn.in) : tmNum(sess.in) + tmNum(sess.cw);
     const prompt = isTurn ? cr + fresh : tmNum(sess.prompt) || cr + fresh;
     const hit = prompt > 0 ? (cr / prompt) * 100 : isTurn ? tmNum(turn.hit) : tmNum(sess.hit);
+    const freshPct = prompt > 0 ? tmClamp((fresh / prompt) * 100, 0, 100) : 0;
     const out = isTurn ? tmNum(turn.out) : tmNum(sess.out);
     const think = isTurn ? tmNum(turn.think) : tmNum(sess.think);
     const resp = isTurn ? tmNum(turn.resp) : tmNum(sess.resp);
-    const thinkPct = out > 0 ? (think / out) * 100 : 0;
+    const thinkPct = out > 0 ? tmClamp((think / out) * 100, 0, 100) : 0;
+    const respPct = out > 0 ? tmClamp((resp / out) * 100, 0, 100) : 0;
+    const hitCls = tmHitClass(prompt, hit);
     const dur = isTurn ? tmNum(turn.dur) : tmNum(sess.dur);
     const streamDur = isTurn ? tmNum(turn.streamDur) : tmNum(sess.streamDur);
     const tps = streamDur > 0 && out > 0 ? out / streamDur : 0;
@@ -974,12 +1039,12 @@
       '</span></div>' +
       '<div class="ag-hc-grid">' +
       tmHoverRow('输入合计', tmFmtTok(prompt), dimIn) +
-      tmHoverRow(tmHoverDot('ag-c-cache') + '缓存读', '<span class="is-good">' + tmFmtTok(cr) + '</span><u>' + tmFmtPct(hit) + '</u>', dimCache) +
-      tmHoverRow(tmHoverDot('ag-c-fresh') + '读', tmFmtTok(fresh) + '<u>' + tmFmtPct(100 - hit) + '</u>', dimFresh) +
+      tmHoverRow(tmHoverDot('ag-c-cache') + '缓存读', '<span class="' + hitCls + '">' + tmFmtTok(cr) + '</span><u>' + tmFmtPct(hit) + '</u>', dimCache) +
+      tmHoverRow(tmHoverDot('ag-c-fresh') + '读', tmFmtTok(fresh) + '<u>' + tmFmtPct(freshPct) + '</u>', dimFresh) +
       '<div class="ag-hc-div"></div>' +
       tmHoverRow('输出合计', tmFmtTok(out), dimOut) +
       tmHoverRow(tmHoverDot('ag-c-think') + '思考', tmFmtTok(think) + '<u>' + tmFmtPct(thinkPct) + '</u>', dimThink) +
-      tmHoverRow(tmHoverDot('ag-c-resp') + '输出', tmFmtTok(resp) + '<u>' + tmFmtPct(100 - thinkPct) + '</u>', dimResp) +
+      tmHoverRow(tmHoverDot('ag-c-resp') + '输出', tmFmtTok(resp) + '<u>' + tmFmtPct(respPct) + '</u>', dimResp) +
       '<div class="ag-hc-div"></div>' +
       tmHoverRow('耗时' + (streamDur > 0 ? '（流式）' : ''), tmFmtSec(dur) + (streamDur > 0 ? '<u>(' + tmFmtSec(streamDur) + ')</u>' : '')) +
       (isTurn
@@ -1007,9 +1072,14 @@
           '</div>'
         );
       }
+      const cached = tmNum(ctx.cached);
+      const fresh = tmNum(ctx.fresh);
+      const ctxPrompt = cached + fresh;
+      const ctxHit = ctxPrompt > 0 ? (cached / ctxPrompt) * 100 : 0;
+      const hitCls = tmHitClass(ctxPrompt, ctxHit);
       return (
         '<div class="ag-hc-grid">' +
-        tmHoverRow(tmHoverDot('ag-c-cache') + '缓存读', '<span class="is-good">' + tmFmtTok(ctx.cached) + '</span><u>(' + tmFmtInt(ctx.cached) + ')</u>') +
+        tmHoverRow(tmHoverDot('ag-c-cache') + '缓存读', '<span class="' + hitCls + '">' + tmFmtTok(ctx.cached) + '</span><u>(' + tmFmtInt(ctx.cached) + ')</u>') +
         tmHoverRow(tmHoverDot('ag-c-fresh') + '读', tmFmtTok(ctx.fresh) + '<u>(' + tmFmtInt(ctx.fresh) + ')</u>') +
         tmHoverRow('剩余可用', tmFmtTok(ctx.remain)) +
         '</div>'
