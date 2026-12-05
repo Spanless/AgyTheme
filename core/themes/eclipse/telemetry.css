@@ -1,266 +1,63 @@
-/* ==========================================================================
-   日蚀星穹 (Eclipse Cosmos v11.0.0) — Cosmic Spectral Telemetry & Live Metrics
-   Pure OLED Void Dock (#000000 / #070709 / #111114 / #1C1C22) · Alabaster Light Dock
-   Calm Smoked Lunar-Graphite Bars (#6E6A85) + Luminous Spectral Accents (#F5C451 · #7CC6DC · #B89AD9 · #E8857A)
-   Scoped strictly under html[data-ag-theme="eclipse"]
-   ========================================================================== */
+/* 星空 (Eclipse) — Pane-Only Telemetry Dock Structural Polish
+ * Color tokens live in palette.json (compiled into TokenCSS). Loaded exclusively in PaneCSS.
+ */
 
-/* ---- Shared Chronometer Geometry & Typography Tokens ---- */
-html[data-ag-theme="eclipse"],
-html[data-ag-theme="eclipse"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  --ag-theme-bar-radius: 2.5px;
-  --ag-theme-pill-radius: 7px;
-  --ag-theme-num-font: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', sans-serif;
-  --ag-dk-bar-radius: 2.5px;
-  --ag-dk-pill-radius: 7px;
-  --ag-dk-num-font: var(--ag-theme-num-font);
-}
-
-/* ---- Light Mode: Pure Alabaster Dock (#ECECEF / #F9F9FA / #F1F1F4 / #FFFFFF) ---- */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="light"],
-html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] body,
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]),
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
-html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Theme-bridge calm cosmic spectral chart series (Light) */
-  --ag-theme-c-cache: #7B7890;
-  --ag-theme-c-fresh: #2882A0;
-  --ag-theme-c-think: #8C52A8;
-  --ag-theme-c-out: #C86048;
-  --ag-theme-c-resp: #C86048;
-  --ag-theme-c-mcp: #745EA8;
-  --ag-theme-c-wait: rgba(110, 112, 122, 0.28);
-  --ag-theme-c-cp: #2882A0;
-  --ag-theme-c-curve: #C98A18;
-
-  --chart-1: #2882A0;
-  --chart-2: #8C52A8;
-  --chart-3: #C98A18;
-  --chart-4: #C86048;
-  --chart-5: #6E707A;
-  --chart-6: #A07CC4;
-
-  /* Direct telemetry surface & chart tokens */
-  --ag-c-cache: #7B7890;
-  --ag-c-fresh: #2882A0;
-  --ag-c-think: #8C52A8;
-  --ag-c-out: #C86048;
-  --ag-c-resp: #C86048;
-  --ag-c-mcp: #745EA8;
-  --ag-c-wait: rgba(110, 112, 122, 0.28);
-  --ag-c-cp: #2882A0;
-  --ag-c-curve: #C98A18;
-  --ag-c-warn: #C98A18;
-  --ag-c-warn-bg: rgba(201, 138, 24, 0.11);
-  --ag-c-warn-border: transparent;
-  --ag-c-crit: #C86048;
-  --ag-c-crit-bg: rgba(200, 96, 72, 0.11);
-  --ag-c-crit-border: transparent;
-
-  /* 4-Level Pure Alabaster Dock Surfaces (L0 #ECECEF · L1 #F9F9FA · L2 #F1F1F4 · L3 #FFFFFF) */
-  --ag-dk-bg: #ECECEF;
-  --ag-dk-card-bg: #F9F9FA;
-  --ag-dk-surface-deep: #ECECEF;
-  --ag-dk-seg-track: #F1F1F4;
-  --ag-dk-atmosphere: none;
-  --ag-tt-bg: #FFFFFF;
-  --ag-tt-border: rgba(15, 15, 20, 0.11);
-  --ag-tt-border-strong: rgba(13, 13, 16, 0.14);
-  --ag-tt-shadow: 0 18px 40px -10px rgba(13, 13, 16, 0.14), 0 3px 10px -2px rgba(13, 13, 16, 0.06);
-  --ag-tt-surface: #F1F1F4;
-  --ag-tt-surface-hover: #E3E3E8;
-  --ag-tt-surface-active: #E3E3E8;
-  --ag-tt-hairline: rgba(13, 13, 16, 0.07);
-  --ag-tt-ink: #0D0D10;
-  --ag-tt-ink-2: #383940;
-  --ag-tt-ink-3: #6E707A;
-  --ag-tt-ink-4: #7C7E89;
-  --ag-tt-track: rgba(13, 13, 16, 0.09);
-  --ag-tt-accent: #C98A18;
-  --ag-tt-accent-fg: #FFFFFF;
-  --ag-tt-accent-bg: rgba(201, 138, 24, 0.11);
-
-  /* Borderless Tonal Segmented Switches */
-  --ag-dk-trough-bg: #F1F1F4;
-  --ag-dk-trough-shadow: none;
-  --ag-dk-pill-active-bg: #FFFFFF;
-  --ag-dk-pill-active-border: transparent;
-  --ag-dk-pill-active-shadow: 0 1px 3px rgba(13, 13, 16, 0.08);
-  --ag-dk-pill-active-fg: #0D0D10;
-  --ag-dk-row-hover-border: transparent;
-}
-
-/* ---- Dark Mode: Pure OLED Void Dock (#000000 / #070709 / #111114 / #1C1C22) ---- */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"],
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] body,
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark,
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark,
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark,
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-telemetry-dock, #ag-live-metrics-tooltip, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Theme-bridge calm cosmic spectral chart series (Dark — smoked lunar-graphite cache bars, ZERO death blue) */
-  --ag-theme-c-cache: #6E6A85;
-  --ag-theme-c-fresh: #7CC6DC;
-  --ag-theme-c-think: #B89AD9;
-  --ag-theme-c-out: #E8857A;
-  --ag-theme-c-resp: #E8857A;
-  --ag-theme-c-mcp: #9A86C8;
-  --ag-theme-c-wait: rgba(132, 134, 146, 0.34);
-  --ag-theme-c-cp: #7CC6DC;
-  --ag-theme-c-curve: #F5C451;
-
-  --chart-1: #7CC6DC;
-  --chart-2: #B89AD9;
-  --chart-3: #F5C451;
-  --chart-4: #E8857A;
-  --chart-5: #8D90A6;
-  --chart-6: #C9B2E6;
-
-  /* Direct telemetry surface & chart tokens */
-  --ag-c-cache: #6E6A85;
-  --ag-c-fresh: #7CC6DC;
-  --ag-c-think: #B89AD9;
-  --ag-c-out: #E8857A;
-  --ag-c-resp: #E8857A;
-  --ag-c-mcp: #9A86C8;
-  --ag-c-wait: rgba(132, 134, 146, 0.34);
-  --ag-c-cp: #7CC6DC;
-  --ag-c-curve: #F5C451;
-  --ag-c-warn: #F5C451;
-  --ag-c-warn-bg: rgba(245, 196, 81, 0.14);
-  --ag-c-warn-border: transparent;
-  --ag-c-crit: #E8857A;
-  --ag-c-crit-bg: rgba(232, 133, 122, 0.14);
-  --ag-c-crit-border: transparent;
-
-  /* 4-Level Pure OLED Void Dock Surfaces (L0 #000000 · L1 #070709 · L2 #111114 · L3 #1C1C22) */
-  --ag-dk-bg: #000000;
-  --ag-dk-card-bg: #070709;
-  --ag-dk-surface-deep: #000000;
-  --ag-dk-seg-track: #111114;
-  --ag-dk-atmosphere: none;
-  --ag-tt-bg: #141419;
-  --ag-tt-border: rgba(255, 255, 255, 0.11);
-  --ag-tt-border-strong: rgba(255, 255, 255, 0.14);
-  --ag-tt-shadow: 0 22px 50px -12px rgba(0, 0, 0, 0.90), 0 4px 14px -2px rgba(0, 0, 0, 0.58);
-  --ag-tt-surface: #111114;
-  --ag-tt-surface-hover: #1C1C22;
-  --ag-tt-surface-active: #1C1C22;
-  --ag-tt-hairline: rgba(255, 255, 255, 0.07);
-  --ag-tt-ink: #F5F5F7;
-  --ag-tt-ink-2: #CCCDD5;
-  --ag-tt-ink-3: #848692;
-  --ag-tt-ink-4: #6A6C78;
-  --ag-tt-track: rgba(255, 255, 255, 0.09);
-  --ag-tt-accent: #F5C451;
-  --ag-tt-accent-fg: #08080A;
-  --ag-tt-accent-bg: rgba(245, 196, 81, 0.14);
-
-  /* Borderless Tonal Segmented Switches */
-  --ag-dk-trough-bg: #111114;
-  --ag-dk-trough-shadow: none;
-  --ag-dk-pill-active-bg: #1C1C22;
-  --ag-dk-pill-active-border: transparent;
-  --ag-dk-pill-active-shadow: none;
-  --ag-dk-pill-active-fg: #F5F5F7;
-  --ag-dk-row-hover-border: transparent;
-}
-
-/* ---- Live Metrics Pill Tokens (Composer Footer Integration) ---- */
-html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #383940;
-  --ag-lm-ink-3: #6E707A;
-  --ag-lm-hover: rgba(201, 138, 24, 0.10);
-  --ag-lm-open: rgba(201, 138, 24, 0.16);
-  --ag-lm-sep: rgba(13, 13, 16, 0.11);
-  --ag-lm-ring-trk: rgba(13, 13, 16, 0.11);
-  --ag-lm-ring: #C98A18;
-  --ag-lm-warn: #C98A18;
-  --ag-lm-crit: #C86048;
-  --ag-lm-cp: #2882A0;
-  --ag-lm-shim: rgba(56, 57, 64, 0.56);
-  --ag-lm-shim-hi: #C98A18;
-}
-
-html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="eclipse"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #CCCDD5;
-  --ag-lm-ink-3: #848692;
-  --ag-lm-hover: rgba(245, 196, 81, 0.12);
-  --ag-lm-open: rgba(245, 196, 81, 0.18);
-  --ag-lm-sep: rgba(255, 255, 255, 0.10);
-  --ag-lm-ring-trk: rgba(255, 255, 255, 0.12);
-  --ag-lm-ring: #F5C451;
-  --ag-lm-warn: #F5C451;
-  --ag-lm-crit: #E8857A;
-  --ag-lm-cp: #7CC6DC;
-  --ag-lm-shim: rgba(204, 205, 213, 0.60);
-  --ag-lm-shim-hi: #F5C451;
-}
-
-/* ---- Telemetry Dock: 4-Level Borderless Tonal Surface Hierarchy ---- */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock {
-  background-color: var(--ag-dk-bg) !important;
-  background-image: var(--ag-dk-atmosphere) !important;
-  background-repeat: no-repeat !important;
+  background-color: var(--ag-dk-bg);
+  background-image: none;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-header {
-  border: none !important;
+  border: none;
 }
 
-/* Borderless L1 tonal section slabs */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-sec {
-  background-color: var(--ag-dk-card-bg) !important;
-  border: none !important;
+  border: none;
   border-radius: 10px;
-  box-shadow: none !important;
+  box-shadow: none;
 }
 
-/* Crisp chronometer section headers */
+html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-sec:not(.is-flash) {
+  background-color: var(--ag-dk-card-bg);
+}
+
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-t {
-  font-weight: 500 !important;
-  letter-spacing: 0.055em !important;
-  color: var(--ag-tt-ink-3) !important;
+  font-weight: 500;
+  letter-spacing: 0.055em;
+  color: var(--ag-tt-ink-3);
 }
 
-/* Razor-crisp tabular hero figures */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cpct {
-  font-family: var(--ag-theme-num-font) !important;
-  font-weight: 500 !important;
-  font-size: clamp(20px, 3.8cqh, 25px) !important;
-  letter-spacing: -0.025em !important;
+  font-family: var(--ag-theme-num-font);
+  font-weight: 500;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
-  text-shadow: none;
+}
+
+html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cpct:not(.is-cp) {
+  font-size: clamp(20px, 3.8cqh, 25px);
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cpct u {
-  font-weight: 500 !important;
+  font-weight: 500;
   margin-left: 2px;
 }
 
-html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-ftotal b {
-  font-family: var(--ag-theme-num-font) !important;
-  font-weight: 500 !important;
-  font-size: clamp(18px, 3.4cqh, 22px) !important;
-  letter-spacing: -0.02em !important;
+html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-dtot {
+  font-family: var(--ag-theme-num-font);
+  font-weight: 500;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  text-shadow: none;
 }
 
-html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-ftotal b u {
-  font-weight: 500 !important;
+html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-dtot u {
+  font-weight: 500;
 }
 
-/* Borderless stacked context gauge */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cbar {
-  border-radius: 999px !important;
-  background-color: var(--ag-tt-track) !important;
-  box-shadow: none !important;
+  border-radius: 999px;
+  background-color: var(--ag-tt-track);
+  box-shadow: none;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cbar > i:first-child {
@@ -273,92 +70,100 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-cbar > i:last-child {
   border-bottom-right-radius: 999px;
 }
 
-/* Borderless Tonal Segmented Switches (Zero Double Borders, Zero Single-Side Bars) */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills {
-  border-radius: 9px !important;
-  padding: 2.5px !important;
-  gap: 2px !important;
-  background-color: var(--ag-dk-seg-track) !important;
-  border: none !important;
-  box-shadow: none !important;
+  border-radius: 9px;
+  padding: 2.5px;
+  gap: 2px;
+  background-color: var(--ag-dk-seg-track);
+  box-shadow: none;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills button {
-  border-radius: var(--ag-theme-pill-radius, 7px) !important;
-  padding: 2.5px 9px !important;
-  border: none !important;
-  background: transparent !important;
+  border-radius: var(--ag-theme-pill-radius, 7px);
+  padding: 2.5px 9px;
+  border: none;
+  background: transparent;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
-  transition: background-color 150ms ease, color 150ms ease, box-shadow 160ms ease !important;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 160ms ease;
+}
+
+html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills button:hover:not(.is-active) {
+  background-color: var(--ag-tt-surface-hover);
+  color: var(--ag-tt-ink);
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills button.is-active {
-  background: var(--ag-dk-pill-active-bg) !important;
-  border: none !important;
-  color: var(--ag-dk-pill-active-fg) !important;
-  font-weight: 500 !important;
-  box-shadow: var(--ag-dk-pill-active-shadow) !important;
+  background: var(--ag-dk-pill-active-bg);
+  border: none;
+  color: var(--ag-dk-pill-active-fg, var(--ag-tt-ink));
+  font-weight: 500;
+  box-shadow: var(--ag-dk-pill-active-shadow);
 }
 
-/* Borderless tonal pin & cache hit badges */
+html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills button.is-active:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--ag-tt-accent);
+}
+
+@container ag-dock (max-width: 265px) {
+  html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills {
+    padding: 2px;
+    gap: 1px;
+  }
+
+  html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pills button {
+    padding: 2px 5.5px;
+    font-size: 9.5px;
+  }
+}
+
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pin,
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fbadge {
-  border-radius: 999px !important;
-  border: none !important;
-  box-shadow: none !important;
+  border-radius: 999px;
+  border: none;
 }
 
-html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fbadge.is-good {
-  background-color: var(--ag-tt-accent-bg) !important;
-  color: var(--ag-tt-accent) !important;
-  border: none !important;
-  box-shadow: none !important;
+html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-pin:not(:focus-visible),
+html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fbadge {
+  box-shadow: none;
 }
 
-html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fbadge.is-good b,
-html[data-ag-theme="eclipse"] #ag-telemetry-hover .ag-hc-row .is-good {
-  color: var(--ag-tt-accent) !important;
-}
-
-/* Borderless tonal context & distribution rows */
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-crow {
-  border-radius: 7px !important;
-  border: none !important;
+  border-radius: 7px;
+  border: none;
   transition: background-color 150ms ease;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-crow:hover,
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-crow.is-open {
-  background-color: var(--ag-tt-surface-hover) !important;
-  border: none !important;
+  background-color: var(--ag-tt-surface-hover);
+  border: none;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-csq {
-  border-radius: 50% !important;
+  border-radius: 50%;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-frow {
-  border-radius: 8px !important;
-  background-color: var(--ag-tt-surface) !important;
-  border: none !important;
-  box-shadow: none !important;
+  border-radius: 8px;
+  background-color: var(--ag-tt-surface);
+  border: none;
+  box-shadow: none;
 }
 
-html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-frow:hover {
-  background-color: var(--ag-tt-surface-hover) !important;
-  border: none !important;
+html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-frow:hover,
+html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="cache"] .ag-dk-frow[data-ag-fkey="cache"],
+html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="fresh"] .ag-dk-frow[data-ag-fkey="fresh"],
+html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="think"] .ag-dk-frow[data-ag-fkey="think"],
+html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="resp"] .ag-dk-frow[data-ag-fkey="resp"] {
+  background-color: var(--ag-tt-surface-hover);
+  border: none;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-fname i {
-  width: 6px !important;
-  height: 6px !important;
-  border-radius: 50% !important;
-}
-
-/* SVG timeline curve & stepped bar precision */
-html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-u-svg {
-  --ag-ctx-col: var(--ag-c-curve);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-u-line {
@@ -371,12 +176,12 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-u-area {
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-tlbar {
-  border-radius: 999px !important;
+  border-radius: 999px;
 }
 
 html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-tlthumb {
-  border-radius: 999px !important;
-  background-color: var(--ag-tt-accent) !important;
+  border-radius: 999px;
+  background-color: var(--ag-tt-accent);
   opacity: 0.78;
 }
 
@@ -385,53 +190,10 @@ html[data-ag-theme="eclipse"] #ag-telemetry-dock .ag-dk-tlbar.is-dragging .ag-dk
   opacity: 0.98;
 }
 
-/* ---- 100% Solid Opaque Floating Hover Tooltips & Popovers ---- */
-html[data-ag-theme="eclipse"] :is(#ag-telemetry-hover, #ag-live-metrics-tooltip) {
-  border-radius: 10px !important;
-  background-color: var(--ag-tt-bg) !important;
-  border: 1px solid var(--ag-tt-border) !important;
-  box-shadow: var(--ag-tt-shadow) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  isolation: isolate !important;
-}
-
-html[data-ag-theme="eclipse"] #ag-live-metrics-tooltip .ag-cp-big {
-  font-family: var(--ag-theme-num-font) !important;
-  font-weight: 500 !important;
-  font-variant-numeric: tabular-nums;
-}
-
-html[data-ag-theme="eclipse"] #ag-live-metrics-tooltip .ag-mp-open {
-  border-radius: 7px !important;
-  background-color: var(--ag-tt-surface-active) !important;
-  border: none !important;
-}
-
-/* ---- Composer Footer Live Metrics Pill Harmony ---- */
-html[data-ag-theme="eclipse"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-row-mode="bottom"]:not([data-ag-probe="1"]) {
-  border-top-style: solid !important;
-  border-top-color: var(--ag-composer-divider, var(--border)) !important;
-}
-
-html[data-ag-theme="eclipse"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) :is(#ag-live-metrics-text, .ag-live-metrics-text) {
-  border-radius: 7px !important;
-  padding: 0 8px 0 7px !important;
-}
-
-html[data-ag-theme="eclipse"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) .ag-lm-ring-arc {
-  filter: none;
-}
-
-/* Telemetry dock toggle button — borderless L3 tonal block on active */
-html[data-ag-theme="eclipse"] #ag-telemetry-dock-btn {
-  border-radius: 8px !important;
-  border: none !important;
-}
-
-html[data-ag-theme="eclipse"] #ag-telemetry-dock-btn.is-active {
-  background: var(--ag-dk-pill-active-bg) !important;
-  border: none !important;
-  color: var(--ag-dk-pill-active-fg) !important;
-  box-shadow: var(--ag-dk-pill-active-shadow) !important;
+html[data-ag-theme="eclipse"] #ag-telemetry-hover {
+  border-radius: 10px;
+  background-color: var(--ag-tt-bg);
+  border: 1px solid var(--ag-tt-border);
+  box-shadow: var(--ag-tt-shadow);
+  isolation: isolate;
 }

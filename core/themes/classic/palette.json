@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "typography": {
+    "display": "var(--font-sans)",
+    "numFont": "var(--font-sans, -apple-system, BlinkMacSystemFont, 'Inter', 'PingFang SC', sans-serif)",
+    "weightLight": 300,
+    "weightBold": 700
+  },
+  "radius": {
+    "base": "8px",
+    "card": "12px",
+    "btn": "8px",
+    "row": "8px",
+    "composer": "13px",
+    "send": "8px",
+    "bar": "2px",
+    "pill": "7px"
+  },
+  "light": {
+    "surfaces": {
+      "shell": "#EBECEF",
+      "background": "#F9FAFB",
+      "card": "#F1F2F5",
+      "popover": "#FFFFFF",
+      "secondary": "#E4E7EE",
+      "muted": "#EFF0F4",
+      "sidebarSecondary": "#E4E7EE",
+      "sidebarMuted": "#E2E4E9",
+      "composer": "#FFFFFF",
+      "composerTop": "#F1F2F5",
+      "codeBlock": "#EFF0F4",
+      "userBubble": "#EFF1F5",
+      "inlineCodeBg": "rgba(17, 19, 24, 0.065)",
+      "blockquoteBg": "#F1F2F5",
+      "tableHeadBg": "#F1F2F5",
+      "scrim": "rgba(17, 19, 24, 0.34)"
+    },
+    "ink": {
+      "foreground": "#111318",
+      "secondary": "#3B404A",
+      "muted": "#5A606C",
+      "placeholder": "#666C78",
+      "heading": "#111318",
+      "code": "#181B22",
+      "inlineCode": "#181B22",
+      "strong": "#111318"
+    },
+    "brand": {
+      "primary": "#165BC9",
+      "primaryForeground": "#FFFFFF",
+      "accent": "#165BC9",
+      "accentHover": "#124BA8",
+      "accentForeground": "#FFFFFF",
+      "iconAccent": "#165BC9",
+      "link": "#2563EB",
+      "linkHover": "#1D4ED8",
+      "error": "#B81B1B",
+      "warning": "#934D03",
+      "success": "#046C4E",
+      "selection": "rgba(22, 91, 201, 0.18)",
+      "commentSelection": "rgba(22, 91, 201, 0.12)"
+    },
+    "borders": {
+      "border": "rgba(17, 19, 24, 0.065)",
+      "menu": "rgba(17, 19, 24, 0.08)",
+      "focus": "rgba(17, 19, 24, 0.16)",
+      "hairline": "rgba(17, 19, 24, 0.065)",
+      "hairlineStrong": "rgba(17, 19, 24, 0.18)"
+    },
+    "shadows": {
+      "composer": "0 2px 10px -2px rgba(17, 19, 24, 0.055), 0 1px 2px rgba(17, 19, 24, 0.04)",
+      "composerFocus": "0 8px 24px -4px rgba(17, 19, 24, 0.085), 0 2px 6px rgba(17, 19, 24, 0.045)",
+      "menu": "0 16px 38px -8px rgba(17, 19, 24, 0.14), 0 3px 10px -2px rgba(17, 19, 24, 0.06)",
+      "send": "0 2px 6px rgba(26, 106, 232, 0.22)",
+      "sendHover": "0 4px 10px rgba(26, 106, 232, 0.28)",
+      "sendActive": "0 1px 2px rgba(17, 19, 24, 0.18)"
+    },
+    "telemetry": {
+      "cache": "#046C4E",
+      "fresh": "#165BC9",
+      "think": "#7C3AED",
+      "resp": "#3B404A",
+      "mcp": "#EA580C",
+      "wait": "rgba(90, 96, 108, 0.30)",
+      "cp": "#026DA3",
+      "curve": "#165BC9"
+    },
+    "extra": {
+      "--ag-dk-bg": "#F9FAFB",
+      "--ag-dk-card-bg": "#F1F2F5",
+      "--ag-dk-pill-active-bg": "#FFFFFF",
+      "--ag-dk-pill-active-shadow": "0 1px 3px rgba(17, 19, 24, 0.09), 0 0.5px 1px rgba(17, 19, 24, 0.05)",
+      "--ag-dk-row-hover-bg": "#E4E7EE",
+      "--ag-dk-seg-track": "#EBECEF",
+      "--ag-hr-line": "rgba(17, 19, 24, 0.09)",
+      "--ag-scrollbar-thumb": "rgba(17, 19, 24, 0.15)",
+      "--ag-scrollbar-thumb-hover": "rgba(17, 19, 24, 0.28)",
+      "--ag-sidebar-hover-bg": "#E4E6EC",
+      "--ag-sidebar-selected-bg": "#DCE0EC",
+      "--ag-table-stripe": "rgba(17, 19, 24, 0.016)"
+    }
+  },
+  "dark": {
+    "surfaces": {
+      "shell": "#0E0F12",
+      "background": "#15161A",
+      "card": "#1E2026",
+      "popover": "#22252C",
+      "secondary": "#282B33",
+      "muted": "#1A1C22",
+      "sidebarSecondary": "#282B33",
+      "sidebarMuted": "#181A20",
+      "composer": "#1E2026",
+      "composerTop": "#181A20",
+      "codeBlock": "#101115",
+      "userBubble": "#23262E",
+      "inlineCodeBg": "rgba(245, 246, 249, 0.09)",
+      "blockquoteBg": "#1B1D23",
+      "tableHeadBg": "#1B1D23",
+      "scrim": "rgba(0, 0, 0, 0.66)"
+    },
+    "ink": {
+      "foreground": "#F5F6F9",
+      "secondary": "#D5D8E0",
+      "muted": "#999EA9",
+      "placeholder": "#848996",
+      "heading": "#F5F6F9",
+      "code": "#ECEEF4",
+      "inlineCode": "#ECEEF4",
+      "strong": "#F5F6F9"
+    },
+    "brand": {
+      "primary": "#6EA4FF",
+      "primaryForeground": "#090C12",
+      "accent": "#6EA4FF",
+      "accentHover": "#85B3FF",
+      "accentForeground": "#090C12",
+      "iconAccent": "#6EA4FF",
+      "link": "#6EA6FF",
+      "linkHover": "#93BEFF",
+      "error": "#F47B7B",
+      "warning": "#FBBF24",
+      "success": "#34D399",
+      "selection": "rgba(110, 164, 255, 0.32)",
+      "commentSelection": "rgba(110, 164, 255, 0.20)"
+    },
+    "borders": {
+      "border": "rgba(255, 255, 255, 0.065)",
+      "menu": "rgba(255, 255, 255, 0.09)",
+      "focus": "rgba(245, 246, 249, 0.16)",
+      "hairline": "rgba(255, 255, 255, 0.065)",
+      "hairlineStrong": "rgba(255, 255, 255, 0.18)"
+    },
+    "shadows": {
+      "composer": "0 8px 24px -6px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.24)",
+      "composerFocus": "0 12px 30px -6px rgba(0, 0, 0, 0.52), 0 2px 6px rgba(0, 0, 0, 0.28)",
+      "menu": "0 20px 48px -8px rgba(0, 0, 0, 0.68), 0 4px 14px rgba(0, 0, 0, 0.40)",
+      "send": "0 2px 6px rgba(0, 0, 0, 0.28)",
+      "sendHover": "0 4px 10px rgba(0, 0, 0, 0.36)",
+      "sendActive": "0 1px 2px rgba(0, 0, 0, 0.32)"
+    },
+    "telemetry": {
+      "cache": "#34D399",
+      "fresh": "#6EA4FF",
+      "think": "#A78BFA",
+      "resp": "#D5D8E0",
+      "mcp": "#FB923C",
+      "wait": "rgba(153, 158, 169, 0.38)",
+      "cp": "#38BDF8",
+      "curve": "#6EA4FF"
+    },
+    "extra": {
+      "--ag-dk-bg": "#15161A",
+      "--ag-dk-card-bg": "#1E2026",
+      "--ag-dk-pill-active-bg": "#282B33",
+      "--ag-dk-pill-active-shadow": "0 2px 5px rgba(0, 0, 0, 0.36)",
+      "--ag-dk-row-hover-bg": "#282B33",
+      "--ag-dk-seg-track": "#0E0F12",
+      "--ag-hr-line": "rgba(255, 255, 255, 0.09)",
+      "--ag-scrollbar-thumb": "rgba(255, 255, 255, 0.14)",
+      "--ag-scrollbar-thumb-hover": "rgba(255, 255, 255, 0.26)",
+      "--ag-sidebar-hover-bg": "#1B1D23",
+      "--ag-sidebar-selected-bg": "#282B33",
+      "--ag-table-stripe": "rgba(255, 255, 255, 0.018)"
+    }
+  }
+}

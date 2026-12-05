@@ -11,11 +11,19 @@ var PARALLAX_MARGIN = 16;
 var rootEl = (ctx && ctx.root) || (typeof document !== 'undefined' ? document.documentElement : null);
 var doc = (rootEl && rootEl.ownerDocument) || (typeof document !== 'undefined' ? document : null);
 var win = (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
+var toBlobUrl =
+  ctx && typeof ctx.blobUrl === 'function'
+    ? ctx.blobUrl
+    : typeof agBlobUrl === 'function'
+      ? agBlobUrl
+      : null;
 
-var stripCanvas = null;
 var stripStore = win ? (win.__agMonolithStrips = win.__agMonolithStrips || Object.create(null)) : Object.create(null);
 var appliedStripMode = '';
-var stripPendingMode = '';
+var stripPending = Object.create(null);
+var stripBakeSeq = 0;
+var currentStripMode = ctx && (ctx.mode === 'dark' || ctx.mode === 'light') ? ctx.mode : '';
+var stripMounted = false;
 
 var STRIP_PIGMENTS = {
   light: [
@@ -101,56 +109,83 @@ function applyImpastoStrip(url, mode) {
     return;
   }
   if (appliedStripMode === mode) return;
-  var resolved = typeof agBlobUrl === 'function' ? agBlobUrl(url, win) : url;
+  var resolved = typeof toBlobUrl === 'function' ? toBlobUrl(url, win) : url;
   rootEl.style.setProperty('--ag-monolith-impasto-strip', 'url("' + resolved + '")');
   appliedStripMode = mode;
 }
 
+function resolveCurrentMode() {
+  if (currentStripMode === 'dark' || currentStripMode === 'light') return currentStripMode;
+  if (rootEl && typeof rootEl.getAttribute === 'function') {
+    var attrMode = rootEl.getAttribute('data-ag-theme-mode');
+    if (attrMode === 'dark' || attrMode === 'light') return attrMode;
+  }
+  var bodyEl = (ctx && ctx.body) || (doc && doc.body) || null;
+  if (bodyEl && bodyEl.classList && typeof bodyEl.classList.contains === 'function') {
+    if (bodyEl.classList.contains('dark') || bodyEl.classList.contains('theme-dark')) return 'dark';
+    if (bodyEl.classList.contains('light') || bodyEl.classList.contains('theme-light')) return 'light';
+  }
+  return 'light';
+}
+
 function clearImpastoStrip() {
+  stripMounted = false;
   appliedStripMode = '';
-  stripPendingMode = '';
+  stripPending = Object.create(null);
   if (!rootEl || !rootEl.style || typeof rootEl.style.removeProperty !== 'function') return;
   rootEl.style.removeProperty('--ag-monolith-impasto-strip');
 }
 
 function ensureImpastoStrip(mode) {
-  var cached = stripStore[mode];
+  var targetMode = mode === 'dark' ? 'dark' : 'light';
+  currentStripMode = targetMode;
+  var cached = stripStore[targetMode];
   if (cached) {
-    applyImpastoStrip(cached, mode);
+    applyImpastoStrip(cached, targetMode);
     return;
   }
-  if (stripPendingMode === mode) return;
-  stripPendingMode = mode;
-  bakeImpastoStripAsync(mode, function (url) {
-    if (url) stripStore[mode] = url;
-    if (stripPendingMode === mode) stripPendingMode = '';
-    if (url && (scene && typeof scene.isMounted === 'function' ? scene.isMounted() : Boolean(rootEl && rootEl.getAttribute('data-ag-theme') === 'monolith'))) {
-      if (rootEl && (rootEl.getAttribute('data-ag-theme-mode') || 'light') === mode) {
-        applyImpastoStrip(url, mode);
+  if (stripPending[targetMode]) return;
+  var token = ++stripBakeSeq;
+  stripPending[targetMode] = token;
+  bakeImpastoStripAsync(targetMode, function (url, bakedMode) {
+    if (stripPending[targetMode] === token) delete stripPending[targetMode];
+    if (!url || bakedMode !== targetMode) return;
+    if (win && win.__agMonolithStrips !== stripStore) {
+      if (url.indexOf('blob:') === 0 && win.URL && typeof win.URL.revokeObjectURL === 'function') {
+        try { win.URL.revokeObjectURL(url); } catch (e) {}
       }
+      return;
+    }
+    stripStore[targetMode] = url;
+    var sceneStatus = scene && typeof scene.getStatus === 'function' ? scene.getStatus() : null;
+    var isMounted = sceneStatus
+      ? Boolean(sceneStatus.mounted)
+      : Boolean(rootEl && rootEl.getAttribute('data-ag-theme') === 'monolith');
+    if (stripMounted && isMounted && resolveCurrentMode() === targetMode) {
+      applyImpastoStrip(url, targetMode);
     }
   });
 }
 
 function bakeImpastoStripAsync(themeMode, done) {
-  if (!doc || typeof doc.createElement !== 'function') { done(''); return; }
-  if (!stripCanvas) {
-    stripCanvas = doc.createElement('canvas');
-  }
-  if (!stripCanvas || typeof stripCanvas.getContext !== 'function') {
-    done('');
+  var modeKey = themeMode === 'dark' ? 'dark' : 'light';
+  if (!doc || typeof doc.createElement !== 'function') { done('', modeKey); return; }
+  // Per-call offscreen canvas prevents concurrent light/dark toBlob() races from poisoning stripStore
+  var canvas = doc.createElement('canvas');
+  if (!canvas || typeof canvas.getContext !== 'function') {
+    done('', modeKey);
     return;
   }
-  var g = stripCanvas.getContext('2d');
-  if (!g) { done(''); return; }
+  var g = canvas.getContext('2d');
+  if (!g) { done('', modeKey); return; }
 
-  stripCanvas.width = STRIP_W * STRIP_DPR;
-  stripCanvas.height = STRIP_H * STRIP_DPR;
+  canvas.width = STRIP_W * STRIP_DPR;
+  canvas.height = STRIP_H * STRIP_DPR;
   g.setTransform(STRIP_DPR, 0, 0, STRIP_DPR, 0, 0);
   g.lineCap = 'round';
   g.lineJoin = 'round';
 
-  var isDark = themeMode === 'dark';
+  var isDark = modeKey === 'dark';
   var pigments = isDark ? STRIP_PIGMENTS.dark : STRIP_PIGMENTS.light;
   var rand = mulberry32(isDark ? 0xD89B424E : 0xD8486B2E);
   var n = pigments.length, k, i;
@@ -179,19 +214,24 @@ function bakeImpastoStripAsync(themeMode, done) {
       12 + rand() * 14, 4 + rand() * 3, pigAt(clamp(u + (rand() - 0.5) * 0.05, 0, 0.999)), 0.97, rand() < 0.32 ? 0.09 : 0.03);
   }
 
+  function finish(url) {
+    try { canvas.width = 0; canvas.height = 0; } catch (e) {}
+    done(url, modeKey);
+  }
+
   try {
-    if (typeof stripCanvas.toBlob === 'function' && win && win.URL && typeof win.URL.createObjectURL === 'function') {
-      stripCanvas.toBlob(function (blob) {
+    if (typeof canvas.toBlob === 'function' && win && win.URL && typeof win.URL.createObjectURL === 'function') {
+      canvas.toBlob(function (blob) {
         if (blob && blob.size > 0) {
-          try { done(win.URL.createObjectURL(blob)); return; } catch (e) {}
+          try { finish(win.URL.createObjectURL(blob)); return; } catch (e) {}
         }
-        try { done(typeof stripCanvas.toDataURL === 'function' ? stripCanvas.toDataURL('image/png') || '' : ''); } catch (e) { done(''); }
+        try { finish(typeof canvas.toDataURL === 'function' ? canvas.toDataURL('image/png') || '' : ''); } catch (e) { finish(''); }
       }, 'image/png');
       return;
     }
-    done(typeof stripCanvas.toDataURL === 'function' ? stripCanvas.toDataURL('image/png') || '' : '');
+    finish(typeof canvas.toDataURL === 'function' ? canvas.toDataURL('image/png') || '' : '');
   } catch (e) {
-    done('');
+    finish('');
   }
 }
 
@@ -480,24 +520,38 @@ var PAINTING_FRAGMENT = [
   '}'
 ].join('\n');
 
-if (typeof agLiveScene !== 'function') {
-  return { mount: function () {}, update: function () {}, unmount: function () {} };
+var createLiveScene =
+  ctx && typeof ctx.createLiveScene === 'function'
+    ? ctx.createLiveScene
+    : typeof agLiveScene === 'function'
+      ? agLiveScene
+      : null;
+if (typeof createLiveScene !== 'function') {
+  throw new Error('[agytheme] live scene engine missing in monolith theme hook ctx');
 }
 
-var scene = agLiveScene(ctx, {
+var scene = createLiveScene(ctx, {
   id: 'monolith',
   reuseOnResize: true,
   staticIdle: true,
   fragment: function () { return PAINTING_FRAGMENT; },
   build: buildPainting,
   onSync: function (info) {
+    if (info && (info.mode === 'dark' || info.mode === 'light')) {
+      currentStripMode = info.mode;
+    }
     if (info.plugin) {
       clearImpastoStrip();
       return;
     }
-    if (!info.hole && !info.studio) ensureImpastoStrip(info.mode);
+    stripMounted = true;
+    if (!info.hole) ensureImpastoStrip(resolveCurrentMode());
+  },
+  onMode: function (mode) {
+    currentStripMode = mode === 'dark' ? 'dark' : 'light';
   },
   onUnmount: function () {
+    stripMounted = false;
     clearImpastoStrip();
   }
 });

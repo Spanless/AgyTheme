@@ -1,61 +1,21 @@
-/* ==========================================================================
-   印象厚涂 (Monolith Impasto Atelier R11) — Soft Tuscan Olive Canvas & Rough Impasto Craft Delta
-   Inherits shared single-slab skeleton from 10-theme-skeleton.css
-   Scoped strictly under html[data-ag-theme="monolith"]
-   ========================================================================== */
+/* 印象厚涂 (Monolith) — Tuscan Olive Impasto Atelier Craft Delta */
 
-/* 1. Borderless L0/L1 Smooth Tuscan Olive Chassis & 7px Architectural Block Geometry (ZERO screen-door grid) */
 html[data-ag-theme="monolith"] body:not([data-has-browser-hole="true"]) {
   letter-spacing: 0.004em;
 }
 
-html[data-ag-theme="monolith"]:not([data-has-browser-hole="true"]) .bg-sidebar:not([data-has-browser-hole="true"]) {
-  background-image: var(--ag-sidebar-bg-glow, none) !important;
-  background-repeat: no-repeat !important;
-  background-size: auto !important;
-  border-right: none !important;
-}
-
-html[data-ag-theme="monolith"]:not([data-ag-page-type="plugin"], [data-ag-studio-open="true"], [data-has-browser-hole="true"]) [data-main-content-body]:not([data-has-browser-hole="true"]) {
-  background-image: var(--ag-home-art-bg, var(--ag-canvas-bg, none)) !important;
-}
-
-html[data-ag-theme="monolith"] :is(
-  .agy-card, [class*="agy-card"], .agy-user-bubble, [data-testid="user-message-content"],
-  .agy-sidebar-row, [data-testid="conversation-row-sidebar"],
-  .bg-sidebar a, .bg-sidebar button:not([role="switch"]), aside a, aside button:not([role="switch"]),
-  [id="ag-sidebar-studio-btn"], button[data-testid="project-header"], button[data-project-card="true"],
-  [role="menu"], [role="menuitem"], [role="listbox"], [role="option"], [role="dialog"], [role="tab"],
-  [data-select-popup], [data-radix-menu-content], [data-radix-popover-content], [data-testid="model-selector-panel"],
-  .bg-popover, .agy-overlay, .agy-overlay-item, .agy-fastpick, .quick-input-widget,
-  input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select,
-  [data-testid="new-tab-search-input"], [data-testid="branch-pill-trigger"], [data-testid="project-branch-picker"],
-  [data-testid="project-selector-trigger"], [data-testid="location-selector-trigger"],
-  [data-testid="model-selector-trigger"], [data-testid="permissions-selector-trigger"],
-  [data-testid="home-splash-content"] button:not([role="switch"], :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] button:not([role="switch"], [data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"], :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden]),
-  button[data-testid="input-cancel-button"],
-  pre, :not(pre) > code, kbd, [id="ag-live-metrics-tooltip"], [id="ag-telemetry-hover"], [id="ag-telemetry-dock-btn"]
-),
-html[data-ag-theme="monolith"] :is(.rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl):not(img, svg, [role="switch"], [data-ag-dot], .surface-composer, .surface-composer-card, :where(#antigravity\.agentSidePanelInputBox)[id], [data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"]),
-html[data-ag-theme="monolith"] :is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body]),
-html[data-ag-theme="monolith"] :is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body])::after,
-html[data-ag-theme="monolith"][data-ag-page-type="plugin"] :is(button:not([role="switch"]), input, select, textarea, .card, [role="dialog"]) {
-  border-radius: var(--ag-radius, 7px) !important;
-}
-
-/* 2. Single-Slab Composer, Flat Bristle-Brush Top Rim & Sculpted Alizarin Rose Send Key (0 double borders, popover-safe) */
+/* Bristle-Brush Impasto Top Rim on Single-Slab Composer (concentric with 1px outer border) */
 html[data-ag-theme="monolith"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer)::before {
   content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 5px;
-  border-radius: var(--ag-composer-outer-radius, 12px) var(--ag-composer-outer-radius, 12px) 0 0;
-  background-image: var(--ag-monolith-impasto-strip, linear-gradient(90deg, #48AA92 0%, #52A0D8 20%, #7AC05C 40%, #F2C94C 60%, #EE9456 80%, #E46684 100%));
-  background-size: cover;
-  background-position: center center;
+  height: calc(var(--ag-composer-outer-radius, 12px) - 1px);
+  border-radius: calc(var(--ag-composer-outer-radius, 12px) - 1px) calc(var(--ag-composer-outer-radius, 12px) - 1px) 0 0;
+  background-image: var(--ag-monolith-impasto-strip, var(--ag-monolith-impasto-fallback));
+  background-size: 100% 5px;
+  background-position: top center;
   background-repeat: no-repeat;
   pointer-events: none;
   z-index: 2;
@@ -65,23 +25,30 @@ html[data-ag-theme="monolith"] :where(#antigravity\.agentSidePanelInputBox)[id] 
   content: none !important;
 }
 
-html[data-ag-theme="monolith"] button[data-testid="input-cancel-button"] {
-  border: none !important;
-  box-shadow: none !important;
-  min-width: 34px;
+@scope (html[data-ag-theme="monolith"] :where(#antigravity\.agentSidePanelInputBox)[id], html[data-ag-theme="monolith"] .surface-composer) to (
+  [role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"],
+  [data-select-popup], [data-menu-popup], [data-popover-popup],
+  [data-hover-card-popup], [data-tooltip-popup], [data-radix-popper-content-wrapper],
+  .bg-popover, .agy-overlay, .bottom-full, [class*="bottom-full"], [data-lexical-editor="true"]
+) {
+  /* Leave 4px optical clearance below the 5px impasto top rim when the top context bar is visible. */
+  :scope > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden="true"], [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) {
+    padding-top: 9px !important;
+  }
 }
 
+/* Sculpted Alizarin Rose Gradient Send Key */
 html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button) {
+  min-width: 36px !important;
+}
+
+html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):not(:disabled, [aria-disabled="true"]) {
   background-color: var(--ag-send-btn-bg-solid) !important;
   background-image: var(--ag-send-btn-bg) !important;
-  border: none !important;
-  border-radius: var(--ag-send-radius, 7px) !important;
-  min-width: 36px !important;
 }
 
 html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):not(:disabled, [aria-disabled="true"]):hover {
   background-image: var(--ag-send-btn-hover-bg) !important;
-  border-color: transparent !important;
   transform: translateY(-0.5px);
 }
 
@@ -91,64 +58,92 @@ html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-
   transform: translateY(0.5px) scale(0.975);
 }
 
-html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) {
+html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) {
   background: var(--ag-send-btn-disabled-bg) !important;
-  border: none !important;
   box-shadow: none !important;
   color: var(--ag-send-btn-disabled-fg) !important;
   transform: none !important;
   opacity: 1 !important;
 }
 
-html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) :is(span, svg, div) {
+html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) :is(span, svg, div) {
   color: var(--ag-send-btn-disabled-fg) !important;
 }
 
-html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) svg[data-ag-icon="send"] {
-  opacity: 0.42 !important;
+html[data-ag-theme="monolith"] button[data-testid="input-cancel-button"] {
+  min-width: 34px;
+  border-radius: var(--ag-radius-btn, 7px) !important;
 }
 
-html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) :is(svg:not([data-ag-icon]), path):not([fill="none"]) {
-  fill: var(--ag-send-btn-disabled-fg) !important;
+/* Botanical Atelier Editorial Typography & Markdown Craft Delta */
+html[data-ag-theme="monolith"] [data-testid="home-greeting"] :is(h1, h2) {
+  font-family: var(--ag-font-display) !important;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--ag-heading-fg);
 }
 
-html[data-ag-theme="monolith"] :is(button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) :is(svg:not([data-ag-icon]), path, line, polyline)[stroke]:not([stroke="none"]) {
-  stroke: var(--ag-send-btn-disabled-fg) !important;
-}
+@scope (html[data-ag-theme="monolith"] [data-markdown-root], html[data-ag-theme="monolith"] .prose, html[data-ag-theme="monolith"] .markdown) to (.monaco-editor, .xterm, [role="dialog"]) {
+  :scope :is(p, li, blockquote) {
+    line-height: 1.72;
+  }
 
-/* 3. Sidebar — Borderless Tonal Blocks (L0 Pine/Mist Sidebar -> L3 Viridian Selection, ZERO Single-Side Bars) */
-html[data-ag-theme="monolith"] :is(
-  .bg-sidebar a[class~="border"],
-  .bg-sidebar button[class~="border"],
-  .bg-sidebar a[class*="inline-flex items-center"][class~="border"]
-):not([data-selected="true"], [data-active="true"], .is-active) {
-  background-color: var(--ag-sidebar-btn-bg) !important;
-  border: none !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
+  :scope :is(h1, h2, h3) {
+    font-family: var(--ag-font-display) !important;
+    letter-spacing: -0.015em;
+  }
 
-html[data-ag-theme="monolith"] :is(
-  .bg-sidebar a[class~="border"],
-  .bg-sidebar button[class~="border"],
-  .bg-sidebar a[class*="inline-flex items-center"][class~="border"]
-):not([data-selected="true"], [data-active="true"], .is-active):hover {
-  background-color: var(--ag-sidebar-btn-hover-bg) !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
+  :scope :is(h1, h2) {
+    line-height: 1.28;
+    border-bottom: 1px solid var(--ag-hairline);
+    padding-bottom: 0.42em;
+    margin-top: 1.38em;
+    margin-bottom: 0.7em;
+  }
 
-html[data-ag-theme="monolith"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row):not([data-selected="true"]):hover,
-html[data-ag-theme="monolith"] #ag-sidebar-studio-btn:not([data-active="true"], .is-active):hover {
-  background-color: var(--ag-sidebar-row-hover-bg) !important;
-  background-image: none !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
+  :scope h1 { letter-spacing: -0.02em; }
+  :scope h3 { letter-spacing: -0.01em; margin-top: 1.2em; margin-bottom: 0.46em; }
 
-html[data-ag-theme="monolith"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row):not([data-selected="true"]):hover :is(span.truncate, a, svg),
-html[data-ag-theme="monolith"] #ag-sidebar-studio-btn:not([data-active="true"], .is-active):hover :is(span, svg) {
-  color: var(--ag-sidebar-row-hover-fg) !important;
+  :scope a {
+    text-decoration-color: color-mix(in srgb, var(--link) 42%, transparent);
+  }
+
+  :scope blockquote {
+    padding: 0.88em 1.2em;
+    margin: 1.05em 0;
+  }
+
+  :scope hr {
+    border-top: 1px solid var(--ag-hairline-strong);
+    background: none;
+    margin: 1.55em 0;
+  }
+
+  :scope ol li::marker {
+    color: var(--ag-gold);
+    font-weight: 600;
+  }
+
+  :scope .md-table-frame {
+    border-color: var(--ag-hairline-strong);
+  }
+
+  :scope table {
+    border: 1px solid var(--ag-hairline-strong);
+    margin: 1em 0;
+  }
+
+  :scope :is(th, td, .md-table-frame th, .md-table-frame td) {
+    padding: 0.56em 0.88em;
+  }
+
+  :scope :is(thead th, .md-table-frame thead th) {
+    border-bottom: 1px solid var(--ag-hairline-strong);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-size: 0.78em;
+    color: var(--muted-foreground);
+  }
 }
 
 html[data-ag-theme="monolith"] .bg-sidebar :is([class*="text-[11px]"], [class*="uppercase"]):not([data-testid="conversation-row-sidebar"] *, .agy-sidebar-row *),
@@ -158,239 +153,6 @@ html[data-ag-theme="monolith"] [data-project-label] {
   font-variant-numeric: tabular-nums;
 }
 
-html[data-ag-theme="monolith"] body[data-agy-theme][data-newux-theme="onyx"] .agy-sidebar-row[data-selected="true"],
-html[data-ag-theme="monolith"] :is(
-  .agy-sidebar-row[data-selected="true"],
-  [data-testid="conversation-row-sidebar"][data-selected="true"],
-  .bg-sidebar [data-active="true"],
-  .bg-sidebar [aria-selected="true"],
-  .bg-sidebar [aria-current="page"],
-  #ag-sidebar-studio-btn[data-active="true"],
-  #ag-sidebar-studio-btn.is-active
-) {
-  background-color: var(--ag-sidebar-selected-bg) !important;
-  background-image: none !important;
-  --row-bg: var(--ag-sidebar-selected-bg) !important;
-  border: none !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-
-html[data-ag-theme="monolith"] :is(
-  .agy-sidebar-row[data-selected="true"],
-  [data-testid="conversation-row-sidebar"][data-selected="true"],
-  .bg-sidebar [data-active="true"],
-  .bg-sidebar [aria-selected="true"],
-  .bg-sidebar [aria-current="page"],
-  #ag-sidebar-studio-btn[data-active="true"],
-  #ag-sidebar-studio-btn.is-active
-) :is(a, span, div, button, svg) {
-  color: var(--ag-sidebar-selected-fg) !important;
-  font-weight: 550;
-}
-
-html[data-ag-theme="monolith"] :is(
-  .agy-sidebar-row[data-selected="true"],
-  [data-testid="conversation-row-sidebar"][data-selected="true"],
-  .bg-sidebar [data-active="true"],
-  .bg-sidebar [aria-selected="true"],
-  .bg-sidebar [aria-current="page"]
-) :is([class*="text-muted"], time, [data-subtext], [data-subtext] span) {
-  color: var(--ag-sidebar-selected-muted-fg) !important;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-
-html[data-ag-theme="monolith"] [role="tab"]:is([aria-selected="true"], [data-state="active"]) {
-  background-color: var(--ag-sidebar-selected-bg) !important;
-  background-image: none !important;
-  color: var(--ag-sidebar-selected-fg) !important;
-  font-weight: 600;
-  border: none !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-
-/* 4. Editorial Botanical Atelier Typography, Borderless L2 Slabs, L3 Sub-Buttons & Popover Plates */
-html[data-ag-theme="monolith"] [data-testid="home-greeting"] {
-  box-sizing: border-box;
-  position: relative;
-  z-index: 2;
-}
-
-html[data-ag-theme="monolith"] :is([data-testid="home-greeting"] :is(h1, h2), [data-markdown-root] :is(h1, h2, h3), .prose :is(h1, h2, h3), .markdown :is(h1, h2, h3), [role="dialog"] :is(h2, h3)) {
-  font-family: Georgia, 'Songti SC', 'Noto Serif SC', 'Times New Roman', serif !important;
-  letter-spacing: -0.015em;
-}
-
-html[data-ag-theme="monolith"] [data-testid="home-greeting"] :is(h1, h2) {
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--ag-prose-heading-fg);
-}
-
-html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .markdown) :is(p, li, blockquote) {
-  line-height: 1.72;
-}
-
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) :is(h1, h2) {
-  line-height: 1.28;
-  border-bottom: 1px solid var(--ag-hairline);
-  padding-bottom: 0.42em;
-  margin-top: 1.38em;
-  margin-bottom: 0.7em;
-}
-
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) h1 { letter-spacing: -0.02em; }
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) h3 { letter-spacing: -0.01em; margin-top: 1.2em; margin-bottom: 0.46em; }
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) a { text-decoration-color: color-mix(in srgb, var(--link) 42%, transparent); }
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) blockquote {
-  padding: 0.88em 1.2em;
-  margin: 1.05em 0;
-  border: none !important;
-  box-shadow: none !important;
-}
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) hr { border-top: 1px solid var(--ag-hairline-strong); background: none; margin: 1.55em 0; }
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) ol li::marker { color: var(--ag-gold); font-weight: 600; }
-
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) table {
-  border: 1px solid var(--ag-hairline-strong);
-  margin: 1em 0;
-}
-
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) :is(th, td) {
-  padding: 0.56em 0.88em;
-}
-
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) thead th {
-  border-bottom: 1px solid var(--ag-hairline-strong);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  font-size: 0.78em;
-  color: var(--muted-foreground);
-}
-
-html[data-ag-theme="monolith"] :is([data-markdown-root], .prose, .markdown) pre {
-  padding: 1.05em 1.25em;
-  line-height: 1.62;
-  font-variant-numeric: tabular-nums;
-  border: none !important;
-  box-shadow: none !important;
-}
-
-html[data-ag-theme="monolith"] :is([data-markdown-root], .select-text, .prose, .markdown) :not(pre) > code {
-  background-color: var(--ag-inline-code-bg, var(--ag-code-bg)) !important;
-  border: none !important;
-  box-shadow: none !important;
-  color: var(--ag-inline-code-fg, var(--ag-code-fg)) !important;
-}
-
-html[data-ag-theme="monolith"] :is(time, [data-testid="breadcrumb-segment"], [data-path], [data-file-path], [class*="file-path"], [class*="file-title"], .font-mono, code, kbd) {
-  font-variant-numeric: tabular-nums;
-}
-
-html[data-ag-theme="monolith"] .agy-user-bubble {
-  background-image: none !important;
-  border: none !important;
-  box-shadow: none !important;
-  color: var(--ag-user-bubble-fg) !important;
-}
-
-/* Borderless L2 Solid Slabs for Cards, Tool Calls, Diff/File-Change Bars & Queued Items */
-html[data-ag-theme="monolith"] :is(
-  .agy-card, [class*="agy-card"],
-  [data-testid*="tool-call"]:not(button, a, span, svg, path),
-  [data-testid*="tool-card"]:not(button, a, span, svg, path),
-  [data-testid*="diff-card"]:not(button, a, span, svg, path),
-  [data-testid*="file-change"]:not(button, a, span, svg, path),
-  [data-testid*="review-card"]:not(button, a, span, svg, path),
-  [data-testid*="queued"]:not(button, a, span, svg, path, input),
-  [class*="queued-message"]:not(button, a, span, svg, path, input)
-):not(.agy-user-bubble, .surface-composer, .surface-composer-card, [role="dialog"], [role="menu"], [role="listbox"], .bg-popover, [data-has-browser-hole="true"]) {
-  background-color: var(--card) !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-
-/* Borderless L3 Tonal Nested Action Buttons (delta over 10-theme-skeleton.css for bg-card buttons) */
-html[data-ag-theme="monolith"] :is(
-  .agy-card, [class*="agy-card"],
-  [data-testid*="tool-call"], [data-testid*="tool-card"],
-  [data-testid*="diff-card"], [data-testid*="file-change"], [data-testid*="review-card"],
-  [data-testid*="queued"], [class*="queued-message"]
-) :is(button[class^="bg-card"], button[class*=" bg-card"]):not(
-  [class*="bg-primary"], [class*="bg-destructive"],
-  [role="switch"], [role="option"], [role="menuitem"],
-  [data-testid="send-button"], .agy-send-button,
-  [data-testid="voice-start-button"], [data-testid="input-cancel-button"],
-  :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden]
-) {
-  background-color: var(--ag-subbtn-bg) !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-
-html[data-ag-theme="monolith"] :is(
-  .agy-card, [class*="agy-card"],
-  [data-testid*="tool-call"], [data-testid*="tool-card"],
-  [data-testid*="diff-card"], [data-testid*="file-change"], [data-testid*="review-card"],
-  [data-testid*="queued"], [class*="queued-message"]
-) :is(button[class^="bg-card"], button[class*=" bg-card"]):not(
-  [class*="bg-primary"], [class*="bg-destructive"],
-  [role="switch"], [role="option"], [role="menuitem"],
-  [data-testid="send-button"], .agy-send-button,
-  [data-testid="voice-start-button"], [data-testid="input-cancel-button"],
-  :empty, .opacity-0, [class*="opacity-0"], [aria-hidden="true"], [hidden]
-):hover {
-  background-color: var(--ag-subbtn-hover-bg) !important;
-}
-
-html[data-ag-theme="monolith"] :is([class*="diff-add"], [data-diff="add"], .line-insert) {
-  background-color: var(--ag-diff-add-bg) !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-  color: var(--ag-diff-add-fg);
-}
-
-html[data-ag-theme="monolith"] :is([class*="diff-del"], [class*="diff-remove"], [data-diff="remove"], .line-delete) {
-  background-color: var(--ag-diff-del-bg) !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-  color: var(--ag-diff-del-fg);
-}
-
-/* Borderless tonal hover highlight on menu items + uppercase catalogue headers */
-html[data-ag-theme="monolith"] :is(
-  [role="menuitem"], [role="option"]:not([data-disabled]), .agy-overlay-item,
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card) :is(button, [role="option"], [role="menuitem"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full :is(button, [role="option"], [role="menuitem"])
-):is(:hover, [data-highlighted], [aria-selected="true"], [data-selected="true"]) {
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-
-html[data-ag-theme="monolith"] :is(
-  [role="menuitem"], [role="option"]:not([data-disabled]), .agy-overlay-item,
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card) :is(button, [role="option"], [role="menuitem"]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full :is(button, [role="option"], [role="menuitem"])
-):is(:hover, [data-highlighted], [aria-selected="true"], [data-selected="true"]) .text-muted-foreground {
-  color: var(--ag-menu-item-hover-muted-fg) !important;
-}
-
-html[data-ag-theme="monolith"] :is([role="menu"] :is(h2, h3, h4, [class*="text-muted-foreground"]:not([role="menuitem"] *, [role="option"] *)), .agy-overlay [class*="text-muted-foreground"]:not(.agy-overlay-item *)) {
-  font-weight: 500;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  font-size: 10.5px;
-}
-
 html[data-ag-theme="monolith"] ::-webkit-scrollbar { width: 5px; height: 5px; }
 html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb { border-radius: 3px; border: 0; }
 html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb:active { background: var(--ag-gold); }
-
-/* The bristle painting stays bright in dark mode too, so chrome surfaces keep the light-mode veil density. */
-html[data-ag-theme="monolith"][data-ag-scene-art][data-ag-theme-mode="dark"] {
-  --ag-art-veil-shell: 84%;
-  --ag-art-veil-shell-end: 72%;
-  --ag-art-veil-rail: 88%;
-}

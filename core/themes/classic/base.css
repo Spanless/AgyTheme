@@ -1,47 +1,24 @@
-/* Classic (原生纯净) — R9 4-Level Neutral Tonal Color-Block Craft Delta */
+/* Classic (原生纯净) — Neutral Editorial Typography Craft Delta */
 
-html[data-ag-theme="classic"] {
-  --ag-font-display: var(--font-sans);
-  --ag-composer-outer-radius: 13px;
-  --ag-radius-card: 12px;
-  --ag-radius-btn: 8px;
-  --ag-radius-row: 8px;
-}
+@scope (html[data-ag-theme="classic"] [data-markdown-root], html[data-ag-theme="classic"] .prose, html[data-ag-theme="classic"] .markdown) to (.monaco-editor, .xterm, [role="dialog"]) {
+  :scope h1 {
+    letter-spacing: -0.025em;
+  }
 
-/* Crisp neutral editorial markdown (pure borderless tonal chips & slabs) */
-html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) h1 {
-  letter-spacing: -0.025em;
-}
+  :scope h2 {
+    letter-spacing: -0.02em;
+  }
 
-html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) h2 {
-  letter-spacing: -0.02em;
-}
+  :scope h3 {
+    letter-spacing: -0.014em;
+  }
 
-html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) h3 {
-  letter-spacing: -0.014em;
-}
+  :scope blockquote {
+    border-radius: 10px;
+    padding: 0.66em 0.98em;
+  }
 
-html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) blockquote {
-  border: none !important;
-  border-radius: 10px;
-  padding: 0.66em 0.98em;
-}
-
-html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) pre {
-  border: none !important;
-  border-radius: 10px !important;
-}
-
-html[data-ag-theme="classic"] :is([data-markdown-root], .prose, .markdown) :not(pre) > code {
-  border: none !important;
-  border-radius: 5px;
-}
-
-/* Borderless L3 tonal selection plates (zero wireframe outlines, zero single-side bars) */
-html[data-ag-theme="classic"] #ag-sidebar-studio-btn[data-active="true"],
-html[data-ag-theme="classic"] [data-testid="conversation-row-sidebar"][data-selected="true"],
-html[data-ag-theme="classic"] .agy-sidebar-row[data-selected="true"] {
-  background-color: var(--ag-sidebar-selected-bg) !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
+  :scope pre {
+    border-radius: 10px !important;
+  }
 }

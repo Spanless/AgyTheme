@@ -6,11 +6,11 @@
   "order": 4,
   "version": "1.0.0",
   "accent": {
-    "dark": "#4C8DFF",
-    "light": "#2B7FFF"
+    "dark": "#6EA4FF",
+    "light": "#165BC9"
   },
   "swatches": {
-    "dark": ["#141416", "#1B1B1E", "#242428", "#4C8DFF"],
-    "light": ["#F3F4F6", "#FAFAFA", "#FFFFFF", "#2B7FFF"]
+    "dark": ["#0E0F12", "#15161A", "#1E2026", "#6EA4FF"],
+    "light": ["#EBECEF", "#F9FAFB", "#F1F2F5", "#165BC9"]
   }
 }

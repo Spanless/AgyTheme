@@ -10,8 +10,14 @@
 // and a silhouetted stargazer with refracting telescope, fluttering scarf, and flickering lantern.
 // Rendered in WebGL2 by runtime/24-live-scene.js.
 
-if (typeof agLiveScene !== 'function') {
-  return { mount: function () {}, update: function () {}, unmount: function () {} };
+var createLiveScene =
+  ctx && typeof ctx.createLiveScene === 'function'
+    ? ctx.createLiveScene
+    : typeof agLiveScene === 'function'
+      ? agLiveScene
+      : null;
+if (typeof createLiveScene !== 'function') {
+  throw new Error('[agytheme] live scene engine missing in eclipse theme hook ctx');
 }
 
 var DARK_FRAGMENT = [
@@ -515,12 +521,11 @@ function buildLightScene(cw, ch, dpr, mode, kit) {
   g.fill();
 
   g.restore();
-  return { tex: { uFig: cv }, uni: { uAim: aimUp } };
+  return { tex: { uFig: cv } };
 }
 
 var LIGHT_FRAGMENT = [
   'uniform sampler2D uFig;',
-  'uniform float uAim;',
   'const float HY = 0.32;',
   'const float PI = 3.14159265;',
   'mat2 r2(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }',
@@ -1772,7 +1777,7 @@ var LIGHT_LIVE_FRAGMENT = [
   '}'
 ].join('\n');
 
-return agLiveScene(ctx, {
+return createLiveScene(ctx, {
   id: 'eclipse',
   premultiplyAlpha: true,
   reuseOnResize: true,
