@@ -12,17 +12,17 @@ describe('hand-assembled partial runtime bundles', () => {
     {
       name: 'i18n-only',
       parts: ['00-head.js', '60-i18n-engine.js', '90-tail.js'],
-      modules: { theme: false, i18n: true, metrics: false, deadlockHealer: false, zoomShortcuts: false }
+      modules: { theme: false, i18n: true, metrics: false, zoomShortcuts: false }
     },
     {
       name: 'theme-only',
       parts: ['00-head.js', '20-theme-sync.js', '90-tail.js'],
-      modules: { theme: true, i18n: false, metrics: false, deadlockHealer: false, zoomShortcuts: false }
+      modules: { theme: true, i18n: false, metrics: false, zoomShortcuts: false }
     },
     {
       name: 'metrics-only',
       parts: ['00-head.js', '30-antigravity-probe.js', '40-status-machine.js', '45-telemetry-render.js', '50-telemetry-ui.js', '90-tail.js'],
-      modules: { theme: false, i18n: false, metrics: true, deadlockHealer: false, zoomShortcuts: false }
+      modules: { theme: false, i18n: false, metrics: true, zoomShortcuts: false }
     }
   ];
 
@@ -70,14 +70,15 @@ describe('Go agytheme bundle output', () => {
     expect(rep.script).toContain('"preset":"dark"');
     expect(sandbox.docAttrs.get('data-ag-preset')).toMatch(/^(light|dark)$/);
     const css = sandbox.headChildren.find((el) => el.id === 'agytheme-style')?.textContent ?? '';
-    expect(css).toContain('.ag-lm-ring-arc');
+    expect(css).toContain('.ag-live-metrics-pill');
+    expect(css).not.toContain('.ag-lm-ring-arc');
   });
 
   const gated: { name: string; features: Record<string, boolean>; on: string[]; off: string[] }[] = [
-    { name: 'i18n only', features: { theme: false, i18n: true, metrics: false, fixes: false }, on: ['i18n'], off: ['theme', 'metrics', 'deadlockHealer', 'zoomShortcuts'] },
-    { name: 'theme only', features: { theme: true, i18n: false, metrics: false, fixes: false }, on: ['theme'], off: ['i18n', 'metrics', 'deadlockHealer'] },
+    { name: 'i18n only', features: { theme: false, i18n: true, metrics: false, fixes: false }, on: ['i18n'], off: ['theme', 'metrics', 'zoomShortcuts'] },
+    { name: 'theme only', features: { theme: true, i18n: false, metrics: false, fixes: false }, on: ['theme'], off: ['i18n', 'metrics', 'zoomShortcuts'] },
     { name: 'metrics only', features: { theme: false, i18n: false, metrics: true, fixes: false }, on: ['metrics'], off: ['theme', 'i18n', 'zoomShortcuts'] },
-    { name: 'without fixes', features: { theme: true, i18n: true, metrics: true, fixes: false }, on: ['theme', 'i18n', 'metrics'], off: ['deadlockHealer', 'zoomShortcuts'] }
+    { name: 'without fixes', features: { theme: true, i18n: true, metrics: true, fixes: false }, on: ['theme', 'i18n', 'metrics'], off: ['zoomShortcuts'] }
   ];
 
   for (const g of gated) {
@@ -116,7 +117,7 @@ test('idle unstarted conversation hides the pill instead of showing 就绪', () 
     customCss: '',
     themeVars: {},
     i18nDict: {},
-    modules: { theme: false, i18n: false, metrics: true, deadlockHealer: false, zoomShortcuts: false },
+    modules: { theme: false, i18n: false, metrics: true, zoomShortcuts: false },
     selectors: {},
     userConfig: {},
     customJs: ''
@@ -189,7 +190,7 @@ test('telemetry pill recovers from bottom mode when composer widens after metric
     customCss: '',
     themeVars: {},
     i18nDict: {},
-    modules: { theme: false, i18n: false, metrics: true, deadlockHealer: false, zoomShortcuts: false },
+    modules: { theme: false, i18n: false, metrics: true, zoomShortcuts: false },
     selectors: {},
     userConfig: {},
     customJs: ''
@@ -227,7 +228,6 @@ test('telemetry pill recovers from bottom mode when composer widens after metric
     __agRaw?: string;
     _innerSpanBody?: NodeLike;
     _innerSpanState?: NodeLike;
-    _innerSpanRing?: NodeLike;
     _innerSpanText?: NodeLike;
   };
 
@@ -273,7 +273,6 @@ test('telemetry pill recovers from bottom mode when composer widens after metric
       querySelector(sel: string) {
         if (sel === '.ag-lm-body') return el._innerSpanBody ?? null;
         if (sel === '.ag-lm-state') return el._innerSpanState ?? null;
-        if (sel === '.ag-lm-ring-btn') return el._innerSpanRing ?? null;
         if (sel === '.ag-live-metrics-text') return el._innerSpanText ?? null;
         return null;
       },
@@ -396,7 +395,6 @@ test('telemetry pill recovers from bottom mode when composer widens after metric
       const el = makeEl('div');
       el._innerSpanBody = makeEl('span');
       el._innerSpanState = makeEl('span');
-      el._innerSpanRing = makeEl('span');
       el._innerSpanText = makeEl('span');
       return el;
     }
@@ -455,6 +453,50 @@ describe('runtime theme pack hot-switching, hook lifecycle, and postMessage brid
       fs.mkdirSync(path.dirname(dst), { recursive: true });
       fs.writeFileSync(dst, content, 'utf8');
     };
+    const makeTestPalette = (lightBg: string, darkBg: string, extraVar: string) =>
+      JSON.stringify({
+        version: 1,
+        light: {
+          surfaces: {
+            shell: '#ECECEF',
+            background: lightBg,
+            card: '#F3F2EE',
+            popover: '#FFFFFF',
+            secondary: '#E4E2DC',
+            muted: '#EFECE6',
+            sidebarSecondary: '#E4E2DC',
+            sidebarMuted: '#E6E4DE'
+          },
+          ink: { foreground: '#141416', secondary: '#3A3A40', muted: '#5E6068', placeholder: '#6A6C74' },
+          brand: {
+            primary: '#1A56DB',
+            primaryForeground: '#FFFFFF',
+            accent: '#1A56DB',
+            accentForeground: '#FFFFFF'
+          },
+          extra: { [extraVar]: '1' }
+        },
+        dark: {
+          surfaces: {
+            shell: '#0C0C0E',
+            background: darkBg,
+            card: '#1D1C21',
+            popover: '#222127',
+            secondary: '#28262D',
+            muted: '#1A191E',
+            sidebarSecondary: '#292220',
+            sidebarMuted: '#17161B'
+          },
+          ink: { foreground: '#F5F5F7', secondary: '#D2D3DA', muted: '#9496A0', placeholder: '#80828C' },
+          brand: {
+            primary: '#6EA4FF',
+            primaryForeground: '#090C12',
+            accent: '#6EA4FF',
+            accentForeground: '#090C12'
+          },
+          extra: { [extraVar]: '1' }
+        }
+      });
     write(
       'themes/washi/theme.json',
       JSON.stringify({
@@ -468,6 +510,7 @@ describe('runtime theme pack hot-switching, hook lifecycle, and postMessage brid
         swatches: { dark: ['#141311'], light: ['#F6F1E7'] }
       })
     );
+    write('themes/washi/palette.json', makeTestPalette('#FAF7F0', '#141417', '--washi-token'));
     write('themes/washi/base.css', 'html[data-ag-theme="washi"] { --washi-only: 1; }');
     write(
       'themes/washi/hook.js',
@@ -490,6 +533,7 @@ describe('runtime theme pack hot-switching, hook lifecycle, and postMessage brid
         swatches: { dark: ['#141416'], light: ['#F3F4F6'] }
       })
     );
+    write('themes/classic/palette.json', makeTestPalette('#F9FAFB', '#15161A', '--classic-token'));
     write('themes/classic/base.css', 'html[data-ag-theme="classic"] { --classic-only: 1; }');
     write(
       'themes/classic/hook.js',
@@ -569,45 +613,59 @@ describe('runtime theme pack hot-switching, hook lifecycle, and postMessage brid
     }
   });
 
-  test('postMessage bridge serves agytheme:ready, applies agytheme:select-theme, forwards agytheme:open-studio, and ignores unknown sources', () => {
+  test('postMessage bridge serves Telemetry AUX_PANE agytheme:ready, broadcasts production theme switches, and ignores unknown sources', () => {
     const coreDir = makeMultiThemeCoreDir();
     try {
       const rep = goBundle({ coreDir, config: { theme: 'washi', modules: { theme: true, i18n: false, metrics: false } } });
-      const posted: unknown[] = [];
-      const studioWin = { postMessage: (msg: unknown) => posted.push(msg) };
-      const studioIframe = { id: 'ag-studio-iframe', contentWindow: studioWin };
-      const openEvents: unknown[] = [];
+      const panePosted: unknown[] = [];
+      const paneWin = { postMessage: (msg: unknown) => panePosted.push(msg) };
+      const auxPaneFrame = {
+        src: 'plugin://agytheme--agytheme-55555/?conversationId=abc',
+        contentWindow: paneWin
+      };
 
       const sandbox = createSandbox({ __hookLog: [] });
-      const origGetById = sandbox.document.getElementById.bind(sandbox.document);
-      sandbox.document.getElementById = (id: string) => (id === 'ag-studio-iframe' ? studioIframe : origGetById(id));
-      sandbox.addEventListener('agytheme:open-studio', (ev: unknown) => openEvents.push(ev));
+      sandbox.document.querySelectorAll = (sel: string) => {
+        if (sel.includes('plugin://agytheme--agytheme-')) {
+          return [auxPaneFrame];
+        }
+        return [];
+      };
 
       vm.runInContext(rep.script, sandbox);
 
-      // Initial boot immediately syncs any already-mounted Studio iframe.
-      expect(posted).toHaveLength(1);
-      expect(posted[0]).toMatchObject({ type: 'agytheme:theme', theme: 'washi', mode: 'light', nativeYield: false });
-      posted.length = 0;
+      // Initial boot immediately syncs already-mounted Telemetry AUX_PANE iframes.
+      expect(panePosted).toHaveLength(1);
+      expect(panePosted[0]).toMatchObject({ type: 'agytheme:theme', theme: 'washi', mode: 'light', nativeYield: false });
+      panePosted.length = 0;
 
-      // Untrusted source is ignored.
-      sandbox.dispatchEvent({ type: 'message', source: { postMessage() {} }, data: { type: 'agytheme:select-theme', theme: 'classic' } });
+      // Unknown sources and removed agytheme:select-theme messages are ignored.
+      const unknownPosted: unknown[] = [];
+      sandbox.dispatchEvent({
+        type: 'message',
+        source: { postMessage: (msg: unknown) => unknownPosted.push(msg) },
+        data: { type: 'agytheme:ready' }
+      });
+      sandbox.dispatchEvent({
+        type: 'message',
+        source: paneWin,
+        data: { type: 'agytheme:select-theme', theme: 'classic' }
+      });
       expect(sandbox.docAttrs.get('data-ag-theme')).toBe('washi');
+      expect(unknownPosted).toHaveLength(0);
+      expect(panePosted).toHaveLength(0);
 
-      // Studio iframe agytheme:ready gets current active theme CSS.
-      sandbox.dispatchEvent({ type: 'message', source: studioWin, data: { type: 'agytheme:ready' } });
-      expect(posted).toHaveLength(1);
-      expect(posted[0]).toMatchObject({ type: 'agytheme:theme', theme: 'washi', mode: 'light', nativeYield: false });
-      expect((posted[0] as { css: string }).css).toContain('--washi-only');
+      // AUX_PANE iframe agytheme:ready gets active theme TokenCSS only (never host CraftCSS).
+      sandbox.dispatchEvent({ type: 'message', source: paneWin, data: { type: 'agytheme:ready' } });
+      expect(panePosted).toHaveLength(1);
+      expect(panePosted[0]).toMatchObject({ type: 'agytheme:theme', theme: 'washi', mode: 'light', nativeYield: false });
+      expect((panePosted[0] as { css: string }).css).toContain('--washi-token');
+      expect((panePosted[0] as { css: string }).css).not.toContain('--washi-only');
 
-      // Studio iframe agytheme:select-theme updates active theme and broadcasts updated payload.
-      sandbox.dispatchEvent({ type: 'message', source: studioWin, data: { type: 'agytheme:select-theme', theme: 'classic' } });
+      // Production theme switch broadcasts updated payload to Telemetry AUX_PANE iframes.
+      sandbox.__ag_apply_theme('classic');
       expect(sandbox.docAttrs.get('data-ag-theme')).toBe('classic');
-      expect(posted[posted.length - 1]).toMatchObject({ type: 'agytheme:theme', theme: 'classic', mode: 'light', nativeYield: false });
-
-      // Aux pane / studio agytheme:open-studio dispatches host window custom event.
-      sandbox.dispatchEvent({ type: 'message', source: studioWin, data: { type: 'agytheme:open-studio' } });
-      expect(openEvents).toHaveLength(1);
+      expect(panePosted[panePosted.length - 1]).toMatchObject({ type: 'agytheme:theme', theme: 'classic', mode: 'light', nativeYield: false });
     } finally {
       fs.rmSync(coreDir, { recursive: true, force: true });
     }
@@ -694,7 +752,7 @@ describe('runtime theme pack hot-switching, hook lifecycle, and postMessage brid
     };
 
     const studioSvg = mk('svg');
-    const studioBtn = mk('button', { id: 'ag-sidebar-studio-btn' }, 'AgyTheme', [studioSvg]);
+    const studioBtn = mk('button', { 'aria-label': 'AgyTheme' }, 'AgyTheme', [studioSvg]);
     const autoSvg = mk('svg');
     const autoLink = mk('a', { href: '/automations' }, '自动化任务', [autoSvg]);
     const settingsSvg = mk('svg');
@@ -708,14 +766,18 @@ describe('runtime theme pack hot-switching, hook lifecycle, and postMessage brid
     const permBtn = mk('button', { 'data-testid': 'permissions-selector-trigger' }, '自动判断', [shieldSvg]);
     const composer = mk('div', { id: 'antigravity.agentSidePanelInputBox' }, '', [locBtn, permBtn]);
 
-    const dockSvg = mk('svg');
-    const dockBtn = mk('button', { id: 'ag-telemetry-dock-btn' }, '', [dockSvg]);
+    const dialogSvg = mk('svg');
+    const dialogBtn = mk('button', { 'data-testid': 'settings-button' }, '系统设置', [dialogSvg]);
+    const dialog = mk('div', { role: 'dialog' }, '', [dialogBtn]);
+    const portalSvg = mk('svg');
+    const portalBtn = mk('button', { 'data-testid': 'settings-button' }, '系统设置', [portalSvg]);
+    const portal = mk('div', { 'data-base-ui-portal': '' }, '', [portalBtn]);
     const heroSvg = mk('svg');
     const hero = mk('div', { 'data-testid': 'home-greeting' }, '', [heroSvg]);
     const mdSvg = mk('svg');
     const md = mk('div', { 'data-markdown-root': 'true' }, '', [mdSvg]);
 
-    const rootTree = mk('div', {}, '', [sidebar, composer, dockBtn, hero, md]);
+    const rootTree = mk('div', {}, '', [sidebar, composer, dialog, portal, hero, md]);
     const partCode = [
       readRuntimePart('00-head.js'),
       readRuntimePart('22-icon-tagger.js'),
@@ -736,7 +798,8 @@ describe('runtime theme pack hot-switching, hook lifecycle, and postMessage brid
     expect(localSvg.getAttribute('data-ag-icon')).toBe('local');
     expect(chevronSvg.getAttribute('data-ag-icon')).toBeNull();
     expect(shieldSvg.getAttribute('data-ag-icon')).toBe('shield');
-    expect(dockSvg.getAttribute('data-ag-icon')).toBe('telemetry');
+    expect(dialogSvg.getAttribute('data-ag-icon')).toBeNull();
+    expect(portalSvg.getAttribute('data-ag-icon')).toBeNull();
     expect(heroSvg.getAttribute('data-ag-icon')).toBe('hero-logo');
     expect(mdSvg.getAttribute('data-ag-icon')).toBeNull();
     // Strict React safety: zero children mutated on any tagged SVG.
@@ -754,7 +817,7 @@ describe('runtime theme pack hot-switching, hook lifecycle, and postMessage brid
   });
 });
 
-describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming observers', () => {
+describe('low-invasion runtime, native-first theme sync & zero-streaming observers', () => {
   const themeParts = () =>
     [
       readRuntimePart('00-head.js'),
@@ -764,7 +827,7 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
       .join('\n')
       .replace('})(__AG_BOOT_PAYLOAD__);', '})(globalThis.__AG_BOOT_PAYLOAD__);');
 
-  test('dual-layer #ag-theme-tokens + #ag-theme-pack cascade order, hot-switch, zero :has() in user vars, and legacy fallback', () => {
+  test('dual-layer #ag-theme-tokens + #ag-theme-pack cascade order, hot-switch, and zero :has() in user vars', () => {
     const boot = {
       version: '7.0.0-test',
       platform: 'darwin',
@@ -789,10 +852,6 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
       themeCraftCss: {
         washi: 'html[data-ag-theme="washi"] .composer { --washi-craft: 1; }',
         classic: 'html[data-ag-theme="classic"] .composer { --classic-craft: 1; }'
-      },
-      themeCss: {
-        washi: '/* combined washi */',
-        classic: '/* combined classic */'
       },
       modules: { theme: true, i18n: false, metrics: false, customCss: true }
     };
@@ -824,23 +883,6 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
     expect(tokensEl?.textContent).not.toContain('--washi-token');
     expect(packEl?.textContent).toContain('--classic-craft');
     expect(packEl?.textContent).not.toContain('--washi-craft');
-
-    // Legacy fallback: when neither themeTokensCss nor themeCraftCss is present, #ag-theme-pack falls back to themeCss.
-    const legacyBoot = {
-      version: '7.0.0-legacy',
-      platform: 'darwin',
-      enabled: true,
-      preset: 'light',
-      theme: 'classic',
-      themes: [{ id: 'classic', name: '原生纯净' }],
-      cssText: '/* base */',
-      themeCss: { classic: 'html[data-ag-theme="classic"] { --legacy-only: 1; }' },
-      modules: { theme: true, i18n: false, metrics: false }
-    };
-    const legacySandbox = createSandbox({ __AG_BOOT_PAYLOAD__: legacyBoot });
-    vm.runInContext(themeParts(), legacySandbox);
-    expect(legacySandbox.headChildren.find((el) => el.id === 'ag-theme-tokens')?.textContent).toBe('');
-    expect(legacySandbox.headChildren.find((el) => el.id === 'ag-theme-pack')?.textContent).toContain('--legacy-only');
   });
 
   test('official native Plugin Theme auto-yield suppresses #ag-theme-tokens, sets data-ag-native-theme="active", and restores when removed', () => {
@@ -898,21 +940,24 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
     expect(packEl?.textContent).toContain('border-radius: 12px');
     expect(sandbox.__ag_get_theme_payload().nativeYield).toBe(false);
 
-    // Official Plugin Theme activates via data-plugin-theme on <html>.
+    // Official Plugin Theme activates via data-plugin-theme on <html>: suppress both tokens and craft CSS.
     sandbox.document.documentElement.setAttribute('data-plugin-theme', 'dracula');
     obsCallbacks[0]!([{ type: 'attributes', attributeName: 'data-plugin-theme' }]);
     expect(sandbox.__ag_native_theme_active).toBe(true);
     expect(sandbox.docAttrs.get('data-ag-native-theme')).toBe('active');
+    expect(sandbox.docAttrs.has('data-ag-theme')).toBe(false);
     expect(tokensEl?.textContent).toBe('');
-    expect(packEl?.textContent).toContain('border-radius: 12px');
+    expect(packEl?.textContent).toBe('');
     expect(sandbox.__ag_get_theme_payload().nativeYield).toBe(true);
 
-    // Removing data-plugin-theme restores #ag-theme-tokens and clears data-ag-native-theme.
+    // Removing data-plugin-theme restores #ag-theme-tokens, #ag-theme-pack, and clears data-ag-native-theme.
     sandbox.document.documentElement.removeAttribute('data-plugin-theme');
     obsCallbacks[0]!([{ type: 'attributes', attributeName: 'data-plugin-theme' }]);
     expect(sandbox.__ag_native_theme_active).toBe(false);
     expect(sandbox.docAttrs.has('data-ag-native-theme')).toBe(false);
+    expect(sandbox.docAttrs.get('data-ag-theme')).toBe('eclipse');
     expect(tokensEl?.textContent).toContain('--background: #0B0C10');
+    expect(packEl?.textContent).toContain('border-radius: 12px');
     expect(sandbox.__ag_get_theme_payload().nativeYield).toBe(false);
 
     // Official <style data-plugin-theme> also triggers auto-yield.
@@ -949,6 +994,7 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
       modules: { theme: true, i18n: false, metrics: false }
     };
     const sandbox = createSandbox({ __AG_BOOT_PAYLOAD__: boot });
+    sandbox.document.documentElement.style.colorScheme = '';
     const origSetItem = sandbox.localStorage.setItem;
     sandbox.localStorage.getItem = (k: string) => (k === 'theme-mode' ? storedMode : null);
     sandbox.Storage.prototype.getItem = sandbox.localStorage.getItem;
@@ -1242,11 +1288,10 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
     const codeBlock = mkEl('div', { 'data-testid': 'code-block' }, bodyEl);
     const shiki = mkEl('div', { class: 'shiki' }, bodyEl);
     const viewLines = mkEl('div', { class: 'view-lines' }, bodyEl);
-    const studioOverlay = mkEl('div', { id: 'ag-studio-overlay' }, bodyEl);
     const sceneBg = mkEl('canvas', { 'data-ag-scene-bg': '1' }, bodyEl);
 
     obsCb!([
-      { type: 'childList', target: bodyEl, addedNodes: [lexical, codeBlock, shiki, viewLines, studioOverlay, sceneBg] },
+      { type: 'childList', target: bodyEl, addedNodes: [lexical, codeBlock, shiki, viewLines, sceneBg] },
       { type: 'characterData', target: { nodeType: 3, parentElement: lexical, parentNode: lexical, isConnected: true } },
       { type: 'childList', target: codeBlock, addedNodes: [mkEl('span', {}, codeBlock)] },
       { type: 'childList', target: shiki, addedNodes: [mkEl('span', {}, shiki)] }
@@ -1267,100 +1312,646 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
     expect(walkedRoots).not.toContain(bodyEl);
   });
 
-  test('25-sidebar-entry scopes observer to sidebar parent and closes Studio on agytheme:route-change; 50-telemetry-ui skips streaming mutations and idle-pauses probe timer', () => {
-    // 1. Verify 25-sidebar-entry observer narrowing + agytheme:route-change immediate close.
-    const sidebarObsTargets: unknown[] = [];
-    const sidebarWrapper = {
-      tagName: 'DIV',
-      isConnected: true,
-      parentElement: null as unknown,
-      querySelector: () => null
+  test('adoptedStyleSheets mounts 5 ordered slots, reuses NewDocShim ag-theme-tokens without duplicates, and cleans up on disable', () => {
+    class FakeCSSStyleSheet {
+      cssText = '';
+      __ag_slot_id?: string;
+      replaceSync(text: string) {
+        this.cssText = String(text);
+      }
+    }
+
+    const hostSheet = new FakeCSSStyleSheet();
+    hostSheet.replaceSync('/* host */');
+    const preMountedTokens = new FakeCSSStyleSheet();
+    preMountedTokens.__ag_slot_id = 'ag-theme-tokens';
+    preMountedTokens.replaceSync('/* newdocshim preload */');
+
+    const boot = {
+      version: '8.0.0-adopted',
+      platform: 'darwin',
+      enabled: true,
+      preset: 'light',
+      theme: 'washi',
+      themes: [{ id: 'washi', name: '宣纸朱砂' }],
+      cssText: '/* base */',
+      customCss: '/* user custom */',
+      themeVars: { '--ag-accent': '#C64635' },
+      themeTokensCss: { washi: 'html[data-ag-theme="washi"] { --washi-tok: 1; }' },
+      themeCraftCss: { washi: 'html[data-ag-theme="washi"] { --washi-craft: 1; }' },
+      modules: { theme: true, i18n: false, metrics: false, customCss: true }
     };
-    const sidebarEl = {
-      tagName: 'ASIDE',
-      className: 'bg-sidebar',
-      isConnected: true,
-      parentElement: sidebarWrapper,
-      contains: () => false,
-      querySelector: () => null,
-      querySelectorAll: () => [],
-      getBoundingClientRect: () => ({ width: 240, height: 800, left: 0, right: 240, top: 0, bottom: 800 })
+
+    const sandbox = createSandbox({
+      __AG_BOOT_PAYLOAD__: boot,
+      CSSStyleSheet: FakeCSSStyleSheet,
+      __ag_style_sheets: { 'ag-theme-tokens': preMountedTokens }
+    });
+    sandbox.document.adoptedStyleSheets = [hostSheet, preMountedTokens];
+
+    vm.runInContext(themeParts(), sandbox);
+
+    expect(sandbox.__ag_style_ready).toBe(true);
+    expect(sandbox.__ag_body_ready).toBe(true);
+    expect(sandbox.headChildren).toHaveLength(0);
+
+    const sheets = sandbox.document.adoptedStyleSheets as FakeCSSStyleSheet[];
+    expect(sheets).toHaveLength(6);
+    expect(sheets[0]).toBe(hostSheet);
+    expect(sheets.slice(1).map((s) => s.__ag_slot_id)).toEqual([
+      'agytheme-style',
+      'ag-theme-tokens',
+      'ag-theme-pack',
+      'ag-user-theme-vars',
+      'ag-user-custom-style'
+    ]);
+    // Pre-mounted NewDocShim sheet is reused in-place with zero duplicates.
+    expect(sheets[2]).toBe(preMountedTokens);
+    expect(sandbox.__ag_style_sheets['ag-theme-tokens']).toBe(preMountedTokens);
+    expect(preMountedTokens.cssText).toContain('--washi-tok');
+    expect(sheets[3]!.cssText).toContain('--washi-craft');
+    expect(sheets[4]!.cssText).toContain('--ag-accent');
+    expect(sheets[5]!.cssText).toContain('user custom');
+
+    // Re-injection keeps exact same 5 slot instances with zero duplicates.
+    const snapshot = sheets.slice();
+    vm.runInContext(themeParts(), sandbox);
+    expect(sandbox.document.adoptedStyleSheets).toEqual(snapshot);
+
+    // Disabling tears down all 5 AgyTheme slots while preserving host stylesheets.
+    sandbox.__AG_BOOT_PAYLOAD__ = { ...boot, enabled: false };
+    vm.runInContext(themeParts(), sandbox);
+    expect(sandbox.document.adoptedStyleSheets).toEqual([hostSheet]);
+    expect(preMountedTokens.cssText).toBe('');
+    expect(sandbox.__ag_style_sheets).toBeNull();
+    expect(sandbox.__ag_style_ready).toBe(false);
+    expect(sandbox.__ag_body_ready).toBe(false);
+  });
+
+  test('lazy theme loading requests unloaded theme via __agRequestTheme and applies chunk via __ag_load_theme_chunk', () => {
+    const requestedThemes: string[] = [];
+    const hookLog: string[] = [];
+    const boot = {
+      version: '8.0.0-lazy',
+      platform: 'darwin',
+      enabled: true,
+      preset: 'light',
+      theme: 'washi',
+      themes: [
+        { id: 'washi', name: '宣纸朱砂' },
+        { id: 'eclipse', name: '日蚀黑金' }
+      ],
+      cssText: '/* base */',
+      themeTokensCss: { washi: 'html[data-ag-theme="washi"] { --washi-tok: 1; }' },
+      themeCraftCss: { washi: 'html[data-ag-theme="washi"] { --washi-craft: 1; }' },
+      modules: { theme: true, i18n: false, metrics: false }
     };
-    const sidebarSandbox = createSandbox({
+
+    const sandbox = createSandbox({
+      __AG_BOOT_PAYLOAD__: boot,
+      __agRequestTheme: (id: string) => requestedThemes.push(id)
+    });
+
+    vm.runInContext(themeParts(), sandbox);
+    expect(requestedThemes).toEqual([]);
+    expect(sandbox.docAttrs.get('data-ag-theme')).toBe('washi');
+
+    // Switching to an unloaded theme invokes __agRequestTheme once.
+    expect(sandbox.__ag_apply_theme('eclipse')).toBe('eclipse');
+    expect(requestedThemes).toEqual(['eclipse']);
+    expect(sandbox.docAttrs.get('data-ag-theme')).toBe('eclipse');
+
+    // Delivering the lazy chunk via __ag_load_theme_chunk populates both slots and mounts hookFn immediately.
+    const ok = sandbox.__ag_load_theme_chunk('eclipse', {
+      tokensCss: 'html[data-ag-theme="eclipse"] { --eclipse-lazy-tok: 1; }',
+      craftCss: 'html[data-ag-theme="eclipse"] { --eclipse-lazy-craft: 1; }',
+      hookFn: (ctx: { mode: string }) => ({
+        mount() { hookLog.push('mount:eclipse:' + ctx.mode); },
+        update(m: string) { hookLog.push('update:eclipse:' + m); },
+        unmount() { hookLog.push('unmount:eclipse'); }
+      })
+    });
+    expect(ok).toBe(true);
+    expect(sandbox.headChildren.find((el) => el.id === 'ag-theme-tokens')?.textContent).toContain('--eclipse-lazy-tok');
+    expect(sandbox.headChildren.find((el) => el.id === 'ag-theme-pack')?.textContent).toContain('--eclipse-lazy-craft');
+    expect(hookLog).toEqual(['mount:eclipse:light']);
+    expect(sandbox.__ag_active_theme_state?.status).toBe('mounted');
+
+    // Subsequent round-trip back to eclipse uses the cached chunk without re-requesting.
+    sandbox.__ag_apply_theme('washi');
+    sandbox.__ag_apply_theme('eclipse');
+    expect(requestedThemes).toEqual(['eclipse']);
+    expect(hookLog).toEqual(['mount:eclipse:light', 'unmount:eclipse', 'mount:eclipse:light']);
+  });
+
+  test('data-ag-icon-pack="on" lifecycle tracks icon CSS readiness across lazy switch, classic, nativeYield, and !ENABLED', () => {
+    const requestedThemes: string[] = [];
+    const boot = {
+      version: '8.1.0-icon-pack',
+      platform: 'darwin',
+      enabled: true,
+      preset: 'light',
+      theme: 'washi',
+      themes: [
+        { id: 'washi', name: '宣墨' },
+        { id: 'eclipse', name: '星空' },
+        { id: 'classic', name: '原生纯净' }
+      ],
+      cssText: '/* base */',
+      themeTokensCss: {
+        washi: 'html[data-ag-theme="washi"] { --background: #FAF7F0; }',
+        classic: 'html[data-ag-theme="classic"] { --background: #F9FAFB; }'
+      },
+      themeCraftCss: {
+        washi: 'html[data-ag-theme="washi"] { --ag-ico-sidebar-toggle: url("data:image/svg+xml,ok"); }',
+        classic: 'html[data-ag-theme="classic"] { --classic-craft: 1; }'
+      },
+      modules: { theme: true, i18n: false, metrics: false }
+    };
+
+    const sandbox = createSandbox({
+      __AG_BOOT_PAYLOAD__: boot,
+      __agRequestTheme: (id: string) => requestedThemes.push(id)
+    });
+
+    vm.runInContext(themeParts(), sandbox);
+    expect(sandbox.docAttrs.get('data-ag-theme')).toBe('washi');
+    expect(sandbox.docAttrs.get('data-ag-icon-pack')).toBe('on');
+
+    // Switching to an unloaded theme clears data-ag-icon-pack immediately so masks never flash solid squares.
+    sandbox.__ag_apply_theme('eclipse');
+    expect(requestedThemes).toEqual(['eclipse']);
+    expect(sandbox.docAttrs.get('data-ag-theme')).toBe('eclipse');
+    expect(sandbox.docAttrs.has('data-ag-icon-pack')).toBe(false);
+
+    // Loading the lazy chunk with --ag-ico-* definitions enables data-ag-icon-pack="on".
+    expect(
+      sandbox.__ag_load_theme_chunk('eclipse', {
+        tokensCss: 'html[data-ag-theme="eclipse"] { --background: #080A0F; }',
+        craftCss: 'html[data-ag-theme="eclipse"] { --ag-ico-sidebar-toggle: url("data:image/svg+xml,eclipse"); }'
+      })
+    ).toBe(true);
+    expect(sandbox.docAttrs.get('data-ag-icon-pack')).toBe('on');
+
+    // Switching to classic (no --ag-ico-* craft CSS) clears data-ag-icon-pack.
+    sandbox.__ag_apply_theme('classic');
+    expect(sandbox.docAttrs.get('data-ag-theme')).toBe('classic');
+    expect(sandbox.docAttrs.has('data-ag-icon-pack')).toBe(false);
+
+    // Activating official nativeYield clears data-ag-icon-pack; clearing nativeYield restores it.
+    sandbox.__ag_apply_theme('washi');
+    expect(sandbox.docAttrs.get('data-ag-icon-pack')).toBe('on');
+    sandbox.document.documentElement.setAttribute('data-plugin-theme', 'official-dark');
+    sandbox.__ag_sync_preset_fn();
+    expect(sandbox.docAttrs.get('data-ag-native-theme')).toBe('active');
+    expect(sandbox.docAttrs.has('data-ag-icon-pack')).toBe(false);
+
+    sandbox.document.documentElement.removeAttribute('data-plugin-theme');
+    sandbox.__ag_sync_preset_fn();
+    expect(sandbox.docAttrs.get('data-ag-icon-pack')).toBe('on');
+
+    // Full disable (!ENABLED) clears data-ag-icon-pack.
+    sandbox.__AG_BOOT_PAYLOAD__ = { ...boot, enabled: false };
+    vm.runInContext(themeParts(), sandbox);
+    expect(sandbox.docAttrs.has('data-ag-icon-pack')).toBe(false);
+  });
+
+  test('!ENABLED full teardown clears __ag_metrics_by_cid, __AGYTHEME_CTX__, restores history methods, and releases media caches', () => {
+    const cid = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const revokedUrls: string[] = [];
+    const panePosted: unknown[] = [];
+    const paneFrame = {
+      src: `plugin://agytheme--agytheme-55555/?conversationId=${cid}`,
+      contentWindow: { postMessage: (msg: unknown) => panePosted.push(msg) }
+    };
+    const origPushState = function pushState() {};
+    const origReplaceState = function replaceState() {};
+    const fullParts = [
+      '00-head.js',
+      '20-theme-sync.js',
+      '30-antigravity-probe.js',
+      '40-status-machine.js',
+      '45-telemetry-render.js',
+      '50-telemetry-ui.js',
+      '60-i18n-engine.js',
+      '90-tail.js'
+    ]
+      .map(readRuntimePart)
+      .join('\n')
+      .replace('})(__AG_BOOT_PAYLOAD__);', '})(globalThis.__AG_BOOT_PAYLOAD__);');
+
+    const boot = {
+      version: '8.1.0-teardown',
+      platform: 'darwin',
+      enabled: true,
+      preset: 'light',
+      theme: 'washi',
+      themes: [{ id: 'washi', name: '宣墨' }],
+      cssText: '/* base */',
+      themeTokensCss: { washi: 'html[data-ag-theme="washi"] { --background: #FAF7F0; }' },
+      themeCraftCss: { washi: 'html[data-ag-theme="washi"] { --ag-ico-pin: url("data:image/svg+xml,ok"); }' },
+      i18nDict: { Settings: '设置' },
+      modules: { theme: true, i18n: true, metrics: true, zoomShortcuts: false }
+    };
+
+    const sandbox = createSandbox({
+      __AG_BOOT_PAYLOAD__: boot,
+      location: { pathname: `/c/${cid}`, href: `http://127.0.0.1/c/${cid}`, search: '' },
+      history: { pushState: origPushState, replaceState: origReplaceState },
+      URL: { revokeObjectURL: (u: string) => revokedUrls.push(u) }
+    });
+    sandbox.document.querySelectorAll = (sel: string) =>
+      sel.includes('plugin://agytheme--agytheme-') ? [paneFrame] : [];
+
+    vm.runInContext(fullParts, sandbox);
+    expect(sandbox.__AGYTHEME_CTX__).not.toBeNull();
+    expect(sandbox.__ag_history_hooked).toBe(true);
+    expect(sandbox.history.pushState).not.toBe(origPushState);
+    expect(sandbox.history.replaceState).not.toBe(origReplaceState);
+    expect(sandbox.docAttrs.get('data-ag-icon-pack')).toBe('on');
+
+    // Populate metrics cache and global media caches prior to teardown.
+    sandbox.__ag_render_metrics({
+      cid,
+      hasData: true,
+      status: { fullyIdle: true },
+      view: {
+        cacheMode: 'session',
+        last: { ttft: 1.0, tps: 90, hit: 95, out: 300 },
+        session: { hit: 95, ttftMed: 1.0 },
+        ctx: { used: 10000, limit: 200000, pct: 5, level: 'ok', cached: 9500, fresh: 500 }
+      }
+    });
+    expect(sandbox.__ag_metrics_by_cid[cid]).toBeDefined();
+
+    const cachedCanvas = { width: 512, height: 512 };
+    const xuanCanvas = { width: 256, height: 256 };
+    sandbox.__agBlobUrls = new Set(['blob:global-1']);
+    sandbox.__agSceneArtStore = { 'washi:light': 'blob:art-1' };
+    sandbox.__agMonolithStrips = { dark: 'blob:strip-1' };
+    sandbox.__agSceneBuildCache = new Map([['washi:light', { tex: { uPaper: cachedCanvas } }]]);
+    sandbox.__agXuanAtlas = { canvas: xuanCanvas };
+    panePosted.length = 0;
+
+    // Re-inject with enabled: false -> complete teardown.
+    sandbox.__AG_BOOT_PAYLOAD__ = { ...boot, enabled: false };
+    vm.runInContext(fullParts, sandbox);
+
+    expect(sandbox.__ag_metrics_by_cid).toBeNull();
+    expect(sandbox.__AGYTHEME_CTX__).toBeNull();
+    expect(sandbox.__ag_i18n_dict).toBeNull();
+    expect(sandbox.__ag_pane_states).toBeNull();
+    expect(sandbox.history.pushState).toBe(origPushState);
+    expect(sandbox.history.replaceState).toBe(origReplaceState);
+    expect(sandbox.__ag_history_hooked).toBe(false);
+    expect(sandbox.docAttrs.has('data-ag-icon-pack')).toBe(false);
+    expect(sandbox.docAttrs.has('data-ag-theme')).toBe(false);
+    expect(revokedUrls).toEqual(['blob:global-1', 'blob:art-1', 'blob:strip-1']);
+    expect(cachedCanvas).toEqual({ width: 0, height: 0 });
+    expect(xuanCanvas).toEqual({ width: 0, height: 0 });
+    expect(panePosted).toEqual([{ type: 'agytheme:theme', theme: '', mode: 'light', nativeYield: false, css: '' }]);
+  });
+
+  test('60-i18n-engine bounds dirtyRoots/dirtyAttrs while hidden and performs a single rescan on visibilitychange', () => {
+    type MiniNode = {
+      nodeType: number;
+      tagName: string;
+      attrs: Map<string, string>;
+      childNodes: MiniNode[];
+      parentNode: MiniNode | null;
+      parentElement: MiniNode | null;
+      isConnected: boolean;
+      nodeValue: string;
+      hasAttribute: (k: string) => boolean;
+      getAttribute: (k: string) => string | null;
+      setAttribute: (k: string, v: string) => void;
+      removeAttribute: (k: string) => void;
+      matches: (sel: string) => boolean;
+      closest: (sel: string) => MiniNode | null;
+      querySelectorAll: () => MiniNode[];
+    };
+
+    const mkText = (val: string, parent: MiniNode): MiniNode => {
+      const node: MiniNode = {
+        nodeType: 3,
+        tagName: '#TEXT',
+        attrs: new Map(),
+        childNodes: [],
+        parentNode: parent,
+        parentElement: parent,
+        isConnected: true,
+        nodeValue: val,
+        hasAttribute: () => false,
+        getAttribute: () => null,
+        setAttribute() {},
+        removeAttribute() {},
+        matches: () => false,
+        closest: () => null,
+        querySelectorAll: () => []
+      };
+      parent.childNodes.push(node);
+      return node;
+    };
+
+    const mkEl = (tag: string, attrs: Record<string, string> = {}, parent: MiniNode | null = null): MiniNode => {
+      const map = new Map(Object.entries(attrs));
+      const el: MiniNode = {
+        nodeType: 1,
+        tagName: tag.toUpperCase(),
+        attrs: map,
+        childNodes: [],
+        parentNode: parent,
+        parentElement: parent,
+        isConnected: true,
+        nodeValue: '',
+        hasAttribute: (k) => map.has(k),
+        getAttribute: (k) => map.get(k) ?? null,
+        setAttribute: (k, v) => { map.set(k, String(v)); },
+        removeAttribute: (k) => { map.delete(k); },
+        matches: () => false,
+        closest: () => null,
+        querySelectorAll: () => {
+          const out: MiniNode[] = [];
+          const walk = (n: MiniNode) => {
+            for (const c of n.childNodes) {
+              if (c.nodeType === 1) {
+                if (c.hasAttribute('title') || c.hasAttribute('placeholder') || c.hasAttribute('aria-label')) out.push(c);
+                walk(c);
+              }
+            }
+          };
+          walk(el);
+          return out;
+        }
+      };
+      if (parent) parent.childNodes.push(el);
+      return el;
+    };
+
+    let obsCb: ((mutations: unknown[]) => void) | null = null;
+    const docListeners = new Map<string, Set<() => void>>();
+    const rafQueue: Array<() => void> = [];
+    const walkedRoots: unknown[] = [];
+
+    const bodyEl = mkEl('body');
+    const sandbox = createSandbox({
       __AG_BOOT_PAYLOAD__: {
-        version: '7.0.0-sidebar',
+        version: '8.1.0-i18n-hidden',
         platform: 'darwin',
         enabled: true,
         preset: 'light',
-        studioUrl: 'http://127.0.0.1:4321/studio',
-        modules: { theme: true, i18n: false, metrics: false }
+        cssText: '',
+        i18nDict: { Settings: '设置', Save: '保存' },
+        modules: { theme: false, i18n: true, metrics: false }
       },
-      location: { pathname: '/c/aaa', href: 'http://127.0.0.1/c/aaa', search: '' },
       MutationObserver: class {
-        observe(target: unknown) { sidebarObsTargets.push(target); }
+        constructor(cb: (mutations: unknown[]) => void) { obsCb = cb; }
+        observe() {}
         disconnect() {}
-      }
+        takeRecords() { return []; }
+      },
+      requestAnimationFrame: (cb: () => void) => {
+        rafQueue.push(cb);
+        return rafQueue.length;
+      },
+      cancelAnimationFrame() {}
     });
-    sidebarSandbox.document.querySelectorAll = (sel: string) =>
-      sel.includes('bg-sidebar') ? [sidebarEl] : [];
+    sandbox.document.body = bodyEl;
+    sandbox.document.addEventListener = (type: string, fn: () => void) => {
+      let set = docListeners.get(type);
+      if (!set) { set = new Set(); docListeners.set(type, set); }
+      set.add(fn);
+    };
+    sandbox.document.removeEventListener = (type: string, fn: () => void) => {
+      docListeners.get(type)?.delete(fn);
+    };
+    sandbox.document.createTreeWalker = (
+      root: MiniNode,
+      _whatToShow?: number,
+      filter?: { acceptNode?: (n: MiniNode) => number }
+    ) => {
+      walkedRoots.push(root);
+      const accepted: MiniNode[] = [];
+      const collect = (n: MiniNode) => {
+        for (const c of n.childNodes) {
+          const decision = filter?.acceptNode ? filter.acceptNode(c) : c.nodeType === 3 ? 1 : 3;
+          if (decision === 2) continue;
+          if (decision === 1) accepted.push(c);
+          collect(c);
+        }
+      };
+      collect(root);
+      let idx = -1;
+      return {
+        get currentNode() { return idx >= 0 && idx < accepted.length ? accepted[idx] : null; },
+        nextNode() { idx++; return idx < accepted.length; }
+      };
+    };
 
-    const sidebarCode = [
+    const code = [
       readRuntimePart('00-head.js'),
-      readRuntimePart('25-sidebar-entry.js'),
+      readRuntimePart('60-i18n-engine.js'),
       readRuntimePart('90-tail.js')
     ].join('\n');
-    vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${sidebarCode}`, sidebarSandbox);
+    vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
 
-    // Narrowed from document.body to sidebarWrapper once sidebar is discovered.
-    expect(sidebarObsTargets[0]).toBe(sidebarSandbox.document.body);
-    expect(sidebarObsTargets[sidebarObsTargets.length - 1]).toBe(sidebarWrapper);
+    walkedRoots.length = 0;
+    rafQueue.length = 0;
+    expect(obsCb).not.toBeNull();
 
-    // Open Studio, then change pathname and dispatch agytheme:route-change -> closes immediately without waiting for poll.
-    sidebarSandbox.document.body.appendChild = () => null;
-    const overlayEl = sidebarSandbox.document.createElement('div');
-    overlayEl.id = 'ag-studio-overlay';
-    overlayEl.appendChild = () => null;
-    overlayEl.classList = {
-      classes: new Set<string>(),
-      add(c: string) { this.classes.add(c); },
-      remove(c: string) { this.classes.delete(c); },
-      contains(c: string) { return this.classes.has(c); }
-    };
-    const iframeEl = sidebarSandbox.document.createElement('iframe');
-    iframeEl.id = 'ag-studio-iframe';
-    const origGetById = sidebarSandbox.document.getElementById.bind(sidebarSandbox.document);
-    sidebarSandbox.document.getElementById = (id: string) =>
-      id === 'ag-studio-overlay' ? overlayEl : id === 'ag-studio-iframe' ? iframeEl : origGetById(id);
+    // While hidden, bursts of >1000 node & attribute mutations schedule zero flushes and zero TreeWalker walks.
+    sandbox.document.hidden = true;
+    const addedWhileHidden: MiniNode[] = [];
+    const attrMutsWhileHidden: unknown[] = [];
+    for (let i = 0; i < 1100; i++) {
+      const btn = mkEl('button', { title: 'Save.' }, i === 0 ? bodyEl : null);
+      if (i === 0) mkText('Settings', btn);
+      addedWhileHidden.push(btn);
+      attrMutsWhileHidden.push({ type: 'attributes', target: btn, attributeName: 'title' });
+    }
+    obsCb!([
+      { type: 'childList', target: bodyEl, addedNodes: addedWhileHidden },
+      ...attrMutsWhileHidden
+    ]);
+    expect(rafQueue).toHaveLength(0);
+    expect(walkedRoots).toHaveLength(0);
+    expect(addedWhileHidden[0]!.childNodes[0]!.nodeValue).toBe('Settings');
 
-    expect(sidebarSandbox.__ag_open_studio('gallery')).toBe(true);
-    expect(sidebarSandbox.__ag_studio_open).toBe(true);
-    sidebarSandbox.location.pathname = '/c/bbb';
-    sidebarSandbox.dispatchEvent({ type: 'agytheme:route-change' });
-    expect(sidebarSandbox.__ag_studio_open).toBe(false);
+    // Returning to visible triggers a single bounded body rescan that translates text & trailing-dot attrs.
+    sandbox.document.hidden = false;
+    for (const fn of [...(docListeners.get('visibilitychange') || [])]) fn();
+    expect(rafQueue).toHaveLength(1);
+    rafQueue.shift()!();
+    expect(walkedRoots).toEqual([bodyEl]);
+    expect(addedWhileHidden[0]!.childNodes[0]!.nodeValue).toBe('设置');
+    expect(addedWhileHidden[0]!.getAttribute('title')).toBe('保存。');
 
-    // 2. Verify 50-telemetry-ui skips markdown streaming in pane route observer, emits agytheme:route-change, and idle-pauses probe timer.
+    // Visible burst exceeding MAX_DIRTY_QUEUE (1000) also collapses into a single document.body rescan.
+    walkedRoots.length = 0;
+    const hugeBurst: MiniNode[] = [];
+    for (let i = 0; i < 1050; i++) {
+      hugeBurst.push(mkEl('span'));
+    }
+    obsCb!([{ type: 'childList', target: bodyEl, addedNodes: hugeBurst }]);
+    expect(rafQueue).toHaveLength(1);
+    rafQueue.shift()!();
+    expect(walkedRoots).toEqual([bodyEl]);
+  });
+
+  test('50-telemetry-ui pill click toggles pinned tooltip, attaches window scroll/resize listeners only while open, skips streaming/dialog mutations, and idle-pauses probe timer', () => {
     const intervals: Array<{ id: number; ms: number; cleared: boolean }> = [];
     let nextIntervalId = 10;
     let paneObsCb: ((mutations: unknown[]) => void) | null = null;
     const routeEvents: unknown[] = [];
+    const activeWinListeners = new Map<string, Set<unknown>>();
+    const byId = new Map<string, Record<string, unknown>>();
     const cid = '11111111-2222-3333-4444-555555555555';
-    const fakeInputBox = {
-      id: 'antigravity.agentSidePanelInputBox',
-      closest: () => null,
-      contains: () => false,
-      querySelector: () => null,
-      getBoundingClientRect: () => ({ width: 600, height: 80, top: 500, left: 0 })
+
+    type TelNode = {
+      nodeType: number;
+      tagName: string;
+      id: string;
+      className: string;
+      textContent: string;
+      innerHTML: string;
+      parentElement: TelNode | null;
+      parentNode: TelNode | null;
+      children: TelNode[];
+      attrs: Map<string, string>;
+      listeners: Map<string, Array<(e: unknown) => void>>;
+      style: Record<string, unknown> & { setProperty: (k: string, v: string) => void };
+      isConnected: boolean;
+      offsetWidth: number;
+      offsetHeight: number;
+      classList: { contains: (c: string) => boolean };
+      setAttribute: (k: string, v: string) => void;
+      getAttribute: (k: string) => string | null;
+      removeAttribute: (k: string) => void;
+      hasAttribute: (k: string) => boolean;
+      addEventListener: (t: string, fn: (e: unknown) => void) => void;
+      closest: (sel: string) => TelNode | null;
+      contains: (el: TelNode) => boolean;
+      querySelector: (sel: string) => TelNode | null;
+      querySelectorAll: (sel: string) => TelNode[];
+      insertBefore: (c: TelNode, ref: TelNode | null) => TelNode;
+      appendChild: (c: TelNode) => TelNode;
+      remove: () => void;
+      cloneNode: () => TelNode;
+      getBoundingClientRect: () => { width: number; height: number; top: number; bottom: number; left: number; right: number };
+      nextElementSibling: TelNode | null;
+      nextSibling: TelNode | null;
+      _body?: TelNode;
+      _state?: TelNode;
+      _text?: TelNode;
     };
+
+    const makeEl = (tag: string, width = 120): TelNode => {
+      const attrs = new Map<string, string>();
+      const listeners = new Map<string, Array<(e: unknown) => void>>();
+      const el: TelNode = {
+        nodeType: 1,
+        tagName: tag.toUpperCase(),
+        id: '',
+        className: '',
+        textContent: '',
+        innerHTML: '',
+        parentElement: null,
+        parentNode: null,
+        children: [],
+        attrs,
+        listeners,
+        style: { setProperty() {} },
+        isConnected: true,
+        offsetWidth: 244,
+        offsetHeight: 160,
+        classList: { contains: (c) => el.className.split(/\s+/).includes(c) },
+        setAttribute(k, v) { attrs.set(k, v); },
+        getAttribute(k) { return attrs.get(k) ?? null; },
+        removeAttribute(k) { attrs.delete(k); },
+        hasAttribute(k) { return attrs.has(k); },
+        addEventListener(t, fn) {
+          const list = listeners.get(t) || [];
+          list.push(fn);
+          listeners.set(t, list);
+        },
+        closest: () => null,
+        contains(target) { return target === el || el.children.some((c) => c.contains(target)); },
+        querySelector(sel) {
+          if (sel === '.ag-lm-body') return el._body ?? null;
+          if (sel === '.ag-lm-state') return el._state ?? null;
+          if (sel === '.ag-live-metrics-text') return el._text ?? null;
+          return null;
+        },
+        querySelectorAll: () => [],
+        insertBefore(child, ref) {
+          if (child.parentElement) child.remove();
+          const idx = ref ? el.children.indexOf(ref) : -1;
+          if (idx >= 0) el.children.splice(idx, 0, child);
+          else el.children.push(child);
+          child.parentElement = el;
+          child.parentNode = el;
+          child.isConnected = true;
+          return child;
+        },
+        appendChild(child) { return el.insertBefore(child, null); },
+        remove() {
+          if (el.parentElement) {
+            const idx = el.parentElement.children.indexOf(el);
+            if (idx >= 0) el.parentElement.children.splice(idx, 1);
+          }
+          el.parentElement = null;
+          el.parentNode = null;
+          el.isConnected = false;
+        },
+        cloneNode() { return makeEl(el.tagName, 140); },
+        getBoundingClientRect: () => ({ width, height: 24, top: 500, bottom: 524, left: 100, right: 100 + width }),
+        get nextElementSibling() {
+          if (!el.parentElement) return null;
+          const idx = el.parentElement.children.indexOf(el);
+          return idx >= 0 ? el.parentElement.children[idx + 1] ?? null : null;
+        },
+        get nextSibling() { return el.nextElementSibling; }
+      };
+      Object.defineProperty(el, 'id', {
+        get: () => attrs.get('id') || '',
+        set: (v: string) => {
+          const prev = attrs.get('id');
+          if (prev) byId.delete(prev);
+          if (v) { attrs.set('id', v); byId.set(v, el); }
+          else attrs.delete('id');
+        }
+      });
+      return el;
+    };
+
+    const leftChild = makeEl('button', 120);
+    const rightChild = makeEl('button', 100);
+    const leftGroup = makeEl('div', 120);
+    leftGroup.appendChild(leftChild);
+    const rightGroup = makeEl('div', 100);
+    rightGroup.appendChild(rightChild);
+    const row = makeEl('div', 720);
+    row.className = 'agy-composer-footer';
+    row.appendChild(leftGroup);
+    row.appendChild(rightGroup);
+    const inputBox = makeEl('div', 720);
+    inputBox.id = 'antigravity.agentSidePanelInputBox';
+    inputBox.appendChild(row);
+    leftChild.closest = (sel) => (sel === '.agy-composer-footer' ? row : null);
+    inputBox.querySelector = (sel) => (sel.includes('model-selector-trigger') ? leftChild : null);
 
     const telSandbox = createSandbox({
       __AG_BOOT_PAYLOAD__: {
-        version: '7.0.0-tel',
+        version: '8.0.0-tel',
         platform: 'darwin',
         enabled: true,
         preset: 'light',
         modules: { theme: false, i18n: false, metrics: true }
       },
+      innerWidth: 1280,
+      innerHeight: 800,
       location: { pathname: `/c/${cid}`, href: `http://127.0.0.1/c/${cid}`, search: '' },
+      getComputedStyle: () => ({ display: 'flex', flexDirection: 'row', columnGap: '0px', paddingLeft: '0px', paddingRight: '0px', flexGrow: '0' }),
       MutationObserver: class {
         constructor(cb: (mutations: unknown[]) => void) { paneObsCb = cb; }
         observe() {}
@@ -1376,11 +1967,44 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
         if (rec) rec.cleared = true;
       }
     });
+
+    const origWinAdd = telSandbox.addEventListener.bind(telSandbox);
+    const origWinRemove = telSandbox.removeEventListener.bind(telSandbox);
+    telSandbox.addEventListener = (type: string, fn: (ev: unknown) => void) => {
+      let set = activeWinListeners.get(type);
+      if (!set) { set = new Set(); activeWinListeners.set(type, set); }
+      set.add(fn);
+      origWinAdd(type, fn);
+    };
+    telSandbox.removeEventListener = (type: string, fn: (ev: unknown) => void) => {
+      activeWinListeners.get(type)?.delete(fn);
+      origWinRemove(type, fn);
+    };
+
+    const bodyEl = makeEl('body', 1280);
+    telSandbox.document.body = bodyEl;
+    const origCreate = telSandbox.document.createElement.bind(telSandbox.document);
+    telSandbox.document.createElement = (tag: string) => {
+      if (tag.toLowerCase() === 'div') {
+        const el = makeEl('div', 160);
+        el._body = makeEl('span', 120);
+        el._state = makeEl('span', 20);
+        el._text = makeEl('span', 140);
+        return el;
+      }
+      return origCreate(tag);
+    };
     const origTelGetById = telSandbox.document.getElementById.bind(telSandbox.document);
     telSandbox.document.getElementById = (id: string) =>
-      id === 'antigravity.agentSidePanelInputBox' ? fakeInputBox : origTelGetById(id);
-    telSandbox.document.querySelectorAll = (sel: string) =>
-      sel.includes('antigravity.agentSidePanelInputBox') ? [fakeInputBox] : [];
+      (byId.get(id) as TelNode | undefined) || origTelGetById(id);
+    telSandbox.document.querySelectorAll = (sel: string) => {
+      if (sel.includes('antigravity.agentSidePanelInputBox')) return [inputBox];
+      if (sel === '.ag-live-metrics-pill') {
+        const p = byId.get('ag-live-metrics-pill');
+        return p ? [p] : [];
+      }
+      return [];
+    };
     telSandbox.addEventListener('agytheme:route-change', (ev: unknown) => routeEvents.push(ev));
 
     const telCode = [
@@ -1393,20 +2017,53 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
     ].join('\n');
     vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${telCode}`, telSandbox);
 
-    // Route watcher uses 5000ms fallback; live probe timer stays paused (null) while idle.
+    // Route watcher uses 5000ms fallback; live probe timer stays paused while idle; scroll/resize not bound yet.
     expect(intervals.some((r) => r.ms === 5000 && !r.cleared)).toBe(true);
     expect(intervals.some((r) => r.ms === 1000 && !r.cleared)).toBe(false);
     expect(telSandbox.__ag_live_probe_timer).toBeFalsy();
+    expect(activeWinListeners.get('scroll')?.size ?? 0).toBe(0);
+    expect(activeWinListeners.get('resize')?.size ?? 0).toBe(0);
 
-    // Active running payload arms 1000ms live probe timer; returning to idle clears it cleanly.
+    // Render metrics to mount the pill, and verify running/idle probe timer transitions.
     telSandbox.__ag_render_metrics({
       cid,
       hasData: true,
-      status: { pendingKind: 'llm', totalSteps: 1 }
+      status: { pendingKind: 'llm', totalSteps: 1 },
+      view: {
+        cacheMode: 'session',
+        last: { model: 'Gemini 3.1 Pro', ttft: 1.1, gen: 4.0, dur: 5.1, tps: 90, hit: 92, out: 420 },
+        session: { calls: 2, hit: 91, ttftMed: 1.0 },
+        ctx: { used: 40000, limit: 200000, pct: 20, level: 'ok', cached: 36000, fresh: 4000 }
+      }
     });
     expect(intervals.some((r) => r.ms === 1000 && !r.cleared)).toBe(true);
     expect(telSandbox.__ag_live_probe_timer).toBeTruthy();
 
+    const pill = byId.get('ag-live-metrics-pill') as TelNode | undefined;
+    expect(pill).toBeDefined();
+    expect(activeWinListeners.get('scroll')?.size ?? 0).toBe(0);
+    expect(activeWinListeners.get('resize')?.size ?? 0).toBe(0);
+
+    // Clicking the pill opens & pins tooltip and attaches window scroll/resize reposition listeners.
+    const clickHandlers = pill!.listeners.get('click') || [];
+    expect(clickHandlers.length).toBeGreaterThan(0);
+    clickHandlers.forEach((fn) => fn({ stopPropagation() {} }));
+    const tt = byId.get('ag-live-metrics-tooltip') as TelNode | undefined;
+    expect(tt?.getAttribute('data-visible')).toBe('1');
+    expect(tt?.getAttribute('data-pinned')).toBe('1');
+    expect(telSandbox.__ag_tt_pinned).toBe(true);
+    expect(activeWinListeners.get('scroll')?.size).toBe(1);
+    expect(activeWinListeners.get('resize')?.size).toBe(1);
+
+    // Clicking the pill again unpins/hides tooltip and detaches window scroll/resize listeners.
+    clickHandlers.forEach((fn) => fn({ stopPropagation() {} }));
+    expect(tt?.getAttribute('data-visible')).toBeNull();
+    expect(tt?.getAttribute('data-pinned')).toBeNull();
+    expect(telSandbox.__ag_tt_pinned).toBe(false);
+    expect(activeWinListeners.get('scroll')?.size ?? 0).toBe(0);
+    expect(activeWinListeners.get('resize')?.size ?? 0).toBe(0);
+
+    // Returning to idle clears the 1000ms live probe timer cleanly.
     telSandbox.__ag_render_metrics({
       cid,
       hasData: true,
@@ -1415,25 +2072,58 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
     expect(intervals.some((r) => r.ms === 1000 && !r.cleared)).toBe(false);
     expect(telSandbox.__ag_live_probe_timer).toBeNull();
 
-    // Streaming markdown mutation inside [data-markdown-root] never calls addedNode.querySelector.
+    // Hiding the owner pill (empty/idle metrics) closes an open & pinned tooltip and detaches scroll/resize listeners.
+    telSandbox.__ag_render_metrics({
+      cid,
+      hasData: true,
+      status: { fullyIdle: true },
+      view: {
+        cacheMode: 'session',
+        last: { model: 'Gemini 3.1 Pro', ttft: 1.1, gen: 4.0, dur: 5.1, tps: 90, hit: 92, out: 420 },
+        session: { calls: 2, hit: 91, ttftMed: 1.0 },
+        ctx: { used: 40000, limit: 200000, pct: 20, level: 'ok', cached: 36000, fresh: 4000 }
+      }
+    });
+    clickHandlers.forEach((fn) => fn({ stopPropagation() {} }));
+    expect(tt?.getAttribute('data-visible')).toBe('1');
+    expect(tt?.getAttribute('data-pinned')).toBe('1');
+    expect(telSandbox.__ag_tt_pinned).toBe(true);
+    expect(activeWinListeners.get('scroll')?.size).toBe(1);
+
+    telSandbox.__ag_render_metrics({
+      cid,
+      hasData: false,
+      status: { pendingKind: '', fullyIdle: true }
+    });
+    expect(pill?.style.display).toBe('none');
+    expect(tt?.getAttribute('data-visible')).toBeNull();
+    expect(tt?.getAttribute('data-pinned')).toBeNull();
+    expect(telSandbox.__ag_tt_pinned).toBe(false);
+    expect(activeWinListeners.get('scroll')?.size ?? 0).toBe(0);
+    expect(activeWinListeners.get('resize')?.size ?? 0).toBe(0);
+
+    // Streaming markdown and dialog/portal mutations never invoke addedNode.querySelector.
     expect(paneObsCb).not.toBeNull();
-    let streamedQueryCount = 0;
-    const mdRoot = {
-      nodeType: 1,
-      closest: (sel: string) => (sel.includes('[data-markdown-root]') ? mdRoot : null)
-    };
-    const streamedBlock = {
+    let skippedQueryCount = 0;
+    const probeChild = () => ({
       nodeType: 1,
       id: '',
       matches: () => false,
       getAttribute: () => '',
       querySelector: () => {
-        streamedQueryCount++;
+        skippedQueryCount++;
         return null;
       }
-    };
-    paneObsCb!([{ type: 'childList', target: mdRoot, addedNodes: [streamedBlock], removedNodes: [] }]);
-    expect(streamedQueryCount).toBe(0);
+    });
+    const mdRoot = { nodeType: 1, closest: (sel: string) => (sel.includes('[data-markdown-root]') ? mdRoot : null) };
+    const dialogRoot = { nodeType: 1, closest: (sel: string) => (sel.includes('[role="dialog"]') ? dialogRoot : null) };
+    const portalRoot = { nodeType: 1, closest: (sel: string) => (sel.includes('[data-base-ui-portal]') ? portalRoot : null) };
+    paneObsCb!([
+      { type: 'childList', target: mdRoot, addedNodes: [probeChild()], removedNodes: [] },
+      { type: 'childList', target: dialogRoot, addedNodes: [probeChild()], removedNodes: [] },
+      { type: 'childList', target: portalRoot, addedNodes: [probeChild()], removedNodes: [] }
+    ]);
+    expect(skippedQueryCount).toBe(0);
 
     // history.pushState dispatches agytheme:route-change when pathname changes.
     telSandbox.location.pathname = '/c/22222222-3333-4444-5555-666666666666';
@@ -1441,357 +2131,7 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
     expect(routeEvents).toHaveLength(1);
   });
 
-  test('25-sidebar-entry hot-reloads stale Studio iframe on sidecar restart and handles agytheme:studio-reconnect', () => {
-    const studioPosted: unknown[] = [];
-    const studioWin = { postMessage: (msg: unknown) => studioPosted.push(msg) };
-    const overlayEl = {
-      id: 'ag-studio-overlay',
-      style: {} as Record<string, string>,
-      classList: {
-        classes: new Set<string>(),
-        add(c: string) { this.classes.add(c); },
-        remove(c: string) { this.classes.delete(c); },
-        contains(c: string) { return this.classes.has(c); }
-      },
-      setAttribute() {},
-      appendChild() {},
-      remove() {}
-    };
-    const attrs = new Map<string, string>([['data-ag-src', 'http://127.0.0.1:4321/studio?token=old']]);
-    const iframeEl = {
-      id: 'ag-studio-iframe',
-      src: 'http://127.0.0.1:4321/studio?token=old',
-      contentWindow: studioWin,
-      getAttribute: (k: string) => attrs.get(k) ?? null,
-      setAttribute: (k: string, v: string) => { attrs.set(k, v); },
-      remove() {}
-    };
-    const paneFrame = {
-      src: 'plugin://agytheme--agytheme-55555/?token=paneTok&conversationId=abc',
-      contentWindow: { postMessage() {} }
-    };
-
-    const sandbox = createSandbox({
-      __AG_BOOT_PAYLOAD__: {
-        version: '8.0.0-sidecar-new',
-        platform: 'darwin',
-        enabled: true,
-        theme: 'monolith',
-        preset: 'dark',
-        studioUrl: 'http://127.0.0.1:49999/studio?token=newTok',
-        modules: { theme: true, i18n: false, metrics: false }
-      },
-      __ag_studio_open: true,
-      __ag_studio_tab: 'settings',
-      URL,
-      location: { pathname: '/c/aaa', href: 'http://127.0.0.1/c/aaa', search: '' }
-    });
-    const origGetById = sandbox.document.getElementById.bind(sandbox.document);
-    sandbox.document.getElementById = (id: string) =>
-      id === 'ag-studio-overlay' ? overlayEl : id === 'ag-studio-iframe' ? iframeEl : origGetById(id);
-    sandbox.document.querySelector = (sel: string) => (sel.includes('plugin://agytheme--agytheme-') ? paneFrame : null);
-    sandbox.document.querySelectorAll = () => [];
-
-    const code = [
-      readRuntimePart('00-head.js'),
-      readRuntimePart('20-theme-sync.js'),
-      readRuntimePart('25-sidebar-entry.js'),
-      readRuntimePart('90-tail.js')
-    ].join('\n');
-    vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
-
-    // Hot re-injection immediately swaps stale open Studio iframe to the new live sidecar URL.
-    expect(iframeEl.src).toBe('http://127.0.0.1:49999/studio?token=newTok');
-    expect(attrs.get('data-ag-src')).toBe('http://127.0.0.1:49999/studio?token=newTok');
-
-    // Once reloaded iframe posts ready, host restores the previously open settings tab.
-    sandbox.dispatchEvent({ type: 'message', source: studioWin, data: { type: 'agytheme:ready', page: 'studio' } });
-    expect(studioPosted.some((m) => (m as { type?: string; tab?: string }).type === 'agytheme:navigate' && (m as { tab?: string }).tab === 'settings')).toBe(true);
-
-    // Re-inject with empty boot.studioUrl (e.g. one-shot daemon) -> resolves live paneFrame URL instead of stale window.__ag_studio_url, and studio-reconnect switches to it.
-    sandbox.__AG_BOOT_PAYLOAD__ = {
-      version: '8.0.0-once',
-      platform: 'darwin',
-      enabled: true,
-      theme: 'monolith',
-      preset: 'dark',
-      studioUrl: '',
-      modules: { theme: true, i18n: false, metrics: false }
-    };
-    attrs.set('data-ag-src', 'http://127.0.0.1:4321/studio?token=dead');
-    iframeEl.src = 'http://127.0.0.1:4321/studio?token=dead';
-    vm.runInContext(`globalThis.__AG_BOOT_PAYLOAD__ && (() => { const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}\n})()`, sandbox);
-    expect(iframeEl.src).toBe('plugin://agytheme--agytheme-55555/studio?token=paneTok');
-
-    // Verify studio-reconnect message triggers reload if paneFrame port rotates again.
-    paneFrame.src = 'plugin://agytheme--agytheme-66666/?token=paneTok2&conversationId=xyz';
-    sandbox.dispatchEvent({ type: 'message', source: studioWin, data: { type: 'agytheme:studio-reconnect', tab: 'settings' } });
-    expect(iframeEl.src).toBe('plugin://agytheme--agytheme-66666/studio?token=paneTok2');
-  });
-
-  test('25-sidebar-entry delegates sidebar button clicks across hot re-injections and evicts legacy zombie listeners', () => {
-    type MiniNode = {
-      tagName: string;
-      id: string;
-      type: string;
-      title: string;
-      className: string;
-      innerHTML: string;
-      textContent: string;
-      src: string;
-      isConnected: boolean;
-      parentNode: MiniNode | null;
-      parentElement: MiniNode | null;
-      children: MiniNode[];
-      style: Record<string, string>;
-      attrs: Map<string, string>;
-      classes: Set<string>;
-      listeners: Map<string, ((e: unknown) => void)[]>;
-      onclick: ((e: unknown) => void) | null;
-      onload: (() => void) | null;
-      contentWindow: { postMessage: (msg: unknown) => void } | null;
-      get nextSibling(): MiniNode | null;
-      getAttribute(k: string): string | null;
-      setAttribute(k: string, v: string): void;
-      removeAttribute(k: string): void;
-      hasAttribute(k: string): boolean;
-      classList: { add(c: string): void; remove(c: string): void; contains(c: string): boolean };
-      addEventListener(t: string, fn: (e: unknown) => void): void;
-      click(): void;
-      appendChild(c: MiniNode): MiniNode;
-      insertBefore(c: MiniNode, ref: MiniNode | null): MiniNode;
-      replaceChild(next: MiniNode, prev: MiniNode): MiniNode;
-      remove(): void;
-      contains(target: MiniNode | null): boolean;
-      querySelector(sel: string): MiniNode | null;
-      querySelectorAll(sel: string): MiniNode[];
-      closest(sel: string): MiniNode | null;
-      getBoundingClientRect(): { left: number; top: number; right: number; bottom: number; width: number; height: number };
-    };
-
-    const byId = new Map<string, MiniNode>();
-    const makeNode = (tag: string, initAttrs?: Record<string, string>, text = ''): MiniNode => {
-      const attrs = new Map<string, string>(Object.entries(initAttrs || {}));
-      const classes = new Set<string>((attrs.get('class') || '').split(/\s+/).filter(Boolean));
-      const listeners = new Map<string, ((e: unknown) => void)[]>();
-      let _id = attrs.get('id') || '';
-      const node: MiniNode = {
-        tagName: tag.toUpperCase(),
-        get id() { return _id; },
-        set id(v: string) {
-          if (_id && byId.get(_id) === node) byId.delete(_id);
-          _id = v;
-          if (v) byId.set(v, node);
-        },
-        type: '',
-        title: '',
-        className: attrs.get('class') || '',
-        innerHTML: '',
-        textContent: text,
-        src: '',
-        isConnected: true,
-        parentNode: null,
-        parentElement: null,
-        children: [],
-        style: {},
-        attrs,
-        classes,
-        listeners,
-        onclick: null,
-        onload: null,
-        contentWindow: tag.toLowerCase() === 'iframe' ? { postMessage() {} } : null,
-        get nextSibling() {
-          if (!node.parentNode) return null;
-          const idx = node.parentNode.children.indexOf(node);
-          return idx >= 0 && idx + 1 < node.parentNode.children.length ? node.parentNode.children[idx + 1] : null;
-        },
-        getAttribute(k: string) { return k === 'id' ? (node.id || null) : (attrs.get(k) ?? null); },
-        setAttribute(k: string, v: string) { attrs.set(k, String(v)); if (k === 'id') node.id = String(v); },
-        removeAttribute(k: string) { attrs.delete(k); },
-        hasAttribute(k: string) { return attrs.has(k); },
-        classList: {
-          add(c: string) { classes.add(c); },
-          remove(c: string) { classes.delete(c); },
-          contains(c: string) { return classes.has(c); }
-        },
-        addEventListener(t: string, fn: (e: unknown) => void) {
-          const list = listeners.get(t) || [];
-          list.push(fn);
-          listeners.set(t, list);
-        },
-        click() {
-          const ev = { preventDefault() {}, stopPropagation() {}, target: node };
-          if (typeof node.onclick === 'function') node.onclick(ev);
-          for (const fn of listeners.get('click') || []) fn(ev);
-        },
-        appendChild(c: MiniNode) {
-          c.parentNode = node;
-          c.parentElement = node;
-          node.children.push(c);
-          if (c.id) byId.set(c.id, c);
-          return c;
-        },
-        insertBefore(c: MiniNode, ref: MiniNode | null) {
-          c.parentNode = node;
-          c.parentElement = node;
-          const idx = ref ? node.children.indexOf(ref) : -1;
-          if (idx >= 0) node.children.splice(idx, 0, c);
-          else node.children.push(c);
-          if (c.id) byId.set(c.id, c);
-          return c;
-        },
-        replaceChild(next: MiniNode, prev: MiniNode) {
-          const idx = node.children.indexOf(prev);
-          if (idx >= 0) {
-            node.children[idx] = next;
-            next.parentNode = node;
-            next.parentElement = node;
-            prev.parentNode = null;
-            prev.parentElement = null;
-            if (prev.id && byId.get(prev.id) === prev) byId.delete(prev.id);
-            if (next.id) byId.set(next.id, next);
-          }
-          return prev;
-        },
-        remove() {
-          if (node.parentNode) {
-            const idx = node.parentNode.children.indexOf(node);
-            if (idx >= 0) node.parentNode.children.splice(idx, 1);
-            node.parentNode = null;
-            node.parentElement = null;
-          }
-          if (node.id && byId.get(node.id) === node) byId.delete(node.id);
-        },
-        contains(target: MiniNode | null) {
-          let cur = target;
-          while (cur) {
-            if (cur === node) return true;
-            cur = cur.parentNode;
-          }
-          return false;
-        },
-        querySelector(sel: string) { return node.querySelectorAll(sel)[0] || null; },
-        querySelectorAll(sel: string) {
-          const out: MiniNode[] = [];
-          const walk = (n: MiniNode) => {
-            for (const c of n.children) {
-              if (
-                (sel.includes('a') && c.tagName === 'A') ||
-                (sel.includes('button') && c.tagName === 'BUTTON') ||
-                (sel.includes('aside') && c.tagName === 'ASIDE') ||
-                (sel.includes('.bg-sidebar') && c.classes.has('bg-sidebar'))
-              ) {
-                out.push(c);
-              }
-              walk(c);
-            }
-          };
-          walk(node);
-          return out;
-        },
-        closest() { return null; },
-        getBoundingClientRect() { return { left: 0, top: 0, right: 240, bottom: 720, width: 240, height: 720 }; }
-      };
-      if (node.id) byId.set(node.id, node);
-      return node;
-    };
-
-    const body = makeNode('body');
-    const sidebar = makeNode('aside', { class: 'bg-sidebar' });
-    const navList = makeNode('ul');
-    const skillsLi = makeNode('li');
-    const skillsAnchor = makeNode('a', { href: '/customizations' }, '技能与自定义');
-    skillsLi.appendChild(skillsAnchor);
-    navList.appendChild(skillsLi);
-    sidebar.appendChild(navList);
-    body.appendChild(sidebar);
-
-    const sandbox = createSandbox({
-      __AG_BOOT_PAYLOAD__: {
-        version: '9.0.0-gen1',
-        platform: 'darwin',
-        enabled: true,
-        theme: 'washi',
-        preset: 'dark',
-        studioUrl: 'http://127.0.0.1:50658/studio?token=deadGen1',
-        modules: { theme: true, i18n: false, metrics: false }
-      },
-      URL,
-      location: { pathname: '/c/aaa', href: 'https://127.0.0.1:50619/c/aaa', search: '' }
-    });
-    sandbox.document.body = body;
-    sandbox.document.createElement = (tag: string) => makeNode(tag);
-    sandbox.document.getElementById = (id: string) => byId.get(id) || null;
-    sandbox.document.querySelectorAll = (sel: string) => body.querySelectorAll(sel);
-    sandbox.document.querySelector = (sel: string) => body.querySelector(sel);
-
-    const code = [
-      readRuntimePart('00-head.js'),
-      readRuntimePart('20-theme-sync.js'),
-      readRuntimePart('25-sidebar-entry.js'),
-      readRuntimePart('90-tail.js')
-    ].join('\n');
-
-    // Gen 1 mounts #ag-sidebar-studio-btn pointing to port 50658 (without opening Studio yet).
-    vm.runInContext(`const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}`, sandbox);
-    const btnGen1 = byId.get('ag-sidebar-studio-btn');
-    expect(btnGen1).toBeDefined();
-    expect(btnGen1?.getAttribute('data-ag-click-delegated')).toBe('1');
-
-    // Gen 2 hot-reinjects with live port 55153 while #ag-sidebar-studio-btn stays mounted.
-    sandbox.__AG_BOOT_PAYLOAD__ = {
-      version: '9.0.0-gen2',
-      platform: 'darwin',
-      enabled: true,
-      theme: 'washi',
-      preset: 'dark',
-      studioUrl: 'http://127.0.0.1:55153/studio?token=liveGen2',
-      modules: { theme: true, i18n: false, metrics: false }
-    };
-    vm.runInContext(`(() => { const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}\n})()`, sandbox);
-
-    // Clicking the reused sidebar button MUST open Gen 2's live port (55153), never Gen 1's dead port (50658).
-    byId.get('ag-sidebar-studio-btn')?.click();
-    const iframe = byId.get('ag-studio-iframe');
-    expect(sandbox.__ag_studio_open).toBe(true);
-    expect(iframe?.src).toBe('http://127.0.0.1:55153/studio?token=liveGen2');
-
-    // Second click cleanly closes Studio (no double-toggle from stacked listeners).
-    byId.get('ag-sidebar-studio-btn')?.click();
-    expect(sandbox.__ag_studio_open).toBe(false);
-
-    // Simulate a legacy pre-fix button already in a live window (no data-ag-click-delegated, stale addEventListener).
-    let staleListenerFired = false;
-    const curBtn = byId.get('ag-sidebar-studio-btn')!;
-    const legacyBtn = makeNode('button', { id: 'ag-sidebar-studio-btn' }, 'AgyTheme');
-    legacyBtn.addEventListener('click', () => {
-      staleListenerFired = true;
-    });
-    curBtn.parentNode!.replaceChild(legacyBtn, curBtn);
-    expect(byId.get('ag-sidebar-studio-btn')).toBe(legacyBtn);
-
-    // Gen 3 hot-reinjects -> must replace the legacy button node in-place, evicting its stale listener.
-    sandbox.__AG_BOOT_PAYLOAD__ = {
-      version: '9.0.0-gen3',
-      platform: 'darwin',
-      enabled: true,
-      theme: 'washi',
-      preset: 'dark',
-      studioUrl: 'http://127.0.0.1:57777/studio?token=liveGen3',
-      modules: { theme: true, i18n: false, metrics: false }
-    };
-    vm.runInContext(`(() => { const __AG_BOOT_PAYLOAD__ = globalThis.__AG_BOOT_PAYLOAD__;\n${code}\n})()`, sandbox);
-    const upgradedBtn = byId.get('ag-sidebar-studio-btn');
-    expect(upgradedBtn).toBeDefined();
-    expect(upgradedBtn).not.toBe(legacyBtn);
-    expect(upgradedBtn?.getAttribute('data-ag-click-delegated')).toBe('1');
-    upgradedBtn?.click();
-    expect(staleListenerFired).toBe(false);
-    expect(sandbox.__ag_studio_open).toBe(true);
-    expect(byId.get('ag-studio-iframe')?.src).toBe('http://127.0.0.1:57777/studio?token=liveGen3');
-  });
-
-  test('core/studio/studio.js boots in DOM, renders all 4 theme exhibition cards, and emits agytheme:ready', async () => {
+  test('core/studio/studio.js boots via MCP App SDK, connects, and renders all 4 theme exhibition cards', async () => {
     const studioJs = fs.readFileSync(path.join(ROOT_DIR, 'core', 'studio', 'studio.js'), 'utf8');
     const byId = new Map<string, Record<string, unknown>>();
     const makeEl = (tag: string): Record<string, unknown> => {
@@ -1831,31 +2171,45 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
     const rootEl = makeEl('html');
     const headEl = makeEl('head');
     const bodyEl = makeEl('body');
-    const posted: Array<{ type?: string; page?: string }> = [];
+    let connected = false;
+    const toolCalls: string[] = [];
+    const openStudioPayload = {
+      tab: 'gallery',
+      settings: {
+        version: '0.3.0',
+        config: { theme: 'washi', preset: 'dark', autoUpdate: false, telemetryLayout: 'compact', telemetryCacheMode: 'session', dynamicBackground: true, modules: { theme: true, i18n: true, metrics: true, zoomShortcuts: true, customCss: true, customJs: true } },
+        themes: [
+          { id: 'washi', name: '宣墨', description: 'test', order: 1, swatches: { dark: ['#0C0C0E', '#141417', '#1C1B20', '#F25C3B'], light: ['#ECE6DA', '#FAF7F0', '#FFFFFF', '#D93E1E'] } },
+          { id: 'eclipse', name: '星空', description: 'test', order: 2, swatches: { dark: ['#080A0F', '#10131B', '#181D28', '#F2C97D'], light: ['#E7EBF1', '#F8F9FB', '#FFFFFF', '#C48A18'] } },
+          { id: 'monolith', name: '印象厚涂', description: 'test', order: 3, swatches: { dark: ['#090C13', '#111622', '#1A2031', '#F25547'], light: ['#EAE4DA', '#FAF8F4', '#FFFFFF', '#D93629'] } },
+          { id: 'classic', name: '原生纯净', description: 'test', order: 4, swatches: { dark: ['#0E0F12', '#15161A', '#1E2026', '#4C8DFF'], light: ['#EBECEF', '#F9FAFB', '#FFFFFF', '#2B7FFF'] } }
+        ],
+        update: { phase: 'idle' }
+      },
+      doctor: { ok: true, summary: '运行正常 · CDP 已连接', cdpReachable: true },
+      themeCss: 'html[data-ag-theme="washi"] { --st-accent: #F25C3B; }'
+    };
+    class MockApp {
+      ontoolinput: ((p: unknown) => void) | null = null;
+      ontoolresult: ((r: unknown) => void) | null = null;
+      onhostcontextchanged: ((c: unknown) => void) | null = null;
+      async connect() {
+        connected = true;
+        if (this.ontoolresult) {
+          this.ontoolresult({ structuredContent: openStudioPayload });
+        }
+      }
+      getHostContext() {
+        return { theme: 'dark' };
+      }
+      async callServerTool(req: { name: string }) {
+        toolCalls.push(req.name);
+        return { structuredContent: openStudioPayload.settings };
+      }
+    }
     const ctx: Record<string, unknown> = {
       URL, URLSearchParams, Map, Set, Object, Array, String, Number, Boolean, Date, Math, RegExp, Error, Promise, JSON, parseInt, parseFloat, isNaN,
       setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1, clearInterval: () => {},
-      AbortController,
-      fetch: async (url: string) => {
-        if (url.includes('/api/settings')) {
-          return {
-            ok: true,
-            status: 200,
-            json: async () => ({
-              version: '0.2.0',
-              config: { theme: 'washi', preset: 'dark', autoUpdate: true, telemetryLayout: 'compact', cacheScope: 'turn', modules: { theme: true, i18n: true, metrics: true, zoomShortcuts: true, deadlockHealer: true, customCss: true } },
-              themes: [
-                { id: 'washi', name: '宣纸朱砂', description: 'test', swatches: { dark: ['#0C0C0E', '#141417', '#1C1B20', '#F25C3B'], light: ['#ECE6DA', '#FAF7F0', '#FFFFFF', '#D93E1E'] } },
-                { id: 'eclipse', name: '日蚀暗房', description: 'test', swatches: { dark: ['#080A0F', '#10131B', '#181D28', '#F2C97D'], light: ['#E7EBF1', '#F8F9FB', '#FFFFFF', '#C48A18'] } },
-                { id: 'monolith', name: '印象油画', description: 'test', swatches: { dark: ['#090C13', '#111622', '#1A2031', '#F25547'], light: ['#EAE4DA', '#FAF8F4', '#FFFFFF', '#D93629'] } },
-                { id: 'classic', name: '原生纯净', description: 'test', swatches: { dark: ['#0E0F12', '#15161A', '#1E2026', '#4C8DFF'], light: ['#EBECEF', '#F9FAFB', '#FFFFFF', '#2B7FFF'] } }
-              ],
-              update: { phase: 'idle' }
-            })
-          };
-        }
-        return { ok: true, status: 200, json: async () => ({ ok: true, summary: '运行正常', cdpReachable: true }) };
-      },
       document: {
         documentElement: rootEl,
         head: headEl,
@@ -1865,21 +2219,19 @@ describe('Round 7 low-invasion runtime, native-first theme sync & zero-streaming
         querySelectorAll: () => [],
         querySelector: () => null
       },
-      sessionStorage: { getItem: () => '', setItem: () => {} },
       console
     };
     ctx.window = {
-      location: { search: '?token=testTok', href: 'http://127.0.0.1:55153/studio?token=testTok' },
-      history: { replaceState() {} },
-      parent: { postMessage(m: { type?: string; page?: string }) { posted.push(m); } },
+      __AG_MCP_APP_SDK__: { App: MockApp },
       addEventListener() {},
       matchMedia: () => ({ matches: true })
     };
     vm.runInNewContext(`(function () {\n${studioJs}\n})();`, ctx);
     await new Promise((r) => setTimeout(r, 25));
 
+    expect(connected).toBe(true);
     expect((rootEl.getAttribute as (k: string) => string | null)('data-ag-theme-mode')).toBe('dark');
-    expect(posted.some((m) => m.type === 'agytheme:ready' && m.page === 'studio')).toBe(true);
+    expect((rootEl.getAttribute as (k: string) => string | null)('data-ag-theme')).toBe('washi');
     const grid = byId.get('ag-st-grid') as { children?: unknown[] } | undefined;
     expect(grid?.children?.length).toBeGreaterThanOrEqual(4);
   });
@@ -2086,7 +2438,7 @@ describe('60-i18n-engine Antigravity 2.37 dynamic, split-node, contextual & excl
         preset: 'light',
         cssText: '',
         i18nDict: fullDict,
-        modules: { theme: false, i18n: true, metrics: false, deadlockHealer: false, zoomShortcuts: false }
+        modules: { theme: false, i18n: true, metrics: false, zoomShortcuts: false }
       }
     };
     if (opts.swarmFrame) {
@@ -2286,9 +2638,9 @@ describe('60-i18n-engine Antigravity 2.37 dynamic, split-node, contextual & excl
     expect(showMoreBtn.textContent).toBe('再显示 5 项...');
     expect(deckCounter.childNodes[1]!.nodeValue).toBe('1 / 4');
     expect(dragUploadKbd.textContent).toBe('Shift');
-    expect(dragUpload.textContent).toBe('按住Shift 即可上传');
+    expect(dragUpload.textContent).toBe('按住 Shift 即可上传');
     expect(dragAgentKbd.textContent).toBe('Shift');
-    expect(dragAgent.textContent).toBe('按住Shift 即可添加到智能体');
+    expect(dragAgent.textContent).toBe('按住 Shift 即可添加到智能体');
     expect(tipKbd.textContent).toBe('⌘⇧A');
     expect(welcomeTip.textContent).toBe('提示： 按下 ⌘⇧A 即可切换至 Gemini 应用，您的智能体会在后台继续运行。');
     expect(bizLink.textContent).toBe('文档');
@@ -2712,9 +3064,8 @@ describe('60-i18n-engine Antigravity 2.37 dynamic, split-node, contextual & excl
     const monaco = makeEl('div', { class: 'monaco-editor' }, makeEl('input', { placeholder: 'Settings' }), makeEl('span', {}, 'Settings'));
     const xterm = makeEl('div', { class: 'xterm' }, makeEl('span', {}, '2 tasks running'));
     const lexical = makeEl('div', { 'data-lexical-editor': 'true' }, makeEl('span', {}, 'Settings'));
-    const studioOverlay = makeEl('div', { id: 'ag-studio-overlay' }, makeEl('span', {}, 'Settings'));
     const metricsPill = makeEl('div', { id: 'ag-live-metrics-pill' }, makeEl('span', {}, 'Settings'));
-    const noI18nBtn = makeEl('button', { id: 'ag-sidebar-studio-btn', 'data-ag-no-i18n': 'true', title: 'Settings' }, 'Settings');
+    const noI18nBtn = makeEl('button', { id: 'custom-widget-btn', 'data-ag-no-i18n': 'true', title: 'Settings' }, 'Settings');
     const normalInput = makeEl('input', { placeholder: 'Settings' });
 
     const body = makeEl(
@@ -2727,7 +3078,6 @@ describe('60-i18n-engine Antigravity 2.37 dynamic, split-node, contextual & excl
       monaco,
       xterm,
       lexical,
-      studioOverlay,
       metricsPill,
       noI18nBtn,
       normalInput
@@ -2742,10 +3092,80 @@ describe('60-i18n-engine Antigravity 2.37 dynamic, split-node, contextual & excl
     expect(monaco.childNodes[1]!.textContent).toBe('Settings');
     expect(xterm.textContent).toBe('2 tasks running');
     expect(lexical.textContent).toBe('Settings');
-    expect(studioOverlay.textContent).toBe('Settings');
     expect(metricsPill.textContent).toBe('Settings');
     expect(noI18nBtn.textContent).toBe('Settings');
     expect(noI18nBtn.getAttribute('title')).toBe('Settings');
     expect(normalInput.getAttribute('placeholder')).toBe('设置');
+  });
+
+  test('translates native Context Window and Usage popover labels, token ratios, and contextual Free', () => {
+    const ctxHeader = makeEl('div', {}, 'Context Window');
+    const pctUsed = makeEl('span', {}, '43% used');
+    const pctSubOne = makeEl('span', {}, '<1% used');
+    const tokSummary = makeEl('span', {}, '221.6K OF 512K TOKENS');
+    const tokSubOne = makeEl('span', {}, '<1K of 512K tokens');
+    const tokSplitRun = makeEl('span', {}, makeText('221.6K'), makeText(' of '), makeText('512K'), makeText(' tokens'));
+    const instRow = makeEl('span', {}, 'Instructions and tools');
+    const convRow = makeEl('span', {}, 'Conversation');
+    const ctxFreeRow = makeEl('span', {}, 'Free');
+    const usageTitle = makeEl('div', {}, 'Usage');
+    const geminiHdr = makeEl('div', {}, 'Gemini Models');
+    const weeklyLbl = makeEl('div', {}, 'Weekly limit');
+    const weeklyLeft = makeEl('span', {}, '75% left');
+    const weeklyReset = makeEl('div', {}, 'Resets in 3d 1h');
+    const fiveHrLbl = makeEl('div', {}, '5h limit');
+    const fiveHrLeft = makeEl('span', {}, '93% left');
+    const fiveHrReset = makeEl('div', {}, 'Resets in 2h 35m');
+    const ctxPopover = makeEl(
+      'div',
+      { 'data-popover-popup': '' },
+      ctxHeader,
+      pctUsed,
+      pctSubOne,
+      tokSummary,
+      tokSubOne,
+      tokSplitRun,
+      instRow,
+      convRow,
+      ctxFreeRow,
+      usageTitle,
+      geminiHdr,
+      weeklyLbl,
+      weeklyLeft,
+      weeklyReset,
+      fiveHrLbl,
+      fiveHrLeft,
+      fiveHrReset
+    );
+    const planFreeLbl = makeEl('span', {}, 'Free');
+    const planDialog = makeEl('div', { role: 'dialog' }, makeEl('h2', {}, 'Plan'), planFreeLbl);
+    const triggerPct = makeEl('button', { 'aria-label': 'Context window: 43% used' });
+    const triggerDetail = makeEl('button', { title: 'Context window: 43% used (221.6K of 512K tokens)' });
+    const triggerOf = makeEl('button', { 'aria-label': '43% of context window used' });
+
+    const body = makeEl('body', {}, ctxPopover, planDialog, triggerPct, triggerDetail, triggerOf);
+    runI18nOnBody(body);
+
+    expect(ctxHeader.textContent).toBe('上下文窗口');
+    expect(pctUsed.textContent).toBe('43% 已用');
+    expect(pctSubOne.textContent).toBe('<1% 已用');
+    expect(tokSummary.textContent).toBe('221.6K / 512K tokens');
+    expect(tokSubOne.textContent).toBe('<1K / 512K tokens');
+    expect(tokSplitRun.textContent).toBe('221.6K / 512K tokens');
+    expect(instRow.textContent).toBe('指令与工具');
+    expect(convRow.textContent).toBe('对话');
+    expect(ctxFreeRow.textContent).toBe('剩余可用');
+    expect(usageTitle.textContent).toBe('用量');
+    expect(geminiHdr.textContent).toBe('Gemini 模型');
+    expect(weeklyLbl.textContent).toBe('每周限额');
+    expect(weeklyLeft.textContent).toBe('75% 剩余');
+    expect(weeklyReset.textContent).toBe('3 天 1 小时后重置');
+    expect(fiveHrLbl.textContent).toBe('5 小时限额');
+    expect(fiveHrLeft.textContent).toBe('93% 剩余');
+    expect(fiveHrReset.textContent).toBe('2 小时 35 分钟后重置');
+    expect(planFreeLbl.textContent).toBe('Free');
+    expect(triggerPct.getAttribute('aria-label')).toBe('上下文窗口：43% 已用');
+    expect(triggerDetail.getAttribute('title')).toBe('上下文窗口：43% 已用（221.6K / 512K tokens）');
+    expect(triggerOf.getAttribute('aria-label')).toBe('上下文窗口已用 43%');
   });
 });

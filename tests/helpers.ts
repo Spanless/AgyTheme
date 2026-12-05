@@ -17,7 +17,6 @@ export type Modules = {
   theme: boolean;
   i18n: boolean;
   metrics: boolean;
-  deadlockHealer: boolean;
   zoomShortcuts: boolean;
 };
 

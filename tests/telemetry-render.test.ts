@@ -11,14 +11,10 @@ type Render = {
   tmFmtTok(n: number): string;
   tmFmtSec(s: number): string;
   tmFmtShortSec(s: number): string;
-  tmFmtClock(s: number): string;
   tmFmtPct(p: number): string;
   tmFmtTps(t: number): string;
   renderPillMetrics(view: View, layout?: string): string;
-  renderContextRing(ctx: Record<string, unknown>): string;
-  contextRingLabel(ctx: Record<string, unknown>): string;
   renderDetailPanel(view: View): string;
-  renderContextPanel(view: View): string;
   renderDockBody(view: View, state?: Record<string, unknown>): string;
   renderDockUnifiedChart(view: View, opts?: Record<string, unknown>): { html: string; meta: Record<string, number> };
   renderDockTurnAxis(view: View, meta?: Record<string, number>): string;
@@ -39,7 +35,7 @@ function loadRender(): Render {
       readRuntimePart('45-telemetry-render.js') +
       '\n' +
       fs.readFileSync(DOCK_RENDER_PATH, 'utf8') +
-      '\nthis.__exports = { tmFmtTok, tmFmtSec, tmFmtShortSec, tmFmtClock, tmFmtPct, tmFmtTps, renderPillMetrics, renderContextRing, contextRingLabel, renderDetailPanel, renderContextPanel, renderDockBody, renderDockUnifiedChart, renderDockTurnAxis, renderDockStepHover, renderDockTurnHover, renderDockFlowHover, renderDockContextHover };',
+      '\nthis.__exports = { tmFmtTok, tmFmtSec, tmFmtShortSec, tmFmtPct, tmFmtTps, renderPillMetrics, renderDetailPanel, renderDockBody, renderDockUnifiedChart, renderDockTurnAxis, renderDockStepHover, renderDockTurnHover, renderDockFlowHover, renderDockContextHover };',
     ctx
   );
   return ctx.__exports!;
@@ -137,7 +133,7 @@ function fixture(): View {
 const textOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
 describe('formatters', () => {
-  test('Chinese token units, durations, clock, percentages and throughput', () => {
+  test('Chinese token units, durations, percentages and throughput', () => {
     expect(R.tmFmtTok(0)).toBe('0');
     expect(R.tmFmtTok(980)).toBe('980');
     expect(R.tmFmtTok(1500)).toBe('1.5千');
@@ -152,7 +148,6 @@ describe('formatters', () => {
     expect(R.tmFmtSec(120)).toBe('2分钟');
     expect(R.tmFmtSec(3900)).toBe('1小时05分');
     expect(R.tmFmtShortSec(124)).toBe('2m04s');
-    expect(R.tmFmtClock(726)).toBe('12:06');
     expect(R.tmFmtPct(0)).toBe('0%');
     expect(R.tmFmtPct(4.5)).toBe('4.5%');
     expect(R.tmFmtPct(96.4)).toBe('96%');
@@ -176,29 +171,18 @@ describe('inline bar', () => {
     expect(textOf(R.renderPillMetrics(v))).toContain('累计缓存读 90%');
   });
 
-  test('detailed layout adds the output size; slow first token is flagged', () => {
+  test('detailed layout adds the output size with optional separator; slow first token is flagged', () => {
     const v = fixture();
-    expect(textOf(R.renderPillMetrics(v, 'detailed'))).toContain('输出 600');
+    const detailedHtml = R.renderPillMetrics(v, 'detailed');
+    expect(textOf(detailedHtml)).toContain('输出 600');
+    expect(detailedHtml).toContain('class="ag-lm-sep ag-lm-opt-sep"');
     v.last = { ...v.last, ttft: 30 };
     expect(R.renderPillMetrics(v)).toContain('ag-lm-item ag-lm-ttft is-slow');
-  });
-
-  test('context ring arc follows usage and level', () => {
-    const half = R.renderContextRing({ pct: 50, level: 'ok' });
-    const circumference = 2 * Math.PI * 6;
-    const m = half.match(/stroke-dasharray="([\d.]+) ([\d.]+)"/)!;
-    expect(Number(m[1])).toBeCloseTo(circumference / 2, 1);
-    expect(Number(m[2])).toBeCloseTo(circumference, 1);
-    expect(R.renderContextRing({ pct: 92, level: 'crit' })).toContain('data-level="crit"');
-    expect(R.renderContextRing({ pct: 0, level: 'ok' })).toContain('stroke-dasharray="0.00 ');
-    expect(R.renderContextRing({ pct: 140, level: 'crit' })).toContain('stroke-dasharray="' + circumference.toFixed(2));
-    expect(R.renderContextRing({ pct: 30, compacting: true })).toContain('data-state="compacting"');
-    expect(R.contextRingLabel({ pct: 10, used: 20000, limit: 200000 })).toBe('上下文 10%（2万 / 20万）');
   });
 });
 
 describe('compact popovers', () => {
-  test('call detail popover is compact with live slots and dock link', () => {
+  test('call detail popover is compact with live slots and no legacy dock link', () => {
     const html = R.renderDetailPanel(fixture());
     const text = textOf(html);
     expect(text).toContain('首字');
@@ -206,36 +190,15 @@ describe('compact popovers', () => {
     expect(text).toContain('缓存读');
     expect(text).toContain('中位 1.2s');
     expect(text).toContain('端到端');
-    expect(text).toContain('详情 ↗');
+    expect(text).not.toContain('详情 ↗');
     expect(html).toContain('class="ag-tt-live-chip"');
     expect(html).toContain('class="ag-tt-wait-note"');
-    expect(html).toContain('data-ag-open-dock="timeline"');
-  });
-
-  test('context popover shows hero, bar, outlook and dock link', () => {
-    const html = R.renderContextPanel(fixture());
-    const text = textOf(html);
-    expect(html).toContain('<div class="ag-cp-big">10<u>%</u></div>');
-    expect(text).toContain('2 万 / 20 万');
-    expect(text).toContain('+4千/步 · 约 45 步');
-    expect(html).toContain('data-ag-open-dock="ctx"');
-  });
-
-  test('compacted and compacting context states', () => {
-    const v = fixture();
-    v.ctx = { ...v.ctx, compacted: true, level: 'compacted', summaryKb: 12 };
-    const html = R.renderContextPanel(v);
-    expect(html).toContain('data-level="compacted"');
-    expect(textOf(html)).toContain('已压缩');
-    expect(textOf(html)).toContain('摘要 12 KB');
-    v.ctx = { ...v.ctx, compacted: false, compacting: true };
-    expect(textOf(R.renderContextPanel(v))).toContain('正在压缩上下文');
-    expect(R.contextRingLabel(v.ctx)).toBe('上下文：正在压缩');
+    expect(html).not.toContain('ag-mp-open');
+    expect(html).not.toContain('data-ag-open-dock');
   });
 
   test('escapes model names and survives empty views', () => {
     expect(() => R.renderDetailPanel({})).not.toThrow();
-    expect(() => R.renderContextPanel({})).not.toThrow();
     const v = fixture();
     v.last = { ...v.last, model: '<b>x</b>' };
     const html = R.renderDetailPanel(v);
@@ -413,7 +376,6 @@ describe('side-pane telemetry renderers', () => {
     const v = fixture();
     const combined =
       R.renderDetailPanel(v) +
-      R.renderContextPanel(v) +
       R.renderDockBody(v, { barMode: 'dur', pinnedIdx: 1 }) +
       R.renderDockStepHover(v, 1, true) +
       R.renderDockFlowHover(v, 'session', '');
@@ -428,15 +390,16 @@ describe('side-pane telemetry renderers', () => {
       readRuntimePart('40-status-machine.js') +
         '\n' +
         readRuntimePart('45-telemetry-render.js') +
-        '\nthis.__exports = { renderPillMetrics, renderContextRing, contextRingLabel, renderDetailPanel, renderContextPanel, hasDockBody: typeof renderDockBody === "function", hasDockChart: typeof renderDockUnifiedChart === "function" };',
+        '\nthis.__exports = { renderPillMetrics, renderDetailPanel, hasContextRing: typeof renderContextRing === "function", hasContextPanel: typeof renderContextPanel === "function", hasDockBody: typeof renderDockBody === "function", hasDockChart: typeof renderDockUnifiedChart === "function" };',
       ctx
     );
     const exp = ctx.__exports!;
+    expect(exp.hasContextRing).toBe(false);
+    expect(exp.hasContextPanel).toBe(false);
     expect(exp.hasDockBody).toBe(false);
     expect(exp.hasDockChart).toBe(false);
     const v = fixture();
     expect(typeof (exp.renderPillMetrics as (view: View) => string)(v)).toBe('string');
     expect(typeof (exp.renderDetailPanel as (view: View) => string)(v)).toBe('string');
-    expect(typeof (exp.renderContextPanel as (view: View) => string)(v)).toBe('string');
   });
 });
