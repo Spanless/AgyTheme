@@ -14,5 +14,8 @@ var UserFS embed.FS
 //go:embed SKILL.md
 var PluginSkill []byte
 
+//go:embed references/*.md
+var PluginSkillRefs embed.FS
+
 //go:embed assets/plugin/logo.svg
 var PluginLogo []byte
