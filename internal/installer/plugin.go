@@ -142,13 +142,6 @@ func StagePluginFiles(dir string, files PluginFiles) error {
 	if err := write("plugin.json", PluginManifest(files.Version)); err != nil {
 		return err
 	}
-	targetOS := strings.TrimSpace(files.TargetOS)
-	if targetOS == "" {
-		targetOS = runtime.GOOS
-	}
-	if err := write("mcp_config.json", MCPConfigManifest("${PLUGIN_ROOT}/bin/"+BinaryNameForOS(targetOS), []string{"mcp"})); err != nil {
-		return err
-	}
 	if err := write("README.md", []byte(pluginReadme)); err != nil {
 		return err
 	}

@@ -37,26 +37,13 @@ func TestStagePluginAndSidecar(t *testing.T) {
 			t.Fatalf("unexpected non-schema top-level key %q in plugin.json", k)
 		}
 	}
-	for _, rel := range []string{"README.md", "mcp_config.json", "assets/logo.svg", "skills/agytheme/SKILL.md"} {
+	for _, rel := range []string{"README.md", "assets/logo.svg", "skills/agytheme/SKILL.md"} {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel))); err != nil {
 			t.Fatalf("missing %s: %v", rel, err)
 		}
 	}
-	mcpRaw, err := os.ReadFile(MCPConfigFile(dir))
-	if err != nil {
-		t.Fatalf("read staged mcp_config.json: %v", err)
-	}
-	var mcpCfg struct {
-		MCPServers map[string]struct {
-			Command string   `json:"command"`
-			Args    []string `json:"args"`
-		} `json:"mcpServers"`
-	}
-	if err := json.Unmarshal(mcpRaw, &mcpCfg); err != nil {
-		t.Fatalf("invalid staged mcp_config.json: %v", err)
-	}
-	if mcpCfg.MCPServers["studio"].Command != "${PLUGIN_ROOT}/bin/"+BinaryName() || len(mcpCfg.MCPServers["studio"].Args) != 1 || mcpCfg.MCPServers["studio"].Args[0] != "mcp" {
-		t.Fatalf("unexpected staged mcp_config.json: %s", mcpRaw)
+	if fileExists(MCPConfigFile(dir)) {
+		t.Fatalf("StagePluginFiles must not write placeholder mcp_config.json")
 	}
 
 	bin := PluginBinary(dir)
@@ -65,7 +52,17 @@ func TestStagePluginAndSidecar(t *testing.T) {
 		t.Fatalf("WriteMCPConfig: %v %s", err, mcpPath)
 	}
 	mcpWritten, _ := os.ReadFile(mcpPath)
-	if !strings.Contains(string(mcpWritten), `"--root"`) || !strings.Contains(string(mcpWritten), `"/data/agytheme"`) {
+	var mcpCfg struct {
+		MCPServers map[string]struct {
+			Command string   `json:"command"`
+			Args    []string `json:"args"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(mcpWritten, &mcpCfg); err != nil {
+		t.Fatalf("invalid written mcp_config.json: %v", err)
+	}
+	if mcpCfg.MCPServers["studio"].Command != bin || len(mcpCfg.MCPServers["studio"].Args) != 3 ||
+		mcpCfg.MCPServers["studio"].Args[0] != "mcp" || mcpCfg.MCPServers["studio"].Args[1] != "--root" || mcpCfg.MCPServers["studio"].Args[2] != "/data/agytheme" {
 		t.Fatalf("unexpected written mcp_config.json: %s", mcpWritten)
 	}
 	if err := RemoveMCPConfig(dir); err != nil || fileExists(mcpPath) {
@@ -231,31 +228,28 @@ func TestStagePluginFilesSyncsReferencesAndPrunesStale(t *testing.T) {
 	assertPluginFileMissing(t, filepath.Join(refsDir, "obsolete.md"))
 }
 
-func TestStagePluginFilesHonorsTargetOSForMCPConfig(t *testing.T) {
+func TestStagePluginFilesOmitsMCPConfigAndPreservesExisting(t *testing.T) {
 	if BinaryNameForOS("windows") != "agytheme.exe" || BinaryNameForOS("darwin") != "agytheme" || BinaryNameForOS("linux") != "agytheme" {
 		t.Fatalf("unexpected BinaryNameForOS outputs")
 	}
-	for _, tc := range []struct {
-		targetOS string
-		wantCmd  string
-	}{
-		{targetOS: "windows", wantCmd: "${PLUGIN_ROOT}/bin/agytheme.exe"},
-		{targetOS: "darwin", wantCmd: "${PLUGIN_ROOT}/bin/agytheme"},
-		{targetOS: "linux", wantCmd: "${PLUGIN_ROOT}/bin/agytheme"},
-	} {
-		t.Run(tc.targetOS, func(t *testing.T) {
+	for _, targetOS := range []string{"windows", "darwin", "linux"} {
+		t.Run(targetOS, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), PluginName)
-			assertPluginNoErr(t, StagePluginFiles(dir, PluginFiles{Version: "1.0.0", TargetOS: tc.targetOS}))
-			raw, err := os.ReadFile(MCPConfigFile(dir))
+			assertPluginNoErr(t, StagePluginFiles(dir, PluginFiles{Version: "1.0.0", TargetOS: targetOS}))
+			assertPluginFileMissing(t, MCPConfigFile(dir))
+
+			// Re-staging metadata (e.g. during rollback) must not clobber an existing Go-managed mcp_config.json.
+			bin := filepath.Join(dir, "bin", BinaryNameForOS(targetOS))
+			_, err := WriteMCPConfig(dir, bin, "/data/agytheme")
 			assertPluginNoErr(t, err)
-			var cfg struct {
-				MCPServers map[string]struct {
-					Command string `json:"command"`
-				} `json:"mcpServers"`
-			}
-			assertPluginNoErr(t, json.Unmarshal(raw, &cfg))
-			if got := cfg.MCPServers["studio"].Command; got != tc.wantCmd {
-				t.Fatalf("targetOS=%s command=%q, want %q", tc.targetOS, got, tc.wantCmd)
+			before, err := os.ReadFile(MCPConfigFile(dir))
+			assertPluginNoErr(t, err)
+
+			assertPluginNoErr(t, StagePluginFiles(dir, PluginFiles{Version: "1.0.1", TargetOS: targetOS}))
+			after, err := os.ReadFile(MCPConfigFile(dir))
+			assertPluginNoErr(t, err)
+			if string(after) != string(before) {
+				t.Fatalf("StagePluginFiles clobbered existing mcp_config.json:\nbefore: %s\nafter: %s", before, after)
 			}
 		})
 	}

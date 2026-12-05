@@ -147,15 +147,13 @@ func TestStagePluginAcceptsOutFlagAndPositionalDir(t *testing.T) {
 
 	winDir := filepath.Join(t.TempDir(), "via-os-windows")
 	runCLICmd(t, bin, nil, "stage-plugin", "--os", "windows", "--out", winDir)
-	winMCP, err := os.ReadFile(filepath.Join(winDir, "mcp_config.json"))
-	assertMainNoErr(t, err)
-	assertMainContains(t, "windows staged mcp_config.json", string(winMCP), `"${PLUGIN_ROOT}/bin/agytheme.exe"`)
+	assertPathExists(t, filepath.Join(winDir, "plugin.json"))
+	assertPathMissing(t, filepath.Join(winDir, "mcp_config.json"))
 
 	darwinDir := filepath.Join(t.TempDir(), "via-os-darwin")
 	runCLICmd(t, bin, nil, "stage-plugin", "--os", "darwin", darwinDir)
-	darwinMCP, err := os.ReadFile(filepath.Join(darwinDir, "mcp_config.json"))
-	assertMainNoErr(t, err)
-	assertMainContains(t, "darwin staged mcp_config.json", string(darwinMCP), `"${PLUGIN_ROOT}/bin/agytheme"`)
+	assertPathExists(t, filepath.Join(darwinDir, "plugin.json"))
+	assertPathMissing(t, filepath.Join(darwinDir, "mcp_config.json"))
 }
 
 func TestCleanupPluginBinRemovesFailedLeftovers(t *testing.T) {
