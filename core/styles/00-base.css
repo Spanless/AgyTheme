@@ -29,14 +29,6 @@ body[data-agy-font="inter"] {
   --ag-menu-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.10);
 }
 
-:root,
-html,
-body,
-body[data-agy-theme] {
-  --popover: var(--ag-menu-bg, var(--card));
-  --popover-foreground: var(--ag-menu-item-fg, var(--foreground));
-}
-
 body,
 body[data-agy-font],
 body[data-agy-font="google-sans"] {
@@ -57,11 +49,7 @@ body[data-agy-font] :where(i, em, .italic):not(.codicon, .google-symbols) {
 html,
 body,
 body[data-agy-font],
-button,
-select,
-nav,
-header,
-aside {
+:is(button, select, nav, header, aside):not(.codicon, .google-symbols, .font-mono) {
   font-family: var(--font-sans) !important;
   -webkit-font-smoothing: antialiased;
 }
@@ -69,26 +57,31 @@ aside {
 [data-markdown-root],
 [data-testid="user-message-content"],
 .agy-user-bubble,
-.select-text,
+.select-text:not(.codicon, .google-symbols, .font-mono, code, pre),
 .prose,
 .markdown,
 article,
 div[contenteditable="true"],
-textarea,
-[data-lexical-editor="true"],
-[data-lexical-editor="true"] :is(p, span, div),
+textarea:not(.font-mono, .codicon, .google-symbols, .monaco-editor textarea),
 [data-lexical-editor="true"] ~ p.pointer-events-none,
-#antigravity\.agentSidePanelInputBox div:has(> [data-lexical-editor="true"]) > p.pointer-events-none,
-:is([data-markdown-root], .select-text, .prose, .markdown, article) :is(p, li, blockquote, td, th) {
+:is([data-markdown-root], .select-text, .prose, .markdown, article) :is(p, li, blockquote, td, th):where(:not(.codicon, .google-symbols, .font-mono)) {
   font-family: var(--font-sans) !important;
   letter-spacing: 0.005em;
+}
+
+@scope ([data-lexical-editor="true"]) to (code, pre) {
+  :scope,
+  :is(p, span, div):not(.font-mono, .codicon, .google-symbols) {
+    font-family: var(--font-sans) !important;
+    letter-spacing: 0.005em;
+  }
 }
 
 :is([data-markdown-root], .select-text, .prose, .markdown) :is(p, li, blockquote) {
   line-height: 1.65;
 }
 
-html[data-ag-custom-font-size="true"] :is([data-markdown-root], [data-testid="user-message-content"], [data-testid="user-message-content"] .select-text, .agy-user-bubble, .prose, .markdown, [class*="chat-message"]) {
+html[data-ag-custom-font-size="true"] :is([data-markdown-root], [data-testid="user-message-content"], [data-testid="user-message-content"] .select-text, .agy-user-bubble, .prose, .markdown, .chat-message) {
   font-size: var(--ag-chat-font-size) !important;
 }
 
@@ -97,18 +90,19 @@ pre,
 kbd,
 samp,
 .font-mono,
-[class*="language-"],
 .monaco-editor,
 .xterm,
-pre :is(code, span, div, a),
-[class*="group/file-title"],
-[class*="group/file-title"] :is(span, a, div, p),
-[class*="file-title"],
-[class*="file-path"],
-[data-path],
-[data-file-path],
-:is([data-markdown-root], .select-text) :is(code, pre, kbd, samp, .font-mono) {
+.group\/file-title:not(.codicon, .google-symbols),
+.group\/file-title :is(span, a, div, p):not(.codicon, .google-symbols),
+.file-title:not(.codicon, .google-symbols),
+.file-path:not(.codicon, .google-symbols),
+[data-path]:not(.codicon, .google-symbols),
+[data-file-path]:not(.codicon, .google-symbols) {
   font-family: var(--font-mono) !important;
+}
+
+.md-code-surface > :first-child:not(:only-child) {
+  font-family: var(--font-sans) !important;
 }
 
 #antigravity\.agentSidePanelInputBox [data-lexical-editor="true"],
@@ -117,35 +111,31 @@ pre :is(code, span, div, a),
   letter-spacing: normal;
 }
 
-[role="menu"],
-[role="menuitem"],
-[role="listbox"],
-[role="option"],
-[data-select-popup],
-[data-testid="title-menu-bar"],
-[data-testid="title-menu-bar-item"],
-[data-testid="title-menu-bar-option"],
-.agy-overlay,
-.agy-overlay-item,
-[data-radix-menu-content],
-[data-radix-popper-content-wrapper],
-[data-side],
-[role="dialog"] {
+:is(
+  [role="menu"],
+  [role="menuitem"],
+  [role="listbox"],
+  [role="option"],
+  [data-select-popup],
+  [data-menu-popup],
+  [data-popover-popup],
+  [data-hover-card-popup],
+  [data-tooltip-popup],
+  [data-testid="title-menu-bar"],
+  [data-testid="title-menu-bar-item"],
+  [data-testid="title-menu-bar-option"],
+  .agy-overlay,
+  .agy-overlay-item,
+  [data-radix-menu-content],
+  [data-radix-popover-content],
+  [data-radix-popper-content-wrapper],
+  [role="dialog"],
+  [role="alertdialog"]
+):not(.codicon, .google-symbols, .font-mono) {
   font-family: var(--font-sans) !important;
 }
 
-/* Remove wireframe inset-shell cage seams so L0 shell and L1 canvas separate by tonal contrast */
-.agy-inset-shell {
-  --card-edge: transparent !important;
-}
-
-:is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body]):not([data-has-browser-hole="true"])::after {
-  box-shadow: none !important;
-}
-
-/* Light/dark and theme switches flip every color at once; letting each element ease its own colors meant hundreds
-   of concurrent transitions in the frame that already restyles the whole page. 20-theme-sync.js sets this for
-   two frames around a switch. */
+/* Suppress per-element color transitions across the 2-frame theme switch window set by 20-theme-sync.js. */
 html[data-ag-theme-switching],
 html[data-ag-theme-switching] *,
 html[data-ag-theme-switching] *::before,

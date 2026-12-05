@@ -4,13 +4,13 @@
   "subtitle": "纯黑深空 · 日冕微晕",
   "description": "零蓝偏纯黑深空四阶色阶与光感雪花白基底，融合日全食星穹背景、稀缺光谱日冕微晕与无框单层极简输入舱。",
   "order": 2,
-  "version": "10.0.0",
+  "version": "11.0.0",
   "accent": {
     "dark": "#F5C451",
-    "light": "#9A48B8"
+    "light": "#8C52A8"
   },
   "swatches": {
     "dark": ["#000000", "#070709", "#111114", "#F5C451"],
-    "light": ["#ECECEF", "#F9F9FA", "#FFFFFF", "#9A48B8"]
+    "light": ["#ECECEF", "#F9F9FA", "#FFFFFF", "#8C52A8"]
   }
 }

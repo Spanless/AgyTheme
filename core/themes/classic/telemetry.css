@@ -1,64 +1,17 @@
-/* Classic (原生纯净) — R9 4-Level Tonal Color-Block Telemetry Dock & Calibrated Multi-Hue Palette */
-html[data-ag-theme="classic"][data-ag-theme-mode="light"],
-html[data-ag-theme="classic"][data-ag-theme-mode="light"] body,
-html[data-ag-theme="classic"]:not([data-ag-theme-mode="dark"]),
-html[data-ag-theme="classic"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
-html[data-ag-theme="classic"] body.light,
-html[data-ag-theme="classic"] body.theme-light {
-  --ag-theme-c-cache: #059669;
-  --ag-theme-c-fresh: #2B7FFF;
-  --ag-theme-c-think: #7C3AED;
-  --ag-theme-c-resp: #3B404A;
-  --ag-theme-c-mcp: #D97706;
-  --ag-theme-c-wait: rgba(90, 96, 108, 0.30);
-  --ag-theme-c-cp: #0284C7;
-  --ag-theme-c-curve: #2B7FFF;
-  --ag-theme-bar-radius: 2px;
-  --ag-theme-pill-radius: 7px;
-  --ag-theme-num-font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", sans-serif);
-  --ag-dk-seg-track: #EBECEF;
-  --ag-dk-card-bg: #F1F2F5;
-  --ag-classic-dk-bg: #F9FAFB;
-  --ag-classic-dk-card: #F1F2F5;
-  --ag-classic-dk-track: #EBECEF;
-  --ag-classic-dk-pill: #FFFFFF;
-  --ag-classic-dk-hover: #E4E7EE;
-  --ag-classic-dk-pill-shadow: 0 1px 3px rgba(17, 19, 24, 0.09), 0 0.5px 1px rgba(17, 19, 24, 0.05);
-}
-
-html[data-ag-theme="classic"][data-ag-theme-mode="dark"],
-html[data-ag-theme="classic"][data-ag-theme-mode="dark"] body,
-html[data-ag-theme="classic"]:not([data-ag-theme-mode="light"]) body.dark,
-html[data-ag-theme="classic"]:not([data-ag-theme-mode="light"]) body.theme-dark,
-html[data-ag-theme="classic"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark {
-  --ag-theme-c-cache: #34D399;
-  --ag-theme-c-fresh: #4C8DFF;
-  --ag-theme-c-think: #A78BFA;
-  --ag-theme-c-resp: #D5D8E0;
-  --ag-theme-c-mcp: #F59E0B;
-  --ag-theme-c-wait: rgba(153, 158, 169, 0.38);
-  --ag-theme-c-cp: #38BDF8;
-  --ag-theme-c-curve: #4C8DFF;
-  --ag-theme-bar-radius: 2px;
-  --ag-theme-pill-radius: 7px;
-  --ag-theme-num-font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", sans-serif);
-  --ag-dk-seg-track: #0E0F12;
-  --ag-dk-card-bg: #1E2026;
-  --ag-classic-dk-bg: #15161A;
-  --ag-classic-dk-card: #1E2026;
-  --ag-classic-dk-track: #0E0F12;
-  --ag-classic-dk-pill: #282B33;
-  --ag-classic-dk-hover: #282B33;
-  --ag-classic-dk-pill-shadow: 0 2px 5px rgba(0, 0, 0, 0.36);
-}
+/* Classic (原生纯净) — Pane-Only Telemetry Dock Structural Polish
+ * Color tokens live in palette.json (compiled into TokenCSS). Loaded exclusively in PaneCSS.
+ */
 
 html[data-ag-theme="classic"] #ag-telemetry-dock {
-  background-color: var(--ag-classic-dk-bg);
+  background-color: var(--ag-dk-bg);
 }
 
 html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-sec {
-  background-color: var(--ag-classic-dk-card);
-  border: none !important;
+  border: none;
+}
+
+html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-sec:not(.is-flash) {
+  background-color: var(--ag-dk-card-bg);
 }
 
 html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-t {
@@ -67,21 +20,18 @@ html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-t {
 }
 
 html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-cpct,
-html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-ftotal b,
 html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-dtot {
   font-weight: 600;
   letter-spacing: -0.028em;
 }
 
-/* Borderless recessed tonal track + raised solid active block (zero double borders) */
 html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-pills {
-  background-color: var(--ag-classic-dk-track);
-  border: none !important;
+  background-color: var(--ag-dk-seg-track);
   box-shadow: none;
 }
 
 html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-pills button {
-  border: none !important;
+  border: none;
   color: var(--muted-foreground);
 }
 
@@ -90,52 +40,46 @@ html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-pills button:hover {
 }
 
 html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-pills button.is-active {
-  background-color: var(--ag-classic-dk-pill);
-  border: none !important;
+  background-color: var(--ag-dk-pill-active-bg);
+  border: none;
   color: var(--foreground);
   font-weight: 600;
-  box-shadow: var(--ag-classic-dk-pill-shadow);
+  box-shadow: var(--ag-dk-pill-active-shadow);
+}
+
+html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-pills button.is-active:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--ag-tt-accent);
 }
 
 html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-tseg {
-  background-color: var(--ag-classic-dk-track);
-  border: none !important;
+  background-color: var(--ag-dk-seg-track);
+  border: none;
+}
+
+html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-tseg:hover:not(.is-cur) {
+  background-color: var(--ag-dk-row-hover-bg);
 }
 
 html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-tseg.is-cur {
-  background-color: var(--ag-classic-dk-pill);
-  border: none !important;
-  box-shadow: var(--ag-classic-dk-pill-shadow);
+  background-color: var(--ag-dk-pill-active-bg);
+  border: none;
+  box-shadow: var(--ag-dk-pill-active-shadow);
 }
 
-html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-crow {
-  border-color: transparent !important;
-}
-
-html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-crow:hover {
-  background-color: var(--ag-classic-dk-hover);
-  border-color: transparent !important;
-}
-
-html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-crow.is-open {
-  background-color: var(--ag-classic-dk-hover);
-  border-color: transparent !important;
-}
-
+html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-crow,
 html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-frow {
-  border-color: transparent !important;
+  border-color: transparent;
 }
 
+html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-crow:hover,
+html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-crow.is-open,
 html[data-ag-theme="classic"] #ag-telemetry-dock .ag-dk-frow:hover {
-  background-color: var(--ag-classic-dk-hover);
-  border-color: transparent !important;
+  background-color: var(--ag-dk-row-hover-bg);
+  border-color: transparent;
 }
 
-html[data-ag-theme="classic"] #ag-telemetry-hover,
-html[data-ag-theme="classic"] #ag-live-metrics-tooltip {
-  --ag-tt-bg: var(--ag-menu-bg, var(--popover));
-  --ag-tt-border-strong: var(--ag-menu-border, var(--border));
-  background-color: var(--ag-menu-bg, var(--popover)) !important;
-  border-color: var(--ag-menu-border, var(--border)) !important;
-  box-shadow: var(--ag-menu-shadow) !important;
+html[data-ag-theme="classic"] #ag-telemetry-hover {
+  background-color: var(--ag-tt-bg);
+  border-color: var(--ag-tt-border);
+  box-shadow: var(--ag-tt-shadow);
 }

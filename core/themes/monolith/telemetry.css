@@ -1,287 +1,65 @@
-/* ==========================================================================
-   印象厚涂 (Monolith) — Painterly Oil-Pigment Telemetry
-   Dark: Refined Tuscan Olive-Ink (#0B0F0C / #121713 / #1B221C / #262F27)
-   Light: Sunlit Gallery Linen (#EDEAE0 / #F8F5EE / #F1EDE4 / #E3DDD0)
-   All selectors strictly scoped under html[data-ag-theme="monolith"]
-   ========================================================================== */
+/* 印象厚涂 (Monolith) — Pane-Only Telemetry Dock Structural & Oil-Pigment Bar Polish
+ * Color tokens live in palette.json (compiled into TokenCSS). Loaded exclusively in PaneCSS.
+ */
 
-/* 1. Painterly Oil-Pigment Telemetry Bridge Tokens — Dark (精修托斯卡纳橄榄墨) */
-html[data-ag-theme="monolith"][data-ag-theme-mode="dark"],
-html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body,
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark,
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.theme-dark,
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark {
-  --ag-theme-c-cache: #68C294;
-  --ag-theme-c-fresh: #EBBF58;
-  --ag-theme-c-think: #E25B7E;
-  --ag-theme-c-out: #EC8C52;
-  --ag-theme-c-resp: #EC8C52;
-  --ag-theme-c-mcp: #A884DC;
-  --ag-theme-c-wait: rgba(137, 150, 135, 0.34);
-  --ag-theme-c-cp: #6EA6E8;
-  --ag-theme-c-curve: #E25B7E;
-  --chart-1: #EBBF58;
-  --chart-2: #68C294;
-  --chart-3: #E25B7E;
-  --chart-4: #EC8C52;
-  --chart-5: #6EA6E8;
-  --chart-6: #A884DC;
-  --ag-theme-bar-radius: 2px;
-  --ag-theme-pill-radius: 7px;
-  --ag-theme-num-font: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Inter', -apple-system, sans-serif;
-}
-
-/* Direct container tokens — Dark */
-html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #D3DBD0;
-  --ag-lm-ink-3: #899687;
-  --ag-lm-hover: #262F27;
-  --ag-lm-open: #303B31;
-  --ag-lm-sep: rgba(211, 219, 208, 0.12);
-  --ag-lm-ring-trk: rgba(211, 219, 208, 0.14);
-  --ag-lm-ring: #68C294;
-  --ag-lm-warn: #EBBF58;
-  --ag-lm-crit: #F06A6A;
-  --ag-lm-cp: #A884DC;
-  --ag-lm-warn-bg: rgba(235, 191, 88, 0.16);
-  --ag-lm-crit-bg: rgba(240, 106, 106, 0.16);
-  --ag-lm-shim: rgba(104, 194, 148, 0.54);
-  --ag-lm-shim-hi: #94D9B4;
-  --ag-lm-shim-cp: rgba(168, 132, 220, 0.56);
-  --ag-lm-shim-cp-hi: #D4BEF5;
-  --ag-lm-shim-slow: rgba(235, 191, 88, 0.56);
-  --ag-lm-shim-slow-hi: #FAE2A0;
-  --ag-lm-shim-err: rgba(240, 106, 106, 0.58);
-  --ag-lm-shim-err-hi: #FFA8A8;
-}
-
-html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] body :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  --ag-tt-bg: #1F2720;
-  --ag-dk-bg: #121713;
-  --ag-dk-card-bg: #1B221C;
-  --ag-dk-surface-deep: #0B0F0C;
-  --ag-dk-seg-track: #0B0F0C;
-  --ag-dk-track-bg: #0B0F0C;
-  --ag-dk-pill-active-bg: #262F27;
-  --ag-dk-pill-active-shadow: 0 2px 6px -2px rgba(4, 7, 5, 0.52);
-  --ag-tt-border: transparent;
-  --ag-tt-border-strong: rgba(211, 219, 208, 0.12);
-  --ag-tt-shadow: 0 18px 42px -12px rgba(4, 7, 5, 0.76);
-  --ag-tt-surface: #1B221C;
-  --ag-tt-surface-hover: #262F27;
-  --ag-tt-surface-active: #303B31;
-  --ag-tt-hairline: rgba(211, 219, 208, 0.09);
-  --ag-tt-ink: #F4F6F0;
-  --ag-tt-ink-2: #D3DBD0;
-  --ag-tt-ink-3: #899687;
-  --ag-tt-ink-4: #6F7D6E;
-  --ag-tt-track: #0B0F0C;
-  --ag-tt-accent: #E25B7E;
-  --ag-tt-accent-fg: #FFF8FA;
-  --ag-tt-accent-bg: rgba(226, 91, 126, 0.16);
-  --ag-c-cache: #68C294;
-  --ag-c-fresh: #EBBF58;
-  --ag-c-think: #E25B7E;
-  --ag-c-out: #EC8C52;
-  --ag-c-resp: #EC8C52;
-  --ag-c-mcp: #A884DC;
-  --ag-c-wait: rgba(137, 150, 135, 0.34);
-  --ag-c-cp: #6EA6E8;
-  --ag-c-curve: #E25B7E;
-  --ag-c-warn: #EBBF58;
-  --ag-c-warn-bg: rgba(235, 191, 88, 0.16);
-  --ag-c-warn-border: transparent;
-  --ag-c-crit: #F06A6A;
-  --ag-c-crit-bg: rgba(240, 106, 106, 0.16);
-  --ag-c-crit-border: transparent;
-  --ag-dk-bar-radius: 2px;
-  --ag-dk-pill-radius: 7px;
-  --ag-dk-num-font: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Inter', -apple-system, sans-serif;
-  --ag-bar-grad-viridian: linear-gradient(180deg, #82D4AA 0%, #68C294 50%, #4C9E74 100%);
-  --ag-bar-grad-cadmium: linear-gradient(180deg, #F5D27B 0%, #EBBF58 50%, #C89A38 100%);
-  --ag-bar-grad-rose: linear-gradient(180deg, #F07696 0%, #E25B7E 50%, #C23E61 100%);
-  --ag-bar-grad-tangerine: linear-gradient(180deg, #F5A775 0%, #EC8C52 50%, #CE7038 100%);
-  --ag-bar-grad-violet: linear-gradient(180deg, #BEA0EA 0%, #A884DC 50%, #8B67C2 100%);
-}
-
-/* 2. Painterly Oil-Pigment Telemetry Bridge Tokens — Light (日光花园) */
-html[data-ag-theme="monolith"][data-ag-theme-mode="light"],
-html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body,
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]),
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) {
-  --ag-theme-c-cache: #2A8E70;
-  --ag-theme-c-fresh: #CC8E18;
-  --ag-theme-c-think: #D8486B;
-  --ag-theme-c-out: #D96A2C;
-  --ag-theme-c-resp: #D96A2C;
-  --ag-theme-c-mcp: #8254BE;
-  --ag-theme-c-wait: rgba(104, 110, 100, 0.26);
-  --ag-theme-c-cp: #2F76C4;
-  --ag-theme-c-curve: #D8486B;
-  --chart-1: #CC8E18;
-  --chart-2: #2A8E70;
-  --chart-3: #D8486B;
-  --chart-4: #D96A2C;
-  --chart-5: #2F76C4;
-  --chart-6: #8254BE;
-  --ag-theme-bar-radius: 2px;
-  --ag-theme-pill-radius: 7px;
-  --ag-theme-num-font: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Inter', -apple-system, sans-serif;
-}
-
-/* Direct container tokens — Light */
-html[data-ag-theme="monolith"][data-ag-theme-mode="light"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #191C18;
-  --ag-lm-ink-3: #686E64;
-  --ag-lm-hover: #F1EDE4;
-  --ag-lm-open: #E3DDD0;
-  --ag-lm-sep: rgba(25, 28, 24, 0.11);
-  --ag-lm-ring-trk: rgba(25, 28, 24, 0.12);
-  --ag-lm-ring: #2A8E70;
-  --ag-lm-warn: #CC8E18;
-  --ag-lm-crit: #C93B4A;
-  --ag-lm-cp: #8254BE;
-  --ag-lm-warn-bg: rgba(204, 142, 24, 0.13);
-  --ag-lm-crit-bg: rgba(201, 59, 74, 0.11);
-  --ag-lm-shim: rgba(42, 142, 112, 0.50);
-  --ag-lm-shim-hi: #2A8E70;
-  --ag-lm-shim-cp: rgba(130, 84, 190, 0.52);
-  --ag-lm-shim-cp-hi: #8254BE;
-  --ag-lm-shim-slow: rgba(204, 142, 24, 0.54);
-  --ag-lm-shim-slow-hi: #CC8E18;
-  --ag-lm-shim-err: rgba(201, 59, 74, 0.56);
-  --ag-lm-shim-err-hi: #C93B4A;
-}
-
-html[data-ag-theme="monolith"][data-ag-theme-mode="light"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="monolith"][data-ag-theme-mode="light"] body :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="monolith"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  --ag-tt-bg: #FDFCF8;
-  --ag-dk-bg: #F8F5EE;
-  --ag-dk-card-bg: #F1EDE4;
-  --ag-dk-surface-deep: #EDEAE0;
-  --ag-dk-seg-track: #EDEAE0;
-  --ag-dk-track-bg: #EDEAE0;
-  --ag-dk-pill-active-bg: #FDFCF8;
-  --ag-dk-pill-active-shadow: 0 2px 6px -2px rgba(42, 36, 26, 0.14);
-  --ag-tt-border: transparent;
-  --ag-tt-border-strong: rgba(25, 28, 24, 0.10);
-  --ag-tt-shadow: 0 12px 28px -8px rgba(42, 36, 26, 0.16), 0 2px 6px -2px rgba(42, 36, 26, 0.08);
-  --ag-tt-surface: #F1EDE4;
-  --ag-tt-surface-hover: #E3DDD0;
-  --ag-tt-surface-active: #FDFCF8;
-  --ag-tt-hairline: rgba(25, 28, 24, 0.08);
-  --ag-tt-ink: #191C18;
-  --ag-tt-ink-2: #3E433B;
-  --ag-tt-ink-3: #686E64;
-  --ag-tt-ink-4: #787E73;
-  --ag-tt-track: #EDEAE0;
-  --ag-tt-accent: #D8486B;
-  --ag-tt-accent-fg: #FFFFFF;
-  --ag-tt-accent-bg: rgba(216, 72, 107, 0.11);
-  --ag-c-cache: #2A8E70;
-  --ag-c-fresh: #CC8E18;
-  --ag-c-think: #D8486B;
-  --ag-c-out: #D96A2C;
-  --ag-c-resp: #D96A2C;
-  --ag-c-mcp: #8254BE;
-  --ag-c-wait: rgba(104, 110, 100, 0.26);
-  --ag-c-cp: #2F76C4;
-  --ag-c-curve: #D8486B;
-  --ag-c-warn: #CC8E18;
-  --ag-c-warn-bg: rgba(204, 142, 24, 0.13);
-  --ag-c-warn-border: transparent;
-  --ag-c-crit: #C93B4A;
-  --ag-c-crit-bg: rgba(201, 59, 74, 0.11);
-  --ag-c-crit-border: transparent;
-  --ag-dk-bar-radius: 2px;
-  --ag-dk-pill-radius: 7px;
-  --ag-dk-num-font: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Inter', -apple-system, sans-serif;
-  --ag-bar-grad-viridian: linear-gradient(180deg, #42AA8B 0%, #2A8E70 50%, #1F7058 100%);
-  --ag-bar-grad-cadmium: linear-gradient(180deg, #E2A832 0%, #CC8E18 50%, #A8720E 100%);
-  --ag-bar-grad-rose: linear-gradient(180deg, #E86082 0%, #D8486B 50%, #B83052 100%);
-  --ag-bar-grad-tangerine: linear-gradient(180deg, #EB8348 0%, #D96A2C 50%, #B6511A 100%);
-  --ag-bar-grad-violet: linear-gradient(180deg, #9C70D4 0%, #8254BE 50%, #683E9E 100%);
-}
-
-/* 3. Borderless 4-Level Tonal Telemetry Dock (#ag-telemetry-dock — ZERO double borders, zero blur) */
 html[data-ag-theme="monolith"] #ag-telemetry-dock {
-  background-color: var(--ag-dk-bg) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  border: none !important;
-  border-radius: 0 !important;
+  background-color: var(--ag-dk-bg);
+  background-image: none;
+  border: none;
+  border-radius: 0;
 }
 
-/* Distinct 5-pigment stepped impasto gradient bars (Viridian · Cadmium Yellow · Alizarin Rose · Burnt Tangerine · Iris Violet) */
-html[data-ag-theme="monolith"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-cache,
-html[data-ag-theme="monolith"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-compacted,
+/* 5-Pigment Stepped Impasto Gradient Bars (Viridian · Cadmium · Rose · Tangerine · Violet) */
+html[data-ag-theme="monolith"] :is(#ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-cache,
 html[data-ag-theme="monolith"] #ag-telemetry-dock i.ag-c-ctx-tools {
-  background-color: var(--ag-c-cache) !important;
-  background-image: var(--ag-bar-grad-viridian) !important;
+  background-color: var(--ag-c-cache);
+  background-image: var(--ag-bar-grad-viridian);
 }
 
-html[data-ag-theme="monolith"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-fresh,
-html[data-ag-theme="monolith"] #ag-telemetry-dock i.ag-c-ctx-msg,
+html[data-ag-theme="monolith"] :is(#ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-compacted {
+  background-color: var(--ag-c-cp);
+  background-image: none;
+}
+
+html[data-ag-theme="monolith"] :is(#ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-fresh,
+html[data-ag-theme="monolith"] #ag-telemetry-dock i.ag-c-ctx-msg {
+  background-color: var(--ag-c-fresh);
+  background-image: var(--ag-bar-grad-cadmium);
+}
+
+html[data-ag-theme="monolith"] :is(#ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-think,
 html[data-ag-theme="monolith"] #ag-telemetry-dock i.ag-c-ctx-sys {
-  background-color: var(--ag-c-fresh) !important;
-  background-image: var(--ag-bar-grad-cadmium) !important;
+  background-color: var(--ag-c-think);
+  background-image: var(--ag-bar-grad-rose);
 }
 
-html[data-ag-theme="monolith"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-think {
-  background-color: var(--ag-c-think) !important;
-  background-image: var(--ag-bar-grad-rose) !important;
+html[data-ag-theme="monolith"] :is(#ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-resp {
+  background-color: var(--ag-c-resp);
+  background-image: var(--ag-bar-grad-tangerine);
 }
 
-html[data-ag-theme="monolith"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-resp {
-  background-color: var(--ag-c-resp) !important;
-  background-image: var(--ag-bar-grad-tangerine) !important;
-}
-
-html[data-ag-theme="monolith"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-mcp,
 html[data-ag-theme="monolith"] #ag-telemetry-dock i.ag-c-ctx-mcp {
-  background-color: var(--ag-c-mcp) !important;
-  background-image: var(--ag-bar-grad-violet) !important;
+  background-color: var(--ag-c-mcp);
+  background-image: var(--ag-bar-grad-violet);
 }
 
-html[data-ag-theme="monolith"] #ag-telemetry-dock-btn.is-active {
-  background-color: var(--ag-dk-pill-active-bg) !important;
-  background-image: none !important;
-  color: var(--ag-tt-ink) !important;
-  border: none !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-
-/* Borderless L2 Tonal Section Blocks (separated by tonal fill, ZERO wireframe dividers) */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-sec:not(.is-flash) {
-  background-color: var(--ag-dk-card-bg) !important;
+  background-color: var(--ag-dk-card-bg);
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-sec {
-  border: none !important;
-  border-bottom: none !important;
+  border: none;
 }
 
-/* Curated gallery section headers with discrete Cadmium Yellow pigment dot */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-t {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.12em !important;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--ag-tt-ink-3) !important;
+  color: var(--ag-tt-ink-3);
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-t::before {
@@ -295,20 +73,21 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-t::before {
   flex-shrink: 0;
 }
 
-/* Monumental tabular hero figures */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-cpct {
   font-family: var(--ag-dk-num-font);
-  font-size: clamp(19px, 3.6cqh, 23px) !important;
-  font-weight: 600 !important;
-  letter-spacing: -0.03em !important;
+  font-weight: 600;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 
-html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-ftotal b {
+html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-cpct:not(.is-cp) {
+  font-size: clamp(19px, 3.6cqh, 23px);
+}
+
+html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-dtot {
   font-family: var(--ag-dk-num-font);
-  font-size: clamp(17px, 3.2cqh, 21px) !important;
-  font-weight: 600 !important;
-  letter-spacing: -0.03em !important;
+  font-weight: 600;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -316,17 +95,16 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock :is(.ag-dk-cratio, .ag-dk-ctok
   font-variant-numeric: tabular-nums;
 }
 
-/* Borderless recessed L0 data gauge & oil-pigment bars */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-cbar {
   height: 10px;
-  border-radius: 3px !important;
-  border: none !important;
-  background-color: var(--ag-dk-track-bg) !important;
+  border-radius: 3px;
+  border: none;
+  background-color: var(--ag-dk-track-bg);
   overflow: hidden;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-cbar > i {
-  border-radius: 1px !important;
+  border-radius: 1px;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tick {
@@ -335,32 +113,14 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tick {
   opacity: 0.52;
 }
 
-html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-bar rect,
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-fband rect,
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-fempty {
-  rx: 2 !important;
-  ry: 2 !important;
-}
-
-/* Precision oil-pigment trend curve & gallery grid */
-html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-svg {
-  --ag-ctx-col: var(--ag-c-curve);
-}
-
-html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-svg[data-level="warn"] {
-  --ag-ctx-col: var(--ag-c-warn);
-}
-
-html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-svg[data-level="crit"] {
-  --ag-ctx-col: var(--ag-c-crit);
-}
-
-html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-svg[data-level="compacted"] {
-  --ag-ctx-col: var(--ag-c-cp);
+  rx: 2;
+  ry: 2;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-line {
-  stroke: var(--ag-ctx-col) !important;
+  stroke: var(--ag-ctx-col);
   stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -368,98 +128,110 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-line {
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-area {
-  fill: var(--ag-ctx-col) !important;
+  fill: var(--ag-ctx-col);
   fill-opacity: 0.13;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-dot {
-  stroke: var(--ag-ctx-col) !important;
+  stroke: var(--ag-ctx-col);
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-u-grid {
   stroke: var(--ag-tt-hairline);
 }
 
-/* Borderless Tonal Segmented Switches — L0 Recessed Track + L3 Raised Solid Active Block (ZERO Double Borders, ZERO Single-Side Bars) */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-pills {
-  border-radius: var(--ag-dk-pill-radius, 7px) !important;
-  border: none !important;
+  border-radius: var(--ag-dk-pill-radius, 7px);
   padding: 2.5px;
   gap: 2px;
-  background-color: var(--ag-dk-seg-track) !important;
+  background-color: var(--ag-dk-seg-track);
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-pills button {
-  border-radius: 5px !important;
-  border: none !important;
-  border-color: transparent !important;
+  border-radius: 5px;
+  border: none;
   padding: 2.5px 8px;
-  letter-spacing: 0.03em !important;
-  font-weight: 500 !important;
+  letter-spacing: 0.03em;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: var(--ag-tt-ink-3) !important;
-  background-image: none !important;
-  box-shadow: none !important;
+  color: var(--ag-tt-ink-3);
+  background-image: none;
+}
+
+html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-pills button:not(:focus-visible) {
+  box-shadow: none;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-pills button:hover:not(.is-active) {
-  color: var(--ag-tt-ink) !important;
-  background-color: var(--ag-tt-surface-hover) !important;
+  color: var(--ag-tt-ink);
+  background-color: var(--ag-tt-surface-hover);
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-pills button.is-active {
-  background-color: var(--ag-dk-pill-active-bg) !important;
-  background-image: none !important;
-  color: var(--ag-tt-ink) !important;
-  font-weight: 600 !important;
-  border: none !important;
-  border-color: transparent !important;
-  box-shadow: var(--ag-dk-pill-active-shadow) !important;
+  background-color: var(--ag-dk-pill-active-bg);
+  background-image: none;
+  color: var(--ag-tt-ink);
+  font-weight: 600;
+  border: none;
+  box-shadow: var(--ag-dk-pill-active-shadow);
 }
 
-/* Timeline scrubber */
+html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-pills button.is-active:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--ag-tt-accent);
+}
+
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tlbar,
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tlthumb {
-  border-radius: 2px !important;
+  border-radius: 2px;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tseg {
-  border-radius: 3px !important;
+  border-radius: 3px;
 }
 
-html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tseg.is-cur .ag-dk-tlbl {
+html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tlbl[data-cur="1"],
+html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tlbl.is-hover {
   color: var(--ag-tt-ink) !important;
+}
+
+html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-tlbl[data-cur="1"] {
   font-weight: 600 !important;
 }
 
-/* Painter pigment swatches & borderless tonal data rows (ZERO Wireframes, ZERO Single-Side Bars) */
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-csq,
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-fname i,
 html[data-ag-theme="monolith"] #ag-telemetry-hover .ag-hc-dot {
-  border-radius: 2px !important;
+  border-radius: 2px;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-crow {
-  border-radius: var(--ag-dk-pill-radius, 7px) !important;
-  border: none !important;
+  border-radius: var(--ag-dk-pill-radius, 7px);
+  border: none;
+}
+
+html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-crow:hover {
+  background-color: var(--ag-tt-surface-hover);
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-crow.is-open {
-  background-color: var(--ag-tt-surface-active) !important;
-  color: var(--ag-tt-ink) !important;
-  border: none !important;
-  box-shadow: none !important;
+  background-color: var(--ag-tt-surface-active);
+  color: var(--ag-tt-ink);
+  border: none;
+}
+
+html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-crow.is-open:not(:focus-visible) {
+  box-shadow: none;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-csub {
-  border-radius: var(--ag-dk-pill-radius, 7px) !important;
-  border: none !important;
-  background-color: var(--ag-dk-surface-deep) !important;
+  border-radius: var(--ag-dk-pill-radius, 7px);
+  border: none;
+  background-color: var(--ag-dk-surface-deep);
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-frow {
-  border-radius: var(--ag-dk-pill-radius, 7px) !important;
-  border: none !important;
+  border-radius: var(--ag-dk-pill-radius, 7px);
+  border: none;
   background-color: var(--ag-dk-surface-deep);
 }
 
@@ -471,55 +243,39 @@ html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="ca
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="fresh"] .ag-dk-frow[data-ag-fkey="fresh"],
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="think"] .ag-dk-frow[data-ag-fkey="think"],
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="resp"] .ag-dk-frow[data-ag-fkey="resp"] {
-  background-color: var(--ag-tt-surface-active) !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
+  background-color: var(--ag-tt-surface-active);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock :is(.ag-dk-fbadge, .ag-dk-pin) {
-  border-radius: var(--ag-dk-pill-radius, 7px) !important;
-  border: none !important;
-  box-shadow: none !important;
+  border-radius: var(--ag-dk-pill-radius, 7px);
+  border: none;
 }
 
-html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-fbadge.is-good,
-html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-fbadge.is-warn {
-  border-color: transparent !important;
+html[data-ag-theme="monolith"] #ag-telemetry-dock :is(.ag-dk-fbadge, .ag-dk-pin:not(:focus-visible)) {
+  box-shadow: none;
+}
+
+html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-fbadge:not(.is-good):not(.is-warn) {
+  background-color: var(--ag-dk-surface-deep);
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-dock .ag-dk-ffoot {
-  border-top: none !important;
+  border-top: none;
 }
 
-/* 4. Live Metrics Pill, Floating Tooltip & Turn Hover Card */
-html[data-ag-theme="monolith"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-row-mode="bottom"]:not([data-ag-probe="1"]) {
-  border-top: 1px solid var(--ag-hairline) !important;
+html[data-ag-theme="monolith"] #ag-telemetry-hover {
+  border-radius: var(--ag-dk-pill-radius, 7px);
+  border: 1px solid var(--ag-tt-border-strong);
+  background-image: none;
 }
 
-html[data-ag-theme="monolith"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) :is(#ag-live-metrics-text, .ag-live-metrics-text),
-html[data-ag-theme="monolith"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) .ag-lm-ring-btn,
-html[data-ag-theme="monolith"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) .ag-lm-state:not(:empty) {
-  border-radius: var(--ag-dk-pill-radius, 7px) !important;
-}
-
-html[data-ag-theme="monolith"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) .ag-lm-ring-arc {
-  stroke-linecap: round;
-}
-
-html[data-ag-theme="monolith"] :is(#ag-live-metrics-tooltip, #ag-telemetry-hover) {
-  border-radius: var(--ag-dk-pill-radius, 7px) !important;
-  border: 1px solid var(--ag-tt-border-strong) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-html[data-ag-theme="monolith"] #ag-live-metrics-tooltip .ag-tt-live-chip,
 html[data-ag-theme="monolith"] #ag-telemetry-hover .ag-hc-tag {
-  border-radius: var(--ag-dk-pill-radius, 7px) !important;
-  border: none !important;
+  border-radius: var(--ag-dk-pill-radius, 7px);
+  border: none;
 }
 
 html[data-ag-theme="monolith"] #ag-telemetry-hover .ag-hc-wf {
-  border-radius: 2px !important;
+  border-radius: 2px;
 }

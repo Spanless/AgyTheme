@@ -1,271 +1,16 @@
-/* 宣纸朱砂 (Washi v9) — Borderless Tonal Color-Block Telemetry Dock & Song Mineral Pigments
- * Authentic Song Mineral Series: 石青 (Lapis Ultramarine) · 藤黄 (Imperial Gold) ·
- * 胭脂 (Song Crimson-Rose) · 朱砂 (Cinnabar Vermilion) · 雄黄 (Realgar Amber)
- * 4-Level Tonal Dock (#0C0C0E / #141417 / #1B1A1F / #27252B dark; #ECE6DA / #FAF7F0 / #F3EDE2 / #FFFFFF light)
- * ZERO double borders, ZERO wireframe section cages, ZERO cyan/green.
- * Scoped strictly under html[data-ag-theme="washi"]
+/* 宣墨 (Washi) — Pane-Only Telemetry Dock Structural & Song Mineral Bar Polish
+ * Color tokens live in palette.json (compiled into TokenCSS). Loaded exclusively in PaneCSS.
  */
 
-/* ============================================================================
- * Light Mode Tokens — 御窑宣纸色块 (#ECE6DA / #FAF7F0 / #F3EDE2 / #FFFFFF)
- * ============================================================================ */
-
-html[data-ag-theme="washi"][data-ag-theme-mode="light"],
-html[data-ag-theme="washi"][data-ag-theme-mode="light"] body,
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]),
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark),
-html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]),
-html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) body,
-html[data-ag-theme="washi"][data-ag-theme-mode="light"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="washi"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Shared Theme Chart Bridge Tokens — Song Mineral Pigments (石青·藤黄·胭脂·朱砂·雄黄, ZERO Cyan/Green) */
-  --ag-theme-c-cache: #2B60C8;
-  --ag-theme-c-fresh: #C98A14;
-  --ag-theme-c-think: #C44560;
-  --ag-theme-c-resp: #D93E1E;
-  --ag-theme-c-mcp: #D96B16;
-  --ag-theme-c-wait: rgba(102, 94, 84, 0.26);
-  --ag-theme-c-cp: #2B60C8;
-  --ag-theme-c-curve: #D93E1E;
-  --ag-theme-bar-radius: 2px;
-  --ag-theme-pill-radius: 6px;
-  --ag-theme-num-font: 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif;
-
-  /* 4-Level Borderless Tonal Surface Tokens (Zero Radial Glow, Zero Wireframe Outlines) */
-  --ag-dk-bar-radius: 2px;
-  --ag-dk-pill-radius: 6px;
-  --ag-dk-num-font: var(--ag-theme-num-font);
-  --ag-tt-bg: #FFFFFF;
-  --ag-dk-bg: #ECE6DA;
-  --ag-dk-surface-deep: #ECE6DA;
-  --ag-dk-seg-track: #ECE6DA;
-  --ag-dk-card-bg: #FAF7F0;
-  --ag-dk-card-hover-bg: #FFFFFF;
-  --ag-dk-row-hover-bg: #F3EDE2;
-  --ag-dk-row-active-bg: #ECE6DA;
-  --ag-dk-frow-bg: #F3EDE2;
-  --ag-dk-frow-active-bg: #FFFFFF;
-  --ag-dk-glow: none;
-  --ag-tt-border: rgba(24, 20, 16, 0.10);
-  --ag-tt-border-strong: rgba(24, 20, 16, 0.16);
-  --ag-tt-shadow: 0 16px 38px -6px rgba(24, 20, 16, 0.13), 0 2px 8px -2px rgba(24, 20, 16, 0.06);
-  --ag-tt-surface: #F3EDE2;
-  --ag-tt-surface-hover: #ECE6DA;
-  --ag-tt-surface-active: #ECE6DA;
-  --ag-tt-hairline: rgba(24, 20, 16, 0.075);
-  --ag-tt-ink: #161412;
-  --ag-tt-ink-2: #3E3831;
-  --ag-tt-ink-3: #665E54;
-  --ag-tt-ink-4: #787065;
-  --ag-tt-track: #ECE6DA;
-  --ag-tt-accent: #D93E1E;
-  --ag-tt-accent-fg: #FFFFFF;
-  --ag-tt-accent-bg: rgba(217, 62, 30, 0.10);
-  --ag-c-wait: rgba(102, 94, 84, 0.26);
-  --ag-c-think: #C44560;
-  --ag-c-resp: #D93E1E;
-  --ag-c-cache: #2B60C8;
-  --ag-c-fresh: #C98A14;
-  --ag-c-mcp: #D96B16;
-  --ag-c-cp: #2B60C8;
-  --ag-c-curve: #D93E1E;
-  --ag-c-warn: #B87A10;
-  --ag-c-warn-bg: rgba(201, 138, 20, 0.13);
-  --ag-c-warn-border: transparent;
-  --ag-c-crit: #C43124;
-  --ag-c-crit-bg: rgba(196, 49, 36, 0.11);
-  --ag-c-crit-border: transparent;
-
-  /* Stepped Song Mineral Bar Gradients (石青 / 藤黄 / 胭脂 / 雄黄 / 朱砂) */
-  --ag-bar-lapis: linear-gradient(180deg, #4376DC 0%, #2B60C8 55%, #1E4DA9 100%);
-  --ag-bar-gold: linear-gradient(180deg, #DDA027 0%, #C98A14 55%, #AE740B 100%);
-  --ag-bar-rose: linear-gradient(180deg, #D95B76 0%, #C44560 55%, #A9354E 100%);
-  --ag-bar-amber: linear-gradient(180deg, #ED802B 0%, #D96B16 55%, #BE580C 100%);
-  --ag-bar-vermilion: linear-gradient(180deg, #EC5333 0%, #D93E1E 55%, #BE3114 100%);
-
-  /* Borderless Segmented Switch Track & Raised Active Block */
-  --ag-dk-pill-tray-bg: #ECE6DA;
-  --ag-dk-pill-hover-bg: #F3EDE2;
-  --ag-dk-pill-active-bg: #FFFFFF;
-  --ag-dk-pill-active-shadow: 0 1px 3px rgba(24, 20, 16, 0.09);
-  --ag-tt-pill-shadow: 0 1px 3px rgba(24, 20, 16, 0.09);
-}
-
-/* ============================================================================
- * Dark Mode Tokens — 松烟墨色块 (#0C0C0E / #141417 / #1B1A1F / #27252B)
- * ============================================================================ */
-
-html[data-ag-theme="washi"][data-ag-theme-mode="dark"],
-html[data-ag-theme="washi"][data-ag-theme-mode="dark"] body,
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body.dark,
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body.theme-dark,
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark,
-html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"],
-html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body,
-html[data-ag-theme="washi"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn),
-html[data-ag-theme="washi"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover, #ag-telemetry-dock-btn) {
-  /* Shared Theme Chart Bridge Tokens — Song Mineral Pigments (石青·藤黄·胭脂·朱砂·雄黄, ZERO Cyan/Green) */
-  --ag-theme-c-cache: #4F8FF7;
-  --ag-theme-c-fresh: #F2BE42;
-  --ag-theme-c-think: #E87084;
-  --ag-theme-c-resp: #F25C3B;
-  --ag-theme-c-mcp: #F59245;
-  --ag-theme-c-wait: rgba(166, 159, 149, 0.34);
-  --ag-theme-c-cp: #4F8FF7;
-  --ag-theme-c-curve: #F25C3B;
-  --ag-theme-bar-radius: 2px;
-  --ag-theme-pill-radius: 6px;
-  --ag-theme-num-font: 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif;
-
-  /* 4-Level Borderless Tonal Surface Tokens (Zero Radial Glow, Zero Wireframe Outlines) */
-  --ag-dk-bar-radius: 2px;
-  --ag-dk-pill-radius: 6px;
-  --ag-dk-num-font: var(--ag-theme-num-font);
-  --ag-tt-bg: #222127;
-  --ag-dk-bg: #0C0C0E;
-  --ag-dk-surface-deep: #0C0C0E;
-  --ag-dk-seg-track: #0C0C0E;
-  --ag-dk-card-bg: #141417;
-  --ag-dk-card-hover-bg: #27252B;
-  --ag-dk-row-hover-bg: #1B1A1F;
-  --ag-dk-row-active-bg: #27252B;
-  --ag-dk-frow-bg: #1B1A1F;
-  --ag-dk-frow-active-bg: #27252B;
-  --ag-dk-glow: none;
-  --ag-tt-border: rgba(255, 244, 226, 0.10);
-  --ag-tt-border-strong: rgba(255, 244, 226, 0.14);
-  --ag-tt-shadow: 0 22px 48px -8px rgba(0, 0, 0, 0.78), 0 4px 12px rgba(0, 0, 0, 0.44);
-  --ag-tt-surface: #1B1A1F;
-  --ag-tt-surface-hover: #27252B;
-  --ag-tt-surface-active: #27252B;
-  --ag-tt-hairline: rgba(250, 248, 245, 0.065);
-  --ag-tt-ink: #FAF8F5;
-  --ag-tt-ink-2: #DDD8D0;
-  --ag-tt-ink-3: #A69F95;
-  --ag-tt-ink-4: #898279;
-  --ag-tt-track: #0C0C0E;
-  --ag-tt-accent: #F25C3B;
-  --ag-tt-accent-fg: #FFFFFF;
-  --ag-tt-accent-bg: rgba(242, 92, 59, 0.18);
-  --ag-c-wait: rgba(166, 159, 149, 0.34);
-  --ag-c-think: #E87084;
-  --ag-c-resp: #F25C3B;
-  --ag-c-cache: #4F8FF7;
-  --ag-c-fresh: #F2BE42;
-  --ag-c-mcp: #F59245;
-  --ag-c-cp: #4F8FF7;
-  --ag-c-curve: #F25C3B;
-  --ag-c-warn: #F2BE42;
-  --ag-c-warn-bg: rgba(242, 190, 66, 0.16);
-  --ag-c-warn-border: transparent;
-  --ag-c-crit: #F05A50;
-  --ag-c-crit-bg: rgba(240, 90, 80, 0.18);
-  --ag-c-crit-border: transparent;
-
-  /* Stepped Song Mineral Bar Gradients (石青 / 藤黄 / 胭脂 / 雄黄 / 朱砂) */
-  --ag-bar-lapis: linear-gradient(180deg, #6EA5FF 0%, #4F8FF7 55%, #3774DC 100%);
-  --ag-bar-gold: linear-gradient(180deg, #FBD266 0%, #F2BE42 55%, #D6A126 100%);
-  --ag-bar-rose: linear-gradient(180deg, #F48EA0 0%, #E87084 55%, #CC556A 100%);
-  --ag-bar-amber: linear-gradient(180deg, #FDA965 0%, #F59245 55%, #D9772B 100%);
-  --ag-bar-vermilion: linear-gradient(180deg, #FF795A 0%, #F25C3B 55%, #D44425 100%);
-
-  /* Borderless Segmented Switch Track & Raised Active Block */
-  --ag-dk-pill-tray-bg: #0C0C0E;
-  --ag-dk-pill-hover-bg: #1B1A1F;
-  --ag-dk-pill-active-bg: #27252B;
-  --ag-dk-pill-active-shadow: 0 1px 3px rgba(0, 0, 0, 0.36);
-  --ag-tt-pill-shadow: 0 1px 3px rgba(0, 0, 0, 0.36);
-}
-
-/* ============================================================================
- * Live Metrics Status Pill (#ag-live-metrics-pill) — Light & Dark Integration
- * ============================================================================ */
-
-html[data-ag-theme="washi"][data-ag-theme-mode="light"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #3E3831;
-  --ag-lm-ink-3: #665E54;
-  --ag-lm-hover: #F3EDE2;
-  --ag-lm-open: #E7DFD1;
-  --ag-lm-sep: rgba(24, 20, 16, 0.14);
-  --ag-lm-ring-trk: rgba(24, 20, 16, 0.13);
-  --ag-lm-ring: #2B60C8;
-  --ag-lm-warn: #B87A10;
-  --ag-lm-crit: #C43124;
-  --ag-lm-cp: #2B60C8;
-  --ag-lm-warn-bg: rgba(201, 138, 20, 0.13);
-  --ag-lm-crit-bg: rgba(196, 49, 36, 0.11);
-  --ag-lm-shim: rgba(62, 56, 49, 0.56);
-  --ag-lm-shim-hi: #D93E1E;
-  --ag-lm-shim-cp: rgba(43, 96, 200, 0.56);
-  --ag-lm-shim-cp-hi: #2B60C8;
-  --ag-lm-shim-slow: rgba(184, 122, 16, 0.60);
-  --ag-lm-shim-slow-hi: #B87A10;
-  --ag-lm-shim-err: rgba(196, 49, 36, 0.62);
-  --ag-lm-shim-err-hi: #C43124;
-}
-
-html[data-ag-theme="washi"][data-ag-theme-mode="dark"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body.dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill),
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) body.theme-dark :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
-  --ag-lm-ink: #DDD8D0;
-  --ag-lm-ink-3: #A69F95;
-  --ag-lm-hover: #27252B;
-  --ag-lm-open: #28262D;
-  --ag-lm-sep: rgba(250, 248, 245, 0.14);
-  --ag-lm-ring-trk: rgba(250, 248, 245, 0.16);
-  --ag-lm-ring: #4F8FF7;
-  --ag-lm-warn: #F2BE42;
-  --ag-lm-crit: #F05A50;
-  --ag-lm-cp: #4F8FF7;
-  --ag-lm-warn-bg: rgba(242, 190, 66, 0.16);
-  --ag-lm-crit-bg: rgba(240, 90, 80, 0.18);
-  --ag-lm-shim: rgba(250, 248, 245, 0.58);
-  --ag-lm-shim-hi: #F25C3B;
-  --ag-lm-shim-cp: rgba(79, 143, 247, 0.58);
-  --ag-lm-shim-cp-hi: #4F8FF7;
-  --ag-lm-shim-slow: rgba(242, 190, 66, 0.62);
-  --ag-lm-shim-slow-hi: #F2BE42;
-  --ag-lm-shim-err: rgba(240, 90, 80, 0.65);
-  --ag-lm-shim-err-hi: #F05A50;
-}
-
-html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-row-mode="bottom"]:not([data-ag-probe="1"]) {
-  border-top: 1px solid var(--ag-composer-divider, var(--border)) !important;
-}
-
-html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) :is(#ag-live-metrics-text, .ag-live-metrics-text),
-html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) .ag-lm-ring-btn {
-  border-radius: var(--ag-theme-pill-radius, 6px) !important;
-}
-
-html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill) .ag-lm-v {
-  font-variant-numeric: tabular-nums;
-  font-weight: 550;
-}
-
-html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-open] :is(#ag-live-metrics-text, .ag-live-metrics-text),
-html[data-ag-theme="washi"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-open="ctx"] .ag-lm-ring-btn {
-  background-color: var(--ag-lm-open);
-  box-shadow: none;
-}
-
-/* ============================================================================
- * #ag-telemetry-dock — 4-Level Borderless Tonal Color-Block Dock
- * ============================================================================ */
-
 html[data-ag-theme="washi"] #ag-telemetry-dock {
-  background-color: var(--ag-dk-bg) !important;
-  background-image: none !important;
-  font-family: var(--ag-font-body) !important;
+  background-color: var(--ag-dk-bg);
+  background-image: none;
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", sans-serif);
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-header {
-  border-bottom: none !important;
-  background-image: none !important;
+  border-bottom: none;
+  background-image: none;
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-body {
@@ -273,49 +18,51 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-body {
   gap: 6px;
 }
 
-/* Borderless L1 Tonal Section Blocks resting on L0 Dock Shell */
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-sec {
-  background-color: var(--ag-dk-card-bg);
-  background-image: none !important;
-  border: none !important;
+  background-image: none;
+  border: none;
   border-radius: 10px;
 }
 
-/* Section titles — Pure Songti editorial tracking */
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-sec:not(.is-flash) {
+  background-color: var(--ag-dk-card-bg);
+}
+
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-t {
   display: inline-flex;
   align-items: center;
-  font-family: var(--ag-font-display) !important;
-  font-size: 11.5px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.085em !important;
-  color: var(--ag-tt-ink-2) !important;
+  font-family: var(--ag-font-display);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.085em;
+  color: var(--ag-tt-ink-2);
 }
 
-/* Hero Percentage & Totals — Songti Display Tabular Craft */
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-cpct {
-  font-family: var(--ag-font-display) !important;
-  font-weight: 600 !important;
-  letter-spacing: -0.01em !important;
+  font-family: var(--ag-font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-ftotal b,
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-dtot {
-  font-family: var(--ag-font-display) !important;
-  font-weight: 600 !important;
-  letter-spacing: -0.005em !important;
+  font-family: var(--ag-font-display);
+  font-weight: 600;
+  letter-spacing: -0.005em;
   font-variant-numeric: tabular-nums lining-nums;
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pin {
   border-radius: var(--ag-theme-pill-radius, 6px);
-  border: none !important;
+  border: none;
   background-color: var(--ag-tt-surface);
   letter-spacing: 0.03em;
 }
 
-/* Context Breakdown Bar — Borderless Recessed Track with High-Contrast Song Mineral Bars */
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pin:hover {
+  background-color: color-mix(in srgb, var(--ag-tt-accent) 18%, var(--ag-tt-surface));
+}
+
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-cbar {
   height: 9px;
   border-radius: 4px;
@@ -327,31 +74,31 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-cbar > i {
   border-radius: 1.5px;
 }
 
-html[data-ag-theme="washi"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-cache,
+/* Stepped Song Mineral Bar Gradients (石青 / 藤黄 / 胭脂 / 雄黄 / 朱砂) */
+html[data-ag-theme="washi"] :is(#ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-cache,
 html[data-ag-theme="washi"] #ag-telemetry-dock i.ag-c-ctx-tools {
   background-color: var(--ag-c-cache);
   background-image: var(--ag-bar-lapis);
 }
 
-html[data-ag-theme="washi"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-fresh,
+html[data-ag-theme="washi"] :is(#ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-fresh,
 html[data-ag-theme="washi"] #ag-telemetry-dock i.ag-c-ctx-msg {
   background-color: var(--ag-c-fresh);
   background-image: var(--ag-bar-gold);
 }
 
-html[data-ag-theme="washi"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-think,
+html[data-ag-theme="washi"] :is(#ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-think,
 html[data-ag-theme="washi"] #ag-telemetry-dock i.ag-c-ctx-sys {
   background-color: var(--ag-c-think);
   background-image: var(--ag-bar-rose);
 }
 
-html[data-ag-theme="washi"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-mcp,
 html[data-ag-theme="washi"] #ag-telemetry-dock i.ag-c-ctx-mcp {
   background-color: var(--ag-c-mcp);
   background-image: var(--ag-bar-amber);
 }
 
-html[data-ag-theme="washi"] :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-resp {
+html[data-ag-theme="washi"] :is(#ag-telemetry-dock, #ag-telemetry-hover) i.ag-c-resp {
   background-color: var(--ag-c-resp);
   background-image: var(--ag-bar-vermilion);
 }
@@ -360,12 +107,14 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-csq {
   border-radius: 2px;
 }
 
-/* Context Breakdown Rows — Borderless Tonal Selection (Zero Single-Side Bar) */
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow {
   border-radius: var(--ag-theme-pill-radius, 6px);
-  border: none !important;
-  box-shadow: none !important;
+  border: none;
   transition: background-color 150ms ease, color 150ms ease;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow:not(:focus-visible) {
+  box-shadow: none;
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow:hover {
@@ -375,43 +124,43 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow:hover {
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow.is-open {
   background-color: var(--ag-dk-row-active-bg);
   background-image: none;
-  border: none !important;
-  box-shadow: none !important;
+  border: none;
 }
 
-/* Segmented Mode Switches — Borderless Recessed Track + Raised Tonal Active Block (Zero Double Borders) */
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-crow.is-open:not(:focus-visible) {
+  box-shadow: none;
+}
+
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pills {
-  background-color: var(--ag-dk-seg-track) !important;
-  border: none !important;
+  background-color: var(--ag-dk-seg-track);
   border-radius: calc(var(--ag-theme-pill-radius, 6px) + 1px);
-  box-shadow: none !important;
+  box-shadow: none;
   padding: 2px;
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pills button {
-  border: none !important;
+  border: none;
   border-radius: calc(var(--ag-theme-pill-radius, 6px) - 1px);
   letter-spacing: 0.02em;
   transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pills button:hover:not(.is-active) {
-  background-color: var(--ag-dk-pill-hover-bg) !important;
-  color: var(--ag-tt-ink) !important;
+  background-color: var(--ag-dk-pill-hover-bg);
+  color: var(--ag-tt-ink);
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pills button.is-active {
-  background-color: var(--ag-dk-pill-active-bg) !important;
-  background-image: none !important;
-  border: none !important;
-  color: var(--ag-tt-ink) !important;
-  font-weight: 600 !important;
-  box-shadow: var(--ag-dk-pill-active-shadow) !important;
+  background-color: var(--ag-dk-pill-active-bg);
+  background-image: none;
+  border: none;
+  color: var(--ag-tt-ink);
+  font-weight: 600;
+  box-shadow: var(--ag-dk-pill-active-shadow);
 }
 
-/* Timeline Chart & Turn Axis — Crisp Seal Vermilion Curve & Multi-Hue Song Mineral Bars */
-html[data-ag-theme="washi"] #ag-telemetry-dock .ag-u-svg:not([data-level="warn"]):not([data-level="crit"]):not([data-level="compacted"]) {
-  --ag-ctx-col: var(--ag-theme-c-curve);
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-pills button.is-active:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--ag-tt-accent);
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-u-line {
@@ -423,43 +172,45 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-u-area {
   fill-opacity: 0.13;
 }
 
-html[data-ag-theme="washi"] #ag-telemetry-dock .ag-u-bar rect {
-  rx: var(--ag-theme-bar-radius, 2px);
-  ry: var(--ag-theme-bar-radius, 2px);
-}
-
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-tseg.is-cur {
-  background-color: var(--ag-dk-row-active-bg);
-  border: none !important;
-  box-shadow: none !important;
+  background-color: var(--ag-dk-pill-active-bg);
+  border: none;
+  box-shadow: var(--ag-dk-pill-active-shadow);
   border-radius: 4px;
 }
 
-html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-tseg.is-cur .ag-dk-tlbl {
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-tseg:hover:not(.is-cur) {
+  background-color: var(--ag-dk-pill-hover-bg);
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-tlbl[data-cur="1"],
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-tlbl.is-hover {
   color: var(--ag-tt-ink) !important;
+}
+
+html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-tlbl[data-cur="1"] {
   font-weight: 600 !important;
 }
 
-/* Sankey Distribution Sub-Blocks & Efficiency Badge — Borderless L2/L3 Color Blocks */
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-frow {
-  background-color: var(--ag-dk-frow-bg) !important;
-  border: none !important;
+  background-color: var(--ag-dk-frow-bg);
+  border: none;
   border-radius: var(--ag-theme-pill-radius, 6px);
-  box-shadow: none !important;
+  box-shadow: none;
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-frow:hover {
-  background-color: var(--ag-dk-frow-active-bg) !important;
-  border: none !important;
+  background-color: var(--ag-dk-frow-active-bg);
+  border: none;
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="cache"] .ag-dk-frow[data-ag-fkey="cache"],
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="fresh"] .ag-dk-frow[data-ag-fkey="fresh"],
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="think"] .ag-dk-frow[data-ag-fkey="think"],
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-flow[data-focus-key="resp"] .ag-dk-frow[data-ag-fkey="resp"] {
-  background-color: var(--ag-dk-frow-active-bg) !important;
-  border: none !important;
-  box-shadow: var(--ag-dk-pill-active-shadow) !important;
+  background-color: var(--ag-dk-frow-active-bg);
+  border: none;
+  box-shadow: var(--ag-dk-pill-active-shadow);
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-fname i {
@@ -470,12 +221,12 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-fname i {
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-fbadge {
   border-radius: var(--ag-theme-pill-radius, 6px);
-  border: none !important;
+  border: none;
   background-color: var(--ag-dk-frow-bg);
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-fbadge.is-good {
-  background-color: color-mix(in srgb, var(--ag-c-cache) 14%, var(--ag-dk-frow-bg));
+  background-color: color-mix(in srgb, var(--ag-c-good, var(--ag-c-cache)) 14%, var(--ag-dk-frow-bg));
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-fbadge.is-warn {
@@ -483,36 +234,19 @@ html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-fbadge.is-warn {
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-dock .ag-dk-ffoot {
-  border-top: none !important;
-  background-image: none !important;
+  border-top: none;
+  background-image: none;
 }
 
-/* ============================================================================
- * Hover Cards & Floating Tooltips — 100% Solid Opaque Floating Folios
- * ============================================================================ */
-
-html[data-ag-theme="washi"] :is(#ag-telemetry-hover, #ag-live-metrics-tooltip) {
-  background-color: var(--ag-tt-bg) !important;
-  background-image: none !important;
-  border: 1px solid var(--ag-tt-border) !important;
-  box-shadow: var(--ag-tt-shadow) !important;
-  border-radius: var(--ag-radius-card, 10px) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+html[data-ag-theme="washi"] #ag-telemetry-hover {
+  background-color: var(--ag-tt-bg);
+  background-image: none;
+  border: 1px solid var(--ag-tt-border);
+  box-shadow: var(--ag-tt-shadow);
+  border-radius: var(--ag-radius-card, 10px);
 }
 
 html[data-ag-theme="washi"] #ag-telemetry-hover .ag-hc-title {
-  font-family: var(--ag-font-display) !important;
-  letter-spacing: 0.04em !important;
-}
-
-html[data-ag-theme="washi"] #ag-telemetry-dock-btn {
-  border: none !important;
-  border-radius: var(--ag-theme-pill-radius, 6px);
-}
-
-html[data-ag-theme="washi"] #ag-telemetry-dock-btn.is-active {
-  background-color: var(--ag-tt-surface-active);
-  border: none !important;
-  box-shadow: none !important;
+  font-family: var(--ag-font-display);
+  letter-spacing: 0.04em;
 }

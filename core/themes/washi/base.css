@@ -1,52 +1,37 @@
-/* ==========================================================================
-   宣纸朱砂 (Washi v9) — 4-Level Tonal Color-Block Hierarchy & Song Woodblock Craft Delta
-   Inherits shared single-slab skeleton & behind-UI --ag-home-art-bg slot from 10-theme-skeleton.css
-   Scoped strictly under html[data-ag-theme="washi"]
-   ========================================================================== */
+/* 宣纸朱砂 (Washi) — Song Woodblock Craft Delta & Pure CSS Ink-Plum Composer Crest */
 
-html[data-ag-theme="washi"] {
-  --ag-font-display: 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif;
-  --ag-radius-card: 10px;
-  --ag-radius-btn: 7px;
-  --ag-radius-row: 8px;
+/* Pure CSS 108x36 Ink-Plum Crest anchored above the composer top-right edge (zero JS observers) */
+html[data-ag-theme="washi"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer) {
+  overflow: visible !important;
 }
 
-/* Borderless L0 Shell <-> L1 Reading Canvas Seam */
-html[data-ag-theme="washi"] :is(.bg-sidebar, aside):not([data-has-browser-hole="true"]) {
-  border: none !important;
-  box-shadow: none !important;
-}
-
-/* ---- Sculpted Ink-Plum Composer Crest (Behind-UI Sumi-e paints via --ag-home-art-bg) ---- */
-html[data-ag-theme="washi"] #ag-washi-composer-crest {
-  position: fixed;
-  top: 0;
-  left: 0;
+html[data-ag-theme="washi"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer)::after {
+  content: "";
+  position: absolute;
+  top: -26px;
+  right: -2px;
   width: 108px;
   height: 36px;
-  transform: translate3d(var(--ag-washi-crest-x, -9999px), var(--ag-washi-crest-y, -9999px), 0);
-  z-index: 12;
-  overflow: visible;
-  pointer-events: none !important;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 220ms linear;
-}
-
-html[data-ag-theme="washi"] #ag-washi-composer-crest[data-visible="true"] {
-  opacity: 1;
-  visibility: visible;
-}
-
-html[data-ag-theme="washi"] #ag-washi-composer-crest > svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-  overflow: visible;
   pointer-events: none;
+  z-index: 4;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 108px 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 36' width='108' height='36' fill='none'%3E%3Cpath d='M102 33.5C91 27.5 83 25 72 24.2C61 23.4 53 20.2 42 20.8C32 21.3 24 18.8 14 19.6M76 24.4C70 19.4 64 15.2 55 12.6M90 27C93 21.5 96 17.5 98 13.5M46 20.6C41 16.5 38 14.2 33 13' stroke='%2338332D' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M100 32.4C90 26.8 82 24.2 72 23.5C61 22.7 53 19.6 42 20.1' stroke='%237A7267' stroke-width='0.7' stroke-linecap='round' opacity='0.55'/%3E%3Cg transform='translate(54 12.2) rotate(14)'%3E%3Cellipse cx='3.04' cy='0' rx='2.35' ry='1.96' fill='%23D93E1E' opacity='0.94'/%3E%3Cellipse cx='0.94' cy='2.89' rx='2.35' ry='1.96' transform='rotate(72 0.94 2.89)' fill='%23ED6A47' opacity='0.80'/%3E%3Cellipse cx='-2.46' cy='1.79' rx='2.35' ry='1.96' transform='rotate(144 -2.46 1.79)' fill='%23D93E1E' opacity='0.94'/%3E%3Cellipse cx='-2.46' cy='-1.79' rx='2.35' ry='1.96' transform='rotate(216 -2.46 -1.79)' fill='%23ED6A47' opacity='0.80'/%3E%3Cellipse cx='0.94' cy='-2.89' rx='2.35' ry='1.96' transform='rotate(288 0.94 -2.89)' fill='%23D93E1E' opacity='0.94'/%3E%3Ccircle cx='0' cy='0' r='1.18' fill='%23C98A14'/%3E%3C/g%3E%3Cg transform='translate(88.5 16.2) rotate(-22)'%3E%3Cellipse cx='2.67' cy='0' rx='2.06' ry='1.72' fill='%23D93E1E' opacity='0.94'/%3E%3Cellipse cx='0.82' cy='2.54' rx='2.06' ry='1.72' transform='rotate(72 0.82 2.54)' fill='%23ED6A47' opacity='0.80'/%3E%3Cellipse cx='-2.16' cy='1.57' rx='2.06' ry='1.72' transform='rotate(144 -2.16 1.57)' fill='%23D93E1E' opacity='0.94'/%3E%3Cellipse cx='-2.16' cy='-1.57' rx='2.06' ry='1.72' transform='rotate(216 -2.16 -1.57)' fill='%23ED6A47' opacity='0.80'/%3E%3Cellipse cx='0.82' cy='-2.54' rx='2.06' ry='1.72' transform='rotate(288 0.82 -2.54)' fill='%23D93E1E' opacity='0.94'/%3E%3Ccircle cx='0' cy='0' r='1.03' fill='%23C98A14'/%3E%3C/g%3E%3Cg transform='translate(24.5 18.2) rotate(32)'%3E%3Cellipse cx='2.29' cy='0' rx='1.78' ry='1.48' fill='%23D93E1E' opacity='0.94'/%3E%3Cellipse cx='0.71' cy='2.18' rx='1.78' ry='1.48' transform='rotate(72 0.71 2.18)' fill='%23ED6A47' opacity='0.80'/%3E%3Cellipse cx='-1.86' cy='1.35' rx='1.78' ry='1.48' transform='rotate(144 -1.86 1.35)' fill='%23D93E1E' opacity='0.94'/%3E%3Cellipse cx='-1.86' cy='-1.35' rx='1.78' ry='1.48' transform='rotate(216 -1.86 -1.35)' fill='%23ED6A47' opacity='0.80'/%3E%3Cellipse cx='0.71' cy='-2.18' rx='1.78' ry='1.48' transform='rotate(288 0.71 -2.18)' fill='%23D93E1E' opacity='0.94'/%3E%3Ccircle cx='0' cy='0' r='0.89' fill='%23C98A14'/%3E%3C/g%3E%3Ccircle cx='72.5' cy='18.2' r='1.55' fill='%23B83014'/%3E%3Ccircle cx='35.5' cy='13.2' r='1.35' fill='%23B83014'/%3E%3C/svg%3E");
 }
 
-/* ---- Songti Editorial Typography & Carved Vermilion Seal Greeting ---- */
+html[data-ag-theme="washi"][data-ag-theme-mode="dark"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer)::after,
+html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) :is(body.dark, body.theme-dark) :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer)::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 36' width='108' height='36' fill='none'%3E%3Cpath d='M102 33.5C91 27.5 83 25 72 24.2C61 23.4 53 20.2 42 20.8C32 21.3 24 18.8 14 19.6M76 24.4C70 19.4 64 15.2 55 12.6M90 27C93 21.5 96 17.5 98 13.5M46 20.6C41 16.5 38 14.2 33 13' stroke='%237B7880' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M100 32.4C90 26.8 82 24.2 72 23.5C61 22.7 53 19.6 42 20.1' stroke='%23B8B3AA' stroke-width='0.7' stroke-linecap='round' opacity='0.55'/%3E%3Cg transform='translate(54 12.2) rotate(14)'%3E%3Cellipse cx='3.04' cy='0' rx='2.35' ry='1.96' fill='%23F25C3B' opacity='0.94'/%3E%3Cellipse cx='0.94' cy='2.89' rx='2.35' ry='1.96' transform='rotate(72 0.94 2.89)' fill='%23F7966B' opacity='0.80'/%3E%3Cellipse cx='-2.46' cy='1.79' rx='2.35' ry='1.96' transform='rotate(144 -2.46 1.79)' fill='%23F25C3B' opacity='0.94'/%3E%3Cellipse cx='-2.46' cy='-1.79' rx='2.35' ry='1.96' transform='rotate(216 -2.46 -1.79)' fill='%23F7966B' opacity='0.80'/%3E%3Cellipse cx='0.94' cy='-2.89' rx='2.35' ry='1.96' transform='rotate(288 0.94 -2.89)' fill='%23F25C3B' opacity='0.94'/%3E%3Ccircle cx='0' cy='0' r='1.18' fill='%23F2BE42'/%3E%3C/g%3E%3Cg transform='translate(88.5 16.2) rotate(-22)'%3E%3Cellipse cx='2.67' cy='0' rx='2.06' ry='1.72' fill='%23F25C3B' opacity='0.94'/%3E%3Cellipse cx='0.82' cy='2.54' rx='2.06' ry='1.72' transform='rotate(72 0.82 2.54)' fill='%23F7966B' opacity='0.80'/%3E%3Cellipse cx='-2.16' cy='1.57' rx='2.06' ry='1.72' transform='rotate(144 -2.16 1.57)' fill='%23F25C3B' opacity='0.94'/%3E%3Cellipse cx='-2.16' cy='-1.57' rx='2.06' ry='1.72' transform='rotate(216 -2.16 -1.57)' fill='%23F7966B' opacity='0.80'/%3E%3Cellipse cx='0.82' cy='-2.54' rx='2.06' ry='1.72' transform='rotate(288 0.82 -2.54)' fill='%23F25C3B' opacity='0.94'/%3E%3Ccircle cx='0' cy='0' r='1.03' fill='%23F2BE42'/%3E%3C/g%3E%3Cg transform='translate(24.5 18.2) rotate(32)'%3E%3Cellipse cx='2.29' cy='0' rx='1.78' ry='1.48' fill='%23F25C3B' opacity='0.94'/%3E%3Cellipse cx='0.71' cy='2.18' rx='1.78' ry='1.48' transform='rotate(72 0.71 2.18)' fill='%23F7966B' opacity='0.80'/%3E%3Cellipse cx='-1.86' cy='1.35' rx='1.78' ry='1.48' transform='rotate(144 -1.86 1.35)' fill='%23F25C3B' opacity='0.94'/%3E%3Cellipse cx='-1.86' cy='-1.35' rx='1.78' ry='1.48' transform='rotate(216 -1.86 -1.35)' fill='%23F7966B' opacity='0.80'/%3E%3Cellipse cx='0.71' cy='-2.18' rx='1.78' ry='1.48' transform='rotate(288 0.71 -2.18)' fill='%23F25C3B' opacity='0.94'/%3E%3Ccircle cx='0' cy='0' r='0.89' fill='%23F2BE42'/%3E%3C/g%3E%3Ccircle cx='72.5' cy='18.2' r='1.55' fill='%23D94626'/%3E%3Ccircle cx='35.5' cy='13.2' r='1.35' fill='%23D94626'/%3E%3C/svg%3E");
+}
+
+html[data-ag-theme="washi"] :where(#antigravity\.agentSidePanelInputBox)[id] .surface-composer::after,
+html[data-ag-theme="washi"]:is([data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-page-type="plugin"]) :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer)::after,
+html[data-ag-theme="washi"] body[data-has-browser-hole="true"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer)::after {
+  content: none !important;
+}
+
+/* Songti Greeting & Carved Vermilion Seal Accent */
 html[data-ag-theme="washi"] :is(
   [data-testid="home-greeting"],
   [data-testid="home-greeting"] :is(h1, h2, p, span),
@@ -61,7 +46,7 @@ html[data-ag-theme="washi"] :is(
 }
 
 html[data-ag-theme="washi"] [data-ag-washi-seal-host="1"]::after {
-  content: '';
+  content: "";
   display: inline-block;
   width: 7px;
   height: 7px;
@@ -69,370 +54,148 @@ html[data-ag-theme="washi"] [data-ag-washi-seal-host="1"]::after {
   vertical-align: 0.14em;
   border-radius: 1.5px;
   background-color: var(--ag-accent);
-  box-shadow: 0 0 0 2px var(--background), 0 0 0 3px var(--ag-accent-border);
+  outline: 1px solid var(--ag-accent-border);
+  outline-offset: 2px;
   pointer-events: none;
 }
 
-html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(p, li, blockquote, td, th) {
-  letter-spacing: 0.006em;
-  line-height: 1.78;
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(h1, h2) {
-  font-family: var(--ag-font-display) !important;
-  letter-spacing: 0.048em;
-  line-height: 1.38;
-  border-bottom: none;
-  background-repeat: no-repeat;
-  background-position: left bottom;
-  background-size: 100% 1px;
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) h1 {
-  padding-bottom: 0.44em;
-  margin-bottom: 0.72em;
-  background-image: linear-gradient(90deg, var(--ag-heading-rule) 0%, var(--border) 42%, transparent 100%);
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) h2 {
-  padding-bottom: 0.34em;
-  margin-top: 1.35em;
-  margin-bottom: 0.58em;
-  background-image: linear-gradient(90deg, var(--border) 0%, transparent 88%);
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) h3 {
-  font-family: var(--ag-font-display) !important;
-  letter-spacing: 0.032em;
-  line-height: 1.42;
-  margin-top: 1.15em;
-  margin-bottom: 0.45em;
-  padding-left: 0;
-  border: none;
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :is(h4, h5, h6) {
-  letter-spacing: 0.018em;
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) a {
-  text-decoration-style: dotted;
-  text-underline-offset: 3.5px;
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) a:hover {
-  text-decoration-style: solid;
-}
-
-/* Song Woodblock Commentary Blockquote, Centered Diamond Rule & Borderless Code Surfaces */
-html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) blockquote {
-  position: relative;
-  margin: 1em 0;
-  padding: 0.8em 1.2em;
-  background-color: var(--ag-blockquote-bg) !important;
-  border: none !important;
-  border-radius: var(--ag-radius-card);
-  box-shadow: none !important;
-  font-family: var(--ag-font-display) !important;
-  font-style: italic;
-  line-height: 1.78;
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) blockquote p {
-  font-family: var(--ag-font-display) !important;
-  color: var(--ag-quote-fg);
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) hr {
-  position: relative;
-  margin: 1.6em 0;
-  overflow: visible;
-  background: linear-gradient(90deg, transparent 0%, var(--ag-hr-line) 24%, var(--ag-hr-line) 76%, transparent 100%);
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) hr::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 4.5px;
-  height: 4.5px;
-  transform: translate(-50%, -50%) rotate(45deg);
-  background-color: var(--background);
-  border: 1px solid var(--ag-hr-line);
-  box-shadow: 0 0 0 4px var(--background);
-  pointer-events: none;
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .select-text, .prose, .markdown, article) :not(pre) > code {
-  background-color: var(--ag-inline-code-bg) !important;
-  border: none !important;
-  border-radius: 5px;
-  box-shadow: none !important;
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) pre {
-  padding: 14px 16px !important;
-  background-color: var(--ag-codeblock-bg) !important;
-  border: none !important;
-  box-shadow: none !important;
-  color: var(--code-foreground);
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) pre > code {
-  color: var(--code-foreground);
-}
-
-/* Song Book Ruling Tables */
-html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) table {
-  margin: 1em 0;
-  border-top: 1.5px solid var(--ag-table-rule-strong);
-  border-bottom: 1.5px solid var(--ag-table-rule-strong);
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) th {
-  font-family: var(--ag-font-display) !important;
-  letter-spacing: 0.03em;
-  padding: 0.58em 0.82em;
-  border: none;
-  border-bottom: 1px solid var(--ag-table-rule-strong);
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) td {
-  padding: 0.54em 0.82em;
-  border: none;
-  border-bottom: 1px solid var(--border);
-  color: var(--ag-body-ink);
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) tbody tr:last-child td {
-  border-bottom: none;
-}
-
-html[data-ag-theme="washi"] :is([data-markdown-root], .prose, .markdown, article) tbody tr:hover {
-  background-color: var(--ag-table-row-hover);
-}
-
-/* ---- Borderless L2 Solid Slabs, L3 Nested Action Blocks & Warm Mineral Diffs (Zero Cyan/Green) ---- */
-html[data-ag-theme="washi"] .agy-user-bubble {
-  background-color: var(--ag-user-bubble-bg) !important;
-  border: none !important;
-  box-shadow: none !important;
-}
-
-html[data-ag-theme="washi"] [data-testid="user-message-content"] {
-  color: var(--foreground) !important;
-}
-
-html[data-ag-theme="washi"] :is(
-  .agy-card,
-  [class*="agy-card"],
-  [data-testid*="tool-call"]:not(button, a, span, svg, path),
-  [data-testid*="tool-card"]:not(button, a, span, svg, path),
-  [data-testid*="diff-card"]:not(button, a, span, svg, path),
-  [data-testid*="review-card"]:not(button, a, span, svg, path),
-  [data-testid*="file-change"]:not(button, a, span, svg, path),
-  [data-testid*="queued"]:not(button, a, span, svg, path, input),
-  [class*="queued-message"]:not(button, a, span, svg, path, input)
-):not(.agy-user-bubble, .surface-composer, .surface-composer-card, [role="dialog"], [role="menu"], [role="listbox"], .bg-popover, [data-has-browser-hole="true"]) {
-  background-color: var(--ag-card-surface) !important;
-  border: none !important;
-  border-radius: var(--ag-radius-card);
-  box-shadow: none !important;
-}
-
-html[data-ag-theme="washi"] :is(
-  .agy-card,
-  [class*="agy-card"],
-  [data-testid*="tool-call"],
-  [data-testid*="tool-card"],
-  [data-testid*="diff-card"],
-  [data-testid*="review-card"],
-  [data-testid*="file-change"],
-  [data-testid*="queued"],
-  [class*="queued-message"]
-):not(.surface-composer, .surface-composer-card, [role="dialog"], [role="menu"], [role="listbox"], .bg-popover) :is(button[class^="border"], button[class*=" border"], a[class^="border"], a[class*=" border"], button[class^="bg-secondary"], button[class*=" bg-secondary"], button[class^="bg-background"], button[class*=" bg-background"], button[class^="bg-card"], button[class*=" bg-card"], button[class^="bg-muted"], button[class*=" bg-muted"]):not([class*="bg-primary"], [class*="bg-destructive"], [data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"], [data-testid="voice-start-button"], [data-testid="input-cancel-button"], [role="switch"], [role="option"], [role="menuitem"], .opacity-0, [class*="opacity-0"], [hidden], [aria-hidden="true"], :empty) {
-  background-color: var(--ag-subbtn-bg) !important;
-  border: none !important;
-  border-radius: var(--ag-radius-btn);
-  box-shadow: none !important;
-  color: var(--foreground) !important;
-  transition: background-color 150ms ease, color 150ms ease;
-}
-
-html[data-ag-theme="washi"] :is(
-  .agy-card,
-  [class*="agy-card"],
-  [data-testid*="tool-call"],
-  [data-testid*="tool-card"],
-  [data-testid*="diff-card"],
-  [data-testid*="review-card"],
-  [data-testid*="file-change"],
-  [data-testid*="queued"],
-  [class*="queued-message"]
-):not(.surface-composer, .surface-composer-card, [role="dialog"], [role="menu"], [role="listbox"], .bg-popover) :is(button[class^="border"], button[class*=" border"], a[class^="border"], a[class*=" border"], button[class^="bg-secondary"], button[class*=" bg-secondary"], button[class^="bg-background"], button[class*=" bg-background"], button[class^="bg-card"], button[class*=" bg-card"], button[class^="bg-muted"], button[class*=" bg-muted"]):not([class*="bg-primary"], [class*="bg-destructive"], [data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"], [data-testid="voice-start-button"], [data-testid="input-cancel-button"], [role="switch"], [role="option"], [role="menuitem"], .opacity-0, [class*="opacity-0"], [hidden], [aria-hidden="true"], :empty):hover {
-  background-color: var(--ag-subbtn-hover-bg) !important;
-}
-
-html[data-ag-theme="washi"] :is([data-testid*="thinking"], [data-testid*="thought"], [data-testid="conversation-view"] details) {
-  background-color: var(--ag-thinking-bg) !important;
-  border: none !important;
-  border-radius: var(--ag-radius-card);
-  box-shadow: none !important;
-}
-
-html[data-ag-theme="washi"] :is([data-testid="conversation-view"], .agy-card, [class*="diff"]) :is(.text-green-500, .text-green-400, .text-emerald-500, .text-emerald-400) {
-  color: var(--ag-mineral-gold) !important;
-}
-
-html[data-ag-theme="washi"] :is([data-testid="conversation-view"], .agy-card, [class*="diff"]) :is(.text-red-500, .text-red-400, .text-rose-500, .text-rose-400) {
-  color: var(--ag-accent) !important;
-}
-
-html[data-ag-theme="washi"] :is(header, [data-testid="title-menu-bar"]):not([data-has-browser-hole="true"]) {
-  background-color: var(--ag-header-bg);
-  border-bottom-color: var(--ag-header-border);
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-html[data-ag-theme="washi"] [data-testid="breadcrumb-segment"] {
-  color: var(--foreground);
-  letter-spacing: 0.015em;
-}
-
-/* ---- Single-Slab Borderless Composer & Carved 6px Square Vermilion Seal Send Key ---- */
-html[data-ag-theme="washi"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer, .surface-composer.bg-card-border) {
-  padding: 0 !important;
-}
-
-html[data-ag-theme="washi"] :where(#antigravity\.agentSidePanelInputBox)[id] > div:first-child:not(.surface-composer-card, .bg-card, [role="listbox"], [role="menu"], [class*="bottom-full"], [class*="absolute"], [data-radix-popper-content-wrapper], :empty, .opacity-0, [class*="opacity-0"], [hidden], [aria-hidden="true"]) button:not(.opacity-0, [class*="opacity-0"], :empty, [hidden], [aria-hidden="true"]):is(:hover, :focus-visible, [data-state="open"], [aria-expanded="true"]) {
-  border-radius: 6px !important;
-}
-
-/* Carved 6px Square Vermilion Stone Seal Send Button (朱砂方章) */
-html[data-ag-theme="washi"] :is(button[data-testid="send-button"], .agy-send-button) {
-  border-radius: 6px !important;
-}
-
-html[data-ag-theme="washi"] :is(button[data-testid="send-button"], .agy-send-button):not(:disabled):active {
+/* Carved 6px Square Vermilion Stone Seal Send Key & Voice Pill */
+html[data-ag-theme="washi"] :is(button[data-testid="send-button"], .agy-send-button):not(:disabled, [aria-disabled="true"]):active {
   transform: scale(0.92) !important;
   box-shadow: var(--ag-send-btn-active-shadow) !important;
 }
 
+html[data-ag-theme="washi"] :is(button, div, span)[data-testid="voice-live-pill"],
 html[data-ag-theme="washi"] [data-testid="voice-live-pill"] {
   border-radius: 999px !important;
-  box-shadow: inset 0 1px 0 var(--ag-send-btn-highlight), 0 3px 10px -2px rgba(242, 92, 59, 0.45) !important;
+}
+
+html[data-ag-theme="washi"] :is(button, div, span)[data-testid="voice-live-pill"]:not(:disabled, [aria-disabled="true"]),
+html[data-ag-theme="washi"] [data-testid="voice-live-pill"]:not(:disabled, [aria-disabled="true"]),
+html[data-ag-theme="washi"] :is(button, div, span)[data-testid="voice-live-pill"]:not(:disabled, [aria-disabled="true"]):hover,
+html[data-ag-theme="washi"] [data-testid="voice-live-pill"]:not(:disabled, [aria-disabled="true"]):hover {
+  box-shadow: var(--ag-voice-pill-shadow) !important;
 }
 
 html[data-ag-theme="washi"] button[data-testid="input-cancel-button"] {
-  border: none !important;
   border-radius: 6px !important;
-  box-shadow: none !important;
 }
 
 html[data-ag-theme="washi"] button[data-testid="input-cancel-button"]:active {
   transform: scale(0.92) !important;
 }
 
-/* ---- Sidebar — Borderless L3 Tonal Color Blocks (Zero Wireframes, Zero Single-Side Bars) ---- */
-html[data-ag-theme="washi"] :is(.bg-sidebar a[class~="border"], .bg-sidebar button[class~="border"], aside a[class*="inline-flex items-center"][class~="border"]):not([data-selected="true"], [data-active="true"], .is-active) {
-  background-color: var(--ag-sidebar-btn-bg) !important;
-  background-image: none !important;
-  border: none !important;
-  border-radius: var(--ag-radius-row) !important;
-  box-shadow: none !important;
-  color: var(--ag-sidebar-selected-fg) !important;
-  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms ease;
-}
+/* Song Woodblock Editorial Markdown Craft Delta */
+@scope (html[data-ag-theme="washi"] [data-markdown-root], html[data-ag-theme="washi"] .prose, html[data-ag-theme="washi"] .markdown) to (.monaco-editor, .xterm, [role="dialog"]) {
+  :scope :is(p, li, blockquote, td, th) {
+    letter-spacing: 0.006em;
+    line-height: 1.78;
+  }
 
-html[data-ag-theme="washi"] :is(.bg-sidebar a[class~="border"], .bg-sidebar button[class~="border"], aside a[class*="inline-flex items-center"][class~="border"]):not([data-selected="true"], [data-active="true"], .is-active):hover {
-  background-color: var(--ag-sidebar-btn-hover-bg) !important;
-  border: none !important;
-  color: var(--ag-sidebar-selected-fg) !important;
-}
+  :scope :is(h1, h2) {
+    font-family: var(--ag-font-display) !important;
+    letter-spacing: 0.048em;
+    line-height: 1.38;
+    border-bottom: none;
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    background-size: 100% 1px;
+  }
 
-html[data-ag-theme="washi"] #ag-sidebar-studio-btn {
-  border: none !important;
-  border-radius: var(--ag-radius-row) !important;
-  box-shadow: none !important;
-  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms ease;
-}
+  :scope h1 {
+    padding-bottom: 0.44em;
+    margin-bottom: 0.72em;
+    background-image: linear-gradient(90deg, var(--ag-heading-rule) 0%, var(--border) 42%, transparent 100%);
+  }
 
-html[data-ag-theme="washi"] #ag-sidebar-studio-btn:hover {
-  background-color: var(--ag-sidebar-hover-bg) !important;
-  color: var(--ag-sidebar-selected-fg) !important;
-}
+  :scope h2 {
+    padding-bottom: 0.34em;
+    margin-top: 1.35em;
+    margin-bottom: 0.58em;
+    background-image: linear-gradient(90deg, var(--border) 0%, transparent 88%);
+  }
 
-html[data-ag-theme="washi"] #ag-sidebar-studio-btn[data-active="true"] {
-  background-color: var(--ag-sidebar-selected-bg) !important;
-  background-image: none !important;
-  border: none !important;
-  box-shadow: none !important;
-}
+  :scope h3 {
+    font-family: var(--ag-font-display) !important;
+    letter-spacing: 0.032em;
+    line-height: 1.42;
+    margin-top: 1.15em;
+    margin-bottom: 0.45em;
+  }
 
-html[data-ag-theme="washi"] #ag-sidebar-studio-btn[data-active="true"] .ag-sb-icon {
-  color: var(--ag-accent) !important;
-  opacity: 1 !important;
-}
+  :scope a {
+    text-decoration-style: dotted;
+    text-underline-offset: 3.5px;
+  }
 
-html[data-ag-theme="washi"] :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row):not([data-selected="true"]):hover {
-  background-color: var(--ag-sidebar-hover-bg) !important;
-  border-radius: var(--ag-radius-row) !important;
-  box-shadow: none !important;
-}
+  :scope a:hover {
+    text-decoration-style: solid;
+  }
 
-html[data-ag-theme="washi"] body[data-agy-theme][data-newux-theme="onyx"] .agy-sidebar-row[data-selected="true"],
-html[data-ag-theme="washi"] :is([data-testid="conversation-row-sidebar"][data-selected="true"], .agy-sidebar-row[data-selected="true"]) {
-  background-color: var(--ag-sidebar-selected-bg) !important;
-  background-image: none !important;
-  border: none !important;
-  border-radius: var(--ag-radius-row) !important;
-  box-shadow: none !important;
+  :scope blockquote {
+    padding: 0.8em 1.2em;
+    border-radius: var(--ag-radius-card, 10px);
+    font-family: var(--ag-font-display) !important;
+    font-style: italic;
+  }
+
+  :scope blockquote p {
+    font-family: var(--ag-font-display) !important;
+  }
+
+  :scope hr {
+    position: relative;
+    margin: 1.6em 0;
+    overflow: visible;
+    background: linear-gradient(90deg, transparent 0%, var(--ag-hr-line) 24%, var(--ag-hr-line) calc(50% - 7px), transparent calc(50% - 7px), transparent calc(50% + 7px), var(--ag-hr-line) calc(50% + 7px), var(--ag-hr-line) 76%, transparent 100%);
+  }
+
+  :scope hr::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 4.5px;
+    height: 4.5px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    border: 1px solid var(--ag-hr-line);
+    pointer-events: none;
+  }
+
+  :scope .md-table-frame {
+    border: none;
+    border-radius: 0;
+  }
+
+  :scope :is(table, .md-table-frame table) {
+    margin: 1em 0;
+    border-top: 1.5px solid var(--ag-table-rule-strong);
+    border-bottom: 1.5px solid var(--ag-table-rule-strong);
+  }
+
+  :scope :is(th, .md-table-frame th) {
+    font-family: var(--ag-font-display) !important;
+    letter-spacing: 0.03em;
+    padding: 0.58em 0.82em;
+    border: none;
+    border-bottom: 1px solid var(--ag-table-rule-strong);
+  }
+
+  :scope :is(td, .md-table-frame td) {
+    padding: 0.54em 0.82em;
+    border: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  :scope :is(tbody, .md-table-frame tbody) tr:last-child td {
+    border-bottom: none;
+  }
+
+  :scope :is(tbody, .md-table-frame tbody) tr:hover {
+    background-color: var(--ag-table-row-hover);
+  }
 }
 
 html[data-ag-theme="washi"] .bg-sidebar :is([class*="text-muted"], [class*="text-[11px]"], [class*="uppercase"]) {
   letter-spacing: 0.025em;
-}
-
-/* ---- Solid Opaque Floating Popovers (Nested Listboxes Borderless), Songti Dialogs & Scrollbars ---- */
-html[data-ag-theme="washi"] :is(
-  [role="menu"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
-  [role="listbox"]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
-  [data-select-popup]:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
-  .agy-overlay:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
-  .bg-popover:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
-  [data-radix-menu-content], [data-radix-popover-content],
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card, :empty, .opacity-0, [aria-hidden="true"], [hidden]),
-  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]),
-  .surface-glass:not(.surface-composer, .surface-composer-card, .agy-user-bubble, [data-has-browser-hole="true"], :empty, .opacity-0, [aria-hidden="true"], [hidden])
-) {
-  box-shadow: var(--ag-menu-shadow) !important;
-  border-radius: var(--ag-radius-card) !important;
-}
-
-html[data-ag-theme="washi"] :is(
-  :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card),
-  :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full,
-  .bg-popover, [data-select-popup], .agy-overlay, [data-radix-popover-content]
-) :is([role="listbox"], [role="menu"]) {
-  background-color: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-}
-
-html[data-ag-theme="washi"] :is([role="menu"], [role="listbox"], .agy-overlay, .bg-popover, [data-radix-popover-content], :where(#antigravity\.agentSidePanelInputBox)[id] > div.bg-card:not(.surface-composer-card), :where(#antigravity\.agentSidePanelInputBox)[id] .bottom-full) .text-secondary-foreground {
-  color: var(--ag-menu-header-fg) !important;
-  font-weight: 400;
-}
-
-html[data-ag-theme="washi"] [role="dialog"] :is(h2, h3),
-html[data-ag-theme="washi"][data-ag-page-type="plugin"] :is(h1, h2, .ag-studio-title, .ag-studio-heading) {
-  font-family: var(--ag-font-display) !important;
-  letter-spacing: 0.04em;
-}
-
-html[data-ag-theme="washi"] {
-  scrollbar-width: thin;
-  scrollbar-color: var(--ag-scrollbar-thumb) transparent;
 }
