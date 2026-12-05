@@ -1,7 +1,6 @@
 package metrics
 
 import (
-	"encoding/json"
 	"strconv"
 	"strings"
 	"time"
@@ -91,7 +90,6 @@ type wireTokenItem struct {
 type wireTokenGroup struct {
 	Name      string          `json:"name"`
 	Type      string          `json:"type"`
-	Source    string          `json:"source"`
 	NumTokens jnum            `json:"numTokens"`
 	Children  []wireTokenItem `json:"children"`
 }
@@ -104,7 +102,6 @@ type rawTokenItem struct {
 type rawTokenGroup struct {
 	Name     string
 	Type     string
-	Source   string
 	Tokens   float64
 	Children []rawTokenItem
 }
@@ -123,7 +120,6 @@ func toRawTokenGroups(wg []wireTokenGroup) []rawTokenGroup {
 		rg := rawTokenGroup{
 			Name:   strings.TrimSpace(g.Name),
 			Type:   strings.TrimSpace(g.Type),
-			Source: strings.TrimSpace(g.Source),
 			Tokens: float64(g.NumTokens),
 		}
 		if len(g.Children) > 0 {
@@ -153,9 +149,8 @@ type wireGen struct {
 		RetryInfos        []wireRetryInfo `json:"retryInfos"`
 		ChatStartMetadata struct {
 			ContextWindowMetadata struct {
-				EstimatedTokensUsed jnum `json:"estimatedTokensUsed"`
-				MaxContextTokens    jnum `json:"maxContextTokens"`
-				TokenBreakdown      *struct {
+				MaxContextTokens jnum `json:"maxContextTokens"`
+				TokenBreakdown   *struct {
 					Groups      []wireTokenGroup `json:"groups"`
 					TotalTokens jnum             `json:"totalTokens"`
 				} `json:"tokenBreakdown"`
@@ -175,7 +170,7 @@ func rawTokenBreakdownEqual(a, b *rawTokenBreakdown) bool {
 	}
 	for i := range a.Groups {
 		ga, gb := &a.Groups[i], &b.Groups[i]
-		if ga.Name != gb.Name || ga.Type != gb.Type || ga.Source != gb.Source || ga.Tokens != gb.Tokens || len(ga.Children) != len(gb.Children) {
+		if ga.Name != gb.Name || ga.Type != gb.Type || ga.Tokens != gb.Tokens || len(ga.Children) != len(gb.Children) {
 			return false
 		}
 		for j := range ga.Children {
@@ -198,7 +193,7 @@ func (w *wireGen) breakdown() *rawTokenBreakdown {
 	}
 }
 
-func (w *wireGen) genItem(idx int64, includeBreakdown bool) GenItem {
+func (w *wireGen) genItem(idx int64) GenItem {
 	cm := &w.ChatModel
 	u := cm.Usage
 	ttft := durationSec(cm.TimeToFirstToken)
@@ -227,9 +222,6 @@ func (w *wireGen) genItem(idx int64, includeBreakdown bool) GenItem {
 		TotDur:     ttft + stream,
 	}
 	g.Ctx = g.InTok + g.CacheWrite + g.CacheRead
-	if includeBreakdown {
-		g.Breakdown = w.breakdown()
-	}
 	if n := len(cm.RetryInfos); n > 0 {
 		last := cm.RetryInfos[n-1]
 		g.ErrMsg = strings.TrimSpace(last.Error)
@@ -255,7 +247,6 @@ type GenItem struct {
 	TotDur     float64
 	ErrMsg     string
 	APIError   bool
-	Breakdown  *rawTokenBreakdown
 }
 
 func (g *GenItem) apiFailure() bool { return g.APIError && g.ErrMsg != "" && !IsCancelText(g.ErrMsg) }
@@ -409,16 +400,9 @@ func (w *wireStep) toStepInfo(rawLen int) stepInfo {
 	return s
 }
 
-func parseStep(raw json.RawMessage) stepInfo {
-	var w wireStep
-	_ = json.Unmarshal(raw, &w)
-	return w.toStepInfo(len(raw))
-}
-
 type agentStateUpdate struct {
 	Update struct {
 		Status               string `json:"status"`
-		FullyIdle            *bool  `json:"fullyIdle"`
 		MainTrajectoryUpdate *struct {
 			StepsUpdate *struct {
 				TotalLength *jnum `json:"totalLength"`
@@ -429,9 +413,8 @@ type agentStateUpdate struct {
 		} `json:"mainTrajectoryUpdate"`
 		ExecutionStatus *struct {
 			ModelRetry *struct {
-				Attempt     jnum   `json:"attempt"`
-				MaxAttempts jnum   `json:"maxAttempts"`
-				RetryAt     string `json:"retryAt"`
+				Attempt jnum   `json:"attempt"`
+				RetryAt string `json:"retryAt"`
 			} `json:"modelRetry"`
 		} `json:"executionStatus"`
 		CompactionInfo *struct {
@@ -447,9 +430,7 @@ type agentStateUpdate struct {
 		} `json:"turnsUpdate"`
 		ContextWindowUsage *struct {
 			GeneratorMetadataIndex *jnum            `json:"generatorMetadataIndex"`
-			LastStepIndex          *jnum            `json:"lastStepIndex"`
 			EstimatedTokensUsed    jnum             `json:"estimatedTokensUsed"`
-			MaxContextTokens       jnum             `json:"maxContextTokens"`
 			TokenGroups            []wireTokenGroup `json:"tokenGroups"`
 		} `json:"contextWindowUsage"`
 	} `json:"update"`

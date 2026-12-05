@@ -142,13 +142,6 @@ func buildContextBreakdown(st *convState) ([]ContextBreakdownGroup, float64) {
 	var raw *rawTokenBreakdown
 	if st.genBreakdown != nil && len(st.genBreakdown.Groups) > 0 {
 		raw = st.genBreakdown
-	} else {
-		for i := len(st.gens) - 1; i >= 0; i-- {
-			if b := st.gens[i].Breakdown; b != nil && len(b.Groups) > 0 {
-				raw = b
-				break
-			}
-		}
 	}
 	if raw == nil && st.streamBreakdown != nil && len(st.streamBreakdown.Groups) > 0 {
 		raw = st.streamBreakdown
