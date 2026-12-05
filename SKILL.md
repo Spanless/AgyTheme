@@ -139,7 +139,7 @@ Place `--plugins-dir <dir>` **after** the subcommand (`resolveSubcommand` treats
 | `version` | Aliases `--version`, `-v` | Print binary version |
 
 - `sidecar` (from `sidecar.json`) and `mcp` (`agytheme mcp [--root <dir>] [--core-dir <dir>]`, from `mcp_config.json`) are managed automatically by Antigravity; do not run them manually.
-- Source development helpers: `daemon --core-dir ./core` (live preview), `stage-plugin [--out] <dir> [--os <darwin|linux|windows>]` (stage plugin layout including `mcp_config.json`), `bundle [--json]` (inspect compiled bundle); see [references/theme-authoring.md](references/theme-authoring.md).
+- Source development helpers: `daemon --core-dir ./core` (live preview), `stage-plugin [--out] <dir> [--os <darwin|linux|windows>]` (stage static plugin metadata; `mcp_config.json` and `sidecar.json` are managed by Go during `install`/`update`/`rollback`), `bundle [--json]` (inspect compiled bundle); see [references/theme-authoring.md](references/theme-authoring.md).
 
 ## 7. Paths, rollback, and uninstall
 

@@ -527,6 +527,9 @@ func (u *Updater) runApply(ctx context.Context) error {
 	if _, err := installer.WriteSidecar(u.cfg.PluginDir, bin, u.cfg.RootDir); err != nil {
 		return u.failApply(fmt.Errorf("更新 sidecar 配置失败: %w", err))
 	}
+	if _, err := installer.WriteMCPConfig(u.cfg.PluginDir, bin, u.cfg.RootDir); err != nil {
+		return u.failApply(fmt.Errorf("更新 MCP 配置失败: %w", err))
+	}
 	releaseLock()
 
 	u.mu.Lock()
@@ -604,6 +607,9 @@ func (u *Updater) Rollback() (RollbackResult, error) {
 	}
 	if _, err := installer.WriteSidecar(u.cfg.PluginDir, bin, u.cfg.RootDir); err != nil {
 		return RollbackResult{}, fmt.Errorf("重写 sidecar 配置失败: %w", err)
+	}
+	if _, err := installer.WriteMCPConfig(u.cfg.PluginDir, bin, u.cfg.RootDir); err != nil {
+		return RollbackResult{}, fmt.Errorf("重写 MCP 配置失败: %w", err)
 	}
 	releaseLock()
 

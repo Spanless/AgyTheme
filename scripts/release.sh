@@ -319,15 +319,10 @@ pack_plugin() {
   (cd "$plugin_stage/pack" && zip -qrX "$out/${zip_name}" agytheme -x '*.DS_Store' '*/.DS_Store')
   zip_listing="$(unzip -Z1 "$out/${zip_name}")"
   echo "$zip_listing" | grep -qx 'agytheme/plugin.json' || fail "${zip_name} is missing agytheme/plugin.json"
-  echo "$zip_listing" | grep -qx 'agytheme/mcp_config.json' || fail "${zip_name} is missing agytheme/mcp_config.json"
   echo "$zip_listing" | grep -qx 'agytheme/SKILL.md' || fail "${zip_name} is missing agytheme/SKILL.md"
   echo "$zip_listing" | grep -q '^agytheme/references/.*\.md$' || fail "${zip_name} is missing agytheme/references/*.md"
   echo "$zip_listing" | grep -q '^agytheme/skills/agytheme/references/.*\.md$' || fail "${zip_name} is missing agytheme/skills/agytheme/references/*.md"
   echo "$zip_listing" | grep -q '^agytheme/bin/agytheme-' || fail "${zip_name} is missing platform binaries"
-  want_mcp_bin="agytheme"
-  [ "$stage_os" = windows ] && want_mcp_bin="agytheme.exe"
-  unzip -p "$out/${zip_name}" 'agytheme/mcp_config.json' | grep -Fq "\"\${PLUGIN_ROOT}/bin/${want_mcp_bin}\"" \
-    || fail "${zip_name} mcp_config.json does not target \${PLUGIN_ROOT}/bin/${want_mcp_bin}"
   if echo "$zip_listing" | grep -q '\.DS_Store'; then
     fail "${zip_name} contains .DS_Store"
   fi
