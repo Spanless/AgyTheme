@@ -75,8 +75,59 @@
     }
 
     const CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR =
-      'code, pre, kbd, samp, style, script, noscript, [data-ag-no-i18n], [data-markdown-root], .prose, .markdown, [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [data-lexical-editor="true"], [contenteditable="true"], [data-testid="code-block"], .view-lines, .shiki, #ag-studio-overlay, #ag-studio-iframe, [data-ag-scene-bg], [data-ag-probe="1"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-dock-btn, #ag-telemetry-dock, #ag-telemetry-hover';
+      'code, pre, kbd, samp, style, script, noscript, [data-ag-no-i18n], [data-markdown-root], .prose, .markdown, [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [data-lexical-editor="true"], [contenteditable="true"], [data-testid="code-block"], .view-lines, .shiki, [data-testid="breadcrumb-segment"], [data-path], [data-file-path], [class*="file-path"], [class*="file-title"], [data-ag-scene-bg], [data-ag-probe="1"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip';
     const TEXT_IMMUTABLE_EXCLUDE_SELECTOR = 'textarea, input, ' + CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR;
+    const IDENTIFIER_CONTAINER_SELECTOR =
+      '[data-testid="branch-pill-trigger"], [data-testid="project-branch-picker"], [data-testid="project-selector-trigger"], [data-testid="project-header"], [data-project-label], [data-testid="sidecar-project-link"]';
+    const IDENTIFIER_PLACEHOLDER_ALLOWLIST = new Set([
+      'no project',
+      'no workspace',
+      'select project',
+      'select workspace',
+      'select a project',
+      'select a workspace',
+      'select branch',
+      'select a branch',
+      'no branch',
+      'no git repository',
+      'no repository',
+      'choose project',
+      'choose workspace',
+      'choose branch',
+      'detached head'
+    ]);
+
+    const selectorValidatorRoot = (() => {
+      try {
+        if (typeof document.createDocumentFragment === 'function') {
+          const frag = document.createDocumentFragment();
+          if (frag && typeof frag.querySelector === 'function') return frag;
+        }
+      } catch (e) {}
+      try {
+        if (typeof document.createElement === 'function') {
+          const el = document.createElement('div');
+          if (el && typeof el.matches === 'function') return el;
+        }
+      } catch (e) {}
+      if (document.body && typeof document.body.matches === 'function') return document.body;
+      return null;
+    })();
+
+    function isValidCssSelector(sel) {
+      if (!sel || typeof sel !== 'string') return false;
+      if (!selectorValidatorRoot) return true;
+      try {
+        if (typeof selectorValidatorRoot.querySelector === 'function') {
+          selectorValidatorRoot.querySelector(sel);
+        } else if (typeof selectorValidatorRoot.matches === 'function') {
+          selectorValidatorRoot.matches(sel);
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
 
     const mergedExcludeParts = splitTopLevelSelectors(DEFAULT_EXCLUDE_I18N);
     const immutableExcludeParts = splitTopLevelSelectors(CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR);
@@ -87,8 +138,9 @@
     }
     const userExcludeParts = splitTopLevelSelectors(SELECTORS.excludeI18n);
     for (let i = 0; i < userExcludeParts.length; i++) {
-      if (!mergedExcludeParts.includes(userExcludeParts[i])) {
-        mergedExcludeParts.push(userExcludeParts[i]);
+      const tok = userExcludeParts[i];
+      if (!mergedExcludeParts.includes(tok) && isValidCssSelector(tok)) {
+        mergedExcludeParts.push(tok);
       }
     }
     const EXCLUDE_SELECTOR = mergedExcludeParts.join(', ');
@@ -101,11 +153,43 @@
 
     const immutableTextExclCache = new WeakMap();
     const immutableContainerExclCache = new WeakMap();
+    const identifierContainerCache = new WeakMap();
     const untranslatedTextCache = new WeakMap();
     const untranslatedRunCache = new WeakMap();
+    const groupedParentsMap = new WeakMap();
 
     const RE_HAS_CJK = /[\u4e00-\u9fa5]/;
     const RE_PURE_ALPHA = /^\s*[a-zA-Z]+\s*$/;
+    const RE_CJK_LEADING_PUNCT = /^[，。！？；：、）】》」』”]/;
+    const RE_CJK_TRAILING_PUNCT = /[：，。！？；、（【《「『“]$/;
+    const INLINE_SPACE_SIBLING_TAGS = new Set([
+      'A',
+      'ABBR',
+      'B',
+      'BDI',
+      'BDO',
+      'BUTTON',
+      'CITE',
+      'CODE',
+      'DATA',
+      'DFN',
+      'EM',
+      'I',
+      'KBD',
+      'LABEL',
+      'MARK',
+      'Q',
+      'S',
+      'SAMP',
+      'SMALL',
+      'SPAN',
+      'STRONG',
+      'SUB',
+      'SUP',
+      'TIME',
+      'U',
+      'VAR'
+    ]);
     const RE_HAS_ALPHA = /[a-zA-Z]/;
     const RE_REL_TIME = /^(\d+)\s*(s|sec|secs|m|min|mins|h|hr|hrs|d|w|mo|y|yr|yrs)\s+ago$/i;
     const REL_UNIT_MAP = {
@@ -144,7 +228,14 @@
     // Antigravity onBlur checks relatedTarget.getAttribute("aria-label") === "Cancel".
     const SKIP_ARIA_LABEL_VALUES = new Set(['Cancel']);
 
-    const RE_PCT_LEFT = /^(\d+(?:\.\d+)?)%\s*left$/i;
+    const RE_PCT_LEFT = /^(<?\d+(?:\.\d+)?)%\s*left$/i;
+    const RE_PCT_USED = /^(<?\d+(?:\.\d+)?)%\s*used$/i;
+    const RE_PCT_OF_CTX_USED = /^(<?\d+(?:\.\d+)?)%\s+of\s+context(?:\s+window)?\s+used$/i;
+    const RE_TOKENS_OF_TOKENS = /^(<?\d[\d,.]*\s*[KMB]?)\s+of\s+(\d[\d,.]*\s*[KMB]?)\s+tokens?(\s+used)?$/i;
+    const RE_CONTEXT_PCT =
+      /^Context(?:\s+window)?(?:\s+usage)?(?:\s*[:—–-]\s*|,\s*|\s+\(?)(<?\d+(?:\.\d+)?)%(?:\s+used)?\)?(?:\s*\(([^)]+)\))?$/i;
+    const RE_CONTEXT_TOK =
+      /^Context(?:\s+window)?(?:\s+usage)?(?:\s*[:—–-]\s*|,\s*)(<?\d[\d,.]*\s*[KMB]?)\s*(?:of|\/)\s*(\d[\d,.]*\s*[KMB]?)\s+tokens?(?:\s+used)?$/i;
     const RE_WINDOW_LIMIT_COMBINED = /^(\d+)\s*([smhd])\s+limit,\s*resets in\s+(.+)$/i;
     const RE_WINDOW_LIMIT = /^(\d+)\s*([smhd])\s+limit$/i;
     const RE_NAMED_LIMIT_RESETS = /^(Weekly|Daily|Monthly)\s+limit,\s*resets in\s+(.+)$/i;
@@ -740,6 +831,32 @@
       return '更新于 ' + datePart.trim() + ' ' + timePart.trim();
     }
 
+    function safeClosest(el, sel, fallbackSel) {
+      try {
+        return el.closest(sel);
+      } catch (e) {
+        if (fallbackSel) {
+          try {
+            return el.closest(fallbackSel);
+          } catch (err) {}
+        }
+        return null;
+      }
+    }
+
+    function safeMatches(el, sel, fallbackSel) {
+      try {
+        return el.matches(sel);
+      } catch (e) {
+        if (fallbackSel) {
+          try {
+            return el.matches(fallbackSel);
+          } catch (err) {}
+        }
+        return false;
+      }
+    }
+
     function isExcludedElement(el, batchSafeSet) {
       if (!el || el.nodeType !== 1) return true;
       if (immutableTextExclCache.get(el) === true) return true;
@@ -749,7 +866,7 @@
       }
       if (batchSafeSet && batchSafeSet.has(el)) return false;
       // EXCLUDE_SELECTOR is a superset of TEXT_IMMUTABLE_EXCLUDE_SELECTOR, so a single closest() walk suffices.
-      const hit = el.closest(EXCLUDE_SELECTOR);
+      const hit = safeClosest(el, EXCLUDE_SELECTOR, TEXT_IMMUTABLE_EXCLUDE_SELECTOR);
       if (hit) {
         if (el.isConnected && hit.matches && hit.matches(TEXT_IMMUTABLE_EXCLUDE_SELECTOR)) {
           immutableTextExclCache.set(el, true);
@@ -769,13 +886,46 @@
           if (el.isConnected) immutableContainerExclCache.set(el, true);
           return false;
         }
-        return FORM_ATTR_EXCLUDE_SELECTOR ? !el.closest(FORM_ATTR_EXCLUDE_SELECTOR) : true;
+        return FORM_ATTR_EXCLUDE_SELECTOR ? !safeClosest(el, FORM_ATTR_EXCLUDE_SELECTOR, CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR) : true;
       }
       return !isExcludedElement(el, batchSafeSet);
     }
 
     function isInHeaderOrBreadcrumb(el) {
       return !!(el && el.closest && el.closest('header, [data-testid="breadcrumb-segment"]'));
+    }
+
+    function isInIdentifierContainer(el) {
+      if (!el || !el.closest) return false;
+      const cached = identifierContainerCache.get(el);
+      if (cached !== undefined) return cached;
+      const parent = el.parentElement;
+      if (parent) {
+        const pCached = identifierContainerCache.get(parent);
+        if (pCached === true) {
+          if (el.isConnected !== false) identifierContainerCache.set(el, true);
+          return true;
+        }
+        if (pCached === false && typeof el.matches === 'function') {
+          let selfMatch = false;
+          try {
+            selfMatch = Boolean(el.matches(IDENTIFIER_CONTAINER_SELECTOR));
+          } catch (e) {}
+          if (el.isConnected !== false) identifierContainerCache.set(el, selfMatch);
+          return selfMatch;
+        }
+      }
+      let res = false;
+      try {
+        res = Boolean(el.closest(IDENTIFIER_CONTAINER_SELECTOR));
+      } catch (e) {}
+      if (el.isConnected !== false) identifierContainerCache.set(el, res);
+      return res;
+    }
+
+    function isProtectedIdentifierText(trimmed, contextEl) {
+      if (!trimmed || !isInIdentifierContainer(contextEl)) return false;
+      return !IDENTIFIER_PLACEHOLDER_ALLOWLIST.has(trimmed.toLowerCase());
     }
 
     function resolveContextualDictTranslation(trimmed, contextEl, baseVal) {
@@ -853,7 +1003,9 @@
           return baseVal;
         case 'Blocked':
           if (baseVal === '已阻塞' && !contextEl.closest('[data-testid="conversation-row-sidebar"]')) {
-            const aria = contextEl.getAttribute ? contextEl.getAttribute('aria-label') || '' : '';
+            const aria = contextEl.getAttribute
+              ? contextEl.getAttribute('data-ag-orig-aria-label') || contextEl.getAttribute('aria-label') || ''
+              : '';
             if (aria.startsWith('Blocked') || contextEl.closest('[class*="destructive"]')) {
               return '已受限';
             }
@@ -997,6 +1149,33 @@
             contextEl.closest('[data-testid="automation-detail-page"]')
             ? '，运行于本机。'
             : baseVal;
+        case 'Free':
+        case 'FREE': {
+          if (baseVal === undefined) {
+            let ctxRoot = contextEl.closest(
+              '[data-popover-popup], [data-radix-popover-content], [data-base-ui-portal], [data-radix-popper-content-wrapper], [data-floating-ui-portal], [data-side], .bg-popover, .agy-overlay, [role="dialog"]'
+            );
+            if (!ctxRoot) {
+              let cur = contextEl.parentElement;
+              for (let d = 0; cur && cur.tagName !== 'BODY' && cur.tagName !== 'HTML' && d < 4; d++) {
+                ctxRoot = cur;
+                cur = cur.parentElement;
+              }
+            }
+            const pTxt = ctxRoot ? ctxRoot.textContent || '' : '';
+            if (
+              pTxt.includes('Context Window') ||
+              pTxt.includes('Context window') ||
+              pTxt.includes('CONTEXT WINDOW') ||
+              pTxt.includes('上下文窗口') ||
+              pTxt.includes('Instructions and tools') ||
+              pTxt.includes('指令与工具')
+            ) {
+              return '剩余可用';
+            }
+          }
+          return baseVal;
+        }
         default:
           if (IS_SWARM_PLUGIN_FRAME && baseVal === undefined && typeof SWARM_SHORT_MAP[trimmed] === 'string') {
             return SWARM_SHORT_MAP[trimmed];
@@ -1005,10 +1184,32 @@
       }
     }
 
-    function computeTextTranslation(raw, contextEl, skipDict) {
+    function isInlineSpaceSibling(sib) {
+      return !!(sib && sib.nodeType === 1 && INLINE_SPACE_SIBLING_TAGS.has(String(sib.tagName || '').toUpperCase()));
+    }
+
+    function applyBoundarySpacing(raw, trimmed, replacement, textNode) {
+      if (!RE_HAS_CJK.test(replacement) || !RE_PURE_ALPHA.test(raw)) {
+        return raw.replace(trimmed, () => replacement);
+      }
+      const keepLead =
+        /^\s/.test(raw) &&
+        textNode &&
+        isInlineSpaceSibling(textNode.previousSibling) &&
+        !RE_CJK_LEADING_PUNCT.test(replacement);
+      const keepTrail =
+        /\s$/.test(raw) &&
+        textNode &&
+        isInlineSpaceSibling(textNode.nextSibling) &&
+        !RE_CJK_TRAILING_PUNCT.test(replacement);
+      return (keepLead ? ' ' : '') + replacement + (keepTrail ? ' ' : '');
+    }
+
+    function computeTextTranslation(raw, contextEl, skipDict, textNode) {
       if (!raw) return null;
       const trimmed = raw.trim();
       if (!trimmed) return null;
+      if (isProtectedIdentifierText(trimmed, contextEl)) return null;
 
       if (!skipDict) {
         let replacement = resolveContextualDictTranslation(trimmed, contextEl, lookupDict(trimmed));
@@ -1019,19 +1220,13 @@
           }
         }
         if (typeof replacement === 'string') {
-          if (RE_HAS_CJK.test(replacement) && RE_PURE_ALPHA.test(raw)) {
-            return replacement;
-          }
-          return raw.replace(trimmed, () => replacement);
+          return applyBoundarySpacing(raw, trimmed, replacement, textNode);
         }
       } else if (trimmed.endsWith('.')) {
         const withoutDot = lookupDict(trimmed.slice(0, -1));
         if (typeof withoutDot === 'string') {
           const replacement = withoutDot.endsWith('。') ? withoutDot : withoutDot + '。';
-          if (RE_HAS_CJK.test(replacement) && RE_PURE_ALPHA.test(raw)) {
-            return replacement;
-          }
-          return raw.replace(trimmed, () => replacement);
+          return applyBoundarySpacing(raw, trimmed, replacement, textNode);
         }
       }
 
@@ -1056,6 +1251,12 @@
       const c0 = trimmed.charCodeAt(0);
       if (c0 >= 48 && c0 <= 57) {
         if (RE_PCT_LEFT.test(trimmed)) return raw.replace(RE_PCT_LEFT, '$1% 剩余');
+        if (RE_PCT_USED.test(trimmed)) return raw.replace(RE_PCT_USED, '$1% 已用');
+        if (RE_PCT_OF_CTX_USED.test(trimmed)) return raw.replace(RE_PCT_OF_CTX_USED, '上下文窗口已用 $1%');
+        const mTokOf = trimmed.match(RE_TOKENS_OF_TOKENS);
+        if (mTokOf) {
+          return raw.replace(trimmed, () => mTokOf[1] + ' / ' + mTokOf[2] + ' tokens' + (mTokOf[3] ? ' 已用' : ''));
+        }
         const mDurLeft = trimmed.match(RE_DURATION_LEFT);
         if (mDurLeft) {
           return raw.replace(trimmed, () => '剩余 ' + formatCompactDurationZh(mDurLeft[1]));
@@ -1155,6 +1356,14 @@
       } else if (c0 === 8230 || c0 === 46) {
         if (RE_ELLIPSIS_LINES_HIDDEN.test(trimmed)) return raw.replace(RE_ELLIPSIS_LINES_HIDDEN, '…（上方已隐藏 $1 行）');
         if (RE_ELLIPSIS_LINES.test(trimmed)) return raw.replace(RE_ELLIPSIS_LINES, '… $1 行');
+      } else if (c0 === 60) {
+        if (RE_PCT_LEFT.test(trimmed)) return raw.replace(RE_PCT_LEFT, '$1% 剩余');
+        if (RE_PCT_USED.test(trimmed)) return raw.replace(RE_PCT_USED, '$1% 已用');
+        if (RE_PCT_OF_CTX_USED.test(trimmed)) return raw.replace(RE_PCT_OF_CTX_USED, '上下文窗口已用 $1%');
+        const mTokOf = trimmed.match(RE_TOKENS_OF_TOKENS);
+        if (mTokOf) {
+          return raw.replace(trimmed, () => mTokOf[1] + ' / ' + mTokOf[2] + ' tokens' + (mTokOf[3] ? ' 已用' : ''));
+        }
       } else if (c0 === 64) {
         const mSwarm = trimmed.match(RE_SWARM_MEMBER_STATUS);
         if (mSwarm) {
@@ -1599,6 +1808,16 @@
         }
         if (RE_BRANCH_NO_LONGER_EXISTS.test(trimmed)) return raw.replace(RE_BRANCH_NO_LONGER_EXISTS, '分支 $1 已不存在');
       } else if (firstUpper === 'C') {
+        const mCtxPct = trimmed.match(RE_CONTEXT_PCT);
+        if (mCtxPct) {
+          const extra = mCtxPct[2] ? mCtxPct[2].trim() : '';
+          const extraZh = extra ? computeTextTranslation(extra, contextEl) || extra : '';
+          return raw.replace(trimmed, () => '上下文窗口：' + mCtxPct[1] + '% 已用' + (extraZh ? '（' + extraZh + '）' : ''));
+        }
+        const mCtxTok = trimmed.match(RE_CONTEXT_TOK);
+        if (mCtxTok) {
+          return raw.replace(trimmed, () => '上下文窗口：' + mCtxTok[1] + ' / ' + mCtxTok[2] + ' tokens');
+        }
         if (RE_COMMIT_N_CHANGES_TO.test(trimmed)) return raw.replace(RE_COMMIT_N_CHANGES_TO, '将 $1 个文件变更提交至');
         if (RE_COULD_NOT_LOAD_APP.test(trimmed)) return raw.replace(RE_COULD_NOT_LOAD_APP, '无法加载应用视图：$1');
         if (RE_COULD_NOT_LOAD_NAMED.test(trimmed)) return raw.replace(RE_COULD_NOT_LOAD_NAMED, '无法加载 $1：$2');
@@ -1846,32 +2065,160 @@
       return run;
     }
 
+    function isGroupIntact(groupMeta) {
+      if (!groupMeta || !groupMeta.parent || !Array.isArray(groupMeta.nodes) || groupMeta.nodes.length < 2) {
+        return false;
+      }
+      const parent = groupMeta.parent;
+      if (parent.isConnected === false) return false;
+      const nodes = groupMeta.nodes;
+      const hasSiblingPtrs = 'nextSibling' in nodes[0] && 'previousSibling' in nodes[0];
+      for (let i = 0; i < nodes.length; i++) {
+        const k = nodes[i];
+        if (!k || k.parentNode !== parent || k.isConnected === false) return false;
+        const r = origTextMap.get(k);
+        if (!r || r.groupMeta !== groupMeta || r.lastVal !== k.nodeValue || r.ver !== PATCH_VERSION) {
+          return false;
+        }
+        if (hasSiblingPtrs && i + 1 < nodes.length && k.nextSibling !== nodes[i + 1]) {
+          return false;
+        }
+      }
+      if (hasSiblingPtrs) {
+        const first = nodes[0];
+        const last = nodes[nodes.length - 1];
+        if (first.previousSibling && first.previousSibling.nodeType === 3) return false;
+        if (last.nextSibling && last.nextSibling.nodeType === 3) return false;
+      } else if (parent.childNodes) {
+        const kids = parent.childNodes;
+        let idx = -1;
+        for (let i = 0; i < kids.length; i++) {
+          if (kids[i] === nodes[0]) {
+            idx = i;
+            break;
+          }
+        }
+        if (idx === -1 || idx + nodes.length > kids.length) return false;
+        for (let i = 1; i < nodes.length; i++) {
+          if (kids[idx + i] !== nodes[i]) return false;
+        }
+        if (idx > 0 && kids[idx - 1] && kids[idx - 1].nodeType === 3) return false;
+        if (idx + nodes.length < kids.length && kids[idx + nodes.length] && kids[idx + nodes.length].nodeType === 3) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function dissolveGroup(groupMeta) {
+      if (!groupMeta) return;
+      const parent = groupMeta.parent;
+      if (parent) {
+        const set = groupedParentsMap.get(parent);
+        if (set) {
+          set.delete(groupMeta);
+          if (set.size === 0) groupedParentsMap.delete(parent);
+        }
+      }
+      const nodes = groupMeta.nodes || [];
+      for (let i = 0; i < nodes.length; i++) {
+        const k = nodes[i];
+        const r = origTextMap.get(k);
+        if (r && r.groupMeta === groupMeta) {
+          if (r.lastVal !== null && r.lastVal === k.nodeValue) {
+            k.nodeValue = r.origRaw;
+          }
+          origTextMap.delete(k);
+          untranslatedTextCache.delete(k);
+          untranslatedRunCache.delete(k);
+        }
+      }
+    }
+
+    function restoreBrokenGroupsOnParent(parent) {
+      if (!parent) return false;
+      const set = groupedParentsMap.get(parent);
+      if (!set || set.size === 0) return false;
+      let dissolvedAny = false;
+      const snapshot = Array.from(set);
+      for (let i = 0; i < snapshot.length; i++) {
+        const gm = snapshot[i];
+        if (!isGroupIntact(gm)) {
+          dissolveGroup(gm);
+          dissolvedAny = true;
+        }
+      }
+      return dissolvedAny;
+    }
+
+    function checkParentGroupIntegrity(target) {
+      if (!target || target.nodeType !== 1) return false;
+      const set = groupedParentsMap.get(target);
+      if (!set || set.size === 0) return false;
+      let needsParentScan = false;
+      const snapshot = Array.from(set);
+      for (let i = 0; i < snapshot.length; i++) {
+        const gm = snapshot[i];
+        if (!isGroupIntact(gm)) {
+          let hasSurvivingNode = false;
+          for (let j = 0; j < gm.nodes.length; j++) {
+            const k = gm.nodes[j];
+            if (k && k.parentNode === target && k.isConnected !== false) {
+              hasSurvivingNode = true;
+              break;
+            }
+          }
+          if (hasSurvivingNode) {
+            needsParentScan = true;
+          } else {
+            set.delete(gm);
+            if (set.size === 0) groupedParentsMap.delete(target);
+          }
+        }
+      }
+      return needsParentScan;
+    }
+
     function resolveTextGroup(node) {
       const parent = node.parentElement;
       if (!parent) return null;
       const kids = collectTextRun(node);
       if (!kids) return null;
+      const firstRec = origTextMap.get(kids[0]);
+      const firstMeta = firstRec && firstRec.groupMeta;
+      if (firstMeta && firstMeta.nodes.length === kids.length && isGroupIntact(firstMeta)) {
+        let sameRun = true;
+        for (let i = 0; i < kids.length; i++) {
+          if (firstMeta.nodes[i] !== kids[i]) {
+            sameRun = false;
+            break;
+          }
+        }
+        if (sameRun) return { alreadyCurrent: true };
+      }
+      for (let i = 0; i < kids.length; i++) {
+        const r = origTextMap.get(kids[i]);
+        if (r && r.groupMeta && !isGroupIntact(r.groupMeta)) {
+          dissolveGroup(r.groupMeta);
+        }
+      }
       const origs = [];
-      let allCurrent = true;
       for (let i = 0; i < kids.length; i++) {
         const k = kids[i];
         const r = origTextMap.get(k);
-        if (r && r.lastVal === k.nodeValue) {
+        if (r && r.lastVal !== null && r.lastVal === k.nodeValue) {
           origs.push(r.origRaw);
-          if (!r.group || r.ver !== PATCH_VERSION) allCurrent = false;
         } else {
           origs.push(k.nodeValue || '');
-          allCurrent = false;
         }
       }
-      if (allCurrent) return { alreadyCurrent: true };
       const rawJoined = origs.join('');
       const prevRunMiss = untranslatedRunCache.get(kids[0]);
       if (prevRunMiss && prevRunMiss.raw === rawJoined && prevRunMiss.ver === PATCH_VERSION && prevRunMiss.len === kids.length) {
         return null;
       }
       const joined = rawJoined.trim();
-      if (!joined || !RE_HAS_ALPHA.test(joined)) {
+      if (!joined || !RE_HAS_ALPHA.test(joined) || isProtectedIdentifierText(joined, parent)) {
         untranslatedRunCache.set(kids[0], { raw: rawJoined, ver: PATCH_VERSION, len: kids.length });
         return null;
       }
@@ -1889,15 +2236,21 @@
     }
 
     function translateTextNode(node) {
-      const currentVal = node.nodeValue;
-      const rec = origTextMap.get(node);
-      if (!currentVal && !(rec && rec.group)) return;
+      let currentVal = node.nodeValue;
+      let rec = origTextMap.get(node);
+      if (rec && rec.group && rec.groupMeta && !isGroupIntact(rec.groupMeta)) {
+        dissolveGroup(rec.groupMeta);
+        currentVal = node.nodeValue;
+        rec = origTextMap.get(node);
+      }
 
       const isIsolated =
         'previousSibling' in node &&
         'nextSibling' in node &&
         (!node.previousSibling || node.previousSibling.nodeType !== 3) &&
         (!node.nextSibling || node.nextSibling.nodeType !== 3);
+
+      if (!currentVal && isIsolated && !(rec && rec.group)) return;
 
       if (isIsolated && !(rec && rec.group)) {
         if (rec && rec.lastVal === currentVal && rec.ver === PATCH_VERSION) return;
@@ -1908,29 +2261,63 @@
       const grp = isIsolated ? null : resolveTextGroup(node);
       if (grp) {
         if (grp.alreadyCurrent) return;
+        const parent = node.parentElement;
+        const groupMeta = { nodes: grp.kids.slice(), parent, ver: PATCH_VERSION };
         for (let i = 0; i < grp.kids.length; i++) {
           const k = grp.kids[i];
+          const prevRec = origTextMap.get(k);
+          if (prevRec && prevRec.groupMeta && prevRec.groupMeta !== groupMeta) {
+            const prevParent = prevRec.groupMeta.parent;
+            if (prevParent) {
+              const prevSet = groupedParentsMap.get(prevParent);
+              if (prevSet) {
+                prevSet.delete(prevRec.groupMeta);
+                if (prevSet.size === 0) groupedParentsMap.delete(prevParent);
+              }
+            }
+          }
           const nextVal = i === 0 ? grp.v : '';
-          origTextMap.set(k, { origRaw: grp.origs[i], lastVal: nextVal, ver: PATCH_VERSION, group: true });
+          origTextMap.set(k, {
+            origRaw: grp.origs[i],
+            lastVal: nextVal,
+            ver: PATCH_VERSION,
+            group: true,
+            groupMeta,
+            groupIndex: i
+          });
           untranslatedTextCache.delete(k);
+          untranslatedRunCache.delete(k);
           if (k.nodeValue !== nextVal) k.nodeValue = nextVal;
+        }
+        if (parent) {
+          let set = groupedParentsMap.get(parent);
+          if (!set) {
+            set = new Set();
+            groupedParentsMap.set(parent, set);
+          }
+          set.add(groupMeta);
         }
         window.__ag_i18n_applied = true;
         return;
       }
       if (rec && rec.group) {
-        const run = collectTextRun(node) || [node];
-        for (let i = 0; i < run.length; i++) {
-          const k = run[i];
-          const r = origTextMap.get(k);
-          if (r && r.group) {
-            origTextMap.delete(k);
-            if (r.lastVal === k.nodeValue) k.nodeValue = r.origRaw;
+        if (rec.groupMeta) {
+          dissolveGroup(rec.groupMeta);
+        } else {
+          const run = collectTextRun(node) || [node];
+          for (let i = 0; i < run.length; i++) {
+            const k = run[i];
+            const r = origTextMap.get(k);
+            if (r && r.group) {
+              origTextMap.delete(k);
+              if (r.lastVal === k.nodeValue) k.nodeValue = r.origRaw;
+            }
           }
         }
         if (node.nodeValue) translateTextNode(node);
         return;
       }
+      if (!currentVal) return;
 
       if (rec && rec.lastVal === currentVal && rec.ver === PATCH_VERSION) {
         return;
@@ -1941,7 +2328,7 @@
       }
       const origRaw = rec && rec.lastVal === currentVal ? rec.origRaw : currentVal;
 
-      const nextVal = computeTextTranslation(origRaw, node.parentElement);
+      const nextVal = computeTextTranslation(origRaw, node.parentElement, false, node);
       if (nextVal !== null) {
         origTextMap.set(node, { origRaw, lastVal: nextVal, ver: PATCH_VERSION });
         untranslatedTextCache.delete(node);
@@ -2009,8 +2396,20 @@
     }
 
     function resolveAttrTranslation(atrim, el) {
-      const ctxVal = resolveContextualDictTranslation(atrim, el, lookupDict(atrim));
-      if (typeof ctxVal === 'string') return ctxVal;
+      const isProtectedAttrOwner =
+        !!(el && el.matches && el.matches(IDENTIFIER_CONTAINER_SELECTOR)) ||
+        (isInIdentifierContainer(el) &&
+          !(el && (el.tagName === 'BUTTON' || el.tagName === 'A' || (el.getAttribute && el.getAttribute('role') === 'button'))));
+      if (!isProtectedAttrOwner || IDENTIFIER_PLACEHOLDER_ALLOWLIST.has(atrim.toLowerCase())) {
+        let ctxVal = resolveContextualDictTranslation(atrim, el, lookupDict(atrim));
+        if (typeof ctxVal !== 'string' && atrim.endsWith('.')) {
+          const withoutDot = lookupDict(atrim.slice(0, -1));
+          if (typeof withoutDot === 'string') {
+            ctxVal = withoutDot.endsWith('。') ? withoutDot : withoutDot + '。';
+          }
+        }
+        if (typeof ctxVal === 'string') return ctxVal;
+      }
       if (!RE_HAS_ALPHA.test(atrim)) return null;
       if (atrim === 'Play' && el && el.tagName === 'BUTTON') return '播放';
       if (atrim === 'Seek' && el && el.closest && el.closest('[data-testid="media-modal-video-seek"], [role="slider"]')) {
@@ -2203,7 +2602,7 @@
       }
       const fromText = computeTextTranslation(atrim, el, true);
       if (typeof fromText === 'string') return fromText;
-      if (el && el.matches && el.matches('button, [role="button"], [role="menuitem"], [role="switch"], a')) {
+      if (!isProtectedAttrOwner && el && el.matches && el.matches('button, [role="button"], [role="menuitem"], [role="switch"], a')) {
         const mMute = atrim.match(RE_ARIA_MUTE_UNMUTE);
         if (mMute) {
           const target = mMute[2].trim();
@@ -2264,7 +2663,7 @@
             }
             return NodeFilter.FILTER_REJECT;
           }
-          if (node.matches && node.matches(EXCLUDE_SELECTOR)) {
+          if (node.matches && safeMatches(node, EXCLUDE_SELECTOR, TEXT_IMMUTABLE_EXCLUDE_SELECTOR)) {
             if (node.isConnected && node.matches(TEXT_IMMUTABLE_EXCLUDE_SELECTOR)) {
               immutableTextExclCache.set(node, true);
             }
@@ -2282,6 +2681,9 @@
             (node.hasAttribute('title') || node.hasAttribute('aria-label') || node.hasAttribute('placeholder'))
           ) {
             translateElementAttrs(node);
+          }
+          if (groupedParentsMap.has(node)) {
+            restoreBrokenGroupsOnParent(node);
           }
           return NodeFilter.FILTER_SKIP;
         }
@@ -2316,6 +2718,10 @@
         translateElementAttrs(root);
       }
 
+      if (groupedParentsMap.has(root)) {
+        restoreBrokenGroupsOnParent(root);
+      }
+
       const walker = document.createTreeWalker(
         root,
         NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
@@ -2332,10 +2738,22 @@
     }
 
     const MAX_FLUSH_ROOTS = 200;
+    const MAX_DIRTY_QUEUE = 1000;
+    const ATTR_MASK_TITLE = 1;
+    const ATTR_MASK_PLACEHOLDER = 2;
+    const ATTR_MASK_ARIA = 4;
     let dirtyRoots = new Set();
+    let dirtyAttrs = new Map();
+    let fullRescanPending = false;
     let pending = false;
     let rafId = 0;
     let fallbackTimer = null;
+
+    function markFullRescanPending() {
+      fullRescanPending = true;
+      dirtyRoots.clear();
+      dirtyAttrs.clear();
+    }
 
     function flushTranslations() {
       pending = false;
@@ -2347,10 +2765,28 @@
         clearTimeout(fallbackTimer);
         fallbackTimer = null;
       }
-      if (dirtyRoots.size === 0) return;
+      if (document.hidden) {
+        if (dirtyRoots.size > 0 || dirtyAttrs.size > 0) markFullRescanPending();
+        return;
+      }
+      if (fullRescanPending) {
+        fullRescanPending = false;
+        dirtyRoots.clear();
+        dirtyAttrs.clear();
+        if (document.body) {
+          try { scanAndTranslate(document.body); } catch (e) {}
+        }
+        if (window.__ag_i18n_observer && typeof window.__ag_i18n_observer.takeRecords === 'function') {
+          try { window.__ag_i18n_observer.takeRecords(); } catch (e) {}
+        }
+        return;
+      }
+      if (dirtyRoots.size === 0 && dirtyAttrs.size === 0) return;
 
       const rootSet = dirtyRoots;
       dirtyRoots = new Set();
+      const attrMap = dirtyAttrs;
+      dirtyAttrs = new Map();
 
       const coalesced = [];
       const batchSafeSet = new Set();
@@ -2403,6 +2839,26 @@
           }
         } catch (e) {}
       }
+      if (attrMap.size > 0) {
+        attrMap.forEach((mask, el) => {
+          if (!el || el.isConnected === false) return;
+          if (immutableContainerExclCache.get(el) === true) return;
+          if (!canTranslateElementAttrs(el, batchSafeSet)) return;
+          try {
+            if (mask & ATTR_MASK_TITLE) translateSingleAttr(el, 'title', 'data-ag-orig-title', resolveAttrTranslation);
+            if (mask & ATTR_MASK_PLACEHOLDER) {
+              translateSingleAttr(el, 'placeholder', 'data-ag-orig-placeholder', resolveAttrTranslation);
+            }
+            if (mask & ATTR_MASK_ARIA) {
+              translateSingleAttr(el, 'aria-label', 'data-ag-orig-aria-label', resolveAttrTranslation);
+            }
+          } catch (e) {}
+        });
+      }
+      // Drain our own synchronous DOM mutations so later genuine React empty-string writes on wiped group nodes are distinguishable.
+      if (window.__ag_i18n_observer && typeof window.__ag_i18n_observer.takeRecords === 'function') {
+        try { window.__ag_i18n_observer.takeRecords(); } catch (e) {}
+      }
       if (coalesced.length > MAX_FLUSH_ROOTS) {
         for (let i = MAX_FLUSH_ROOTS; i < coalesced.length; i++) {
           dirtyRoots.add(coalesced[i]);
@@ -2412,9 +2868,12 @@
     }
 
     function scheduleFlush() {
+      if (document.hidden) {
+        if (dirtyRoots.size > 0 || dirtyAttrs.size > 0) markFullRescanPending();
+        return;
+      }
       if (pending) return;
       pending = true;
-      if (document.hidden) return;
       rafId = requestAnimationFrame(() => {
         rafId = 0;
         flushTranslations();
@@ -2423,7 +2882,20 @@
     }
 
     const onI18nVisibility = () => {
-      if (!document.hidden && dirtyRoots.size > 0) {
+      if (document.hidden) {
+        if (dirtyRoots.size > 0 || dirtyAttrs.size > 0) markFullRescanPending();
+        if (rafId && typeof cancelAnimationFrame === 'function') {
+          try { cancelAnimationFrame(rafId); } catch (e) {}
+          rafId = 0;
+        }
+        if (fallbackTimer) {
+          clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
+        pending = false;
+        return;
+      }
+      if (fullRescanPending || dirtyRoots.size > 0 || dirtyAttrs.size > 0) {
         pending = false;
         scheduleFlush();
       }
@@ -2434,27 +2906,50 @@
       } catch (e) {}
     }
 
-    window.__ag_i18n_observer = new MutationObserver((mutations) => {
+    function handleMutations(mutations) {
+      if (document.hidden) {
+        markFullRescanPending();
+        return;
+      }
+      if (fullRescanPending) return;
       const batchSafeSet = new Set();
       for (let i = 0; i < mutations.length; i++) {
+        if (dirtyRoots.size + dirtyAttrs.size > MAX_DIRTY_QUEUE) {
+          markFullRescanPending();
+          scheduleFlush();
+          return;
+        }
         const m = mutations[i];
         if (m.type === 'characterData') {
           const t = m.target;
           if (!t) continue;
           const rec = origTextMap.get(t);
-          if (rec && rec.lastVal === t.nodeValue && rec.ver === PATCH_VERSION) continue;
+          const isSecondaryGroupEmptyWrite = !!(rec && rec.group && rec.groupIndex > 0 && t.nodeValue === '');
+          if (rec && rec.lastVal === t.nodeValue && rec.ver === PATCH_VERSION && !isSecondaryGroupEmptyWrite) continue;
+          if (isSecondaryGroupEmptyWrite) {
+            rec.origRaw = '';
+            rec.lastVal = null;
+          }
           const uRec = untranslatedTextCache.get(t);
-          if (uRec && uRec.val === t.nodeValue && uRec.ver === PATCH_VERSION) continue;
+          if (!isSecondaryGroupEmptyWrite && uRec && uRec.val === t.nodeValue && uRec.ver === PATCH_VERSION) continue;
           const parent = t.parentElement;
           if (!parent) continue;
           if (immutableTextExclCache.get(parent) === true) continue;
           if (!isExcludedElement(parent, batchSafeSet)) {
-            dirtyRoots.add(t);
+            dirtyRoots.add(rec && rec.group ? parent : t);
           }
         } else if (m.type === 'attributes') {
           const el = m.target;
           const attr = m.attributeName;
-          if (el && el.nodeType === 1 && (attr === 'title' || attr === 'placeholder' || attr === 'aria-label')) {
+          const mask =
+            attr === 'title'
+              ? ATTR_MASK_TITLE
+              : attr === 'placeholder'
+              ? ATTR_MASK_PLACEHOLDER
+              : attr === 'aria-label'
+              ? ATTR_MASK_ARIA
+              : 0;
+          if (el && el.nodeType === 1 && mask) {
             const cur = el.getAttribute(attr);
             const origDataAttr = 'data-ag-orig-' + attr;
             if (cur !== null && el['__ag_attr_ver_' + attr] === PATCH_VERSION) {
@@ -2463,49 +2958,71 @@
               }
             }
             if (immutableContainerExclCache.get(el) === true) continue;
-            if (canTranslateElementAttrs(el, batchSafeSet)) {
-              try {
-                translateSingleAttr(el, attr, origDataAttr, resolveAttrTranslation);
-              } catch (e) {}
-            }
+            dirtyAttrs.set(el, (dirtyAttrs.get(el) || 0) | mask);
           }
-        } else if (m.type === 'childList' && m.addedNodes && m.addedNodes.length > 0) {
+        } else if (m.type === 'childList') {
           const target = m.target;
+          const hasAdded = !!(m.addedNodes && m.addedNodes.length > 0);
+          const hasRemoved = !!(m.removedNodes && m.removedNodes.length > 0);
+          if (!hasAdded && !hasRemoved) continue;
           if (target && target.nodeType === 1) {
             if (immutableTextExclCache.get(target) === true || isExcludedElement(target, batchSafeSet)) {
               continue;
             }
+            if (checkParentGroupIntegrity(target)) {
+              dirtyRoots.add(target);
+            }
+            if (
+              hasRemoved &&
+              m.previousSibling &&
+              m.previousSibling.nodeType === 3 &&
+              m.nextSibling &&
+              m.nextSibling.nodeType === 3
+            ) {
+              dirtyRoots.add(target);
+            }
           }
-          for (let j = 0; j < m.addedNodes.length; j++) {
-            const n = m.addedNodes[j];
-            if (!n) continue;
-            if (n.nodeType === 1) {
-              if (n.tagName === 'svg' || n.tagName === 'SVG') {
-                if (n.hasAttribute && (n.hasAttribute('title') || n.hasAttribute('aria-label'))) {
-                  dirtyRoots.add(n);
+          if (hasAdded) {
+            for (let j = 0; j < m.addedNodes.length; j++) {
+              const n = m.addedNodes[j];
+              if (!n) continue;
+              if (n.nodeType === 1) {
+                if (n.tagName === 'svg' || n.tagName === 'SVG') {
+                  if (n.hasAttribute && (n.hasAttribute('title') || n.hasAttribute('aria-label'))) {
+                    dirtyRoots.add(n);
+                  }
+                  continue;
                 }
-                continue;
+                if (immutableTextExclCache.get(n) === true) continue;
+                if (n.matches && n.matches(CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR)) {
+                  if (n.isConnected) immutableTextExclCache.set(n, true);
+                  continue;
+                }
+                dirtyRoots.add(n);
+              } else if (n.nodeType === 3) {
+                dirtyRoots.add(n);
               }
-              if (immutableTextExclCache.get(n) === true) continue;
-              if (n.matches && n.matches(CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR)) {
-                if (n.isConnected) immutableTextExclCache.set(n, true);
-                continue;
-              }
-              dirtyRoots.add(n);
-            } else if (n.nodeType === 3) {
-              dirtyRoots.add(n);
             }
           }
         }
       }
-      if (dirtyRoots.size > 0) {
+      if (dirtyRoots.size + dirtyAttrs.size > MAX_DIRTY_QUEUE) {
+        markFullRescanPending();
+        scheduleFlush();
+      } else if (dirtyRoots.size > 0 || dirtyAttrs.size > 0) {
         scheduleFlush();
       }
+    }
+
+    window.__ag_i18n_observer = new MutationObserver((mutations) => {
+      handleMutations(mutations);
     });
 
     if (Array.isArray(window.__ag_cleanup_fns)) {
       window.__ag_cleanup_fns.push(() => {
         dirtyRoots.clear();
+        dirtyAttrs.clear();
+        fullRescanPending = false;
         pending = false;
         if (rafId && typeof cancelAnimationFrame === 'function') {
           try { cancelAnimationFrame(rafId); } catch (e) {}

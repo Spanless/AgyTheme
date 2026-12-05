@@ -3,6 +3,7 @@
   "channel": "auto",
   "theme": "washi",
   "preset": "light",
+  "dynamicBackground": true,
   "telemetryLayout": "compact",
   "telemetryCacheMode": "session",
   "autoUpdate": false,
@@ -11,9 +12,7 @@
     "theme": true,
     "i18n": true,
     "metrics": true,
-    "deadlockHealer": true,
     "zoomShortcuts": true,
-    "cdpAutoRelaunch": true,
     "customCss": true,
     "customJs": true
   },

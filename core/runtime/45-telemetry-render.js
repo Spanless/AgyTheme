@@ -1,6 +1,3 @@
-  const TM_RING_R = 6;
-  const TM_RING_C = 2 * Math.PI * TM_RING_R;
-
   function tmNum(v) {
     return typeof v === 'number' && isFinite(v) ? v : 0;
   }
@@ -74,16 +71,6 @@
     const h = Math.floor(total / 3600);
     const m = Math.floor((total % 3600) / 60);
     return h + 'h' + (m ? String(m).padStart(2, '0') + 'm' : '');
-  }
-
-  function tmFmtClock(s) {
-    const total = Math.max(0, Math.floor(tmNum(s)));
-    const h = Math.floor(total / 3600);
-    const m = Math.floor((total % 3600) / 60);
-    const r = total % 60;
-    const mm = String(m).padStart(2, '0');
-    const ss = String(r).padStart(2, '0');
-    return h > 0 ? h + ':' + mm + ':' + ss : mm + ':' + ss;
   }
 
   let _tmTodayStart = 0;
@@ -173,28 +160,6 @@
     return Math.max(0, tmNum(c && c.in) + tmNum(c && c.cw));
   }
 
-  function renderContextRing(ctx) {
-    const c = ctx || {};
-    const pct = tmClamp(tmNum(c.pct), 0, 100);
-    const arc = pct > 0 ? Math.max((TM_RING_C * pct) / 100, 1.4) : 0;
-    const state = c.compacting ? 'compacting' : '';
-    return (
-      '<svg class="ag-lm-ring" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" data-level="' +
-      tmLevel(c) +
-      '"' +
-      (state ? ' data-state="' + state + '"' : '') +
-      '><circle class="ag-lm-ring-trk" cx="8" cy="8" r="' +
-      TM_RING_R +
-      '"/><circle class="ag-lm-ring-arc" cx="8" cy="8" r="' +
-      TM_RING_R +
-      '" stroke-dasharray="' +
-      arc.toFixed(2) +
-      ' ' +
-      TM_RING_C.toFixed(2) +
-      '" transform="rotate(-90 8 8)"/></svg>'
-    );
-  }
-
   function tmPillItem(key, value, cls, shortKey) {
     return (
       '<span class="ag-lm-item' +
@@ -219,15 +184,11 @@
       tmPillItem('吞吐', tmFmtTps(last.tps) + '/s', ''),
       tmPillItem(sessionHit ? '累计缓存读' : '缓存读', tmFmtPct(sessionHit ? sess.hit : last.hit), 'ag-lm-cache', '缓存')
     ];
-    if (layout === 'detailed') items.push(tmPillItem('输出', tmFmtTok(last.out), 'ag-lm-opt'));
-    return items.join('<span class="ag-lm-sep" aria-hidden="true"></span>');
-  }
-
-  function contextRingLabel(ctx) {
-    const c = ctx || {};
-    if (c.compacting) return '上下文：正在压缩';
-    if (c.compacted) return '上下文：已压缩，下一次调用后刷新';
-    return '上下文 ' + tmFmtPct(c.pct) + '（' + tmFmtTok(c.used) + ' / ' + tmFmtTok(c.limit) + '）';
+    let html = items.join('<span class="ag-lm-sep" aria-hidden="true"></span>');
+    if (layout === 'detailed') {
+      html += '<span class="ag-lm-sep ag-lm-opt-sep" aria-hidden="true"></span>' + tmPillItem('输出', tmFmtTok(last.out), 'ag-lm-opt');
+    }
+    return html;
   }
 
   function tmStackBar(parts, total, extraCls) {
@@ -297,61 +258,7 @@
       tmWaterfallBar(last, 'ag-mp-wf') +
       '<div class="ag-mp-mini-foot"><span>' +
       tmEsc(footLeft) +
-      '</span><button type="button" class="ag-mp-open" data-ag-open-dock="timeline">详情 ↗</button></div>' +
-      '</div>'
-    );
-  }
-
-  function tmCompactOutlook(ctx) {
-    const c = ctx || {};
-    if (c.compacting) return '正在压缩上下文…';
-    if (c.compacted) return c.summaryKb > 0 ? '摘要 ' + c.summaryKb + ' KB · 下步刷新' : '已压缩 · 下步刷新';
-    if (c.growthN >= 3 && c.growth > 0) {
-      if (c.callsLeft > 999 || c.callsLeft < 0) return '↗ +' + tmFmtTok(c.growth) + '/步';
-      return '↗ +' + tmFmtTok(c.growth) + '/步 · 约 ' + tmFmtInt(c.callsLeft) + ' 步';
-    }
-    return '余 ' + tmFmtTok(c.remain);
-  }
-
-  function renderContextPanel(view) {
-    const v = view || {};
-    const ctx = v.ctx || {};
-    const level = tmLevel(ctx);
-    const limit = tmNum(ctx.limit);
-    const heroLeft = ctx.compacted
-      ? '<div class="ag-cp-big is-compacted">已压缩</div>'
-      : '<div class="ag-cp-big">' + tmUnitHtml(tmFmtPct(ctx.pct)) + '</div>';
-    const heroRight =
-      '<div class="ag-cp-used"><b>' +
-      tmUnitHtml(tmFmtTok(ctx.used)) +
-      '</b> / ' +
-      tmUnitHtml(tmFmtTok(limit)) +
-      '</div>';
-    const marks =
-      limit > 0
-        ? '<i class="ag-cp-mark" style="left:75%"></i><i class="ag-cp-mark" style="left:90%"></i>'
-        : '';
-
-    return (
-      '<div class="ag-mp ag-mp-mini ag-cp" data-mode="ctx" data-level="' +
-      level +
-      '">' +
-      '<div class="ag-tt-wait-note"></div>' +
-      '<div class="ag-cp-hero">' +
-      heroLeft +
-      heroRight +
-      '</div>' +
-      '<div class="ag-cp-barwrap">' +
-      tmStackBar(
-        ctx.compacted ? [['ag-c-compacted', ctx.used]] : [['ag-c-cache', ctx.cached], ['ag-c-fresh', ctx.fresh]],
-        limit,
-        'ag-cp-bar'
-      ) +
-      marks +
-      '</div>' +
-      '<div class="ag-mp-mini-foot"><span>' +
-      tmEsc(tmCompactOutlook(ctx)) +
-      '</span><button type="button" class="ag-mp-open" data-ag-open-dock="ctx">详情 ↗</button></div>' +
+      '</span></div>' +
       '</div>'
     );
   }

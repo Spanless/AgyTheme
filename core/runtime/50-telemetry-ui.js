@@ -5,30 +5,13 @@
     for (const staleId of [
       'ag-live-metrics-pill',
       'ag-side-metrics-pill',
-      'ag-live-metrics-tooltip',
-      'ag-turn-metrics-tooltip',
-      'ag-telemetry-dock-btn',
-      'ag-telemetry-dock',
-      'ag-telemetry-hover'
+      'ag-live-metrics-tooltip'
     ]) {
       const staleEl = document.getElementById(staleId);
       if (staleEl) staleEl.remove();
     }
-    document.querySelectorAll('.ag-turn-metrics, .ag-live-metrics-pill').forEach((el) => el.remove());
-    document.querySelectorAll('[data-ag-dock-host]').forEach((el) => el.removeAttribute('data-ag-dock-host'));
-    if (document.documentElement) {
-      document.documentElement.removeAttribute('data-ag-dock-open');
-      document.documentElement.style.removeProperty('--ag-dock-w');
-      document.documentElement.style.removeProperty('--ag-dock-top');
-    }
-    if (window.__ag_dock_chart_ro) {
-      try { window.__ag_dock_chart_ro.disconnect(); } catch (e) {}
-      window.__ag_dock_chart_ro = null;
-    }
-    if (window.__ag_dock_header_ro) {
-      try { window.__ag_dock_header_ro.disconnect(); } catch (e) {}
-      window.__ag_dock_header_ro = null;
-    }
+    document.querySelectorAll('.ag-live-metrics-pill').forEach((el) => el.remove());
+    document.querySelectorAll('[data-ag-row-mode]').forEach((el) => el.removeAttribute('data-ag-row-mode'));
     if (window.__ag_pane_states && typeof window.__ag_pane_states === 'object') {
       for (const k of Object.keys(window.__ag_pane_states)) {
         const ps = window.__ag_pane_states[k];
@@ -39,10 +22,6 @@
           try { cancelAnimationFrame(ps.roRaf); } catch (e) {}
         }
       }
-    }
-    if (window.__ag_turn_metrics_observer) {
-      try { window.__ag_turn_metrics_observer.disconnect(); } catch (e) {}
-      window.__ag_turn_metrics_observer = null;
     }
     if (window.__ag_pane_route_observer) {
       try { window.__ag_pane_route_observer.disconnect(); } catch (e) {}
@@ -206,13 +185,6 @@
     return out;
   }
 
-  // Digits share identical glyph width under tabular-nums; collapse digits to avoid re-measuring on every streaming tick.
-  function pillContentShapeSig(bodyRaw, stateRaw, ringShown) {
-    const bodyShape = normalizePillShapeText(bodyRaw, true);
-    const stateShape = normalizePillShapeText(stateRaw, false);
-    return bodyShape + '|' + stateShape + '|' + ringShown;
-  }
-
   function getPillParts(pill) {
     let body = pill.__agBodyEl;
     if (!body || body.isConnected === false) {
@@ -224,23 +196,17 @@
       state = pill.querySelector('.ag-lm-state');
       pill.__agStateEl = state || null;
     }
-    let ring = pill.__agRingEl;
-    if (!ring || ring.isConnected === false) {
-      ring = pill.querySelector('.ag-lm-ring-btn');
-      pill.__agRingEl = ring || null;
-    }
-    return { body, state, ring };
+    return { body, state };
   }
 
+  // Digits share identical glyph width under tabular-nums; collapse digits to avoid re-measuring on every streaming tick.
   function readPillShapeSig(pill) {
-    const { body: bodyEl, state: stateEl, ring: ringEl } = getPillParts(pill);
+    const { body: bodyEl, state: stateEl } = getPillParts(pill);
     const bodyRaw = bodyEl ? bodyEl.__agShapeRaw || bodyEl.__agRaw || bodyEl.textContent : '';
     const stateRaw = stateEl ? stateEl.textContent : '';
-    const ringShown = ringEl && ringEl.style && ringEl.style.display !== 'none' ? '1' : '0';
     if (
       pill.__agLastShapeBody === bodyRaw &&
       pill.__agLastShapeState === stateRaw &&
-      pill.__agLastShapeRing === ringShown &&
       pill.__agLastShapeObj
     ) {
       return pill.__agLastShapeObj;
@@ -255,12 +221,11 @@
     }
     const stateShape = normalizePillShapeText(stateRaw, false);
     const res = {
-      sig: bodyShape + '|' + stateShape + '|' + ringShown,
-      hasVisibleContent: Boolean(bodyRaw || stateRaw || ringShown === '1')
+      sig: bodyShape + '|' + stateShape,
+      hasVisibleContent: Boolean(bodyRaw || stateRaw)
     };
     pill.__agLastShapeBody = bodyRaw;
     pill.__agLastShapeState = stateRaw;
-    pill.__agLastShapeRing = ringShown;
     pill.__agLastShapeObj = res;
     return res;
   }
@@ -343,33 +308,44 @@
     }
   }
 
-  function pillAnchorEl(pill, mode) {
-    if (mode === 'ctx') {
-      const ring = pill.querySelector('.ag-lm-ring-btn');
-      if (ring && ring.getBoundingClientRect().width > 0) return ring;
-    }
+  function pillAnchorEl(pill) {
     return pill.querySelector('.ag-live-metrics-text') || pill;
   }
 
   function positionMetricsTooltip(pill, tt, inputBox) {
     if (!pill || !tt) return;
     try {
-      const anchor = pillAnchorEl(pill, tt.getAttribute('data-mode'));
+      const anchor = pillAnchorEl(pill);
       const rect = anchor.getBoundingClientRect();
       const pillRect = pill.getBoundingClientRect();
       const box = inputBox || pill.closest('[id="' + SELECTORS.inputBoxId + '"]') || document.getElementById(SELECTORS.inputBoxId);
       const boxRect = box ? box.getBoundingClientRect() : null;
-      const anchorTop = pillRect.height > 0 ? pillRect.top : boxRect ? boxRect.top : 0;
+      const hasPillRect = pillRect.height > 0;
+      const anchorTop = hasPillRect ? pillRect.top : boxRect ? boxRect.top : 0;
+      const anchorBottom = hasPillRect ? pillRect.bottom : boxRect ? boxRect.bottom : anchorTop;
       const anchorX = rect.width > 0 ? rect.left + rect.width / 2 : boxRect ? boxRect.left + boxRect.width / 2 : 0;
-      const ttW = tt.offsetWidth || 352;
+      const ttW = tt.offsetWidth || 244;
+      const mini = tt.querySelector ? tt.querySelector('.ag-mp-mini') : null;
+      const ttH = Math.max(tt.offsetHeight || 0, mini ? (mini.scrollHeight || 0) + 2 : 0) || 160;
       const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
       const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      const spaceAbove = Math.max(0, Math.round(anchorTop - 21));
+      const spaceBelow = Math.max(0, Math.round(vh - anchorBottom - 21));
+      const placeBelow = (spaceAbove < ttH || spaceAbove < 160) && spaceBelow > spaceAbove;
       const left = Math.max(12, Math.min(Math.round(anchorX - ttW / 2), vw - ttW - 12));
-      tt.style.setProperty('--ag-tt-max-h', Math.max(180, Math.round(anchorTop - 24)) + 'px');
       tt.style.setProperty('--ag-tt-arrow-x', Math.max(16, Math.min(ttW - 16, Math.round(anchorX - left))) + 'px');
-      tt.style.top = 'auto';
-      tt.style.bottom = Math.max(12, Math.round(vh - anchorTop + 9)) + 'px';
       tt.style.left = left + 'px';
+      if (placeBelow) {
+        tt.setAttribute('data-ag-placement', 'below');
+        tt.style.setProperty('--ag-tt-max-h', Math.max(80, spaceBelow) + 'px');
+        tt.style.bottom = 'auto';
+        tt.style.top = Math.max(12, Math.round(anchorBottom + 9)) + 'px';
+      } else {
+        tt.removeAttribute('data-ag-placement');
+        tt.style.setProperty('--ag-tt-max-h', Math.max(80, spaceAbove) + 'px');
+        tt.style.top = 'auto';
+        tt.style.bottom = Math.max(12, Math.round(vh - anchorTop + 9)) + 'px';
+      }
     } catch (e) {}
   }
 
@@ -401,7 +377,6 @@
       tt = document.createElement('div');
       tt.id = 'ag-live-metrics-tooltip';
       tt.setAttribute('data-mode', 'detail');
-      if (!SIDE_PANE) tt.setAttribute('data-ag-no-pane', '1');
       document.body.appendChild(tt);
       tt.addEventListener('mouseenter', () => {
         if (window.__ag_tt_hide_timer) {
@@ -412,82 +387,135 @@
       tt.addEventListener('mouseleave', () => {
         scheduleHideMetricsTooltip();
       });
-      tt.addEventListener('click', (e) => {
-        const openBtn = e.target && e.target.closest ? e.target.closest('[data-ag-open-dock]') : null;
-        if (!openBtn) return;
-        e.stopPropagation();
-        const sec = openBtn.getAttribute('data-ag-open-dock') || 'timeline';
-        const ownerPane = tt.getAttribute('data-ag-owner-pane') || 'main';
-        hideMetricsTooltip();
-        showUsageInPane(ownerPane, sec);
-      });
     }
     return tt;
   }
 
-  function renderMetricsTooltipContent(tt, view, mode) {
-    const html = mode === 'ctx' ? renderContextPanel(view) : renderDetailPanel(view);
-    if (tt.__agRawMode === mode && tt.__agRaw === html) return false;
+  function renderMetricsTooltipContent(tt, view) {
+    const html = renderDetailPanel(view);
+    if (tt.__agRaw === html) return false;
     tt.__agRaw = html;
-    tt.__agRawMode = mode;
     tt.innerHTML = html;
     return true;
   }
 
-  function hydrateTooltipForPane(paneKey, mode) {
+  function hydrateTooltipForPane(paneKey) {
     const tt = ensureMetricsTooltipEl();
     if (!tt) return null;
     const pane = getPaneByKey(paneKey);
     const cid = pane ? pane.cid : paneKey === 'main' ? extractCascadeId() : '';
     const view = payloadView(cid ? metricsByCid[cid] : null);
     if (!view) return null;
-    const nextMode = mode === 'ctx' ? 'ctx' : 'detail';
-    if (tt.getAttribute('data-mode') !== nextMode) {
-      tt.setAttribute('data-mode', nextMode);
+    if (tt.getAttribute('data-mode') !== 'detail') {
+      tt.setAttribute('data-mode', 'detail');
     }
     window.__ag_tt_owner_pane = paneKey;
     tt.setAttribute('data-ag-owner-pane', paneKey);
     tt.__agView = view;
-    renderMetricsTooltipContent(tt, view, nextMode);
+    renderMetricsTooltipContent(tt, view);
     const ps = paneStates[paneKey];
     if (ps && ps.lastSnap) syncTooltipLiveOverlay(tt, ps.lastSnap, null, null);
     const pill = document.getElementById(pane ? pane.pillId : 'ag-live-metrics-pill');
     return { tt, pane, pill };
   }
 
-  function markOpenZone(paneKey, mode) {
+  function markOpenZone(paneKey, open) {
     document.querySelectorAll('.ag-live-metrics-pill').forEach((p) => {
-      const want = mode && p.getAttribute('data-ag-pane') === paneKey ? mode : '';
+      const want = open && p.getAttribute('data-ag-pane') === paneKey ? 'detail' : '';
       if ((p.getAttribute('data-ag-open') || '') === want) return;
       if (want) p.setAttribute('data-ag-open', want);
       else p.removeAttribute('data-ag-open');
     });
   }
 
-  function showMetricsTooltip(paneKey, mode, pin) {
-    const res = hydrateTooltipForPane(paneKey, mode);
+  let ttRepositionRaf = 0;
+  let ttRepositionBound = false;
+
+  function _syncOpenTooltipPosition() {
+    ttRepositionRaf = 0;
+    const tt = metricsTooltipEl();
+    if (!tt || !isMetricsTooltipOpen(tt)) {
+      unbindTooltipRepositionListeners();
+      return;
+    }
+    const paneKey = window.__ag_tt_owner_pane || 'main';
+    const pane = getPaneByKey(paneKey);
+    const pill = document.getElementById(
+      pane ? pane.pillId : paneKey === 'side' ? 'ag-side-metrics-pill' : 'ag-live-metrics-pill'
+    );
+    if (!pill || pill.isConnected === false || pill.style.display === 'none') {
+      hideMetricsTooltip();
+      return;
+    }
+    const pr = pill.getBoundingClientRect ? pill.getBoundingClientRect() : null;
+    const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    if (!pr || pr.width <= 0 || pr.height <= 0 || pr.bottom < 0 || pr.top > vh || pr.right < 0 || pr.left > vw) {
+      hideMetricsTooltip();
+      return;
+    }
+    positionMetricsTooltip(pill, tt, pane ? pane.inputBox : null);
+  }
+
+  function _scheduleTooltipReposition(e) {
+    const tt = metricsTooltipEl();
+    if (!tt || !isMetricsTooltipOpen(tt)) {
+      unbindTooltipRepositionListeners();
+      return;
+    }
+    if (e && e.type === 'scroll' && e.target && e.target.nodeType === 1 && tt.contains(e.target)) return;
+    if (ttRepositionRaf) return;
+    if (typeof requestAnimationFrame === 'function') {
+      ttRepositionRaf = requestAnimationFrame(_syncOpenTooltipPosition);
+    } else {
+      _syncOpenTooltipPosition();
+    }
+  }
+
+  function bindTooltipRepositionListeners() {
+    if (ttRepositionBound) return;
+    ttRepositionBound = true;
+    window.addEventListener('resize', _scheduleTooltipReposition, { passive: true });
+    window.addEventListener('scroll', _scheduleTooltipReposition, { capture: true, passive: true });
+  }
+
+  function unbindTooltipRepositionListeners() {
+    if (ttRepositionRaf && typeof cancelAnimationFrame === 'function') {
+      try { cancelAnimationFrame(ttRepositionRaf); } catch (e) {}
+      ttRepositionRaf = 0;
+    }
+    if (!ttRepositionBound) return;
+    ttRepositionBound = false;
+    window.removeEventListener('resize', _scheduleTooltipReposition);
+    window.removeEventListener('scroll', _scheduleTooltipReposition, true);
+  }
+
+  function showMetricsTooltip(paneKey, pin) {
+    const res = hydrateTooltipForPane(paneKey);
     if (!res) return false;
     window.__ag_tt_pinned = Boolean(pin);
     if (pin) res.tt.setAttribute('data-pinned', '1');
     else res.tt.removeAttribute('data-pinned');
     if (res.pill) positionMetricsTooltip(res.pill, res.tt, res.pane ? res.pane.inputBox : null);
     res.tt.setAttribute('data-visible', '1');
-    markOpenZone(paneKey, res.tt.getAttribute('data-mode'));
+    bindTooltipRepositionListeners();
+    markOpenZone(paneKey, true);
     return true;
   }
 
   function hideMetricsTooltip() {
     clearMetricsTooltipTimers();
+    unbindTooltipRepositionListeners();
     window.__ag_tt_pinned = false;
     const tt = metricsTooltipEl();
     if (tt) {
       tt.removeAttribute('data-visible');
       tt.removeAttribute('data-pinned');
     }
-    markOpenZone('', '');
+    markOpenZone('', false);
   }
 
-  function scheduleShowMetricsTooltip(paneKey, mode) {
+  function scheduleShowMetricsTooltip(paneKey) {
     if (window.__ag_tt_hide_timer) {
       clearTimeout(window.__ag_tt_hide_timer);
       window.__ag_tt_hide_timer = null;
@@ -498,12 +526,12 @@
       window.__ag_tt_show_timer = null;
     }
     if (isMetricsTooltipOpen(metricsTooltipEl()) && (window.__ag_tt_owner_pane || 'main') === paneKey) {
-      showMetricsTooltip(paneKey, mode, false);
+      showMetricsTooltip(paneKey, false);
       return;
     }
     window.__ag_tt_show_timer = setTimeout(() => {
       window.__ag_tt_show_timer = null;
-      if (!window.__ag_tt_pinned) showMetricsTooltip(paneKey, mode, false);
+      if (!window.__ag_tt_pinned) showMetricsTooltip(paneKey, false);
     }, TT_SHOW_DELAY_MS);
   }
 
@@ -521,24 +549,14 @@
   }
 
   const SIDE_PANE = Boolean(boot && boot.sidePane === true);
-  const PANE_SIDECAR_ID = 'agytheme/agytheme';
-  const PANE_PATH = '/';
-  const PANE_TITLE = '用量统计';
-  const PANE_TAB_ID = 'sidecar__' + PANE_SIDECAR_ID + '__' + PANE_PATH;
   const PANE_FRAME_SELECTOR = 'iframe[src^="plugin://agytheme--agytheme-"]';
-  const PANE_FOCUS_TTL_MS = 8000;
   const DOCK_KEY_MODE = 'ag_telemetry_dock_mode';
   const DOCK_KEY_SCOPE = 'ag_telemetry_dock_scope';
 
   const nativePane = {
-    store: null,
-    storeFailAt: 0,
-    topBarFailAt: 0,
     prefsCache: null,
-    showCid: {},
     sent: new WeakMap(),
-    ready: new WeakSet(),
-    pendingFocus: null
+    ready: new WeakSet()
   };
 
   function dockStorageGet(key) {
@@ -575,71 +593,63 @@
     return { barMode: prefs.barMode, distScope: prefs.distScope };
   }
 
-  function dockButtonEl() {
-    return document.getElementById('ag-telemetry-dock-btn');
-  }
-
-  function hostStore() {
-    const cached = nativePane.store;
-    if (cached) return cached;
-    const now = Date.now();
-    if (nativePane.storeFailAt && now - nativePane.storeFailAt < 5000) return null;
-    try {
-      const root = document.getElementById('root') || (document.body && document.body.firstElementChild);
-      const key = root ? Object.keys(root).find((k) => k.startsWith('__reactContainer$') || k.startsWith('__reactFiber$')) : '';
-      const stack = key ? [root[key]] : [];
-      for (let n = 0; stack.length > 0 && n < 6000; n++) {
-        const f = stack.pop();
-        if (!f) continue;
-        const p = f.memoizedProps;
-        if (p && p.store && typeof p.store.dispatch === 'function' && typeof p.store.getState === 'function') {
-          const s = p.store.getState();
-          if (s && s.sidePanelV2 && s.sidePanel) {
-            nativePane.store = p.store;
-            nativePane.storeFailAt = 0;
-            return p.store;
-          }
-        }
-        if (f.sibling) stack.push(f.sibling);
-        if (f.child) stack.push(f.child);
-      }
-    } catch (e) {}
-    nativePane.storeFailAt = now;
-    return null;
-  }
-
-  function panelScopeOf(cid) {
-    return { kind: 'cascadeId', cascadeId: cid };
-  }
-
-  function nativePaneState(cid) {
-    const store = cid ? hostStore() : null;
-    if (!store) return { open: false, ours: false };
-    try {
-      const s = store.getState();
-      const v1 = s.sidePanel.conversationPanes && s.sidePanel.conversationPanes[cid];
-      const v2 = s.sidePanelV2.conversationPanes && s.sidePanelV2.conversationPanes[cid];
-      return { open: Boolean(v1 && v1.isPaneOpen), ours: Boolean(v2 && v2.activeTabId === PANE_TAB_ID) };
-    } catch (e) {
-      return { open: false, ours: false };
-    }
-  }
-
-  function dispatchToHost(action) {
-    const store = hostStore();
-    if (!store) return false;
-    try {
-      store.dispatch(action);
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
   function hostThemeMode() {
-    const attr = document.documentElement ? document.documentElement.getAttribute('data-ag-theme-mode') : '';
+    const rootEl = document.documentElement;
+    const bodyEl = document.body;
+    const attr = rootEl && typeof rootEl.getAttribute === 'function' ? rootEl.getAttribute('data-ag-theme-mode') : '';
     if (attr === 'dark' || attr === 'light') return attr;
-    return document.body && document.body.classList.contains('dark') ? 'dark' : 'light';
+    if (bodyEl && bodyEl.classList) {
+      if (
+        bodyEl.classList.contains('dark') ||
+        bodyEl.classList.contains('theme-dark') ||
+        bodyEl.classList.contains('dark-theme')
+      ) {
+        return 'dark';
+      }
+      if (
+        bodyEl.classList.contains('theme-light') ||
+        bodyEl.classList.contains('light-theme') ||
+        bodyEl.classList.contains('light')
+      ) {
+        return 'light';
+      }
+    }
+    if (rootEl && rootEl.classList) {
+      if (
+        rootEl.classList.contains('dark') ||
+        rootEl.classList.contains('theme-dark') ||
+        rootEl.classList.contains('dark-theme')
+      ) {
+        return 'dark';
+      }
+      if (
+        rootEl.classList.contains('theme-light') ||
+        rootEl.classList.contains('light-theme') ||
+        rootEl.classList.contains('light')
+      ) {
+        return 'light';
+      }
+    }
+    const docTheme = rootEl && typeof rootEl.getAttribute === 'function' ? rootEl.getAttribute('data-theme') : '';
+    if (docTheme === 'dark' || docTheme === 'light') return docTheme;
+    const docCs = (rootEl && rootEl.style && rootEl.style.colorScheme) || '';
+    if (docCs === 'dark' || docCs === 'light') return docCs;
+    let stored = null;
+    try {
+      stored =
+        typeof Storage !== 'undefined' && Storage.prototype && typeof Storage.prototype.getItem === 'function'
+          ? Storage.prototype.getItem.call(localStorage, 'theme-mode')
+          : typeof localStorage !== 'undefined'
+          ? localStorage.getItem('theme-mode')
+          : null;
+    } catch (e) {}
+    if (stored === 'dark' || stored === 'light') return stored;
+    if (typeof window.matchMedia === 'function') {
+      try {
+        if (window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
+      } catch (e) {}
+    }
+    return 'light';
   }
 
   function paneFrames() {
@@ -674,7 +684,7 @@
   }
 
   function postPaneState(frame, force) {
-    const shown = (frame.cid && nativePane.showCid[frame.cid]) || frame.cid;
+    const shown = frame.cid;
     const snap = snapForCid(shown);
     const theme = hostThemeMode();
     const prefs = panePrefs();
@@ -704,57 +714,6 @@
     for (let i = 0; i < frames.length; i++) postPaneState(frames[i], force);
   }
 
-  function flushPendingFocus(frame) {
-    const pf = nativePane.pendingFocus;
-    if (!pf || pf.cid !== frame.cid) return;
-    nativePane.pendingFocus = null;
-    if (Date.now() - pf.at > PANE_FOCUS_TTL_MS) return;
-    try {
-      frame.win.postMessage({ type: 'agytheme:focus', sec: pf.sec }, '*');
-    } catch (e) {}
-  }
-
-  function showUsageInPane(paneKey, focusSec) {
-    const mainCid = extractCascadeId();
-    if (!SIDE_PANE || !mainCid) return false;
-    const side = paneKey === 'side' ? getPaneByKey('side') : null;
-    if (side && side.cid && side.cid !== mainCid) nativePane.showCid[mainCid] = side.cid;
-    else delete nativePane.showCid[mainCid];
-
-    const panelScope = panelScopeOf(mainCid);
-    const opened =
-      dispatchToHost({
-        type: 'sidePanelV2/setContent',
-        payload: {
-          panelScope,
-          content: { type: 'sidecarView', sidecarView: { sidecarId: PANE_SIDECAR_ID, path: PANE_PATH, url: '', title: PANE_TITLE } },
-          keepOpen: true
-        }
-      }) && dispatchToHost({ type: 'sidePanel/setSidePanelOpen', payload: { panelScope, isOpen: true } });
-    if (!opened) return false;
-
-    nativePane.pendingFocus = focusSec ? { cid: mainCid, sec: focusSec, at: Date.now() } : null;
-    const frame = paneFrames().find((f) => f.cid === mainCid);
-    if (frame) {
-      postPaneState(frame, true);
-      setTimeout(() => flushPendingFocus(frame), 60);
-    }
-    syncDockToggleButton();
-    return true;
-  }
-
-  function toggleUsagePane() {
-    const mainCid = extractCascadeId();
-    if (!SIDE_PANE || !mainCid) return;
-    const st = nativePaneState(mainCid);
-    if (st.open && st.ours) {
-      dispatchToHost({ type: 'sidePanel/setSidePanelOpen', payload: { panelScope: panelScopeOf(mainCid), isOpen: false } });
-      syncDockToggleButton();
-    } else {
-      showUsageInPane('main', '');
-    }
-  }
-
   const _onPaneMessage = (e) => {
     const d = e && e.data;
     if (!d || typeof d !== 'object' || typeof d.type !== 'string' || d.type.indexOf('agytheme:') !== 0) return;
@@ -763,194 +722,16 @@
     if (d.type === 'agytheme:ready') {
       nativePane.ready.add(frame.win);
       postPaneState(frame, true);
-      flushPendingFocus(frame);
     } else if (d.type === 'agytheme:hb') {
       window.__ag_last_daemon_hb = Date.now();
     } else if (d.type === 'agytheme:prefs') {
       if (d.barMode === 'dur' || d.barMode === 'hit' || d.barMode === 'out') dockStorageSet(DOCK_KEY_MODE, d.barMode);
       if (d.distScope === 'turn' || d.distScope === 'session') dockStorageSet(DOCK_KEY_SCOPE, d.distScope);
-    } else if (d.type === 'agytheme:toggle') {
-      toggleUsagePane();
     }
   };
 
-  function findTopBarContext() {
-    try {
-      const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
-      const pickRightBtnIn = (container, hRect) => {
-        const btns = container.querySelectorAll('button');
-        let firstRight = null;
-        let firstRightLeft = Infinity;
-        for (let i = 0; i < btns.length; i++) {
-          const b = btns[i];
-          if (b.id === 'ag-telemetry-dock-btn') continue;
-          const r = b.getBoundingClientRect();
-          if (r.width < 16 || r.width > 56 || r.height < 16 || r.height > 44) continue;
-          if (r.left > hRect.left + hRect.width * 0.5 && r.left < firstRightLeft) {
-            firstRightLeft = r.left;
-            firstRight = b;
-          }
-        }
-        return firstRight;
-      };
-
-      let header = null;
-      const crumb = document.querySelector('[data-testid="breadcrumb-segment"]');
-      if (crumb && crumb.closest) {
-        header = crumb.closest('header');
-        if (!header) {
-          for (let cur = crumb.parentElement; cur && cur !== document.body; cur = cur.parentElement) {
-            const r = cur.getBoundingClientRect();
-            if (r.top >= -2 && r.top <= 64 && r.height >= 26 && r.height <= 64 && r.width >= 260) {
-              if (pickRightBtnIn(cur, r)) {
-                header = cur;
-                break;
-              }
-            }
-          }
-        }
-      }
-      if (!header) {
-        const headers = document.querySelectorAll('header');
-        for (let i = 0; i < headers.length; i++) {
-          const r = headers[i].getBoundingClientRect();
-          if (r.top >= -2 && r.top <= 64 && r.height >= 26 && r.height <= 64 && r.width >= 260) {
-            header = headers[i];
-            break;
-          }
-        }
-      }
-      if (header) {
-        const hRect = header.getBoundingClientRect();
-        const firstRight = pickRightBtnIn(header, hRect);
-        if (firstRight) return { header, headerRect: hRect, firstRight };
-      }
-
-      const allBtns = document.querySelectorAll('button');
-      let firstRight = null;
-      let firstRightLeft = Infinity;
-      for (let i = 0; i < allBtns.length; i++) {
-        const b = allBtns[i];
-        if (b.id === 'ag-telemetry-dock-btn') continue;
-        const r = b.getBoundingClientRect();
-        if (r.width < 16 || r.width > 48 || r.height < 16 || r.height > 44) continue;
-        if (r.top >= 0 && r.bottom <= 68 && r.right >= vw - 180 && r.left > vw * 0.55) {
-          if (r.left < firstRightLeft) {
-            firstRightLeft = r.left;
-            firstRight = b;
-          }
-        }
-      }
-      if (firstRight) {
-        let bar = firstRight.parentElement;
-        for (let cur = bar; cur && cur !== document.body; cur = cur.parentElement) {
-          const r = cur.getBoundingClientRect();
-          if (r.height >= 26 && r.height <= 68 && r.width >= 260) {
-            bar = cur;
-            break;
-          }
-        }
-        return { header: bar, headerRect: bar ? bar.getBoundingClientRect() : firstRight.getBoundingClientRect(), firstRight };
-      }
-      return header ? { header, headerRect: header.getBoundingClientRect(), firstRight: null } : null;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function ensureDockToggleButton(visible) {
-    let btn = dockButtonEl();
-    if (!visible) {
-      if (btn && btn.style.display !== 'none') btn.style.display = 'none';
-      return null;
-    }
-    if (!btn && document.body) {
-      btn = document.createElement('button');
-      btn.id = 'ag-telemetry-dock-btn';
-      btn.type = 'button';
-      btn.setAttribute('aria-label', PANE_TITLE);
-      btn.setAttribute('title', PANE_TITLE + ' (Alt+Shift+M)');
-      btn.innerHTML =
-        '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-        '<path d="M1.8 9.8h2.3l1.6-4.8 2.4 6.6 1.8-4.2h4.3"/>' +
-        '</svg><span class="ag-dk-bdot"></span>';
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        toggleUsagePane();
-      });
-    }
-    if (!btn) return null;
-
-    // Fast path: button is already anchored right before a top-bar button; avoid full DOM button scan & reflow.
-    if (
-      btn.isConnected &&
-      btn.parentElement &&
-      btn.parentElement !== document.body &&
-      !btn.hasAttribute('data-ag-floating') &&
-      btn.nextElementSibling &&
-      btn.nextElementSibling.tagName === 'BUTTON'
-    ) {
-      if (btn.style.display !== 'inline-flex') btn.style.display = 'inline-flex';
-      return btn;
-    }
-
-    const now = Date.now();
-    if (btn.isConnected && btn.hasAttribute('data-ag-floating') && nativePane.topBarFailAt && now - nativePane.topBarFailAt < 30000) {
-      if (btn.style.display !== 'inline-flex') btn.style.display = 'inline-flex';
-      return btn;
-    }
-
-    const tb = findTopBarContext();
-    if (tb && tb.firstRight && tb.firstRight.parentElement) {
-      const parent = tb.firstRight.parentElement;
-      if (btn.parentElement !== parent || btn.nextElementSibling !== tb.firstRight) {
-        parent.insertBefore(btn, tb.firstRight);
-      }
-      if (btn.hasAttribute('data-ag-floating')) btn.removeAttribute('data-ag-floating');
-      nativePane.topBarFailAt = 0;
-    } else if (document.body) {
-      if (btn.parentElement !== document.body) document.body.appendChild(btn);
-      btn.setAttribute('data-ag-floating', '1');
-      nativePane.topBarFailAt = now;
-    }
-    if (btn.style.display !== 'inline-flex') btn.style.display = 'inline-flex';
-    return btn;
-  }
-
-  function syncDockToggleButton(preMainCid) {
-    const mainCid = typeof preMainCid === 'string' ? preMainCid : extractCascadeId();
-    const btn = ensureDockToggleButton(Boolean(SIDE_PANE && MODULES.metrics && mainCid));
-    if (!btn) return;
-    const st = nativePaneState(mainCid);
-    btn.classList.toggle('is-active', st.open && st.ours);
-
-    const ps = paneStates.main;
-    const snap = ps && ps.cid === mainCid ? ps.lastSnap : null;
-    const view = payloadView(metricsByCid[mainCid]);
-    const lvl = view && view.ctx ? tmLevel(view.ctx) : 'ok';
-    const running = Boolean(snap && (snap.isExecuting || snap.visualState === 'running'));
-    const slow = Boolean(snap && snap.visualState === 'slow');
-    const dot =
-      snap && snap.visualState === 'error'
-        ? 'crit'
-        : slow || lvl === 'warn'
-        ? 'warn'
-        : lvl === 'crit'
-        ? 'crit'
-        : lvl === 'compacted'
-        ? 'compacted'
-        : running
-        ? 'running'
-        : '';
-    if (dot) {
-      if (btn.getAttribute('data-dot') !== dot) btn.setAttribute('data-dot', dot);
-    } else if (btn.hasAttribute('data-dot')) {
-      btn.removeAttribute('data-dot');
-    }
-  }
-
-  function setPillContent(pill, bodyHtml, ringHtml, ringLabel, level) {
-    const { body, ring } = getPillParts(pill);
+  function setPillContent(pill, bodyHtml, level) {
+    const { body } = getPillParts(pill);
     if (body && body.__agRaw !== bodyHtml) {
       body.__agRaw = bodyHtml;
       body.__agShapeRaw = bodyHtml;
@@ -960,23 +741,12 @@
       body.__agTtftEl = null;
       body.innerHTML = bodyHtml;
     }
-    if (ring) {
-      const disp = ringHtml ? '' : 'none';
-      if (ring.style.display !== disp) ring.style.display = disp;
-      if (ringHtml && ring.__agRaw !== ringHtml) {
-        ring.__agRaw = ringHtml;
-        ring.__agSvgEl = null;
-        ring.__agArcEl = null;
-        ring.innerHTML = ringHtml;
-      }
-      if ((ring.getAttribute('aria-label') || '') !== ringLabel) ring.setAttribute('aria-label', ringLabel);
-    }
     if (pill.getAttribute('data-level') !== level) pill.setAttribute('data-level', level);
   }
 
   function patchPillInPlace(pill, view, layout) {
-    const { body, ring } = getPillParts(pill);
-    if (!body || !ring) return false;
+    const { body } = getPillParts(pill);
+    if (!body) return false;
     const last = view.last || {};
     const sess = view.session || {};
     const ctx = view.ctx || {};
@@ -990,7 +760,6 @@
     const isSlow = tmIsSlowTtft(last.ttft, sess.ttftMed);
     const shapeRaw = '首字' + v0 + '吞吐' + v1 + (sessionHit ? '累计缓存读' : '缓存读') + v2 + (isDetailed ? '输出' + v3 : '');
     const level = tmLevel(ctx);
-    const ringLabel = contextRingLabel(ctx);
 
     let patchedBody = false;
     if (body.__agStructKey === structKey && body.__agValEls && body.__agValEls.length === (isDetailed ? 4 : 3)) {
@@ -1029,31 +798,6 @@
       }
     }
 
-    if (ring.style.display !== '') ring.style.display = '';
-    if (ring.__agSvgEl && ring.__agArcEl && ring.__agSvgEl.isConnected !== false) {
-      const pct = tmClamp(tmNum(ctx.pct), 0, 100);
-      const arc = pct > 0 ? Math.max((TM_RING_C * pct) / 100, 1.4) : 0;
-      const dash = arc.toFixed(2) + ' ' + TM_RING_C.toFixed(2);
-      if (ring.__agSvgEl.getAttribute('data-level') !== level) ring.__agSvgEl.setAttribute('data-level', level);
-      if (ctx.compacting) {
-        if (ring.__agSvgEl.getAttribute('data-state') !== 'compacting') ring.__agSvgEl.setAttribute('data-state', 'compacting');
-      } else if (ring.__agSvgEl.hasAttribute('data-state')) {
-        ring.__agSvgEl.removeAttribute('data-state');
-      }
-      if (ring.__agArcEl.getAttribute('stroke-dasharray') !== dash) ring.__agArcEl.setAttribute('stroke-dasharray', dash);
-      ring.__agRaw = '';
-    } else {
-      const ringHtml = renderContextRing(ctx);
-      if (ring.__agRaw !== ringHtml) {
-        ring.__agRaw = ringHtml;
-        ring.innerHTML = ringHtml;
-      }
-      if (typeof ring.querySelector === 'function') {
-        ring.__agSvgEl = ring.querySelector('.ag-lm-ring');
-        ring.__agArcEl = ring.querySelector('.ag-lm-ring-arc');
-      }
-    }
-    if ((ring.getAttribute('aria-label') || '') !== ringLabel) ring.setAttribute('aria-label', ringLabel);
     if (pill.getAttribute('data-level') !== level) pill.setAttribute('data-level', level);
     return true;
   }
@@ -1069,7 +813,7 @@
       }
       if (!patchPillInPlace(pill, view, layout)) {
         const ctx = view.ctx || {};
-        setPillContent(pill, renderPillMetrics(view, layout), renderContextRing(ctx), contextRingLabel(ctx), tmLevel(ctx));
+        setPillContent(pill, renderPillMetrics(view, layout), tmLevel(ctx));
       }
       pill.__agPaintSig = paintSig;
       if (!pill.hasAttribute('data-ag-has-data')) pill.setAttribute('data-ag-has-data', '1');
@@ -1080,7 +824,7 @@
       return false;
     }
     const statusHtml = fallbackLabel ? '<span class="ag-lm-status">' + escapeStatusHtml(fallbackLabel) + '</span>' : '';
-    setPillContent(pill, statusHtml, '', '', 'ok');
+    setPillContent(pill, statusHtml, 'ok');
     pill.__agPaintSig = emptySig;
     if (pill.hasAttribute('data-ag-has-data')) pill.removeAttribute('data-ag-has-data');
     return false;
@@ -1115,11 +859,6 @@
     return null;
   }
 
-  function zoneOf(target) {
-    const el = target && target.closest ? target.closest('[data-ag-zone]') : null;
-    return el ? el.getAttribute('data-ag-zone') || '' : '';
-  }
-
   function ensureMetricsPillForPane(pane, forceLayout = false, resetHysteresis = false) {
     if (!pane || !pane.inputBox) return null;
     const { key: paneKey, pillId, inputBox, cid } = pane;
@@ -1138,42 +877,40 @@
       pill.innerHTML =
         '<span' +
         textSpanId +
-        ' class="ag-live-metrics-text" data-ag-zone="detail"><span class="ag-lm-state"></span><span class="ag-lm-body"></span></span>' +
-        '<span class="ag-lm-ring-btn" data-ag-zone="ctx" role="img" style="display:none"></span>';
+        ' class="ag-live-metrics-text" data-ag-zone="detail"><span class="ag-lm-state"></span><span class="ag-lm-body"></span></span>';
       paintPill(pill, cid ? metricsByCid[cid] : null, '');
 
-      const onPointer = (e) => {
-        const zone = zoneOf(e.target);
-        if (!zone) return;
+      const onEnter = () => {
         const tt = metricsTooltipEl();
         const ownOpen = isMetricsTooltipOpen(tt) && (window.__ag_tt_owner_pane || 'main') === paneKey;
-        if (ownOpen && tt.getAttribute('data-mode') === zone) {
+        if (ownOpen) {
           if (window.__ag_tt_hide_timer) {
             clearTimeout(window.__ag_tt_hide_timer);
             window.__ag_tt_hide_timer = null;
           }
           return;
         }
-        if (!ownOpen && pill.__agZone === zone && window.__ag_tt_show_timer) return;
-        pill.__agZone = zone;
-        scheduleShowMetricsTooltip(paneKey, zone);
+        if (window.__ag_tt_show_timer) return;
+        scheduleShowMetricsTooltip(paneKey);
       };
-      pill.addEventListener('mouseover', onPointer);
+      pill.addEventListener('mouseenter', onEnter);
 
       pill.addEventListener('mouseleave', () => {
-        pill.__agZone = '';
         scheduleHideMetricsTooltip();
       });
 
       pill.addEventListener('click', (e) => {
         e.stopPropagation();
         clearMetricsTooltipTimers();
-        const zone = zoneOf(e.target) || 'detail';
-        if (SIDE_PANE) {
+        const tt = metricsTooltipEl();
+        const isOwnPinned =
+          window.__ag_tt_pinned &&
+          isMetricsTooltipOpen(tt) &&
+          (window.__ag_tt_owner_pane || 'main') === paneKey;
+        if (isOwnPinned) {
           hideMetricsTooltip();
-          showUsageInPane(paneKey, zone === 'ctx' ? 'ctx' : 'timeline');
         } else {
-          showMetricsTooltip(paneKey, zone, true);
+          showMetricsTooltip(paneKey, true);
         }
       });
     }
@@ -1364,13 +1101,17 @@
       if (stale) stale.remove();
       const ps = paneStates[k];
       if (ps) {
+        if (ps.roObserved && ps.roObserved.removeAttribute) {
+          try { ps.roObserved.removeAttribute('data-ag-row-mode'); } catch (e) {}
+        }
         if (ps.ro) {
           try { ps.ro.disconnect(); } catch (e) {}
           ps.ro = null;
-          ps.roObserved = null;
-          ps.roObservedLeft = null;
-          ps.roObservedRight = null;
         }
+        ps.roObserved = null;
+        ps.roObservedLeft = null;
+        ps.roObservedRight = null;
+        ps.pillEl = null;
         if (ps.roRaf && typeof cancelAnimationFrame === 'function') {
           try { cancelAnimationFrame(ps.roRaf); } catch (e) {}
           ps.roRaf = 0;
@@ -1496,6 +1237,12 @@
         }
         ps.layoutSig = '';
         ps.rowMode = '';
+        if (
+          (window.__ag_tt_owner_pane || 'main') === paneKey &&
+          (isMetricsTooltipOpen(metricsTooltipEl()) || window.__ag_tt_pinned || window.__ag_tt_show_timer)
+        ) {
+          hideMetricsTooltip();
+        }
       }
 
       const state =
@@ -1534,6 +1281,14 @@
         if (wantTitle) pill.setAttribute('title', wantTitle);
         else pill.removeAttribute('title');
       }
+    }
+
+    if (
+      !showPill &&
+      (window.__ag_tt_owner_pane || 'main') === paneKey &&
+      (isMetricsTooltipOpen(metricsTooltipEl()) || window.__ag_tt_pinned || window.__ag_tt_show_timer)
+    ) {
+      hideMetricsTooltip();
     }
 
     const tt = metricsTooltipEl();
@@ -1586,7 +1341,7 @@
     }
   }
 
-  function applyPendingWaitVisuals(prePanes, preMainCid, paintedCid, preLiveByKey) {
+  function applyPendingWaitVisuals(prePanes, _preMainCid, paintedCid, preLiveByKey) {
     if (!MODULES.metrics) {
       syncLiveProbeTimer();
       return null;
@@ -1595,16 +1350,13 @@
     const panes = Array.isArray(prePanes) ? prePanes : discoverConversationPanes();
     if (!Array.isArray(prePanes)) pruneStalePills(panes);
     let mainSnap = null;
-    let mainCid = typeof preMainCid === 'string' ? preMainCid : '';
     for (let i = 0; i < panes.length; i++) {
       const preLive = preLiveByKey && Object.prototype.hasOwnProperty.call(preLiveByKey, panes[i].key) ? preLiveByKey[panes[i].key] : undefined;
       const snap = applyPendingWaitVisualsForPane(panes[i], now, paintedCid, preLive);
       if (panes[i].key === 'main') {
         mainSnap = snap;
-        if (!mainCid) mainCid = panes[i].cid;
       }
     }
-    syncDockToggleButton(mainCid || undefined);
     postPaneStates(false);
     syncLiveProbeTimer();
     return mainSnap;
@@ -1614,9 +1366,10 @@
 
   const PANE_ROUTE_SKIP_SELECTOR =
     '.bg-sidebar, aside, [data-testid="sidebar"], [data-testid="conversation-row-sidebar"], ' +
+    '[role="dialog"], [role="alertdialog"], [data-base-ui-portal], [data-radix-popper-content-wrapper], ' +
     '[data-markdown-root], [data-lexical-editor="true"], .monaco-editor, .monaco-diff-editor, .xterm, .prose, .markdown, ' +
-    '[data-testid="user-message-content"], [data-ag-scene-bg], [data-ag-probe="1"], #ag-studio-overlay, ' +
-    '#ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-telemetry-dock-btn, #ag-pill-measure-host';
+    '[data-testid="user-message-content"], [data-ag-scene-bg], [data-ag-probe="1"], ' +
+    '#ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-pill-measure-host';
 
   function ensurePaneRouteObserver() {
     if (!MODULES.metrics || !document.body || typeof MutationObserver === 'undefined') return;
@@ -1698,10 +1451,7 @@
     if (!prefs || typeof prefs !== 'object') return;
     if (prefs.telemetryLayout === 'compact' || prefs.telemetryLayout === 'detailed') {
       boot.telemetryLayout = prefs.telemetryLayout;
-      if (window.__ag_runtime_config) window.__ag_runtime_config.telemetryLayout = prefs.telemetryLayout;
-    }
-    if (prefs.telemetryCacheMode === 'session' || prefs.telemetryCacheMode === 'step') {
-      boot.telemetryCacheMode = prefs.telemetryCacheMode;
+      if (window.__AGYTHEME_CTX__) window.__AGYTHEME_CTX__.telemetryLayout = prefs.telemetryLayout;
     }
     const panes = discoverConversationPanes();
     pruneStalePills(panes);
@@ -1780,7 +1530,7 @@
         }
       }
       if (isMetricsTooltipOpen(tt) && (window.__ag_tt_owner_pane || 'main') === pane.key) {
-        const res = hydrateTooltipForPane(pane.key, tt.getAttribute('data-mode'));
+        const res = hydrateTooltipForPane(pane.key);
         if (res && pill) positionMetricsTooltip(pill, res.tt, pane.inputBox);
       }
     }
@@ -1789,16 +1539,16 @@
     applyPendingWaitVisuals(panes, mainCid, hasView ? payloadCid : '', preLiveByKey);
   };
 
-  let lastDispatchedRoutePath = (window.location && window.location.pathname) || '';
-  function emitRouteChangeIfNeeded() {
-    const curPath = (window.location && window.location.pathname) || '';
-    if (curPath === lastDispatchedRoutePath) return;
-    lastDispatchedRoutePath = curPath;
-    nativePane.topBarFailAt = 0;
+  function currentRouteKey() {
+    if (!window.location) return '';
+    return String(window.location.pathname || '') + String(window.location.search || '') + String(window.location.hash || '');
+  }
+  let lastDispatchedRouteKey = currentRouteKey();
+  function dispatchRouteChangeEvent(pathname) {
     try {
       const ev =
         typeof CustomEvent === 'function'
-          ? new CustomEvent('agytheme:route-change', { detail: { pathname: curPath } })
+          ? new CustomEvent('agytheme:route-change', { detail: { pathname } })
           : typeof Event === 'function'
           ? new Event('agytheme:route-change')
           : null;
@@ -1806,6 +1556,12 @@
         window.dispatchEvent(ev);
       }
     } catch (e) {}
+  }
+  function emitRouteChangeIfNeeded() {
+    const curKey = currentRouteKey();
+    if (curKey === lastDispatchedRouteKey) return;
+    lastDispatchedRouteKey = curKey;
+    dispatchRouteChangeEvent((window.location && window.location.pathname) || '');
   }
   window.__ag_emit_route_change = emitRouteChangeIfNeeded;
 
@@ -1840,7 +1596,6 @@
           const tt = metricsTooltipEl();
           if (tt) {
             tt.__agRaw = '';
-            tt.__agRawMode = '';
             tt.__agView = null;
             tt.innerHTML = '';
           }
@@ -1869,23 +1624,32 @@
       if (typeof window.__ag_on_route_change === 'function') window.__ag_on_route_change();
     }, 40);
   }
+  window.__ag_schedule_route_check = scheduleRouteMetricsCheck;
 
-  if (!window.__ag_history_hooked) {
+  let origHistoryPush = null;
+  let origHistoryReplace = null;
+  let wrappedHistoryPush = null;
+  let wrappedHistoryReplace = null;
+  if (!window.__ag_history_hooked && typeof history === 'object' && history) {
     window.__ag_history_hooked = true;
-    const origPush = history.pushState;
-    const origReplace = history.replaceState;
-    history.pushState = function () {
-      const res = origPush.apply(this, arguments);
+    origHistoryPush = history.pushState;
+    origHistoryReplace = history.replaceState;
+    const _origPush = origHistoryPush;
+    const _origReplace = origHistoryReplace;
+    wrappedHistoryPush = function () {
+      const res = _origPush.apply(this, arguments);
       if (typeof window.__ag_emit_route_change === 'function') window.__ag_emit_route_change();
-      scheduleRouteMetricsCheck();
+      if (typeof window.__ag_schedule_route_check === 'function') window.__ag_schedule_route_check();
       return res;
     };
-    history.replaceState = function () {
-      const res = origReplace.apply(this, arguments);
+    wrappedHistoryReplace = function () {
+      const res = _origReplace.apply(this, arguments);
       if (typeof window.__ag_emit_route_change === 'function') window.__ag_emit_route_change();
-      scheduleRouteMetricsCheck();
+      if (typeof window.__ag_schedule_route_check === 'function') window.__ag_schedule_route_check();
       return res;
     };
+    history.pushState = wrappedHistoryPush;
+    history.replaceState = wrappedHistoryReplace;
   }
 
   const _onPopState = () => {
@@ -1905,23 +1669,16 @@
     hideMetricsTooltip();
   };
   const _onEscapeKey = (e) => {
-    if (!e) return;
-    if (e.altKey && e.shiftKey && String(e.key || '').toLowerCase() === 'm' && MODULES.metrics && SIDE_PANE) {
-      e.preventDefault();
-      toggleUsagePane();
+    if (!e || e.key !== 'Escape') return;
+    if (
+      !window.__ag_tt_pinned &&
+      !window.__ag_tt_show_timer &&
+      !window.__ag_tt_hide_timer &&
+      !isMetricsTooltipOpen(metricsTooltipEl())
+    ) {
       return;
     }
-    if (e.key === 'Escape') {
-      if (
-        !window.__ag_tt_pinned &&
-        !window.__ag_tt_show_timer &&
-        !window.__ag_tt_hide_timer &&
-        !isMetricsTooltipOpen(metricsTooltipEl())
-      ) {
-        return;
-      }
-      _closeMetricsTooltip();
-    }
+    _closeMetricsTooltip();
   };
   const _onDocClick = (e) => {
     if (!window.__ag_tt_pinned && !window.__ag_tt_show_timer && !isMetricsTooltipOpen(metricsTooltipEl())) {
@@ -1932,8 +1689,7 @@
     if (
       t.closest('.ag-live-metrics-pill') ||
       t.closest('#ag-live-metrics-pill') ||
-      t.closest('#ag-live-metrics-tooltip') ||
-      t.closest('#ag-telemetry-dock-btn')
+      t.closest('#ag-live-metrics-tooltip')
     ) {
       return;
     }
@@ -1960,17 +1716,10 @@
     syncLiveProbeTimer();
   } else {
     try {
-      const btn = dockButtonEl();
-      if (btn) btn.remove();
-      document.querySelectorAll('.ag-turn-metrics, .ag-live-metrics-pill').forEach((el) => el.remove());
-      for (const k of Object.keys(paneStates)) {
-        const ps = paneStates[k];
-        if (ps && ps.ro) {
-          ps.ro.disconnect();
-          ps.ro = null;
-          ps.roObserved = null;
-        }
-      }
+      const tt = metricsTooltipEl();
+      if (tt) tt.remove();
+      document.querySelectorAll('.ag-live-metrics-pill').forEach((el) => el.remove());
+      document.querySelectorAll('[data-ag-row-mode]').forEach((el) => el.removeAttribute('data-ag-row-mode'));
     } catch (e) {}
   }
 
@@ -1982,18 +1731,53 @@
     window.removeEventListener('keydown', _onEscapeKey, true);
     window.removeEventListener('message', _onPaneMessage);
     document.removeEventListener('click', _onDocClick, true);
+    unbindTooltipRepositionListeners();
+    window.__ag_schedule_route_check = null;
+    if (wrappedHistoryPush && typeof history === 'object' && history) {
+      try {
+        if (history.pushState === wrappedHistoryPush) history.pushState = origHistoryPush;
+        if (history.replaceState === wrappedHistoryReplace) history.replaceState = origHistoryReplace;
+      } catch (e) {}
+      if (history.pushState !== wrappedHistoryPush && history.replaceState !== wrappedHistoryReplace) {
+        window.__ag_history_hooked = false;
+      }
+      origHistoryPush = null;
+      origHistoryReplace = null;
+      wrappedHistoryPush = null;
+      wrappedHistoryReplace = null;
+    }
+    for (const staleId of ['ag-live-metrics-pill', 'ag-side-metrics-pill', 'ag-live-metrics-tooltip']) {
+      const staleEl = document.getElementById(staleId);
+      if (staleEl) {
+        try { staleEl.remove(); } catch (e) {}
+      }
+    }
+    try {
+      document.querySelectorAll('.ag-live-metrics-pill').forEach((el) => el.remove());
+      document.querySelectorAll('[data-ag-row-mode]').forEach((el) => el.removeAttribute('data-ag-row-mode'));
+    } catch (e) {}
     window.__ag_tt_pinned = false;
     for (const k of Object.keys(paneStates)) {
       const ps = paneStates[k];
-      if (ps && ps.ro) {
+      if (!ps) continue;
+      if (ps.ro) {
         try { ps.ro.disconnect(); } catch (e) {}
         ps.ro = null;
-        ps.roObserved = null;
       }
-      if (ps && ps.roRaf && typeof cancelAnimationFrame === 'function') {
+      ps.roObserved = null;
+      ps.roObservedLeft = null;
+      ps.roObservedRight = null;
+      ps.pillEl = null;
+      ps.lastSnap = null;
+      ps.waitTracker = null;
+      if (ps.roRaf && typeof cancelAnimationFrame === 'function') {
         try { cancelAnimationFrame(ps.roRaf); } catch (e) {}
         ps.roRaf = 0;
       }
+      delete paneStates[k];
+    }
+    if (window.__ag_pane_states === paneStates) {
+      window.__ag_pane_states = null;
     }
     if (window.__ag_route_check_timer) {
       clearTimeout(window.__ag_route_check_timer);
