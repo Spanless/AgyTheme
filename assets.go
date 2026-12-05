@@ -3,7 +3,7 @@ package agytheme
 import "embed"
 
 // Release builds override Version via -ldflags "-X github.com/Spanless/AgyTheme.Version=x.y.z".
-var Version = "0.3.0"
+var Version = "0.3.1"
 
 //go:embed core
 var CoreFS embed.FS
