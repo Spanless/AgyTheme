@@ -2,7 +2,6 @@
     version: PATCH_VERSION,
     theme: typeof activeThemeId === 'string' && activeThemeId ? activeThemeId : DEFAULT_THEME,
     themes: THEMES.slice(),
-    studioUrl: STUDIO_URL,
     preset: DEFAULT_PRESET,
     config: boot.userConfig && typeof boot.userConfig === 'object' ? boot.userConfig : {},
     modules: Object.assign({}, MODULES),
@@ -35,23 +34,13 @@
   }
 
   function finishDomMount() {
-    if (MODULES.theme !== false && typeof syncThemePreset === 'function') {
-      if (typeof themeSyncedWithBody === 'undefined' || !themeSyncedWithBody) {
-        syncThemePreset();
-        if (window.__ag_theme_mode_observer && document.body) {
-          try {
-            window.__ag_theme_mode_observer.observe(document.body, {
-              attributes: true,
-              attributeFilter: ['class']
-            });
-          } catch (e) {}
-        }
-        themeSyncedWithBody = true;
-      }
+    if (MODULES.theme !== false && typeof initThemeHooks === 'function') {
+      initThemeHooks();
     } else {
       document.documentElement.removeAttribute('data-ag-theme');
       document.documentElement.removeAttribute('data-ag-preset');
       document.documentElement.removeAttribute('data-ag-theme-mode');
+      document.documentElement.removeAttribute('data-ag-icon-pack');
     }
     if (MODULES.i18n && document.body && typeof scanBodyFn === 'function') {
       if (typeof i18nSyncedWithBody === 'undefined' || !i18nSyncedWithBody) {
@@ -74,6 +63,7 @@
 
   if (!document.body) {
     window.__ag_dcl_handler = () => {
+      window.__ag_dcl_handler = null;
       window.__ag_body_ready = true;
       finishDomMount();
       runUserCustomScript();
