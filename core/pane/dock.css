@@ -11,6 +11,8 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+  container-type: size;
+  container-name: ag-dock;
   background-color: var(--ag-dk-bg);
   color: var(--ag-tt-ink);
   font-family: var(--ag-font-sans, var(--font-sans, -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", sans-serif));
@@ -66,9 +68,20 @@
   flex-direction: column;
   gap: clamp(6px, 1.1cqh, 8px);
   padding: clamp(6px, 1.1cqh, 8px);
-  overflow: hidden;
-  container-type: size;
-  container-name: ag-dock;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ag-tt-border-strong) transparent;
+}
+
+#ag-telemetry-dock .ag-dk-body::-webkit-scrollbar {
+  width: 4px;
+}
+
+#ag-telemetry-dock .ag-dk-body::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background-color: var(--ag-tt-border-strong);
 }
 
 #ag-telemetry-dock .ag-dk-empty-state {
@@ -103,7 +116,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
   margin-bottom: clamp(4px, 0.9cqh, 6px);
 }
 
@@ -111,6 +126,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 #ag-telemetry-dock .ag-dk-t {
@@ -118,12 +134,6 @@
   font-weight: 600;
   color: var(--ag-tt-ink-3);
   letter-spacing: 0.01em;
-  white-space: nowrap;
-}
-
-#ag-telemetry-dock .ag-dk-a {
-  font-size: 10.5px;
-  color: var(--ag-tt-ink-3);
   white-space: nowrap;
 }
 
@@ -158,7 +168,8 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   margin-bottom: clamp(5px, 1cqh, 7px);
 }
 
@@ -265,7 +276,6 @@
   white-space: nowrap;
 }
 
-#ag-telemetry-dock .ag-dk-cquiet .is-warn { color: var(--ag-c-warn) !important; font-weight: 550 !important; }
 #ag-telemetry-dock .ag-dk-cquiet .is-cp { color: var(--ag-c-cp) !important; font-weight: 550 !important; }
 
 #ag-telemetry-dock .ag-dk-cbreak {
@@ -446,7 +456,7 @@
 
 #ag-telemetry-dock .ag-dk-sec-tl {
   flex: 1 1 0;
-  min-height: 0;
+  min-height: 144px;
   display: flex;
   flex-direction: column;
 }
@@ -454,6 +464,8 @@
 #ag-telemetry-dock .ag-dk-pills {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto;
+  margin-left: auto;
   gap: 2px;
   padding: 2px;
   border: none !important;
@@ -493,12 +505,40 @@
   box-shadow: var(--ag-dk-pill-active-shadow, var(--ag-tt-pill-shadow));
 }
 
-#ag-telemetry-dock .ag-dk-tlscroll {
+#ag-telemetry-dock .ag-dk-tlwrap {
+  position: relative;
   flex: 1 1 0;
   min-height: 60px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+#ag-telemetry-dock .ag-dk-tlscroll {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#ag-telemetry-dock .ag-dk-warn-lbl {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  transform: translateY(-100%);
+  padding-bottom: 2px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--ag-tt-ink-4);
+  pointer-events: none;
+  user-select: none;
+  z-index: 2;
+}
+
+#ag-telemetry-dock .ag-dk-warn-lbl[hidden] {
+  display: none;
 }
 
 #ag-telemetry-dock .ag-dk-tlbar {
@@ -550,7 +590,6 @@
   flex: 1 1 0;
   min-height: 52px;
   width: 100%;
-  flex-shrink: 0;
   position: relative;
 }
 
@@ -590,13 +629,13 @@
 #ag-telemetry-dock .ag-u-svg.is-active .ag-u-bar { opacity: 0.22; }
 #ag-telemetry-dock .ag-u-svg.is-active .ag-u-bar.is-hl { opacity: 1; }
 #ag-telemetry-dock .ag-u-hit { fill: transparent; }
-#ag-telemetry-dock .ag-u-lbl { font-size: 9px; fill: var(--ag-tt-ink-4); user-select: none; }
 
 #ag-telemetry-dock .ag-f-wait { fill: var(--ag-c-wait); }
 #ag-telemetry-dock .ag-f-resp { fill: var(--ag-c-resp); }
 #ag-telemetry-dock .ag-f-cache { fill: var(--ag-c-cache); }
 #ag-telemetry-dock .ag-f-think { fill: var(--ag-c-think); }
 #ag-telemetry-dock .ag-f-warn { fill: var(--ag-c-warn); }
+#ag-telemetry-dock .ag-f-empty { fill: var(--ag-tt-border-strong); fill-opacity: 0.65; }
 
 #ag-telemetry-dock .ag-dk-taxis {
   position: relative;
@@ -611,6 +650,7 @@
   position: absolute;
   top: 2px;
   bottom: 0;
+  z-index: 1;
   border-radius: max(3px, min(var(--ag-dk-bar-radius), 5px));
   background-color: var(--ag-dk-seg-track, var(--ag-tt-surface));
   border: 1px solid transparent;
@@ -631,8 +671,11 @@
   border-color: transparent;
 }
 
-#ag-telemetry-dock .ag-dk-tseg:hover .ag-dk-tlbl {
-  color: var(--ag-tt-ink) !important;
+#ag-telemetry-dock .ag-dk-tlbls {
+  position: absolute;
+  inset: 2px 0 0 0;
+  pointer-events: none;
+  z-index: 3;
 }
 
 #ag-telemetry-dock .ag-dk-tlbl {
@@ -648,7 +691,11 @@
   pointer-events: none;
 }
 
-#ag-telemetry-dock .ag-dk-tseg.is-cur .ag-dk-tlbl {
+#ag-telemetry-dock .ag-dk-tlbl.is-hover {
+  color: var(--ag-tt-ink) !important;
+}
+
+#ag-telemetry-dock .ag-dk-tlbl[data-cur="1"] {
   color: var(--ag-tt-ink) !important;
   font-weight: 600 !important;
 }
@@ -659,13 +706,14 @@
 
 #ag-telemetry-dock .ag-dk-dist-hd {
   align-items: center;
-  gap: 6px;
+  gap: 4px 6px;
 }
 
 #ag-telemetry-dock .ag-dk-dist-sum {
   display: inline-flex;
   align-items: baseline;
-  gap: 5px;
+  flex-wrap: wrap;
+  gap: 3px 5px;
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -687,51 +735,9 @@
   margin-left: 1px;
 }
 
-#ag-telemetry-dock .ag-dk-rsub {
-  font-size: 9.5px;
-  color: var(--ag-tt-ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
 #ag-telemetry-dock .ag-dk-flow {
   display: flex;
   flex-direction: column;
-}
-
-#ag-telemetry-dock .ag-dk-fhero {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: clamp(7px, 1.5cqh, 10px);
-}
-
-#ag-telemetry-dock .ag-dk-ftotal {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  font-variant-numeric: tabular-nums;
-}
-
-#ag-telemetry-dock .ag-dk-ftotal b {
-  font-family: var(--ag-dk-num-font);
-  font-size: clamp(15px, 3cqh, 18px);
-  font-weight: 650;
-  letter-spacing: -0.025em;
-  line-height: 1.05;
-  color: var(--ag-tt-ink);
-}
-
-#ag-telemetry-dock .ag-dk-ftotal b u {
-  font-size: 0.62em;
-  font-weight: 500;
-  color: var(--ag-tt-ink-3);
-  margin-left: 1px;
-}
-
-#ag-telemetry-dock .ag-dk-flbl {
-  font-size: 10px;
-  color: var(--ag-tt-ink-3);
 }
 
 #ag-telemetry-dock .ag-dk-fbadge {
@@ -760,12 +766,12 @@
 }
 
 #ag-telemetry-dock .ag-dk-fbadge.is-good {
-  background-color: color-mix(in srgb, var(--ag-c-cache) 14%, transparent);
-  color: var(--ag-c-cache) !important;
+  background-color: color-mix(in srgb, var(--ag-c-good, var(--ag-c-cache)) 14%, transparent);
+  color: var(--ag-c-good, var(--ag-c-cache)) !important;
 }
 
 #ag-telemetry-dock .ag-dk-fbadge.is-good b {
-  color: var(--ag-c-cache) !important;
+  color: var(--ag-c-good, var(--ag-c-cache)) !important;
 }
 
 #ag-telemetry-dock .ag-dk-fbadge.is-warn {
@@ -821,6 +827,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  min-width: 0;
+  overflow: hidden;
   padding: 0 8px;
   border-radius: var(--ag-dk-pill-radius);
   background-color: var(--ag-tt-surface);
@@ -841,8 +849,18 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 10.5px !important;
   color: var(--ag-tt-ink-2) !important;
+  white-space: nowrap;
+}
+
+#ag-telemetry-dock .ag-dk-fntxt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -857,6 +875,7 @@
 #ag-telemetry-dock .ag-dk-fval {
   display: inline-flex;
   align-items: baseline;
+  flex: 0 0 auto;
   gap: 5px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -919,6 +938,7 @@
 #ag-telemetry-dock .ag-dk-rio {
   display: flex;
   align-items: baseline;
+  flex: 0 0 auto;
   gap: 8px;
   font-size: 10.5px !important;
   white-space: nowrap;
@@ -953,6 +973,10 @@
 }
 
 #ag-telemetry-dock .ag-dk-rmeta {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-align: right;
   font-size: 10px !important;
   color: var(--ag-tt-ink-3) !important;
@@ -976,6 +1000,7 @@
 @container ag-dock (max-height: 415px) {
   #ag-telemetry-dock .ag-dk-body { gap: 4px; padding: 4px; }
   #ag-telemetry-dock .ag-dk-sec { --ag-pad-y: 7px; }
+  #ag-telemetry-dock .ag-dk-sec-tl { min-height: 134px; }
   #ag-telemetry-dock .ag-dk-chero { margin-bottom: 5px; }
   #ag-telemetry-dock .ag-dk-cpct { font-size: 15px !important; }
   #ag-telemetry-dock .ag-dk-cbreak { margin-top: 5px; }
@@ -986,8 +1011,16 @@
 }
 
 @container ag-dock (max-width: 265px) {
+  #ag-telemetry-dock .ag-dk-sec { --ag-pad-x: 8px; }
+  #ag-telemetry-dock .ag-dk-sec-tl { min-height: 164px; }
+  #ag-telemetry-dock .ag-dk-hd,
+  #ag-telemetry-dock .ag-dk-dist-hd { gap: 4px 6px; }
+  #ag-telemetry-dock .ag-dk-pills button { padding: 2px 5.5px; font-size: 9.5px; }
+  #ag-telemetry-dock .ag-dk-fstage { gap: 4px; }
+  #ag-telemetry-dock .ag-dk-fsvg { flex: 0 0 46px; width: 46px; }
   #ag-telemetry-dock .ag-dk-frow { padding: 0 6px; gap: 4px; }
   #ag-telemetry-dock .ag-dk-fpct { min-width: 24px; font-size: 9.5px !important; }
+  #ag-telemetry-dock .ag-dk-ffoot { gap: 5px; }
   #ag-telemetry-dock .ag-dk-rio { font-size: 9.5px !important; gap: 5px; }
   #ag-telemetry-dock .ag-dk-rmeta { font-size: 9px !important; }
   #ag-telemetry-dock .ag-dk-cquiet { font-size: 9.5px !important; }
@@ -1001,7 +1034,7 @@
   left: 0;
   top: 0;
   z-index: 2147483647;
-  width: 244px;
+  width: min(244px, calc(100vw - 16px));
   padding: 10px 12px;
   border-radius: var(--ag-radius-card, var(--ag-radius, 10px));
   background-color: var(--ag-tt-bg);
@@ -1029,8 +1062,8 @@
 
 #ag-telemetry-hover.is-compact {
   width: auto;
-  min-width: 204px;
-  max-width: 258px;
+  min-width: min(204px, calc(100vw - 16px));
+  max-width: min(258px, calc(100vw - 16px));
   padding: 8px 11px;
 }
 
@@ -1139,12 +1172,12 @@
 }
 
 #ag-telemetry-hover .ag-hc-row .is-warn { color: var(--ag-c-warn) !important; }
-#ag-telemetry-hover .ag-hc-row .is-good { color: var(--ag-c-cache) !important; }
+#ag-telemetry-hover .ag-hc-row .is-good { color: var(--ag-c-good, var(--ag-c-cache)) !important; }
 #ag-telemetry-hover .ag-hc-row .is-err { color: var(--ag-c-crit) !important; }
 
 #ag-telemetry-hover .ag-hc-trunc {
   display: inline-block;
-  max-width: 150px;
+  max-width: min(150px, 56vw);
   overflow: hidden;
   text-overflow: ellipsis;
   vertical-align: bottom;
