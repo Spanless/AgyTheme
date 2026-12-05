@@ -2,9 +2,8 @@ package pane
 
 import (
 	"bufio"
-	"bytes"
 	"context"
-	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -20,14 +19,17 @@ import (
 	"github.com/Spanless/AgyTheme/internal/updater"
 )
 
-func TestSettingsAPIPreservesUnknownKeysAndHonorsAuth(t *testing.T) {
+func strPtr(s string) *string { return &s }
+func boolPtr(b bool) *bool    { return &b }
+
+func TestSettingsMethodsPreserveUnknownKeysAndInstalledFeatures(t *testing.T) {
 	rootDir := t.TempDir()
 	pluginDir := t.TempDir()
 	userDir := filepath.Join(rootDir, "user")
 	if err := os.MkdirAll(userDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	initialCfg := `{"enabled":true,"preset":"light","contextLimit":256000,"modules":{"theme":true,"i18n":true,"metrics":true,"deadlockHealer":true}}`
+	initialCfg := `{"enabled":true,"preset":"light","contextLimit":256000,"modules":{"theme":true,"i18n":true,"metrics":true,"zoomShortcuts":true}}`
 	if err := os.WriteFile(filepath.Join(userDir, "config.json"), []byte(initialCfg), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -39,9 +41,8 @@ func TestSettingsAPIPreservesUnknownKeysAndHonorsAuth(t *testing.T) {
 	changed := 0
 	openedDir := ""
 	api := &API{
-		RootDir:   rootDir,
-		PluginDir: pluginDir,
-		Updater:   updater.New(updater.Config{CurrentVersion: "0.4.0", PluginDir: pluginDir, RootDir: rootDir}),
+		RootDir: rootDir,
+		Updater: updater.New(updater.Config{CurrentVersion: "0.4.0", PluginDir: pluginDir, RootDir: rootDir}),
 		OnConfigChanged: func() {
 			changed++
 		},
@@ -53,41 +54,24 @@ func TestSettingsAPIPreservesUnknownKeysAndHonorsAuth(t *testing.T) {
 			return nil
 		},
 	}
-	h := NewHandlerWithAPI(bundle.NewPanePage(bundle.EmbeddedSource()), token, api)
 
-	// Initial GET / sets auth cookie.
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.Header.Set("x-sidecar-token", token)
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /: %d", rec.Code)
-	}
-	cookies := rec.Result().Cookies()
-	if len(cookies) == 0 || cookies[0].Name != authCookie {
-		t.Fatalf("expected auth cookie, got %v", cookies)
-	}
-
-	// Cookie-authenticated POST without X-AgyTheme-UI header must be rejected.
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewBufferString(`{"preset":"dark"}`))
-	req.AddCookie(cookies[0])
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 without UI header, got %d", rec.Code)
-	}
-
-	// Valid POST updates layout/cacheMode/modules while preserving unknown fields including preset.
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewBufferString(`{"telemetryLayout":"detailed","telemetryCacheMode":"step","dynamicBackground":false,"modules":{"metrics":false}}`))
-	req.AddCookie(cookies[0])
-	req.Header.Set("X-AgyTheme-UI", "1")
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("POST /api/settings: %d %s", rec.Code, rec.Body.String())
+	view, err := api.SaveSettings(SettingsPatch{
+		TelemetryLayout:    strPtr("detailed"),
+		TelemetryCacheMode: strPtr("step"),
+		DynamicBackground:  boolPtr(false),
+		Modules:            map[string]bool{"metrics": false},
+	})
+	if err != nil {
+		t.Fatalf("SaveSettings: %v", err)
 	}
 	if changed != 1 {
 		t.Fatalf("expected OnConfigChanged once, got %d", changed)
+	}
+	if view.InstalledFeatures["i18n"] != false || !view.InstalledFeatures["theme"] {
+		t.Fatalf("unexpected installedFeatures: %+v", view.InstalledFeatures)
+	}
+	if view.Config.DynamicBackground {
+		t.Fatalf("ReadSettings must report dynamicBackground=false after saving it")
 	}
 
 	var saved map[string]any
@@ -104,41 +88,44 @@ func TestSettingsAPIPreservesUnknownKeysAndHonorsAuth(t *testing.T) {
 		t.Fatalf("contextLimit was lost: %+v", saved)
 	}
 	savedMods := saved["modules"].(map[string]any)
-	if savedMods["deadlockHealer"] != true || savedMods["metrics"] != false {
+	if savedMods["zoomShortcuts"] != true || savedMods["metrics"] != false {
 		t.Fatalf("unexpected modules: %+v", savedMods)
 	}
 
-	// GET /api/settings exposes installedFeatures from state.json.
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "/api/settings", nil)
-	req.AddCookie(cookies[0])
-	h.ServeHTTP(rec, req)
-	var view settingsView
-	if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil {
-		t.Fatal(err)
+	doc := api.DoctorStatus()
+	if !doc.OK || !doc.CdpReachable {
+		t.Fatalf("unexpected DoctorStatus: %+v", doc)
 	}
-	if view.InstalledFeatures["i18n"] != false || !view.InstalledFeatures["theme"] {
-		t.Fatalf("unexpected installedFeatures: %+v", view.InstalledFeatures)
+	dir, err := api.OpenUserDir()
+	if err != nil || dir != userDir || openedDir != userDir {
+		t.Fatalf("OpenUserDir: dir=%q opened=%q err=%v", dir, openedDir, err)
 	}
-	if view.Config.DynamicBackground {
-		t.Fatalf("GET /api/settings must report dynamicBackground=false after saving it")
-	}
+}
 
-	// GET /api/doctor & POST /api/open-dir
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "/api/doctor", nil)
-	req.Header.Set("x-sidecar-token", token)
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte("CDP")) {
-		t.Fatalf("GET /api/doctor: %d %s", rec.Code, rec.Body.String())
-	}
+func TestLegacyStudioHTTPRoutesAreNotExposedOnSidecarPane(t *testing.T) {
+	api := &API{RootDir: t.TempDir()}
+	h := NewHandlerWithAPI(bundle.NewPanePage(bundle.EmbeddedSource()), token, api)
 
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/api/open-dir", nil)
-	req.Header.Set("x-sidecar-token", token)
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || openedDir != userDir {
-		t.Fatalf("POST /api/open-dir: %d dir=%q", rec.Code, openedDir)
+	for _, tc := range []struct{ method, path string }{
+		{http.MethodGet, "/api/settings"},
+		{http.MethodPost, "/api/settings"},
+		{http.MethodGet, "/api/themes"},
+		{http.MethodGet, "/api/doctor"},
+		{http.MethodPost, "/api/relaunch"},
+		{http.MethodPost, "/api/update/check"},
+		{http.MethodPost, "/api/update/apply"},
+		{http.MethodGet, "/api/update/status"},
+		{http.MethodPost, "/api/rollback"},
+		{http.MethodPost, "/api/open-dir"},
+		{http.MethodGet, "/studio"},
+	} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		req.Header.Set("x-sidecar-token", token)
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s %s: got %d, want 404", tc.method, tc.path, rec.Code)
+		}
 	}
 }
 
@@ -146,9 +133,8 @@ func TestDirectMetricsAndSSEEndpoints(t *testing.T) {
 	watched := ""
 	sample := &metrics.Payload{Cid: "cid-1", CascadeID: "cid-1", HasData: true, Sig: "sig-1"}
 	api := &API{
-		RootDir:   t.TempDir(),
-		PluginDir: t.TempDir(),
-		WatchCid:  func(cid string) { watched = cid },
+		RootDir:  t.TempDir(),
+		WatchCid: func(cid string) { watched = cid },
 		Metrics: func(cid string) (*metrics.Payload, bool) {
 			if cid == "cid-1" {
 				return sample, true
@@ -179,48 +165,17 @@ func TestDirectMetricsAndSSEEndpoints(t *testing.T) {
 		!strings.Contains(rec.Body.String(), "event: metrics") {
 		t.Fatalf("GET /api/metrics/stream: %d ct=%q body=%s", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
 	}
-}
 
-func TestRelaunchEndpointBusyAndForce(t *testing.T) {
-	calls := []bool{}
-	api := &API{
-		RootDir:   t.TempDir(),
-		PluginDir: t.TempDir(),
-		Relaunch: func(force bool) (bool, error) {
-			calls = append(calls, force)
-			if !force {
-				return true, errTestBusy
-			}
-			return false, nil
-		},
-	}
-	h := NewHandlerWithAPI(bundle.NewPanePage(bundle.EmbeddedSource()), token, api)
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/relaunch", nil)
-	req.Header.Set("x-sidecar-token", token)
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"busy":true`) {
-		t.Fatalf("busy POST /api/relaunch: %d %s", rec.Code, rec.Body.String())
-	}
-
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/api/relaunch", bytes.NewBufferString(`{"force":true}`))
-	req.Header.Set("x-sidecar-token", token)
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"relaunching":true`) {
-		t.Fatalf("force POST /api/relaunch: %d %s", rec.Code, rec.Body.String())
-	}
-	if len(calls) != 2 || calls[0] != false || calls[1] != true {
-		t.Fatalf("unexpected calls: %v", calls)
+	// Empty or whitespace-only cid must be rejected with 400 before consuming an SSE slot.
+	for _, path := range []string{"/api/metrics/stream?token=" + token, "/api/metrics/stream?cid=%20%20&token=" + token} {
+		rec = httptest.NewRecorder()
+		req = httptest.NewRequest(http.MethodGet, path, nil)
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("GET %s: got %d, want 400", path, rec.Code)
+		}
 	}
 }
-
-var errTestBusy = &testErr{"active conversation"}
-
-type testErr struct{ msg string }
-
-func (e *testErr) Error() string { return e.msg }
 
 func openTestStream(t *testing.T, ctx context.Context, baseURL, cid string) (*http.Response, *bufio.Reader) {
 	t.Helper()
@@ -244,7 +199,6 @@ func openTestStream(t *testing.T, ctx context.Context, baseURL, cid string) (*ht
 func TestMetricsStreamEvictsOldestBeyondCap(t *testing.T) {
 	api := &API{
 		RootDir:    t.TempDir(),
-		PluginDir:  t.TempDir(),
 		MaxStreams: 2,
 		Subscribe: func() (<-chan string, func()) {
 			ch := make(chan string, 1)
@@ -261,6 +215,18 @@ func TestMetricsStreamEvictsOldestBeyondCap(t *testing.T) {
 	defer r1.Body.Close()
 	r2, _ := openTestStream(t, ctx, srv.URL, "cid-2")
 	defer r2.Body.Close()
+
+	// An empty-cid request must return 400 and must NOT evict r1 or r2.
+	badReq, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/metrics/stream?token="+token, nil)
+	badResp, err := http.DefaultClient.Do(badReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	badResp.Body.Close()
+	if badResp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("empty cid stream: got %d, want 400", badResp.StatusCode)
+	}
+
 	r3, _ := openTestStream(t, ctx, srv.URL, "cid-3")
 	defer r3.Body.Close()
 
@@ -273,35 +239,18 @@ func TestMetricsStreamEvictsOldestBeyondCap(t *testing.T) {
 	}
 }
 
-func TestSettingsAPIAutoUpdateDefaultsFalseAndPersists(t *testing.T) {
+func TestSettingsAutoUpdateDefaultsFalseAndPersists(t *testing.T) {
 	rootDir := t.TempDir()
-	api := &API{
-		RootDir:   rootDir,
-		PluginDir: t.TempDir(),
-	}
-	h := NewHandlerWithAPI(bundle.NewPanePage(bundle.EmbeddedSource()), token, api)
+	api := &API{RootDir: rootDir}
 
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/settings", nil)
-	req.Header.Set("x-sidecar-token", token)
-	h.ServeHTTP(rec, req)
-	var view settingsView
-	if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil {
-		t.Fatal(err)
-	}
+	view := api.ReadSettings()
 	if view.Config.AutoUpdate {
 		t.Fatalf("expected autoUpdate default false, got true")
 	}
 
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewBufferString(`{"autoUpdate":true}`))
-	req.Header.Set("x-sidecar-token", token)
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("POST /api/settings autoUpdate=true: %d %s", rec.Code, rec.Body.String())
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil {
-		t.Fatal(err)
+	view, err := api.SaveSettings(SettingsPatch{AutoUpdate: boolPtr(true)})
+	if err != nil {
+		t.Fatalf("SaveSettings autoUpdate=true: %v", err)
 	}
 	if !view.Config.AutoUpdate {
 		t.Fatalf("expected autoUpdate true after save")
@@ -313,7 +262,7 @@ func TestSettingsAPIAutoUpdateDefaultsFalseAndPersists(t *testing.T) {
 	}
 }
 
-func TestThemesAndSettingsThemeSelectionAPI(t *testing.T) {
+func TestThemesAndSettingsThemeSelectionMethods(t *testing.T) {
 	coreDir := t.TempDir()
 	writeTheme := func(id, name string, order int) {
 		dir := filepath.Join(coreDir, "themes", id)
@@ -337,54 +286,31 @@ func TestThemesAndSettingsThemeSelectionAPI(t *testing.T) {
 	changed := 0
 	api := &API{
 		RootDir:         rootDir,
-		PluginDir:       t.TempDir(),
 		Source:          bundle.DirSource(coreDir),
 		OnConfigChanged: func() { changed++ },
 	}
-	h := NewHandlerWithAPI(bundle.NewPanePage(bundle.EmbeddedSource()), token, api)
 
-	// GET /api/themes returns sorted themes and resolved default active theme.
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/themes", nil)
-	req.Header.Set("x-sidecar-token", token)
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /api/themes: %d %s", rec.Code, rec.Body.String())
-	}
-	var tv themesView
-	if err := json.Unmarshal(rec.Body.Bytes(), &tv); err != nil {
-		t.Fatal(err)
-	}
+	tv := api.ReadThemes()
 	if tv.Active != "washi" || len(tv.Themes) != 2 || tv.Themes[0].ID != "washi" || tv.Themes[1].ID != "classic" {
-		t.Fatalf("unexpected /api/themes: %+v", tv)
+		t.Fatalf("unexpected ReadThemes: %+v", tv)
 	}
 
-	// POST /api/settings rejects unknown theme IDs.
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewBufferString(`{"theme":"nonexistent"}`))
-	req.Header.Set("x-sidecar-token", token)
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 for unknown theme, got %d", rec.Code)
+	if _, err := api.SaveSettings(SettingsPatch{Theme: strPtr("nonexistent")}); !errors.Is(err, ErrInvalidSettings) {
+		t.Fatalf("expected ErrInvalidSettings for unknown theme, got %v", err)
 	}
 
-	// POST /api/settings accepts valid theme + expanded module keys and triggers OnConfigChanged.
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewBufferString(`{"theme":"classic","modules":{"zoomShortcuts":false,"deadlockHealer":false,"customCss":false}}`))
-	req.Header.Set("x-sidecar-token", token)
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || changed != 1 {
-		t.Fatalf("POST /api/settings theme=classic: %d changed=%d body=%s", rec.Code, changed, rec.Body.String())
-	}
-	var view settingsView
-	if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil {
-		t.Fatal(err)
+	view, err := api.SaveSettings(SettingsPatch{
+		Theme:   strPtr("classic"),
+		Modules: map[string]bool{"zoomShortcuts": false, "customCss": false},
+	})
+	if err != nil || changed != 1 {
+		t.Fatalf("SaveSettings theme=classic: err=%v changed=%d", err, changed)
 	}
 	if view.Config.Theme != "classic" || len(view.Themes) != 2 {
 		t.Fatalf("unexpected settingsView theme: %+v", view)
 	}
-	if view.Config.Modules["zoomShortcuts"] || view.Config.Modules["deadlockHealer"] || view.Config.Modules["customCss"] {
-		t.Fatalf("expected expanded module toggles persisted, got %+v", view.Config.Modules)
+	if view.Config.Modules["zoomShortcuts"] || view.Config.Modules["customCss"] {
+		t.Fatalf("expected module toggles persisted, got %+v", view.Config.Modules)
 	}
 }
 
@@ -407,8 +333,28 @@ func TestThemesCSSAPI(t *testing.T) {
 			"swatches": map[string][]string{"dark": {"#111"}, "light": {"#222"}},
 		}
 		writeFile("themes/"+id+"/theme.json", string(shared.MarshalPretty(manifest, "  ")))
-		writeFile("themes/"+id+"/light.css", `html[data-ag-theme="`+id+`"] { --tok-light: `+id+`; }`)
-		writeFile("themes/"+id+"/dark.css", `html[data-ag-theme="`+id+`"] { --tok-dark: `+id+`; }`)
+		palette := map[string]any{
+			"version": 1,
+			"light": map[string]any{
+				"surfaces": map[string]string{
+					"shell": "#ECE6DA", "background": "#FAF7F0", "card": "#F3EDE2", "popover": "#FFFFFF",
+					"secondary": "#E7DFD1", "muted": "#F0EADF", "sidebarSecondary": "#E4DAC6", "sidebarMuted": "#E3DBCD",
+				},
+				"ink":   map[string]string{"foreground": "#161412", "secondary": "#3E3831", "muted": "#665E54", "placeholder": "#6E665B"},
+				"brand": map[string]string{"primary": "#B03016", "primaryForeground": "#FFFFFF", "accent": "#B03016", "accentForeground": "#FFFFFF"},
+				"extra": map[string]string{"--tok-light": id},
+			},
+			"dark": map[string]any{
+				"surfaces": map[string]string{
+					"shell": "#0C0C0E", "background": "#141417", "card": "#1D1C21", "popover": "#222127",
+					"secondary": "#28262D", "muted": "#1A191E", "sidebarSecondary": "#292220", "sidebarMuted": "#17161B",
+				},
+				"ink":   map[string]string{"foreground": "#FAF8F5", "secondary": "#DDD8D0", "muted": "#A69F95", "placeholder": "#898279"},
+				"brand": map[string]string{"primary": "#F67D62", "primaryForeground": "#12100E", "accent": "#F67D62", "accentForeground": "#12100E"},
+				"extra": map[string]string{"--tok-dark": id},
+			},
+		}
+		writeFile("themes/"+id+"/palette.json", string(shared.MarshalPretty(palette, "  ")))
 		writeFile("themes/"+id+"/base.css", `html[data-ag-theme="`+id+`"] { --craft-base: `+id+`; }`)
 		writeFile("themes/"+id+"/icons.css", `html[data-ag-theme="`+id+`"] { --craft-icons: `+id+`; }`)
 		writeFile("themes/"+id+"/telemetry.css", `html[data-ag-theme="`+id+`"] { --pane-telemetry: `+id+`; }`)
@@ -422,18 +368,16 @@ func TestThemesCSSAPI(t *testing.T) {
 	if err := os.MkdirAll(userDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(userDir, "config.json"), []byte(`{"theme":"eclipse"}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(userDir, "config.json"), []byte(`{"theme":"eclipse","preset":"dark"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	api := &API{
-		RootDir:   rootDir,
-		PluginDir: t.TempDir(),
-		Source:    bundle.DirSource(coreDir),
+		RootDir: rootDir,
+		Source:  bundle.DirSource(coreDir),
 	}
 	h := NewHandlerWithAPI(bundle.NewPanePage(bundle.EmbeddedSource()), token, api)
 
-	// Unauthenticated request must be rejected.
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/themes/css?theme=washi&scope=pane", nil)
 	h.ServeHTTP(rec, req)
@@ -441,7 +385,6 @@ func TestThemesCSSAPI(t *testing.T) {
 		t.Fatalf("unauthenticated GET /api/themes/css: got %d, want 403", rec.Code)
 	}
 
-	// Non-GET method must return 405 Method Not Allowed.
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, "/api/themes/css?theme=washi&scope=pane", nil)
 	req.Header.Set("x-sidecar-token", token)
@@ -450,7 +393,7 @@ func TestThemesCSSAPI(t *testing.T) {
 		t.Fatalf("POST /api/themes/css: got %d allow=%q", rec.Code, rec.Header().Get("Allow"))
 	}
 
-	fetchCSS := func(query string) string {
+	fetchCSS := func(query string) (string, http.Header) {
 		t.Helper()
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/api/themes/css"+query, nil)
@@ -465,45 +408,62 @@ func TestThemesCSSAPI(t *testing.T) {
 		if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
 			t.Fatalf("Cache-Control=%q, want no-store", cc)
 		}
-		return rec.Body.String()
+		return rec.Body.String(), rec.Header()
 	}
 
-	// scope=pane -> TokenCSS + telemetry.css (NO base.css / icons.css)
-	paneBody := fetchCSS("?theme=washi&scope=pane")
+	paneBody, _ := fetchCSS("?theme=washi&scope=pane")
 	if !strings.Contains(paneBody, "--tok-light: washi") || !strings.Contains(paneBody, "--tok-dark: washi") ||
 		!strings.Contains(paneBody, "--pane-telemetry: washi") ||
 		strings.Contains(paneBody, "--craft-base") || strings.Contains(paneBody, "--craft-icons") {
 		t.Fatalf("unexpected pane scope CSS:\n%s", paneBody)
 	}
 
-	// scope=studio & scope=tokens -> TokenCSS only
 	for _, sc := range []string{"studio", "tokens"} {
-		body := fetchCSS("?theme=washi&scope=" + sc)
+		body, _ := fetchCSS("?theme=washi&scope=" + sc)
 		if !strings.Contains(body, "--tok-light: washi") || !strings.Contains(body, "--tok-dark: washi") ||
 			strings.Contains(body, "--craft-base") || strings.Contains(body, "--craft-icons") || strings.Contains(body, "--pane-telemetry") {
 			t.Fatalf("unexpected %s scope CSS:\n%s", sc, body)
 		}
 	}
 
-	// scope=host (and default omitted scope) -> HostCSS (TokenCSS + CraftCSS, NO telemetry.css)
 	for _, q := range []string{"?theme=washi&scope=host", "?theme=washi"} {
-		body := fetchCSS(q)
+		body, _ := fetchCSS(q)
 		if !strings.Contains(body, "--tok-light: washi") || !strings.Contains(body, "--tok-dark: washi") ||
 			!strings.Contains(body, "--craft-base: washi") || !strings.Contains(body, "--craft-icons: washi") ||
-			strings.Contains(body, "--pane-telemetry") {
+			strings.Contains(body, "--pane-telemetry: washi") {
 			t.Fatalf("unexpected host scope CSS for %s:\n%s", q, body)
 		}
 	}
 
-	// Missing theme resolves to active config theme (eclipse).
-	activeBody := fetchCSS("?scope=pane")
+	// Missing theme resolves to active config theme (eclipse) and emits theme/preset headers.
+	activeBody, activeHdr := fetchCSS("?scope=pane")
 	if !strings.Contains(activeBody, "--pane-telemetry: eclipse") {
 		t.Fatalf("missing theme should resolve to active config theme eclipse, got:\n%s", activeBody)
 	}
+	if activeHdr.Get("X-AgyTheme-Theme") != "eclipse" || activeHdr.Get("X-AgyTheme-Preset") != "dark" {
+		t.Fatalf("unexpected theme bootstrap headers: theme=%q preset=%q", activeHdr.Get("X-AgyTheme-Theme"), activeHdr.Get("X-AgyTheme-Preset"))
+	}
 
-	// Unknown theme resolves via ResolveThemeID fallback (classic).
-	fallbackBody := fetchCSS("?theme=nonexistent&scope=pane")
+	fallbackBody, fallbackHdr := fetchCSS("?theme=nonexistent&scope=pane")
 	if !strings.Contains(fallbackBody, "--pane-telemetry: classic") {
 		t.Fatalf("unknown theme should fall back to classic via ResolveThemeID, got:\n%s", fallbackBody)
 	}
+	if got := fallbackHdr.Get("X-AgyTheme-Theme"); got != "classic" {
+		t.Fatalf("unknown theme X-AgyTheme-Theme=%q, want %q", got, "classic")
+	}
+}
+
+func assertPaneEq[T comparable](t *testing.T, label string, got, want T) {
+	t.Helper()
+	if got != want {
+		t.Fatalf("%s: got %v, want %v", label, got, want)
+	}
+}
+
+func TestSettingsDefaultsTelemetryCacheModeToSession(t *testing.T) {
+	api := &API{RootDir: t.TempDir()}
+	view := api.ReadSettings()
+	assertPaneEq(t, "default telemetryCacheMode", view.Config.TelemetryCacheMode, "session")
+	assertPaneEq(t, "default dynamicBackground", view.Config.DynamicBackground, true)
+	assertPaneEq(t, "default autoUpdate", view.Config.AutoUpdate, false)
 }

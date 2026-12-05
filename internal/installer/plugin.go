@@ -1,24 +1,29 @@
 package installer
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 
+	"github.com/Spanless/AgyTheme/internal/metrics"
 	"github.com/Spanless/AgyTheme/internal/shared"
 )
 
 const (
-	PluginName   = "agytheme"
-	SidecarID    = "agytheme"
-	PluginSchema = "https://antigravity.google/schemas/v1/plugin.json"
+	PluginName    = "agytheme"
+	SidecarID     = "agytheme"
+	MCPServerName = "agytheme_studio"
+	PluginSchema  = "https://antigravity.google/schemas/v1/plugin.json"
 )
 
 func DefaultPluginsDir() string {
@@ -39,10 +44,61 @@ func SidecarFile(pluginDir string) string {
 	return filepath.Join(pluginDir, "sidecars", SidecarID, "sidecar.json")
 }
 
+func MCPConfigFile(pluginDir string) string {
+	return filepath.Join(pluginDir, "mcp_config.json")
+}
+
+func MCPConfigManifest(command string, args []string) []byte {
+	if args == nil {
+		args = []string{}
+	}
+	srv := shared.NewOrderedMap()
+	srv.Set("command", command)
+	srv.Set("args", args)
+	servers := shared.NewOrderedMap()
+	servers.Set("studio", srv)
+	m := shared.NewOrderedMap()
+	m.Set("mcpServers", servers)
+	return shared.MarshalPretty(m, "  ")
+}
+
+func WriteMCPConfig(pluginDir, bin, dataDir string) (string, error) {
+	path := MCPConfigFile(pluginDir)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return path, err
+	}
+	args := []string{"mcp"}
+	if strings.TrimSpace(dataDir) != "" {
+		args = append(args, "--root", dataDir)
+	}
+	return path, WriteFileAtomic(path, MCPConfigManifest(bin, args), 0o644)
+}
+
+func RemoveMCPConfig(pluginDir string) error {
+	err := os.Remove(MCPConfigFile(pluginDir))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	return err
+}
+
+// RefreshMCPServer asks the running Antigravity LanguageServer to restart the AgyTheme Studio MCP server.
+func RefreshMCPServer() error {
+	ls := metrics.NewLSClientFromEnv()
+	if ls == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	return ls.RefreshMCPServer(ctx, MCPServerName)
+}
+
 type PluginFiles struct {
-	Version string
-	Skill   []byte
-	Logo    []byte
+	Version   string
+	TargetOS  string
+	Skill     []byte
+	SkillRefs fs.FS
+	Logo      []byte
 }
 
 func PluginManifest(version string) []byte {
@@ -51,7 +107,7 @@ func PluginManifest(version string) []byte {
 	m.Set("name", PluginName)
 	m.Set("displayName", "AgyTheme")
 	m.Set("version", version)
-	m.Set("description", "浅色 / 深色主题、中文界面与实时用量统计。随 Antigravity 启动和退出，不常驻后台。")
+	m.Set("description", "四套浅 / 深色主题包（宣墨 / 星空 / 印象厚涂 / 原生纯净，含 WebGL2 动态场景）、AgyTheme Studio、中文界面与实时用量统计。随 Antigravity 启动和退出，不常驻后台。")
 	m.Set("author", map[string]any{"name": "Spanless", "url": "https://github.com/Spanless"})
 	m.Set("homepage", "https://github.com/Spanless/AgyTheme")
 	m.Set("repository", "https://github.com/Spanless/AgyTheme")
@@ -61,11 +117,12 @@ func PluginManifest(version string) []byte {
 
 const pluginReadme = `# AgyTheme
 
-Light and dark themes, Chinese UI, and live usage telemetry for Google Antigravity.
+Four light/dark theme packs with live WebGL2 scenes (宣墨 / 星空 / 印象厚涂 / 原生纯净), left-sidebar AgyTheme Studio, Chinese UI, and live usage telemetry for Google Antigravity.
 
+- Themes: ` + "`washi`" + ` (default), ` + "`eclipse`" + `, ` + "`monolith`" + `, ` + "`classic`" + ` — switchable live in **AgyTheme Studio**
 - Skill guide: ` + "`skills/agytheme/SKILL.md`" + ` (or ` + "`SKILL.md`" + ` in release zip)
 - Install / reconfigure: ` + "`bin/agytheme install`" + ` (or ` + "`bin/agytheme-<os>-<arch> install`" + ` from release zip)
-- Verify: ` + "`bin/agytheme doctor`" + `
+- Verify: ` + "`bin/agytheme doctor`" + ` / ` + "`bin/agytheme verify`" + `
 - Update / roll back: ` + "`bin/agytheme update [--check]`" + ` / ` + "`bin/agytheme rollback`" + `
 - Config: ` + "`~/.gemini/antigravity/agytheme/user/config.json`" + `
 - Log: ` + "`~/.gemini/antigravity/agytheme/logs/sidecar.log`" + `
@@ -85,6 +142,13 @@ func StagePluginFiles(dir string, files PluginFiles) error {
 	if err := write("plugin.json", PluginManifest(files.Version)); err != nil {
 		return err
 	}
+	targetOS := strings.TrimSpace(files.TargetOS)
+	if targetOS == "" {
+		targetOS = runtime.GOOS
+	}
+	if err := write("mcp_config.json", MCPConfigManifest("${PLUGIN_ROOT}/bin/"+BinaryNameForOS(targetOS), []string{"mcp"})); err != nil {
+		return err
+	}
 	if err := write("README.md", []byte(pluginReadme)); err != nil {
 		return err
 	}
@@ -98,19 +162,113 @@ func StagePluginFiles(dir string, files PluginFiles) error {
 			return err
 		}
 	}
+	if files.SkillRefs != nil {
+		if err := syncSkillRefs(dir, files.SkillRefs); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func syncSkillRefs(pluginDir string, refsFS fs.FS) error {
+	refs, err := readSkillRefs(refsFS)
+	if err != nil {
+		return err
+	}
+	refsDir := filepath.Join(pluginDir, "skills", PluginName, "references")
+	if len(refs) > 0 {
+		if err := os.MkdirAll(refsDir, 0o755); err != nil {
+			return err
+		}
+		names := make([]string, 0, len(refs))
+		for name := range refs {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			if err := WriteFileAtomic(filepath.Join(refsDir, name), refs[name], 0o644); err != nil {
+				return err
+			}
+		}
+	}
+	entries, err := os.ReadDir(refsDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
+			continue
+		}
+		if _, keep := refs[e.Name()]; !keep {
+			if err := os.Remove(filepath.Join(refsDir, e.Name())); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func readSkillRefs(refsFS fs.FS) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	root := "."
+	if info, err := fs.Stat(refsFS, "references"); err == nil && info.IsDir() {
+		root = "references"
+	}
+	entries, err := fs.ReadDir(refsFS, root)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
+			continue
+		}
+		name := e.Name()
+		if strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") || filepath.Base(name) != name {
+			continue
+		}
+		srcPath := name
+		if root != "." {
+			srcPath = root + "/" + name
+		}
+		data, err := fs.ReadFile(refsFS, srcPath)
+		if err != nil {
+			return nil, err
+		}
+		out[name] = data
+	}
+	return out, nil
 }
 
 // Atomic rename prevents Antigravity's plugin watcher from reading a partial manifest.
 func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, perm); err != nil {
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmp)
+		}
+	}()
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp, perm); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
 		return err
 	}
+	cleanup = false
 	return nil
 }
 
@@ -136,9 +294,8 @@ func SidecarManifest(bin, dataDir, installID string) []byte {
 }
 
 const (
-	PaneViewPath   = "/"
-	PaneViewTitle  = "用量统计"
-	StudioViewPath = "/studio"
+	PaneViewPath  = "/"
+	PaneViewTitle = "用量统计"
 )
 
 func NewInstallID() string {
@@ -191,16 +348,26 @@ type PluginState struct {
 }
 
 func ReadPluginState(pluginsDir string) PluginState {
-	if agy := FindAgy(); agy != "" {
-		res := shared.RunCmd(15*time.Second, agy, "plugin", "list", "--json")
-		var list []struct {
-			Name    string `json:"name"`
-			Enabled bool   `json:"enabled"`
+	if strings.TrimSpace(os.Getenv("AGYTHEME_PLUGINS_DIR")) == "" {
+		if ls := metrics.NewLSClientFromEnv(); ls != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			enabled, ok := ls.GetPluginEnabled(ctx, PluginName)
+			cancel()
+			if ok {
+				return PluginState{Enabled: enabled, Source: "ls-rpc"}
+			}
 		}
-		if res.Status == 0 && json.Unmarshal([]byte(res.Stdout), &list) == nil {
-			for _, p := range list {
-				if p.Name == PluginName {
-					return PluginState{Enabled: p.Enabled, Source: "agy"}
+		if agy := FindAgy(); agy != "" {
+			res := shared.RunCmd(15*time.Second, agy, "plugin", "list", "--json")
+			var list []struct {
+				Name    string `json:"name"`
+				Enabled bool   `json:"enabled"`
+			}
+			if res.Status == 0 && json.Unmarshal([]byte(res.Stdout), &list) == nil {
+				for _, p := range list {
+					if p.Name == PluginName {
+						return PluginState{Enabled: p.Enabled, Source: "agy"}
+					}
 				}
 			}
 		}

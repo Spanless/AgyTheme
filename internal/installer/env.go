@@ -22,30 +22,22 @@ type ChannelInfo struct {
 }
 
 type Env struct {
-	Channel           string                  `json:"channel"`
-	AppExists         bool                    `json:"appExists"`
-	AppVersion        *string                 `json:"appVersion"`
-	CdpStatus         string                  `json:"cdpStatus"`
-	LauncherInstalled bool                    `json:"launcherInstalled"`
-	RunningProcesses  []cdp.HostProc          `json:"runningProcesses"`
-	PortFile          string                  `json:"portFile"`
-	PortFileExists    bool                    `json:"portFileExists"`
-	Channels          map[string]*ChannelInfo `json:"channels"`
+	Channel        string                  `json:"channel"`
+	AppExists      bool                    `json:"appExists"`
+	AppVersion     *string                 `json:"appVersion"`
+	PortFile       string                  `json:"portFile"`
+	PortFileExists bool                    `json:"portFileExists"`
+	Channels       map[string]*ChannelInfo `json:"channels"`
 }
 
-func ResolveCdpStatus(running []cdp.HostProc, channels map[string]*ChannelInfo, portFileExists bool) string {
-	if len(running) > 0 {
-		for _, p := range running {
-			if p.HasCdpFlag || (channels[p.Channel] != nil && channels[p.Channel].PortFileExists) {
-				return "ready"
-			}
-		}
-		return "missing_opt_in_flag"
+func EffectiveCdpStatus(env Env, live Live) string {
+	if live.Reachable {
+		return "ready"
 	}
-	if portFileExists {
+	if env.PortFileExists {
 		return "stale_port_file"
 	}
-	return "app_not_running"
+	return "not_connected"
 }
 
 func checkSingleChannel(ch string) *ChannelInfo {
@@ -53,20 +45,18 @@ func checkSingleChannel(ch string) *ChannelInfo {
 	isIns := ch == "insiders"
 	appDirName := "Antigravity"
 	dotDir := filepath.Join(home, ".antigravity")
-	appPath := "/Applications/Antigravity.app"
+	appBundle := "Antigravity.app"
 	if isIns {
 		appDirName = "Antigravity - Insiders"
 		dotDir = filepath.Join(home, ".antigravity-insiders")
-		appPath = "/Applications/Antigravity - Insiders.app"
+		appBundle = "Antigravity - Insiders.app"
 	}
 	portFile := defaultPortFile(appDirName)
-	if runtime.GOOS != "darwin" {
-		appPath = ""
-	}
 	pfExists := shared.FileExists(portFile)
 	appExists := pfExists || shared.FileExists(filepath.Dir(portFile)) || shared.FileExists(dotDir)
-	if appPath != "" {
-		appExists = shared.FileExists(appPath)
+	if runtime.GOOS == "darwin" {
+		appExists = shared.FileExists(filepath.Join("/Applications", appBundle)) ||
+			shared.FileExists(filepath.Join(home, "Applications", appBundle))
 	}
 	return &ChannelInfo{Channel: ch, AppExists: appExists, PortFile: portFile, PortFileExists: pfExists}
 }
@@ -86,56 +76,32 @@ func DetectEnvironment(channel string) Env {
 		chInfo = ins
 	}
 	channels := map[string]*ChannelInfo{"stable": stable, "insiders": ins}
-	host := ReadHostVersionAndProcesses(channel)
+	appVersion := ReadAppVersion(channel)
 
 	var pfExists bool
-	switch {
-	case channel == "stable":
+	switch channel {
+	case "stable":
 		pfExists = stable.PortFileExists
-	case channel == "insiders":
+	case "insiders":
 		pfExists = ins.PortFileExists
-	case len(host.RunningProcesses) > 0:
-		for _, p := range host.RunningProcesses {
-			if c := channels[p.Channel]; c != nil && c.PortFileExists {
-				pfExists = true
-			}
-		}
 	default:
 		pfExists = stable.PortFileExists || ins.PortFileExists
 	}
-	status := ResolveCdpStatus(host.RunningProcesses, channels, pfExists)
-	activeCh := primary
-	if len(host.RunningProcesses) > 0 {
-		activeCh = host.RunningProcesses[0].Channel
+	preferred := chInfo.PortFile
+	if !chInfo.PortFileExists && channel == "auto" && ins.PortFileExists {
+		preferred = ins.PortFile
 	}
-	preferred := ""
-	if c := channels[activeCh]; c != nil {
-		preferred = c.PortFile
-	}
-	if preferred == "" {
-		switch {
-		case chInfo.PortFileExists:
-			preferred = chInfo.PortFile
-		case ins.PortFileExists:
-			preferred = ins.PortFile
-		default:
-			preferred = chInfo.PortFile
-		}
-	}
-	procs := host.RunningProcesses
-	if procs == nil {
-		procs = []cdp.HostProc{}
+	appExists := chInfo.AppExists || appVersion != nil
+	if channel == "auto" {
+		appExists = appExists || ins.AppExists
 	}
 	return Env{
-		Channel:           channel,
-		AppExists:         chInfo.AppExists || ins.AppExists || len(procs) > 0,
-		AppVersion:        host.AppVersion,
-		CdpStatus:         status,
-		LauncherInstalled: host.LauncherInstalled,
-		RunningProcesses:  procs,
-		PortFile:          preferred,
-		PortFileExists:    pfExists,
-		Channels:          channels,
+		Channel:        channel,
+		AppExists:      appExists,
+		AppVersion:     appVersion,
+		PortFile:       preferred,
+		PortFileExists: pfExists,
+		Channels:       channels,
 	}
 }
 
@@ -169,7 +135,7 @@ func EnsureArgvRemoteDebugging(channel string) []ArgvResult {
 			continue
 		}
 		if !shared.FileExists(argvPath) {
-			if err := os.WriteFile(argvPath, []byte("{\n  \"remote-debugging-port\": "+strconv.Itoa(port)+"\n}\n"), 0o644); err != nil {
+			if err := WriteFileAtomic(argvPath, []byte("{\n  \"remote-debugging-port\": "+strconv.Itoa(port)+"\n}\n"), 0o644); err != nil {
 				results = append(results, ArgvResult{Path: argvPath, Action: "skipped", Error: err.Error()})
 			} else {
 				results = append(results, ArgvResult{Path: argvPath, Port: port, Action: "created"})
@@ -198,7 +164,7 @@ func EnsureArgvRemoteDebugging(channel string) []ArgvResult {
 				nl = ""
 			}
 			patched := raw[:info.OpenBraceIdx+1] + "\n\t\"remote-debugging-port\": " + strconv.Itoa(port) + comma + nl + afterOpen
-			if err := os.WriteFile(argvPath, []byte(patched), 0o644); err != nil {
+			if err := WriteFileAtomic(argvPath, []byte(patched), 0o644); err != nil {
 				results = append(results, ArgvResult{Path: argvPath, Action: "skipped", Error: err.Error()})
 			} else {
 				results = append(results, ArgvResult{Path: argvPath, Port: port, Action: "patched"})
@@ -208,6 +174,178 @@ func EnsureArgvRemoteDebugging(channel string) []ArgvResult {
 		}
 	}
 	return results
+}
+
+// RemoveCdpArgv removes AgyTheme's default remote-debugging-port (9222/9223) from argv.json
+// while preserving user comments, other keys, and custom port values.
+func RemoveCdpArgv() []ArgvResult {
+	home, _ := os.UserHomeDir()
+	targets := []struct {
+		dir  string
+		port int
+	}{
+		{dir: ".antigravity", port: 9222},
+		{dir: ".antigravity-insiders", port: 9223},
+	}
+	results := []ArgvResult{}
+	for _, t := range targets {
+		argvPath := filepath.Join(home, t.dir, "argv.json")
+		if !shared.FileExists(argvPath) {
+			continue
+		}
+		rawB, err := os.ReadFile(argvPath)
+		if err != nil {
+			results = append(results, ArgvResult{Path: argvPath, Action: "skipped", Error: err.Error()})
+			continue
+		}
+		next, found, foundVal, matched := removeJsoncIntProperty(string(rawB), "remote-debugging-port", t.port)
+		if !found {
+			continue
+		}
+		if !matched {
+			results = append(results, ArgvResult{Path: argvPath, Port: foundVal, Action: "preserved"})
+			continue
+		}
+		if err := WriteFileAtomic(argvPath, []byte(next), 0o644); err != nil {
+			results = append(results, ArgvResult{Path: argvPath, Port: t.port, Action: "skipped", Error: err.Error()})
+			continue
+		}
+		results = append(results, ArgvResult{Path: argvPath, Port: t.port, Action: "removed"})
+	}
+	return results
+}
+
+func onlySpacesTabs(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] != ' ' && s[i] != '\t' {
+			return false
+		}
+	}
+	return true
+}
+
+func removeJsoncIntProperty(raw, targetProp string, expectedVal int) (next string, found bool, foundVal int, matched bool) {
+	n := len(raw)
+	depth := 0
+	inRoot := false
+	lastTopComma := -1
+	for i := 0; i < n; {
+		ch := raw[i]
+		var peek byte
+		if i+1 < n {
+			peek = raw[i+1]
+		}
+		if ch == '/' && (peek == '/' || peek == '*') {
+			i = shared.SkipJsoncTrivia(raw, i)
+			continue
+		}
+		if ch == '"' {
+			keyStart := i
+			i++
+			var sb strings.Builder
+			for i < n {
+				if raw[i] == '\\' {
+					end := i + 2
+					if end > n {
+						end = n
+					}
+					sb.WriteString(raw[i:end])
+					i += 2
+					continue
+				}
+				if raw[i] == '"' {
+					i++
+					break
+				}
+				sb.WriteByte(raw[i])
+				i++
+			}
+			keyEnd := i
+			if inRoot && depth == 1 && sb.String() == targetProp {
+				k := shared.SkipJsoncTrivia(raw, keyEnd)
+				if k < n && raw[k] == ':' {
+					valStart := shared.SkipJsoncTrivia(raw, k+1)
+					valEnd := valStart
+					for valEnd < n && raw[valEnd] >= '0' && raw[valEnd] <= '9' {
+						valEnd++
+					}
+					afterVal := shared.SkipJsoncTrivia(raw, valEnd)
+					if valEnd > valStart && afterVal < n && (raw[afterVal] == ',' || raw[afterVal] == '}') {
+						v, err := strconv.Atoi(raw[valStart:valEnd])
+						if err == nil {
+							foundVal = v
+						}
+						if err != nil || v != expectedVal {
+							return raw, true, foundVal, false
+						}
+					} else {
+						return raw, true, 0, false
+					}
+
+					lineStart := keyStart
+					for lineStart > 0 && (raw[lineStart-1] == ' ' || raw[lineStart-1] == '\t') {
+						lineStart--
+					}
+					aloneBefore := lineStart == 0 || raw[lineStart-1] == '\n'
+
+					if raw[afterVal] == ',' {
+						tailEnd := afterVal + 1
+						for tailEnd < n && (raw[tailEnd] == ' ' || raw[tailEnd] == '\t') {
+							tailEnd++
+						}
+						if aloneBefore && tailEnd < n && raw[tailEnd] == '\n' {
+							return raw[:lineStart] + raw[tailEnd+1:], true, expectedVal, true
+						}
+						if aloneBefore && tailEnd+1 < n && raw[tailEnd] == '\r' && raw[tailEnd+1] == '\n' {
+							return raw[:lineStart] + raw[tailEnd+2:], true, expectedVal, true
+						}
+						return raw[:keyStart] + raw[tailEnd:], true, expectedVal, true
+					}
+
+					tailEnd := valEnd
+					for tailEnd < n && (raw[tailEnd] == ' ' || raw[tailEnd] == '\t') {
+						tailEnd++
+					}
+					rmStart, rmEnd := keyStart, valEnd
+					if aloneBefore && tailEnd < n && raw[tailEnd] == '\n' {
+						rmStart, rmEnd = lineStart, tailEnd+1
+					} else if aloneBefore && tailEnd+1 < n && raw[tailEnd] == '\r' && raw[tailEnd+1] == '\n' {
+						rmStart, rmEnd = lineStart, tailEnd+2
+					}
+					if lastTopComma < 0 {
+						return raw[:rmStart] + raw[rmEnd:], true, expectedVal, true
+					}
+					if !aloneBefore && onlySpacesTabs(raw[lastTopComma+1:keyStart]) {
+						return raw[:lastTopComma] + raw[valEnd:], true, expectedVal, true
+					}
+					return raw[:lastTopComma] + raw[lastTopComma+1:rmStart] + raw[rmEnd:], true, expectedVal, true
+				}
+			}
+			continue
+		}
+		switch ch {
+		case '{':
+			if depth == 0 && !inRoot {
+				inRoot = true
+			}
+			depth++
+		case '}':
+			depth--
+			if depth == 0 && inRoot {
+				return raw, false, 0, false
+			}
+		case '[':
+			depth++
+		case ']':
+			depth--
+		case ',':
+			if inRoot && depth == 1 {
+				lastTopComma = i
+			}
+		}
+		i++
+	}
+	return raw, false, 0, false
 }
 
 type Live struct {
@@ -237,27 +375,41 @@ func (l Live) StateValue(k string) any {
 	return v
 }
 
-const liveStateExpr = `(() => ({
-                __isHost: !!(
-                  (window.location && window.location.protocol === 'vscode-file:') ||
-                  (window.electronNative && (
-                    typeof window.electronNative.setTitleBarOverlay === 'function' ||
-                    typeof window.electronNative.getZoomLevel === 'function'
-                  ))
-                ),
-                version: window.__ag_patch_version || null,
-                bodyReady: window.__ag_body_ready === true,
-                hasStyle: !!document.getElementById('agytheme-style'),
-                hasUserStyle: !!document.getElementById('ag-user-custom-style'),
-                preset: document.documentElement ? document.documentElement.getAttribute('data-ag-preset') : null,
-                themeMode: document.documentElement ? document.documentElement.getAttribute('data-ag-theme-mode') : null,
-                pageType: document.documentElement ? document.documentElement.getAttribute('data-ag-page-type') : null,
-                dictCount: window.__ag_i18n_dict ? Object.keys(window.__ag_i18n_dict).length : 0,
-                protoSafe: window.__ag_i18n_dict ? Object.getPrototypeOf(window.__ag_i18n_dict) === null : false,
-                modules: window.__AGYTHEME_CTX__ ? window.__AGYTHEME_CTX__.modules : null,
-                pillMounted: !!document.getElementById('ag-live-metrics-pill'),
-                pillText: document.getElementById('ag-live-metrics-pill')?.textContent || null
-              }))()`
+const liveStateExpr = `(() => {
+                const st = window.__ag_active_theme_state || null;
+                let sceneStatus = null;
+                try {
+                  if (st && st.hook && typeof st.hook.getStatus === 'function') sceneStatus = st.hook.getStatus();
+                } catch (e) {
+                  sceneStatus = { state: 'error', error: String(e && e.message ? e.message : e) };
+                }
+                return {
+                  __isHost: !!(
+                    (window.location && window.location.protocol === 'vscode-file:') ||
+                    (window.electronNative && (
+                      typeof window.electronNative.setTitleBarOverlay === 'function' ||
+                      typeof window.electronNative.getZoomLevel === 'function'
+                    ))
+                  ),
+                  version: window.__ag_patch_version || null,
+                  bodyReady: window.__ag_body_ready === true,
+                  hasStyle: window.__ag_style_ready === true || !!document.getElementById('agytheme-style'),
+                  hasUserStyle: !!document.getElementById('ag-user-custom-style'),
+                  theme: document.documentElement ? document.documentElement.getAttribute('data-ag-theme') : null,
+                  preset: document.documentElement ? document.documentElement.getAttribute('data-ag-preset') : null,
+                  themeMode: document.documentElement ? document.documentElement.getAttribute('data-ag-theme-mode') : null,
+                  dynamicBackground: document.documentElement ? document.documentElement.getAttribute('data-ag-dynamic-bg') : null,
+                  hookStatus: st ? (st.status || (st.hook ? 'mounted' : 'none')) : null,
+                  hookError: st ? (st.error || null) : null,
+                  sceneStatus,
+                  pageType: document.documentElement ? document.documentElement.getAttribute('data-ag-page-type') : null,
+                  dictCount: window.__ag_i18n_dict ? Object.keys(window.__ag_i18n_dict).length : 0,
+                  protoSafe: window.__ag_i18n_dict ? Object.getPrototypeOf(window.__ag_i18n_dict) === null : false,
+                  modules: window.__AGYTHEME_CTX__ ? window.__AGYTHEME_CTX__.modules : null,
+                  pillMounted: !!document.getElementById('ag-live-metrics-pill'),
+                  pillText: document.getElementById('ag-live-metrics-pill')?.textContent || null
+                };
+              })()`
 
 func evaluatePageState(wsURL string) *shared.OrderedMap {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -286,6 +438,17 @@ func evaluatePageState(wsURL string) *shared.OrderedMap {
 	return om
 }
 
+func readArgvRemoteDebuggingPort(dotDir string, defaultPort int) int {
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		if raw, err := os.ReadFile(filepath.Join(home, dotDir, "argv.json")); err == nil {
+			if p := shared.ExtractJsoncNumberProperty(string(raw), "remote-debugging-port"); p > 0 {
+				return p
+			}
+		}
+	}
+	return defaultPort
+}
+
 func InspectLiveWindow(env *Env, portFile string, fallbackPort int) Live {
 	var files []string
 	var ports []int
@@ -301,10 +464,10 @@ func InspectLiveWindow(env *Env, portFile string, fallbackPort int) Live {
 			files = append(files, i.PortFile)
 		}
 		if s := env.Channels["stable"]; s == nil || s.AppExists {
-			ports = append(ports, 9222)
+			ports = append(ports, readArgvRemoteDebuggingPort(".antigravity", 9222))
 		}
 		if i := env.Channels["insiders"]; i != nil && i.AppExists {
-			ports = append(ports, 9223)
+			ports = append(ports, readArgvRemoteDebuggingPort(".antigravity-insiders", 9223))
 		}
 	case portFile != "":
 		files = append(files, portFile)

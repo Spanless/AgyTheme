@@ -13,7 +13,7 @@ import (
 
 // startConfigWatcher watches directories holding config.json/custom.css/state.json via Linux inotify
 // so external edits trigger Sync immediately without tight polling.
-func startConfigWatcher(dirs []string, onChange func()) (func(), bool) {
+func startConfigWatcher(dirs []string, onChange func(), _ ...string) (func(), bool) {
 	const mask = unix.IN_CLOSE_WRITE |
 		unix.IN_MOVED_TO |
 		unix.IN_CREATE |

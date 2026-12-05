@@ -10,7 +10,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -26,13 +25,6 @@ var DefaultAllowedOrigins = []string{
 	"vscode-file://",
 	"plugin://swarm--",
 }
-
-var NonHostCmdRe = regexp.MustCompile(`(?i)--type=|--crashpad|--utility-sub-type=|--import=|sidecar_sdk|--ms-enable-electron-run-as-node`)
-
-var (
-	CdpFlagRe     = regexp.MustCompile(`(?i)--remote-debugging-port(?:=|\s|$)`)
-	UpdatedFlagRe = regexp.MustCompile(`(?i)--updated(?:\s|$)`)
-)
 
 func Platform() string {
 	if runtime.GOOS == "windows" {
@@ -75,42 +67,6 @@ func FormatJSNumber(f float64) string {
 	return strconv.FormatFloat(f, 'f', -1, 64)
 }
 
-func ParsePosixEtimeSeconds(raw string) float64 {
-	s := strings.TrimSpace(raw)
-	if s == "" {
-		return math.Inf(1)
-	}
-	days := 0
-	rest := s
-	if idx := strings.Index(s, "-"); idx != -1 {
-		d, ok := parseLeadingInt(s[:idx])
-		if !ok {
-			return math.Inf(1)
-		}
-		days = d
-		rest = s[idx+1:]
-	}
-	parts := strings.Split(rest, ":")
-	nums := make([]int, len(parts))
-	for i, p := range parts {
-		n, ok := parseLeadingInt(p)
-		if !ok {
-			return math.Inf(1)
-		}
-		nums[i] = n
-	}
-	base := float64(days * 86400)
-	switch len(nums) {
-	case 3:
-		return base + float64(nums[0]*3600+nums[1]*60+nums[2])
-	case 2:
-		return base + float64(nums[0]*60+nums[1])
-	case 1:
-		return base + float64(nums[0])
-	}
-	return math.Inf(1)
-}
-
 func parseLeadingInt(s string) (int, bool) {
 	s = strings.TrimLeftFunc(s, unicode.IsSpace)
 	end := 0
@@ -141,7 +97,7 @@ func IsLoopbackHost(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// RuntimeDir returns a per-user directory for PID and guard files rather than shared /tmp.
+// RuntimeDir returns a per-user directory for instance lock files rather than shared /tmp.
 func RuntimeDir() string {
 	if xdg := strings.TrimSpace(os.Getenv("XDG_RUNTIME_DIR")); xdg != "" {
 		return filepath.Join(xdg, "agytheme")
@@ -350,11 +306,13 @@ type JsoncRootInfo struct {
 	TargetIntValue         int
 }
 
-func skipJsoncTrivia(raw string, k int) int {
+// SkipJsoncTrivia advances k past whitespace, // line comments, and /* block comments.
+// Unterminated block comments advance cleanly to len(raw) without overshooting.
+func SkipJsoncTrivia(raw string, k int) int {
 	n := len(raw)
 	for k < n {
 		switch {
-		case raw[k] == ' ' || raw[k] == '\t' || raw[k] == '\n' || raw[k] == '\r' || raw[k] == '\f' || raw[k] == '\v':
+		case isJSWhitespaceByte(raw[k]):
 			k++
 		case raw[k] == '/' && k+1 < n && raw[k+1] == '/':
 			k += 2
@@ -366,7 +324,11 @@ func skipJsoncTrivia(raw string, k int) int {
 			for k+1 < n && !(raw[k] == '*' && raw[k+1] == '/') {
 				k++
 			}
-			k += 2
+			if k+1 < n {
+				k += 2
+			} else {
+				return n
+			}
 		default:
 			return k
 		}
@@ -389,19 +351,8 @@ func InspectJsoncRootObject(raw, targetProp string) JsoncRootInfo {
 		if i+1 < n {
 			next = raw[i+1]
 		}
-		if ch == '/' && next == '/' {
-			i += 2
-			for i < n && raw[i] != '\n' {
-				i++
-			}
-			continue
-		}
-		if ch == '/' && next == '*' {
-			i += 2
-			for i+1 < n && !(raw[i] == '*' && raw[i+1] == '/') {
-				i++
-			}
-			i += 2
+		if ch == '/' && (next == '/' || next == '*') {
+			i = SkipJsoncTrivia(raw, i)
 			continue
 		}
 		if ch == '"' {
@@ -427,10 +378,10 @@ func InspectJsoncRootObject(raw, targetProp string) JsoncRootInfo {
 			if depth == 1 && info.OpenBraceIdx != -1 && info.CloseBraceIdx == -1 {
 				info.HasTopProps = true
 				if sb.String() == targetProp {
-					k := skipJsoncTrivia(raw, i)
+					k := SkipJsoncTrivia(raw, i)
 					if k < n && raw[k] == ':' {
 						info.HasRemoteDebuggingPort = true
-						vStart := skipJsoncTrivia(raw, k+1)
+						vStart := SkipJsoncTrivia(raw, k+1)
 						end := vStart
 						for end < n && raw[end] >= '0' && raw[end] <= '9' {
 							end++

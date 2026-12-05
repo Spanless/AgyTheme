@@ -41,8 +41,6 @@ func (m *OrderedMap) Delete(k string) {
 	}
 }
 
-func (m *OrderedMap) Len() int { return len(m.keys) }
-
 func (m *OrderedMap) UnmarshalJSON(data []byte) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
@@ -131,28 +129,6 @@ func MarshalNoEscape(v any) ([]byte, error) {
 		return nil, err
 	}
 	return bytes.TrimRight(buf.Bytes(), "\n"), nil
-}
-
-func (m *OrderedMap) ToPlain() map[string]any {
-	out := make(map[string]any, len(m.keys))
-	for _, k := range m.keys {
-		out[k] = toPlain(m.vals[k])
-	}
-	return out
-}
-
-func toPlain(v any) any {
-	switch t := v.(type) {
-	case *OrderedMap:
-		return t.ToPlain()
-	case []any:
-		out := make([]any, len(t))
-		for i, x := range t {
-			out[i] = toPlain(x)
-		}
-		return out
-	}
-	return v
 }
 
 func MarshalPretty(v any, indent string) []byte {
