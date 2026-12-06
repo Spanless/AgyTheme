@@ -37,7 +37,8 @@
     pollTimer: 0,
     rollbackConfirm: false,
     rollbackTimer: 0,
-    toastTimer: 0
+    toastTimer: 0,
+    tipTimer: 0
   };
 
   const MODULE_ITEMS = [
@@ -242,8 +243,11 @@
   const dom = {
     tabBtns: [],
     themeNotice: null,
+    themeNoticeText: null,
     galleryPanel: null,
     settingsPanel: null,
+    secDisplay: null,
+    secMods: null,
     scroller: null,
     grid: null,
     segRows: [],
@@ -251,6 +255,18 @@
     modTagByKey: Object.create(null),
     dynSw: null,
     autoSw: null,
+    masterDarwin: null,
+    masterOther: null,
+    masterSw: null,
+    masterInfoBtn: null,
+    masterTip: null,
+    launchRec: null,
+    launchRevealBtn: null,
+    launchInfoBtn: null,
+    launchTipAll: null,
+    launchTipOne: null,
+    launchTipOnePro: null,
+    launchTipOneCon: null,
     rbBtn: null,
     updDot: null,
     verDot: null,
@@ -1700,6 +1716,13 @@
   function syncThemeNotice() {
     const notice = dom.themeNotice || byId('ag-st-theme-notice');
     if (notice) {
+      const s = st.settings;
+      const masterOff = Boolean(s && s.config && s.config.enabled === false);
+      if (dom.themeNoticeText) {
+        dom.themeNoticeText.textContent = masterOff
+          ? 'AgyTheme 当前已关闭，开启后主题样式即刻生效'
+          : '「主题外观」模块当前已关闭，开启后主题样式即刻生效';
+      }
       notice.hidden = !(st.settingsLoaded && !isStudioThemeEnabled());
     }
   }
@@ -1754,7 +1777,8 @@
     const themeNotice = createEl('div', 'ag-st-notice');
     themeNotice.id = 'ag-st-theme-notice';
     themeNotice.hidden = true;
-    themeNotice.appendChild(createEl('span', '', '「主题外观」模块当前已关闭，开启后主题样式即刻生效'));
+    const themeNoticeText = createEl('span', '', '「主题外观」模块当前已关闭，开启后主题样式即刻生效');
+    themeNotice.appendChild(themeNoticeText);
     const noticeBtn = createEl('button', 'ag-st-text-btn', '前往设置');
     noticeBtn.id = 'ag-st-notice-settings-btn';
     noticeBtn.type = 'button';
@@ -1773,6 +1797,108 @@
     settingsPanel.setAttribute('aria-label', '设置');
 
     const setGrid = createEl('div', 'ag-st-settings-grid');
+
+    function buildInfoBtn(id) {
+      const btn = createEl('button', 'ag-st-info-btn');
+      btn.id = id;
+      btn.type = 'button';
+      btn.setAttribute('aria-label', '查看说明');
+      const svg = createSvgEl('svg', { width: '13', height: '13', viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' });
+      if (svg) {
+        svg.appendChild(createSvgEl('circle', { cx: '8', cy: '8', r: '6.25', stroke: 'currentColor', 'stroke-width': '1.25' }));
+        svg.appendChild(createSvgEl('path', { d: 'M8 7.25V11', stroke: 'currentColor', 'stroke-width': '1.3', 'stroke-linecap': 'round' }));
+        svg.appendChild(createSvgEl('circle', { cx: '8', cy: '5.1', r: '0.8', fill: 'currentColor' }));
+        btn.appendChild(svg);
+      } else {
+        btn.textContent = '?';
+      }
+      return btn;
+    }
+
+    // Top full-width row: fused master + launch control (macOS 3-way / others single switch)
+    const secMaster = createEl('section', 'ag-st-sec ag-st-sec-master');
+
+    const launchModes = [
+      { val: 'auto-relaunch', label: '自动重开', short: '照常点原图标，打开时重启一次' },
+      { val: 'launcher', label: '独立快捷方式', short: '推荐，绝不重启，需改点新快捷方式' },
+      { val: 'off', label: '关闭', short: '总开关，恢复原皮、保留侧栏入口' }
+    ];
+    const masterDarwin = createEl('div', 'ag-st-row');
+    masterDarwin.id = 'ag-st-master-darwin';
+    masterDarwin.hidden = true;
+    const launchInfo = createEl('div', 'ag-st-row-info');
+    const launchAnchor = createEl('div', 'ag-st-row-label ag-st-tip-anchor');
+    launchAnchor.appendChild(createEl('span', '', '启用方式'));
+    const launchInfoBtn = buildInfoBtn('ag-st-launch-info-btn');
+    launchAnchor.appendChild(launchInfoBtn);
+    const launchTipAll = createEl('div', 'ag-st-float-tip is-left');
+    launchTipAll.id = 'ag-st-launch-tip-all';
+    launchTipAll.setAttribute('role', 'tooltip');
+    launchTipAll.appendChild(createEl('div', 'ag-st-tip-head', 'macOS 无法改原版启动项，需二选一加载皮肤：'));
+    const tipRows = createEl('div', 'ag-st-tip-rows');
+    for (let i = 0; i < launchModes.length; i++) {
+      const r = createEl('div', 'ag-st-tip-row');
+      r.appendChild(createEl('span', 'ag-st-tip-k', launchModes[i].label));
+      r.appendChild(createEl('span', 'ag-st-tip-v', launchModes[i].short));
+      tipRows.appendChild(r);
+    }
+    launchTipAll.appendChild(tipRows);
+    launchAnchor.appendChild(launchTipAll);
+    launchInfo.appendChild(launchAnchor);
+
+    const launchCtrl = createEl('div', 'ag-st-row-ctrl ag-st-tip-wrap');
+    const launchRec = createEl('span', 'ag-st-launch-rec', '推荐使用独立快捷方式，免重启');
+    launchRec.id = 'ag-st-launch-rec';
+    launchRec.style.display = 'none';
+    const launchRevealBtn = createEl('button', 'ag-st-text-btn', '定位快捷方式');
+    launchRevealBtn.id = 'ag-st-launch-reveal-btn';
+    launchRevealBtn.type = 'button';
+    launchRevealBtn.style.display = 'none';
+    const launchSeg = createEl('div', 'ag-st-seg');
+    launchSeg.setAttribute('data-set-seg', 'launchMode');
+    for (let i = 0; i < launchModes.length; i++) {
+      const b = createEl('button', '', launchModes[i].label);
+      b.type = 'button';
+      b.setAttribute('data-val', launchModes[i].val);
+      launchSeg.appendChild(b);
+    }
+    const launchTipOne = createEl('div', 'ag-st-float-tip is-right');
+    launchTipOne.id = 'ag-st-launch-tip-one';
+    launchTipOne.setAttribute('role', 'tooltip');
+    const launchTipOnePro = createEl('div', 'ag-st-tip-pro');
+    const launchTipOneCon = createEl('div', 'ag-st-tip-con');
+    launchTipOne.appendChild(launchTipOnePro);
+    launchTipOne.appendChild(launchTipOneCon);
+    launchCtrl.appendChild(launchRec);
+    launchCtrl.appendChild(launchRevealBtn);
+    launchCtrl.appendChild(launchSeg);
+    launchCtrl.appendChild(launchTipOne);
+
+    masterDarwin.appendChild(launchInfo);
+    masterDarwin.appendChild(launchCtrl);
+    secMaster.appendChild(masterDarwin);
+
+    const masterOther = createEl('div', 'ag-st-row');
+    masterOther.id = 'ag-st-master-other';
+    masterOther.hidden = true;
+    const masterOtherInfo = createEl('div', 'ag-st-row-info');
+    const masterOtherAnchor = createEl('div', 'ag-st-row-label ag-st-tip-anchor');
+    masterOtherAnchor.appendChild(createEl('span', '', '启用 AgyTheme'));
+    const masterInfoBtn = buildInfoBtn('ag-st-master-info-btn');
+    masterOtherAnchor.appendChild(masterInfoBtn);
+    const masterTip = createEl('div', 'ag-st-float-tip is-compact', '插件总开关：关闭后恢复原皮，保留侧栏入口');
+    masterTip.id = 'ag-st-master-tip';
+    masterTip.setAttribute('role', 'tooltip');
+    masterOtherAnchor.appendChild(masterTip);
+    masterOtherInfo.appendChild(masterOtherAnchor);
+    const masterOtherCtrl = createEl('div', 'ag-st-row-ctrl');
+    const masterSw = createSwitch('启用 AgyTheme', 'ag-st-master-sw', '');
+    masterOtherCtrl.appendChild(masterSw);
+    masterOther.appendChild(masterOtherInfo);
+    masterOther.appendChild(masterOtherCtrl);
+    secMaster.appendChild(masterOther);
+
+    setGrid.appendChild(secMaster);
 
     // Section: 显示
     const secDisplay = createEl('section', 'ag-st-sec ag-st-sec-display');
@@ -1934,8 +2060,11 @@
 
     dom.tabBtns = [tabGallery, tabSettings];
     dom.themeNotice = themeNotice;
+    dom.themeNoticeText = themeNoticeText;
     dom.galleryPanel = galleryPanel;
     dom.settingsPanel = settingsPanel;
+    dom.secDisplay = secDisplay;
+    dom.secMods = secMods;
     dom.scroller = scroller;
     dom.grid = grid;
     dom.segRows = [];
@@ -1953,6 +2082,18 @@
     }
     dom.dynSw = byId('ag-st-dynbg-sw');
     dom.autoSw = byId('ag-st-autoupd-sw');
+    dom.masterDarwin = masterDarwin;
+    dom.masterOther = masterOther;
+    dom.masterSw = masterSw;
+    dom.masterInfoBtn = masterInfoBtn;
+    dom.masterTip = masterTip;
+    dom.launchRec = launchRec;
+    dom.launchRevealBtn = launchRevealBtn;
+    dom.launchInfoBtn = launchInfoBtn;
+    dom.launchTipAll = launchTipAll;
+    dom.launchTipOne = launchTipOne;
+    dom.launchTipOnePro = launchTipOnePro;
+    dom.launchTipOneCon = launchTipOneCon;
     dom.rbBtn = rbBtn;
     dom.updDot = updDot;
     dom.verDot = verDot;
@@ -2411,6 +2552,7 @@
   function isStudioThemeEnabled(data) {
     const s = data && typeof data === 'object' ? data : st.settings;
     return (
+      !(s && s.config && s.config.enabled === false) &&
       !(s && s.config && s.config.modules && s.config.modules.theme === false) &&
       !(s && s.installedFeatures && s.installedFeatures.theme === false)
     );
@@ -2583,9 +2725,17 @@
       const cfg = s.config || {};
       const feats = s.installedFeatures || {};
 
+      const isMac = s.platform === 'darwin';
+      const masterEnabled = cfg.enabled !== false;
+      const effectiveLaunchMode = !masterEnabled
+        ? 'off'
+        : typeof cfg.launchMode === 'string' && cfg.launchMode
+          ? cfg.launchMode
+          : 'auto-relaunch';
+
       for (let i = 0; i < dom.segRows.length; i++) {
         const seg = dom.segRows[i];
-        const cur = cfg[seg.key];
+        const cur = seg.key === 'launchMode' ? effectiveLaunchMode : cfg[seg.key];
         for (let j = 0; j < seg.buttons.length; j++) {
           const b = seg.buttons[j];
           const on = b.getAttribute('data-val') === cur;
@@ -2628,6 +2778,27 @@
         autoSw.setAttribute('aria-checked', on ? 'true' : 'false');
       }
 
+      const masterDarwin = dom.masterDarwin || byId('ag-st-master-darwin');
+      const masterOther = dom.masterOther || byId('ag-st-master-other');
+      if (masterDarwin) masterDarwin.hidden = !isMac;
+      if (masterOther) masterOther.hidden = isMac;
+      const masterSw = dom.masterSw || byId('ag-st-master-sw');
+      if (masterSw) {
+        masterSw.disabled = false;
+        masterSw.classList.toggle('is-on', masterEnabled);
+        masterSw.setAttribute('aria-checked', masterEnabled ? 'true' : 'false');
+      }
+      const launchRec = dom.launchRec || byId('ag-st-launch-rec');
+      if (launchRec) {
+        launchRec.style.display = isMac && masterEnabled && effectiveLaunchMode === 'auto-relaunch' ? 'inline' : 'none';
+      }
+      const launchRevealBtn = dom.launchRevealBtn || byId('ag-st-launch-reveal-btn');
+      if (launchRevealBtn) {
+        launchRevealBtn.style.display = isMac && masterEnabled && effectiveLaunchMode === 'launcher' ? 'inline-flex' : 'none';
+      }
+      if (dom.secDisplay) dom.secDisplay.classList.toggle('is-master-off', !masterEnabled);
+      if (dom.secMods) dom.secMods.classList.toggle('is-master-off', !masterEnabled);
+
       const rbBtn = dom.rbBtn || byId('ag-st-rb-btn');
       if (rbBtn) {
         const show = Boolean(s.rollbackAvailable || st.rollingBack);
@@ -2651,6 +2822,8 @@
       if (dynSw) dynSw.disabled = true;
       const autoSw = dom.autoSw || byId('ag-st-autoupd-sw');
       if (autoSw) autoSw.disabled = true;
+      const masterSw = dom.masterSw || byId('ag-st-master-sw');
+      if (masterSw) masterSw.disabled = true;
     }
 
     const docDot = dom.docDot || byId('ag-st-doc-dot');
@@ -2877,6 +3050,16 @@
           }
           if (seq !== st.settingsSaveSeq) return;
           applySettingsData(data, true);
+          if (patch && typeof patch.launchMode === 'string') {
+            const toastMap = {
+              'auto-relaunch': '已开启 · 自动重开',
+              launcher: '已开启 · 已生成独立快捷方式',
+              off: '已关闭，保留侧边栏入口'
+            };
+            if (toastMap[patch.launchMode]) showToast(toastMap[patch.launchMode], false);
+          } else if (patch && typeof patch.enabled === 'boolean') {
+            showToast(patch.enabled ? '已启用 AgyTheme' : '已关闭，保留侧边栏入口', false);
+          }
         })
         .catch((err) => {
           showToast((err && err.message) || '保存失败', true);
@@ -3159,6 +3342,87 @@
           .catch((err) => showToast((err && err.message) || '打开失败', true));
       });
     }
+
+    const launchInfoBtn = dom.launchInfoBtn || byId('ag-st-launch-info-btn');
+    const launchTipAll = dom.launchTipAll || byId('ag-st-launch-tip-all');
+    const launchTipOne = dom.launchTipOne || byId('ag-st-launch-tip-one');
+    const masterInfoBtn = dom.masterInfoBtn || byId('ag-st-master-info-btn');
+    const masterTip = dom.masterTip || byId('ag-st-master-tip');
+    const launchTipCopy = {
+      'auto-relaunch': ['照常点原图标，不用改习惯', 'macOS 限制，打开会自动重启一次'],
+      launcher: ['推荐 · 独立快捷方式，绝不重启', '需改点它打开，点原图标仍是原皮'],
+      off: ['插件总开关，立刻恢复原皮', '保留侧边栏入口，随时可重开']
+    };
+    function hideFloatTips() {
+      if (st.tipTimer) {
+        clearTimeout(st.tipTimer);
+        st.tipTimer = 0;
+      }
+      if (launchTipAll) launchTipAll.classList.remove('is-show');
+      if (launchTipOne) launchTipOne.classList.remove('is-show');
+      if (masterTip) masterTip.classList.remove('is-show');
+    }
+    if (launchInfoBtn && launchTipAll) {
+      const showAll = () => {
+        hideFloatTips();
+        launchTipAll.classList.add('is-show');
+      };
+      launchInfoBtn.addEventListener('mouseenter', showAll);
+      launchInfoBtn.addEventListener('mouseleave', hideFloatTips);
+      launchInfoBtn.addEventListener('focus', showAll);
+      launchInfoBtn.addEventListener('blur', hideFloatTips);
+    }
+    if (masterInfoBtn && masterTip) {
+      const showMasterTip = () => {
+        hideFloatTips();
+        masterTip.classList.add('is-show');
+      };
+      masterInfoBtn.addEventListener('mouseenter', showMasterTip);
+      masterInfoBtn.addEventListener('mouseleave', hideFloatTips);
+      masterInfoBtn.addEventListener('focus', showMasterTip);
+      masterInfoBtn.addEventListener('blur', hideFloatTips);
+    }
+    const launchSegEl = document.querySelector('[data-set-seg="launchMode"]');
+    if (launchSegEl && launchTipOne) {
+      launchSegEl.querySelectorAll('button[data-val]').forEach((btn) => {
+        const val = btn.getAttribute('data-val');
+        const showOne = () => {
+          hideFloatTips();
+          const pair = launchTipCopy[val];
+          if (!pair) return;
+          st.tipTimer = setTimeout(() => {
+            st.tipTimer = 0;
+            if (dom.launchTipOnePro) dom.launchTipOnePro.textContent = pair[0];
+            if (dom.launchTipOneCon) dom.launchTipOneCon.textContent = pair[1];
+            launchTipOne.classList.add('is-show');
+          }, 120);
+        };
+        btn.addEventListener('mouseenter', showOne);
+        btn.addEventListener('mouseleave', hideFloatTips);
+        btn.addEventListener('focus', showOne);
+        btn.addEventListener('blur', hideFloatTips);
+      });
+    }
+
+    const masterSw = dom.masterSw || byId('ag-st-master-sw');
+    if (masterSw) {
+      masterSw.addEventListener('click', () => {
+        if (!st.settingsLoaded || masterSw.disabled) return;
+        const next = !masterSw.classList.contains('is-on');
+        masterSw.classList.toggle('is-on', next);
+        masterSw.setAttribute('aria-checked', next ? 'true' : 'false');
+        saveSettingsPatch({ enabled: next });
+      });
+    }
+
+    const launchRevealBtn = dom.launchRevealBtn || byId('ag-st-launch-reveal-btn');
+    if (launchRevealBtn) {
+      launchRevealBtn.addEventListener('click', () => {
+        callBackend('studio_reveal_launcher', {})
+          .then(() => showToast('已在访达中定位独立快捷方式', false))
+          .catch((err) => showToast((err && err.message) || '定位失败', true));
+      });
+    }
   }
 
   function cleanupStudio() {
@@ -3170,6 +3434,10 @@
     if (st.toastTimer) {
       clearTimeout(st.toastTimer);
       st.toastTimer = 0;
+    }
+    if (st.tipTimer) {
+      clearTimeout(st.tipTimer);
+      st.tipTimer = 0;
     }
     if (st.rollbackTimer) {
       clearTimeout(st.rollbackTimer);

@@ -16,7 +16,7 @@
 | :--- | :--- | :--- |
 | **`AGY doctor` 返回 `ok: false`** | 检查 3 项安装条件：`install.binaryInstalled`、`install.sidecarConfigured`、`install.plugin.enabled`（优先通过 ConnectRPC `GetAllPlugins` 检测，标记 `source: "ls-rpc"`） | 逐项对应修复：<br>• `binaryInstalled` / `sidecarConfigured` 为 `false` → 重新执行 `install`；<br>• `plugin.enabled` 为 `false` → 在 Antigravity 插件设置中启用，或执行 `agy plugin enable agytheme`。 |
 | **`install.sidecarPid` 为 `null`** | `AGY doctor` + `agy plugin list` + 检查 `<plugin>/sidecars/agytheme/sidecar.json` | 1. Antigravity 未运行 → 启动 Antigravity；<br>2. 插件未启用 → `agy plugin enable agytheme`；<br>3. `sidecar.json` 缺失或损坏 → 重新运行 `install`；<br>4. 仍无进程 → 检查 `<data>/logs/sidecar.log` 报错。 |
-| **`liveWindow.reachable: false`** | 检查 `antigravity.cdpStatus` 与 `antigravity.portFileExists` | • `not_connected`：Antigravity 未打开或本次未携带 CDP 端口启动，彻底退出并手动重新打开一次 Antigravity 即可（`install` 已写入 `~/.antigravity*/argv.json` 与平台启动器）；<br>• `stale_port_file`：上次异常退出遗留过期 `DevToolsActivePort`，完全退出并重新打开 Antigravity。 |
+| **`liveWindow.reachable: false`** | 检查 `antigravity.cdpStatus` 与 `antigravity.portFileExists` | • `not_connected`：Antigravity 未打开或本次未携带 `--remote-debugging-port=0` 启动。Windows/Linux 退出并经由快捷方式重开即可；macOS 可在 **AgyTheme Studio → 设置 → 启用方式**（`launchMode`）选择「自动重开」（冷启动优雅重开一次）、「独立快捷方式」（生成 `Antigravity (AgyTheme).app` 并支持一键定位）或「关闭」（插件总开关，恢复原皮但保留侧边栏入口）；<br>• `stale_port_file`：上次异常退出遗留过期 `DevToolsActivePort`，完全退出并重新打开 Antigravity。 |
 | **左侧边栏不显示「AgyTheme」Studio 入口** | `AGY doctor` 检查 `install.mcpConfigured`、`install.mcpFile`、`install.plugin.enabled`，并检查 `<plugin>/mcp_config.json` | AgyTheme Studio 是通过 `<plugin>/mcp_config.json`（`mcpServers` 下键名为 `"studio"`，Antigravity 中限定服务名为 `"agytheme_studio"`，命令 `agytheme mcp`）注册的官方 MCP App `global` 入口，**不依赖 CDP 注入或 `modules.theme`**：<br>1. 若 `install.mcpConfigured === false` 或 `mcp_config.json` 路径错误 → 重新运行 `install` 重写配置并触发 `RefreshMcpServers`；<br>2. 确认插件已启用（`agy plugin enable agytheme`）；<br>3. 在 Antigravity **MCP Servers** 设置中点击刷新（或在终端执行一次 `install` 触发 Language Server ConnectRPC `RefreshMcpServers`），必要时重启 Antigravity 一次以加载新注册的 MCP App。 |
 | **侧边栏找不到「用量统计」面板** | 检查 `install.sidecarPid`、`install.sidecarConfigured` 与 `config.json` 的 `modules.metrics` | 「用量统计」是官方 Sidecar `AUX_PANE` 视图：请通过 Antigravity 原生侧边栏的 **`+`** 或标签页菜单选择「用量统计」打开；若菜单中无此项，确认 `sidecar.json` 正常且侧车正在运行。 |
 | **改完 `user/` 文件后界面错位、白屏或报错** | 运行 `AGY verify --safe-mode`（临时忽略整个 `<data>/user/` 目录做单次注入） | 若 `--safe-mode` 返回 `ok: true`，即可确认是 `<data>/user/` 中某个文件写坏：<br>1. 校验 `config.json` 与 `i18n.override.json` 是否为合法 JSON；<br>2. 清空 `custom.css` / `custom.js` 逐一排查；<br>3. 如需恢复默认配置，重新运行安装包 `install --sync-user`。 |
@@ -36,10 +36,10 @@
 | **插件元数据、MCP 与 Skill** | `<plugin>/plugin.json`, `mcp_config.json`, `README.md`, `assets/logo.svg`, `skills/agytheme/SKILL.md`, `skills/agytheme/references/*.md`, `sidecars/agytheme/sidecar.json` | 同左（反斜杠分隔） | 同左 |
 | **数据目录 `<data>`** *(可用 `--target-dir` / `--root` 覆盖)* | `~/.gemini/antigravity/agytheme` | `%USERPROFILE%\.gemini\antigravity\agytheme` | `~/.gemini/antigravity/agytheme` |
 | **用户配置与日志** | `<data>/user/{config.json,custom.css,custom.js,i18n.override.json}`<br>`<data>/state.json`<br>`<data>/logs/sidecar.log` | 同左（反斜杠分隔） | 同左 |
-| **运行时私有目录 `RuntimeDir()`** *(权限 `0700`/`0600`)* | 若设置了 `XDG_RUNTIME_DIR` 则为 `$XDG_RUNTIME_DIR/agytheme`，否则 `<data>/run`；含单实例 OS 锁文件 `agytheme-daemon-<channel>.pid` 与跨进程更新锁 `agytheme-update.lock` | 同左（默认 `%USERPROFILE%\.gemini\antigravity\agytheme\run`） | `$XDG_RUNTIME_DIR/agytheme`（若未设置则 `<data>/run`） |
+| **运行时私有目录 `RuntimeDir()`** *(权限 `0700`/`0600`)* | 若设置了 `XDG_RUNTIME_DIR` 则为 `$XDG_RUNTIME_DIR/agytheme`，否则 `<data>/run`；含单实例 OS 锁文件 `agytheme-daemon-<channel>.pid`、跨进程更新锁 `agytheme-update.lock` 与 macOS 冷启动熔断状态 `agytheme-relaunch-guard.json` | 同左（默认 `%USERPROFILE%\.gemini\antigravity\agytheme\run`） | `$XDG_RUNTIME_DIR/agytheme`（若未设置则 `<data>/run`） |
 | **`argv.json`** *(CDP 默认端口：`9222` / `9223`)* | Stable: `~/.antigravity/argv.json`<br>Insiders: `~/.antigravity-insiders/argv.json` | Stable: `%USERPROFILE%\.antigravity\argv.json`<br>Insiders: `%USERPROFILE%\.antigravity-insiders\argv.json` | Stable: `~/.antigravity/argv.json`<br>Insiders: `~/.antigravity-insiders/argv.json` |
 | **`DevToolsActivePort`** | Stable: `~/Library/Application Support/Antigravity/DevToolsActivePort`<br>Insiders: `~/Library/Application Support/Antigravity - Insiders/DevToolsActivePort` | Stable: `%APPDATA%\Antigravity\DevToolsActivePort`<br>Insiders: `%APPDATA%\Antigravity - Insiders\DevToolsActivePort` | Stable: `${XDG_CONFIG_HOME:-~/.config}/Antigravity/DevToolsActivePort`<br>Insiders: `${XDG_CONFIG_HOME:-~/.config}/Antigravity - Insiders/DevToolsActivePort` |
-| **平台 CDP 启动器** | 默认 `argv-only` 模式；仅传 `--with-launcher` 时创建 `~/Applications/Antigravity[ - Insiders] (AgyTheme).app`（不传参重装时自动移除旧 `.app`） | 原地修补桌面 / 开始菜单 / 任务栏 `.lnk` 快捷方式（可用 `AG_WIN32_LNK_DIRS` 覆盖扫描目录） | `~/.local/share/applications/antigravity[-insiders].desktop`（新建项带 `# X-AgyTheme=1` 标记；原地修补用户已有项带 `# X-AgyTheme-Patched=1` 标记，卸载时仅清理参数不误删用户文件） |
+| **平台 CDP 启动器** | 由 `launchMode` 控制（可在 Studio 设置中实时切换，升级保留）：默认 `auto-relaunch`（`cold-start-relaunch`，冷启动 ≤ 30s 且无活跃对话时优雅 `SIGTERM` 重开一次）；`launcher`（或 `install --with-launcher`）生成 `~/Applications/Antigravity[ - Insiders] (AgyTheme).app`；`off` 关闭自动重开并清理 `.app` | 原地修补桌面 / 开始菜单 / 任务栏 `.lnk` 快捷方式（可用 `AG_WIN32_LNK_DIRS` 覆盖扫描目录） | `~/.local/share/applications/antigravity[-insiders].desktop`（新建项带 `# X-AgyTheme=1` 标记；原地修补用户已有项带 `# X-AgyTheme-Patched=1` 标记，卸载时仅清理参数不误删用户文件） |
 
 ---
 
@@ -84,16 +84,16 @@
 
 ### 4.1 MCP App Studio（stdio JSON-RPC 2.0：`agytheme mcp`）
 
-由 Antigravity 按 `<plugin>/mcp_config.json`（`mcpServers` 键名为 `"studio"`，在 Antigravity 与 `RefreshMcpServers` 中对应限定服务名 `"agytheme_studio"`）启动，使用换行分隔 JSON-RPC 2.0 通过 stdio 通信（`internal/mcp/server.go`，共注册 **10 个工具** = 1 个全局入口 + 9 个仅 App 可见工具）：
+由 Antigravity 按 `<plugin>/mcp_config.json`（`mcpServers` 键名为 `"studio"`，在 Antigravity 与 `RefreshMcpServers` 中对应限定服务名 `"agytheme_studio"`）启动，使用换行分隔 JSON-RPC 2.0 通过 stdio 通信（`internal/mcp/server.go`，共注册 **11 个工具** = 1 个全局入口 + 10 个仅 App 可见工具）：
 
 - **UI 资源**：`ui://agytheme/studio.html`（`mimeType: text/html;profile=mcp-app`，`_meta.ui.prefersBorder: false`），内联官方 `@modelcontextprotocol/ext-apps` SDK 与 `studio.css`/`studio.js`。
 - **全局入口工具（1 个）**：`open_studio`（带 `com.google.antigravity/ui` 的 `global` 入口 `"AgyTheme"`），返回 `{ tab, settings, doctor, themeCss }`（主题清单位于 `settings.themes`）。
-- **仅 App 可见工具（9 个）**（`_meta.ui.visibility: ["app"]`，通过 `structuredContent` 返回结构化 JSON）：
+- **仅 App 可见工具（10 个）**（`_meta.ui.visibility: ["app"]`，通过 `structuredContent` 返回结构化 JSON）：
   - `studio_get_settings` / `studio_save_settings`
   - `studio_get_theme_css`（参数 `{ theme }`）
   - `studio_doctor`
   - `studio_update_check` / `studio_update_apply` / `studio_update_status`
-  - `studio_rollback` / `studio_open_dir`
+  - `studio_rollback` / `studio_open_dir` / `studio_reveal_launcher`
 
 ### 4.2 本地侧车 HTTP 端点（1 页面 + 3 遥测/主题端点）
 
@@ -134,8 +134,9 @@
      3. 后续请求携带 `agy_pane_token` Cookie；当前所有 Sidecar HTTP 路由均为只读 `GET`/`HEAD` 端点，服务端仍对通过 Cookie 鉴权的非 `GET`/`HEAD` 请求强制校验 `X-AgyTheme-UI: 1` 作为纵深防御（defense-in-depth）。
    - 全部响应附加 `Cache-Control: no-store` 与严格 CSP（`default-src 'none'; ...`）。
 3. **CDP 调试端口风险与卸载清理**：
-   - 平台启动器使用 `--remote-debugging-port=0`（系统分配随机回环端口）；
-   - `install` 同时向 `~/.antigravity/argv.json`（Stable `9222`）与 `~/.antigravity-insiders/argv.json`（Insiders `9223`）写入 `remote-debugging-port` 以支持直接从系统启动；
+   - 平台启动器与 macOS 冷启动重拉均使用 `--remote-debugging-port=0`（系统分配随机回环端口）；
+   - macOS 启动方式可在 Studio 设置中三选一（`launchMode`: `"auto-relaunch"` / `"launcher"` / `"off"`）；仅 `"auto-relaunch"` 在进程存活 ≤ 30s（`--updated` 为 45s）、无活跃对话 WAL 写入、且未触发 `agytheme-relaunch-guard.json` 熔断（同 PID / 15s 最小间隔 / 120s 最多 2 次）时通过优雅 `SIGTERM` 重开一次，绝不使用 `SIGKILL` 或延时中断；
+   - `install` 同时向已存在的 `~/.antigravity/argv.json`（Stable `9222`）与 `~/.antigravity-insiders/argv.json`（Insiders `9223`）写入 `remote-debugging-port` 以兼容旧版 IDE；
    - 本地同用户的其他进程理论上可访问本机开放的 CDP 端口，建议仅在受信任的单用户开发机上使用；
    - 运行 `AGY uninstall` 时，AgyTheme 会移除 `mcp_config.json`、`sidecar.json` 以及自己写入 `argv.json` 的默认端口（`9222` / `9223`），同时保留原文件注释、其他键与用户自定义端口。
 4. **零默认外联与更新供应链校验**：

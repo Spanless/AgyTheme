@@ -139,10 +139,11 @@ type pushedSession struct {
 }
 
 type Manager struct {
-	bundle   *bundle.Controller
-	runOnce  bool
-	safeMode bool
-	LogTrim  func()
+	bundle     *bundle.Controller
+	runOnce    bool
+	safeMode   bool
+	LogTrim    func()
+	Relauncher *RelaunchController
 
 	mu              sync.Mutex
 	attached        map[string]*target
@@ -1233,6 +1234,9 @@ func (m *Manager) Sync() {
 	m.mu.Unlock()
 	for _, id := range detachedIDs {
 		m.watchConversations(id, nil)
+	}
+	if m.Relauncher != nil && m.AttachedCount() == 0 && len(respondedChannels) == 0 {
+		m.Relauncher.MaybeAutoRelaunch(cfg, m.safeMode, m.runOnce)
 	}
 }
 

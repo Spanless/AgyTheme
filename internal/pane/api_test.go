@@ -467,3 +467,91 @@ func TestSettingsDefaultsTelemetryCacheModeToSession(t *testing.T) {
 	assertPaneEq(t, "default dynamicBackground", view.Config.DynamicBackground, true)
 	assertPaneEq(t, "default autoUpdate", view.Config.AutoUpdate, false)
 }
+
+func TestSettingsLaunchModeSyncValidationAndReveal(t *testing.T) {
+	rootDir := t.TempDir()
+	var syncedModes []string
+	var revealedPath string
+	fakeLauncher := filepath.Join(rootDir, "Antigravity (AgyTheme).app")
+
+	api := &API{
+		RootDir:  rootDir,
+		Platform: "darwin",
+		SyncLauncher: func(channel, mode string) (string, error) {
+			syncedModes = append(syncedModes, mode)
+			if mode == bundle.LaunchModeLauncher {
+				return fakeLauncher, nil
+			}
+			return "", nil
+		},
+		FindLauncher: func(channel string) string {
+			if len(syncedModes) > 0 && syncedModes[len(syncedModes)-1] == bundle.LaunchModeLauncher {
+				return fakeLauncher
+			}
+			return ""
+		},
+		RevealLauncherFn: func(path string) error {
+			revealedPath = path
+			return nil
+		},
+	}
+
+	initial := api.ReadSettings()
+	assertPaneEq(t, "platform", initial.Platform, "darwin")
+	assertPaneEq(t, "default enabled", initial.Config.Enabled, true)
+	assertPaneEq(t, "default launchMode", initial.Config.LaunchMode, bundle.LaunchModeAutoRelaunch)
+
+	if _, err := api.SaveSettings(SettingsPatch{LaunchMode: strPtr("bogus")}); !errors.Is(err, ErrInvalidSettings) {
+		t.Fatalf("expected ErrInvalidSettings for invalid launchMode, got %v", err)
+	}
+
+	viewLauncher, err := api.SaveSettings(SettingsPatch{LaunchMode: strPtr(bundle.LaunchModeLauncher)})
+	if err != nil {
+		t.Fatalf("SaveSettings launchMode=launcher failed: %v", err)
+	}
+	assertPaneEq(t, "launcher enables plugin", viewLauncher.Config.Enabled, true)
+	assertPaneEq(t, "saved launchMode launcher", viewLauncher.Config.LaunchMode, bundle.LaunchModeLauncher)
+	assertPaneEq(t, "launcherPath populated", viewLauncher.LauncherPath, fakeLauncher)
+
+	gotPath, err := api.RevealLauncher()
+	if err != nil {
+		t.Fatalf("RevealLauncher failed: %v", err)
+	}
+	assertPaneEq(t, "revealed path returned", gotPath, fakeLauncher)
+	assertPaneEq(t, "revealed path passed to OS", revealedPath, fakeLauncher)
+
+	viewOff, err := api.SaveSettings(SettingsPatch{LaunchMode: strPtr(bundle.LaunchModeOff)})
+	if err != nil {
+		t.Fatalf("SaveSettings launchMode=off failed: %v", err)
+	}
+	assertPaneEq(t, "off disables plugin", viewOff.Config.Enabled, false)
+	assertPaneEq(t, "saved launchMode off", viewOff.Config.LaunchMode, bundle.LaunchModeOff)
+	assertPaneEq(t, "launcherPath cleared when off", viewOff.LauncherPath, "")
+
+	viewReopen, err := api.SaveSettings(SettingsPatch{LaunchMode: strPtr(bundle.LaunchModeAutoRelaunch)})
+	if err != nil {
+		t.Fatalf("SaveSettings launchMode=auto-relaunch failed: %v", err)
+	}
+	assertPaneEq(t, "auto-relaunch re-enables plugin", viewReopen.Config.Enabled, true)
+	assertPaneEq(t, "saved launchMode auto-relaunch", viewReopen.Config.LaunchMode, bundle.LaunchModeAutoRelaunch)
+	assertPaneEq(t, "sync count", len(syncedModes), 3)
+	assertPaneEq(t, "first sync", syncedModes[0], bundle.LaunchModeLauncher)
+	assertPaneEq(t, "second sync", syncedModes[1], bundle.LaunchModeOff)
+	assertPaneEq(t, "third sync", syncedModes[2], bundle.LaunchModeAutoRelaunch)
+
+	// Non-darwin platforms toggle enabled cleanly without touching macOS launchers.
+	winOff := false
+	winOn := true
+	winAPI := &API{RootDir: t.TempDir(), Platform: "windows"}
+	vWinOff, err := winAPI.SaveSettings(SettingsPatch{Enabled: &winOff})
+	if err != nil {
+		t.Fatalf("windows SaveSettings enabled=false failed: %v", err)
+	}
+	assertPaneEq(t, "windows enabled=false", vWinOff.Config.Enabled, false)
+	assertPaneEq(t, "windows launchMode omitted", vWinOff.Config.LaunchMode, "")
+	vWinOn, err := winAPI.SaveSettings(SettingsPatch{Enabled: &winOn})
+	if err != nil {
+		t.Fatalf("windows SaveSettings enabled=true failed: %v", err)
+	}
+	assertPaneEq(t, "windows enabled=true", vWinOn.Config.Enabled, true)
+}

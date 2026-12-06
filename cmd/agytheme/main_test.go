@@ -227,9 +227,9 @@ func TestCLIDoctorReportsUnhealthyWhenUninstalled(t *testing.T) {
 	assertMainEq(t, "doctor ok when plugin disabled", report.OK, false)
 }
 
-func TestPrepareInstallConfigPreservesNativeThemeYieldAndPrunesUnknown(t *testing.T) {
+func TestPrepareInstallConfigPreservesOptionalModulesAndPrunesUnknown(t *testing.T) {
 	cfgPath := filepath.Join(t.TempDir(), "config.json")
-	initial := `{"enabled":true,"modules":{"theme":true,"nativeThemeYield":false,"obsoleteKey":true}}`
+	initial := `{"enabled":true,"modules":{"theme":true,"nativeThemeYield":false,"cdpAutoRelaunch":false,"obsoleteKey":true}}`
 	assertMainNoErr(t, os.WriteFile(cfgPath, []byte(initial), 0o644))
 
 	sel, err := bundle.ParseFeatureSelection("", "")
@@ -242,13 +242,35 @@ func TestPrepareInstallConfigPreservesNativeThemeYieldAndPrunesUnknown(t *testin
 	modsV, _ := cfg.Get("modules")
 	mods := asOrdered(modsV)
 	yieldVal, yieldExists := mods.Get("nativeThemeYield")
+	relaunchVal, relaunchExists := mods.Get("cdpAutoRelaunch")
 	_, obsoleteExists := mods.Get("obsoleteKey")
 	cacheMode, _ := cfg.Get("telemetryCacheMode")
 
 	assertMainEq(t, "nativeThemeYield preserved", yieldExists, true)
 	assertMainEq(t, "nativeThemeYield value", yieldVal, any(false))
+	assertMainEq(t, "cdpAutoRelaunch preserved", relaunchExists, true)
+	assertMainEq(t, "cdpAutoRelaunch value", relaunchVal, any(false))
 	assertMainEq(t, "obsoleteKey pruned", obsoleteExists, false)
 	assertMainEq(t, "telemetryCacheMode default", cacheMode, any("session"))
+}
+
+func TestApplyInstallLaunchModePreservesChoiceAndHonorsFlag(t *testing.T) {
+	cfgDefault := shared.NewOrderedMap()
+	assertMainEq(t, "default mode", applyInstallLaunchMode(cfgDefault, false), bundle.LaunchModeAutoRelaunch)
+
+	cfgExistingLauncher := shared.NewOrderedMap()
+	cfgExistingLauncher.Set("launchMode", bundle.LaunchModeLauncher)
+	assertMainEq(t, "preserves existing launcher", applyInstallLaunchMode(cfgExistingLauncher, false), bundle.LaunchModeLauncher)
+
+	cfgExistingOff := shared.NewOrderedMap()
+	cfgExistingOff.Set("launchMode", bundle.LaunchModeOff)
+	assertMainEq(t, "preserves existing off", applyInstallLaunchMode(cfgExistingOff, false), bundle.LaunchModeOff)
+
+	cfgFlagOverride := shared.NewOrderedMap()
+	cfgFlagOverride.Set("launchMode", bundle.LaunchModeOff)
+	assertMainEq(t, "flag overrides to launcher", applyInstallLaunchMode(cfgFlagOverride, true), bundle.LaunchModeLauncher)
+	gotV, _ := cfgFlagOverride.Get("launchMode")
+	assertMainEq(t, "config updated to launcher", gotV, any(bundle.LaunchModeLauncher))
 }
 
 func TestPurgeRuntimeFilesRemovesManagedFilesAndEmptyDir(t *testing.T) {
@@ -256,12 +278,15 @@ func TestPurgeRuntimeFilesRemovesManagedFilesAndEmptyDir(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", xdg)
 	rtDir := filepath.Join(xdg, "agytheme")
 	lockFile := filepath.Join(rtDir, "agytheme-daemon-default.pid")
+	guardFile := filepath.Join(rtDir, "agytheme-relaunch-guard.json")
 	assertMainNoErr(t, os.MkdirAll(rtDir, 0o700))
 	assertMainNoErr(t, os.WriteFile(lockFile, []byte("123"), 0o600))
+	assertMainNoErr(t, os.WriteFile(guardFile, []byte("{}"), 0o600))
 
 	removed := purgeRuntimeFiles()
 	assertMainEq(t, "runtime files removed", removed, true)
 	assertPathMissing(t, lockFile)
+	assertPathMissing(t, guardFile)
 	assertPathMissing(t, rtDir)
 }
 

@@ -420,11 +420,13 @@ func (s *Server) handleToolsList() map[string]any {
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
+					"enabled":            map[string]any{"type": "boolean"},
 					"theme":              map[string]any{"type": "string"},
 					"telemetryLayout":    map[string]any{"type": "string", "enum": []string{"compact", "detailed"}},
 					"telemetryCacheMode": map[string]any{"type": "string", "enum": []string{"session", "step"}},
 					"dynamicBackground":  map[string]any{"type": "boolean"},
 					"autoUpdate":         map[string]any{"type": "boolean"},
+					"launchMode":         map[string]any{"type": "string", "enum": []string{"auto-relaunch", "launcher", "off"}},
 					"modules":            map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "boolean"}},
 				},
 			},
@@ -474,6 +476,12 @@ func (s *Server) handleToolsList() map[string]any {
 		{
 			"name":        "studio_open_dir",
 			"description": "Open the AgyTheme user configuration directory in the OS file explorer.",
+			"inputSchema": emptySchema,
+			"_meta":       appOnlyMeta,
+		},
+		{
+			"name":        "studio_reveal_launcher",
+			"description": "Reveal the generated macOS Antigravity (AgyTheme) launcher app in Finder.",
 			"inputSchema": emptySchema,
 			"_meta":       appOnlyMeta,
 		},
@@ -627,6 +635,13 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 			return structuredToolResult(map[string]any{"ok": false, "path": dir, "error": err.Error()}, true, ""), nil, nil
 		}
 		return structuredToolResult(map[string]any{"ok": true, "path": dir}, false, ""), nil, nil
+
+	case "studio_reveal_launcher":
+		p, err := api.RevealLauncher()
+		if err != nil {
+			return structuredToolResult(map[string]any{"ok": false, "path": p, "error": err.Error()}, true, ""), nil, nil
+		}
+		return structuredToolResult(map[string]any{"ok": true, "path": p}, false, ""), nil, nil
 
 	default:
 		return nil, &rpcError{Code: -32602, Message: "Unknown tool: " + p.Name}, nil

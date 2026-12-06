@@ -35,6 +35,7 @@
 | `telemetryLayout` | `string` | `"compact"` | 输入框状态栏信息密度：`"compact"`（精简）\| `"detailed"`（详细） |
 | `telemetryCacheMode` | `string` | `"session"` | 缓存命中率口径：`"session"`（整场累计，默认）\| `"step"`（单步，即最近一次 LLM 调用 `last.hit`） |
 | `autoUpdate` | `boolean` | `false` | 后台静默自动更新开关；默认 `false` **不发起任何后台联网请求**，设为 `true` 时每 2 小时检查 GitHub Releases 并自动热更新 |
+| `launchMode` *(仅 macOS)* | `string` | `"auto-relaunch"` | macOS 顶部通栏启用方式（**AgyTheme Studio → 设置 → 启用方式**）：`"auto-relaunch"`（自动重开，同时置 `enabled: true`）\| `"launcher"`（独立快捷方式，立即生成 `~/Applications/Antigravity (AgyTheme).app` 并置 `enabled: true`）\| `"off"`（总开关关闭，置 `enabled: false` 恢复原皮并清理快捷方式，保留侧边栏入口）；Windows/Linux 同位置直接显示 `enabled` 单总开关 |
 | `contextLimit` | `"auto" \| number` | `"auto"` | 上下文上限；`"auto"` 自动按当前模型推断，传正整数（如 `200000`）可手动覆盖 |
 | `modules` | `object` | 见下表 | 各功能模块布尔开关 |
 | `themeVars` | `object` | `{}` | CSS 变量覆写表（详见第 3 节） |
@@ -50,6 +51,7 @@
 | `customCss` | `true` | 是否加载 `<data>/user/custom.css` |
 | `customJs` | `true` | 是否加载 `<data>/user/custom.js` |
 | `nativeThemeYield` *(可选高级)* | 未设置（等价 `true`） | 检测到 Antigravity 官方插件主题时，宿主默认清空 `ag-theme-tokens` 与 `ag-theme-pack` 样式槽位、移除 `data-ag-theme` 并卸载动态场景（置 `data-ag-native-theme="active"`）；设为 `false` 可强制保留 AgyTheme 主题层（此键在 `install` 升级时保留） |
+| `cdpAutoRelaunch` *(兼容旧配置，仅 macOS)* | 未设置（等价 `true`） | 仅在未设置顶层 `launchMode` 时生效；设为 `false` 等价于 `launchMode: "off"`（建议优先使用顶层 `launchMode` 或在 Studio 设置页切换） |
 
 ### 2.2 高阶配置项
 

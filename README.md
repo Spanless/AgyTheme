@@ -185,7 +185,7 @@ bun install --frozen-lockfile && bun run typecheck && AGYTHEME_BIN=./agytheme bu
 
 ## 安全
 
-- **本地调试端口与服务隔离**：平台启动器使用随机端口（`--remote-debugging-port=0`），`install` 在 `argv.json` 中写入本机回环默认端口（`9222` / `9223`，卸载时自动清理）；MCP App Studio 仅通过本地 stdio 通信；Sidecar Web UI 仅绑定 `127.0.0.1` 并通过宿主签发令牌鉴权，CDP 与语言服务客户端严格限制本机回环地址。
+- **本地调试端口与服务隔离**：平台启动器与 macOS 冷启动重拉（可在 Studio 设置顶部三选一：`自动重开` / `独立快捷方式` / `关闭` 总开关，冷启动仅无活跃对话时优雅 `SIGTERM` 触发）均使用随机端口（`--remote-debugging-port=0`），`install` 同时兼容写入 `argv.json` 回环默认端口（`9222` / `9223`，卸载时自动清理）；MCP App Studio 仅通过本地 stdio 通信；Sidecar Web UI 仅绑定 `127.0.0.1` 并通过宿主签发令牌鉴权，CDP 与语言服务客户端严格限制本机回环地址。
 - **更新与扩展边界**：默认 `autoUpdate: false` 不后台联网，在线更新仅信任 GitHub 官方 HTTPS 源并校验 SHA-256；`user/custom.js` 与 `allowedOrigins` 属用户侧高权限扩展点，可使用 `agytheme verify --safe-mode` 紧急跳过。完整安全模型与漏洞上报见 [SECURITY.md](SECURITY.md)。
 
 ## 协议

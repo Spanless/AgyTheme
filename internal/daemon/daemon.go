@@ -243,7 +243,8 @@ type Options struct {
 	Source  bundle.Source
 	Cli     bundle.CliOpts
 	// Sidecar mode waits on an existing OS lock rather than exiting to avoid Antigravity restart loops.
-	Sidecar bool
+	Sidecar       bool
+	SpawnRelaunch func(proc cdp.HostProc) error
 }
 
 func WaitForPidLock(channel string, stop <-chan os.Signal) func() {
@@ -357,6 +358,11 @@ func Run(opts Options) {
 	ctrl := bundle.NewController(bundle.Options{RootDir: opts.RootDir, Source: opts.Source, Cli: opts.Cli, SidePane: sidePane})
 	ls := metrics.NewLSClientFromEnv()
 	mgr := cdp.NewManager(ctrl, ls, opts.Cli.RunOnce, opts.Cli.SafeMode)
+	if !opts.Cli.RunOnce && opts.SpawnRelaunch != nil {
+		rc := cdp.NewRelaunchController()
+		rc.Spawn = opts.SpawnRelaunch
+		mgr.Relauncher = rc
+	}
 	mgrPtr.Store(mgr)
 	if opts.Sidecar && !opts.Cli.RunOnce {
 		logPath := SidecarLogFile(opts.RootDir)

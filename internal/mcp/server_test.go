@@ -147,8 +147,8 @@ func TestMCPHandshakeToolsMetadataAndResourceRead(t *testing.T) {
 	// 3. tools/list
 	assertMCPNoErr(t, responses[2])
 	toolsRaw := responses[2]["result"].(map[string]any)["tools"].([]any)
-	if len(toolsRaw) != 10 {
-		t.Fatalf("expected 10 tools, got %d", len(toolsRaw))
+	if len(toolsRaw) != 11 {
+		t.Fatalf("expected 11 tools, got %d", len(toolsRaw))
 	}
 	byName := map[string]map[string]any{}
 	for _, item := range toolsRaw {
@@ -171,6 +171,10 @@ func TestMCPHandshakeToolsMetadataAndResourceRead(t *testing.T) {
 	appTool := byName["studio_save_settings"]["_meta"].(map[string]any)["ui"].(map[string]any)["visibility"].([]any)
 	if len(appTool) != 1 || appTool[0] != "app" {
 		t.Fatalf("studio_save_settings must be app-only: %v", appTool)
+	}
+	revealTool := byName["studio_reveal_launcher"]["_meta"].(map[string]any)["ui"].(map[string]any)["visibility"].([]any)
+	if len(revealTool) != 1 || revealTool[0] != "app" {
+		t.Fatalf("studio_reveal_launcher must be app-only: %v", revealTool)
 	}
 
 	// 4. resources/list
@@ -340,6 +344,32 @@ func TestMCPAllStudioToolCalls(t *testing.T) {
 	dirSC := dirResp["result"].(map[string]any)["structuredContent"].(map[string]any)
 	if dirSC["ok"] != true || openedDir != filepath.Join(rootDir, "user") {
 		t.Fatalf("unexpected studio_open_dir: %v opened=%q", dirSC, openedDir)
+	}
+
+	// studio_save_settings launchMode + studio_reveal_launcher
+	var revealedLauncher string
+	fakeApp := filepath.Join(rootDir, "Antigravity (AgyTheme).app")
+	api.Platform = "darwin"
+	api.SyncLauncher = func(_, mode string) (string, error) {
+		if mode == bundle.LaunchModeLauncher {
+			return fakeApp, nil
+		}
+		return "", nil
+	}
+	api.FindLauncher = func(string) string { return fakeApp }
+	api.RevealLauncherFn = func(p string) error {
+		revealedLauncher = p
+		return nil
+	}
+	lmResp := callOne(`{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"studio_save_settings","arguments":{"launchMode":"launcher"}}}`)
+	lmSC := lmResp["result"].(map[string]any)["structuredContent"].(map[string]any)
+	if lmSC["config"].(map[string]any)["launchMode"] != "launcher" || lmSC["launcherPath"] != fakeApp {
+		t.Fatalf("unexpected launchMode save result: %v", lmSC)
+	}
+	revResp := callOne(`{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"studio_reveal_launcher","arguments":{}}}`)
+	revSC := revResp["result"].(map[string]any)["structuredContent"].(map[string]any)
+	if revSC["ok"] != true || revSC["path"] != fakeApp || revealedLauncher != fakeApp {
+		t.Fatalf("unexpected studio_reveal_launcher: %v revealed=%q", revSC, revealedLauncher)
 	}
 }
 
