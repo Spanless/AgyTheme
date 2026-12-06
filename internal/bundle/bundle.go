@@ -23,7 +23,36 @@ import (
 var ModuleKeys = []string{"theme", "i18n", "metrics", "zoomShortcuts", "customCss", "customJs"}
 
 // OptionalModuleKeys are valid runtime-only module toggles preserved by install without exposing them as default toggles.
-var OptionalModuleKeys = []string{"nativeThemeYield"}
+var OptionalModuleKeys = []string{"nativeThemeYield", "cdpAutoRelaunch"}
+
+const (
+	LaunchModeAutoRelaunch = "auto-relaunch"
+	LaunchModeLauncher     = "launcher"
+	LaunchModeOff          = "off"
+)
+
+func NormalizeLaunchMode(raw string) (string, bool) {
+	switch strings.TrimSpace(strings.ToLower(raw)) {
+	case LaunchModeAutoRelaunch:
+		return LaunchModeAutoRelaunch, true
+	case LaunchModeLauncher:
+		return LaunchModeLauncher, true
+	case LaunchModeOff:
+		return LaunchModeOff, true
+	default:
+		return "", false
+	}
+}
+
+func ResolveLaunchMode(raw string, modules map[string]any) string {
+	if mode, ok := NormalizeLaunchMode(raw); ok {
+		return mode
+	}
+	if v, ok := modules["cdpAutoRelaunch"]; ok && !Truthy(v) {
+		return LaunchModeOff
+	}
+	return LaunchModeAutoRelaunch
+}
 
 type Endpoint struct {
 	Channel          string `json:"channel"`
@@ -47,6 +76,7 @@ type ActiveConfig struct {
 	TelemetryLayout      string
 	TelemetryCacheMode   string
 	DynamicBackground    bool
+	LaunchMode           string
 	ContextLimit         any
 	ManualContextLimit   float64
 	FallbackContextLimit float64
@@ -974,6 +1004,7 @@ func NewController(opts Options) *Controller {
 		TelemetryLayout:      "compact",
 		TelemetryCacheMode:   "session",
 		DynamicBackground:    true,
+		LaunchMode:           LaunchModeAutoRelaunch,
 		ContextLimit:         "auto",
 		FallbackContextLimit: 256000,
 		Modules:              defaultModules(),
@@ -1535,6 +1566,7 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		TelemetryLayout:      telemetryLayout,
 		TelemetryCacheMode:   telemetryCacheMode,
 		DynamicBackground:    dynamicBackground,
+		LaunchMode:           ResolveLaunchMode(strOf(userCfg["launchMode"]), modules),
 		ContextLimit:         contextLimit,
 		ManualContextLimit:   manual,
 		FallbackContextLimit: fallback,

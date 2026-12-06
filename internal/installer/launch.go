@@ -222,6 +222,22 @@ func readVersionFromAsar(asarPath string) string {
 	return ""
 }
 
+func FindDarwinCdpLauncher(channel string) string {
+	home, _ := os.UserHomeDir()
+	if home == "" {
+		return ""
+	}
+	appsDir := filepath.Join(home, "Applications")
+	var candidates []string
+	if channel != "insiders" {
+		candidates = append(candidates, filepath.Join(appsDir, "Antigravity (AgyTheme).app"))
+	}
+	if channel != "stable" {
+		candidates = append(candidates, filepath.Join(appsDir, "Antigravity - Insiders (AgyTheme).app"))
+	}
+	return firstExisting(candidates)
+}
+
 func EnsureCdpLaunchers(channel string, withLauncher bool) map[string]any {
 	home, _ := os.UserHomeDir()
 	allowStable := channel != "insiders"
@@ -230,7 +246,7 @@ func EnsureCdpLaunchers(channel string, withLauncher bool) map[string]any {
 	case "darwin":
 		if !withLauncher {
 			cleaned := RemoveCdpLaunchers()
-			return map[string]any{"platform": "darwin", "mode": "argv-only", "launchers": []string{}, "removedLaunchers": cleaned}
+			return map[string]any{"platform": "darwin", "mode": "cold-start-relaunch", "launchers": []string{}, "removedLaunchers": cleaned}
 		}
 		appsDir := filepath.Join(home, "Applications")
 		type spec struct{ srcApp, launcherName, bundleID, displayName string }

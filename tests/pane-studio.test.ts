@@ -1779,4 +1779,119 @@ describe('core/studio/studio.js behavioral suite', () => {
     expect(studio.rafs.every((r) => r.cancelled)).toBe(true);
     expect(studio.getGlLoseContextCalls()).toBe(1);
   });
+
+  test('top bar renders single master switch on Windows/Linux and 3-way fused control with floating tooltips on macOS', async () => {
+    const winCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
+    const baseWin = makeOpenStudioPayload();
+    const winStudio = createStudioHarness({
+      initialToolResult: {
+        structuredContent: {
+          ...baseWin,
+          settings: {
+            ...baseWin.settings,
+            platform: 'windows',
+            config: { ...baseWin.settings.config, enabled: true }
+          }
+        }
+      },
+      callToolHandler: (name, args) => {
+        winCalls.push({ name, args });
+        if (name === 'studio_save_settings' && typeof args.enabled === 'boolean') {
+          return Promise.resolve({
+            structuredContent: {
+              ...baseWin.settings,
+              platform: 'windows',
+              config: { ...baseWin.settings.config, enabled: args.enabled }
+            }
+          });
+        }
+        return Promise.resolve({ structuredContent: {} });
+      }
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(winStudio.dom.byId.get('ag-st-master-darwin')?.hidden).toBe(true);
+    expect(winStudio.dom.byId.get('ag-st-master-other')?.hidden).toBe(false);
+    winStudio.dom.byId.get('ag-st-master-sw')!.dispatchEvent({ type: 'click' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(winCalls.some((c) => c.name === 'studio_save_settings' && c.args.enabled === false)).toBe(true);
+    expect(winStudio.dom.byId.get('ag-st-theme-notice')?.hidden).toBe(false);
+
+    const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+    const basePayload = makeOpenStudioPayload();
+    let currentLaunchMode = 'auto-relaunch';
+    let currentEnabled = true;
+    const macStudio = createStudioHarness({
+      initialToolResult: {
+        structuredContent: {
+          ...basePayload,
+          settings: {
+            ...basePayload.settings,
+            platform: 'darwin',
+            config: { ...basePayload.settings.config, enabled: true, launchMode: 'auto-relaunch' }
+          }
+        }
+      },
+      callToolHandler: (name, args) => {
+        calls.push({ name, args });
+        if (name === 'studio_save_settings' && typeof args.launchMode === 'string') {
+          currentLaunchMode = args.launchMode;
+          currentEnabled = args.launchMode !== 'off';
+          return Promise.resolve({
+            structuredContent: {
+              ...basePayload.settings,
+              platform: 'darwin',
+              launcherPath: currentLaunchMode === 'launcher' ? '/Users/test/Applications/Antigravity (AgyTheme).app' : '',
+              config: { ...basePayload.settings.config, enabled: currentEnabled, launchMode: currentLaunchMode }
+            }
+          });
+        }
+        if (name === 'studio_reveal_launcher') {
+          return Promise.resolve({ structuredContent: { ok: true, path: '/Users/test/Applications/Antigravity (AgyTheme).app' } });
+        }
+        return Promise.resolve({ structuredContent: {} });
+      }
+    });
+    await new Promise((r) => setTimeout(r, 0));
+
+    const masterDarwin = macStudio.dom.byId.get('ag-st-master-darwin')!;
+    const masterOther = macStudio.dom.byId.get('ag-st-master-other')!;
+    const infoBtn = macStudio.dom.byId.get('ag-st-launch-info-btn')!;
+    const tipAll = macStudio.dom.byId.get('ag-st-launch-tip-all')!;
+    const launchRec = macStudio.dom.byId.get('ag-st-launch-rec')!;
+    const revealBtn = macStudio.dom.byId.get('ag-st-launch-reveal-btn')!;
+    const seg = macStudio.dom.document.querySelector('[data-set-seg="launchMode"]')!;
+    const launcherBtn = seg.querySelector('button[data-val="launcher"]')!;
+    const offBtn = seg.querySelector('button[data-val="off"]')!;
+
+    expect(masterDarwin.hidden).toBe(false);
+    expect(masterOther.hidden).toBe(true);
+    expect(tipAll.classList.contains('is-show')).toBe(false);
+    expect(launchRec.style.display).toBe('inline');
+    expect(revealBtn.style.display).toBe('none');
+
+    // Floating hover tooltip on info icon
+    infoBtn.dispatchEvent({ type: 'mouseenter' });
+    expect(tipAll.classList.contains('is-show')).toBe(true);
+    infoBtn.dispatchEvent({ type: 'mouseleave' });
+    expect(tipAll.classList.contains('is-show')).toBe(false);
+
+    // Switch to launcher -> hides recommendation tip, shows 定位快捷方式, and invokes studio_reveal_launcher
+    seg.dispatchEvent({ type: 'click', target: launcherBtn });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls.some((c) => c.name === 'studio_save_settings' && c.args.launchMode === 'launcher')).toBe(true);
+    expect(launchRec.style.display).toBe('none');
+    expect(revealBtn.style.display).toBe('inline-flex');
+
+    revealBtn.dispatchEvent({ type: 'click' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls.some((c) => c.name === 'studio_reveal_launcher')).toBe(true);
+
+    // Switch to off -> acts as master off switch, hides both tip and 定位快捷方式, shows gallery disabled notice
+    seg.dispatchEvent({ type: 'click', target: offBtn });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls.some((c) => c.name === 'studio_save_settings' && c.args.launchMode === 'off')).toBe(true);
+    expect(launchRec.style.display).toBe('none');
+    expect(revealBtn.style.display).toBe('none');
+    expect(macStudio.dom.byId.get('ag-st-theme-notice')?.hidden).toBe(false);
+  });
 });

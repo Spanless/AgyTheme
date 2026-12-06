@@ -13,12 +13,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf16"
 
 	agytheme "github.com/Spanless/AgyTheme"
 	"github.com/Spanless/AgyTheme/internal/bundle"
+	"github.com/Spanless/AgyTheme/internal/cdp"
 	"github.com/Spanless/AgyTheme/internal/daemon"
 	"github.com/Spanless/AgyTheme/internal/installer"
 	"github.com/Spanless/AgyTheme/internal/mcp"
@@ -88,6 +90,8 @@ func main() {
 		runDaemon(args)
 	case "sidecar":
 		runSidecar(args)
+	case "relaunch-host":
+		runRelaunchHost(args)
 	case "mcp":
 		runMCP(args)
 	case "stage-plugin":
@@ -180,20 +184,71 @@ func daemonCli(args cliArgs) bundle.CliOpts {
 	}
 }
 
+func makeSpawnRelaunch(logFile string) func(cdp.HostProc) error {
+	self := selfPath()
+	return func(proc cdp.HostProc) error {
+		cmdArgs := []string{"relaunch-host", "--pid", strconv.Itoa(proc.Pid), "--app-path", proc.AppPath}
+		if logFile != "" {
+			cmdArgs = append(cmdArgs, "--log-file", logFile)
+		}
+		_, err := shared.SpawnDetachedHidden(self, cmdArgs...)
+		return err
+	}
+}
+
+func appendRelaunchLog(logFile, msg string) {
+	if logFile == "" {
+		return
+	}
+	_ = os.MkdirAll(filepath.Dir(logFile), 0o700)
+	f, err := os.OpenFile(logFile, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	_, _ = fmt.Fprintln(f, msg)
+}
+
+func runRelaunchHost(args cliArgs) {
+	pid, _ := strconv.Atoi(strings.TrimSpace(args.get("--pid", "")))
+	appPath := strings.TrimSpace(args.get("--app-path", ""))
+	logFile := strings.TrimSpace(args.get("--log-file", ""))
+	if err := cdp.ExecuteRelaunchHost(pid, appPath); err != nil {
+		msg := fmt.Sprintf("[RelaunchHost] %v", err)
+		appendRelaunchLog(logFile, msg)
+		if logFile == "" {
+			fmt.Fprintln(os.Stderr, msg)
+		}
+		os.Exit(1)
+	}
+	msg := fmt.Sprintf("[RelaunchHost] Relaunched %s (old PID %d) with --remote-debugging-port=0", appPath, pid)
+	appendRelaunchLog(logFile, msg)
+	if logFile == "" {
+		fmt.Println(msg)
+	}
+}
+
 func runDaemon(args cliArgs) {
-	daemon.Run(daemon.Options{
+	cli := daemonCli(args)
+	opts := daemon.Options{
 		RootDir: resolveRoot(args.get("--root", "")),
 		Source:  resolveSource(args.get("--core-dir", "")),
-		Cli:     daemonCli(args),
-	})
+		Cli:     cli,
+	}
+	if !cli.RunOnce {
+		opts.SpawnRelaunch = makeSpawnRelaunch("")
+	}
+	daemon.Run(opts)
 }
 
 func runSidecar(args cliArgs) {
+	rootDir := resolveRoot(args.get("--root", ""))
 	daemon.Run(daemon.Options{
-		RootDir: resolveRoot(args.get("--root", "")),
-		Source:  resolveSource(args.get("--core-dir", "")),
-		Cli:     daemonCli(args),
-		Sidecar: true,
+		RootDir:       rootDir,
+		Source:        resolveSource(args.get("--core-dir", "")),
+		Cli:           daemonCli(args),
+		Sidecar:       true,
+		SpawnRelaunch: makeSpawnRelaunch(daemon.SidecarLogFile(rootDir)),
 	})
 }
 
@@ -399,14 +454,61 @@ func daemonBinary() string {
 	return selfPath()
 }
 
-func resolveLauncherMode() string {
+func resolveLauncherMode(launchMode string) string {
 	switch runtime.GOOS {
 	case "darwin":
-		return "argv-only"
+		switch launchMode {
+		case bundle.LaunchModeLauncher:
+			return "launcher-app"
+		case bundle.LaunchModeOff:
+			return "off"
+		default:
+			return "cold-start-relaunch"
+		}
 	case "windows":
 		return "in-place-lnk"
 	}
 	return "desktop-entry"
+}
+
+func readConfigLaunchMode(targetDir string) string {
+	raw := map[string]any{}
+	shared.ReadJSONFile(filepath.Join(targetDir, "user", "config.json"), &raw)
+	lm, _ := raw["launchMode"].(string)
+	mods, _ := raw["modules"].(map[string]any)
+	return bundle.ResolveLaunchMode(lm, mods)
+}
+
+func applyInstallLaunchMode(cfg *shared.OrderedMap, withLauncher bool) string {
+	if withLauncher {
+		cfg.Set("launchMode", bundle.LaunchModeLauncher)
+		if modsV, ok := cfg.Get("modules"); ok {
+			if mods := asOrdered(modsV); mods != nil {
+				mods.Delete("cdpAutoRelaunch")
+			}
+		}
+		return bundle.LaunchModeLauncher
+	}
+	if v, ok := cfg.Get("launchMode"); ok {
+		if s, ok := v.(string); ok {
+			if norm, valid := bundle.NormalizeLaunchMode(s); valid {
+				cfg.Set("launchMode", norm)
+				return norm
+			}
+		}
+	}
+	var rawMods map[string]any
+	if modsV, ok := cfg.Get("modules"); ok {
+		if mods := asOrdered(modsV); mods != nil {
+			rawMods = map[string]any{}
+			for _, k := range mods.Keys() {
+				if mv, ok := mods.Get(k); ok {
+					rawMods[k] = mv
+				}
+			}
+		}
+	}
+	return bundle.ResolveLaunchMode("", rawMods)
 }
 
 func readState(targetDir string) bundle.InstallState {
@@ -470,7 +572,7 @@ func runDoctor(args cliArgs) {
 			"appExists", env.AppExists,
 			"appVersion", env.AppVersion,
 			"cdpStatus", installer.EffectiveCdpStatus(env, live),
-			"launcherMode", resolveLauncherMode(),
+			"launcherMode", resolveLauncherMode(readConfigLaunchMode(targetDir)),
 			"portFile", env.PortFile,
 			"portFileExists", env.PortFileExists,
 			"channels", env.Channels,
@@ -714,6 +816,7 @@ func runInstall(args cliArgs) {
 	if err != nil {
 		fatalf("[ERROR] %v", err)
 	}
+	effectiveLaunchMode := applyInstallLaunchMode(cfg, withLauncher)
 	if err := installer.WriteFileAtomic(cfgPath, shared.MarshalPretty(cfg, "  "), 0o644); err != nil {
 		fatalf("[ERROR] Cannot write %s: %v", cfgPath, err)
 	}
@@ -733,7 +836,7 @@ func runInstall(args cliArgs) {
 	cfgChannel, _ := cfg.Get("channel")
 	chStr, _ := cfgChannel.(string)
 	argvStatus := installer.EnsureArgvRemoteDebugging(chStr)
-	launcherInfo := installer.EnsureCdpLaunchers(chStr, withLauncher)
+	launcherInfo := installer.EnsureCdpLaunchers(chStr, withLauncher || effectiveLaunchMode == bundle.LaunchModeLauncher)
 
 	// Snapshot previous sidecar PID and injected version BEFORE writing sidecar.json or stopping old daemons
 	// so Antigravity restarts the sidecar at most once and takeover finishes immediately on match.
@@ -803,7 +906,7 @@ func runInstall(args cliArgs) {
 		"features", features,
 		"appVersion", postEnv.AppVersion,
 		"cdpStatus", cdpStatus,
-		"launcherMode", resolveLauncherMode(),
+		"launcherMode", resolveLauncherMode(effectiveLaunchMode),
 		"launcherInfo", launcherInfo,
 		"userSynced", syncUser,
 		"backupCreated", backupCreated,

@@ -239,10 +239,8 @@ test('docs, assets and pane postMessage contract stay synchronized', () => {
   expect(refFiles.length).toBeGreaterThanOrEqual(3);
 
   const BANNED_DOC_STRINGS = [
-    'cdpAutoRelaunch',
     'deadlockHealer',
     'studio_relaunch',
-    'relaunch-host',
     'ListConversations',
     'buildClassicStage',
     'renderArtworkStage',
