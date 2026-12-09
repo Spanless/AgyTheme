@@ -602,6 +602,8 @@ func (t *target) applyPrefs(cfg bundle.ActiveConfig) {
 		prefs["telemetryLayout"] = cfg.TelemetryLayout
 		prefs["telemetryCacheMode"] = cfg.TelemetryCacheMode
 		prefs["dynamicBackground"] = cfg.DynamicBackground
+		prefs["sceneResolution"] = cfg.SceneResolution
+		prefs["sceneQuality"] = cfg.SceneQuality
 	}
 	b, _ := shared.MarshalNoEscape(prefs)
 	expr := "((p)=>{window.__ag_apply_scene_prefs&&window.__ag_apply_scene_prefs(p);})(" + string(b) + ")"
@@ -780,6 +782,7 @@ func (t *target) handshake() bool {
 		t.send("Runtime.addBinding", map[string]any{"name": "__agSyncHostThemeMode"})
 		t.send("Runtime.addBinding", map[string]any{"name": "__agRequestTheme"})
 		t.send("Runtime.addBinding", map[string]any{"name": "__agRequestBoot"})
+		t.send("Runtime.addBinding", map[string]any{"name": "__agLeasePing"})
 	}
 	ok := t.inject()
 	t.updateNewDocScript()
@@ -849,6 +852,16 @@ func (t *target) handleEvent(msg *Message) {
 				if t.inject() {
 					t.syncMetrics(true)
 				}
+			}()
+		case "__agLeasePing":
+			go func() {
+				t.opMu.Lock()
+				defer t.opMu.Unlock()
+				t.send("Runtime.evaluate", map[string]any{
+					"expression":    "window.__ag_lease_ack=Date.now();window.__ag_last_daemon_hb=window.__ag_lease_ack",
+					"returnByValue": false,
+				})
+				t.lastActivity = time.Now()
 			}()
 		}
 		return
@@ -1238,6 +1251,55 @@ func (m *Manager) Sync() {
 	if m.Relauncher != nil && m.AttachedCount() == 0 && len(respondedChannels) == 0 {
 		m.Relauncher.MaybeAutoRelaunch(cfg, m.safeMode, m.runOnce)
 	}
+}
+
+// TeardownAll removes new-document shims and restores injected UI across attached targets within timeout.
+func (m *Manager) TeardownAll(timeout time.Duration) {
+	if timeout <= 0 {
+		timeout = 1500 * time.Millisecond
+	}
+	snaps := m.snapshot()
+	teardownJS := m.bundle.TeardownScript()
+	var expr string
+	if teardownJS != "" {
+		expr = "if(typeof window.__ag_teardown_all==='function'){window.__ag_teardown_all();}else{" + teardownJS + "}"
+	} else {
+		expr = "if(typeof window.__ag_teardown_all==='function'){window.__ag_teardown_all();}"
+	}
+	done := make(chan struct{})
+	go func() {
+		var wg sync.WaitGroup
+		for _, t := range snaps {
+			if !t.confirmed() {
+				continue
+			}
+			wg.Add(1)
+			go func(t *target) {
+				defer wg.Done()
+				t.opMu.Lock()
+				defer t.opMu.Unlock()
+				if t.evalScriptID != "" {
+					t.send("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": t.evalScriptID})
+					t.evalScriptID = ""
+				}
+				if t.modeScriptID != "" {
+					t.send("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": t.modeScriptID})
+					t.modeScriptID = ""
+				}
+				t.send("Runtime.evaluate", map[string]any{
+					"expression":    expr,
+					"returnByValue": false,
+				})
+			}(t)
+		}
+		wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(timeout):
+	}
+	m.CloseAll()
 }
 
 func (m *Manager) CloseAll() {

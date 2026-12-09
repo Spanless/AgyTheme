@@ -29,7 +29,43 @@ const (
 	LaunchModeAutoRelaunch = "auto-relaunch"
 	LaunchModeLauncher     = "launcher"
 	LaunchModeOff          = "off"
+
+	DefaultAutoRelaunch    = false
+	DefaultSceneResolution = "native"
+	DefaultSceneQuality    = "high"
 )
+
+func NormalizeSceneResolution(raw string) (string, bool) {
+	switch strings.TrimSpace(strings.ToLower(raw)) {
+	case "low", "medium", "high", "native":
+		return strings.TrimSpace(strings.ToLower(raw)), true
+	default:
+		return "", false
+	}
+}
+
+func ResolveSceneResolution(raw string) string {
+	if norm, ok := NormalizeSceneResolution(raw); ok {
+		return norm
+	}
+	return DefaultSceneResolution
+}
+
+func NormalizeSceneQuality(raw string) (string, bool) {
+	switch strings.TrimSpace(strings.ToLower(raw)) {
+	case "low", "medium", "high", "ultra":
+		return strings.TrimSpace(strings.ToLower(raw)), true
+	default:
+		return "", false
+	}
+}
+
+func ResolveSceneQuality(raw string) string {
+	if norm, ok := NormalizeSceneQuality(raw); ok {
+		return norm
+	}
+	return DefaultSceneQuality
+}
 
 func NormalizeLaunchMode(raw string) (string, bool) {
 	switch strings.TrimSpace(strings.ToLower(raw)) {
@@ -44,14 +80,19 @@ func NormalizeLaunchMode(raw string) (string, bool) {
 	}
 }
 
-func ResolveLaunchMode(raw string, modules map[string]any) string {
-	if mode, ok := NormalizeLaunchMode(raw); ok {
-		return mode
+// ResolveAutoRelaunch determines whether sidecar cold-start auto-relaunch is enabled.
+// Precedence: explicit top-level autoRelaunch -> legacy launchMode -> legacy modules.cdpAutoRelaunch -> false.
+func ResolveAutoRelaunch(rawAuto any, hasAuto bool, rawLaunchMode string, modules map[string]any) bool {
+	if hasAuto {
+		return Truthy(rawAuto)
 	}
-	if v, ok := modules["cdpAutoRelaunch"]; ok && !Truthy(v) {
-		return LaunchModeOff
+	if mode, ok := NormalizeLaunchMode(rawLaunchMode); ok {
+		return mode == LaunchModeAutoRelaunch
 	}
-	return LaunchModeAutoRelaunch
+	if v, ok := modules["cdpAutoRelaunch"]; ok {
+		return Truthy(v)
+	}
+	return DefaultAutoRelaunch
 }
 
 type Endpoint struct {
@@ -64,6 +105,7 @@ type Endpoint struct {
 type CliOpts struct {
 	SafeMode bool
 	RunOnce  bool
+	Disable  bool
 	Channel  string
 	PortFile string
 }
@@ -76,7 +118,9 @@ type ActiveConfig struct {
 	TelemetryLayout      string
 	TelemetryCacheMode   string
 	DynamicBackground    bool
-	LaunchMode           string
+	SceneResolution      string
+	SceneQuality         string
+	AutoRelaunch         bool
 	ContextLimit         any
 	ManualContextLimit   float64
 	FallbackContextLimit float64
@@ -150,9 +194,10 @@ func strOf(v any) string {
 }
 
 type InstallState struct {
-	Version     string          `json:"version"`
-	PrevVersion string          `json:"prevVersion,omitempty"`
-	Features    map[string]bool `json:"features,omitempty"`
+	Version     string            `json:"version"`
+	PrevVersion string            `json:"prevVersion,omitempty"`
+	Features    map[string]bool   `json:"features,omitempty"`
+	ArgvManaged map[string]string `json:"argvManaged"`
 }
 
 func ResolveChannelPaths(channel string, userCfg map[string]any, cli CliOpts) Endpoint {
@@ -903,6 +948,8 @@ type bootPayloadWire struct {
 	TelemetryLayout    string          `json:"telemetryLayout"`
 	TelemetryCacheMode string          `json:"telemetryCacheMode"`
 	DynamicBackground  bool            `json:"dynamicBackground"`
+	SceneResolution    string          `json:"sceneResolution"`
+	SceneQuality       string          `json:"sceneQuality"`
 	CSSText            string          `json:"cssText"`
 	CustomCSS          string          `json:"customCss"`
 	ThemeVars          map[string]any  `json:"themeVars"`
@@ -912,6 +959,7 @@ type bootPayloadWire struct {
 	UserConfig         bootUserConfig  `json:"userConfig"`
 	CustomJS           string          `json:"customJs"`
 	SidePane           bool            `json:"sidePane"`
+	EphemeralLease     bool            `json:"ephemeralLease,omitempty"`
 }
 
 type lazyScriptPlan struct {
@@ -1004,7 +1052,9 @@ func NewController(opts Options) *Controller {
 		TelemetryLayout:      "compact",
 		TelemetryCacheMode:   "session",
 		DynamicBackground:    true,
-		LaunchMode:           LaunchModeAutoRelaunch,
+		SceneResolution:      DefaultSceneResolution,
+		SceneQuality:         DefaultSceneQuality,
+		AutoRelaunch:         DefaultAutoRelaunch,
 		ContextLimit:         "auto",
 		FallbackContextLimit: 256000,
 		Modules:              defaultModules(),
@@ -1134,6 +1184,26 @@ func (c *Controller) SwarmScript() string {
 	return c.swarmScript
 }
 
+// TeardownScript returns a compact script that runs 00-head.js with enabled=false to restore the host UI.
+func (c *Controller) TeardownScript() string {
+	head := c.opts.Source.read("runtime/00-head.js")
+	if strings.TrimSpace(head) == "" {
+		return ""
+	}
+	ver := c.PatchVersion()
+	if ver == "" {
+		ver = agytheme.Version
+	}
+	bootJSON, err := shared.MarshalNoEscape(map[string]any{
+		"version": ver,
+		"enabled": false,
+	})
+	if err != nil {
+		bootJSON = []byte(`{"enabled":false}`)
+	}
+	return head + "\n})(" + string(bootJSON) + ");\n"
+}
+
 // ThemeChunkJS builds a lazy theme-push snippet calling window.__ag_load_theme_chunk for host windows.
 func (c *Controller) ThemeChunkJS(themeID string) (string, bool) {
 	pack, ok := c.opts.Source.FindExactThemePack(themeID)
@@ -1194,6 +1264,8 @@ func buildNewDocShim(cfg ActiveConfig, st *stageBuildState) string {
 		dynVal = "on"
 	}
 	dynJSON, _ := shared.MarshalNoEscape(dynVal)
+	resJSON, _ := shared.MarshalNoEscape(ResolveSceneResolution(cfg.SceneResolution))
+	qualJSON, _ := shared.MarshalNoEscape(ResolveSceneQuality(cfg.SceneQuality))
 	tokenCSS := ""
 	if themeOn && st != nil && st.activePack != nil {
 		tokenCSS = st.activePack.TokenCSS()
@@ -1217,6 +1289,10 @@ func buildNewDocShim(cfg ActiveConfig, st *stageBuildState) string {
 		b.Write(themeIDJSON)
 		b.WriteString(");r.setAttribute('data-ag-theme-mode',m);r.setAttribute('data-ag-preset',m);r.setAttribute('data-ag-dynamic-bg',")
 		b.Write(dynJSON)
+		b.WriteString(");r.setAttribute('data-ag-scene-res',")
+		b.Write(resJSON)
+		b.WriteString(");r.setAttribute('data-ag-scene-quality',")
+		b.Write(qualJSON)
 		b.WriteString(");const css=")
 		b.Write(tokJSON)
 		b.WriteString(";if(css){if(typeof CSSStyleSheet==='function'&&Array.isArray(document.adoptedStyleSheets)&&typeof CSSStyleSheet.prototype.replaceSync==='function'){try{")
@@ -1289,6 +1365,7 @@ func buildSwarmScript(src Source, cfg ActiveConfig, st *stageBuildState) string 
 		swarmMods["nativeThemeYield"] = v
 	}
 
+	sceneRes := ResolveSceneResolution(cfg.SceneResolution)
 	boot := bootPayloadWire{
 		Version:            st.baseBoot.Version,
 		Platform:           st.baseBoot.Platform,
@@ -1300,6 +1377,8 @@ func buildSwarmScript(src Source, cfg ActiveConfig, st *stageBuildState) string 
 		TelemetryLayout:    cfg.TelemetryLayout,
 		TelemetryCacheMode: cfg.TelemetryCacheMode,
 		DynamicBackground:  false,
+		SceneResolution:    sceneRes,
+		SceneQuality:       cfg.SceneQuality,
 		CSSText:            baseCSS,
 		CustomCSS:          st.baseBoot.CustomCSS,
 		ThemeVars:          cfg.ThemeVars,
@@ -1309,7 +1388,8 @@ func buildSwarmScript(src Source, cfg ActiveConfig, st *stageBuildState) string 
 		UserConfig: bootUserConfig{
 			Enabled: cfg.Enabled, Channel: cfg.Channel, Theme: cfg.Theme, Preset: cfg.Preset,
 			TelemetryLayout: cfg.TelemetryLayout, TelemetryCacheMode: cfg.TelemetryCacheMode,
-			DynamicBackground: false, ContextLimit: cfg.ContextLimit,
+			DynamicBackground: false, SceneResolution: sceneRes, SceneQuality: cfg.SceneQuality,
+			ContextLimit: cfg.ContextLimit,
 			Modules: swarmMods, ThemeVars: cfg.ThemeVars,
 		},
 		SidePane: false,
@@ -1333,6 +1413,8 @@ type bootPayload struct {
 	TelemetryLayout    string            `json:"telemetryLayout"`
 	TelemetryCacheMode string            `json:"telemetryCacheMode"`
 	DynamicBackground  bool              `json:"dynamicBackground"`
+	SceneResolution    string            `json:"sceneResolution"`
+	SceneQuality       string            `json:"sceneQuality"`
 	CSSText            string            `json:"cssText"`
 	CustomCSS          string            `json:"customCss"`
 	ThemeVars          map[string]any    `json:"themeVars"`
@@ -1342,6 +1424,7 @@ type bootPayload struct {
 	UserConfig         bootUserConfig    `json:"userConfig"`
 	CustomJS           string            `json:"customJs"`
 	SidePane           bool              `json:"sidePane"`
+	EphemeralLease     bool              `json:"ephemeralLease,omitempty"`
 }
 
 type bootUserConfig struct {
@@ -1352,6 +1435,8 @@ type bootUserConfig struct {
 	TelemetryLayout    string         `json:"telemetryLayout"`
 	TelemetryCacheMode string         `json:"telemetryCacheMode"`
 	DynamicBackground  bool           `json:"dynamicBackground"`
+	SceneResolution    string         `json:"sceneResolution"`
+	SceneQuality       string         `json:"sceneQuality"`
 	ContextLimit       any            `json:"contextLimit"`
 	Modules            map[string]any `json:"modules"`
 	ThemeVars          map[string]any `json:"themeVars"`
@@ -1397,7 +1482,7 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		coreSig = src.sig(coreFiles)
 	}
 	sig := coreSig + "|" + strings.Join(userSigs, "|") +
-		fmt.Sprintf("|safe:%v|cli:%s|sidePane:%v", safe, c.opts.Cli.Channel, c.opts.SidePane)
+		fmt.Sprintf("|safe:%v|disable:%v|once:%v|cli:%s|sidePane:%v", safe, c.opts.Cli.Disable, c.opts.Cli.RunOnce, c.opts.Cli.Channel, c.opts.SidePane)
 
 	c.mu.RLock()
 	unchanged := sig == c.sig && c.hasBuilt
@@ -1436,7 +1521,9 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	shared.ReadJSONFile(statePath, &state)
 
 	enabled := true
-	if !safe {
+	if c.opts.Cli.Disable {
+		enabled = false
+	} else if !safe {
 		if v, ok := userCfg["enabled"].(bool); ok && !v {
 			enabled = false
 		}
@@ -1467,6 +1554,8 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	if v, ok := userCfg["dynamicBackground"].(bool); ok {
 		dynamicBackground = v
 	}
+	sceneResolution := ResolveSceneResolution(strOf(userCfg["sceneResolution"]))
+	sceneQuality := ResolveSceneQuality(strOf(userCfg["sceneQuality"]))
 
 	rawLimit, hasLimit := userCfg["contextLimit"]
 	limitStr := strings.TrimSpace(strOf(rawLimit))
@@ -1558,6 +1647,7 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		}
 	}
 
+	rawAutoRelaunch, hasAutoRelaunch := userCfg["autoRelaunch"]
 	cfg := ActiveConfig{
 		Enabled:              enabled,
 		Channel:              channel,
@@ -1566,7 +1656,9 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		TelemetryLayout:      telemetryLayout,
 		TelemetryCacheMode:   telemetryCacheMode,
 		DynamicBackground:    dynamicBackground,
-		LaunchMode:           ResolveLaunchMode(strOf(userCfg["launchMode"]), modules),
+		SceneResolution:      sceneResolution,
+		SceneQuality:         sceneQuality,
+		AutoRelaunch:         ResolveAutoRelaunch(rawAutoRelaunch, hasAutoRelaunch, strOf(userCfg["launchMode"]), modules),
 		ContextLimit:         contextLimit,
 		ManualContextLimit:   manual,
 		FallbackContextLimit: fallback,
@@ -1723,9 +1815,11 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	structuralCfgJSON, _ := json.Marshal(map[string]any{
 		"preset": preset, "modules": modules, "themeVars": themeVars, "selectors": selectors,
 	})
+	ephemeralLease := enabled && !c.opts.Cli.RunOnce
 	h := sha256.New()
 	fmt.Fprint(h, enabled)
 	fmt.Fprint(h, c.opts.SidePane)
+	fmt.Fprint(h, ephemeralLease)
 	h.Write([]byte(baseTemplate))
 	h.Write([]byte(baseCSS))
 	h.Write(themesJSON)
@@ -1774,6 +1868,8 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		TelemetryLayout:    telemetryLayout,
 		TelemetryCacheMode: telemetryCacheMode,
 		DynamicBackground:  dynamicBackground,
+		SceneResolution:    sceneResolution,
+		SceneQuality:       sceneQuality,
 		CSSText:            baseCSS,
 		CustomCSS:          customCSS,
 		ThemeVars:          themeVars,
@@ -1783,10 +1879,12 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		UserConfig: bootUserConfig{
 			Enabled: enabled, Channel: channel, Theme: themeID, Preset: preset,
 			TelemetryLayout: telemetryLayout, TelemetryCacheMode: telemetryCacheMode, DynamicBackground: dynamicBackground,
+			SceneResolution: sceneResolution, SceneQuality: sceneQuality,
 			ContextLimit: contextLimit, Modules: modules, ThemeVars: themeVars,
 		},
-		CustomJS: customJS,
-		SidePane: c.opts.SidePane,
+		CustomJS:       customJS,
+		SidePane:       c.opts.SidePane,
+		EphemeralLease: enabled && !c.opts.Cli.RunOnce,
 	}
 
 	plan := &lazyScriptPlan{
@@ -1812,6 +1910,8 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	prevLayout := c.activeConfig.TelemetryLayout
 	prevCache := c.activeConfig.TelemetryCacheMode
 	prevDynamic := c.activeConfig.DynamicBackground
+	prevSceneRes := c.activeConfig.SceneResolution
+	prevSceneQuality := c.activeConfig.SceneQuality
 	c.activeConfig = cfg
 	c.hasBuilt = true
 	c.scriptBuilt = false
@@ -1831,7 +1931,7 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	c.sig = sig
 	c.mu.Unlock()
 	structuralChanged = !hadScript || prevPatch != patchVersion
-	prefsChanged = hadScript && !structuralChanged && (prevTheme != themeID || prevLayout != telemetryLayout || prevCache != telemetryCacheMode || prevDynamic != dynamicBackground)
+	prefsChanged = hadScript && !structuralChanged && (prevTheme != themeID || prevLayout != telemetryLayout || prevCache != telemetryCacheMode || prevDynamic != dynamicBackground || prevSceneRes != sceneResolution || prevSceneQuality != sceneQuality)
 	return structuralChanged, prefsChanged
 }
 

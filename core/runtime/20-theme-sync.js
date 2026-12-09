@@ -8,18 +8,40 @@
   let themeCssRev = window.__ag_theme_rev;
   let themeHooksReady = false;
 
-  // Live scene backgrounds read this attribute. It must be set before the first hook mounts, and both theme and
-  // dynamicBackground travel as lightweight prefs so switching them never re-injects the bundle.
+  // Live scene backgrounds read these attributes. They must be set before the first hook mounts, and theme /
+  // scene prefs travel as lightweight live patches so switching them never re-injects the bundle.
   function applyDynamicBackgroundPref(on) {
     try { document.documentElement.setAttribute('data-ag-dynamic-bg', on ? 'on' : 'off'); } catch (e) {}
   }
+  function normalizeSceneResolution(v) {
+    const s = typeof v === 'string' ? v.trim().toLowerCase() : '';
+    return s === 'low' || s === 'medium' || s === 'high' || s === 'native' ? s : 'native';
+  }
+  function normalizeSceneQuality(v) {
+    const s = typeof v === 'string' ? v.trim().toLowerCase() : '';
+    return s === 'low' || s === 'medium' || s === 'high' || s === 'ultra' ? s : 'high';
+  }
+  function applySceneResolutionPref(v) {
+    try { document.documentElement.setAttribute('data-ag-scene-res', normalizeSceneResolution(v)); } catch (e) {}
+  }
+  function applySceneQualityPref(v) {
+    try { document.documentElement.setAttribute('data-ag-scene-quality', normalizeSceneQuality(v)); } catch (e) {}
+  }
   if (MODULES.theme !== false) {
     applyDynamicBackgroundPref(boot.dynamicBackground !== false);
+    applySceneResolutionPref(boot.sceneResolution);
+    applySceneQualityPref(boot.sceneQuality);
   }
   window.__ag_apply_scene_prefs = function (prefs) {
     if (!prefs || typeof prefs !== 'object') return;
     if (typeof prefs.dynamicBackground === 'boolean' && MODULES.theme !== false) {
       applyDynamicBackgroundPref(prefs.dynamicBackground);
+    }
+    if (typeof prefs.sceneResolution === 'string' && MODULES.theme !== false) {
+      applySceneResolutionPref(prefs.sceneResolution);
+    }
+    if (typeof prefs.sceneQuality === 'string' && MODULES.theme !== false) {
+      applySceneQualityPref(prefs.sceneQuality);
     }
     if (typeof prefs.theme === 'string' && prefs.theme.trim() && MODULES.theme !== false) {
       applyThemePack(resolveThemeId(prefs.theme.trim()), false);

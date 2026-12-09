@@ -30,8 +30,11 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（`palette.json` �
 ## 交互与统计
 
 - **AgyTheme Studio（官方 MCP App）**：通过 `mcp_config.json` 注册为 Antigravity 左侧边栏官方 `global` 入口「AgyTheme」（由 `agytheme mcp` 承载，不依赖 CDP 注入，未连调试端口或关闭 `modules.theme` 时同样可用），分为两栏：
-  - **主题**：可视化展廊预览并实时热切换四套主题包，无刷新即时生效。
-  - **设置**：集中管理**显示**（状态栏精简 / 详细、缓存口径单步 / 整场、动态背景开关）、**功能**（全部 6 个已安装模块热启停：`theme`、`i18n`、`metrics`、`zoomShortcuts`、`customCss`、`customJs`）与**系统**（静默更新开关、在线检查与一键更新、版本回滚、CDP 连接检测、配置目录 → 打开）。
+  - **主题**：宽幅展廊实时渲染四套主题包的 WebGL2 场景与浅 / 深色缩略图，无刷新热切换即时生效。
+  - **设置**：集中管理顶部统一「启动与开关」控制（总开关、自动重启与带参数快捷方式）、**显示**（状态栏精简 / 详细、缓存口径单步 / 整场、动态背景开关、场景分辨率与画质）、**功能**（全部 6 个已安装模块热启停：`theme`、`i18n`、`metrics`、`zoomShortcuts`、`customCss`、`customJs`）与**系统**（静默更新开关、在线检查与一键更新、版本回滚、CDP 连接检测、配置目录 → 打开）。
+
+![AgyTheme Studio 主题展廊与控制设置](assets/studio.png)
+
 - **输入框底部状态栏**：实时显示首字耗时、吞吐与缓存读命中率（详细布局额外显示输出 token）；悬停预览调用耗时瀑布，点击展开明细卡片常驻对比。
 
 ![输入框底部状态栏](assets/status-bar.png)
@@ -108,7 +111,7 @@ agytheme\bin\agytheme-windows-amd64.exe install
 
 ### 配置速览
 
-配置目录：`~/.gemini/antigravity/agytheme/user/`。文件改动由原生文件监听即时触发重载（配定时轮询兜底），在 Studio 内修改立即生效；其中 `theme`、`dynamicBackground`、`telemetryLayout`、`telemetryCacheMode` 走轻量热补，无需全量重注入。
+配置目录：`~/.gemini/antigravity/plugin_data/agytheme/user/`（升级时自动无损迁移旧 `~/.gemini/antigravity/agytheme/user/`）。文件改动由原生文件监听即时触发重载（配定时轮询兜底），在 Studio 内修改立即生效；其中 `theme`、`dynamicBackground`、`telemetryLayout`、`telemetryCacheMode` 走轻量热补，无需全量重注入。
 
 高频字段（`user/config.json`，完整字段与 `themeVars` / `custom.css` / `custom.js` / `i18n.override.json` 见 [references/customization.md](references/customization.md)）：
 
@@ -117,8 +120,11 @@ agytheme\bin\agytheme-windows-amd64.exe install
 | `theme` | `"washi"` | 当前主题包：`washi`（宣墨）/ `eclipse`（星空）/ `monolith`（印象厚涂）/ `classic`（原生纯净） |
 | `channel` | `"auto"` | 目标通道：`auto` / `stable` / `insiders` |
 | `dynamicBackground` | `true` | 主页实时 WebGL2 动画画布开关（关闭时仍保留侧边栏 / 底壳静态场景画透层） |
+| `sceneResolution` | `"native"` | 动态场景渲染分辨率档位：`low` / `medium` / `high` / `native` |
+| `sceneQuality` | `"high"` | 动态场景画质与帧率档位：`low` / `medium` / `high` / `ultra` |
 | `telemetryLayout` | `"compact"` | 状态栏布局：`compact`（精简）/ `detailed`（详细） |
 | `telemetryCacheMode` | `"session"` | 缓存读命中率口径：`session`（整场累计）/ `step`（当前单步） |
+| `autoRelaunch` | `false` | 自动重启开关（默认关闭）；开启后若冷启动或宿主更新未携带 `--remote-debugging-port=0`，将优雅重开一次以补全调试参数（可与带参数快捷方式共存） |
 | `autoUpdate` | `false` | 默认关闭且关闭时不后台联网检查；开启后每 2 小时自动检查并热更新 |
 | `modules` | 全开启 | 6 项模块开关：`theme`、`i18n`、`metrics`、`zoomShortcuts`、`customCss`、`customJs` |
 
@@ -128,10 +134,10 @@ agytheme\bin\agytheme-windows-amd64.exe install
 
 | 命令 | 说明 |
 | :--- | :--- |
-| `agytheme install [--only <list>] [--without <list>]` | 安装或按需重配插件、Sidecar、`mcp_config.json` 与功能模块（支持 `--channel`、`--preset`、`--with-launcher`、`--sync-user` 等） |
+| `agytheme install [--only <list>] [--without <list>]` | 安装或按需重配插件、Sidecar、`mcp_config.json` 与功能模块（支持 `--channel`、`--preset`、`--with-launcher`、`--legacy-argv`、`--sync-user` 等；默认不改动系统原有快捷方式与 `argv.json`，可在 Studio 设置按需创建带参数快捷方式或开启自动重启） |
 | `agytheme doctor` / `agytheme verify [--safe-mode]` | 检查安装、Sidecar、MCP 与注入状态，或执行单次注入校验（`--safe-mode` 忽略 `user/` 自定义内容） |
 | `agytheme update [--check]` / `agytheme rollback` | 检查并在线升级 GitHub 最新版本（自动校验 SHA-256），或回退到上一版本 |
-| `agytheme uninstall [--purge]` | 停止 sidecar、清理 `mcp_config.json`、恢复原界面、移除启动器与 AgyTheme 写入 `argv.json` 的默认调试端口（`9222` / `9223`）并移除插件；`--purge` 一并删除数据目录与运行时锁文件 |
+| `agytheme uninstall [--purge]` | 停止 sidecar、清理 `mcp_config.json`、内存恢复原界面、移除独立快捷方式与历史 `argv.json`/快捷方式残留、清理日志/锁/状态与插件目录（默认仅保留 `user/`，`--purge` 连同 `user/` 一并删除） |
 | `agytheme version` | 输出当前版本号（别名 `--version` / `-v`） |
 
 插件启停：`agy plugin disable agytheme` / `agy plugin enable agytheme`。
@@ -149,8 +155,7 @@ core/themes/        四套独立主题包（washi / eclipse / monolith / classic
 core/i18n.json      内置中文词典
 user/               默认配置模板
 references/         运行时定制、主题包开发与排障参考手册
-tests/              前端运行时与约束守卫测试（Bun + TypeScript）
-scripts/release.sh  多平台构建、签名校验与 GitHub 发版脚本
+scripts/release.py  多平台构建、签名校验与 GitHub 发版脚本（Python 3 标准库）
 ```
 
 本地预览、检查与构建（与 CI 及发版脚本保持一致）：
@@ -164,15 +169,12 @@ go vet ./...
 go test -race ./...
 go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
-# 构建二进制并运行前端测试（Windows 请输出 ./agytheme.exe 并设置 AGYTHEME_BIN）
+# 构建二进制并安装本地构建（Windows 请输出 ./agytheme.exe）
 go build -o ./agytheme ./cmd/agytheme
-bun install --frozen-lockfile && bun run typecheck && AGYTHEME_BIN=./agytheme bun test
-
-# 安装本地构建
 ./agytheme install
 ```
 
-发版流程：同步更新 `assets.go` 与 `package.json` 版本号并推送到 `main`，确保已安装并登录 GitHub CLI（`gh auth login`）后执行 `scripts/release.sh vX.Y.Z`：
+发版流程：更新 `assets.go` 中的 `Version` 并推送到 `main`，确保已安装 Python 3 与 GitHub CLI（`gh auth login`）后执行 `python3 scripts/release.py vX.Y.Z`：
 
 - 常用选项：`--dry-run`（仅本地构建、校验与打包，不打 tag、不上传、不归档）；`--skip-tests` 与 `--allow-dirty` 仅可与 `--dry-run` 组合使用。
 - 可选本地环境变量（见 [.env.example](.env.example)）：通过 `.env` 或环境变量配置 `WINDOWS_SIGN_PFX_BASE64` / `WINDOWS_SIGN_PFX_PASSWORD` / `WINDOWS_SIGN_TIMESTAMP_URL` 启用 Windows `.exe` 签名（需 `osslsigncode` 与 `openssl`），或配置 `DEVELOP_CACHE_ROOT` / `DEVELOP_ARTIFACT_ROOT` 覆盖本地缓存与归档目录。
@@ -185,7 +187,7 @@ bun install --frozen-lockfile && bun run typecheck && AGYTHEME_BIN=./agytheme bu
 
 ## 安全
 
-- **本地调试端口与服务隔离**：平台启动器与 macOS 冷启动重拉（可在 Studio 设置顶部三选一：`自动重开` / `独立快捷方式` / `关闭` 总开关，冷启动仅无活跃对话时优雅 `SIGTERM` 触发）均使用随机端口（`--remote-debugging-port=0`），`install` 同时兼容写入 `argv.json` 回环默认端口（`9222` / `9223`，卸载时自动清理）；MCP App Studio 仅通过本地 stdio 通信；Sidecar Web UI 仅绑定 `127.0.0.1` 并通过宿主签发令牌鉴权，CDP 与语言服务客户端严格限制本机回环地址。
+- **本地调试端口与服务隔离**：三端（macOS / Windows / Linux）均将「启用 AgyTheme（总开关）」「自动重启（默认关闭）」与「带参数快捷方式（按需点击创建）」三项拆分独立控制且支持共存，不修改 `argv.json` 或系统原有快捷方式；用户点击创建后生成独立的 `Antigravity (AgyTheme)` 快捷方式（随机端口 `--remote-debugging-port=0`，绝不重启），开启「自动重启」时仅在冷启动或宿主更新缺参数且无活跃对话时优雅重开一次（上次未确认成功时 1 小时内熔断）；若用户在插件列表中禁用或移除插件，前端租约看门狗与退出钩子会自动还原宿主界面并清理私有存储；MCP App Studio 仅通过本地 stdio 通信；Sidecar Web UI 仅绑定 `127.0.0.1` 并通过宿主签发令牌鉴权，CDP 与语言服务客户端严格限制本机回环地址。
 - **更新与扩展边界**：默认 `autoUpdate: false` 不后台联网，在线更新仅信任 GitHub 官方 HTTPS 源并校验 SHA-256；`user/custom.js` 与 `allowedOrigins` 属用户侧高权限扩展点，可使用 `agytheme verify --safe-mode` 紧急跳过。完整安全模型与漏洞上报见 [SECURITY.md](SECURITY.md)。
 
 ## 协议

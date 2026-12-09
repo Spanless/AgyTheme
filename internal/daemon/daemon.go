@@ -3,6 +3,7 @@ package daemon
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -233,9 +234,33 @@ func redirectSidecarOutput(path string) {
 	if err != nil {
 		return
 	}
-	fmt.Printf("[Daemon] AgyTheme sidecar logs to %s\n", path)
 	os.Stdout = f
 	os.Stderr = f
+}
+
+// shouldTeardownOnExit distinguishes plugin disable/uninstall from hot-upgrade takeover or whole-app shutdown.
+func shouldTeardownOnExit(isSidecar bool, pluginDir string) bool {
+	if !isSidecar || strings.TrimSpace(pluginDir) == "" {
+		return false
+	}
+	sidecarPath := installer.SidecarFile(pluginDir)
+	raw, err := os.ReadFile(sidecarPath)
+	if err != nil {
+		return os.IsNotExist(err)
+	}
+	var sc struct {
+		Env map[string]string `json:"env"`
+	}
+	if json.Unmarshal(raw, &sc) == nil {
+		curID := strings.TrimSpace(os.Getenv("AGYTHEME_INSTALL_ID"))
+		diskID := strings.TrimSpace(sc.Env["AGYTHEME_INSTALL_ID"])
+		if curID != "" && diskID != "" && curID != diskID {
+			// Hot-upgrade or rollback rewrote sidecar.json; let the new sidecar take over without flashing.
+			return false
+		}
+	}
+	st := installer.ReadPluginStateFast(filepath.Dir(pluginDir), 400*time.Millisecond)
+	return !st.Enabled
 }
 
 type Options struct {
@@ -303,8 +328,13 @@ func Run(opts Options) {
 	syncNow := make(chan struct{}, 1)
 	var mgrPtr atomic.Pointer[cdp.Manager]
 	var upd *updater.Updater
+	pluginDir := ""
 	if opts.Sidecar && !opts.Cli.RunOnce {
-		pluginDir := installer.PluginDir(installer.DefaultPluginsDir())
+		pluginDir = installer.PluginDir(installer.DefaultPluginsDir())
+		installer.CleanupPluginBin(filepath.Join(pluginDir, "bin"))
+		if installer.PathsEqual(installer.DefaultTargetDir(), opts.RootDir) {
+			_, _ = installer.MigrateLegacyDataDir(opts.RootDir)
+		}
 		upd = updater.New(updater.Config{
 			CurrentVersion: agytheme.Version,
 			PluginDir:      pluginDir,
@@ -387,7 +417,11 @@ func Run(opts Options) {
 		}
 		go func() {
 			<-sigs
-			mgr.CloseAll()
+			if shouldTeardownOnExit(opts.Sidecar, pluginDir) {
+				mgr.TeardownAll(1500 * time.Millisecond)
+			} else {
+				mgr.CloseAll()
+			}
 			release()
 			os.Exit(0)
 		}()
@@ -426,6 +460,17 @@ func Run(opts Options) {
 	if opts.Cli.RunOnce {
 		mgr.CloseAll()
 		return
+	}
+	if opts.Sidecar && installer.PathsEqual(installer.DefaultTargetDir(), opts.RootDir) {
+		if legacy := installer.LegacyTargetDir(); legacy != "" && shared.FileExists(legacy) {
+			_, _ = installer.MigrateLegacyDataDir(opts.RootDir)
+			if shared.FileExists(legacy) {
+				rootDir := opts.RootDir
+				time.AfterFunc(3*time.Second, func() {
+					_, _ = installer.MigrateLegacyDataDir(rootDir)
+				})
+			}
+		}
 	}
 	if upd != nil {
 		go RunAutoUpdateLoop(context.Background(), opts.RootDir, upd, 5*time.Second, UpdateCheckInterval)

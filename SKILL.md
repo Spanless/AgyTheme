@@ -26,9 +26,9 @@ Load the relevant guide when the user's request goes beyond standard installatio
 - **Standard operations (install, update, configure, user-layer customization)**: Use prebuilt release zips only. Do not install Go, Node.js, or Bun, and do not clone or build from source.
 - **Source theme authoring exception**: Built-in themes are compiled into the binary (`//go:embed core`). Only when the user explicitly asks to modify built-in theme source or create a new theme pack, follow [references/theme-authoring.md](references/theme-authoring.md) to edit, test, rebuild, and reinstall.
 - Do not copy binaries manually, modify `PATH`, or create aliases, shortcuts, login items, scheduled tasks, or system services.
-- Do not manually edit Antigravity app files, `argv.json`, or settings; `install` patches `~/.antigravity*/argv.json` and platform CDP launchers automatically.
-- Pass `--with-launcher` only if requested (macOS `~/Applications/Antigravity (AgyTheme).app`), `--sync-user` only to reset `<data>/user/` files to defaults, and `--only` / `--without` only for partial features.
-- Extract release zips in a temporary directory and delete it after installation.
+- Do not manually edit Antigravity app files, `argv.json`, or settings; `install` never mutates original shortcuts or `argv.json` by default (and cleans legacy `argv.json` / in-place patched shortcut entries). Users can create a dedicated `Antigravity (AgyTheme)` shortcut on demand in Studio Settings (or via `--with-launcher`) and independently opt into guarded cold-start `autoRelaunch` (default `false`); both coexist.
+- `--with-launcher` creates or refreshes the dedicated `Antigravity (AgyTheme)` shortcut (`.app` / `.lnk` / `.desktop`) during `install`; pass `--legacy-argv` only for legacy IDE `argv.json` compatibility, `--sync-user` only to reset `<data>/user/` files to defaults, and `--only` / `--without` only for partial features.
+- Extract release zips in a fresh unique temporary directory and move it to the OS Trash / Recycle Bin after installation (never use permanent shell delete commands).
 - Never kill Antigravity from inside an Antigravity session.
 
 ## 1. Install or upgrade
@@ -41,12 +41,12 @@ Load the relevant guide when the user's request goes beyond standard installatio
 | All platforms | all above | `AgyTheme-<ver>-all-platforms.zip` | `bin/agytheme-<os>-<arch>[.exe]` |
 
 1. **Detect OS and arch**: resolve `<os>` (`darwin` / `windows` / `linux`) and `<arch>` (`arm64` on Apple Silicon / aarch64, `amd64` on x86_64 / x64).
-2. **Download and verify release zip** (skip to step 3 if the user supplied a local zip file; set `ZIP_PATH` on macOS/Linux or `$zipPath` on Windows to that file):
+2. **Download and verify release zip** (skip to step 3 if the user supplied a local zip file; create a unique `$DIR` / `$dir` and set `ZIP_PATH` / `$zipPath` to that file):
    - Query `https://api.github.com/repos/Spanless/AgyTheme/releases/latest` for `tag_name`.
-   - Download `AgyTheme-<ver>-<os>-universal.zip` and `SHA256SUMS` into a temporary directory and **abort if SHA-256 is missing or mismatched**:
+   - Download `AgyTheme-<ver>-<os>-universal.zip` and `SHA256SUMS` into a fresh unique temporary directory and **abort if SHA-256 is missing or mismatched**:
      - macOS / Linux:
        ```bash
-       DIR="${TMPDIR:-/tmp}/agytheme-install"; rm -rf "$DIR" && mkdir -p "$DIR"
+       DIR="$(mktemp -d "${TMPDIR:-/tmp}/agytheme-install.XXXXXX")"
        TAG="$(curl -fsSL https://api.github.com/repos/Spanless/AgyTheme/releases/latest | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
        [ -n "$TAG" ] || { echo "Failed to resolve latest tag"; exit 1; }
        VER="${TAG#v}"; ZIP="AgyTheme-${VER}-<os>-universal.zip"; ZIP_PATH="$DIR/$ZIP"
@@ -58,7 +58,8 @@ Load the relevant guide when the user's request goes beyond standard installatio
        ```
      - Windows (PowerShell):
        ```powershell
-       $dir = Join-Path $env:TEMP 'agytheme-install'; Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Path $dir | Out-Null
+       $dir = Join-Path $env:TEMP ("agytheme-install-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+       New-Item -ItemType Directory -Path $dir | Out-Null
        $tag = (Invoke-RestMethod 'https://api.github.com/repos/Spanless/AgyTheme/releases/latest').tag_name
        $ver = $tag.TrimStart('v'); $zip = "AgyTheme-$ver-windows-universal.zip"; $zipPath = Join-Path $dir $zip
        Invoke-WebRequest "https://github.com/Spanless/AgyTheme/releases/download/$tag/$zip" -OutFile $zipPath
@@ -68,13 +69,16 @@ Load the relevant guide when the user's request goes beyond standard installatio
        if (-not $expected -or $actual -ne $expected.ToLower()) { throw 'SHA256 mismatch' }
        ```
 3. **Extract into the temp directory**:
-   - macOS / Linux: `DIR="${TMPDIR:-/tmp}/agytheme-install"; mkdir -p "$DIR" && unzip -oq "$ZIP_PATH" -d "$DIR"`
-   - Windows: `$dir = Join-Path $env:TEMP 'agytheme-install'; New-Item -ItemType Directory -Force -Path $dir | Out-Null; Expand-Archive $zipPath $dir -Force`
+   - macOS / Linux: `unzip -oq "$ZIP_PATH" -d "$DIR"`
+   - Windows: `Expand-Archive $zipPath $dir -Force`
 4. **Run install**:
    - macOS: `xattr -dr com.apple.quarantine "$DIR/agytheme" 2>/dev/null || true; chmod +x "$DIR/agytheme/bin/agytheme-darwin-<arch>" && "$DIR/agytheme/bin/agytheme-darwin-<arch>" install`
    - Linux: `chmod +x "$DIR/agytheme/bin/agytheme-linux-<arch>" && "$DIR/agytheme/bin/agytheme-linux-<arch>" install`
    - Windows: `& "$dir\agytheme\bin\agytheme-windows-<arch>.exe" install`
-5. **Relay and clean up**: inspect `[Install Complete]` JSON on stdout (`plugin.enabled`, `mcpFile`, `cdpStatus`, `liveWindow`), relay the final stderr summary line to the user, and delete the temporary directory (`rm -rf "$DIR"` / `Remove-Item -Recurse -Force $dir`).
+5. **Relay and clean up**: inspect `[Install Complete]` JSON on stdout (`plugin.enabled`, `mcpFile`, `cdpStatus`, `liveWindow`), relay the final stderr summary line to the user, and move the temporary directory to the OS Trash / Recycle Bin:
+   - macOS: `/usr/bin/trash "$DIR"` (or `osascript -e 'on run a' -e 'tell application "Finder" to delete POSIX file (item 1 of a)' -e 'end run' "$DIR"`)
+   - Linux: `gio trash "$DIR"`
+   - Windows (PowerShell): `Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($dir, 'OnlyErrorDialogs', 'SendToRecycleBin')`
 
 ## 2. In-place update
 
@@ -94,7 +98,7 @@ AGY update
 Inspect `cdpStatus` and `liveWindow.reachable` in `[Install Complete]`:
 
 - `cdpStatus === "ready"` / `liveWindow.reachable === true`: active immediately.
-- Otherwise: ask the user to manually quit and reopen Antigravity once so the debugging port activates (Windows/Linux launch via patched shortcuts; macOS supports three modes in **AgyTheme Studio → 设置 → 启动方式** via `launchMode`: `"auto-relaunch"` default guarded cold-start relaunch, `"launcher"` dedicated `Antigravity (AgyTheme).app` with Finder reveal, or `"off"` manual launch).
+- Otherwise: Antigravity must be started with `--remote-debugging-port=0` so the debugging port activates. Open **AgyTheme Studio → 设置 → 启动与开关** (works without CDP) to either click **创建快捷方式** (creates a standalone `Antigravity (AgyTheme)` shortcut without modifying the original shortcut, with an interactive step-by-step guide and OS file-manager reveal — no restart required) and/or enable **自动重启** (`autoRelaunch`, default `false`, gracefully relaunches cold starts or post-update launches missing the debug flag; coexists with the shortcut).
 - If `plugin.enabled` is `false`, have the user enable AgyTheme in Antigravity plugin settings or run `agy plugin enable agytheme`.
 
 ## 4. Verify
@@ -120,7 +124,7 @@ Run `AGY verify` for a one-shot injection check (exits `1` unless `ok === true`)
 | `metrics` | `modules.metrics` | Composer status bar (hover waterfall, click to toggle/pin detail card) and native `用量统计` sidecar `AUX_PANE` (opened from Antigravity's native side-pane `+` / tab menu) |
 | `fixes` | `modules.zoomShortcuts` | `Cmd/Ctrl + -/=/0` zoom shortcuts (grouped under `--only`/`--without fixes` at install) |
 
-- **AgyTheme Studio** (official Antigravity MCP App `global` sidebar entry `AgyTheme`, registered in `mcp_config.json` and served by `agytheme mcp` at `ui://agytheme/studio.html`): works independently even without CDP or when `modules.theme` is toggled off; refreshed on `install` / `update` / `rollback` via Language Server ConnectRPC `RefreshMcpServers`. Switch themes live (**主题**) or manage telemetry layout (`compact` / `detailed`), cache hit mode (`session` = full session, default; `step` = single LLM call), `dynamicBackground` (`false` pauses the live WebGL2 home canvas while keeping static `--ag-scene-art` shell/sidebar artwork), all **6** module switches (`theme`, `i18n`, `metrics`, `zoomShortcuts`, `customCss`, `customJs`), `autoUpdate`, macOS `launchMode` (`auto-relaunch` / `launcher` + Finder reveal / `off`), manual update/rollback, CDP doctor check, and **配置目录 → 打开** (**设置**).
+- **AgyTheme Studio** (official Antigravity MCP App `global` sidebar entry `AgyTheme`, registered in `mcp_config.json` and served by `agytheme mcp` at `ui://agytheme/studio.html`): works independently even without CDP or when `modules.theme` is toggled off; refreshed on `install` / `update` / `rollback` via Language Server ConnectRPC `RefreshMcpServers`. Switch themes live (**主题**) or manage independent master switch (`enabled`), opt-in `autoRelaunch` (default `false`), on-demand dedicated shortcut creation with guided walkthrough and OS reveal (`studio_create_launcher` / `studio_reveal_launcher`), telemetry layout (`compact` / `detailed`), cache hit mode (`session` = full session, default; `step` = single LLM call), `dynamicBackground` (`false` pauses the live WebGL2 home canvas while keeping static `--ag-scene-art` shell/sidebar artwork), all **6** module switches (`theme`, `i18n`, `metrics`, `zoomShortcuts`, `customCss`, `customJs`), `autoUpdate`, manual update/rollback, CDP doctor check, and **配置目录 → 打开** (**设置**).
 - **Hot reload**: native OS filesystem watcher on `<data>/user/` (~30 ms debounce) plus fallback polling (2.5 s detached / 12.5 s attached); Studio saves apply immediately. Four keys (`theme`, `telemetryLayout`, `telemetryCacheMode`, `dynamicBackground`) patch live without full bundle re-injection.
 - **`themeVars` & user files**: in `<data>/user/config.json`, `themeVars` injects `--ag-dark-*` keys in dark mode only and all other `--*` keys globally across both light and dark modes (`--ag-chat-font-size` also toggles `data-ag-custom-font-size`; `--ag-icon-accent` tints all dual-tone mask icons). For per-mode/per-theme overrides, custom CSS/JS, or `i18n.override.json`, see [references/customization.md](references/customization.md).
 
@@ -130,7 +134,7 @@ Place `--plugins-dir <dir>` **after** the subcommand (`resolveSubcommand` treats
 
 | Subcommand | Flags | Purpose |
 | :--- | :--- | :--- |
-| `install` | `[--channel auto\|stable\|insiders]` `[--preset light\|dark]` `[--only <list>]` `[--without <list>]` `[--with-launcher]` `[--sync-user]` `[--target-dir <dir>]` `[--plugins-dir <dir>]` | Install or upgrade plugin, `sidecar.json`, `mcp_config.json` (+ `RefreshMcpServers`), user files, and CDP opt-in (`--features`/`--skip` alias `--only`/`--without`) |
+| `install` | `[--channel auto\|stable\|insiders]` `[--preset light\|dark]` `[--only <list>]` `[--without <list>]` `[--with-launcher]` `[--legacy-argv]` `[--sync-user]` `[--target-dir <dir>]` `[--plugins-dir <dir>]` | Install or upgrade plugin, `sidecar.json`, `mcp_config.json` (+ `RefreshMcpServers`), migrate legacy data to `plugin_data/agytheme`, clean legacy `argv.json`/shortcut patches, and configure CDP mode (`--features`/`--skip` alias `--only`/`--without`) |
 | `doctor` | `[--channel auto\|stable\|insiders]` `[--target-dir <dir>]` `[--plugins-dir <dir>]` | Emit JSON diagnostic report (including `install.mcpConfigured` / `install.mcpFile`) |
 | `verify` | `[--safe-mode]` `[--channel auto\|stable\|insiders]` `[--target-dir <dir>]` `[--plugins-dir <dir>]` | One-shot injection check (exits `1` if `ok !== true`) |
 | `update` | `[--check]` `[--target-dir <dir>]` `[--plugins-dir <dir>]` | Check or apply latest GitHub Release (updates `mcp_config.json` and calls `RefreshMcpServers`) |
@@ -144,14 +148,14 @@ Place `--plugins-dir <dir>` **after** the subcommand (`resolveSubcommand` treats
 ## 7. Paths, rollback, and uninstall
 
 - **Plugin dir**: `~/.gemini/config/plugins/agytheme` (`AGYTHEME_PLUGINS_DIR` / `--plugins-dir`) — holds `bin/`, `plugin.json`, `mcp_config.json`, `skills/agytheme/`, `sidecars/agytheme/sidecar.json`. Plugin CLI: `agy plugin list | enable agytheme | disable agytheme`.
-- **Data dir**: `~/.gemini/antigravity/agytheme` (`--target-dir`) — holds `user/{config.json,custom.css,custom.js,i18n.override.json}`, `state.json`, `logs/sidecar.log`.
+- **Data dir**: `~/.gemini/antigravity/plugin_data/agytheme` (`${PLUGIN_DATA}` / `--target-dir`, auto-migrated from legacy `~/.gemini/antigravity/agytheme`) — holds `user/{config.json,custom.css,custom.js,i18n.override.json}`, `state.json`, `logs/sidecar.log`, `run/`.
 - **Rollback**: run `AGY rollback` (or **Studio → 设置**) to swap `<binary>` with `<binary>.prev`, swap `version`/`prevVersion` in `state.json`, rewrite `sidecar.json` and `mcp_config.json`, call `RefreshMcpServers`, and resync plugin metadata and Skill via the restored binary.
-- **Uninstall**: run `AGY uninstall` to keep the entire `<data>` directory (including `user/`), or `AGY uninstall --purge` to delete `<data>` and clear `RuntimeDir()` lock files as well.
+- **Uninstall**: run `AGY uninstall` to restore UI in memory (`--disable`), remove plugin, launchers, `argv.json` entries, `logs/`, `run/`, `state.json`, `RuntimeDir()`, and host `sidecar_data/agytheme` while keeping only `<data>/user/`; pass `--purge` to delete `<data>` (including `user/`) and any legacy `~/.gemini/antigravity/agytheme` directory as well.
 
 ## 8. Security
 
 - **MCP App Studio** (`agytheme mcp`) communicates strictly over local stdio JSON-RPC managed by Antigravity (no listening socket; opaque-origin iframe with no cookies or storage).
 - **Sidecar Web UI** (`/` Telemetry `AUX_PANE`) binds strictly to `127.0.0.1` with constant-time token/Cookie authentication and strict CSP.
-- `install` enables local CDP (`--remote-debugging-port=0` on launchers; default `9222`/`9223` in `argv.json`); `uninstall` strips AgyTheme's default ports.
+- `install` never mutates original shortcuts or `argv.json` by default; users explicitly create a dedicated AgyTheme shortcut with ephemeral `--remote-debugging-port=0` from Studio Settings (or `--with-launcher`) and/or opt into guarded cold-start `autoRelaunch` (default `false`; reopens once per cold start/update and backs off for an hour if a relaunch was never confirmed; `--legacy-argv` optionally enables `9222`/`9223` in `argv.json`). An ephemeral lease watchdog automatically tears down injected UI and private `localStorage` keys if the plugin is disabled or removed in Antigravity.
 - `autoUpdate` defaults to `false` (no background network calls); updates only download from official GitHub Releases over HTTPS with SHA-256 verification.
 - `user/custom.js` runs with full workbench privileges (`new Function`); use `AGY verify --safe-mode` to recover. Full details: [references/troubleshooting.md](references/troubleshooting.md).

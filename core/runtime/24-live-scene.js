@@ -47,11 +47,12 @@
       premultiplyAlpha: false,
       staticIdle: false,
       staticScale: 1,
-      idleMs: 100,
-      activeMs: 33,
+      idleMs: 66,
+      activeMs: 24,
       pointerLiveMs: 900,
       timeOffset: 0,
-      artTime: null
+      artTime: null,
+      quality: 2
     };
 
     var mode = 'light';
@@ -320,9 +321,9 @@
       if (nextUni) uni = nextUni;
       if (hasStaticPass(mode, gl)) {
         needsStaticBake = true;
-      } else if (staticTex || staticFbo) {
+      } else {
         needsStaticBake = false;
-        freeStaticFbo();
+        if (staticTex || staticFbo) freeStaticFbo();
       }
     }
 
@@ -373,6 +374,7 @@
       gl.uniform2f(uniformLoc(entry, 'uMouse'), 0.5, 0.5);
       gl.uniform1f(uniformLoc(entry, 'uAct'), 0);
       gl.uniform1f(uniformLoc(entry, 'uDark'), mode === 'dark' ? 1 : 0);
+      gl.uniform1f(uniformLoc(entry, 'uQuality'), cfg.quality);
       for (var k in uni) gl.uniform1f(uniformLoc(entry, k), uni[k]);
       var unit = 0;
       for (var tk in textures) {
@@ -413,6 +415,7 @@
       gl.uniform2f(uniformLoc(entry, 'uMouse'), stillOnly ? 0.5 : ptr.x, stillOnly ? 0.5 : ptr.y);
       gl.uniform1f(uniformLoc(entry, 'uAct'), stillOnly ? 0 : act);
       gl.uniform1f(uniformLoc(entry, 'uDark'), mode === 'dark' ? 1 : 0);
+      gl.uniform1f(uniformLoc(entry, 'uQuality'), cfg.quality);
       for (var k in uni) gl.uniform1f(uniformLoc(entry, k), uni[k]);
       var unit = 0;
       for (var tk in textures) {
@@ -592,12 +595,14 @@
           g.uniform2f(g.getUniformLocation(entry.p, 'uMouse'), 0.5, 0.5);
           g.uniform1f(g.getUniformLocation(entry.p, 'uAct'), 0);
           g.uniform1f(g.getUniformLocation(entry.p, 'uDark'), msg.mode === 'dark' ? 1 : 0);
+          g.uniform1f(g.getUniformLocation(entry.p, 'uQuality'), typeof msg.quality === 'number' ? msg.quality : cfg.quality);
           if (msg.uni) {
             for (var uk in msg.uni) g.uniform1f(g.getUniformLocation(entry.p, uk), msg.uni[uk]);
           }
           g.drawArrays(g.TRIANGLES, 0, 3);
           if (typeof oc.convertToBlob === 'function') {
-            oc.convertToBlob({ type: 'image/webp', quality: 0.85 }).then(function (b) {
+            var wq = typeof msg.webpQ === 'number' && msg.webpQ > 0 && msg.webpQ <= 1 ? msg.webpQ : 0.88;
+            oc.convertToBlob({ type: 'image/webp', quality: wq }).then(function (b) {
               if (b && b.size > 0) { finish(b); return; }
               return oc.convertToBlob({ type: 'image/png' }).then(finish, function () { finish(null); });
             }, function () {
@@ -654,10 +659,11 @@
         cfg.staticIdle = Boolean(msg.staticIdle);
         cfg.staticScale = typeof msg.staticScale === 'number' && msg.staticScale > 0 && msg.staticScale <= 1 ? msg.staticScale : 1;
         cfg.idleMs = typeof msg.idleMs === 'number' && msg.idleMs > 0 ? msg.idleMs : 100;
-        cfg.activeMs = typeof msg.activeMs === 'number' && msg.activeMs > 0 ? msg.activeMs : 33;
+        cfg.activeMs = typeof msg.activeMs === 'number' && msg.activeMs > 0 ? msg.activeMs : 24;
         cfg.pointerLiveMs = typeof msg.pointerLiveMs === 'number' && msg.pointerLiveMs > 0 ? msg.pointerLiveMs : 900;
         cfg.timeOffset = typeof msg.timeOffset === 'number' ? msg.timeOffset : 0;
         cfg.artTime = typeof msg.artTime === 'number' ? msg.artTime : null;
+        cfg.quality = typeof msg.quality === 'number' ? msg.quality : 2;
         canvas = msg.canvas;
         mode = msg.mode === 'dark' ? 'dark' : 'light';
         cw = Math.max(1, msg.w | 0);
@@ -756,7 +762,13 @@
           applyTextures(msg.textures || null, msg.uni || null);
         }
         lastDraw = 0;
-        if (!paused) startLoop();
+        if (msg.forceFirstFrame) {
+          shown = false;
+          paused = false;
+          startLoop();
+        } else if (!paused) {
+          startLoop();
+        }
       } else if (msg.type === 'mode') {
         mode = msg.mode === 'dark' ? 'dark' : 'light';
         if (typeof msg.w === 'number' && msg.w > 0 && typeof msg.h === 'number' && msg.h > 0) {
@@ -774,8 +786,19 @@
           viewDv = msg.view[3];
         }
         if (typeof msg.idleMs === 'number' && msg.idleMs > 0) cfg.idleMs = msg.idleMs;
+        if (typeof msg.activeMs === 'number' && msg.activeMs > 0) cfg.activeMs = msg.activeMs;
+        if (typeof msg.staticScale === 'number' && msg.staticScale > 0 && msg.staticScale <= 1) cfg.staticScale = msg.staticScale;
+        if (typeof msg.quality === 'number') cfg.quality = msg.quality;
         if (typeof msg.stillOnly === 'boolean') stillOnly = msg.stillOnly;
-        if (msg.shaders) shaders[mode] = msg.shaders;
+        if (msg.shaders) {
+          var prevSh = shaders[mode];
+          var shChanged = !prevSh || prevSh.frag !== msg.shaders.frag || prevSh.liveFrag !== msg.shaders.liveFrag || prevSh.staticFrag !== msg.shaders.staticFrag;
+          shaders[mode] = msg.shaders;
+          if (shChanged) {
+            if (programs[mode]) { deleteEntry(gl, programs[mode]); delete programs[mode]; }
+            if (staticPrograms[mode]) { deleteEntry(gl, staticPrograms[mode]); delete staticPrograms[mode]; }
+          }
+        }
         shown = false;
         applyTextures(msg.textures || null, msg.uni || {});
         lastDraw = 0;
@@ -798,7 +821,7 @@
       '#version 300 es',
       'precision highp float;',
       'in vec2 vUv; out vec4 o;',
-      'uniform vec2 uRes; uniform float uTime; uniform float uDpr; uniform vec2 uMouse; uniform float uAct; uniform float uDark;',
+      'uniform vec2 uRes; uniform float uTime; uniform float uDpr; uniform vec2 uMouse; uniform float uAct; uniform float uDark; uniform float uQuality;',
       'vec2 agFragCoord(){ return vUv*uRes; }',
       'float h12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }',
       'vec2 h22(vec2 p){ vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yzx+33.33); return fract((p3.xx+p3.yz)*p3.zy); }',
@@ -1068,11 +1091,66 @@
       return t;
     }
 
+    const SCENE_RES_SCALES = {
+      low: 0.5,
+      medium: 2 / 3,
+      high: 5 / 6,
+      native: 1
+    };
+    const SCENE_QUALITY_PROFILES = {
+      low: {
+        level: 0,
+        idleMul: 2.0,
+        activeMs: 45,
+        staticScale: 0.75,
+        artScale: 0.65,
+        artMaxPx: 1200000,
+        artWebpQ: 0.76,
+        texScale: 0.72,
+        texMaxPx: 1600000
+      },
+      medium: {
+        level: 1,
+        idleMul: 1.0,
+        activeMs: 33,
+        staticScale: 0.9,
+        artScale: 0.8,
+        artMaxPx: 2800000,
+        artWebpQ: 0.84,
+        texScale: 0.86,
+        texMaxPx: 3200000
+      },
+      high: {
+        level: 2,
+        idleMul: 0.5,
+        activeMs: 24,
+        staticScale: 1.0,
+        artScale: 0.92,
+        artMaxPx: 5000000,
+        artWebpQ: 0.9,
+        texScale: 1.0,
+        texMaxPx: 6400000
+      },
+      ultra: {
+        level: 3,
+        idleMul: 0.33,
+        activeMs: 16,
+        staticScale: 1.0,
+        artScale: 1.0,
+        artMaxPx: 9000000,
+        artWebpQ: 0.95,
+        texScale: 1.0,
+        texMaxPx: 10000000
+      }
+    };
+
     return {
       PACK_VS,
       VS,
       HEAD,
       PACK_FS,
+      SCENE_RES_SCALES,
+      SCENE_QUALITY_PROFILES,
       createKit,
       supportsFbo,
       supportsStaticFloat,
@@ -1090,9 +1168,11 @@
     const doc = (safeCtx.root && safeCtx.root.ownerDocument) || (typeof document !== 'undefined' ? document : null);
     const rootEl = safeCtx.root || (doc ? doc.documentElement : null);
     const win = (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
-    const DPR_CAP = 1.5;
-    const MAX_PIXELS = 2400000;
-    const ACTIVE_MS = 33;
+    const SCENE_RES_SCALES = AG_SCENE_GL.SCENE_RES_SCALES;
+    const SCENE_QUALITY_PROFILES = AG_SCENE_GL.SCENE_QUALITY_PROFILES;
+    const DPR_HARD_CAP = 3;
+    const MAX_PIXELS_GUARD = 16000000;
+    const MAX_EDGE_GUARD = 5120;
     const POINTER_LIVE_MS = 900;
     const REBUILD_TOLERANCE = 0.06;
     const MIN_W = 420;
@@ -1103,16 +1183,61 @@
     const WORKER_HANDSHAKE_MS = 1800;
     const REUSE_ON_RESIZE = Boolean(spec.reuseOnResize);
     const STATIC_IDLE = Boolean(spec.staticIdle);
-    function idleMs(m) {
-      const v = typeof spec.idleMs === 'function' ? spec.idleMs(m) : spec.idleMs;
-      return typeof v === 'number' && v > 0 ? v : 100;
-    }
 
     const PACK_VS = AG_SCENE_GL.PACK_VS;
     const VS = AG_SCENE_GL.VS;
     const HEAD = AG_SCENE_GL.HEAD;
     const PACK_FS = AG_SCENE_GL.PACK_FS;
     const kit = AG_SCENE_GL.createKit(doc);
+
+    function attr(el, name) {
+      try {
+        return el && el.getAttribute ? el.getAttribute(name) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function readSceneResolution() {
+      const raw = String(attr(rootEl, 'data-ag-scene-res') || '').trim().toLowerCase();
+      return Object.prototype.hasOwnProperty.call(SCENE_RES_SCALES, raw) ? raw : 'native';
+    }
+
+    function readSceneQuality() {
+      const raw = String(attr(rootEl, 'data-ag-scene-quality') || '').trim().toLowerCase();
+      return Object.prototype.hasOwnProperty.call(SCENE_QUALITY_PROFILES, raw) ? raw : 'high';
+    }
+
+    let sceneResKey = readSceneResolution();
+    let sceneQualityKey = readSceneQuality();
+    let sceneQualityProfile = SCENE_QUALITY_PROFILES[sceneQualityKey];
+    let sceneQualityLevel = sceneQualityProfile.level;
+
+    function syncKitQuality() {
+      kit.quality = sceneQualityLevel;
+      kit.qualityName = sceneQualityKey;
+      kit.resolution = sceneResKey;
+      kit.resScale = SCENE_RES_SCALES[sceneResKey] || SCENE_RES_SCALES.native;
+      kit.texScale = sceneQualityProfile.texScale;
+      kit.texMaxPixels = sceneQualityProfile.texMaxPx;
+    }
+    syncKitQuality();
+
+    function idleMs(m) {
+      const v = typeof spec.idleMs === 'function' ? spec.idleMs(m, sceneQualityLevel) : spec.idleMs;
+      const base = typeof v === 'number' && v > 0 ? v : 100;
+      return Math.max(16, Math.round(base * sceneQualityProfile.idleMul));
+    }
+
+    function activeMs() {
+      return sceneQualityProfile.activeMs;
+    }
+
+    function staticScaleFor(m) {
+      const raw = typeof spec.staticScale === 'function' ? spec.staticScale(m, sceneQualityLevel) : spec.staticScale;
+      const base = typeof raw === 'number' && raw > 0 && raw <= 1 ? raw : 1;
+      return Math.max(0.5, Math.min(1, base * sceneQualityProfile.staticScale));
+    }
 
     let mode = safeCtx.mode === 'dark' ? 'dark' : 'light';
     let mounted = false;
@@ -1151,6 +1276,8 @@
     let workerSeq = 0;
     let workerModeSeq = 0;
     let workerModePending = false;
+    let workerResizeSeq = 0;
+    let workerResizePending = false;
     let workerPaused = false;
     let workerArtSeq = 0;
     const workerArtCallbacks = Object.create(null);
@@ -1245,7 +1372,7 @@
     let lastSidebarArtPos = '';
     let dpr = 1;
     let rect = { left: 0, top: 0, width: 1, height: 1 };
-    const frameCtx = { mode: mode, w: 0, h: 0, dpr: 1, time: 0, mouse: null, act: 0, still: false };
+    const frameCtx = { mode: mode, w: 0, h: 0, dpr: 1, time: 0, mouse: null, act: 0, still: false, quality: sceneQualityLevel };
     const NEUTRAL_PTR = { tx: 0.5, ty: 0.5, x: 0.5, y: 0.5, last: -1e9 };
 
     let rafId = 0;
@@ -1253,8 +1380,6 @@
     let stillOnly = false;
     let lastDraw = 0;
     let lastTick = 0;
-    const ART_W = 960;
-    const ART_H = 600;
     const ART_DELAY_MS = 900;
     function readWindowSize(fallbackW, fallbackH) {
       const w = Math.max(1, (win && win.innerWidth) || fallbackW || 1);
@@ -1262,9 +1387,13 @@
       return { w, h };
     }
     function computeCanvasMetrics(w, h) {
-      const rawDpr = Math.min(DPR_CAP, Math.max(1, (win && win.devicePixelRatio) || 1));
+      const rawDpr = Math.min(DPR_HARD_CAP, Math.max(1, (win && win.devicePixelRatio) || 1));
+      const scale = SCENE_RES_SCALES[sceneResKey] || SCENE_RES_SCALES.native;
       const area = Math.max(1, w * h);
-      const nextDpr = Math.max(1, Math.min(rawDpr, Math.sqrt(MAX_PIXELS / area)));
+      const maxEdge = Math.max(1, w, h);
+      const capByArea = Math.sqrt(MAX_PIXELS_GUARD / area);
+      const capByEdge = MAX_EDGE_GUARD / maxEdge;
+      const nextDpr = Math.max(0.5, Math.min(rawDpr * scale, capByArea, capByEdge));
       return {
         w: Math.max(1, Math.round(w * nextDpr)),
         h: Math.max(1, Math.round(h * nextDpr)),
@@ -1273,12 +1402,25 @@
     }
     function computeArtSize() {
       const ws = readWindowSize(rect.width, rect.height);
+      const full = computeCanvasMetrics(ws.w, ws.h);
+      const qp = sceneQualityProfile;
+      const rawW = full.w * qp.artScale;
+      const rawH = full.h * qp.artScale;
+      const area = Math.max(1, rawW * rawH);
+      const areaScale = area > qp.artMaxPx ? Math.sqrt(qp.artMaxPx / area) : 1;
+      const edgeScale = Math.min(1, 3200 / Math.max(1, rawW, rawH));
+      const s = Math.min(areaScale, edgeScale);
+      const aw = Math.max(320, Math.round(rawW * s));
+      const ah = Math.max(200, Math.round(rawH * s));
       const aspect = Math.max(0.4, Math.min(3.5, ws.w / Math.max(1, ws.h)));
-      const area = ART_W * ART_H;
-      const aw = Math.max(320, Math.min(1440, Math.round(Math.sqrt(area * aspect))));
-      const ah = Math.max(200, Math.min(1080, Math.round(aw / aspect)));
       // Scale uDpr so R = uRes / uDpr matches the window's CSS pixels on both still and live canvases.
-      return { w: aw, h: ah, dpr: aw / Math.max(1, ws.w), bucket: Math.round(aspect * 50) };
+      return {
+        w: aw,
+        h: ah,
+        dpr: aw / Math.max(1, ws.w),
+        webpQ: qp.artWebpQ,
+        bucket: Math.round(aspect * 50) + ':' + aw + 'x' + ah
+      };
     }
     const artStore = win ? (win.__agSceneArtStore = win.__agSceneArtStore || Object.create(null)) : Object.create(null);
     function revokeBlobUrl(url) {
@@ -1299,16 +1441,24 @@
     const artCache = {
       key(m) {
         const sz = computeArtSize();
-        const fragLen = typeof spec.fragment === 'function' ? String(spec.fragment(m)).length : 0;
-        const statLen = typeof spec.staticFragment === 'function' ? String(spec.staticFragment(m)).length : 0;
-        return SCENE_CACHE_VER + ':' + spec.id + ':' + m + ':' + sz.bucket + ':' + fragLen + ':' + statLen;
+        const fragLen = typeof spec.fragment === 'function' ? String(spec.fragment(m, sceneQualityLevel)).length : 0;
+        const statLen = typeof spec.staticFragment === 'function' ? String(spec.staticFragment(m, sceneQualityLevel)).length : 0;
+        return SCENE_CACHE_VER + ':' + spec.id + ':' + m + ':' + sceneResKey + ':' + sceneQualityKey + ':' + sz.bucket + ':' + fragLen + ':' + statLen;
       },
       get(m) { return artStore[this.key(m)] || ''; },
       set(m, v, k) {
         const key = k || this.key(m);
         const prev = artStore[key];
         if (prev && prev !== v) revokeBlobUrl(prev);
+        delete artStore[key];
         artStore[key] = v;
+        const keys = Object.keys(artStore);
+        while (keys.length > 6) {
+          const oldest = keys.shift();
+          if (!oldest || oldest === key || oldest === artAppliedKey) continue;
+          revokeBlobUrl(artStore[oldest]);
+          delete artStore[oldest];
+        }
       }
     };
     let artTimer = 0;
@@ -1322,14 +1472,6 @@
 
     function clock() {
       return win && win.performance && typeof win.performance.now === 'function' ? win.performance.now() : Date.now();
-    }
-
-    function attr(el, name) {
-      try {
-        return el && el.getAttribute ? el.getAttribute(name) : null;
-      } catch (e) {
-        return null;
-      }
     }
 
     function getBody() {
@@ -1455,7 +1597,7 @@
         get getExtension() { touched = true; return undefined; }
       };
       try {
-        spec.warmup(spy, m);
+        spec.warmup(spy, m, sceneQualityLevel);
       } catch (e) {
         return true;
       }
@@ -1481,9 +1623,9 @@
 
     function shadersForMode(m) {
       return {
-        frag: typeof spec.fragment === 'function' ? spec.fragment(m) : '',
-        liveFrag: typeof spec.liveFragment === 'function' ? spec.liveFragment(m) : '',
-        staticFrag: typeof spec.staticFragment === 'function' ? spec.staticFragment(m) : ''
+        frag: typeof spec.fragment === 'function' ? spec.fragment(m, sceneQualityLevel) : '',
+        liveFrag: typeof spec.liveFragment === 'function' ? spec.liveFragment(m, sceneQualityLevel) : '',
+        staticFrag: typeof spec.staticFragment === 'function' ? spec.staticFragment(m, sceneQualityLevel) : ''
       };
     }
 
@@ -1643,6 +1785,8 @@
       workerSeq++;
       workerModeSeq++;
       workerModePending = false;
+      workerResizeSeq++;
+      workerResizePending = false;
       clearWorkerReadyTimer();
       failWorkerArtCallbacks(false);
       const oldW = worker;
@@ -1808,10 +1952,25 @@
         syncRafId = null;
       }
       if (!mounted) return;
+      const nextResKey = readSceneResolution();
+      const nextQualityKey = readSceneQuality();
+      const prefsChanged = nextResKey !== sceneResKey || nextQualityKey !== sceneQualityKey;
+      if (prefsChanged) {
+        sceneResKey = nextResKey;
+        sceneQualityKey = nextQualityKey;
+        sceneQualityProfile = SCENE_QUALITY_PROFILES[sceneQualityKey];
+        sceneQualityLevel = sceneQualityProfile.level;
+        syncKitQuality();
+      }
       const info = readInfo();
       if (!info.plugin) {
         syncSidebarOffset();
-        if (!artCache.get(mode) && !artTimer && !artIdleId && !artBusy) scheduleArt();
+        const cachedArt = artCache.get(mode);
+        if (cachedArt) {
+          if (artAppliedKey !== artCache.key(mode)) applyArt();
+        } else if (!artTimer && !artIdleId && !artBusy) {
+          scheduleArt();
+        }
       }
       dialogPaused = Boolean(info.dialog);
       observeMainHost(info.main);
@@ -1868,13 +2027,13 @@
       clearSettleTimer();
       lastBlockReason = '';
       rect = { left: r.left, top: r.top, width: r.width, height: r.height };
-      show(info.main, r.width, r.height);
+      show(info.main, r.width, r.height, prefsChanged);
     }
 
     const supportsFbo = AG_SCENE_GL.supportsFbo;
 
     function hasStaticPass(m, g) {
-      return Boolean(staticFloatOk && typeof spec.staticFragment === 'function' && spec.staticFragment(m) && supportsFbo(g));
+      return Boolean(staticFloatOk && typeof spec.staticFragment === 'function' && spec.staticFragment(m, sceneQualityLevel) && supportsFbo(g));
     }
 
     const linkProgram = AG_SCENE_GL.linkProgram;
@@ -1882,17 +2041,32 @@
     const compile = AG_SCENE_GL.compile;
 
     function programFor(m) {
-      if (programs[m]) return programs[m];
       const useStatic = hasStaticPass(m, gl);
-      const src = useStatic && typeof spec.liveFragment === 'function' ? spec.liveFragment(m) : spec.fragment(m);
-      programs[m] = linkProgram(gl, src);
-      return programs[m];
+      const src = useStatic && typeof spec.liveFragment === 'function'
+        ? spec.liveFragment(m, sceneQualityLevel)
+        : spec.fragment(m, sceneQualityLevel);
+      if (programs[m] && programs[m].src === src) return programs[m];
+      if (programs[m]) {
+        deleteEntry(programs[m]);
+        delete programs[m];
+      }
+      const entry = linkProgram(gl, src);
+      entry.src = src;
+      programs[m] = entry;
+      return entry;
     }
 
     function staticProgramFor(m) {
-      if (staticPrograms[m]) return staticPrograms[m];
-      staticPrograms[m] = linkProgram(gl, spec.staticFragment(m));
-      return staticPrograms[m];
+      const src = spec.staticFragment(m, sceneQualityLevel);
+      if (staticPrograms[m] && staticPrograms[m].src === src) return staticPrograms[m];
+      if (staticPrograms[m]) {
+        deleteEntry(staticPrograms[m]);
+        delete staticPrograms[m];
+      }
+      const entry = linkProgram(gl, src);
+      entry.src = src;
+      staticPrograms[m] = entry;
+      return entry;
     }
 
     function uniformLoc(entry, name) {
@@ -1988,7 +2162,7 @@
     }
 
     function buildMatchesSize(b, wPx, hPx) {
-      if (!b || b.mode !== mode) return false;
+      if (!b || b.mode !== mode || b.quality !== sceneQualityKey) return false;
       if (REUSE_ON_RESIZE) {
         const curAsp = wPx / Math.max(1, hPx);
         const oldAsp = b.w / Math.max(1, b.h);
@@ -2002,14 +2176,14 @@
 
     function ensureBuiltCache(wPx, hPx, nextDpr, targetMode) {
       let cache = getBuildCache(targetMode);
-      const matches = cache && cache.mode === targetMode && (
+      const matches = cache && cache.mode === targetMode && cache.quality === sceneQualityKey && (
         REUSE_ON_RESIZE
           ? wPx <= cache.w * 1.25 && hPx <= cache.h * 1.25 && Math.abs(wPx / Math.max(1, hPx) - cache.w / Math.max(1, cache.h)) / Math.max(0.1, cache.w / Math.max(1, cache.h)) <= 0.22
           : Math.abs(wPx - cache.w) / Math.max(1, cache.w) <= REBUILD_TOLERANCE && Math.abs(hPx - cache.h) / Math.max(1, cache.h) <= REBUILD_TOLERANCE
       );
       if (!matches) {
         const out = typeof spec.build === 'function' ? spec.build(wPx, hPx, nextDpr, targetMode, kit) || {} : {};
-        cache = { w: wPx, h: hPx, mode: targetMode, tex: out.tex || {}, uni: out.uni || {} };
+        cache = { w: wPx, h: hPx, mode: targetMode, quality: sceneQualityKey, tex: out.tex || {}, uni: out.uni || {} };
         setBuildCache(targetMode, cache);
       }
       return cache;
@@ -2023,7 +2197,7 @@
       pendingSize = null;
     }
 
-    function sendWorkerResize(nw, nh, nfw, nfh, nextDpr) {
+    function sendWorkerResize(nw, nh, nfw, nfh, nextDpr, forceFirstFrame) {
       cw = nw;
       ch = nh;
       fullW = nfw;
@@ -2031,21 +2205,55 @@
       dpr = nextDpr;
       const view = [viewU, viewV, viewDu, viewDv];
       const stale = !buildMatchesSize(built, fullW, fullH);
+      const resizeGen = ++workerResizeSeq;
+      const wantFirstFrame = Boolean(forceFirstFrame) && !(doc && doc.hidden) && !dialogPaused;
       if (!stale) {
-        try { worker.postMessage({ type: 'resize', w: cw, h: ch, fullW: fullW, fullH: fullH, dpr: dpr, view: view }); } catch (e) {}
+        workerResizePending = false;
+        try {
+          worker.postMessage({
+            type: 'resize',
+            w: nw,
+            h: nh,
+            fullW: nfw,
+            fullH: nfh,
+            dpr: nextDpr,
+            view: view,
+            forceFirstFrame: wantFirstFrame
+          });
+          if (wantFirstFrame) workerPaused = false;
+        } catch (e) {}
         return;
       }
-      const cache = ensureBuiltCache(fullW, fullH, dpr, mode);
-      built = { w: cache.w, h: cache.h, mode: mode, uni: cache.uni };
+      const cache = ensureBuiltCache(nfw, nfh, nextDpr, mode);
+      built = { w: cache.w, h: cache.h, mode: mode, quality: sceneQualityKey, uni: cache.uni };
       const wRef = worker;
       const gen = workerSeq;
+      workerResizePending = true;
       serializeTextures(cache.tex, function (texDescs, transfer) {
-        if (!mounted || worker !== wRef || gen !== workerSeq || !texDescs) {
+        if (!mounted || worker !== wRef || gen !== workerSeq || resizeGen !== workerResizeSeq || !texDescs) {
+          if (worker === wRef && gen === workerSeq && resizeGen === workerResizeSeq) workerResizePending = false;
           closeSerializedTextures(texDescs);
           return;
         }
+        workerResizePending = false;
+        const drawNow = Boolean(forceFirstFrame) && !(doc && doc.hidden) && !dialogPaused;
         try {
-          worker.postMessage({ type: 'resize', w: cw, h: ch, fullW: fullW, fullH: fullH, dpr: dpr, view: view, uni: cache.uni, textures: texDescs }, transfer);
+          worker.postMessage(
+            {
+              type: 'resize',
+              w: nw,
+              h: nh,
+              fullW: nfw,
+              fullH: nfh,
+              dpr: nextDpr,
+              view: view,
+              uni: cache.uni,
+              textures: texDescs,
+              forceFirstFrame: drawNow
+            },
+            transfer
+          );
+          if (drawNow) workerPaused = false;
         } catch (e) {
           closeSerializedTextures(texDescs);
         }
@@ -2053,6 +2261,8 @@
     }
 
     function sendWorkerMode(nextMode, nw, nh, nfw, nfh, nextDpr) {
+      workerResizeSeq++;
+      workerResizePending = false;
       if (typeof nw === 'number' && nw > 0 && typeof nh === 'number' && nh > 0) {
         cw = nw;
         ch = nh;
@@ -2062,7 +2272,7 @@
       }
       const view = [viewU, viewV, viewDu, viewDv];
       const cache = ensureBuiltCache(fullW, fullH, dpr, nextMode);
-      built = { w: cache.w, h: cache.h, mode: nextMode, uni: cache.uni };
+      built = { w: cache.w, h: cache.h, mode: nextMode, quality: sceneQualityKey, uni: cache.uni };
       const wRef = worker;
       const gen = workerSeq;
       const modeGen = ++workerModeSeq;
@@ -2087,6 +2297,9 @@
               dpr: dpr,
               view: view,
               idleMs: idleMs(nextMode),
+              activeMs: activeMs(),
+              staticScale: staticScaleFor(nextMode),
+              quality: sceneQualityLevel,
               stillOnly: stillOnly,
               shaders: shadersForMode(nextMode),
               uni: cache.uni,
@@ -2147,6 +2360,8 @@
       workerReady = false;
       workerModeSeq++;
       workerModePending = false;
+      workerResizeSeq++;
+      workerResizePending = false;
       workerPaused = Boolean(doc && doc.hidden);
       host = main;
       shown = false;
@@ -2211,7 +2426,7 @@
 
       clearWorkerReadyTimer();
       const cache = ensureBuiltCache(fullW, fullH, dpr, mode);
-      built = { w: cache.w, h: cache.h, mode: mode, uni: cache.uni };
+      built = { w: cache.w, h: cache.h, mode: mode, quality: sceneQualityKey, uni: cache.uni };
       const initView = [viewU, viewV, viewDu, viewDv];
       serializeTextures(cache.tex, function (texDescs, transfer) {
         if (!mounted || worker !== w || gen !== workerSeq) {
@@ -2236,9 +2451,10 @@
               mode: mode,
               premultiplyAlpha: Boolean(spec.premultiplyAlpha),
               staticIdle: STATIC_IDLE,
-              staticScale: typeof spec.staticScale === 'number' ? spec.staticScale : 1,
+              staticScale: staticScaleFor(mode),
+              quality: sceneQualityLevel,
               idleMs: idleMs(mode),
-              activeMs: ACTIVE_MS,
+              activeMs: activeMs(),
               pointerLiveMs: POINTER_LIVE_MS,
               timeOffset: spec.timeOffset || 0,
               artTime: typeof spec.artTime === 'number' ? spec.artTime : null,
@@ -2281,7 +2497,7 @@
       const stale = !buildMatchesSize(built, fullW, fullH);
       if (stale) needsBuild = true;
       if (hasStaticPass(mode, gl)) {
-        const sScale = typeof spec.staticScale === 'number' && spec.staticScale > 0 && spec.staticScale <= 1 ? spec.staticScale : 1;
+        const sScale = staticScaleFor(mode);
         const wantSW = Math.max(1, Math.round(fullW * sScale));
         const wantSH = Math.max(1, Math.round(fullH * sScale));
         if (stale || !staticTex || wantSW !== staticW || wantSH !== staticH) {
@@ -2293,7 +2509,7 @@
       }
     }
 
-    function show(main, w, h) {
+    function show(main, w, h, immediatePrefs) {
       if (glFailed) return;
       if (lostAt) {
         if (Date.now() - lostAt < LOST_RETRY_MS) return;
@@ -2314,12 +2530,17 @@
       const nextDpr = fullMetrics.dpr;
       const nfw = fullMetrics.w;
       const nfh = fullMetrics.h;
-      const nw = Math.max(1, Math.round(w * nextDpr));
-      const nh = Math.max(1, Math.round(h * nextDpr));
-      const nextU = rect.left / winW;
-      const nextV = 1 - (rect.top + rect.height) / winH;
-      const nextDu = rect.width / winW;
-      const nextDv = rect.height / winH;
+      // Snap sub-viewport to integer texels of the full-window grid so uStatic samples exact texel centers.
+      const x0 = Math.max(0, Math.min(nfw - 1, Math.round((rect.left / winW) * nfw)));
+      const x1 = Math.max(x0 + 1, Math.min(nfw, Math.round(((rect.left + rect.width) / winW) * nfw)));
+      const yTop = Math.max(0, Math.min(nfh - 1, Math.round((rect.top / winH) * nfh)));
+      const yBot = Math.max(yTop + 1, Math.min(nfh, Math.round(((rect.top + rect.height) / winH) * nfh)));
+      const nw = x1 - x0;
+      const nh = yBot - yTop;
+      const nextU = x0 / nfw;
+      const nextV = (nfh - yBot) / nfh;
+      const nextDu = nw / nfw;
+      const nextDv = nh / nfh;
       const viewChanged =
         Math.abs(nextU - viewU) > 1e-4 ||
         Math.abs(nextV - viewV) > 1e-4 ||
@@ -2379,12 +2600,13 @@
       stillOnly = isReducedMotion();
 
       if (worker) {
-        const modeChanged = Boolean(built && built.mode !== mode);
-        if (modeChanged) {
+        let resizeTriggeredFrame = false;
+        const modeOrQualityChanged = Boolean(built && (built.mode !== mode || built.quality !== sceneQualityKey));
+        if (modeOrQualityChanged) {
           clearResizeTimer();
           sendWorkerMode(mode, nw, nh, nfw, nfh, nextDpr);
         } else if (fullChanged) {
-          if (shown && built && fullW > 0 && fullH > 0 && win && typeof win.setTimeout === 'function') {
+          if (!immediatePrefs && shown && built && fullW > 0 && fullH > 0 && win && typeof win.setTimeout === 'function') {
             pendingSize = { w: nw, h: nh, fw: nfw, fh: nfh, dpr: nextDpr };
             if (resizeDebounceTimer) { try { win.clearTimeout(resizeDebounceTimer); } catch (e) {} }
             resizeDebounceTimer = win.setTimeout(function () {
@@ -2392,25 +2614,32 @@
               if (!mounted || !worker || !pendingSize) return;
               const ps = pendingSize;
               pendingSize = null;
-              sendWorkerResize(ps.w, ps.h, ps.fw, ps.fh, ps.dpr);
+              sendWorkerResize(ps.w, ps.h, ps.fw, ps.fh, ps.dpr, false);
               if (workerReady && !artCache.get(mode) && !artTimer && !artIdleId && !artBusy) scheduleArt();
               if (!(doc && doc.hidden) && !dialogPaused && focused) postWorkerResume(true, false);
             }, RESIZE_DEBOUNCE_MS);
           } else {
             clearResizeTimer();
-            sendWorkerResize(nw, nh, nfw, nfh, nextDpr);
+            resizeTriggeredFrame = Boolean((immediatePrefs || !shown || freshlyAttached || focused) && !dialogPaused);
+            sendWorkerResize(nw, nh, nfw, nfh, nextDpr, resizeTriggeredFrame);
           }
         } else if (canvasChanged || viewChanged) {
           // Sidebar toggle/resize only changes the visible sub-rect while full-window textures and uStatic stay valid.
           clearResizeTimer();
-          sendWorkerResize(nw, nh, nfw, nfh, nextDpr);
+          resizeTriggeredFrame = Boolean((immediatePrefs || !shown || freshlyAttached || focused) && !dialogPaused);
+          sendWorkerResize(nw, nh, nfw, nfh, nextDpr, resizeTriggeredFrame);
         } else {
           clearResizeTimer();
         }
         if (doc && doc.hidden) {
           postWorkerPause();
-        } else if (workerModePending) {
-          // Wait for async sendWorkerMode() to post the new mode before drawing.
+        } else if (workerModePending || workerResizePending) {
+          // Wait for async sendWorkerMode()/sendWorkerResize() to post updated textures before drawing.
+        } else if (resizeTriggeredFrame) {
+          // sendWorkerResize() already requested one refreshed frame with forceFirstFrame.
+        } else if (immediatePrefs && !dialogPaused) {
+          // Draw one refreshed frame immediately even if focus sits inside the Studio side pane.
+          postWorkerResume(true, true);
         } else if ((dialogPaused && shown) || (!focused && shown)) {
           postWorkerPause();
         } else if (!shown || freshlyAttached || (!dialogPaused && focused)) {
@@ -2421,7 +2650,7 @@
       }
 
       if (fullChanged) {
-        if (shown && built && fullW > 0 && fullH > 0 && win && typeof win.setTimeout === 'function') {
+        if (!immediatePrefs && shown && built && fullW > 0 && fullH > 0 && win && typeof win.setTimeout === 'function') {
           pendingSize = { w: nw, h: nh, fw: nfw, fh: nfh, dpr: nextDpr };
           if (resizeDebounceTimer) {
             try { win.clearTimeout(resizeDebounceTimer); } catch (e) {}
@@ -2450,7 +2679,7 @@
         const stale = !buildMatchesSize(built, fullW, fullH);
         if (stale) needsBuild = true;
         if (hasStaticPass(mode, gl)) {
-          const sScale = typeof spec.staticScale === 'number' && spec.staticScale > 0 && spec.staticScale <= 1 ? spec.staticScale : 1;
+          const sScale = staticScaleFor(mode);
           const wantSW = Math.max(1, Math.round(fullW * sScale));
           const wantSH = Math.max(1, Math.round(fullH * sScale));
           if (stale || !staticTex || wantSW !== staticW || wantSH !== staticH) {
@@ -2469,7 +2698,7 @@
         stopLoop();
         return;
       }
-      const needsFrame = !shown || needsBuild || needsStaticBake || needsResize || viewChanged || canvasChanged || (fullChanged && !pendingSize);
+      const needsFrame = !shown || Boolean(immediatePrefs) || needsBuild || needsStaticBake || needsResize || viewChanged || canvasChanged || (fullChanged && !pendingSize);
       if (needsFrame) lastDraw = 0;
       if ((!focused || dialogPaused) && !needsFrame) {
         stopLoop();
@@ -2524,7 +2753,7 @@
         freeStaticFbo();
         return;
       }
-      const scale = typeof spec.staticScale === 'number' && spec.staticScale > 0 && spec.staticScale <= 1 ? spec.staticScale : 1;
+      const scale = staticScaleFor(mode);
       const sw = Math.max(1, Math.round(fullW * scale));
       const sh = Math.max(1, Math.round(fullH * scale));
       if (!staticTex || !staticFbo || staticW !== sw || staticH !== sh) {
@@ -2565,6 +2794,7 @@
       gl.uniform2f(uniformLoc(entry, 'uMouse'), 0.5, 0.5);
       gl.uniform1f(uniformLoc(entry, 'uAct'), 0);
       gl.uniform1f(uniformLoc(entry, 'uDark'), mode === 'dark' ? 1 : 0);
+      gl.uniform1f(uniformLoc(entry, 'uQuality'), sceneQualityLevel);
       for (const k in built.uni) gl.uniform1f(uniformLoc(entry, k), built.uni[k]);
       let unit = 0;
       for (const k in textures) {
@@ -2582,12 +2812,14 @@
       freeTextures();
       const cache = ensureBuiltCache(fullW, fullH, dpr, mode);
       for (const k in cache.tex) textures[k] = upload(cache.tex[k]);
-      built = { w: cache.w, h: cache.h, mode, uni: cache.uni };
+      built = { w: cache.w, h: cache.h, mode, quality: sceneQualityKey, uni: cache.uni };
       if (hasStaticPass(mode, gl)) needsStaticBake = true;
       else if (staticTex || staticFbo) freeStaticFbo();
     }
 
-    function encodeCanvasArt(cv, onDone) {
+    function encodeCanvasArt(cv, onDone, webpQ) {
+      const q = typeof webpQ === 'number' && webpQ > 0 && webpQ <= 1 ? webpQ : 0.88;
+      const jq = Math.min(0.95, q + 0.04);
       try {
         if (typeof cv.toBlob === 'function' && win && win.URL && typeof win.URL.createObjectURL === 'function') {
           cv.toBlob(function (blob) {
@@ -2600,16 +2832,16 @@
                   try { onDone(win.URL.createObjectURL(jb)); return; } catch (e) {}
                 }
                 onDone('');
-              }, 'image/jpeg', 0.78);
+              }, 'image/jpeg', jq);
             } catch (e) {
               onDone('');
             }
-          }, 'image/webp', 0.72);
+          }, 'image/webp', q);
           return;
         }
         if (typeof cv.toDataURL === 'function') {
-          let url = cv.toDataURL('image/webp', 0.72);
-          if (url.indexOf('data:image/webp') !== 0) url = cv.toDataURL('image/jpeg', 0.78);
+          let url = cv.toDataURL('image/webp', q);
+          if (url.indexOf('data:image/webp') !== 0) url = cv.toDataURL('image/jpeg', jq);
           onDone(url || '');
           return;
         }
@@ -2654,6 +2886,7 @@
       frameCtx.mouse = useNeutral ? NEUTRAL_PTR : ptr;
       frameCtx.act = useNeutral ? 0 : act;
       frameCtx.still = useNeutral ? true : stillOnly;
+      frameCtx.quality = sceneQualityLevel;
       const extra = runPrepass(gl, frameCtx);
       if (extra === false) return false;
       if (canvas && (needsResize || canvas.width !== cw || canvas.height !== ch)) {
@@ -2671,6 +2904,7 @@
       gl.uniform2f(uniformLoc(entry, 'uMouse'), useNeutral ? 0.5 : ptr.x, useNeutral ? 0.5 : ptr.y);
       gl.uniform1f(uniformLoc(entry, 'uAct'), useNeutral ? 0 : act);
       gl.uniform1f(uniformLoc(entry, 'uDark'), mode === 'dark' ? 1 : 0);
+      gl.uniform1f(uniformLoc(entry, 'uQuality'), sceneQualityLevel);
       for (const k in built.uni) gl.uniform1f(uniformLoc(entry, k), built.uni[k]);
       let unit = 0;
       for (const k in textures) {
@@ -2731,7 +2965,8 @@
         }
         settled = !live && act === 0 && ptrSettled;
         const active = live || act > 0 || !ptrSettled;
-        const budget = active ? ACTIVE_MS : idleMs(mode);
+        const activeBudget = activeMs();
+        const budget = active ? activeBudget : idleMs(mode);
         if (stillOnly || !focused || dialogPaused || !shown || needsResize || now - lastDraw >= budget - 2) {
           lastDraw = now;
           pending = !draw(now);
@@ -2759,7 +2994,7 @@
       if (settled && shown && hasTimers) {
         scheduleIdle(idleMs(mode));
       } else if (shown && hasTimers) {
-        scheduleIdle(Math.max(12, ACTIVE_MS - 12));
+        scheduleIdle(Math.max(12, activeMs() - 12));
       } else {
         schedule();
       }
@@ -2848,6 +3083,8 @@
       workerSeq++;
       workerModeSeq++;
       workerModePending = false;
+      workerResizeSeq++;
+      workerResizePending = false;
       failWorkerArtCallbacks(true);
       if (gl) {
         releasePrepass(gl);
@@ -3019,7 +3256,7 @@
           try {
             rootAttrObserver.observe(rootEl, {
               attributes: true,
-              attributeFilter: ['data-has-browser-hole', 'data-ag-dynamic-bg']
+              attributeFilter: ['data-has-browser-hole', 'data-ag-dynamic-bg', 'data-ag-scene-res', 'data-ag-scene-quality']
             });
           } catch (e) {}
         }
@@ -3233,10 +3470,11 @@
         g.uniform2f(g.getUniformLocation(p, 'uMouse'), 0.5, 0.5);
         g.uniform1f(g.getUniformLocation(p, 'uAct'), 0);
         g.uniform1f(g.getUniformLocation(p, 'uDark'), m === 'dark' ? 1 : 0);
+        g.uniform1f(g.getUniformLocation(p, 'uQuality'), sceneQualityLevel);
         const uni = out.uni || {};
         for (const k in uni) g.uniform1f(g.getUniformLocation(p, k), uni[k]);
         g.drawArrays(g.TRIANGLES, 0, 3);
-        encodeCanvasArt(c, finish);
+        encodeCanvasArt(c, finish, art.webpQ);
       }
 
       function attempt() {
@@ -3247,10 +3485,10 @@
         }
         try {
           if (!entry) {
-            entry = linkProgram(g, spec.fragment(m));
+            entry = linkProgram(g, spec.fragment(m, sceneQualityLevel));
             const cached = getBuildCache(m);
             const cachedAspectOk = Boolean(
-              cached && cached.tex && cached.w > 0 && cached.h > 0 &&
+              cached && cached.tex && cached.quality === sceneQualityKey && cached.w > 0 && cached.h > 0 &&
               Math.abs(cached.w / cached.h - aw / ah) <= 0.04
             );
             out = cachedAspectOk ? cached : (typeof spec.build === 'function' ? spec.build(aw, ah, artDpr, m, kit) || {} : {});
@@ -3259,7 +3497,7 @@
             later();
             return;
           }
-          const extra = runPrepass(g, { mode: m, w: aw, h: ah, dpr: artDpr, time: artT, mouse: { x: 0.5, y: 0.5 }, act: 0, still: true, offscreen: true });
+          const extra = runPrepass(g, { mode: m, w: aw, h: ah, dpr: artDpr, time: artT, mouse: { x: 0.5, y: 0.5 }, act: 0, still: true, offscreen: true, quality: sceneQualityLevel });
           if (extra === false) {
             later();
             return;
@@ -3284,7 +3522,7 @@
       const artDpr = art.dpr;
       const cached = getBuildCache(m);
       const cachedAspectOk = Boolean(
-        cached && cached.tex && cached.w > 0 && cached.h > 0 &&
+        cached && cached.tex && cached.quality === sceneQualityKey && cached.w > 0 && cached.h > 0 &&
         Math.abs(cached.w / cached.h - aw / ah) <= 0.04
       );
       const out = cachedAspectOk ? cached : (typeof spec.build === 'function' ? spec.build(aw, ah, artDpr, m, kit) || {} : {});
@@ -3308,8 +3546,10 @@
               w: aw,
               h: ah,
               dpr: artDpr,
+              quality: sceneQualityLevel,
+              webpQ: art.webpQ,
               artTime: artT,
-              frag: spec.fragment(m),
+              frag: spec.fragment(m, sceneQualityLevel),
               uni: out.uni || {},
               textures: texDescs
             },
@@ -3490,6 +3730,11 @@
       return {
         id: spec.id || '',
         mode,
+        resolution: sceneResKey,
+        quality: sceneQualityKey,
+        dpr,
+        fullW,
+        fullH,
         state,
         mounted,
         shown,

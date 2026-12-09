@@ -29,10 +29,11 @@ import (
 )
 
 type persistedState struct {
-	Version        string          `json:"version,omitempty"`
-	PrevVersion    string          `json:"prevVersion,omitempty"`
-	Features       map[string]bool `json:"features,omitempty"`
-	RolledBackFrom string          `json:"rolledBackFrom,omitempty"`
+	Version        string            `json:"version,omitempty"`
+	PrevVersion    string            `json:"prevVersion,omitempty"`
+	Features       map[string]bool   `json:"features,omitempty"`
+	ArgvManaged    map[string]string `json:"argvManaged"`
+	RolledBackFrom string            `json:"rolledBackFrom,omitempty"`
 }
 
 // UpdateLockFile returns the OS advisory lock path shared across Sidecar, MCP Server, and CLI update/install/rollback operations.
@@ -484,7 +485,7 @@ func (u *Updater) runApply(ctx context.Context) error {
 	if err != nil {
 		return u.failApply(fmt.Errorf("创建临时目录失败: %w", err))
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = shared.MoveToTrash(tmpDir) }()
 
 	u.setProgress("downloading", 10, "正在下载更新包…")
 	zipPath := filepath.Join(tmpDir, rel.AssetName)
@@ -530,6 +531,7 @@ func (u *Updater) runApply(ctx context.Context) error {
 	if _, err := installer.WriteMCPConfig(u.cfg.PluginDir, bin, u.cfg.RootDir); err != nil {
 		return u.failApply(fmt.Errorf("更新 MCP 配置失败: %w", err))
 	}
+	installer.CleanupPluginBin(filepath.Dir(bin))
 	releaseLock()
 
 	u.mu.Lock()
@@ -611,6 +613,7 @@ func (u *Updater) Rollback() (RollbackResult, error) {
 	if _, err := installer.WriteMCPConfig(u.cfg.PluginDir, bin, u.cfg.RootDir); err != nil {
 		return RollbackResult{}, fmt.Errorf("重写 MCP 配置失败: %w", err)
 	}
+	installer.CleanupPluginBin(filepath.Dir(bin))
 	releaseLock()
 
 	u.mu.Lock()

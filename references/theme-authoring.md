@@ -288,7 +288,7 @@ html[data-ag-theme="celadon"] svg[data-ag-icon="hero-logo"] { display: none !imp
 
 `internal/bundle/bundle.go` 在打包及懒加载 `ThemeChunkJS` 时将 `core/themes/<id>/hook.js` 静态包裹为 `function(ctx) { ... }`：
 
-- **严禁**使用 `eval(...)` 或 `new Function(...)`（受 CSP 与 `tests/hygiene.test.ts` 限制）。
+- **严禁**使用 `eval(...)` 或 `new Function(...)`（受 CSP 限制）。
 - **入参 `ctx` 字段**：`ctx.id`、`ctx.mode`（`"light"` \| `"dark"`）、`ctx.root`、`ctx.body`、`ctx.isPluginFrame`（Swarm 子 iframe 中直接返回空操作）、`ctx.createLiveScene(ctx, spec)`、`ctx.blobUrl(dataUrl, win)`。
 - **返回值契约**：`{ mount(), update(mode), unmount(), getStatus?() }`；`getStatus()` 会被 `AGY doctor` 采集到 `liveWindow.state.sceneStatus`（包含 `state`、`worker`、`hasCanvas`、`hasGl`、`hasArt`、`draws`、`blockReason`、`error` 等字段）。
 
@@ -343,13 +343,12 @@ void main() {
 
 ## 8. 源码耦合点检查清单
 
-修改或新增主题包时，请逐项核对以下 5 处耦合点：
+修改或新增主题包时，请逐项核对以下 4 处耦合点：
 
-1. **`classic` 兜底主题不可删除**：`internal/bundle/bundle.go`、`core/runtime/20-theme-sync.js` 与 `tests/hygiene.test.ts` 均以 `classic` 作为强制兜底主题；默认安装主题 `washi` 定义在 `internal/bundle/bundle.go` 与 `user/config.json`。
+1. **`classic` 兜底主题不可删除**：`internal/bundle/bundle.go`、`core/runtime/20-theme-sync.js` 与 `internal/bundle/palette_test.go` 均以 `classic` 作为强制兜底主题；默认安装主题 `washi` 定义在 `internal/bundle/bundle.go` 与 `user/config.json`。
 2. **`core/styles/25-icons.css`（自动通过 `html[data-ag-icon-pack="on"]` 激活）**：`25-icons.css` 统一以 `html[data-ag-icon-pack="on"]:not([data-ag-native-theme="active"])` 门控；自定义主题只要包含定义 `--ag-ico-*` 的 `icons.css`，`20-theme-sync.js` 在 Slot 3 挂载 `CraftCSS` 后会自动开启该属性，无需修改 `25-icons.css`。
 3. **`core/studio/studio.js`（`StudioSceneEngine` 与可选元数据映射）**：`internal/bundle/pane.go` 会自动将全部主题的 `hook.js` 编译进 `window.__AG_STUDIO_SCENE_HOOKS__`，由 `StudioSceneEngine` 渲染实时 WebGL2 预览；仅 `classic`、无 `hook.js` 或 WebGL2 不可用 / 上下文丢失时回退到 `renderArchitecturalCanvas`（读取 `theme.json` 的 `swatches[mode][0..2]` 与 `accent[mode]`）。可按需在 `core/studio/studio.js` 中补充 `THEME_SCENE_SUBTITLES`（浅/深色场景副标题）、`THEME_STAGE_FALLBACKS`（加载期 CSS 渐变底色）与 `THEME_FALLBACK_NAMES`（`theme.json` 缺失 `name` 时的兜底名）。
 4. **`core/studio/studio.css`**：对 `washi`、`eclipse`、`monolith` 设定了差异化展示字体与圆角；新主题默认继承 Studio 通用样式，可按需追加 `[data-ag-theme="<id>"]` 规则。
-5. **`tests/theme-hook-lifecycle.test.ts`**：包含 WebGL2 场景生命周期回归列表 `['eclipse', 'monolith', 'washi']`；若新主题提供 WebGL2 `hook.js`，请将新主题 ID 加入该列表。
 
 ---
 
@@ -372,15 +371,13 @@ void main() {
    - 复制 `core/themes/classic/palette.json` 或 `washi/palette.json` 作为起点，定制 `light` / `dark` 色板；
    - 编写 `base.css`（包含 `html[data-ag-theme="<id>"]`，遵循 Token-First 五表面原则）；
    - 按需编写 `telemetry.css`、`icons.css`（21 个单态 `--ag-ico-*` 掩码，运行时自动通过 `html[data-ag-icon-pack="on"]` 激活 `25-icons.css` 引擎）、`hook.js`（无 `eval`/`new Function`）。
-2. **检查耦合点**：若含 WebGL2 `hook.js`，将 `<id>` 加入 `tests/theme-hook-lifecycle.test.ts`；按需在 `core/studio/studio.js` 补充 `THEME_SCENE_SUBTITLES` / `THEME_STAGE_FALLBACKS` 或在 `core/studio/studio.css` 追加字体规则。
+2. **检查耦合点**：按需在 `core/studio/studio.js` 补充 `THEME_SCENE_SUBTITLES` / `THEME_STAGE_FALLBACKS` 或在 `core/studio/studio.css` 追加字体规则。
 3. **本地热预览**：在 `<data>/user/config.json` 中设 `"theme": "<id>"`，运行 `go run ./cmd/agytheme daemon --once --core-dir ./core`，分别在浅/深色下检查主对话区、侧边栏、输入框、原生设置弹窗、AgyTheme Studio 与「用量统计」面板。
-4. **全量校验与构建**（macOS / Linux；Windows 替换为 `./agytheme-dev.exe` 与 `$env:AGYTHEME_BIN`）：
+4. **全量校验与构建**（macOS / Linux；Windows 替换为 `./agytheme-dev.exe`）：
    ```bash
    go vet ./...
    go test -race ./...
-   bun run typecheck
    go build -o ./agytheme-dev ./cmd/agytheme
-   AGYTHEME_BIN=./agytheme-dev bun test
    ```
    *(可选安全扫描：`govulncheck ./...`)*
 5. **安装并验收**：

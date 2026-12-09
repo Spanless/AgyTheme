@@ -157,14 +157,14 @@
       "strong": "#EBBF58"
     },
     "brand": {
-      "primary": "#EE83A0",
+      "primary": "#68C294",
       "primaryForeground": "#121713",
-      "accent": "#EE83A0",
-      "accentHover": "#F796B0",
+      "accent": "#68C294",
+      "accentHover": "#7ED0A6",
       "accentForeground": "#121713",
-      "iconAccent": "#EE83A0",
-      "link": "#F086A2",
-      "linkHover": "#FFA6BE",
+      "iconAccent": "#68C294",
+      "link": "#72CBA0",
+      "linkHover": "#92DDB8",
       "error": "#F47A7A",
       "warning": "#EBBF58",
       "success": "#68C294",
@@ -174,7 +174,7 @@
     "borders": {
       "border": "rgba(211, 219, 208, 0.09)",
       "menu": "rgba(211, 219, 208, 0.12)",
-      "focus": "rgba(235, 191, 88, 0.28)",
+      "focus": "rgba(104, 194, 148, 0.26)",
       "hairline": "rgba(211, 219, 208, 0.09)",
       "hairlineStrong": "rgba(211, 219, 208, 0.15)"
     },
@@ -182,9 +182,9 @@
       "composer": "0 12px 32px -10px rgba(4, 7, 5, 0.62)",
       "composerFocus": "0 16px 40px -10px rgba(4, 7, 5, 0.74)",
       "menu": "0 18px 42px -12px rgba(4, 7, 5, 0.76)",
-      "send": "inset 0 1px 0 rgba(255, 240, 245, 0.34), 0 4px 12px -3px rgba(226, 91, 126, 0.40)",
-      "sendHover": "inset 0 1px 0 rgba(255, 244, 248, 0.44), 0 6px 16px -3px rgba(240, 110, 144, 0.46)",
-      "sendActive": "inset 0 2px 4px rgba(78, 12, 34, 0.52)"
+      "send": "inset 0 1px 0 rgba(236, 252, 244, 0.30), 0 3px 10px -3px rgba(42, 118, 82, 0.38)",
+      "sendHover": "inset 0 1px 0 rgba(242, 255, 248, 0.40), 0 5px 14px -3px rgba(68, 162, 118, 0.44)",
+      "sendActive": "inset 0 2px 4px rgba(10, 38, 25, 0.48)"
     },
     "telemetry": {
       "cache": "#68C294",
@@ -228,12 +228,12 @@
       "--ag-monolith-impasto-fallback": "linear-gradient(90deg, #214B8C 0%, #207482 18%, #267D53 36%, #DB9D18 56%, #C16320 74%, #B82959 88%, #5D3399 100%)",
       "--ag-scrollbar-thumb": "rgba(211, 219, 208, 0.18)",
       "--ag-scrollbar-thumb-hover": "rgba(235, 191, 88, 0.48)",
-      "--ag-send-btn-active-bg": "linear-gradient(150deg, #E67594 0%, #DC6787 54%, #D25C7D 100%)",
-      "--ag-send-btn-bg": "linear-gradient(150deg, #F691AC 0%, #EE83A0 54%, #E16F8E 100%)",
-      "--ag-send-btn-bg-solid": "#EE83A0",
+      "--ag-send-btn-active-bg": "linear-gradient(150deg, #5EB78A 0%, #52AB7E 54%, #459B70 100%)",
+      "--ag-send-btn-bg": "linear-gradient(150deg, #79CFA3 0%, #68C294 54%, #56AF82 100%)",
+      "--ag-send-btn-bg-solid": "#68C294",
       "--ag-send-btn-disabled-bg": "#262F27",
       "--ag-send-btn-disabled-fg": "#899687",
-      "--ag-send-btn-hover-bg": "linear-gradient(150deg, #FBA0B8 0%, #F48FA9 54%, #E87A98 100%)",
+      "--ag-send-btn-hover-bg": "linear-gradient(150deg, #88DBB0 0%, #76CE9F 54%, #63BC8E 100%)",
       "--ag-sidebar-hover-bg": "#161C17",
       "--ag-table-zebra-bg": "#161C17"
     }

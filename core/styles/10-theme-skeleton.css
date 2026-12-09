@@ -210,6 +210,9 @@ html[data-ag-theme] {
   }
 
   & [data-testid="voice-live-pill"] {
+    align-items: center !important;
+    justify-content: center !important;
+
     & :is(.opacity-0, .opacity-0 :is(span, svg, div)) {
       opacity: 0 !important;
       visibility: hidden !important;
@@ -220,6 +223,8 @@ html[data-ag-theme] {
       opacity: 1 !important;
       visibility: visible !important;
       display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
     }
   }
 

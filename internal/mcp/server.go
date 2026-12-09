@@ -425,8 +425,10 @@ func (s *Server) handleToolsList() map[string]any {
 					"telemetryLayout":    map[string]any{"type": "string", "enum": []string{"compact", "detailed"}},
 					"telemetryCacheMode": map[string]any{"type": "string", "enum": []string{"session", "step"}},
 					"dynamicBackground":  map[string]any{"type": "boolean"},
+					"sceneResolution":    map[string]any{"type": "string", "enum": []string{"low", "medium", "high", "native"}},
+					"sceneQuality":       map[string]any{"type": "string", "enum": []string{"low", "medium", "high", "ultra"}},
 					"autoUpdate":         map[string]any{"type": "boolean"},
-					"launchMode":         map[string]any{"type": "string", "enum": []string{"auto-relaunch", "launcher", "off"}},
+					"autoRelaunch":       map[string]any{"type": "boolean"},
 					"modules":            map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "boolean"}},
 				},
 			},
@@ -480,8 +482,14 @@ func (s *Server) handleToolsList() map[string]any {
 			"_meta":       appOnlyMeta,
 		},
 		{
+			"name":        "studio_create_launcher",
+			"description": "Create or refresh the dedicated AgyTheme launcher shortcut with --remote-debugging-port=0 without modifying original shortcuts.",
+			"inputSchema": emptySchema,
+			"_meta":       appOnlyMeta,
+		},
+		{
 			"name":        "studio_reveal_launcher",
-			"description": "Reveal the generated macOS Antigravity (AgyTheme) launcher app in Finder.",
+			"description": "Reveal the generated AgyTheme dedicated launcher shortcut in the OS file manager.",
 			"inputSchema": emptySchema,
 			"_meta":       appOnlyMeta,
 		},
@@ -635,6 +643,13 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 			return structuredToolResult(map[string]any{"ok": false, "path": dir, "error": err.Error()}, true, ""), nil, nil
 		}
 		return structuredToolResult(map[string]any{"ok": true, "path": dir}, false, ""), nil, nil
+
+	case "studio_create_launcher":
+		p, err := api.CreateLauncher()
+		if err != nil {
+			return structuredToolResult(map[string]any{"ok": false, "path": p, "error": err.Error()}, true, ""), nil, nil
+		}
+		return structuredToolResult(map[string]any{"ok": true, "path": p}, false, ""), nil, nil
 
 	case "studio_reveal_launcher":
 		p, err := api.RevealLauncher()

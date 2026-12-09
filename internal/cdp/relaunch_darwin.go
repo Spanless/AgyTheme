@@ -15,6 +15,10 @@ import (
 	"github.com/Spanless/AgyTheme/internal/shared"
 )
 
+func probeHostProcs(channelMode string) []HostProc {
+	return probeDarwinHostProcs(channelMode)
+}
+
 func probeDarwinHostProcs(channelMode string) []HostProc {
 	allowStable := channelMode != "insiders"
 	allowInsiders := channelMode != "stable"
@@ -47,10 +51,11 @@ func verifyDarwinHostPid(pid int, appPath string) bool {
 	return false
 }
 
-func openDarwinAppWithCdp(appPath string) error {
+func openDarwinAppWithCdp(appPath string, origArgs []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "/usr/bin/open", "-a", appPath, "--args", "--remote-debugging-port=0").CombinedOutput()
+	cmdArgs := append([]string{"-a", appPath, "--args"}, RelaunchArgs(origArgs)...)
+	out, err := exec.CommandContext(ctx, "/usr/bin/open", cmdArgs...).CombinedOutput()
 	if err != nil {
 		msg := strings.TrimSpace(string(out))
 		if msg == "" {
@@ -62,11 +67,15 @@ func openDarwinAppWithCdp(appPath string) error {
 }
 
 func ExecuteRelaunchHost(pid int, appPath string) error {
+	return ExecuteRelaunchHostWithArgs(pid, appPath, nil, "")
+}
+
+func ExecuteRelaunchHostWithArgs(pid int, appPath string, origArgs []string, _ string) error {
 	return executeRelaunchHostWith(pid, appPath, relaunchHostOps{
 		verifyPid:    verifyDarwinHostPid,
 		terminate:    shared.TerminatePid,
 		isAlive:      isDarwinPidAlive,
-		openApp:      openDarwinAppWithCdp,
+		openApp:      func(path string) error { return openDarwinAppWithCdp(path, origArgs) },
 		sleep:        time.Sleep,
 		exitTimeout:  GracefulExitTimeout,
 		pollInterval: GracefulPollInterval,

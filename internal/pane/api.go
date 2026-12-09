@@ -48,7 +48,7 @@ type API struct {
 	Doctor           func() DoctorStatus
 	OpenDir          func(dir string) error
 	Platform         string
-	SyncLauncher     func(channel, mode string) (string, error)
+	CreateLauncherFn func(channel string) (string, error)
 	FindLauncher     func(channel string) string
 	RevealLauncherFn func(path string) error
 	Metrics          func(cid string) (*metrics.Payload, bool)
@@ -70,8 +70,10 @@ type SettingsPatch struct {
 	TelemetryLayout    *string         `json:"telemetryLayout"`
 	TelemetryCacheMode *string         `json:"telemetryCacheMode"`
 	DynamicBackground  *bool           `json:"dynamicBackground"`
+	SceneResolution    *string         `json:"sceneResolution"`
+	SceneQuality       *string         `json:"sceneQuality"`
 	AutoUpdate         *bool           `json:"autoUpdate"`
-	LaunchMode         *string         `json:"launchMode"`
+	AutoRelaunch       *bool           `json:"autoRelaunch"`
 	Modules            map[string]bool `json:"modules"`
 }
 
@@ -94,8 +96,10 @@ type SettingsValues struct {
 	TelemetryLayout    string          `json:"telemetryLayout"`
 	TelemetryCacheMode string          `json:"telemetryCacheMode"`
 	DynamicBackground  bool            `json:"dynamicBackground"`
+	SceneResolution    string          `json:"sceneResolution"`
+	SceneQuality       string          `json:"sceneQuality"`
 	AutoUpdate         bool            `json:"autoUpdate"`
-	LaunchMode         string          `json:"launchMode,omitempty"`
+	AutoRelaunch       bool            `json:"autoRelaunch"`
 	Modules            map[string]bool `json:"modules"`
 }
 
@@ -208,7 +212,7 @@ func (a *API) DoctorStatus() DoctorStatus {
 
 func (a *API) OpenUserDir() (string, error) {
 	userDir := filepath.Join(a.RootDir, "user")
-	_ = os.MkdirAll(userDir, 0o755)
+	_ = os.MkdirAll(userDir, 0o700)
 	opener := a.OpenDir
 	if opener == nil {
 		opener = openFolderInOS
@@ -224,58 +228,41 @@ func (a *API) platform() string {
 }
 
 func (a *API) findLauncher(channel string) string {
-	if a.platform() != "darwin" {
-		return ""
-	}
 	if a.FindLauncher != nil {
 		return a.FindLauncher(channel)
 	}
-	return installer.FindDarwinCdpLauncher(channel)
+	return installer.FindCdpLauncher(channel)
 }
 
-func (a *API) syncLauncher(channel, mode string) (string, error) {
-	if a.platform() != "darwin" {
-		return "", nil
+func (a *API) createLauncher(channel string) (string, error) {
+	if a.CreateLauncherFn != nil {
+		return a.CreateLauncherFn(channel)
 	}
-	if a.SyncLauncher != nil {
-		return a.SyncLauncher(channel, mode)
+	installer.EnsureCdpLaunchers(channel, true)
+	p := installer.FindCdpLauncher(channel)
+	if p == "" {
+		return "", errors.New("未检测到 Antigravity 安装位置，无法创建带参数快捷方式")
 	}
-	if mode == bundle.LaunchModeLauncher {
-		installer.EnsureCdpLaunchers(channel, true)
-		p := installer.FindDarwinCdpLauncher(channel)
-		if p == "" {
-			return "", errors.New("未检测到 Antigravity.app，无法生成专用启动图标")
-		}
-		return p, nil
+	return p, nil
+}
+
+func (a *API) readConfigChannel() string {
+	raw := map[string]any{}
+	shared.ReadJSONFile(filepath.Join(a.RootDir, "user", "config.json"), &raw)
+	if ch, ok := raw["channel"].(string); ok && strings.TrimSpace(ch) != "" {
+		return strings.TrimSpace(ch)
 	}
-	installer.RemoveCdpLaunchers()
-	return "", nil
+	return "auto"
+}
+
+func (a *API) CreateLauncher() (string, error) {
+	return a.createLauncher(a.readConfigChannel())
 }
 
 func (a *API) RevealLauncher() (string, error) {
-	if a.platform() != "darwin" {
-		return "", errors.New("仅 macOS 支持定位专用启动图标")
-	}
-	raw := map[string]any{}
-	shared.ReadJSONFile(filepath.Join(a.RootDir, "user", "config.json"), &raw)
-	ch, _ := raw["channel"].(string)
-	if strings.TrimSpace(ch) == "" {
-		ch = "auto"
-	}
-	path := a.findLauncher(ch)
+	path := a.findLauncher(a.readConfigChannel())
 	if path == "" {
-		rawLM, _ := raw["launchMode"].(string)
-		rawMods, _ := raw["modules"].(map[string]any)
-		if bundle.ResolveLaunchMode(rawLM, rawMods) == bundle.LaunchModeLauncher {
-			var err error
-			path, err = a.syncLauncher(ch, bundle.LaunchModeLauncher)
-			if err != nil {
-				return "", err
-			}
-		}
-	}
-	if path == "" {
-		return "", errors.New("尚未生成专用启动图标，请先切换为「专用图标」")
+		return "", errors.New("尚未创建带参数快捷方式，请先点击「创建快捷方式」")
 	}
 	revealer := a.RevealLauncherFn
 	if revealer == nil {
@@ -371,6 +358,16 @@ func (a *API) buildSettingsView(get func(string) (any, bool)) SettingsView {
 			dynamicBackground = b
 		}
 	}
+	rawSceneRes := ""
+	if v, ok := get("sceneResolution"); ok {
+		rawSceneRes, _ = v.(string)
+	}
+	sceneResolution := bundle.ResolveSceneResolution(rawSceneRes)
+	rawSceneQuality := ""
+	if v, ok := get("sceneQuality"); ok {
+		rawSceneQuality, _ = v.(string)
+	}
+	sceneQuality := bundle.ResolveSceneQuality(rawSceneQuality)
 	enabled := true
 	if v, ok := get("enabled"); ok {
 		enabled = bundle.Truthy(v)
@@ -415,22 +412,13 @@ func (a *API) buildSettingsView(get func(string) (any, bool)) SettingsView {
 	}
 
 	plat := a.platform()
-	launchMode := ""
-	launcherPath := ""
-	if plat == "darwin" {
-		if !enabled {
-			launchMode = bundle.LaunchModeOff
-		} else {
-			rawLM := ""
-			if v, ok := get("launchMode"); ok {
-				rawLM, _ = v.(string)
-			}
-			launchMode = bundle.ResolveLaunchMode(rawLM, rawModsMap)
-			if launchMode == bundle.LaunchModeLauncher {
-				launcherPath = a.findLauncher(channel)
-			}
-		}
+	rawAuto, hasAuto := get("autoRelaunch")
+	rawLM := ""
+	if v, ok := get("launchMode"); ok {
+		rawLM, _ = v.(string)
 	}
+	autoRelaunch := bundle.ResolveAutoRelaunch(rawAuto, hasAuto, rawLM, rawModsMap)
+	launcherPath := a.findLauncher(channel)
 
 	features := map[string]bool{"theme": true, "i18n": true, "metrics": true, "fixes": true}
 	var st bundle.InstallState
@@ -468,8 +456,10 @@ func (a *API) buildSettingsView(get func(string) (any, bool)) SettingsView {
 			TelemetryLayout:    layout,
 			TelemetryCacheMode: cacheMode,
 			DynamicBackground:  dynamicBackground,
+			SceneResolution:    sceneResolution,
+			SceneQuality:       sceneQuality,
 			AutoUpdate:         autoUpdate,
-			LaunchMode:         launchMode,
+			AutoRelaunch:       autoRelaunch,
 			Modules:            mods,
 		},
 		Themes:            manifests,
@@ -504,12 +494,19 @@ func (a *API) SaveSettings(patch SettingsPatch) (SettingsView, error) {
 	if patch.TelemetryCacheMode != nil && *patch.TelemetryCacheMode != "session" && *patch.TelemetryCacheMode != "step" {
 		return SettingsView{}, settingsValidationError{"无效的 telemetryCacheMode 值"}
 	}
-	if patch.LaunchMode != nil {
-		norm, ok := bundle.NormalizeLaunchMode(*patch.LaunchMode)
+	if patch.SceneResolution != nil {
+		norm, ok := bundle.NormalizeSceneResolution(*patch.SceneResolution)
 		if !ok {
-			return SettingsView{}, settingsValidationError{"无效的 launchMode 值"}
+			return SettingsView{}, settingsValidationError{"无效的 sceneResolution 值"}
 		}
-		*patch.LaunchMode = norm
+		*patch.SceneResolution = norm
+	}
+	if patch.SceneQuality != nil {
+		norm, ok := bundle.NormalizeSceneQuality(*patch.SceneQuality)
+		if !ok {
+			return SettingsView{}, settingsValidationError{"无效的 sceneQuality 值"}
+		}
+		*patch.SceneQuality = norm
 	}
 
 	cfgPath := filepath.Join(a.RootDir, "user", "config.json")
@@ -534,37 +531,21 @@ func (a *API) SaveSettings(patch SettingsPatch) (SettingsView, error) {
 	if patch.DynamicBackground != nil {
 		doc.Set("dynamicBackground", *patch.DynamicBackground)
 	}
+	if patch.SceneResolution != nil {
+		doc.Set("sceneResolution", *patch.SceneResolution)
+	}
+	if patch.SceneQuality != nil {
+		doc.Set("sceneQuality", *patch.SceneQuality)
+	}
 	if patch.AutoUpdate != nil {
 		doc.Set("autoUpdate", *patch.AutoUpdate)
 	}
 	if patch.Enabled != nil {
 		doc.Set("enabled", *patch.Enabled)
-		if a.platform() == "darwin" && !*patch.Enabled && patch.LaunchMode == nil {
-			ch := "auto"
-			if v, ok := doc.Get("channel"); ok {
-				if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
-					ch = strings.TrimSpace(s)
-				}
-			}
-			_, _ = a.syncLauncher(ch, bundle.LaunchModeOff)
-			doc.Set("launchMode", bundle.LaunchModeOff)
-		}
 	}
-	if patch.LaunchMode != nil {
-		ch := "auto"
-		if v, ok := doc.Get("channel"); ok {
-			if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
-				ch = strings.TrimSpace(s)
-			}
-		}
-		if _, err := a.syncLauncher(ch, *patch.LaunchMode); err != nil {
-			a.cfgMu.Unlock()
-			return SettingsView{}, err
-		}
-		doc.Set("launchMode", *patch.LaunchMode)
-		if patch.Enabled == nil {
-			doc.Set("enabled", *patch.LaunchMode != bundle.LaunchModeOff)
-		}
+	if patch.AutoRelaunch != nil {
+		doc.Set("autoRelaunch", *patch.AutoRelaunch)
+		doc.Delete("launchMode")
 		if existing, ok := doc.Get("modules"); ok {
 			mods := shared.NewOrderedMap()
 			if rawMods, err := json.Marshal(existing); err == nil && json.Unmarshal(rawMods, mods) == nil {
@@ -768,18 +749,6 @@ func openFolderInOS(dir string) error {
 	default:
 		cmd = exec.Command("xdg-open", dir)
 	}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	go func() { _ = cmd.Wait() }()
-	return nil
-}
-
-func revealPathInOS(targetPath string) error {
-	if runtime.GOOS != "darwin" {
-		return openFolderInOS(filepath.Dir(targetPath))
-	}
-	cmd := exec.Command("/usr/bin/open", "-R", targetPath)
 	if err := cmd.Start(); err != nil {
 		return err
 	}

@@ -68,8 +68,13 @@ func WriteMCPConfig(pluginDir, bin, dataDir string) (string, error) {
 		return path, err
 	}
 	args := []string{"mcp"}
-	if strings.TrimSpace(dataDir) != "" {
-		args = append(args, "--root", dataDir)
+	trimmed := strings.TrimSpace(dataDir)
+	if trimmed != "" {
+		if PathsEqual(trimmed, DefaultTargetDir()) {
+			args = append(args, "--root", "${PLUGIN_DATA}")
+		} else {
+			args = append(args, "--root", trimmed)
+		}
 	}
 	return path, WriteFileAtomic(path, MCPConfigManifest(bin, args), 0o644)
 }
@@ -124,8 +129,8 @@ Four light/dark theme packs with live WebGL2 scenes (宣墨 / 星空 / 印象厚
 - Install / reconfigure: ` + "`bin/agytheme install`" + ` (or ` + "`bin/agytheme-<os>-<arch> install`" + ` from release zip)
 - Verify: ` + "`bin/agytheme doctor`" + ` / ` + "`bin/agytheme verify`" + `
 - Update / roll back: ` + "`bin/agytheme update [--check]`" + ` / ` + "`bin/agytheme rollback`" + `
-- Config: ` + "`~/.gemini/antigravity/agytheme/user/config.json`" + `
-- Log: ` + "`~/.gemini/antigravity/agytheme/logs/sidecar.log`" + `
+- Config: ` + "`~/.gemini/antigravity/plugin_data/agytheme/user/config.json`" + `
+- Log: ` + "`~/.gemini/antigravity/plugin_data/agytheme/logs/sidecar.log`" + `
 - Uninstall: ` + "`bin/agytheme uninstall [--purge]`" + `
 
 https://github.com/Spanless/AgyTheme
@@ -308,11 +313,7 @@ func WriteSidecar(pluginDir, bin, dataDir string) (string, error) {
 }
 
 func RemoveSidecar(pluginDir string) error {
-	err := os.RemoveAll(filepath.Join(pluginDir, "sidecars"))
-	if os.IsNotExist(err) {
-		return nil
-	}
-	return err
+	return shared.MoveToTrash(filepath.Join(pluginDir, "sidecars"))
 }
 
 func FindAgy() string {
@@ -340,6 +341,21 @@ type PluginState struct {
 	Source  string `json:"source"`
 }
 
+func readPluginStateFromConfig(pluginsDir string) PluginState {
+	var cfg struct {
+		Plugins map[string]struct {
+			Enabled *bool `json:"enabled"`
+		} `json:"plugins"`
+	}
+	cfgPath := filepath.Join(filepath.Dir(pluginsDir), "config.json")
+	if shared.ReadJSONFile(cfgPath, &cfg) {
+		if p, ok := cfg.Plugins[PluginName]; ok && p.Enabled != nil {
+			return PluginState{Enabled: *p.Enabled, Source: "config"}
+		}
+	}
+	return PluginState{Enabled: true, Source: "default"}
+}
+
 func ReadPluginState(pluginsDir string) PluginState {
 	if strings.TrimSpace(os.Getenv("AGYTHEME_PLUGINS_DIR")) == "" {
 		if ls := metrics.NewLSClientFromEnv(); ls != nil {
@@ -365,18 +381,26 @@ func ReadPluginState(pluginsDir string) PluginState {
 			}
 		}
 	}
-	var cfg struct {
-		Plugins map[string]struct {
-			Enabled *bool `json:"enabled"`
-		} `json:"plugins"`
+	return readPluginStateFromConfig(pluginsDir)
+}
+
+// ReadPluginStateFast checks plugin enabled state within a tight exit budget: tries LS RPC with
+// lsTimeout and falls back directly to config.json without spawning the agy CLI subprocess.
+func ReadPluginStateFast(pluginsDir string, lsTimeout time.Duration) PluginState {
+	if lsTimeout <= 0 {
+		lsTimeout = 400 * time.Millisecond
 	}
-	cfgPath := filepath.Join(filepath.Dir(pluginsDir), "config.json")
-	if shared.ReadJSONFile(cfgPath, &cfg) {
-		if p, ok := cfg.Plugins[PluginName]; ok && p.Enabled != nil {
-			return PluginState{Enabled: *p.Enabled, Source: "config"}
+	if strings.TrimSpace(os.Getenv("AGYTHEME_PLUGINS_DIR")) == "" {
+		if ls := metrics.NewLSClientFromEnv(); ls != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), lsTimeout)
+			enabled, ok := ls.GetPluginEnabled(ctx, PluginName)
+			cancel()
+			if ok {
+				return PluginState{Enabled: enabled, Source: "ls-rpc"}
+			}
 		}
 	}
-	return PluginState{Enabled: true, Source: "default"}
+	return readPluginStateFromConfig(pluginsDir)
 }
 
 func EnablePlugin() error {

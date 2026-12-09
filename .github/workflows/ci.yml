@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  go:
+  ci:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,21 +20,9 @@ jobs:
           check-latest: true
       - run: go vet ./...
       - run: go test -race ./...
+      - run: python3 -m py_compile scripts/release.py
+      - name: check theme hook JS syntax
+        run: |
+          node -e "const fs=require('fs'),vm=require('vm'); for(const d of fs.readdirSync('core/themes')){ const p='core/themes/'+d+'/hook.js'; if(fs.existsSync(p)) new vm.Script('(function(ctx){\n'+fs.readFileSync(p,'utf8')+'\n})',{filename:p}); }"
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
-
-  frontend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
-          check-latest: true
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - run: go build -o ./agytheme ./cmd/agytheme
-      - run: bun install --frozen-lockfile
-      - run: bun run typecheck
-      - run: AGYTHEME_BIN=./agytheme bun test

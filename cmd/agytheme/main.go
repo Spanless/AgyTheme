@@ -53,7 +53,7 @@ func (a cliArgs) get(flag, fallback string) string {
 }
 
 const usage = `AgyTheme CLI Usage (agytheme %s):
-  agytheme install    [--channel auto|stable|insiders] [--preset light|dark] [--only theme,i18n,metrics,fixes] [--without <list>] [--with-launcher] [--sync-user] [--target-dir <dir>] [--plugins-dir <dir>]
+  agytheme install    [--channel auto|stable|insiders] [--preset light|dark] [--only theme,i18n,metrics,fixes] [--without <list>] [--with-launcher] [--legacy-argv] [--sync-user] [--target-dir <dir>] [--plugins-dir <dir>]
   agytheme doctor     [--channel auto|stable|insiders] [--target-dir <dir>] [--plugins-dir <dir>]
   agytheme verify     [--safe-mode] [--channel auto|stable|insiders] [--target-dir <dir>]
   agytheme update     [--check] [--target-dir <dir>] [--plugins-dir <dir>]
@@ -61,7 +61,7 @@ const usage = `AgyTheme CLI Usage (agytheme %s):
   agytheme uninstall  [--purge] [--target-dir <dir>] [--plugins-dir <dir>]
   agytheme sidecar    [--root <dir>] [--core-dir <dir>]   (run by Antigravity from the plugin's sidecar.json)
   agytheme mcp        [--root <dir>] [--core-dir <dir>]   (run by Antigravity from the plugin's mcp_config.json)
-  agytheme daemon     [--once] [--safe-mode] [--channel auto|stable|insiders] [--port-file <file>] [--root <dir>] [--core-dir <dir>]
+  agytheme daemon     [--once] [--disable] [--safe-mode] [--channel auto|stable|insiders] [--port-file <file>] [--root <dir>] [--core-dir <dir>]
   agytheme version
 `
 
@@ -143,16 +143,33 @@ func selfPath() string {
 }
 
 func resolveRoot(flag string) string {
-	if flag != "" {
-		abs, _ := filepath.Abs(flag)
+	trimmed := strings.TrimSpace(flag)
+	if trimmed != "" && !strings.Contains(trimmed, "${") {
+		abs, _ := filepath.Abs(trimmed)
+		// Manifests written by pre-plugin_data versions pin --root to the legacy dir and in-app updates
+		// carry it forward; canonicalize so those installs migrate instead of staying on the legacy layout.
+		if legacy := installer.LegacyTargetDir(); legacy != "" && installer.PathsEqual(abs, legacy) {
+			if def := installer.DefaultTargetDir(); def != "" && !installer.PathsEqual(def, legacy) {
+				_, _ = installer.MigrateLegacyDataDir(def)
+				if shared.FileExists(filepath.Join(def, "user", "config.json")) || !shared.FileExists(filepath.Join(legacy, "user", "config.json")) {
+					return def
+				}
+			}
+		}
 		return abs
 	}
 	exeDir := filepath.Dir(selfPath())
 	if filepath.Base(exeDir) == "bin" && shared.FileExists(filepath.Join(filepath.Dir(exeDir), "user")) {
 		return filepath.Dir(exeDir)
 	}
-	if def := installer.DefaultTargetDir(); shared.FileExists(filepath.Join(def, "user")) {
-		return def
+	if def := installer.DefaultTargetDir(); def != "" {
+		if shared.FileExists(filepath.Join(def, "user")) || !shared.FileExists(filepath.Join(installer.LegacyTargetDir(), "user")) {
+			return def
+		}
+		if legacy := installer.LegacyTargetDir(); legacy != "" && shared.FileExists(filepath.Join(legacy, "user")) {
+			_, _ = installer.MigrateLegacyDataDir(def)
+			return def
+		}
 	}
 	cwd, _ := os.Getwd()
 	return cwd
@@ -179,21 +196,54 @@ func daemonCli(args cliArgs) bundle.CliOpts {
 	return bundle.CliOpts{
 		SafeMode: args.has("--safe-mode"),
 		RunOnce:  args.has("--once"),
+		Disable:  args.has("--disable"),
 		Channel:  args.get("--channel", ""),
 		PortFile: args.get("--port-file", ""),
 	}
 }
 
+// relaunchDetachFlag makes relaunch-host re-spawn itself once and exit. Antigravity stops its language server
+// with `taskkill /T /F`, which walks live ParentProcessID links (language_server -> sidecar -> helper) and
+// would kill the helper while it waits for the window it just closed; the re-spawned worker's parent is gone
+// by then, so the tree walk no longer reaches it.
+const relaunchDetachFlag = "--detach"
+
+func relaunchHostArgs(proc cdp.HostProc, logFile, guardFile string) []string {
+	cmdArgs := []string{"relaunch-host", relaunchDetachFlag, "--pid", strconv.Itoa(proc.Pid), "--app-path", proc.AppPath}
+	if len(proc.Args) > 0 {
+		if raw, err := json.Marshal(proc.Args); err == nil {
+			cmdArgs = append(cmdArgs, "--args-b64", base64.StdEncoding.EncodeToString(raw))
+		}
+	}
+	if strings.TrimSpace(proc.WorkDir) != "" {
+		cmdArgs = append(cmdArgs, "--work-dir", proc.WorkDir)
+	}
+	if logFile != "" {
+		cmdArgs = append(cmdArgs, "--log-file", logFile)
+	}
+	if guardFile != "" {
+		cmdArgs = append(cmdArgs, "--guard-file", guardFile)
+	}
+	return cmdArgs
+}
+
 func makeSpawnRelaunch(logFile string) func(cdp.HostProc) error {
 	self := selfPath()
 	return func(proc cdp.HostProc) error {
-		cmdArgs := []string{"relaunch-host", "--pid", strconv.Itoa(proc.Pid), "--app-path", proc.AppPath}
-		if logFile != "" {
-			cmdArgs = append(cmdArgs, "--log-file", logFile)
-		}
-		_, err := shared.SpawnDetachedHidden(self, cmdArgs...)
+		_, err := shared.SpawnDetachedHidden(self, relaunchHostArgs(proc, logFile, cdp.DefaultRelaunchGuardFile())...)
 		return err
 	}
+}
+
+// withoutFlag drops a boolean flag so the detached worker does not detach again.
+func withoutFlag(args cliArgs, flag string) []string {
+	out := make([]string, 0, len(args))
+	for _, a := range args {
+		if a != flag {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 func appendRelaunchLog(logFile, msg string) {
@@ -210,10 +260,30 @@ func appendRelaunchLog(logFile, msg string) {
 }
 
 func runRelaunchHost(args cliArgs) {
+	logFile := strings.TrimSpace(args.get("--log-file", ""))
+	if args.has(relaunchDetachFlag) {
+		workerArgs := append([]string{"relaunch-host"}, withoutFlag(args, relaunchDetachFlag)...)
+		if _, err := shared.SpawnDetachedHidden(selfPath(), workerArgs...); err != nil {
+			msg := fmt.Sprintf("[RelaunchHost] Failed to detach relaunch worker: %v", err)
+			appendRelaunchLog(logFile, msg)
+			if logFile == "" {
+				fmt.Fprintln(os.Stderr, msg)
+			}
+			os.Exit(1)
+		}
+		return
+	}
 	pid, _ := strconv.Atoi(strings.TrimSpace(args.get("--pid", "")))
 	appPath := strings.TrimSpace(args.get("--app-path", ""))
-	logFile := strings.TrimSpace(args.get("--log-file", ""))
-	if err := cdp.ExecuteRelaunchHost(pid, appPath); err != nil {
+	workDir := strings.TrimSpace(args.get("--work-dir", ""))
+	guardFile := strings.TrimSpace(args.get("--guard-file", ""))
+	var origArgs []string
+	if b64 := strings.TrimSpace(args.get("--args-b64", "")); b64 != "" {
+		if raw, err := base64.StdEncoding.DecodeString(b64); err == nil {
+			_ = json.Unmarshal(raw, &origArgs)
+		}
+	}
+	if err := cdp.ExecuteRelaunchHostWithArgs(pid, appPath, origArgs, workDir); err != nil {
 		msg := fmt.Sprintf("[RelaunchHost] %v", err)
 		appendRelaunchLog(logFile, msg)
 		if logFile == "" {
@@ -222,6 +292,9 @@ func runRelaunchHost(args cliArgs) {
 		os.Exit(1)
 	}
 	msg := fmt.Sprintf("[RelaunchHost] Relaunched %s (old PID %d) with --remote-debugging-port=0", appPath, pid)
+	if err := cdp.ConfirmRelaunchGuard(guardFile, pid, float64(time.Now().UnixMilli())); err != nil {
+		msg += fmt.Sprintf(" (warning: failed to confirm relaunch guard: %v)", err)
+	}
 	appendRelaunchLog(logFile, msg)
 	if logFile == "" {
 		fmt.Println(msg)
@@ -262,12 +335,16 @@ func runMCP(args cliArgs) {
 		PluginDir:      plugin,
 		RootDir:        rootDir,
 		PostSwap: func(newBin, dataDir string) {
-			_, _ = installer.WriteMCPConfig(plugin, newBin, dataDir)
 			cmd := exec.Command(newBin, "daemon", "--once", "--root", dataDir)
 			shared.HideWindow(cmd)
 			if err := cmd.Start(); err == nil {
 				go func() { _ = cmd.Wait() }()
 			}
+			// Fallback MCP refresh if the user closes Studio before polling studio_update_status;
+			// delayed past Studio's 300ms poll interval so open Studio tabs receive phase="done" first.
+			time.AfterFunc(1500*time.Millisecond, func() {
+				_ = installer.RefreshMCPServer()
+			})
 		},
 	})
 	api := &pane.API{
@@ -392,7 +469,7 @@ func runBundle(args cliArgs) {
 	fmt.Print(script)
 }
 
-func runDaemonOnce(targetDir string, extra []string, inherit bool) {
+func runDaemonOnce(targetDir string, extra []string, inherit bool) bool {
 	bin := daemonBinary()
 	cmdArgs := append([]string{"daemon", "--once", "--root", targetDir}, extra...)
 	cmd := exec.Command(bin, cmdArgs...)
@@ -402,7 +479,7 @@ func runDaemonOnce(targetDir string, extra []string, inherit bool) {
 	} else {
 		shared.HideWindow(cmd)
 	}
-	_ = cmd.Run()
+	return cmd.Run() == nil
 }
 
 func expectedPatchVersions(targetDir, channel string) (withPane, withoutPane string) {
@@ -421,6 +498,22 @@ func expectedPatchVersions(targetDir, channel string) (withPane, withoutPane str
 	})
 	c2.RebuildIfNeeded()
 	return c1.PatchVersion(), c2.PatchVersion()
+}
+
+func findActiveSidecarPid() (int, string) {
+	primary := daemon.PidFile("")
+	if pid, active := shared.ReadActiveLockPid(primary); active && pid > 0 {
+		return pid, primary
+	}
+	if legacy := installer.LegacyTargetDir(); legacy != "" {
+		legacyPid := filepath.Join(legacy, "run", filepath.Base(primary))
+		if !installer.PathsEqual(legacyPid, primary) {
+			if pid, active := shared.ReadActiveLockPid(legacyPid); active && pid > 0 {
+				return pid, legacyPid
+			}
+		}
+	}
+	return 0, primary
 }
 
 func waitForSidecarTakeover(env installer.Env, prevPid int, prevVersion, wantPaneVer, wantNoPaneVer string, expectStyle bool, timeout time.Duration) bool {
@@ -454,48 +547,51 @@ func daemonBinary() string {
 	return selfPath()
 }
 
-func resolveLauncherMode(launchMode string) string {
-	switch runtime.GOOS {
-	case "darwin":
-		switch launchMode {
-		case bundle.LaunchModeLauncher:
-			return "launcher-app"
-		case bundle.LaunchModeOff:
-			return "off"
-		default:
-			return "cold-start-relaunch"
-		}
-	case "windows":
-		return "in-place-lnk"
+func resolveLauncherMode(enabled, autoRelaunch, hasLauncher bool) string {
+	if !enabled {
+		return "off"
 	}
-	return "desktop-entry"
+	if hasLauncher && autoRelaunch {
+		return "launcher+auto-relaunch"
+	}
+	if hasLauncher {
+		switch runtime.GOOS {
+		case "darwin":
+			return "launcher-app"
+		case "windows":
+			return "launcher-lnk"
+		default:
+			return "launcher-desktop"
+		}
+	}
+	if autoRelaunch {
+		return "auto-relaunch"
+	}
+	return "manual"
 }
 
-func readConfigLaunchMode(targetDir string) string {
+func readConfigLaunchPrefs(targetDir string) (enabled, autoRelaunch bool) {
 	raw := map[string]any{}
 	shared.ReadJSONFile(filepath.Join(targetDir, "user", "config.json"), &raw)
+	enabled = true
+	if v, ok := raw["enabled"]; ok {
+		enabled = bundle.Truthy(v)
+	}
+	rawAuto, hasAuto := raw["autoRelaunch"]
 	lm, _ := raw["launchMode"].(string)
 	mods, _ := raw["modules"].(map[string]any)
-	return bundle.ResolveLaunchMode(lm, mods)
+	return enabled, bundle.ResolveAutoRelaunch(rawAuto, hasAuto, lm, mods)
 }
 
-func applyInstallLaunchMode(cfg *shared.OrderedMap, withLauncher bool) string {
-	if withLauncher {
-		cfg.Set("launchMode", bundle.LaunchModeLauncher)
-		if modsV, ok := cfg.Get("modules"); ok {
-			if mods := asOrdered(modsV); mods != nil {
-				mods.Delete("cdpAutoRelaunch")
-			}
+func applyInstallAutoRelaunch(cfg *shared.OrderedMap) bool {
+	if v, ok := cfg.Get("autoRelaunch"); ok {
+		if b, isBool := v.(bool); isBool {
+			return b
 		}
-		return bundle.LaunchModeLauncher
 	}
+	lm := ""
 	if v, ok := cfg.Get("launchMode"); ok {
-		if s, ok := v.(string); ok {
-			if norm, valid := bundle.NormalizeLaunchMode(s); valid {
-				cfg.Set("launchMode", norm)
-				return norm
-			}
-		}
+		lm, _ = v.(string)
 	}
 	var rawMods map[string]any
 	if modsV, ok := cfg.Get("modules"); ok {
@@ -508,7 +604,10 @@ func applyInstallLaunchMode(cfg *shared.OrderedMap, withLauncher bool) string {
 			}
 		}
 	}
-	return bundle.ResolveLaunchMode("", rawMods)
+	resolved := bundle.ResolveAutoRelaunch(nil, false, lm, rawMods)
+	cfg.Set("autoRelaunch", resolved)
+	cfg.Delete("launchMode")
+	return resolved
 }
 
 func readState(targetDir string) bundle.InstallState {
@@ -558,6 +657,8 @@ func runDoctor(args cliArgs) {
 		SidecarConfigured: sidecarConfigured,
 		PluginEnabled:     pluginState.Enabled,
 	})
+	cfgEnabled, cfgAutoRelaunch := readConfigLaunchPrefs(targetDir)
+	launcherPath := installer.FindCdpLauncher(env.Channel)
 	report := ordered(
 		"ok", ok,
 		"runtime", ordered(
@@ -572,7 +673,9 @@ func runDoctor(args cliArgs) {
 			"appExists", env.AppExists,
 			"appVersion", env.AppVersion,
 			"cdpStatus", installer.EffectiveCdpStatus(env, live),
-			"launcherMode", resolveLauncherMode(readConfigLaunchMode(targetDir)),
+			"autoRelaunch", cfgAutoRelaunch,
+			"launcherPath", launcherPath,
+			"launcherMode", resolveLauncherMode(cfgEnabled, cfgAutoRelaunch, launcherPath != ""),
 			"portFile", env.PortFile,
 			"portFileExists", env.PortFileExists,
 			"channels", env.Channels,
@@ -658,24 +761,7 @@ func installBinary(dst, prev string) (any, error) {
 }
 
 func cleanupPluginBin(binDir string) []string {
-	removed := []string{}
-	entries, err := os.ReadDir(binDir)
-	if err != nil {
-		return removed
-	}
-	keep := map[string]bool{installer.BinaryName(): true, installer.BinaryName() + ".prev": true}
-	for _, e := range entries {
-		name := e.Name()
-		if keep[name] || e.IsDir() || !strings.HasPrefix(name, "agytheme") {
-			continue
-		}
-		if strings.HasPrefix(name, "agytheme-") || strings.HasSuffix(name, ".old") || strings.HasSuffix(name, ".tmp") || strings.HasSuffix(name, ".failed") {
-			if os.Remove(filepath.Join(binDir, name)) == nil {
-				removed = append(removed, name)
-			}
-		}
-	}
-	return removed
+	return installer.CleanupPluginBin(binDir)
 }
 
 func asOrdered(v any) *shared.OrderedMap {
@@ -767,6 +853,7 @@ func runInstall(args cliArgs) {
 	onlyArg := args.get("--only", args.get("--features", ""))
 	withoutArg := args.get("--without", args.get("--skip", ""))
 	withLauncher := args.has("--with-launcher")
+	legacyArgv := args.has("--legacy-argv")
 	syncUser := args.has("--sync-user")
 	targetDir := targetDirArg(args)
 
@@ -776,14 +863,19 @@ func runInstall(args cliArgs) {
 	}
 	plugin := pluginDir()
 	bin := installer.PluginBinary(plugin)
+	hadPriorPlugin := shared.FileExists(filepath.Join(plugin, "plugin.json"))
 	if err := os.MkdirAll(targetDir, 0o755); err != nil {
 		fatalf("[ERROR] Cannot create %s: %v", targetDir, err)
+	}
+	migratedFromLegacy := false
+	if !args.has("--target-dir") {
+		migratedFromLegacy, _ = installer.MigrateLegacyDataDir(targetDir)
 	}
 	backupCreated, err := installBinary(bin, installer.PluginPrevBinary(plugin))
 	if err != nil {
 		fatalf("[ERROR] Failed to install binary to %s: %v", bin, err)
 	}
-	binCleaned := cleanupPluginBin(filepath.Dir(bin))
+	binCleaned := installer.CleanupPluginBin(filepath.Dir(bin))
 
 	if err := installer.StagePluginFiles(plugin, installer.PluginFiles{
 		Version: agytheme.Version, Skill: agytheme.PluginSkill, SkillRefs: agytheme.PluginSkillRefs, Logo: agytheme.PluginLogo,
@@ -792,7 +884,7 @@ func runInstall(args cliArgs) {
 	}
 
 	userDir := filepath.Join(targetDir, "user")
-	_ = os.MkdirAll(userDir, 0o755)
+	_ = os.MkdirAll(userDir, 0o700)
 	_ = fs.WalkDir(agytheme.UserFS, "user", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
@@ -800,7 +892,11 @@ func runInstall(args cliArgs) {
 		dst := filepath.Join(userDir, filepath.Base(p))
 		if syncUser || !shared.FileExists(dst) {
 			if data, err := agytheme.UserFS.ReadFile(p); err == nil {
-				_ = os.WriteFile(dst, data, 0o644)
+				perm := os.FileMode(0o644)
+				if filepath.Base(p) == "config.json" {
+					perm = 0o600
+				}
+				_ = os.WriteFile(dst, data, perm)
 			}
 		}
 		return nil
@@ -816,8 +912,8 @@ func runInstall(args cliArgs) {
 	if err != nil {
 		fatalf("[ERROR] %v", err)
 	}
-	effectiveLaunchMode := applyInstallLaunchMode(cfg, withLauncher)
-	if err := installer.WriteFileAtomic(cfgPath, shared.MarshalPretty(cfg, "  "), 0o644); err != nil {
+	effectiveAutoRelaunch := applyInstallAutoRelaunch(cfg)
+	if err := installer.WriteFileAtomic(cfgPath, shared.MarshalPretty(cfg, "  "), 0o600); err != nil {
 		fatalf("[ERROR] Cannot write %s: %v", cfgPath, err)
 	}
 
@@ -831,16 +927,39 @@ func runInstall(args cliArgs) {
 	if sel.Explicit {
 		state.Features = installed
 	}
-	_ = installer.WriteFileAtomic(filepath.Join(targetDir, "state.json"), shared.MarshalPretty(state, "  "), 0o644)
 
+	hadPriorInstall := prevState.Version != "" || migratedFromLegacy || prevState.ArgvManaged != nil || hadPriorPlugin
 	cfgChannel, _ := cfg.Get("channel")
 	chStr, _ := cfgChannel.(string)
-	argvStatus := installer.EnsureArgvRemoteDebugging(chStr)
-	launcherInfo := installer.EnsureCdpLaunchers(chStr, withLauncher || effectiveLaunchMode == bundle.LaunchModeLauncher)
+	var argvStatus []installer.ArgvResult
+	if legacyArgv {
+		argvStatus = installer.EnsureArgvRemoteDebugging(chStr)
+		state.ArgvManaged = installer.MergeArgvOwnership(prevState.ArgvManaged, argvStatus)
+	} else if hadPriorInstall {
+		argvStatus = installer.RemoveCdpArgv(prevState.ArgvManaged)
+		state.ArgvManaged = installer.RetainedArgvOwnership(prevState.ArgvManaged)
+	} else {
+		argvStatus = []installer.ArgvResult{}
+		state.ArgvManaged = map[string]string{}
+	}
+	_ = installer.WriteFileAtomic(filepath.Join(targetDir, "state.json"), shared.MarshalPretty(state, "  "), 0o644)
+
+	var launcherInfo map[string]any
+	if withLauncher || installer.FindCdpLauncher(chStr) != "" {
+		launcherInfo = installer.EnsureCdpLaunchers(chStr, true)
+	} else {
+		cleaned := installer.CleanLegacyCdpLaunchers()
+		launcherInfo = map[string]any{
+			"platform":      shared.Platform(),
+			"mode":          "on-demand",
+			"launchers":     []string{},
+			"cleanedLegacy": cleaned,
+		}
+	}
 
 	// Snapshot previous sidecar PID and injected version BEFORE writing sidecar.json or stopping old daemons
 	// so Antigravity restarts the sidecar at most once and takeover finishes immediately on match.
-	prevSidecarPid, _ := shared.ReadActiveLockPid(daemon.PidFile(""))
+	prevSidecarPid, prevSidecarLock := findActiveSidecarPid()
 	preEnv := installer.DetectEnvironment(chStr)
 	preLive := installer.InspectLiveWindow(&preEnv, "", 0)
 	preVersion, _ := preLive.StateValue("version").(string)
@@ -870,7 +989,7 @@ func runInstall(args cliArgs) {
 		fatalf("[ERROR] Cannot write %s: %v", sidecarFile, err)
 	}
 	if prevSidecarPid > 0 && prevSidecarPid != os.Getpid() {
-		if curPid, active := shared.ReadActiveLockPid(daemon.PidFile("")); active && curPid == prevSidecarPid {
+		if curPid, active := shared.ReadActiveLockPid(prevSidecarLock); active && curPid == prevSidecarPid {
 			_ = shared.TerminatePid(prevSidecarPid)
 		}
 	}
@@ -883,8 +1002,15 @@ func runInstall(args cliArgs) {
 	if pluginState.Enabled && preLive.Reachable {
 		sidecarTookOver = waitForSidecarTakeover(preEnv, prevSidecarPid, preVersion, wantPaneVer, wantNoPaneVer, expectStyle, 4500*time.Millisecond)
 	}
-	if !sidecarTookOver {
+	if pluginState.Enabled && !sidecarTookOver {
 		runDaemonOnce(targetDir, nil, true)
+	}
+	// On Windows, a previously running legacy sidecar can hold logs/run handles until it exits above;
+	// re-run idempotent cleanup now so empty legacy ~/.gemini/antigravity/agytheme is removed cleanly.
+	if !args.has("--target-dir") {
+		if m, _ := installer.MigrateLegacyDataDir(targetDir); m {
+			migratedFromLegacy = true
+		}
 	}
 
 	postEnv := installer.DetectEnvironment(chStr)
@@ -894,6 +1020,7 @@ func runInstall(args cliArgs) {
 	if state.Features != nil {
 		features = state.Features
 	}
+	launcherPath := installer.FindCdpLauncher(chStr)
 	report := ordered(
 		"ok", true,
 		"version", agytheme.Version,
@@ -906,8 +1033,11 @@ func runInstall(args cliArgs) {
 		"features", features,
 		"appVersion", postEnv.AppVersion,
 		"cdpStatus", cdpStatus,
-		"launcherMode", resolveLauncherMode(effectiveLaunchMode),
+		"autoRelaunch", effectiveAutoRelaunch,
+		"launcherPath", launcherPath,
+		"launcherMode", resolveLauncherMode(expectStyle, effectiveAutoRelaunch, launcherPath != ""),
 		"launcherInfo", launcherInfo,
+		"migratedFromLegacy", migratedFromLegacy,
 		"userSynced", syncUser,
 		"backupCreated", backupCreated,
 		"argvStatus", argvStatus,
@@ -919,19 +1049,25 @@ func runInstall(args cliArgs) {
 	buf.WriteString("\n[Install Complete] ")
 	buf.Write(shared.MarshalPretty(report, "  "))
 	os.Stdout.Write(buf.Bytes())
-	fmt.Fprintln(os.Stderr, "\n"+installSummary(cdpStatus, live, pluginState.Enabled))
+	fmt.Fprintln(os.Stderr, "\n"+installSummary(cdpStatus, live, pluginState.Enabled, expectStyle, effectiveAutoRelaunch, launcherPath))
 }
 
-func installSummary(cdpStatus string, live installer.Live, pluginEnabled bool) string {
+func installSummary(cdpStatus string, live installer.Live, pluginEnabled, enabled, autoRelaunch bool, launcherPath string) string {
 	switch {
 	case !pluginEnabled:
 		return "[agytheme] 文件已装好，但 AgyTheme 插件在 Antigravity 里处于停用状态：请在 Antigravity 的插件设置里启用它（或运行 agy plugin enable agytheme）。"
+	case !enabled:
+		return "[agytheme] 安装完成，插件总开关当前处于关闭状态，界面不会被修改。"
 	case live.Reachable && live.StateBool("hasStyle"):
 		return "[agytheme] 安装完成，已在 Antigravity 中生效。"
 	case cdpStatus == "ready":
 		return "[agytheme] 安装完成，Antigravity 窗口加载完后即生效。"
+	case launcherPath != "":
+		return "[agytheme] 安装完成。请退出 Antigravity 后改用带参数快捷方式打开（免重启）：" + launcherPath
+	case autoRelaunch:
+		return "[agytheme] 安装完成。请退出并重新打开一次 Antigravity，自动重启将为其启用调试端口并生效。"
 	default:
-		return "[agytheme] 安装完成。若 Antigravity 当前正在运行，请手动退出并重新打开一次以启用调试端口并生效。"
+		return "[agytheme] 安装完成。AgyTheme 需以 --remote-debugging-port=0 启动 Antigravity 才能生效，可在侧边栏打开 AgyTheme Studio → 设置创建带参数快捷方式或开启自动重启。"
 	}
 }
 
@@ -988,8 +1124,6 @@ func runUpdate(args cliArgs) {
 	}
 	st := u.Status()
 	if st.Phase == "done" {
-		plugin := pluginDir()
-		_, _ = installer.WriteMCPConfig(plugin, installer.PluginBinary(plugin), targetDir)
 		_ = installer.RefreshMCPServer()
 	}
 	printJSON(os.Stdout, st)
@@ -1043,6 +1177,7 @@ func runRollback(args cliArgs) {
 	if _, err := installer.WriteMCPConfig(plugin, bin, targetDir); err != nil {
 		fatalf("[ERROR] Cannot rewrite the MCP config: %v", err)
 	}
+	installer.CleanupPluginBin(filepath.Dir(bin))
 	releaseLock()
 	_ = installer.RefreshMCPServer()
 	runDaemonOnce(targetDir, nil, true)
@@ -1060,15 +1195,63 @@ func runRollback(args cliArgs) {
 }
 
 func waitForSidecarExit(timeout time.Duration) bool {
-	pidFile := daemon.PidFile("")
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
-		if _, active := shared.ReadActiveLockPid(pidFile); !active {
+		if pid, _ := findActiveSidecarPid(); pid == 0 {
 			return true
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
 	return false
+}
+
+func scheduleWindowsDeferredTrash(paths []string) bool {
+	if runtime.GOOS != "windows" || len(paths) == 0 {
+		return false
+	}
+	quoted := make([]string, 0, len(paths))
+	for _, p := range paths {
+		abs, err := shared.ValidateTrashTarget(p)
+		if err != nil {
+			continue
+		}
+		quoted = append(quoted, "'"+strings.ReplaceAll(abs, "'", "''")+"'")
+	}
+	if len(quoted) == 0 {
+		return false
+	}
+	script := strings.Join([]string{
+		"Add-Type -AssemblyName Microsoft.VisualBasic",
+		fmt.Sprintf("Wait-Process -Id %d -Timeout 5 -ErrorAction SilentlyContinue", os.Getpid()),
+		"$paths = @(" + strings.Join(quoted, ",") + ")",
+		"for ($i = 0; $i -lt 20; $i++) {",
+		"  $left = @()",
+		"  foreach ($p in $paths) {",
+		"    if (Test-Path -LiteralPath $p) {",
+		"      try {",
+		"        if (Test-Path -LiteralPath $p -PathType Container) {",
+		"          [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($p, 'OnlyErrorDialogs', 'SendToRecycleBin')",
+		"        } else {",
+		"          [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($p, 'OnlyErrorDialogs', 'SendToRecycleBin')",
+		"        }",
+		"      } catch {}",
+		"      if (Test-Path -LiteralPath $p) { $left += $p }",
+		"    }",
+		"  }",
+		"  if ($left.Count -eq 0) { break }",
+		"  Start-Sleep -Milliseconds 500",
+		"  $paths = $left",
+		"}",
+	}, "\n")
+	u16 := utf16.Encode([]rune(script))
+	raw := make([]byte, len(u16)*2)
+	for i, c := range u16 {
+		raw[2*i] = byte(c)
+		raw[2*i+1] = byte(c >> 8)
+	}
+	encoded := base64.StdEncoding.EncodeToString(raw)
+	_, err := shared.SpawnDetachedHidden("powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded)
+	return err == nil
 }
 
 func removePluginDir(dir string) string {
@@ -1078,88 +1261,150 @@ func removePluginDir(dir string) string {
 	if agy := installer.FindAgy(); agy != "" {
 		shared.RunCmd(20*time.Second, agy, "plugin", "uninstall", installer.PluginName)
 	}
-	if err := os.RemoveAll(dir); err == nil || !shared.FileExists(dir) {
+	if err := shared.MoveToTrash(dir); err == nil || !shared.FileExists(dir) {
 		return "removed"
 	}
-	if runtime.GOOS == "windows" {
-		script := "Start-Sleep -Seconds 3; Remove-Item -LiteralPath '" + strings.ReplaceAll(dir, "'", "''") + "' -Recurse -Force -ErrorAction SilentlyContinue"
-		u16 := utf16.Encode([]rune(script))
-		raw := make([]byte, len(u16)*2)
-		for i, c := range u16 {
-			raw[2*i] = byte(c)
-			raw[2*i+1] = byte(c >> 8)
-		}
-		encoded := base64.StdEncoding.EncodeToString(raw)
-		if _, err := shared.SpawnDetachedHidden("powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded); err == nil {
-			return "scheduled"
-		}
-	}
-	return "failed"
+	return "locked"
 }
 
 func purgeRuntimeFiles() bool {
-	rtDir := shared.RuntimeDir()
+	dirs := []string{shared.RuntimeDir()}
+	if legacy := installer.LegacyTargetDir(); legacy != "" {
+		dirs = append(dirs, filepath.Join(legacy, "run"))
+	}
 	removed := false
-	if entries, err := os.ReadDir(rtDir); err == nil {
-		for _, e := range entries {
-			name := e.Name()
-			if strings.HasPrefix(name, "agytheme-") && os.Remove(filepath.Join(rtDir, name)) == nil {
-				removed = true
+	seen := map[string]bool{}
+	for _, rtDir := range dirs {
+		if rtDir == "" || seen[rtDir] {
+			continue
+		}
+		seen[rtDir] = true
+		if entries, err := os.ReadDir(rtDir); err == nil {
+			for _, e := range entries {
+				name := e.Name()
+				if strings.HasPrefix(name, "agytheme-") && os.Remove(filepath.Join(rtDir, name)) == nil {
+					removed = true
+				}
 			}
 		}
-	}
-	// Remove RuntimeDir only when empty so unrelated files are never deleted.
-	if os.Remove(rtDir) == nil {
-		removed = true
+		// Remove RuntimeDir only when empty so unrelated files are never deleted.
+		if os.Remove(rtDir) == nil {
+			removed = true
+		}
 	}
 	return removed
+}
+
+func cleanEphemeralDataDir(dir string) []string {
+	if strings.TrimSpace(dir) == "" || !shared.FileExists(dir) {
+		return nil
+	}
+	var locked []string
+	for _, sub := range []string{"logs", "run", "state.json"} {
+		p := filepath.Join(dir, sub)
+		if !shared.FileExists(p) {
+			continue
+		}
+		if err := shared.MoveToTrash(p); err != nil && shared.FileExists(p) {
+			locked = append(locked, p)
+		}
+	}
+	// Remove dir only if empty (e.g. when user/ does not exist).
+	_ = os.Remove(dir)
+	return locked
 }
 
 func runUninstall(args cliArgs) {
 	targetDir := targetDirArg(args)
 	plugin := pluginDir()
-	cfgPath := filepath.Join(targetDir, "user", "config.json")
+	purge := args.has("--purge")
+	prevState := readState(targetDir)
+	legacyDir := installer.LegacyTargetDir()
+	hadInstall := prevState.Version != "" || prevState.ArgvManaged != nil || shared.FileExists(plugin) || (legacyDir != "" && shared.FileExists(legacyDir))
 
 	_ = installer.RemoveSidecar(plugin)
 	_ = installer.RemoveMCPConfig(plugin)
 	_ = installer.RefreshMCPServer()
 	sidecarStopped := waitForSidecarExit(8 * time.Second)
 	installer.StopRunningDaemonProcesses()
-	installer.RemoveCdpLaunchers()
-	argvStatus := installer.RemoveCdpArgv()
-	uiRestored := false
-	if raw, err := os.ReadFile(cfgPath); err == nil {
-		cfg := shared.NewOrderedMap()
-		if json.Unmarshal([]byte(shared.StripUtf8Bom(string(raw))), cfg) == nil {
-			cfg.Set("enabled", false)
-			if os.WriteFile(cfgPath, shared.MarshalPretty(cfg, "  "), 0o644) == nil {
-				runDaemonOnce(targetDir, nil, false)
-				_ = os.WriteFile(cfgPath, raw, 0o644)
-				uiRestored = true
+	removedLaunchers := installer.RemoveCdpLaunchers()
+	argvStatus := []installer.ArgvResult{}
+	if hadInstall {
+		argvStatus = installer.RemoveCdpArgv(prevState.ArgvManaged)
+	}
+
+	// Restore live UI in memory (--disable) without mutating or requiring a valid user/config.json.
+	uiRestored := runDaemonOnce(targetDir, []string{"--disable"}, false)
+
+	pluginRemoved := removePluginDir(plugin)
+	deferredPaths := []string{}
+	if pluginRemoved == "locked" {
+		deferredPaths = append(deferredPaths, plugin)
+	}
+
+	runtimeCleaned := purgeRuntimeFiles()
+	if hostSidecar := installer.SidecarHostDataDir(); hostSidecar != "" && shared.FileExists(hostSidecar) {
+		if shared.MoveToTrash(hostSidecar) != nil && shared.FileExists(hostSidecar) {
+			deferredPaths = append(deferredPaths, hostSidecar)
+		}
+	}
+
+	dataKept := any(nil)
+	purgeFailed := false
+	if purge {
+		if shared.FileExists(targetDir) {
+			if err := shared.MoveToTrash(targetDir); err != nil && shared.FileExists(targetDir) {
+				deferredPaths = append(deferredPaths, targetDir)
+				purgeFailed = true
 			}
 		}
-	}
-	pluginRemoved := removePluginDir(plugin)
-	dataKept := any(filepath.Join(targetDir, "user"))
-	runtimeCleaned := false
-	if args.has("--purge") {
-		runtimeCleaned = purgeRuntimeFiles()
-		if os.RemoveAll(targetDir) == nil {
-			dataKept = nil
+		if legacyDir != "" && !installer.PathsEqual(legacyDir, targetDir) && shared.FileExists(legacyDir) {
+			if err := shared.MoveToTrash(legacyDir); err != nil && shared.FileExists(legacyDir) {
+				deferredPaths = append(deferredPaths, legacyDir)
+			}
+		}
+	} else {
+		deferredPaths = append(deferredPaths, cleanEphemeralDataDir(targetDir)...)
+		if legacyDir != "" && !installer.PathsEqual(legacyDir, targetDir) {
+			deferredPaths = append(deferredPaths, cleanEphemeralDataDir(legacyDir)...)
+		}
+		userDir := filepath.Join(targetDir, "user")
+		if shared.FileExists(userDir) {
+			dataKept = userDir
 		}
 	}
+
+	if len(deferredPaths) > 0 {
+		if scheduleWindowsDeferredTrash(deferredPaths) {
+			if pluginRemoved == "locked" {
+				pluginRemoved = "scheduled"
+			}
+			if purgeFailed {
+				purgeFailed = false
+			}
+		} else if pluginRemoved == "locked" {
+			pluginRemoved = "failed"
+		}
+	}
+	ok := pluginRemoved != "failed" && !purgeFailed
 	printJSON(os.Stdout, ordered(
-		"ok", pluginRemoved != "failed",
+		"ok", ok,
 		"pluginDir", plugin,
 		"pluginRemoved", pluginRemoved,
 		"sidecarStopped", sidecarStopped,
 		"uiRestored", uiRestored,
+		"launchersRemoved", removedLaunchers,
 		"argvStatus", argvStatus,
 		"runtimeCleaned", runtimeCleaned,
 		"userConfigKept", dataKept,
 	))
-	if pluginRemoved == "failed" {
-		fmt.Fprintf(os.Stderr, "[agytheme] 插件文件夹没能删除，请关闭 Antigravity 后手动删除：%s\n", plugin)
+	if !ok {
+		if pluginRemoved == "failed" {
+			fmt.Fprintf(os.Stderr, "[agytheme] 插件文件夹没能删除，请关闭 Antigravity 后手动删除：%s\n", plugin)
+		}
+		if purgeFailed {
+			fmt.Fprintf(os.Stderr, "[agytheme] 数据目录没能完全删除，请关闭占用程序后手动删除：%s\n", targetDir)
+		}
 		os.Exit(1)
 	}
 	fmt.Fprintln(os.Stderr, "[agytheme] 已卸载：Antigravity 恢复原样，AgyTheme 不会再运行。")

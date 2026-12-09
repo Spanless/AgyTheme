@@ -102,8 +102,11 @@ func RuntimeDir() string {
 	if xdg := strings.TrimSpace(os.Getenv("XDG_RUNTIME_DIR")); xdg != "" {
 		return filepath.Join(xdg, "agytheme")
 	}
+	if pd := strings.TrimSpace(os.Getenv("PLUGIN_DATA")); pd != "" && !strings.Contains(pd, "${") {
+		return filepath.Join(filepath.Clean(pd), "run")
+	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, ".gemini", "antigravity", "agytheme", "run")
+		return filepath.Join(home, ".gemini", "antigravity", "plugin_data", "agytheme", "run")
 	}
 	if uid := os.Getuid(); uid >= 0 {
 		return filepath.Join(os.TempDir(), fmt.Sprintf("agytheme-%d", uid))

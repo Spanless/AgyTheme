@@ -2,6 +2,8 @@
 .dev/
 .claude/
 node_modules/
+__pycache__/
+*.pyc
 .DS_Store
 
 # `go build ./cmd/agytheme` run from the repo root; release builds go to ~/develop/cache

@@ -38,8 +38,117 @@
     rollbackConfirm: false,
     rollbackTimer: 0,
     toastTimer: 0,
-    tipTimer: 0
+    resResizeTimer: 0,
+    creatingLauncher: false,
+    launcherGuideOpen: false,
+    launcherJustCreated: false,
+    launcherError: '',
+    flagCopied: false,
+    copyFlagTimer: 0
   };
+
+  const CDP_LAUNCH_FLAG = '--remote-debugging-port=0';
+
+  const SCENE_RES_TIERS = [
+    { val: 'low', name: '低', scale: 0.5 },
+    { val: 'medium', name: '中', scale: 2 / 3 },
+    { val: 'high', name: '高', scale: 5 / 6 },
+    { val: 'native', name: '原生', scale: 1 }
+  ];
+
+  const SCENE_QUALITY_ITEMS = [
+    { val: 'low', label: '低', note: '轻量静态烘焙 · 低帧率省电' },
+    { val: 'medium', label: '中', note: '均衡实时动态 · 适中纹理预算' },
+    { val: 'high', label: '高', note: '高精实时动态 · 纹理清晰流畅（推荐）' },
+    { val: 'ultra', label: '极致', note: '全特效高帧率 · 满额纹理与实时星光' }
+  ];
+
+  const FALLBACK_SCENE_RES_SCALES = {
+    low: 0.5,
+    medium: 2 / 3,
+    high: 5 / 6,
+    native: 1
+  };
+
+  const FALLBACK_SCENE_QUALITY_PROFILES = {
+    low: { level: 0, texScale: 0.72, texMaxPx: 1600000 },
+    medium: { level: 1, texScale: 0.86, texMaxPx: 3200000 },
+    high: { level: 2, texScale: 1.0, texMaxPx: 6400000 },
+    ultra: { level: 3, texScale: 1.0, texMaxPx: 10000000 }
+  };
+
+  function normalizeSceneResolution(raw) {
+    const v = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+    return v === 'low' || v === 'medium' || v === 'high' || v === 'native' ? v : 'native';
+  }
+
+  function normalizeSceneQuality(raw) {
+    const v = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+    return v === 'low' || v === 'medium' || v === 'high' || v === 'ultra' ? v : 'high';
+  }
+
+  function formatShortResLabel(w, h) {
+    const longEdge = Math.max(w, h);
+    const shortEdge = Math.min(w, h);
+    if (longEdge >= 5800 && shortEdge >= 3200) return '6K';
+    if (longEdge >= 4900 && shortEdge >= 2700) return '5K';
+    if (longEdge >= 3700 && shortEdge >= 2050) return '4K';
+    if (longEdge >= 2950 && shortEdge >= 1650) return '3K';
+    if (longEdge >= 2450 && shortEdge >= 1380) return '2K';
+    return Math.round(shortEdge / 10) * 10 + 'p';
+  }
+
+  function hasDuplicateStrings(list) {
+    const seen = Object.create(null);
+    for (let i = 0; i < list.length; i++) {
+      if (seen[list[i]]) return true;
+      seen[list[i]] = true;
+    }
+    return false;
+  }
+
+  function computeMonitorResModel() {
+    const rawDpr = Number(window.devicePixelRatio);
+    const dpr = Math.min(3, Math.max(1, rawDpr > 0 ? rawDpr : 1));
+    const scrW = window.screen ? Number(window.screen.width) : 0;
+    const scrH = window.screen ? Number(window.screen.height) : 0;
+    const winW = Number(window.innerWidth);
+    const winH = Number(window.innerHeight);
+    const rawW = (scrW > 0 ? scrW : 0) || (winW > 0 ? winW : 0) || 1920;
+    const rawH = (scrH > 0 ? scrH : 0) || (winH > 0 ? winH : 0) || 1080;
+    const physW = Math.max(640, Math.round(rawW * dpr));
+    const physH = Math.max(400, Math.round(rawH * dpr));
+
+    const tiers = [];
+    for (let i = 0; i < SCENE_RES_TIERS.length; i++) {
+      const t = SCENE_RES_TIERS[i];
+      const w = Math.max(1, Math.round(physW * t.scale));
+      const h = Math.max(1, Math.round(physH * t.scale));
+      tiers.push({
+        val: t.val,
+        name: t.name,
+        scale: t.scale,
+        w,
+        h,
+        label: formatShortResLabel(w, h)
+      });
+    }
+
+    let labels = tiers.map((t) => t.label);
+    if (hasDuplicateStrings(labels)) {
+      labels = tiers.map((t) => Math.round(Math.min(t.w, t.h) / 10) * 10 + 'p');
+    }
+    if (hasDuplicateStrings(labels)) {
+      labels = tiers.map((t) => Math.min(t.w, t.h) + 'p');
+    }
+    if (hasDuplicateStrings(labels)) {
+      labels = tiers.map((t) => Math.round(t.scale * 100) + '%');
+    }
+    for (let i = 0; i < tiers.length; i++) {
+      tiers[i].label = labels[i];
+    }
+    return { physW, physH, dpr, tiers };
+  }
 
   const MODULE_ITEMS = [
     { key: 'theme', feature: 'theme', label: '主题外观' },
@@ -47,7 +156,7 @@
     { key: 'metrics', feature: 'metrics', label: '实时用量' },
     { key: 'zoomShortcuts', feature: 'fixes', label: '快捷键缩放' },
     { key: 'customCss', feature: '', label: '自定义样式' },
-    { key: 'customJs', feature: '', label: '自定义脚本', note: '加载 user/custom.js 自定义脚本' }
+    { key: 'customJs', feature: '', label: '自定义脚本', hint: '加载 user/custom.js 自定义脚本。' }
   ];
 
   const THEME_FALLBACK_NAMES = {
@@ -82,8 +191,8 @@
       dark: 'linear-gradient(145deg, #101013 0%, #17161B 52%, #0D0C0F 100%)'
     },
     eclipse: {
-      light: 'linear-gradient(180deg, #878EC8 0%, #DFC6DD 58%, #3BD4D6 100%)',
-      dark: 'linear-gradient(145deg, #020308 0%, #090C16 58%, #020204 100%)'
+      light: 'linear-gradient(180deg, #7E8DC6 0%, #D8CCE4 48%, #F8E2CE 74%, #9598C4 100%)',
+      dark: 'linear-gradient(145deg, #030406 0%, #090B10 58%, #040507 100%)'
     },
     monolith: {
       light: 'linear-gradient(145deg, #DCECD8 0%, #F8F5EE 50%, #F4E4C8 100%)',
@@ -254,19 +363,36 @@
     modSwByKey: Object.create(null),
     modTagByKey: Object.create(null),
     dynSw: null,
+    resRow: null,
+    resSeg: null,
+    resNote: null,
+    qualityRow: null,
+    qualitySeg: null,
+    qualityNote: null,
     autoSw: null,
-    masterDarwin: null,
-    masterOther: null,
     masterSw: null,
-    masterInfoBtn: null,
-    masterTip: null,
-    launchRec: null,
-    launchRevealBtn: null,
-    launchInfoBtn: null,
-    launchTipAll: null,
-    launchTipOne: null,
-    launchTipOnePro: null,
-    launchTipOneCon: null,
+    autoRelaunchRow: null,
+    autoRelaunchSw: null,
+    launcherRow: null,
+    launcherBadge: null,
+    launcherGuideBtn: null,
+    launcherRevealBtn: null,
+    launcherCreateBtn: null,
+    launcherGuide: null,
+    guideIcon: null,
+    guideTitle: null,
+    guideSub: null,
+    guideCloseBtn: null,
+    guideArtifact: null,
+    guidePlatTag: null,
+    guidePath: null,
+    guideRevealBtn: null,
+    guideSteps: null,
+    guideStatus: null,
+    guideStatusDot: null,
+    guideStatusText: null,
+    guideCopyBtn: null,
+    guideCopyLabel: null,
     rbBtn: null,
     updDot: null,
     verDot: null,
@@ -277,7 +403,8 @@
     progBar: null,
     docDot: null,
     docNote: null,
-    toastEl: null
+    toastEl: null,
+    hintEntries: []
   };
 
   function relativeLuminance(rgb) {
@@ -350,8 +477,8 @@
   // ============================================================
 
   const StudioSceneEngine = (() => {
-    const RENDER_W = 800;
-    const RENDER_H = 500;
+    const RENDER_W = 960;
+    const RENDER_H = 600;
     const THUMB_W = 320;
     const THUMB_H = 200;
     const glCore =
@@ -359,6 +486,24 @@
         ? window.__AG_LIVE_SCENE_CORE__
         : null;
     const kit = glCore && typeof glCore.createKit === 'function' ? glCore.createKit(document) : null;
+    const qualityProfiles = (glCore && glCore.SCENE_QUALITY_PROFILES) || FALLBACK_SCENE_QUALITY_PROFILES;
+    const resScales = (glCore && glCore.SCENE_RES_SCALES) || FALLBACK_SCENE_RES_SCALES;
+    let qualityKey = 'high';
+    let resKey = 'native';
+    let qualityLevel = 2;
+
+    function syncKitQuality() {
+      const profile = qualityProfiles[qualityKey] || FALLBACK_SCENE_QUALITY_PROFILES.high;
+      qualityLevel = typeof profile.level === 'number' ? profile.level : 2;
+      if (!kit) return;
+      kit.quality = qualityLevel;
+      kit.qualityName = qualityKey;
+      kit.resolution = resKey;
+      kit.resScale = resScales[resKey] || resScales.native || 1;
+      kit.texScale = typeof profile.texScale === 'number' ? profile.texScale : 1.0;
+      kit.texMaxPixels = typeof profile.texMaxPx === 'number' ? profile.texMaxPx : 6400000;
+    }
+    syncKitQuality();
 
     let glCanvas = null;
     let gl = null;
@@ -371,6 +516,7 @@
     const programs = Object.create(null);
     const programBySrc = Object.create(null);
     const staticPrograms = Object.create(null);
+    const staticProgramBySrc = Object.create(null);
     const staticCache = Object.create(null);
     const specs = Object.create(null);
     const buildCache = Object.create(null);
@@ -417,6 +563,7 @@
       for (const pk in programs) delete programs[pk];
       for (const srcK in programBySrc) delete programBySrc[srcK];
       for (const sk in staticPrograms) delete staticPrograms[sk];
+      for (const ssk in staticProgramBySrc) delete staticProgramBySrc[ssk];
       for (const ck in staticCache) delete staticCache[ck];
       packHolder.entry = null;
       vao = null;
@@ -552,24 +699,29 @@
       const rh = h || RENDER_H;
       const key = themeId + ':' + mode;
       const existing = buildCache[key];
-      if (existing && existing.w === rw && existing.h === rh) return existing.data;
+      if (existing && existing.w === rw && existing.h === rh && existing.q === qualityLevel) return existing.data;
       const out = typeof spec.build === 'function' ? spec.build(rw, rh, 1, mode, kit) || {} : {};
-      buildCache[key] = { w: rw, h: rh, data: out };
+      buildCache[key] = { w: rw, h: rh, q: qualityLevel, data: out };
       return out;
     }
 
     function usesSplitPass(spec, mode) {
       if (!staticFloatOk || !spec) return false;
       if (typeof spec.staticFragment !== 'function' || typeof spec.liveFragment !== 'function') return false;
-      return Boolean(spec.staticFragment(mode) && spec.liveFragment(mode));
+      return Boolean(spec.staticFragment(mode, qualityLevel) && spec.liveFragment(mode, qualityLevel));
     }
 
     function getStaticProgram(g, themeId, mode, spec) {
-      const key = themeId + ':' + mode;
+      const key = themeId + ':' + mode + ':q' + qualityLevel;
       if (!staticPrograms[key]) {
-        const frag = typeof spec.staticFragment === 'function' ? spec.staticFragment(mode) : '';
+        const frag = typeof spec.staticFragment === 'function' ? spec.staticFragment(mode, qualityLevel) : '';
         if (!frag) return null;
-        staticPrograms[key] = glCore.linkProgram(g, frag);
+        let entry = staticProgramBySrc[frag];
+        if (!entry) {
+          entry = glCore.linkProgram(g, frag);
+          if (entry) staticProgramBySrc[frag] = entry;
+        }
+        staticPrograms[key] = entry;
       }
       return staticPrograms[key];
     }
@@ -597,7 +749,7 @@
         return false;
       }
       if (!split && typeof spec.liveFragment === 'function') {
-        const liveSamplers = extractFragmentSamplers(spec.liveFragment(mode));
+        const liveSamplers = extractFragmentSamplers(spec.liveFragment(mode, qualityLevel));
         let hasSplitOnlySampler = false;
         for (let i = 0; i < liveSamplers.length; i++) {
           if (entry.samplers.indexOf(liveSamplers[i]) < 0) {
@@ -611,14 +763,14 @@
     }
 
     function getProgram(g, themeId, mode, spec, split) {
-      const key = themeId + ':' + mode + (split ? ':live' : '');
+      const key = themeId + ':' + mode + ':q' + qualityLevel + (split ? ':live' : '');
       if (!programs[key]) {
         const frag = split
           ? typeof spec.liveFragment === 'function'
-            ? spec.liveFragment(mode)
+            ? spec.liveFragment(mode, qualityLevel)
             : ''
           : typeof spec.fragment === 'function'
-            ? spec.fragment(mode)
+            ? spec.fragment(mode, qualityLevel)
             : '';
         if (!frag) return null;
         let entry = programBySrc[frag];
@@ -648,7 +800,13 @@
       const w = rw || RENDER_W;
       const h = rh || RENDER_H;
       const key = themeId + ':' + mode;
-      if (staticCache[key] && staticCache[key].tex && staticCache[key].w === w && staticCache[key].h === h) {
+      if (
+        staticCache[key] &&
+        staticCache[key].tex &&
+        staticCache[key].w === w &&
+        staticCache[key].h === h &&
+        staticCache[key].q === qualityLevel
+      ) {
         return staticCache[key].tex;
       }
       freeStaticKey(g, key);
@@ -680,6 +838,7 @@
       g.uniform2f(uniformLoc(g, staticEntry, 'uMouse'), 0.5, 0.5);
       g.uniform1f(uniformLoc(g, staticEntry, 'uAct'), 0);
       g.uniform1f(uniformLoc(g, staticEntry, 'uDark'), mode === 'dark' ? 1 : 0);
+      g.uniform1f(uniformLoc(g, staticEntry, 'uQuality'), qualityLevel);
       const uni = built.uni || {};
       for (const uk in uni) {
         if (Object.prototype.hasOwnProperty.call(uni, uk)) {
@@ -696,7 +855,7 @@
       g.drawArrays(g.TRIANGLES, 0, 3);
       g.bindFramebuffer(g.FRAMEBUFFER, null);
       g.activeTexture(g.TEXTURE0);
-      staticCache[key] = { fbo, tex, w, h };
+      staticCache[key] = { fbo, tex, w, h, q: qualityLevel };
       return tex;
     }
 
@@ -924,9 +1083,9 @@
         // Static card snapshots use single-pass fragment shaders to halve compile cost and avoid RGBA16F FBO bakes.
         const entry = getProgram(g, item.themeId, item.mode, sp, false);
         const cachedRec = buildCache[item.themeId + ':' + item.mode];
-        const cachedBuilt = cachedRec ? cachedRec.data : null;
+        const cachedBuilt = cachedRec && cachedRec.q === qualityLevel ? cachedRec.data : null;
         if (typeof sp.warmup === 'function' && programUsesPrepass(sp, item.mode, false, entry, cachedBuilt)) {
-          try { sp.warmup(g, item.mode); } catch (e) {}
+          try { sp.warmup(g, item.mode, qualityLevel); } catch (e) {}
         }
       }
     }
@@ -946,9 +1105,9 @@
       const entry = getProgram(g, themeId, mode, spec, split);
       if (!entry || entry.failed) return 'failed';
       const cachedRec = buildCache[themeId + ':' + mode];
-      const cachedBuilt = cachedRec && cachedRec.w === rw && cachedRec.h === rh ? cachedRec.data : null;
+      const cachedBuilt = cachedRec && cachedRec.w === rw && cachedRec.h === rh && cachedRec.q === qualityLevel ? cachedRec.data : null;
       if (typeof spec.warmup === 'function' && programUsesPrepass(spec, mode, split, entry, cachedBuilt)) {
-        try { spec.warmup(g, mode); } catch (e) {}
+        try { spec.warmup(g, mode, qualityLevel); } catch (e) {}
       }
       if (split && !programReady(g, staticEntry)) return 'pending';
       if (!programReady(g, entry)) return 'pending';
@@ -965,7 +1124,8 @@
           mouse: { x: mouseX, y: mouseY },
           act: actVal,
           still: Boolean(stillFlag),
-          offscreen: split ? false : stillFlag
+          offscreen: split ? false : stillFlag,
+          quality: qualityLevel
         });
         if (extra === false) return 'pending';
         if (extra) g.bindFramebuffer(g.FRAMEBUFFER, null);
@@ -1012,6 +1172,7 @@
       g.uniform2f(uniformLoc(g, entry, 'uMouse'), mouseX, mouseY);
       g.uniform1f(uniformLoc(g, entry, 'uAct'), actVal);
       g.uniform1f(uniformLoc(g, entry, 'uDark'), mode === 'dark' ? 1 : 0);
+      g.uniform1f(uniformLoc(g, entry, 'uQuality'), qualityLevel);
       const uni = built.uni || {};
       for (const uk in uni) {
         if (Object.prototype.hasOwnProperty.call(uni, uk)) {
@@ -1422,6 +1583,27 @@
       });
     }
 
+    function setScenePrefs(nextQuality, nextRes) {
+      const normQ = nextQuality !== undefined ? normalizeSceneQuality(nextQuality) : qualityKey;
+      const normR = nextRes !== undefined ? normalizeSceneResolution(nextRes) : resKey;
+      const qualityChanged = normQ !== qualityKey;
+      qualityKey = normQ;
+      resKey = normR;
+      syncKitQuality();
+      if (!qualityChanged) return false;
+      stopHover();
+      cancelScheduledJob();
+      highQueue.length = 0;
+      lowQueue.length = 0;
+      for (const qk in queuedJobs) delete queuedJobs[qk];
+      for (const bk in bitmapCache) delete bitmapCache[bk];
+      for (const sk in surfaceCache) delete surfaceCache[sk];
+      for (const tk in bitmapTier) delete bitmapTier[tk];
+      for (const ck in buildCache) delete buildCache[ck];
+      for (const sck in staticCache) freeStaticKey(gl, sck);
+      return true;
+    }
+
     function dispose() {
       disposed = true;
       stopHover();
@@ -1448,10 +1630,16 @@
           delete programs[pk];
         }
         for (const srcK in programBySrc) delete programBySrc[srcK];
+        const seenStaticProgs = new Set();
         for (const sk in staticPrograms) {
-          glCore.deleteEntry(gl, staticPrograms[sk]);
+          const entry = staticPrograms[sk];
+          if (entry && !seenStaticProgs.has(entry)) {
+            seenStaticProgs.add(entry);
+            glCore.deleteEntry(gl, entry);
+          }
           delete staticPrograms[sk];
         }
+        for (const ssrcK in staticProgramBySrc) delete staticProgramBySrc[ssrcK];
         for (const ck in staticCache) {
           freeStaticKey(gl, ck);
         }
@@ -1472,7 +1660,7 @@
       glCanvas = null;
     }
 
-    return { RENDER_W, RENDER_H, attach, bindStageHover, stopHover, resetSubscribers, resumeQueue, dispose };
+    return { RENDER_W, RENDER_H, attach, bindStageHover, stopHover, resetSubscribers, resumeQueue, setScenePrefs, dispose };
   })();
 
   function setMode(mode) {
@@ -1718,12 +1906,237 @@
     if (notice) {
       const s = st.settings;
       const masterOff = Boolean(s && s.config && s.config.enabled === false);
+      const themeOff = st.settingsLoaded && !isStudioThemeEnabled();
+      const cdpDisconnected = Boolean(st.doctor && st.doctor.cdpReachable === false);
       if (dom.themeNoticeText) {
-        dom.themeNoticeText.textContent = masterOff
-          ? 'AgyTheme 当前已关闭，开启后主题样式即刻生效'
-          : '「主题外观」模块当前已关闭，开启后主题样式即刻生效';
+        if (masterOff) {
+          dom.themeNoticeText.textContent = 'AgyTheme 当前已关闭，开启后主题样式即刻生效';
+        } else if (themeOff) {
+          dom.themeNoticeText.textContent = '「主题外观」模块当前已关闭，开启后主题样式即刻生效';
+        } else if (cdpDisconnected) {
+          dom.themeNoticeText.textContent = '当前窗口未以调试参数启动，请用带参数快捷方式打开或在设置中开启自动重启';
+        }
       }
-      notice.hidden = !(st.settingsLoaded && !isStudioThemeEnabled());
+      notice.hidden = !(themeOff || (st.settingsLoaded && cdpDisconnected));
+    }
+  }
+
+  function normalizeStudioPlatform(raw) {
+    const p = String(raw || '').trim().toLowerCase();
+    if (p === 'darwin' || p === 'macos') return 'darwin';
+    if (p === 'windows' || p === 'win32') return 'windows';
+    return 'linux';
+  }
+
+  function getLauncherPlatformCopy(rawPlatform) {
+    const plat = normalizeStudioPlatform(rawPlatform);
+    if (plat === 'darwin') {
+      return {
+        plat,
+        shortReveal: '在访达中显示',
+        fullReveal: '在访达中显示',
+        revealToast: '已在访达中定位启动器',
+        platTag: 'macOS 启动器',
+        steps: [
+          {
+            title: '找到启动器',
+            desc: '已在 ~/Applications 生成「Antigravity (AgyTheme).app」，原应用不变。'
+          },
+          {
+            title: '拖入程序坞',
+            desc: '拖入 Dock 或用聚焦搜索打开，平时启动免重启。'
+          },
+          {
+            title: '退出后重开',
+            desc: '按 ⌘Q 退出当前窗口后从它启动；可同开「自动重启」做更新兜底。'
+          }
+        ],
+        manualSteps: [
+          {
+            title: '复制调试参数',
+            desc: '点击下方按钮复制 --remote-debugging-port=0。'
+          },
+          {
+            title: '附带参数启动',
+            desc: '运行 open -a "Antigravity" --args --remote-debugging-port=0，或开启「自动重启」。'
+          }
+        ]
+      };
+    }
+    if (plat === 'windows') {
+      return {
+        plat,
+        shortReveal: '打开位置',
+        fullReveal: '在资源管理器中定位',
+        revealToast: '已在资源管理器中定位快捷方式',
+        platTag: 'Windows 快捷方式',
+        steps: [
+          {
+            title: '找到图标',
+            desc: '桌面已生成「Antigravity (AgyTheme)」，原快捷方式完整保留。'
+          },
+          {
+            title: '固定常用',
+            desc: '右键可「固定到任务栏」或开始菜单，以后启动免重启。'
+          },
+          {
+            title: '退出后重开',
+            desc: '退出当前窗口后双击它打开；可同开「自动重启」做更新兜底。'
+          }
+        ],
+        manualSteps: [
+          {
+            title: '复制调试参数',
+            desc: '点击下方按钮复制 --remote-debugging-port=0。'
+          },
+          {
+            title: '加到快捷方式',
+            desc: '右键快捷方式 → 属性 → 在「目标」末尾空一格粘贴，或开启「自动重启」。'
+          }
+        ]
+      };
+    }
+    return {
+      plat,
+      shortReveal: '打开目录',
+      fullReveal: '打开所在目录',
+      revealToast: '已打开启动器目录',
+      platTag: 'Linux 应用入口',
+      steps: [
+        {
+          title: '找到入口',
+          desc: '已在 ~/.local/share/applications 生成独立入口，原入口不变。'
+        },
+        {
+          title: '固定收藏',
+          desc: '在应用菜单搜索「Antigravity (AgyTheme)」并固定，启动免重启。'
+        },
+        {
+          title: '退出后重开',
+          desc: '退出当前窗口后从新入口打开；可同开「自动重启」做更新兜底。'
+        }
+      ],
+      manualSteps: [
+        {
+          title: '复制调试参数',
+          desc: '点击下方按钮复制 --remote-debugging-port=0。'
+        },
+        {
+          title: '加到启动命令',
+          desc: '在启动命令或 .desktop 的 Exec 行附加该参数，或开启「自动重启」。'
+        }
+      ]
+    };
+  }
+
+  function buildHintControl(opts) {
+    const anchor = createEl('span', 'ag-st-hint-anchor');
+    const btn = createEl('button', 'ag-st-hint-btn');
+    if (opts.btnId) btn.id = opts.btnId;
+    btn.type = 'button';
+    btn.setAttribute('aria-label', opts.ariaLabel || '查看说明');
+    if (opts.tipId) btn.setAttribute('aria-describedby', opts.tipId);
+    const svg = createSvgEl('svg', { width: '13', height: '13', viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' });
+    if (svg) {
+      svg.appendChild(createSvgEl('circle', { cx: '8', cy: '8', r: '6.2', stroke: 'currentColor', 'stroke-width': '1.25' }));
+      svg.appendChild(createSvgEl('path', { d: 'M8 7.3V11', stroke: 'currentColor', 'stroke-width': '1.3', 'stroke-linecap': 'round' }));
+      svg.appendChild(createSvgEl('circle', { cx: '8', cy: '5.1', r: '0.8', fill: 'currentColor' }));
+      btn.appendChild(svg);
+    } else {
+      btn.textContent = 'i';
+    }
+    const tip = createEl('div', 'ag-st-tip' + (opts.up ? ' is-up' : ''));
+    if (opts.tipId) tip.id = opts.tipId;
+    tip.setAttribute('role', 'tooltip');
+    if (Array.isArray(opts.nodes)) {
+      for (let i = 0; i < opts.nodes.length; i++) {
+        tip.appendChild(opts.nodes[i]);
+      }
+    } else if (opts.text) {
+      tip.textContent = String(opts.text);
+    }
+    anchor.appendChild(btn);
+    anchor.appendChild(tip);
+    const entry = {
+      anchor,
+      btn,
+      tip,
+      row: opts.row || null,
+      sec: opts.sec || null,
+      pinned: false
+    };
+    dom.hintEntries.push(entry);
+    return anchor;
+  }
+
+  function setHintOpen(entry, open) {
+    if (!entry) return;
+    entry.anchor.classList.toggle('is-open', open);
+    entry.tip.classList.toggle('is-show', open);
+    if (entry.row) entry.row.classList.toggle('is-tip-open', open);
+    if (entry.sec) {
+      if (open) {
+        entry.sec.classList.add('is-tip-open');
+      } else {
+        let anyInSec = false;
+        for (let i = 0; i < dom.hintEntries.length; i++) {
+          const other = dom.hintEntries[i];
+          if (other.sec === entry.sec && other.tip.classList.contains('is-show')) {
+            anyInSec = true;
+            break;
+          }
+        }
+        entry.sec.classList.toggle('is-tip-open', anyInSec);
+      }
+    }
+  }
+
+  function closeAllHints(except) {
+    for (let i = 0; i < dom.hintEntries.length; i++) {
+      const entry = dom.hintEntries[i];
+      if (entry === except) continue;
+      entry.pinned = false;
+      setHintOpen(entry, false);
+    }
+  }
+
+  function onDocPointerDownHints(e) {
+    const target = e && e.target;
+    for (let i = 0; i < dom.hintEntries.length; i++) {
+      const entry = dom.hintEntries[i];
+      if (!entry.tip.classList.contains('is-show')) continue;
+      if (target && typeof entry.anchor.contains === 'function' && entry.anchor.contains(target)) {
+        return;
+      }
+    }
+    closeAllHints(null);
+  }
+
+  function onDocKeyDownHints(e) {
+    if (e && e.key === 'Escape') {
+      closeAllHints(null);
+    }
+  }
+
+  function clearChildren(el) {
+    if (!el) return;
+    el.textContent = '';
+  }
+
+  function setGuideEmblemIcon(iconEl, isWarn) {
+    if (!iconEl) return;
+    clearChildren(iconEl);
+    const svg = createSvgEl('svg', { width: '14', height: '14', viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' });
+    if (svg) {
+      if (isWarn) {
+        svg.appendChild(createSvgEl('path', { d: 'M8 4.2V8.8', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round' }));
+        svg.appendChild(createSvgEl('circle', { cx: '8', cy: '11.6', r: '0.95', fill: 'currentColor' }));
+      } else {
+        svg.appendChild(createSvgEl('path', { d: 'M3.5 8.3L6.6 11.4L12.6 5.2', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+      }
+      iconEl.appendChild(svg);
+    } else {
+      iconEl.textContent = isWarn ? '!' : '✓';
     }
   }
 
@@ -1798,105 +2211,182 @@
 
     const setGrid = createEl('div', 'ag-st-settings-grid');
 
-    function buildInfoBtn(id) {
-      const btn = createEl('button', 'ag-st-info-btn');
-      btn.id = id;
-      btn.type = 'button';
-      btn.setAttribute('aria-label', '查看说明');
-      const svg = createSvgEl('svg', { width: '13', height: '13', viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' });
-      if (svg) {
-        svg.appendChild(createSvgEl('circle', { cx: '8', cy: '8', r: '6.25', stroke: 'currentColor', 'stroke-width': '1.25' }));
-        svg.appendChild(createSvgEl('path', { d: 'M8 7.25V11', stroke: 'currentColor', 'stroke-width': '1.3', 'stroke-linecap': 'round' }));
-        svg.appendChild(createSvgEl('circle', { cx: '8', cy: '5.1', r: '0.8', fill: 'currentColor' }));
-        btn.appendChild(svg);
-      } else {
-        btn.textContent = '?';
-      }
-      return btn;
-    }
+    dom.hintEntries = [];
 
-    // Top full-width row: fused master + launch control (macOS 3-way / others single switch)
+    // Top full-width section: independent master toggle, cold-start auto-relaunch, and on-demand CDP shortcut + guide
     const secMaster = createEl('section', 'ag-st-sec ag-st-sec-master');
+    secMaster.appendChild(createEl('h2', 'ag-st-sec-title', '启动与开关'));
 
-    const launchModes = [
-      { val: 'auto-relaunch', label: '自动重开', short: '照常点原图标，打开时重启一次' },
-      { val: 'launcher', label: '独立快捷方式', short: '推荐，绝不重启，需改点新快捷方式' },
-      { val: 'off', label: '关闭', short: '总开关，恢复原皮、保留侧栏入口' }
-    ];
-    const masterDarwin = createEl('div', 'ag-st-row');
-    masterDarwin.id = 'ag-st-master-darwin';
-    masterDarwin.hidden = true;
-    const launchInfo = createEl('div', 'ag-st-row-info');
-    const launchAnchor = createEl('div', 'ag-st-row-label ag-st-tip-anchor');
-    launchAnchor.appendChild(createEl('span', '', '启用方式'));
-    const launchInfoBtn = buildInfoBtn('ag-st-launch-info-btn');
-    launchAnchor.appendChild(launchInfoBtn);
-    const launchTipAll = createEl('div', 'ag-st-float-tip is-left');
-    launchTipAll.id = 'ag-st-launch-tip-all';
-    launchTipAll.setAttribute('role', 'tooltip');
-    launchTipAll.appendChild(createEl('div', 'ag-st-tip-head', 'macOS 无法改原版启动项，需二选一加载皮肤：'));
-    const tipRows = createEl('div', 'ag-st-tip-rows');
-    for (let i = 0; i < launchModes.length; i++) {
-      const r = createEl('div', 'ag-st-tip-row');
-      r.appendChild(createEl('span', 'ag-st-tip-k', launchModes[i].label));
-      r.appendChild(createEl('span', 'ag-st-tip-v', launchModes[i].short));
-      tipRows.appendChild(r);
-    }
-    launchTipAll.appendChild(tipRows);
-    launchAnchor.appendChild(launchTipAll);
-    launchInfo.appendChild(launchAnchor);
-
-    const launchCtrl = createEl('div', 'ag-st-row-ctrl ag-st-tip-wrap');
-    const launchRec = createEl('span', 'ag-st-launch-rec', '推荐使用独立快捷方式，免重启');
-    launchRec.id = 'ag-st-launch-rec';
-    launchRec.style.display = 'none';
-    const launchRevealBtn = createEl('button', 'ag-st-text-btn', '定位快捷方式');
-    launchRevealBtn.id = 'ag-st-launch-reveal-btn';
-    launchRevealBtn.type = 'button';
-    launchRevealBtn.style.display = 'none';
-    const launchSeg = createEl('div', 'ag-st-seg');
-    launchSeg.setAttribute('data-set-seg', 'launchMode');
-    for (let i = 0; i < launchModes.length; i++) {
-      const b = createEl('button', '', launchModes[i].label);
-      b.type = 'button';
-      b.setAttribute('data-val', launchModes[i].val);
-      launchSeg.appendChild(b);
-    }
-    const launchTipOne = createEl('div', 'ag-st-float-tip is-right');
-    launchTipOne.id = 'ag-st-launch-tip-one';
-    launchTipOne.setAttribute('role', 'tooltip');
-    const launchTipOnePro = createEl('div', 'ag-st-tip-pro');
-    const launchTipOneCon = createEl('div', 'ag-st-tip-con');
-    launchTipOne.appendChild(launchTipOnePro);
-    launchTipOne.appendChild(launchTipOneCon);
-    launchCtrl.appendChild(launchRec);
-    launchCtrl.appendChild(launchRevealBtn);
-    launchCtrl.appendChild(launchSeg);
-    launchCtrl.appendChild(launchTipOne);
-
-    masterDarwin.appendChild(launchInfo);
-    masterDarwin.appendChild(launchCtrl);
-    secMaster.appendChild(masterDarwin);
-
-    const masterOther = createEl('div', 'ag-st-row');
-    masterOther.id = 'ag-st-master-other';
-    masterOther.hidden = true;
-    const masterOtherInfo = createEl('div', 'ag-st-row-info');
-    const masterOtherAnchor = createEl('div', 'ag-st-row-label ag-st-tip-anchor');
-    masterOtherAnchor.appendChild(createEl('span', '', '启用 AgyTheme'));
-    const masterInfoBtn = buildInfoBtn('ag-st-master-info-btn');
-    masterOtherAnchor.appendChild(masterInfoBtn);
-    const masterTip = createEl('div', 'ag-st-float-tip is-compact', '插件总开关：关闭后恢复原皮，保留侧栏入口');
-    masterTip.id = 'ag-st-master-tip';
-    masterTip.setAttribute('role', 'tooltip');
-    masterOtherAnchor.appendChild(masterTip);
-    masterOtherInfo.appendChild(masterOtherAnchor);
-    const masterOtherCtrl = createEl('div', 'ag-st-row-ctrl');
+    // Row 1: 插件总开关
+    const masterRow = createEl('div', 'ag-st-row');
+    masterRow.id = 'ag-st-master-row';
+    const masterInfo = createEl('div', 'ag-st-row-info');
+    const masterLabel = createEl('div', 'ag-st-row-label');
+    masterLabel.appendChild(createEl('span', '', '启用 AgyTheme'));
+    masterLabel.appendChild(
+      buildHintControl({
+        btnId: 'ag-st-master-hint-btn',
+        tipId: 'ag-st-master-hint-tip',
+        ariaLabel: '启用 AgyTheme 说明',
+        text: '插件总开关，关闭后立即恢复原界面并保留侧边栏入口。',
+        row: masterRow,
+        sec: secMaster
+      })
+    );
+    masterInfo.appendChild(masterLabel);
+    const masterCtrl = createEl('div', 'ag-st-row-ctrl');
     const masterSw = createSwitch('启用 AgyTheme', 'ag-st-master-sw', '');
-    masterOtherCtrl.appendChild(masterSw);
-    masterOther.appendChild(masterOtherInfo);
-    masterOther.appendChild(masterOtherCtrl);
-    secMaster.appendChild(masterOther);
+    masterCtrl.appendChild(masterSw);
+    masterRow.appendChild(masterInfo);
+    masterRow.appendChild(masterCtrl);
+    secMaster.appendChild(masterRow);
+
+    // Row 2: 是否自动重启（默认关闭）
+    const autoRelaunchRow = createEl('div', 'ag-st-row');
+    autoRelaunchRow.id = 'ag-st-autorelaunch-row';
+    const autoRelaunchInfo = createEl('div', 'ag-st-row-info');
+    const autoRelaunchLabel = createEl('div', 'ag-st-row-label');
+    autoRelaunchLabel.appendChild(createEl('span', '', '自动重启'));
+    autoRelaunchLabel.appendChild(
+      buildHintControl({
+        btnId: 'ag-st-autorelaunch-hint-btn',
+        tipId: 'ag-st-autorelaunch-hint-tip',
+        ariaLabel: '自动重启说明',
+        nodes: [
+          createEl('span', '', '需以调试参数'),
+          createEl('code', 'ag-st-code-chip', CDP_LAUNCH_FLAG),
+          createEl('span', '', '启动才能运行；开启后缺参数时自动重开一次，可与快捷方式共存。')
+        ],
+        row: autoRelaunchRow,
+        sec: secMaster
+      })
+    );
+    autoRelaunchInfo.appendChild(autoRelaunchLabel);
+    const autoRelaunchCtrl = createEl('div', 'ag-st-row-ctrl');
+    const autoRelaunchSw = createSwitch('自动重启', 'ag-st-autorelaunch-sw', '');
+    autoRelaunchCtrl.appendChild(autoRelaunchSw);
+    autoRelaunchRow.appendChild(autoRelaunchInfo);
+    autoRelaunchRow.appendChild(autoRelaunchCtrl);
+    secMaster.appendChild(autoRelaunchRow);
+
+    // Row 3: 带参数快捷方式（点击后创建 + 交互引导）
+    const launcherRow = createEl('div', 'ag-st-row is-launcher-row');
+    launcherRow.id = 'ag-st-launcher-row';
+    const launcherInfo = createEl('div', 'ag-st-row-info');
+    const launcherLabel = createEl('div', 'ag-st-row-label');
+    launcherLabel.appendChild(createEl('span', '', '带参数快捷方式'));
+    launcherLabel.appendChild(
+      buildHintControl({
+        btnId: 'ag-st-launcher-hint-btn',
+        tipId: 'ag-st-launcher-hint-tip',
+        ariaLabel: '带参数快捷方式说明',
+        text: '创建独立「Antigravity (AgyTheme)」快捷方式，启动免重启，原图标保留且可与自动重启共存。',
+        row: launcherRow,
+        sec: secMaster
+      })
+    );
+    const launcherBadge = createEl('span', 'ag-st-status-pill', '已创建');
+    launcherBadge.id = 'ag-st-launcher-badge';
+    launcherBadge.hidden = true;
+    launcherLabel.appendChild(launcherBadge);
+    launcherInfo.appendChild(launcherLabel);
+
+    const launcherCtrl = createEl('div', 'ag-st-row-ctrl');
+    const launcherGuideBtn = createEl('button', 'ag-st-text-btn', '使用引导');
+    launcherGuideBtn.id = 'ag-st-launcher-guide-btn';
+    launcherGuideBtn.type = 'button';
+    launcherGuideBtn.style.display = 'none';
+    const launcherRevealBtn = createEl('button', 'ag-st-text-btn', '打开位置');
+    launcherRevealBtn.id = 'ag-st-launcher-reveal-btn';
+    launcherRevealBtn.type = 'button';
+    launcherRevealBtn.style.display = 'none';
+    const launcherCreateBtn = createEl('button', 'ag-st-btn is-primary', '创建快捷方式');
+    launcherCreateBtn.id = 'ag-st-launcher-create-btn';
+    launcherCreateBtn.type = 'button';
+    launcherCtrl.appendChild(launcherGuideBtn);
+    launcherCtrl.appendChild(launcherRevealBtn);
+    launcherCtrl.appendChild(launcherCreateBtn);
+
+    // Inline Interactive User Guidance Panel (shown after clicking Create or toggling Guide)
+    const launcherGuide = createEl('div', 'ag-st-guide');
+    launcherGuide.id = 'ag-st-launcher-guide';
+    launcherGuide.hidden = true;
+    launcherGuide.setAttribute('role', 'region');
+    launcherGuide.setAttribute('aria-label', '带参数快捷方式使用引导');
+
+    const guideHead = createEl('div', 'ag-st-guide-head');
+    const guideLead = createEl('div', 'ag-st-guide-lead');
+    const guideIcon = createEl('span', 'ag-st-guide-icon');
+    setGuideEmblemIcon(guideIcon, false);
+    const guideTitles = createEl('div', 'ag-st-guide-titles');
+    const guideTitle = createEl('div', 'ag-st-guide-title', '带参数快捷方式使用引导');
+    guideTitle.id = 'ag-st-guide-title';
+    const guideSub = createEl('div', 'ag-st-guide-sub', '');
+    guideSub.id = 'ag-st-guide-sub';
+    guideTitles.appendChild(guideTitle);
+    guideTitles.appendChild(guideSub);
+    guideLead.appendChild(guideIcon);
+    guideLead.appendChild(guideTitles);
+    const guideCloseBtn = createEl('button', 'ag-st-text-btn', '收起');
+    guideCloseBtn.id = 'ag-st-launcher-guide-close';
+    guideCloseBtn.type = 'button';
+    guideHead.appendChild(guideLead);
+    guideHead.appendChild(guideCloseBtn);
+    launcherGuide.appendChild(guideHead);
+
+    const guideArtifact = createEl('div', 'ag-st-guide-artifact');
+    guideArtifact.id = 'ag-st-guide-artifact';
+    const guideArtifactMeta = createEl('div', 'ag-st-guide-artifact-meta');
+    const guidePlatTag = createEl('span', 'ag-st-guide-plat-tag', '');
+    guidePlatTag.id = 'ag-st-guide-plat-tag';
+    const guidePath = createEl('div', 'ag-st-guide-path', '');
+    guidePath.id = 'ag-st-guide-path';
+    guideArtifactMeta.appendChild(guidePlatTag);
+    guideArtifactMeta.appendChild(guidePath);
+    const guideRevealBtn = createEl('button', 'ag-st-btn is-primary', '在资源管理器中定位');
+    guideRevealBtn.id = 'ag-st-guide-reveal-btn';
+    guideRevealBtn.type = 'button';
+    guideArtifact.appendChild(guideArtifactMeta);
+    guideArtifact.appendChild(guideRevealBtn);
+    launcherGuide.appendChild(guideArtifact);
+
+    const guideSteps = createEl('div', 'ag-st-guide-steps');
+    guideSteps.id = 'ag-st-guide-steps';
+    launcherGuide.appendChild(guideSteps);
+
+    const guideFoot = createEl('div', 'ag-st-guide-foot');
+    const guideStatus = createEl('div', 'ag-st-guide-status');
+    guideStatus.id = 'ag-st-guide-status';
+    const guideStatusDot = createEl('i', 'ag-st-dot is-idle');
+    guideStatusDot.id = 'ag-st-guide-status-dot';
+    const guideStatusText = createEl('span', '', '');
+    guideStatusText.id = 'ag-st-guide-status-text';
+    guideStatus.appendChild(guideStatusDot);
+    guideStatus.appendChild(guideStatusText);
+
+    const guideFlagWrap = createEl('div', 'ag-st-guide-flag-wrap');
+    guideFlagWrap.appendChild(createEl('span', 'ag-st-guide-flag-label', '启动参数'));
+    const guideCopyBtn = createEl('button', 'ag-st-guide-copy');
+    guideCopyBtn.id = 'ag-st-guide-copy-flag';
+    guideCopyBtn.type = 'button';
+    guideCopyBtn.setAttribute('aria-label', '复制启动参数 --remote-debugging-port=0');
+    const copySvg = createSvgEl('svg', { width: '12', height: '12', viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' });
+    if (copySvg) {
+      copySvg.appendChild(createSvgEl('rect', { x: '5.5', y: '5.5', width: '8', height: '8', rx: '1.6', stroke: 'currentColor', 'stroke-width': '1.3' }));
+      copySvg.appendChild(createSvgEl('path', { d: 'M10.5 5.5V3.9C10.5 3.12 9.88 2.5 9.1 2.5H3.9C3.12 2.5 2.5 3.12 2.5 3.9V9.1C2.5 9.88 3.12 10.5 3.9 10.5H5.5', stroke: 'currentColor', 'stroke-width': '1.3', 'stroke-linecap': 'round' }));
+      guideCopyBtn.appendChild(copySvg);
+    }
+    const guideCopyLabel = createEl('span', '', CDP_LAUNCH_FLAG);
+    guideCopyBtn.appendChild(guideCopyLabel);
+    guideFlagWrap.appendChild(guideCopyBtn);
+    guideFoot.appendChild(guideStatus);
+    guideFoot.appendChild(guideFlagWrap);
+    launcherGuide.appendChild(guideFoot);
+
+    launcherRow.appendChild(launcherInfo);
+    launcherRow.appendChild(launcherCtrl);
+    launcherRow.appendChild(launcherGuide);
+    secMaster.appendChild(launcherRow);
 
     setGrid.appendChild(secMaster);
 
@@ -1923,6 +2413,77 @@
     dynRow.appendChild(dynInfo);
     dynRow.appendChild(dynCtrl);
     secDisplay.appendChild(dynRow);
+
+    const resRow = createEl('div', 'ag-st-row is-scene-row');
+    resRow.id = 'ag-st-res-row';
+    const resInfo = createEl('div', 'ag-st-row-info');
+    const resLabel = createEl('div', 'ag-st-row-label');
+    resLabel.appendChild(createEl('span', '', '分辨率'));
+    const resNote = createEl('div', 'ag-st-inline-note');
+    resNote.id = 'ag-st-res-note';
+    resLabel.appendChild(
+      buildHintControl({
+        btnId: 'ag-st-res-hint-btn',
+        tipId: 'ag-st-res-hint-tip',
+        ariaLabel: '分辨率说明',
+        nodes: [resNote],
+        row: resRow,
+        sec: secDisplay,
+        up: true
+      })
+    );
+    resInfo.appendChild(resLabel);
+    const resCtrl = createEl('div', 'ag-st-row-ctrl');
+    const resSeg = createEl('div', 'ag-st-seg is-quad');
+    resSeg.setAttribute('data-set-seg', 'sceneResolution');
+    for (let i = 0; i < SCENE_RES_TIERS.length; i++) {
+      const tier = SCENE_RES_TIERS[i];
+      const b = createEl('button', '', tier.name);
+      b.type = 'button';
+      b.setAttribute('data-val', tier.val);
+      resSeg.appendChild(b);
+    }
+    resCtrl.appendChild(resSeg);
+    resRow.appendChild(resInfo);
+    resRow.appendChild(resCtrl);
+    secDisplay.appendChild(resRow);
+
+    const qualityRow = createEl('div', 'ag-st-row is-scene-row');
+    qualityRow.id = 'ag-st-quality-row';
+    const qualityInfo = createEl('div', 'ag-st-row-info');
+    const qualityLabel = createEl('div', 'ag-st-row-label');
+    qualityLabel.appendChild(createEl('span', '', '画质'));
+    const qualityNote = createEl('div', 'ag-st-inline-note');
+    qualityNote.id = 'ag-st-quality-note';
+    qualityLabel.appendChild(
+      buildHintControl({
+        btnId: 'ag-st-quality-hint-btn',
+        tipId: 'ag-st-quality-hint-tip',
+        ariaLabel: '画质说明',
+        nodes: [qualityNote],
+        row: qualityRow,
+        sec: secDisplay,
+        up: true
+      })
+    );
+    qualityInfo.appendChild(qualityLabel);
+    const qualityCtrl = createEl('div', 'ag-st-row-ctrl');
+    const qualitySeg = createEl('div', 'ag-st-seg is-quad');
+    qualitySeg.setAttribute('data-set-seg', 'sceneQuality');
+    for (let i = 0; i < SCENE_QUALITY_ITEMS.length; i++) {
+      const item = SCENE_QUALITY_ITEMS[i];
+      const b = createEl('button', '', item.label);
+      b.type = 'button';
+      b.setAttribute('data-val', item.val);
+      const tip = item.label + ' · ' + item.note;
+      b.title = tip;
+      b.setAttribute('aria-label', tip);
+      qualitySeg.appendChild(b);
+    }
+    qualityCtrl.appendChild(qualitySeg);
+    qualityRow.appendChild(qualityInfo);
+    qualityRow.appendChild(qualityCtrl);
+    secDisplay.appendChild(qualityRow);
     setGrid.appendChild(secDisplay);
 
     // Section: 功能
@@ -1934,16 +2495,24 @@
       const info = createEl('div', 'ag-st-row-info');
       const lbl = createEl('div', 'ag-st-row-label');
       lbl.appendChild(createEl('span', '', m.label));
+      if (m.hint) {
+        lbl.appendChild(
+          buildHintControl({
+            btnId: 'ag-st-mod-' + m.key + '-hint-btn',
+            tipId: 'ag-st-mod-' + m.key + '-hint-tip',
+            ariaLabel: m.label + '说明',
+            text: m.hint,
+            row,
+            sec: secMods,
+            up: i >= MODULE_ITEMS.length - 2
+          })
+        );
+      }
       const tag = createEl('span', 'ag-st-uninstalled', '未安装');
       tag.setAttribute('data-mod-tag', m.key);
       tag.style.display = 'none';
       lbl.appendChild(tag);
       info.appendChild(lbl);
-      if (m.note) {
-        const noteEl = createEl('div', 'ag-st-inline-note', m.note);
-        noteEl.title = String(m.note);
-        info.appendChild(noteEl);
-      }
 
       const ctrl = createEl('div', 'ag-st-row-ctrl');
       ctrl.appendChild(createSwitch(m.label, '', m.key));
@@ -2081,19 +2650,36 @@
       dom.modTagByKey[k] = document.querySelector('[data-mod-tag="' + k + '"]');
     }
     dom.dynSw = byId('ag-st-dynbg-sw');
+    dom.resRow = resRow;
+    dom.resSeg = resSeg;
+    dom.resNote = resNote;
+    dom.qualityRow = qualityRow;
+    dom.qualitySeg = qualitySeg;
+    dom.qualityNote = qualityNote;
     dom.autoSw = byId('ag-st-autoupd-sw');
-    dom.masterDarwin = masterDarwin;
-    dom.masterOther = masterOther;
     dom.masterSw = masterSw;
-    dom.masterInfoBtn = masterInfoBtn;
-    dom.masterTip = masterTip;
-    dom.launchRec = launchRec;
-    dom.launchRevealBtn = launchRevealBtn;
-    dom.launchInfoBtn = launchInfoBtn;
-    dom.launchTipAll = launchTipAll;
-    dom.launchTipOne = launchTipOne;
-    dom.launchTipOnePro = launchTipOnePro;
-    dom.launchTipOneCon = launchTipOneCon;
+    dom.autoRelaunchRow = autoRelaunchRow;
+    dom.autoRelaunchSw = autoRelaunchSw;
+    dom.launcherRow = launcherRow;
+    dom.launcherBadge = launcherBadge;
+    dom.launcherGuideBtn = launcherGuideBtn;
+    dom.launcherRevealBtn = launcherRevealBtn;
+    dom.launcherCreateBtn = launcherCreateBtn;
+    dom.launcherGuide = launcherGuide;
+    dom.guideIcon = guideIcon;
+    dom.guideTitle = guideTitle;
+    dom.guideSub = guideSub;
+    dom.guideCloseBtn = guideCloseBtn;
+    dom.guideArtifact = guideArtifact;
+    dom.guidePlatTag = guidePlatTag;
+    dom.guidePath = guidePath;
+    dom.guideRevealBtn = guideRevealBtn;
+    dom.guideSteps = guideSteps;
+    dom.guideStatus = guideStatus;
+    dom.guideStatusDot = guideStatusDot;
+    dom.guideStatusText = guideStatusText;
+    dom.guideCopyBtn = guideCopyBtn;
+    dom.guideCopyLabel = guideCopyLabel;
     dom.rbBtn = rbBtn;
     dom.updDot = updDot;
     dom.verDot = verDot;
@@ -2260,7 +2846,7 @@
         }
         composer.appendChild(sprig);
       }
-    } else if (themeId === 'monolith' || themeId === 'eclipse') {
+    } else if (themeId === 'monolith') {
       composer.appendChild(createEl('div', 'ag-st-skel-crest'));
     }
 
@@ -2718,6 +3304,169 @@
     }
   }
 
+  function currentUiSceneResolution() {
+    const seg = dom.resSeg || document.querySelector('[data-set-seg="sceneResolution"]');
+    if (seg) {
+      const onBtn = seg.querySelector('button.is-on[data-val]');
+      if (onBtn) return normalizeSceneResolution(onBtn.getAttribute('data-val'));
+    }
+    return normalizeSceneResolution(st.settings && st.settings.config && st.settings.config.sceneResolution);
+  }
+
+  function syncSceneResolutionUi(activeVal) {
+    const model = computeMonitorResModel();
+    const active = normalizeSceneResolution(activeVal);
+    const seg = dom.resSeg || document.querySelector('[data-set-seg="sceneResolution"]');
+    let activeTier = model.tiers[3];
+    if (seg) {
+      const btns = seg.querySelectorAll('button[data-val]');
+      for (let i = 0; i < btns.length; i++) {
+        const b = btns[i];
+        const val = b.getAttribute('data-val');
+        let tier = null;
+        for (let j = 0; j < model.tiers.length; j++) {
+          if (model.tiers[j].val === val) {
+            tier = model.tiers[j];
+            break;
+          }
+        }
+        if (!tier) continue;
+        if (tier.val === active) activeTier = tier;
+        b.textContent = tier.label;
+        const tip = tier.name + ' · ' + tier.w + '×' + tier.h;
+        b.title = tip;
+        b.setAttribute('aria-label', tip);
+      }
+    } else {
+      for (let j = 0; j < model.tiers.length; j++) {
+        if (model.tiers[j].val === active) {
+          activeTier = model.tiers[j];
+          break;
+        }
+      }
+    }
+    const noteEl = dom.resNote || byId('ag-st-res-note');
+    if (noteEl && activeTier) {
+      const suffix = active === 'native' ? '（原生 · 默认）' : '';
+      const text = '显示器 ' + model.physW + '×' + model.physH + ' · 渲染 ' + activeTier.w + '×' + activeTier.h + suffix;
+      setInlineNote(noteEl, text, '');
+    }
+  }
+
+  function syncSceneQualityUi(activeVal) {
+    const active = normalizeSceneQuality(activeVal);
+    let item = SCENE_QUALITY_ITEMS[2];
+    for (let i = 0; i < SCENE_QUALITY_ITEMS.length; i++) {
+      if (SCENE_QUALITY_ITEMS[i].val === active) {
+        item = SCENE_QUALITY_ITEMS[i];
+        break;
+      }
+    }
+    const noteEl = dom.qualityNote || byId('ag-st-quality-note');
+    if (noteEl && item) {
+      setInlineNote(noteEl, item.note, '');
+    }
+  }
+
+  function syncSceneRowsMuted(dynOn) {
+    const muted = !dynOn;
+    if (dom.resRow) dom.resRow.classList.toggle('is-muted', muted);
+    if (dom.qualityRow) dom.qualityRow.classList.toggle('is-muted', muted);
+  }
+
+  function refreshGalleryForSceneChange() {
+    if (!Array.isArray(st.themes) || st.themes.length === 0) return;
+    if (document.hidden || st.tab !== 'gallery') {
+      st.galleryDirty = true;
+    } else {
+      st.galleryDirty = false;
+      renderGallery();
+    }
+  }
+
+  function renderLauncherGuide() {
+    const guide = dom.launcherGuide || byId('ag-st-launcher-guide');
+    if (!guide) return;
+    const s = st.settings || {};
+    const launcherPath = typeof s.launcherPath === 'string' ? s.launcherPath.trim() : '';
+    const hasErr = Boolean(st.launcherError);
+    const shouldShow = Boolean(st.launcherGuideOpen && (launcherPath || hasErr));
+    guide.hidden = !shouldShow;
+    if (!shouldShow) return;
+
+    const copy = getLauncherPlatformCopy(s.platform);
+    guide.classList.toggle('is-warn', hasErr);
+    setGuideEmblemIcon(dom.guideIcon, hasErr);
+
+    if (dom.guideTitle) {
+      dom.guideTitle.textContent = hasErr
+        ? '未检测到 Antigravity 安装位置'
+        : st.launcherJustCreated
+          ? '快捷方式已创建'
+          : '快捷方式使用引导';
+    }
+    if (dom.guideSub) {
+      dom.guideSub.textContent = hasErr
+        ? st.launcherError + '；可手动附带启动参数或开启「自动重启」。'
+        : '原图标完整保留；用新快捷方式启动免重启，可与「自动重启」共存。';
+    }
+
+    if (dom.guideArtifact) {
+      dom.guideArtifact.hidden = hasErr || !launcherPath;
+    }
+    if (dom.guidePlatTag) {
+      dom.guidePlatTag.textContent = copy.platTag;
+    }
+    if (dom.guidePath) {
+      dom.guidePath.textContent = launcherPath;
+      dom.guidePath.title = launcherPath;
+    }
+    if (dom.guideRevealBtn) {
+      dom.guideRevealBtn.textContent = copy.fullReveal;
+      dom.guideRevealBtn.classList.toggle('is-primary', Boolean(st.launcherJustCreated && !hasErr));
+    }
+
+    const stepsContainer = dom.guideSteps || byId('ag-st-guide-steps');
+    if (stepsContainer) {
+      clearChildren(stepsContainer);
+      const list = hasErr ? copy.manualSteps : copy.steps;
+      stepsContainer.classList.toggle('is-two-col', list.length === 2);
+      for (let i = 0; i < list.length; i++) {
+        const step = list[i];
+        const card = createEl('div', 'ag-st-guide-step');
+        const head = createEl('div', 'ag-st-guide-step-head');
+        head.appendChild(createEl('span', 'ag-st-guide-num', String(i + 1)));
+        head.appendChild(createEl('span', 'ag-st-guide-step-title', step.title));
+        card.appendChild(head);
+        card.appendChild(createEl('div', 'ag-st-guide-step-desc', step.desc));
+        stepsContainer.appendChild(card);
+      }
+    }
+
+    const doc = st.doctor;
+    const disconnected = Boolean(doc && doc.cdpReachable === false);
+    const connected = Boolean(doc && doc.cdpReachable === true);
+    if (dom.guideStatus && dom.guideStatusDot && dom.guideStatusText) {
+      dom.guideStatus.classList.toggle('is-warn', disconnected);
+      if (disconnected) {
+        dom.guideStatusDot.className = 'ag-st-dot is-warn';
+        dom.guideStatusText.textContent = '当前窗口未带调试参数，退出后用新快捷方式打开即生效';
+      } else if (connected) {
+        dom.guideStatusDot.className = 'ag-st-dot';
+        dom.guideStatusText.textContent = '当前窗口已生效，下次起用新快捷方式启动即可免重启';
+      } else {
+        dom.guideStatusDot.className = 'ag-st-dot is-idle';
+        dom.guideStatusText.textContent = '原图标仍可随时用于打开原版界面';
+      }
+    }
+
+    if (dom.guideCopyBtn && dom.guideCopyLabel) {
+      dom.guideCopyBtn.classList.toggle('is-primary', hasErr && !st.flagCopied);
+      dom.guideCopyBtn.classList.toggle('is-copied', Boolean(st.flagCopied));
+      dom.guideCopyLabel.textContent = st.flagCopied ? '已复制 ' + CDP_LAUNCH_FLAG : CDP_LAUNCH_FLAG;
+    }
+  }
+
   function renderSettings() {
     renderUpdateSection();
     const s = st.settings;
@@ -2725,17 +3474,21 @@
       const cfg = s.config || {};
       const feats = s.installedFeatures || {};
 
-      const isMac = s.platform === 'darwin';
       const masterEnabled = cfg.enabled !== false;
-      const effectiveLaunchMode = !masterEnabled
-        ? 'off'
-        : typeof cfg.launchMode === 'string' && cfg.launchMode
-          ? cfg.launchMode
-          : 'auto-relaunch';
+      const autoRelaunchOn = Boolean(cfg.autoRelaunch);
+      const launcherPath = typeof s.launcherPath === 'string' ? s.launcherPath.trim() : '';
+      const platCopy = getLauncherPlatformCopy(s.platform);
+      const effectiveSceneRes = normalizeSceneResolution(cfg.sceneResolution);
+      const effectiveSceneQuality = normalizeSceneQuality(cfg.sceneQuality);
 
       for (let i = 0; i < dom.segRows.length; i++) {
         const seg = dom.segRows[i];
-        const cur = seg.key === 'launchMode' ? effectiveLaunchMode : cfg[seg.key];
+        const cur =
+          seg.key === 'sceneResolution'
+            ? effectiveSceneRes
+            : seg.key === 'sceneQuality'
+              ? effectiveSceneQuality
+              : cfg[seg.key];
         for (let j = 0; j < seg.buttons.length; j++) {
           const b = seg.buttons[j];
           const on = b.getAttribute('data-val') === cur;
@@ -2744,6 +3497,9 @@
           b.setAttribute('aria-pressed', on ? 'true' : 'false');
         }
       }
+
+      syncSceneResolutionUi(effectiveSceneRes);
+      syncSceneQualityUi(effectiveSceneQuality);
 
       for (let i = 0; i < MODULE_ITEMS.length; i++) {
         const item = MODULE_ITEMS[i];
@@ -2762,13 +3518,14 @@
         if (tag) tag.style.display = installed ? 'none' : 'inline';
       }
 
+      const dynOn = cfg.dynamicBackground !== false;
       const dynSw = dom.dynSw || byId('ag-st-dynbg-sw');
       if (dynSw) {
-        const dynOn = cfg.dynamicBackground !== false;
         dynSw.disabled = false;
         dynSw.classList.toggle('is-on', dynOn);
         dynSw.setAttribute('aria-checked', dynOn ? 'true' : 'false');
       }
+      syncSceneRowsMuted(dynOn);
 
       const autoSw = dom.autoSw || byId('ag-st-autoupd-sw');
       if (autoSw) {
@@ -2778,24 +3535,47 @@
         autoSw.setAttribute('aria-checked', on ? 'true' : 'false');
       }
 
-      const masterDarwin = dom.masterDarwin || byId('ag-st-master-darwin');
-      const masterOther = dom.masterOther || byId('ag-st-master-other');
-      if (masterDarwin) masterDarwin.hidden = !isMac;
-      if (masterOther) masterOther.hidden = isMac;
       const masterSw = dom.masterSw || byId('ag-st-master-sw');
       if (masterSw) {
         masterSw.disabled = false;
         masterSw.classList.toggle('is-on', masterEnabled);
         masterSw.setAttribute('aria-checked', masterEnabled ? 'true' : 'false');
       }
-      const launchRec = dom.launchRec || byId('ag-st-launch-rec');
-      if (launchRec) {
-        launchRec.style.display = isMac && masterEnabled && effectiveLaunchMode === 'auto-relaunch' ? 'inline' : 'none';
+      const autoRelaunchSw = dom.autoRelaunchSw || byId('ag-st-autorelaunch-sw');
+      if (autoRelaunchSw) {
+        autoRelaunchSw.disabled = false;
+        autoRelaunchSw.classList.toggle('is-on', autoRelaunchOn);
+        autoRelaunchSw.setAttribute('aria-checked', autoRelaunchOn ? 'true' : 'false');
       }
-      const launchRevealBtn = dom.launchRevealBtn || byId('ag-st-launch-reveal-btn');
-      if (launchRevealBtn) {
-        launchRevealBtn.style.display = isMac && masterEnabled && effectiveLaunchMode === 'launcher' ? 'inline-flex' : 'none';
+      if (dom.autoRelaunchRow) dom.autoRelaunchRow.classList.toggle('is-muted', !masterEnabled);
+      if (dom.launcherRow) dom.launcherRow.classList.toggle('is-muted', !masterEnabled);
+
+      const launcherBadge = dom.launcherBadge || byId('ag-st-launcher-badge');
+      if (launcherBadge) {
+        launcherBadge.hidden = !launcherPath;
       }
+      const launcherGuideBtn = dom.launcherGuideBtn || byId('ag-st-launcher-guide-btn');
+      if (launcherGuideBtn) {
+        const showGuideToggle = Boolean(launcherPath || st.launcherGuideOpen);
+        launcherGuideBtn.style.display = showGuideToggle ? 'inline-flex' : 'none';
+        launcherGuideBtn.textContent = st.launcherGuideOpen ? '收起引导' : '使用引导';
+      }
+      const launcherRevealBtn = dom.launcherRevealBtn || byId('ag-st-launcher-reveal-btn');
+      if (launcherRevealBtn) {
+        launcherRevealBtn.style.display = launcherPath ? 'inline-flex' : 'none';
+        launcherRevealBtn.textContent = platCopy.shortReveal;
+      }
+      const launcherCreateBtn = dom.launcherCreateBtn || byId('ag-st-launcher-create-btn');
+      if (launcherCreateBtn) {
+        launcherCreateBtn.disabled = st.creatingLauncher;
+        launcherCreateBtn.classList.toggle('is-primary', !launcherPath);
+        launcherCreateBtn.textContent = st.creatingLauncher
+          ? '创建中…'
+          : launcherPath
+            ? '重新创建'
+            : '创建快捷方式';
+      }
+
       if (dom.secDisplay) dom.secDisplay.classList.toggle('is-master-off', !masterEnabled);
       if (dom.secMods) dom.secMods.classList.toggle('is-master-off', !masterEnabled);
 
@@ -2824,6 +3604,13 @@
       if (autoSw) autoSw.disabled = true;
       const masterSw = dom.masterSw || byId('ag-st-master-sw');
       if (masterSw) masterSw.disabled = true;
+      const autoRelaunchSw = dom.autoRelaunchSw || byId('ag-st-autorelaunch-sw');
+      if (autoRelaunchSw) autoRelaunchSw.disabled = true;
+      const launcherCreateBtn = dom.launcherCreateBtn || byId('ag-st-launcher-create-btn');
+      if (launcherCreateBtn) launcherCreateBtn.disabled = true;
+      syncSceneResolutionUi('native');
+      syncSceneQualityUi('high');
+      syncSceneRowsMuted(true);
     }
 
     const docDot = dom.docDot || byId('ag-st-doc-dot');
@@ -2836,7 +3623,7 @@
         setInlineNote(docNote, st.userCheckedDoctor ? '检测中…' : '', '');
       } else if (disconnected) {
         docDot.className = 'ag-st-dot is-warn';
-        setInlineNote(docNote, '调试端口未连接，请手动重启一次 Antigravity', 'warn');
+        setInlineNote(docNote, '调试端口未连接，请用带参数快捷方式打开或开启上方「自动重启」后重开', 'warn');
       } else if (doc.ok) {
         docDot.className = 'ag-st-dot';
         setInlineNote(docNote, st.userCheckedDoctor ? '已连接' : '', '');
@@ -2847,6 +3634,7 @@
         setInlineNote(docNote, cleanSummary, 'err');
       }
     }
+    renderLauncherGuide();
     syncThemeNotice();
   }
 
@@ -2898,10 +3686,16 @@
         }
       }
     }
+    const cfgQuality = normalizeSceneQuality(data.config && data.config.sceneQuality);
+    const cfgRes = normalizeSceneResolution(data.config && data.config.sceneResolution);
+    const qualityChanged = StudioSceneEngine.setScenePrefs(cfgQuality, cfgRes);
     const nextSig = themesSignature(st.themes);
     if (nextSig !== st.themesSig || st.galleryLoading) {
       st.themesSig = nextSig;
       renderGallery();
+    } else if (qualityChanged) {
+      refreshGalleryForSceneChange();
+      syncGalleryActiveState();
     } else {
       syncGalleryActiveState();
     }
@@ -3050,20 +3844,24 @@
           }
           if (seq !== st.settingsSaveSeq) return;
           applySettingsData(data, true);
-          if (patch && typeof patch.launchMode === 'string') {
-            const toastMap = {
-              'auto-relaunch': '已开启 · 自动重开',
-              launcher: '已开启 · 已生成独立快捷方式',
-              off: '已关闭，保留侧边栏入口'
-            };
-            if (toastMap[patch.launchMode]) showToast(toastMap[patch.launchMode], false);
-          } else if (patch && typeof patch.enabled === 'boolean') {
+          if (patch && typeof patch.enabled === 'boolean') {
             showToast(patch.enabled ? '已启用 AgyTheme' : '已关闭，保留侧边栏入口', false);
+          } else if (patch && typeof patch.autoRelaunch === 'boolean') {
+            showToast(
+              patch.autoRelaunch ? '已开启自动重启 · 缺少调试参数时将自动补全' : '已关闭自动重启',
+              false
+            );
           }
         })
         .catch((err) => {
           showToast((err && err.message) || '保存失败', true);
           if (seq !== st.settingsSaveSeq) return;
+          if (patch && (typeof patch.sceneQuality === 'string' || typeof patch.sceneResolution === 'string')) {
+            const cfg = (st.settings && st.settings.config) || {};
+            if (StudioSceneEngine.setScenePrefs(cfg.sceneQuality, cfg.sceneResolution)) {
+              refreshGalleryForSceneChange();
+            }
+          }
           renderSettings();
         });
     st.settingsSaveQueue = st.settingsSaveQueue.then(run, run);
@@ -3198,6 +3996,15 @@
         }
         const patch = {};
         patch[key] = val;
+        if (key === 'sceneResolution') {
+          syncSceneResolutionUi(val);
+          StudioSceneEngine.setScenePrefs(undefined, val);
+        } else if (key === 'sceneQuality') {
+          syncSceneQualityUi(val);
+          if (StudioSceneEngine.setScenePrefs(val, undefined)) {
+            refreshGalleryForSceneChange();
+          }
+        }
         saveSettingsPatch(patch);
       });
     });
@@ -3222,6 +4029,7 @@
         const next = !dynSw.classList.contains('is-on');
         dynSw.classList.toggle('is-on', next);
         dynSw.setAttribute('aria-checked', next ? 'true' : 'false');
+        syncSceneRowsMuted(next);
         saveSettingsPatch({ dynamicBackground: next });
       });
     }
@@ -3343,67 +4151,6 @@
       });
     }
 
-    const launchInfoBtn = dom.launchInfoBtn || byId('ag-st-launch-info-btn');
-    const launchTipAll = dom.launchTipAll || byId('ag-st-launch-tip-all');
-    const launchTipOne = dom.launchTipOne || byId('ag-st-launch-tip-one');
-    const masterInfoBtn = dom.masterInfoBtn || byId('ag-st-master-info-btn');
-    const masterTip = dom.masterTip || byId('ag-st-master-tip');
-    const launchTipCopy = {
-      'auto-relaunch': ['照常点原图标，不用改习惯', 'macOS 限制，打开会自动重启一次'],
-      launcher: ['推荐 · 独立快捷方式，绝不重启', '需改点它打开，点原图标仍是原皮'],
-      off: ['插件总开关，立刻恢复原皮', '保留侧边栏入口，随时可重开']
-    };
-    function hideFloatTips() {
-      if (st.tipTimer) {
-        clearTimeout(st.tipTimer);
-        st.tipTimer = 0;
-      }
-      if (launchTipAll) launchTipAll.classList.remove('is-show');
-      if (launchTipOne) launchTipOne.classList.remove('is-show');
-      if (masterTip) masterTip.classList.remove('is-show');
-    }
-    if (launchInfoBtn && launchTipAll) {
-      const showAll = () => {
-        hideFloatTips();
-        launchTipAll.classList.add('is-show');
-      };
-      launchInfoBtn.addEventListener('mouseenter', showAll);
-      launchInfoBtn.addEventListener('mouseleave', hideFloatTips);
-      launchInfoBtn.addEventListener('focus', showAll);
-      launchInfoBtn.addEventListener('blur', hideFloatTips);
-    }
-    if (masterInfoBtn && masterTip) {
-      const showMasterTip = () => {
-        hideFloatTips();
-        masterTip.classList.add('is-show');
-      };
-      masterInfoBtn.addEventListener('mouseenter', showMasterTip);
-      masterInfoBtn.addEventListener('mouseleave', hideFloatTips);
-      masterInfoBtn.addEventListener('focus', showMasterTip);
-      masterInfoBtn.addEventListener('blur', hideFloatTips);
-    }
-    const launchSegEl = document.querySelector('[data-set-seg="launchMode"]');
-    if (launchSegEl && launchTipOne) {
-      launchSegEl.querySelectorAll('button[data-val]').forEach((btn) => {
-        const val = btn.getAttribute('data-val');
-        const showOne = () => {
-          hideFloatTips();
-          const pair = launchTipCopy[val];
-          if (!pair) return;
-          st.tipTimer = setTimeout(() => {
-            st.tipTimer = 0;
-            if (dom.launchTipOnePro) dom.launchTipOnePro.textContent = pair[0];
-            if (dom.launchTipOneCon) dom.launchTipOneCon.textContent = pair[1];
-            launchTipOne.classList.add('is-show');
-          }, 120);
-        };
-        btn.addEventListener('mouseenter', showOne);
-        btn.addEventListener('mouseleave', hideFloatTips);
-        btn.addEventListener('focus', showOne);
-        btn.addEventListener('blur', hideFloatTips);
-      });
-    }
-
     const masterSw = dom.masterSw || byId('ag-st-master-sw');
     if (masterSw) {
       masterSw.addEventListener('click', () => {
@@ -3415,14 +4162,171 @@
       });
     }
 
-    const launchRevealBtn = dom.launchRevealBtn || byId('ag-st-launch-reveal-btn');
-    if (launchRevealBtn) {
-      launchRevealBtn.addEventListener('click', () => {
-        callBackend('studio_reveal_launcher', {})
-          .then(() => showToast('已在访达中定位独立快捷方式', false))
-          .catch((err) => showToast((err && err.message) || '定位失败', true));
+    const autoRelaunchSw = dom.autoRelaunchSw || byId('ag-st-autorelaunch-sw');
+    if (autoRelaunchSw) {
+      autoRelaunchSw.addEventListener('click', () => {
+        if (!st.settingsLoaded || autoRelaunchSw.disabled) return;
+        const next = !autoRelaunchSw.classList.contains('is-on');
+        autoRelaunchSw.classList.toggle('is-on', next);
+        autoRelaunchSw.setAttribute('aria-checked', next ? 'true' : 'false');
+        saveSettingsPatch({ autoRelaunch: next });
       });
     }
+
+    function revealLauncherShortcut() {
+      callBackend('studio_reveal_launcher', {})
+        .then(() => {
+          const copy = getLauncherPlatformCopy(st.settings && st.settings.platform);
+          showToast(copy.revealToast, false);
+        })
+        .catch((err) => showToast((err && err.message) || '定位失败', true));
+    }
+
+    const launcherCreateBtn = dom.launcherCreateBtn || byId('ag-st-launcher-create-btn');
+    if (launcherCreateBtn) {
+      launcherCreateBtn.addEventListener('click', () => {
+        if (!st.settingsLoaded || st.creatingLauncher || launcherCreateBtn.disabled) return;
+        st.creatingLauncher = true;
+        st.launcherError = '';
+        renderSettings();
+        callBackend('studio_create_launcher', {})
+          .then((res) => {
+            st.creatingLauncher = false;
+            const createdPath = res && typeof res.path === 'string' ? res.path.trim() : '';
+            if (!st.settings) st.settings = {};
+            if (createdPath) st.settings.launcherPath = createdPath;
+            st.launcherError = '';
+            st.launcherJustCreated = true;
+            st.launcherGuideOpen = true;
+            renderSettings();
+            showToast('已创建带参数快捷方式，请查看下方引导', false);
+          })
+          .catch((err) => {
+            st.creatingLauncher = false;
+            st.launcherJustCreated = false;
+            st.launcherError = (err && err.message) || '未能自动创建快捷方式';
+            st.launcherGuideOpen = true;
+            renderSettings();
+            showToast(st.launcherError, true);
+          });
+      });
+    }
+
+    const launcherGuideBtn = dom.launcherGuideBtn || byId('ag-st-launcher-guide-btn');
+    if (launcherGuideBtn) {
+      launcherGuideBtn.addEventListener('click', () => {
+        st.launcherGuideOpen = !st.launcherGuideOpen;
+        if (!st.launcherGuideOpen) {
+          st.launcherJustCreated = false;
+          st.launcherError = '';
+        }
+        renderSettings();
+      });
+    }
+
+    const guideCloseBtn = dom.guideCloseBtn || byId('ag-st-launcher-guide-close');
+    if (guideCloseBtn) {
+      guideCloseBtn.addEventListener('click', () => {
+        st.launcherGuideOpen = false;
+        st.launcherJustCreated = false;
+        st.launcherError = '';
+        renderSettings();
+      });
+    }
+
+    const launcherRevealBtn = dom.launcherRevealBtn || byId('ag-st-launcher-reveal-btn');
+    if (launcherRevealBtn) {
+      launcherRevealBtn.addEventListener('click', revealLauncherShortcut);
+    }
+
+    const guideRevealBtn = dom.guideRevealBtn || byId('ag-st-guide-reveal-btn');
+    if (guideRevealBtn) {
+      guideRevealBtn.addEventListener('click', revealLauncherShortcut);
+    }
+
+    const guideCopyBtn = dom.guideCopyBtn || byId('ag-st-guide-copy-flag');
+    if (guideCopyBtn) {
+      guideCopyBtn.addEventListener('click', () => {
+        const markCopied = () => {
+          st.flagCopied = true;
+          renderLauncherGuide();
+          showToast('已复制启动参数 ' + CDP_LAUNCH_FLAG, false);
+          if (st.copyFlagTimer) clearTimeout(st.copyFlagTimer);
+          st.copyFlagTimer = setTimeout(() => {
+            st.copyFlagTimer = 0;
+            st.flagCopied = false;
+            renderLauncherGuide();
+          }, 1800);
+        };
+        const fallbackCopy = () => {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = CDP_LAUNCH_FLAG;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            if (typeof ta.select === 'function') ta.select();
+            const ok = typeof document.execCommand === 'function' && document.execCommand('copy');
+            if (ta.parentNode) ta.parentNode.removeChild(ta);
+            return Boolean(ok);
+          } catch (e) {
+            return false;
+          }
+        };
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard
+            .writeText(CDP_LAUNCH_FLAG)
+            .then(markCopied)
+            .catch(() => {
+              if (fallbackCopy()) markCopied();
+              else showToast('复制失败，请手动复制 ' + CDP_LAUNCH_FLAG, true);
+            });
+        } else if (fallbackCopy()) {
+          markCopied();
+        } else {
+          showToast('请手动复制 ' + CDP_LAUNCH_FLAG, false);
+        }
+      });
+    }
+    for (let i = 0; i < dom.hintEntries.length; i++) {
+      const entry = dom.hintEntries[i];
+      entry.btn.addEventListener('mouseenter', () => {
+        closeAllHints(entry);
+        setHintOpen(entry, true);
+      });
+      entry.btn.addEventListener('mouseleave', () => {
+        if (!entry.pinned) setHintOpen(entry, false);
+      });
+      entry.btn.addEventListener('focus', () => {
+        closeAllHints(entry);
+        setHintOpen(entry, true);
+      });
+      entry.btn.addEventListener('blur', () => {
+        if (!entry.pinned) setHintOpen(entry, false);
+      });
+      entry.btn.addEventListener('click', (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        const nextPin = !entry.pinned;
+        closeAllHints(nextPin ? entry : null);
+        entry.pinned = nextPin;
+        setHintOpen(entry, nextPin);
+      });
+    }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('click', onDocPointerDownHints);
+      document.addEventListener('keydown', onDocKeyDownHints);
+    }
+  }
+
+  function onWindowResize() {
+    if (st.resResizeTimer) {
+      clearTimeout(st.resResizeTimer);
+      st.resResizeTimer = 0;
+    }
+    st.resResizeTimer = setTimeout(() => {
+      st.resResizeTimer = 0;
+      syncSceneResolutionUi(currentUiSceneResolution());
+    }, 120);
   }
 
   function cleanupStudio() {
@@ -3435,9 +4339,13 @@
       clearTimeout(st.toastTimer);
       st.toastTimer = 0;
     }
-    if (st.tipTimer) {
-      clearTimeout(st.tipTimer);
-      st.tipTimer = 0;
+    if (st.copyFlagTimer) {
+      clearTimeout(st.copyFlagTimer);
+      st.copyFlagTimer = 0;
+    }
+    if (st.resResizeTimer) {
+      clearTimeout(st.resResizeTimer);
+      st.resResizeTimer = 0;
     }
     if (st.rollbackTimer) {
       clearTimeout(st.rollbackTimer);
@@ -3455,8 +4363,16 @@
       clearTimeout(mcpFallbackTimer);
       mcpFallbackTimer = 0;
     }
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      try { document.removeEventListener('click', onDocPointerDownHints); } catch (e) {}
+      try { document.removeEventListener('keydown', onDocKeyDownHints); } catch (e) {}
+    }
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      try { window.removeEventListener('resize', onWindowResize); } catch (e) {}
+    }
     StudioSceneEngine.dispose();
   }
+  window.addEventListener('resize', onWindowResize);
   window.addEventListener('pagehide', cleanupStudio);
   window.addEventListener('beforeunload', cleanupStudio);
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {

@@ -43,28 +43,38 @@
     boot.selectors || {}
   );
 
-  if (Array.isArray(window.__ag_cleanup_fns) && window.__ag_cleanup_fns.length > 0) {
-    const prevCleanups = window.__ag_cleanup_fns.splice(0, window.__ag_cleanup_fns.length);
-    for (let i = 0; i < prevCleanups.length; i++) {
+  function runRegisteredCleanups() {
+    if (Array.isArray(window.__ag_cleanup_fns) && window.__ag_cleanup_fns.length > 0) {
+      const prevCleanups = window.__ag_cleanup_fns.splice(0, window.__ag_cleanup_fns.length);
+      for (let i = 0; i < prevCleanups.length; i++) {
+        try {
+          if (typeof prevCleanups[i] === 'function') prevCleanups[i]();
+        } catch (e) {}
+      }
+    }
+    window.__ag_cleanup_fns = [];
+    window.__ag_zoom_keydown_fn = null;
+    if (window.__ag_dcl_handler) {
       try {
-        if (typeof prevCleanups[i] === 'function') prevCleanups[i]();
+        window.removeEventListener('DOMContentLoaded', window.__ag_dcl_handler);
       } catch (e) {}
+      window.__ag_dcl_handler = null;
+    }
+    if (window.__ag_pane_route_observer) {
+      try {
+        window.__ag_pane_route_observer.disconnect();
+      } catch (e) {}
+      window.__ag_pane_route_observer = null;
+    }
+    if (window.__ag_lease_timer) {
+      try {
+        clearInterval(window.__ag_lease_timer);
+      } catch (e) {}
+      window.__ag_lease_timer = null;
     }
   }
-  window.__ag_cleanup_fns = [];
-  window.__ag_zoom_keydown_fn = null;
-  if (window.__ag_dcl_handler) {
-    try {
-      window.removeEventListener('DOMContentLoaded', window.__ag_dcl_handler);
-    } catch (e) {}
-    window.__ag_dcl_handler = null;
-  }
-  if (window.__ag_pane_route_observer) {
-    try {
-      window.__ag_pane_route_observer.disconnect();
-    } catch (e) {}
-    window.__ag_pane_route_observer = null;
-  }
+
+  runRegisteredCleanups();
 
   if (!window.__ag_orig_text_map) {
     window.__ag_orig_text_map = new WeakMap();
@@ -462,7 +472,8 @@
     return 'light';
   }
 
-  if (!ENABLED) {
+  function teardownAll() {
+    runRegisteredCleanups();
     unmountActiveThemeHook();
     if (window.__ag_theme_msg_fn) {
       try { window.removeEventListener('message', window.__ag_theme_msg_fn); } catch (e) {}
@@ -519,9 +530,16 @@
         }
       } catch (e) {}
     }
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('ag_telemetry_dock_mode');
+        localStorage.removeItem('ag_telemetry_dock_scope');
+      }
+    } catch (e) {}
     releaseGlobalMediaCaches();
     window.__AGYTHEME_CTX__ = null;
     window.__AG_LIVE_SCENE_CORE__ = null;
+    window.__ag_teardown_all = null;
     window.__ag_i18n_dict = null;
     window.__ag_pane_states = null;
     window.__ag_zoom_keydown_fn = null;
@@ -557,6 +575,8 @@
       'data-ag-os',
       'data-ag-custom-font-size',
       'data-ag-dynamic-bg',
+      'data-ag-scene-res',
+      'data-ag-scene-quality',
       'data-ag-scene-art',
       'data-ag-has-hole'
     ]) {
@@ -566,7 +586,59 @@
     document.documentElement.style.removeProperty('--ag-monolith-impasto-strip');
     restoreAllTranslations(document.body);
     window.__ag_patch_version = PATCH_VERSION + '-disabled';
+  }
+
+  if (!ENABLED) {
+    teardownAll();
     return;
+  }
+
+  window.__ag_teardown_all = teardownAll;
+
+  // Ephemeral lease watchdog: self-heals UI back to native state if the sidecar stops permanently
+  // (e.g. plugin disabled or uninstalled in Antigravity, including Windows TerminateProcess).
+  if (boot.ephemeralLease === true && !IS_SWARM_PLUGIN_FRAME && typeof setInterval === 'function') {
+    const LEASE_INTERVAL_MS = 5000;
+    const LEASE_SLEEP_JUMP_MS = 10000;
+    const LEASE_MAX_MISSES = 3;
+    let leaseLastTick = Date.now();
+    let leaseLastPingAt = 0;
+    let leaseMissed = 0;
+    window.__ag_lease_ack = leaseLastTick;
+    window.__ag_lease_timer = setInterval(() => {
+      const now = Date.now();
+      const dt = now - leaseLastTick;
+      leaseLastTick = now;
+      if (document.hidden || (document.visibilityState && document.visibilityState !== 'visible')) {
+        leaseMissed = 0;
+        leaseLastPingAt = 0;
+        return;
+      }
+      if (dt > LEASE_SLEEP_JUMP_MS) {
+        leaseMissed = 0;
+        leaseLastPingAt = now;
+        try {
+          if (typeof window.__agLeasePing === 'function') window.__agLeasePing('1');
+        } catch (e) {}
+        return;
+      }
+      if (leaseLastPingAt > 0) {
+        const latestAck = Math.max(Number(window.__ag_lease_ack) || 0, Number(window.__ag_last_daemon_hb) || 0);
+        if (latestAck >= leaseLastPingAt) {
+          leaseMissed = 0;
+        } else {
+          leaseMissed += 1;
+          if (leaseMissed >= LEASE_MAX_MISSES) {
+            teardownAll();
+            return;
+          }
+        }
+      }
+      leaseLastPingAt = now;
+      try {
+        if (typeof window.__agLeasePing === 'function') window.__agLeasePing('1');
+      } catch (e) {}
+    }, LEASE_INTERVAL_MS);
   }
 
   const nextCssText = CSS_TEXT || '/* AgyTheme active */';

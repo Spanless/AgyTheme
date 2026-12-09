@@ -37,14 +37,16 @@ html[data-ag-theme="monolith"] :where(#antigravity\.agentSidePanelInputBox)[id] 
   }
 }
 
-/* Sculpted Alizarin Rose Gradient Send Key */
-html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button) {
-  min-width: 36px !important;
+/* Sculpted Oil-Pigment Send Key & Voice Pill */
+html[data-ag-theme="monolith"] :is(button, div, span)[data-testid="voice-live-pill"],
+html[data-ag-theme="monolith"] [data-testid="voice-live-pill"] {
+  border-radius: 999px !important;
 }
 
 html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):not(:disabled, [aria-disabled="true"]) {
   background-color: var(--ag-send-btn-bg-solid) !important;
   background-image: var(--ag-send-btn-bg) !important;
+  border: none !important;
 }
 
 html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):not(:disabled, [aria-disabled="true"]):hover {
@@ -60,6 +62,7 @@ html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-
 
 html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) {
   background: var(--ag-send-btn-disabled-bg) !important;
+  border: none !important;
   box-shadow: none !important;
   color: var(--ag-send-btn-disabled-fg) !important;
   transform: none !important;
@@ -71,7 +74,6 @@ html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-
 }
 
 html[data-ag-theme="monolith"] button[data-testid="input-cancel-button"] {
-  min-width: 34px;
   border-radius: var(--ag-radius-btn, 7px) !important;
 }
 
