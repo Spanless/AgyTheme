@@ -298,7 +298,9 @@
   // Reading computed colors forces a full style pass; doing it inside the switch made the page restyle twice in
   // one frame. Read them in the next frame, after the browser has applied the new theme on its own.
   let titleBarRaf = 0;
+  let titleBarSynced = false;
   function syncTitleBarOverlay(isDark) {
+    if (IS_SWARM_PLUGIN_FRAME) return;
     if (typeof window.requestAnimationFrame !== 'function') {
       applyTitleBarOverlay(isDark);
       return;
@@ -312,15 +314,52 @@
     });
   }
 
+  // Keep the theme's light/dark RGB luminance with alpha 0 so scene-art titlebars show seamlessly
+  // behind native Windows caption buttons without flipping Chromium's light/dark hover heuristic.
+  function toTransparentTitleBarColor(raw, isDark) {
+    const s = String(raw || '').trim();
+    if (s.charAt(0) === '#') {
+      const hex = s.slice(1);
+      if (hex.length === 3 || hex.length === 4) {
+        const r = parseInt(hex[0] + hex[0], 16);
+        const g = parseInt(hex[1] + hex[1], 16);
+        const b = parseInt(hex[2] + hex[2], 16);
+        if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+          return 'rgba(' + r + ', ' + g + ', ' + b + ', 0)';
+        }
+      } else if (hex.length === 6 || hex.length === 8) {
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+          return 'rgba(' + r + ', ' + g + ', ' + b + ', 0)';
+        }
+      }
+    }
+    const m = s.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)/i);
+    if (m) {
+      const r = Math.round(Number(m[1]));
+      const g = Math.round(Number(m[2]));
+      const b = Math.round(Number(m[3]));
+      if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+        return 'rgba(' + r + ', ' + g + ', ' + b + ', 0)';
+      }
+    }
+    return isDark ? 'rgba(0, 0, 0, 0)' : 'rgba(255, 255, 255, 0)';
+  }
+
   function applyTitleBarOverlay(isDark) {
+    if (IS_SWARM_PLUGIN_FRAME) return;
     try {
       const cs = getComputedStyle(document.body || document.documentElement);
       const sidebarBg = cs.getPropertyValue('--sidebar').trim() || (isDark ? '#141416' : '#F3F4F6');
       const fgColor = cs.getPropertyValue('--foreground').trim() || (isDark ? '#F2F3F5' : '#111214');
-      window.electronNative?.setTitleBarOverlay?.({
-        color: sidebarBg,
+      const res = window.electronNative?.setTitleBarOverlay?.({
+        color: toTransparentTitleBarColor(sidebarBg, isDark),
         symbolColor: fgColor
       });
+      if (res && typeof res.catch === 'function') res.catch(() => {});
+      if (document.body) titleBarSynced = true;
     } catch (e) {}
   }
 
@@ -588,6 +627,7 @@
           window.__agSyncHostThemeMode(mode);
         } catch (e) {}
       }
+      const needsTitleBarSync = !titleBarSynced && Boolean(document.body);
       if (themeChanged || modeChanged || nativeYieldChanged || cssUpdated) {
         syncTitleBarOverlay(mode === 'dark');
         if (!IS_SWARM_PLUGIN_FRAME) {
@@ -603,8 +643,13 @@
             if (ev && typeof window.dispatchEvent === 'function') window.dispatchEvent(ev);
           } catch (e) {}
         }
-      } else if (forceBroadcast && !IS_SWARM_PLUGIN_FRAME) {
-        broadcastThemeToFrames(null, id, mode, false);
+      } else {
+        if (needsTitleBarSync) {
+          syncTitleBarOverlay(mode === 'dark');
+        }
+        if (forceBroadcast && !IS_SWARM_PLUGIN_FRAME) {
+          broadcastThemeToFrames(null, id, mode, false);
+        }
       }
       return id;
     } catch (e) {
