@@ -2,6 +2,14 @@
   "id": "monolith",
   "name": "印象厚涂",
   "subtitle": "日光花园 · 七彩夜画橄榄墨",
+  "sceneSubtitle": {
+    "light": "日光花园 · 暖亚麻画布",
+    "dark": "七彩夜画 · 托斯卡纳橄榄墨"
+  },
+  "stageFallback": {
+    "light": "linear-gradient(145deg, #DCECD8 0%, #F8F5EE 50%, #F4E4C8 100%)",
+    "dark": "linear-gradient(145deg, #13221C 0%, #121713 52%, #241928 100%)"
+  },
   "description": "浅色日光花园与深色浓郁宝石调七彩夜画独立厚涂引擎，配逐像素颜料脊受光浮雕、日光暖亚麻与精修托斯卡纳橄榄墨四阶画布及矿彩遥测仪表。",
   "order": 3,
   "version": "11.2.0",
@@ -11,6 +19,17 @@
   },
   "swatches": {
     "dark": ["#0B0F0C", "#121713", "#1B221C", "#68C294"],
-    "light": ["#EDEAE0", "#F8F5EE", "#4CA892", "#AC2E4F"]
+    "light": ["#EDEAE0", "#F8F5EE", "#FDFBF3", "#AC2E4F"]
+  },
+  "preview": {
+    "composerSlot": {
+      "top": "0",
+      "left": "9px",
+      "right": "9px",
+      "height": "2px",
+      "borderRadius": "0 0 2px 2px",
+      "background": "var(--sk-crest-bg)",
+      "opacity": "0.92"
+    }
   }
 }

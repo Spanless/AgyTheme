@@ -36,6 +36,47 @@ html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole
   background-image: none !important;
 }
 
+/* Clear nested shell-canvas titlebar action and window-control reserve wrappers so .agy-inset-shell scene art extends seamlessly to the top-right edge. */
+html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) body:not([data-has-browser-hole="true"]) .agy-inset-shell:not([data-has-browser-hole="true"]) :is(.bg-\[var\(--shell-canvas\)\], [data-testid="window-controls-reserve"]):not([data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-main-content-body] *, [data-side-panel-body] *, .bg-popover *, [role="menu"] *) {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* Harmonize top titlebar & sidebar secondary/muted interactive chips over painted scene art (all scene-art themes),
+   mirroring Tailwind v4 --color-* aliases and restoring solid palette tokens on opaque content/overlay scopes. */
+html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) body:not([data-has-browser-hole="true"]) .agy-inset-shell:not([data-has-browser-hole="true"]) {
+  --secondary: var(--ag-art-chrome-secondary, color-mix(in srgb, var(--foreground) 8.5%, transparent));
+  --color-secondary: var(--ag-art-chrome-secondary, color-mix(in srgb, var(--foreground) 8.5%, transparent));
+  --muted: var(--ag-art-chrome-muted, color-mix(in srgb, var(--foreground) 5.5%, transparent));
+  --color-muted: var(--ag-art-chrome-muted, color-mix(in srgb, var(--foreground) 5.5%, transparent));
+}
+
+html[data-ag-scene-art][data-ag-theme-mode="dark"]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) body:not([data-has-browser-hole="true"]) .agy-inset-shell:not([data-has-browser-hole="true"]),
+html[data-ag-scene-art]:not([data-ag-theme-mode="light"], [data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) :is(body.dark, body.theme-dark):not([data-has-browser-hole="true"]) .agy-inset-shell:not([data-has-browser-hole="true"]) {
+  --secondary: var(--ag-art-chrome-secondary, color-mix(in srgb, var(--foreground) 9.5%, transparent));
+  --color-secondary: var(--ag-art-chrome-secondary, color-mix(in srgb, var(--foreground) 9.5%, transparent));
+  --muted: var(--ag-art-chrome-muted, color-mix(in srgb, var(--foreground) 6%, transparent));
+  --color-muted: var(--ag-art-chrome-muted, color-mix(in srgb, var(--foreground) 6%, transparent));
+}
+
+html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) .agy-inset-shell :is(
+  [data-main-content-body], [data-side-panel-body],
+  [role="dialog"], [role="alertdialog"], [data-base-ui-portal],
+  .bg-popover, [role="menu"], [role="listbox"],
+  .surface-opaque, .agy-fastpick, .quick-input-widget,
+  .monaco-editor, .xterm
+) {
+  --secondary: var(--ag-solid-secondary);
+  --color-secondary: var(--ag-solid-secondary);
+  --muted: var(--ag-solid-muted);
+  --color-muted: var(--ag-solid-muted);
+}
+
+/* Host already fades .agy-aux-tab-title via mask-image; clearing .agy-hover-actions prevents double-alpha banding on translucent tabs. */
+html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) .agy-inset-shell .agy-aux-tab > .agy-hover-actions {
+  background: transparent !important;
+}
+
 html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) .bg-sidebar .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar, button, a, [data-selected="true"], [data-active="true"], .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"]),
 html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) [data-testid="conversation-list-sidebar"] .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar, button, a, [data-selected="true"], [data-active="true"], .sticky, [style*="position: sticky"], [style*="position:sticky"]) {
   background-color: transparent !important;
@@ -71,10 +112,13 @@ html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole
   background-image: none !important;
 }
 
-/* Harmonize interactive sidebar controls over painted scene-art with borderless per-theme tonal blocks. */
+/* Harmonize interactive sidebar controls over painted scene-art with borderless per-theme tonal blocks.
+   Mirror Tailwind v4 --color-* aliases because :root binds them before descendant overrides take effect. */
 html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
   --sidebar-muted: var(--ag-art-sb-hover, color-mix(in srgb, var(--foreground) 5.5%, transparent));
+  --color-sidebar-muted: var(--ag-art-sb-hover, color-mix(in srgb, var(--foreground) 5.5%, transparent));
   --sidebar-secondary: var(--ag-art-sb-selected, color-mix(in srgb, var(--foreground) 11%, transparent));
+  --color-sidebar-secondary: var(--ag-art-sb-selected, color-mix(in srgb, var(--foreground) 11%, transparent));
   --ag-sidebar-hover-bg: var(--ag-art-sb-hover, color-mix(in srgb, var(--foreground) 5.5%, transparent));
   --ag-sidebar-selected-bg: var(--ag-art-sb-selected, color-mix(in srgb, var(--foreground) 11%, transparent));
 
@@ -128,7 +172,9 @@ html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole
 html[data-ag-scene-art][data-ag-theme-mode="dark"]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar),
 html[data-ag-scene-art]:not([data-ag-theme-mode="light"], [data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) :is(body.dark, body.theme-dark) .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
   --sidebar-muted: var(--ag-art-sb-hover, color-mix(in srgb, var(--foreground) 6.5%, transparent));
+  --color-sidebar-muted: var(--ag-art-sb-hover, color-mix(in srgb, var(--foreground) 6.5%, transparent));
   --sidebar-secondary: var(--ag-art-sb-selected, color-mix(in srgb, var(--foreground) 13%, transparent));
+  --color-sidebar-secondary: var(--ag-art-sb-selected, color-mix(in srgb, var(--foreground) 13%, transparent));
   --ag-sidebar-hover-bg: var(--ag-art-sb-hover, color-mix(in srgb, var(--foreground) 6.5%, transparent));
   --ag-sidebar-selected-bg: var(--ag-art-sb-selected, color-mix(in srgb, var(--foreground) 13%, transparent));
 

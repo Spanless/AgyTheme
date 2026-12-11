@@ -139,7 +139,8 @@ type callToolResult struct {
 
 type studioSettingsResult struct {
 	pane.SettingsView
-	ThemeCSS string `json:"themeCss"`
+	ThemeCSS   string `json:"themeCss"`
+	PreviewCSS string `json:"previewCss,omitempty"`
 }
 
 // ServeStdio serves newline-delimited JSON-RPC 2.0 MCP requests on r/w until EOF.
@@ -329,14 +330,20 @@ func (s *Server) handleResourcesList() map[string]any {
 }
 
 func (s *Server) studioHTMLWithBoot() string {
-	base := string(s.studioPage().MCPBytes())
+	var base string
+	if s.API != nil {
+		base = string(s.studioPage().MCPBytesWithSource(s.API.ThemeSource()))
+	} else {
+		base = string(s.studioPage().MCPBytes())
+	}
 	if s.API == nil {
 		return base
 	}
 	settings := s.API.ReadSettings()
 	boot := map[string]any{
-		"settings": settings,
-		"themeCss": s.API.ReadThemeCSS(settings.Config.Theme, "studio"),
+		"settings":   settings,
+		"themeCss":   s.API.ReadThemeCSS(settings.Config.Theme, "studio"),
+		"previewCss": s.API.ReadStudioPreviewCSS(),
 	}
 	// Standard json.Marshal escapes <, >, & and line separators so inline script injection stays safe.
 	raw, err := json.Marshal(boot)
@@ -477,9 +484,18 @@ func (s *Server) handleToolsList() map[string]any {
 		},
 		{
 			"name":        "studio_open_dir",
-			"description": "Open the AgyTheme user configuration directory in the OS file explorer.",
-			"inputSchema": emptySchema,
-			"_meta":       appOnlyMeta,
+			"description": "Open the AgyTheme user configuration directory (or user/themes) in the OS file explorer.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"subdir": map[string]any{
+						"type":        "string",
+						"enum":        []string{"", "themes"},
+						"description": "Optional subdirectory under user/ (e.g. 'themes').",
+					},
+				},
+			},
+			"_meta": appOnlyMeta,
 		},
 		{
 			"name":        "studio_create_launcher",
@@ -541,9 +557,10 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		settings := api.ReadSettings()
 		themeCSS := api.ReadThemeCSS(settings.Config.Theme, "studio")
 		payload := map[string]any{
-			"tab":      tab,
-			"settings": settings,
-			"themeCss": themeCSS,
+			"tab":        tab,
+			"settings":   settings,
+			"themeCss":   themeCSS,
+			"previewCss": api.ReadStudioPreviewCSS(),
 		}
 		// Skip CDP network probe on gallery open; Settings tab fetches doctor lazily when opened.
 		if tab == "settings" {
@@ -557,6 +574,7 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		res := studioSettingsResult{
 			SettingsView: settings,
 			ThemeCSS:     api.ReadThemeCSS(settings.Config.Theme, "studio"),
+			PreviewCSS:   api.ReadStudioPreviewCSS(),
 		}
 		return structuredToolResult(res, false, ""), nil, nil
 
@@ -574,6 +592,7 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		res := studioSettingsResult{
 			SettingsView: settings,
 			ThemeCSS:     api.ReadThemeCSS(settings.Config.Theme, "studio"),
+			PreviewCSS:   api.ReadStudioPreviewCSS(),
 		}
 		return structuredToolResult(res, false, ""), nil, nil
 
@@ -638,7 +657,13 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		}, false, ""), nil, func() { s.scheduleRefreshMCP(ver) }
 
 	case "studio_open_dir":
-		dir, err := api.OpenUserDir()
+		var args struct {
+			Subdir string `json:"subdir"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &args)
+		}
+		dir, err := api.OpenUserSubdir(args.Subdir)
 		if err != nil {
 			return structuredToolResult(map[string]any{"ok": false, "path": dir, "error": err.Error()}, true, ""), nil, nil
 		}

@@ -13,8 +13,17 @@ var (
 	paneStyles       = []string{"styles/30-telemetry.css", "pane/dock.css", "pane/pane.css"}
 	paneScripts      = []string{"runtime/45-telemetry-render.js", "pane/dock-render.js", "pane/pane.js"}
 	paneAssets       = append(append([]string{}, paneStyles...), paneScripts...)
-	studioStyles     = []string{"studio/studio.css"}
-	studioMCPScripts = []string{"studio/mcp-app-sdk.js", "runtime/24-live-scene.js", "studio/studio.js"}
+	studioStyles     = []string{"studio/00-tokens.css", "studio/10-gallery.css", "studio/20-settings.css"}
+	studioMCPScripts = []string{
+		"studio/mcp-app-sdk.js",
+		"runtime/23-live-scene-gl.js",
+		"studio/00-state.js",
+		"studio/10-scene-engine.js",
+		"studio/20-dom.js",
+		"studio/30-gallery.js",
+		"studio/40-settings.js",
+		"studio/50-boot.js",
+	}
 	studioMCPAssets  = append(append([]string{}, studioStyles...), studioMCPScripts...)
 )
 
@@ -71,9 +80,9 @@ func studioSigFiles(src Source, base []string) []string {
 	return out
 }
 
-func compileStudioPreviewTokens(src Source) string {
-	manifests := src.ThemeManifests()
-	if len(manifests) == 0 {
+func CompileStudioPreviewTokens(src Source) string {
+	packs := src.DiscoverThemes()
+	if len(packs) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -93,25 +102,10 @@ func compileStudioPreviewTokens(src Source) string {
 		if veilEnd == "" {
 			veilEnd = veil
 		}
-		sbSel := strings.TrimSpace(m.Extra["--ag-art-sb-selected"])
-		if sbSel == "" {
-			sbSel = strings.TrimSpace(m.Extra["--ag-sidebar-selected-bg"])
-		}
-		if sbSel == "" {
-			sbSel = m.Surfaces.SidebarSecondary
-		}
-		sbRaised := strings.TrimSpace(m.Extra["--ag-art-sb-raised"])
-		if sbRaised == "" {
-			sbRaised = composer
-		}
-		sendBg := strings.TrimSpace(m.Extra["--ag-send-btn-bg"])
-		if sendBg == "" {
-			sendBg = m.Brand.Primary
-		}
-		sendFg := strings.TrimSpace(m.Brand.PrimaryForeground)
-		if sendFg == "" {
-			sendFg = m.Brand.AccentForeground
-		}
+		sbSel := pickStr(m.ArtChrome.SbSelected, m.Extra["--ag-art-sb-selected"], m.Surfaces.SidebarSelected, m.Extra["--ag-sidebar-selected-bg"], m.Surfaces.SidebarSecondary)
+		sbRaised := pickStr(m.ArtChrome.SbRaised, m.Extra["--ag-art-sb-raised"], composer)
+		sendBg := pickStr(m.Controls.SendBg, m.Extra["--ag-send-btn-bg"], m.Brand.Primary)
+		sendFg := pickStr(m.Controls.SendFg, m.Extra["--ag-send-btn-fg"], m.Brand.PrimaryForeground, m.Brand.AccentForeground)
 		border := strings.TrimSpace(m.Borders.Border)
 		if border == "" {
 			border = "rgba(128, 128, 128, 0.14)"
@@ -120,10 +114,7 @@ func compileStudioPreviewTokens(src Source) string {
 		if hairline == "" {
 			hairline = border
 		}
-		crestBg := strings.TrimSpace(m.Extra["--ag-monolith-impasto-fallback"])
-		if crestBg == "" {
-			crestBg = strings.TrimSpace(m.Extra["--ag-eclipse-corona-line"])
-		}
+		crestBg := pickStr(m.Crest.Bg, m.Extra["--ag-composer-crest-bg"])
 		b.WriteString(".ag-st-stage[data-scene-theme=\"")
 		b.WriteString(id)
 		b.WriteString("\"][data-scene-mode=\"")
@@ -164,24 +155,19 @@ func compileStudioPreviewTokens(src Source) string {
 		}
 		b.WriteString("}\n")
 	}
-	for _, mf := range manifests {
-		raw := src.read("themes/" + mf.ID + "/palette.json")
-		if strings.TrimSpace(raw) == "" {
+	for _, pack := range packs {
+		if pack.Palette == nil {
 			continue
 		}
-		pal, err := ParsePalette(raw)
-		if err != nil {
-			continue
-		}
-		writeMode(mf.ID, "light", pal, pal.Light)
-		writeMode(mf.ID, "dark", pal, pal.Dark)
+		writeMode(pack.Manifest.ID, "light", *pack.Palette, pack.Palette.Light)
+		writeMode(pack.Manifest.ID, "dark", *pack.Palette, pack.Palette.Dark)
 	}
 	return b.String()
 }
 
 func compileStudioSceneHooks(src Source) string {
 	var hooksCode string
-	if src.isEmbedded() {
+	if src.isEmbeddedThemesOnly() {
 		_, _, _, hooksCode = loadEmbeddedAllThemes(src)
 	} else {
 		hooksCode = compileThemeHooks(src.DiscoverThemes())
@@ -193,27 +179,34 @@ func compileStudioSceneHooks(src Source) string {
 }
 
 func (p *StudioPage) MCPBytes() []byte {
-	if p.src.Dir == "" {
+	return p.MCPBytesWithSource(p.src)
+}
+
+func (p *StudioPage) MCPBytesWithSource(src Source) []byte {
+	if src.FS == nil {
+		src = p.src
+	}
+	if src.isEmbeddedThemesOnly() {
 		p.mu.RLock()
-		if p.mcpPage != nil {
+		if p.mcpPage != nil && p.mcpSig == "embedded" {
 			page := p.mcpPage
 			p.mu.RUnlock()
 			return page
 		}
 		p.mu.RUnlock()
 	}
-	sig := p.src.sig(studioSigFiles(p.src, studioMCPAssets))
+	sig := src.sig(studioSigFiles(src, studioMCPAssets))
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.mcpPage == nil || sig != p.mcpSig {
 		extraMeta := "<meta name=\"ag-studio-transport\" content=\"mcp-app\">\n" +
 			"<meta name=\"ag-version\" content=\"" + html.EscapeString(agytheme.Version) + "\">\n"
 		p.mcpPage = buildHTMLPage(
-			p.src,
+			src,
 			"AgyTheme Studio",
 			extraMeta,
-			compileStudioPreviewTokens(p.src),
-			compileStudioSceneHooks(p.src),
+			CompileStudioPreviewTokens(src),
+			compileStudioSceneHooks(src),
 			studioStyles,
 			studioMCPScripts,
 		)

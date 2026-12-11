@@ -4,6 +4,8 @@ package daemon
 
 import (
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -15,6 +17,7 @@ import (
 // change notifications so external edits trigger Sync immediately without tight polling.
 func startConfigWatcher(dirs []string, onChange func(), _ ...string) (func(), bool) {
 	const notifyMask = windows.FILE_NOTIFY_CHANGE_FILE_NAME |
+		windows.FILE_NOTIFY_CHANGE_DIR_NAME |
 		windows.FILE_NOTIFY_CHANGE_LAST_WRITE |
 		windows.FILE_NOTIFY_CHANGE_SIZE
 
@@ -34,7 +37,11 @@ func startConfigWatcher(dirs []string, onChange func(), _ ...string) (func(), bo
 		if statErr != nil || !fi.IsDir() {
 			continue
 		}
-		h, fErr := windows.FindFirstChangeNotification(dir, false, notifyMask)
+		// Watch user/ recursively so drop-in user/themes/<id>/* edits wake Sync immediately,
+		// while keeping rootDir non-recursive so logs/sidecar.log writes never cause wake loops.
+		base := strings.ToLower(filepath.Base(filepath.Clean(dir)))
+		watchSubtree := base == "user" || base == "themes"
+		h, fErr := windows.FindFirstChangeNotification(dir, watchSubtree, notifyMask)
 		if fErr != nil || h == windows.InvalidHandle {
 			continue
 		}

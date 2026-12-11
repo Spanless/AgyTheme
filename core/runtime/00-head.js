@@ -124,6 +124,18 @@
     } catch (e) {}
   }
 
+  function clearHookManagedVars() {
+    const vars = window.__ag_hook_managed_vars;
+    if (!vars || typeof vars !== 'object') return;
+    const style = document && document.documentElement && document.documentElement.style;
+    for (const k in vars) {
+      if (Object.prototype.hasOwnProperty.call(vars, k) && style && typeof style.removeProperty === 'function') {
+        try { style.removeProperty(k); } catch (e) {}
+      }
+    }
+    window.__ag_hook_managed_vars = null;
+  }
+
   function unmountActiveThemeHook() {
     const prev = window.__ag_active_theme_state;
     if (prev && prev.hook && typeof prev.hook.unmount === 'function') {
@@ -131,6 +143,7 @@
         prev.hook.unmount();
       } catch (e) {}
     }
+    clearHookManagedVars();
     window.__ag_active_theme_state = null;
   }
 
@@ -408,12 +421,15 @@
     }
     window.__agSceneArtStore = null;
 
-    if (window.__agMonolithStrips && typeof window.__agMonolithStrips === 'object') {
-      for (const k of Object.keys(window.__agMonolithStrips)) {
-        revoke(window.__agMonolithStrips[k]);
+    if (window.__ag_hook_disposers && typeof window.__ag_hook_disposers === 'object') {
+      for (const k of Object.keys(window.__ag_hook_disposers)) {
+        const fn = window.__ag_hook_disposers[k];
+        if (typeof fn === 'function') {
+          try { fn({ revoke, zeroCanvas }); } catch (e) {}
+        }
       }
     }
-    window.__agMonolithStrips = null;
+    window.__ag_hook_disposers = null;
 
     if (window.__agSceneBuildCache && typeof window.__agSceneBuildCache.forEach === 'function') {
       try {
@@ -434,11 +450,6 @@
       } catch (e) {}
     }
     window.__agSceneBuildCache = null;
-
-    if (window.__agXuanAtlas && typeof window.__agXuanAtlas === 'object') {
-      zeroCanvas(window.__agXuanAtlas.canvas);
-    }
-    window.__agXuanAtlas = null;
   }
 
   function detectDisabledHostMode() {
@@ -583,7 +594,7 @@
       document.documentElement.removeAttribute(attr);
     }
     document.documentElement.style.removeProperty('--ag-scene-art');
-    document.documentElement.style.removeProperty('--ag-monolith-impasto-strip');
+    clearHookManagedVars();
     restoreAllTranslations(document.body);
     window.__ag_patch_version = PATCH_VERSION + '-disabled';
   }

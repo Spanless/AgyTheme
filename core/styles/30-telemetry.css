@@ -338,7 +338,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   box-sizing: border-box;
   width: min(244px, calc(100vw - 24px));
   max-height: var(--ag-tt-max-h, 70vh);
-  border-radius: var(--ag-radius-card, var(--ag-radius, 10px));
+  border-radius: var(--ag-radius-menu, var(--ag-radius-card, var(--ag-radius, 10px)));
   background-color: var(--ag-tt-bg) !important;
   border: 1px solid var(--ag-tt-border) !important;
   box-shadow: var(--ag-tt-shadow);

@@ -1,7 +1,7 @@
 // 印象厚涂 (Monolith) runtime hook — compiled into THEME_HOOKS["monolith"] = function(ctx) { ... }
 // Light: sunlit Impressionist garden impasto around a warm ivory clearing with per-pixel oil ridge lighting.
 // Dark: jewel-toned 7-pigment nocturnal impasto around a deep Tuscan olive-ink clearing.
-// Composer: mode-aware impasto rim strip exposed as --ag-monolith-impasto-strip across home and chat views.
+// Composer: mode-aware impasto rim strip exposed via ctx.setVar('--ag-composer-crest-strip', ...) across home and chat views.
 
 var STRIP_W = 640;
 var STRIP_H = 14;
@@ -19,6 +19,17 @@ var toBlobUrl =
       : null;
 
 var stripStore = win ? (win.__agMonolithStrips = win.__agMonolithStrips || Object.create(null)) : Object.create(null);
+if (ctx && typeof ctx.registerDisposer === 'function') {
+  ctx.registerDisposer('monolith-strips', function (helpers) {
+    var st = win && win.__agMonolithStrips;
+    if (st && typeof st === 'object' && helpers && typeof helpers.revoke === 'function') {
+      for (var k in st) {
+        if (Object.prototype.hasOwnProperty.call(st, k)) helpers.revoke(st[k]);
+      }
+    }
+    if (win) win.__agMonolithStrips = null;
+  });
+}
 var appliedStripMode = '';
 var stripPending = Object.create(null);
 var stripBakeSeq = 0;
@@ -103,14 +114,17 @@ function paintStripBristle(g, rnd, u, x, y, ang, len, wid, col, alpha, lift) {
 }
 
 function applyImpastoStrip(url, mode) {
-  if (!rootEl || !rootEl.style || typeof rootEl.style.setProperty !== 'function') return;
   if (!url) {
     clearImpastoStrip();
     return;
   }
   if (appliedStripMode === mode) return;
   var resolved = typeof toBlobUrl === 'function' ? toBlobUrl(url, win) : url;
-  rootEl.style.setProperty('--ag-monolith-impasto-strip', 'url("' + resolved + '")');
+  if (ctx && typeof ctx.setVar === 'function') {
+    ctx.setVar('--ag-composer-crest-strip', 'url("' + resolved + '")');
+  } else if (rootEl && rootEl.style && typeof rootEl.style.setProperty === 'function') {
+    rootEl.style.setProperty('--ag-composer-crest-strip', 'url("' + resolved + '")');
+  }
   appliedStripMode = mode;
 }
 
@@ -132,8 +146,11 @@ function clearImpastoStrip() {
   stripMounted = false;
   appliedStripMode = '';
   stripPending = Object.create(null);
-  if (!rootEl || !rootEl.style || typeof rootEl.style.removeProperty !== 'function') return;
-  rootEl.style.removeProperty('--ag-monolith-impasto-strip');
+  if (ctx && typeof ctx.removeVar === 'function') {
+    ctx.removeVar('--ag-composer-crest-strip');
+  } else if (rootEl && rootEl.style && typeof rootEl.style.removeProperty === 'function') {
+    rootEl.style.removeProperty('--ag-composer-crest-strip');
+  }
 }
 
 function ensureImpastoStrip(mode) {

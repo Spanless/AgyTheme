@@ -4,7 +4,6 @@
     if (IS_SWARM_PLUGIN_FRAME) return;
 
     const ICON_ATTR = 'data-ag-icon';
-    const ICON_PACK_THEMES = { washi: true, eclipse: true, monolith: true };
     const FAST_SKIP_ANCESTOR =
       '[role="dialog"], [role="alertdialog"], [data-base-ui-portal], [data-radix-popper-content-wrapper], ' +
       '[data-markdown-root], .prose, .markdown, [data-testid="user-message-content"], ' +
@@ -64,10 +63,19 @@
 
     function shouldTagIcons(detail) {
       if ((detail && detail.nativeYield) || attrVal(document.documentElement, 'data-ag-native-theme') === 'active' || window.__ag_native_theme_active === true) return false;
+      if (attrVal(document.documentElement, 'data-ag-icon-pack') === 'on') return true;
+      if (detail && detail.manifest && typeof detail.manifest.hasIconPack === 'boolean') {
+        return detail.manifest.hasIconPack;
+      }
       const themeId = (detail && typeof detail.theme === 'string' && detail.theme.trim()) || attrVal(document.documentElement, 'data-ag-theme') || DEFAULT_THEME;
-      if (!themeId) return true;
-      if (themeId === 'classic') return false;
-      if (ICON_PACK_THEMES[themeId]) return true;
+      if (!themeId) return false;
+      if (Array.isArray(THEMES)) {
+        for (let i = 0; i < THEMES.length; i++) {
+          if (THEMES[i] && THEMES[i].id === themeId && typeof THEMES[i].hasIconPack === 'boolean') {
+            return THEMES[i].hasIconPack;
+          }
+        }
+      }
       const craft = (THEME_CRAFT_CSS && THEME_CRAFT_CSS[themeId]) || '';
       return craft.indexOf(ICON_ATTR) !== -1 || craft.indexOf('--ag-ico-') !== -1;
     }

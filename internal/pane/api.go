@@ -78,15 +78,17 @@ type SettingsPatch struct {
 }
 
 type SettingsView struct {
-	Version           string                 `json:"version"`
-	PrevVersion       string                 `json:"prevVersion,omitempty"`
-	RollbackAvailable bool                   `json:"rollbackAvailable"`
-	Platform          string                 `json:"platform"`
-	LauncherPath      string                 `json:"launcherPath,omitempty"`
-	Config            SettingsValues         `json:"config"`
-	Themes            []bundle.ThemeManifest `json:"themes"`
-	InstalledFeatures map[string]bool        `json:"installedFeatures"`
-	Update            updater.Status         `json:"update"`
+	Version           string                  `json:"version"`
+	PrevVersion       string                  `json:"prevVersion,omitempty"`
+	RollbackAvailable bool                    `json:"rollbackAvailable"`
+	Platform          string                  `json:"platform"`
+	LauncherPath      string                  `json:"launcherPath,omitempty"`
+	Config            SettingsValues          `json:"config"`
+	Themes            []bundle.ThemeManifest  `json:"themes"`
+	ThemeErrors       []bundle.ThemeLoadError `json:"themeErrors,omitempty"`
+	UserThemesDir     string                  `json:"userThemesDir,omitempty"`
+	InstalledFeatures map[string]bool         `json:"installedFeatures"`
+	Update            updater.Status          `json:"update"`
 }
 
 type SettingsValues struct {
@@ -104,15 +106,47 @@ type SettingsValues struct {
 }
 
 type ThemesView struct {
-	Active string                 `json:"active"`
-	Themes []bundle.ThemeManifest `json:"themes"`
+	Active      string                  `json:"active"`
+	Themes      []bundle.ThemeManifest  `json:"themes"`
+	ThemeErrors []bundle.ThemeLoadError `json:"themeErrors,omitempty"`
+}
+
+func (a *API) userCustomJSEnabled() bool {
+	if strings.TrimSpace(a.RootDir) == "" {
+		return true
+	}
+	raw := map[string]any{}
+	if !shared.ReadJSONFile(filepath.Join(a.RootDir, "user", "config.json"), &raw) {
+		return true
+	}
+	if mods, ok := raw["modules"].(map[string]any); ok {
+		if v, exists := mods["customJs"]; exists {
+			return bundle.Truthy(v)
+		}
+	}
+	return true
+}
+
+// ThemeSource returns the effective bundle.Source including <RootDir>/user/themes overlay.
+func (a *API) ThemeSource() bundle.Source {
+	src := a.Source
+	if src.FS == nil {
+		src = bundle.EmbeddedSource()
+	}
+	if strings.TrimSpace(src.UserThemesDir) == "" && strings.TrimSpace(a.RootDir) != "" {
+		src = src.WithUserThemes(filepath.Join(a.RootDir, "user", "themes"), !a.userCustomJSEnabled())
+	} else if strings.TrimSpace(src.UserThemesDir) != "" && !a.userCustomJSEnabled() {
+		src.DisableUserJS = true
+	}
+	return src
 }
 
 func (a *API) themeSource() bundle.Source {
-	if a.Source.FS != nil {
-		return a.Source
-	}
-	return bundle.EmbeddedSource()
+	return a.ThemeSource()
+}
+
+func (a *API) ReadStudioPreviewCSS() string {
+	return bundle.CompileStudioPreviewTokens(a.themeSource())
 }
 
 func (a *API) handle(w http.ResponseWriter, r *http.Request) bool {
@@ -211,13 +245,21 @@ func (a *API) DoctorStatus() DoctorStatus {
 }
 
 func (a *API) OpenUserDir() (string, error) {
-	userDir := filepath.Join(a.RootDir, "user")
-	_ = os.MkdirAll(userDir, 0o700)
+	return a.OpenUserSubdir("")
+}
+
+func (a *API) OpenUserSubdir(sub string) (string, error) {
+	dir := filepath.Join(a.RootDir, "user")
+	switch strings.TrimSpace(sub) {
+	case "themes":
+		dir = filepath.Join(dir, "themes")
+	}
+	_ = os.MkdirAll(dir, 0o700)
 	opener := a.OpenDir
 	if opener == nil {
 		opener = openFolderInOS
 	}
-	return userDir, opener(userDir)
+	return dir, opener(dir)
 }
 
 func (a *API) platform() string {
@@ -283,11 +325,12 @@ func (a *API) ReadAutoUpdate() bool {
 func (a *API) ReadThemes() ThemesView {
 	raw := map[string]any{}
 	shared.ReadJSONFile(filepath.Join(a.RootDir, "user", "config.json"), &raw)
-	manifests := a.themeSource().ThemeManifests()
+	manifests, errs := a.themeSource().ThemeManifestsWithErrors()
 	rawTheme, _ := raw["theme"].(string)
 	return ThemesView{
-		Active: bundle.ResolveThemeIDFromManifests(rawTheme, manifests),
-		Themes: manifests,
+		Active:      bundle.ResolveThemeIDFromManifests(rawTheme, manifests),
+		Themes:      manifests,
+		ThemeErrors: errs,
 	}
 }
 
@@ -323,7 +366,7 @@ func (a *API) ReadSettings() SettingsView {
 }
 
 func (a *API) buildSettingsView(get func(string) (any, bool)) SettingsView {
-	manifests := a.themeSource().ThemeManifests()
+	manifests, themeErrs := a.themeSource().ThemeManifestsWithErrors()
 	var rawTheme string
 	if v, ok := get("theme"); ok {
 		rawTheme, _ = v.(string)
@@ -443,6 +486,10 @@ func (a *API) buildSettingsView(get func(string) (any, bool)) SettingsView {
 		rollbackAvail = a.Updater.RollbackAvailable()
 	}
 
+	userThemesDir := ""
+	if strings.TrimSpace(a.RootDir) != "" {
+		userThemesDir = filepath.Join(a.RootDir, "user", "themes")
+	}
 	return SettingsView{
 		Version:           ver,
 		PrevVersion:       prevVer,
@@ -463,6 +510,8 @@ func (a *API) buildSettingsView(get func(string) (any, bool)) SettingsView {
 			Modules:            mods,
 		},
 		Themes:            manifests,
+		ThemeErrors:       themeErrs,
+		UserThemesDir:     userThemesDir,
 		InstalledFeatures: features,
 		Update:            updStatus,
 	}

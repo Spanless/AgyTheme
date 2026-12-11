@@ -1,4 +1,4 @@
-/* 印象厚涂 (Monolith) — Tuscan Olive Impasto Atelier Craft Delta */
+/* 印象厚涂 (Monolith) — Bespoke Tuscan Olive Impasto Rim & Atelier Typography */
 
 html[data-ag-theme="monolith"] body:not([data-has-browser-hole="true"]) {
   letter-spacing: 0.004em;
@@ -13,7 +13,7 @@ html[data-ag-theme="monolith"] :is(:where(#antigravity\.agentSidePanelInputBox)[
   right: 0;
   height: calc(var(--ag-composer-outer-radius, 12px) - 1px);
   border-radius: calc(var(--ag-composer-outer-radius, 12px) - 1px) calc(var(--ag-composer-outer-radius, 12px) - 1px) 0 0;
-  background-image: var(--ag-monolith-impasto-strip, var(--ag-monolith-impasto-fallback));
+  background-image: var(--ag-composer-crest-strip, var(--ag-composer-crest-bg));
   background-size: 100% 5px;
   background-position: top center;
   background-repeat: no-repeat;
@@ -31,70 +31,13 @@ html[data-ag-theme="monolith"] :where(#antigravity\.agentSidePanelInputBox)[id] 
   [data-hover-card-popup], [data-tooltip-popup], [data-radix-popper-content-wrapper],
   .bg-popover, .agy-overlay, .bottom-full, [class*="bottom-full"], [data-lexical-editor="true"]
 ) {
-  /* Leave 4px optical clearance below the 5px impasto top rim when the top context bar is visible. */
   :scope > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden="true"], [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) {
     padding-top: 9px !important;
   }
 }
 
-/* Sculpted Oil-Pigment Send Key & Voice Pill */
-html[data-ag-theme="monolith"] :is(button, div, span)[data-testid="voice-live-pill"],
-html[data-ag-theme="monolith"] [data-testid="voice-live-pill"] {
-  border-radius: 999px !important;
-}
-
-html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):not(:disabled, [aria-disabled="true"]) {
-  background-color: var(--ag-send-btn-bg-solid) !important;
-  background-image: var(--ag-send-btn-bg) !important;
-  border: none !important;
-}
-
-html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):not(:disabled, [aria-disabled="true"]):hover {
-  background-image: var(--ag-send-btn-hover-bg) !important;
-  transform: translateY(-0.5px);
-}
-
-html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):not(:disabled, [aria-disabled="true"]):active {
-  background-image: var(--ag-send-btn-active-bg) !important;
-  box-shadow: var(--ag-send-btn-active-shadow) !important;
-  transform: translateY(0.5px) scale(0.975);
-}
-
-html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) {
-  background: var(--ag-send-btn-disabled-bg) !important;
-  border: none !important;
-  box-shadow: none !important;
-  color: var(--ag-send-btn-disabled-fg) !important;
-  transform: none !important;
-  opacity: 1 !important;
-}
-
-html[data-ag-theme="monolith"] :is([data-testid="voice-live-pill"], button[data-testid="send-button"], .agy-send-button):is(:disabled, [aria-disabled="true"]) :is(span, svg, div) {
-  color: var(--ag-send-btn-disabled-fg) !important;
-}
-
-html[data-ag-theme="monolith"] button[data-testid="input-cancel-button"] {
-  border-radius: var(--ag-radius-btn, 7px) !important;
-}
-
-/* Botanical Atelier Editorial Typography & Markdown Craft Delta */
-html[data-ag-theme="monolith"] [data-testid="home-greeting"] :is(h1, h2) {
-  font-family: var(--ag-font-display) !important;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--ag-heading-fg);
-}
-
+/* Botanical Atelier Editorial Markdown Craft */
 @scope (html[data-ag-theme="monolith"] [data-markdown-root], html[data-ag-theme="monolith"] .prose, html[data-ag-theme="monolith"] .markdown) to (.monaco-editor, .xterm, [role="dialog"]) {
-  :scope :is(p, li, blockquote) {
-    line-height: 1.72;
-  }
-
-  :scope :is(h1, h2, h3) {
-    font-family: var(--ag-font-display) !important;
-    letter-spacing: -0.015em;
-  }
-
   :scope :is(h1, h2) {
     line-height: 1.28;
     border-bottom: 1px solid var(--ag-hairline);
@@ -103,17 +46,12 @@ html[data-ag-theme="monolith"] [data-testid="home-greeting"] :is(h1, h2) {
     margin-bottom: 0.7em;
   }
 
-  :scope h1 { letter-spacing: -0.02em; }
-  :scope h3 { letter-spacing: -0.01em; margin-top: 1.2em; margin-bottom: 0.46em; }
-
-  :scope a {
-    text-decoration-color: color-mix(in srgb, var(--link) 42%, transparent);
+  :scope h3 {
+    margin-top: 1.2em;
+    margin-bottom: 0.46em;
   }
 
-  :scope blockquote {
-    padding: 0.88em 1.2em;
-    margin: 1.05em 0;
-  }
+  :scope blockquote { margin: 1.05em 0; }
 
   :scope hr {
     border-top: 1px solid var(--ag-hairline-strong);
@@ -121,17 +59,12 @@ html[data-ag-theme="monolith"] [data-testid="home-greeting"] :is(h1, h2) {
     margin: 1.55em 0;
   }
 
-  :scope ol li::marker {
-    color: var(--ag-gold);
-    font-weight: 600;
-  }
+  :scope ol li::marker { font-weight: 600; }
 
-  :scope .md-table-frame {
-    border-color: var(--ag-hairline-strong);
-  }
+  :scope .md-table-frame { border: none; }
 
   :scope table {
-    border: 1px solid var(--ag-hairline-strong);
+    border: none;
     margin: 1em 0;
   }
 
@@ -154,7 +87,3 @@ html[data-ag-theme="monolith"] [data-project-label] {
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
 }
-
-html[data-ag-theme="monolith"] ::-webkit-scrollbar { width: 5px; height: 5px; }
-html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb { border-radius: 3px; border: 0; }
-html[data-ag-theme="monolith"] ::-webkit-scrollbar-thumb:active { background: var(--ag-gold); }

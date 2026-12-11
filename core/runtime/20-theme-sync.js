@@ -390,6 +390,31 @@
     });
   }
 
+  const SAFE_HOOK_VAR_RE = /^--[a-zA-Z0-9_-]+$/;
+  function setHookVar(name, val) {
+    if (typeof name !== 'string' || !SAFE_HOOK_VAR_RE.test(name)) return;
+    const style = document && document.documentElement && document.documentElement.style;
+    if (!style || typeof style.setProperty !== 'function') return;
+    const store = window.__ag_hook_managed_vars || (window.__ag_hook_managed_vars = Object.create(null));
+    if (val === null || val === undefined || val === '') {
+      try { style.removeProperty(name); } catch (e) {}
+      delete store[name];
+      return;
+    }
+    try {
+      style.setProperty(name, String(val));
+      store[name] = true;
+    } catch (e) {}
+  }
+  function removeHookVar(name) {
+    setHookVar(name, null);
+  }
+  function registerHookDisposer(key, fn) {
+    if (typeof key !== 'string' || !key || typeof fn !== 'function') return;
+    const store = window.__ag_hook_disposers || (window.__ag_hook_disposers = Object.create(null));
+    store[key] = fn;
+  }
+
   function syncThemeHook(id, mode) {
     if (!themeHooksReady || !document.body) return;
     const prev = window.__ag_active_theme_state;
@@ -420,6 +445,7 @@
         try { console.error('[agytheme] theme hook unmount failed:', e); } catch (err) {}
       }
     }
+    clearHookManagedVars();
     window.__ag_active_theme_state = null;
     const sdk = typeof AG_THEME_SDK === 'object' && AG_THEME_SDK ? AG_THEME_SDK : null;
     const nextState = {
@@ -441,7 +467,10 @@
           body: document.body,
           isPluginFrame: IS_SWARM_PLUGIN_FRAME,
           createLiveScene: sdk && typeof sdk.createLiveScene === 'function' ? sdk.createLiveScene : null,
-          blobUrl: sdk && typeof sdk.blobUrl === 'function' ? sdk.blobUrl : null
+          blobUrl: sdk && typeof sdk.blobUrl === 'function' ? sdk.blobUrl : null,
+          setVar: setHookVar,
+          removeVar: removeHookVar,
+          registerDisposer: registerHookDisposer
         });
         if (inst && typeof inst === 'object') {
           nextState.hook = inst;

@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Spanless/AgyTheme/schemas/theme.schema.json",
+  "title": "AgyTheme Theme Manifest (theme.json)",
+  "description": "Metadata and open Studio preview slots for a built-in (core/themes/<id>/) or drop-in user theme (<data>/user/themes/<id>/).",
+  "type": "object",
+  "required": ["id", "name", "swatches"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional JSON Schema reference for editor validation."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$",
+      "description": "Unique theme ID. Must match the enclosing folder name."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Display name shown in Studio."
+    },
+    "subtitle": {
+      "type": "string",
+      "description": "Default editorial subtitle shown under the theme title in Studio."
+    },
+    "sceneSubtitle": {
+      "$ref": "#/$defs/modeStrings",
+      "description": "Optional per-mode subtitle shown on the Studio gallery card when switching Light/Dark preview."
+    },
+    "stageFallback": {
+      "$ref": "#/$defs/modeStrings",
+      "description": "Optional per-mode CSS background/gradient shown behind the Studio preview stage before or without WebGL2 artwork."
+    },
+    "description": {
+      "type": "string",
+      "description": "Short aesthetic description displayed on the Studio theme card."
+    },
+    "order": {
+      "type": "integer",
+      "description": "Sort order in Studio gallery (lower appears first; user themes default to 100)."
+    },
+    "version": {
+      "type": "string",
+      "description": "Theme pack version string (e.g. \"1.0.0\")."
+    },
+    "accent": {
+      "type": "object",
+      "description": "Representative accent colors for Studio badges and fallback previews.",
+      "additionalProperties": false,
+      "properties": {
+        "light": { "type": "string" },
+        "dark": { "type": "string" }
+      }
+    },
+    "swatches": {
+      "type": "object",
+      "description": "Representative [shell, background, surface, accent] color swatches per mode.",
+      "additionalProperties": false,
+      "properties": {
+        "light": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "dark": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "preview": {
+      "type": "object",
+      "description": "Optional open declarative ornament slots rendered inside the Studio preview skeleton without modifying studio.js.",
+      "additionalProperties": false,
+      "properties": {
+        "greetingSlot": {
+          "$ref": "#/$defs/previewSlot",
+          "description": "Ornament placed inline beside the greeting headline in the Studio preview skeleton."
+        },
+        "composerSlot": {
+          "$ref": "#/$defs/previewSlot",
+          "description": "Ornament positioned inside the composer card of the Studio preview skeleton."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "modeStrings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "light": { "type": "string" },
+        "dark": { "type": "string" }
+      }
+    },
+    "previewSlot": {
+      "type": "object",
+      "description": "CSS-safe declarative ornament slot. External http(s):// and // URLs are rejected; use solid colors, CSS gradients, var(--sk-*), or inline data:image/svg+xml URIs.",
+      "additionalProperties": false,
+      "properties": {
+        "top": { "type": "string" },
+        "right": { "type": "string" },
+        "bottom": { "type": "string" },
+        "left": { "type": "string" },
+        "width": { "type": "string" },
+        "height": { "type": "string" },
+        "borderRadius": { "type": "string" },
+        "background": { "type": "string" },
+        "image": { "type": "string", "description": "CSS background-image value (e.g. url(\"data:image/svg+xml,...\") or CSS gradient)." },
+        "opacity": { "type": "string" }
+      }
+    }
+  }
+}

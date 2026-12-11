@@ -1,0 +1,437 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Spanless/AgyTheme/schemas/palette.schema.json",
+  "title": "AgyTheme Theme Palette (palette.json)",
+  "description": "Single-source-of-truth design tokens, open Host/Dock/Studio adaptation slots, and universal engine traits compiled into CSS for Host, Telemetry Pane, Studio, and Swarm.",
+  "type": "object",
+  "required": ["version", "light", "dark"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional JSON Schema reference for editor validation."
+    },
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Palette contract schema version (currently 1)."
+    },
+    "typography": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display": { "type": "string", "description": "Display / editorial font stack (--ag-font-display)." },
+        "numFont": { "type": "string", "description": "Tabular numeric font stack for telemetry (--ag-theme-num-font / --ag-dk-num-font)." },
+        "weightLight": { "type": "integer", "minimum": 100, "maximum": 900 },
+        "weightBold": { "type": "integer", "minimum": 100, "maximum": 900 }
+      }
+    },
+    "radius": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "base": { "type": "string" },
+        "card": { "type": "string" },
+        "menu": { "type": "string", "description": "Floating menu / popover corner radius (--ag-radius-menu)." },
+        "btn": { "type": "string" },
+        "row": { "type": "string" },
+        "composer": { "type": "string" },
+        "send": { "type": "string" },
+        "bar": { "type": "string" },
+        "pill": { "type": "string" },
+        "studioGallery": { "type": "string", "description": "Studio theme card radius (--ag-studio-radius-gallery)." },
+        "studioSeg": { "type": "string", "description": "Studio segmented control track radius (--ag-studio-radius-seg)." },
+        "studioPill": { "type": "string", "description": "Studio segmented pill button radius (--ag-studio-radius-pill)." }
+      }
+    },
+    "traits": {
+      "type": "object",
+      "description": "Universal theme-wide engine switches.",
+      "additionalProperties": false,
+      "properties": {
+        "borderStyle": {
+          "type": "string",
+          "enum": ["hairline", "borderless"],
+          "description": "Choose \"borderless\" for pure tonal surface hierarchy without structural borders across Host, Dock, and Studio."
+        }
+      }
+    },
+    "dockStyle": {
+      "type": "object",
+      "description": "Open CSS custom-property slots consumed directly by core/pane/dock.css. Every field accepts arbitrary safe CSS values.",
+      "additionalProperties": false,
+      "properties": {
+        "titleFont": { "type": "string" },
+        "titleSize": { "type": "string" },
+        "titleWeight": { "type": "string" },
+        "titleTracking": { "type": "string" },
+        "titleTransform": { "type": "string" },
+        "titleColor": { "type": "string" },
+        "titleDotSize": { "type": "string", "description": "Non-empty value enables the title leading marker (--ag-dk-title-dot-display: inline-block)." },
+        "titleDotRadius": { "type": "string" },
+        "titleDotColor": { "type": "string" },
+        "titleDotOpacity": { "type": "string" },
+        "numWeight": { "type": "string" },
+        "cpctSize": { "type": "string" },
+        "cpctTracking": { "type": "string" },
+        "dtotTracking": { "type": "string" },
+        "barHeight": { "type": "string" },
+        "barRadius": { "type": "string" },
+        "barSegRadius": { "type": "string" },
+        "barCapRadius": { "type": "string" },
+        "tlbarRadius": { "type": "string" },
+        "tlthumbColor": { "type": "string" },
+        "tlthumbOpacity": { "type": "string" },
+        "legendRadius": { "type": "string" },
+        "fdotSize": { "type": "string" },
+        "hcDotRadius": { "type": "string" },
+        "pillsRadius": { "type": "string" },
+        "pillBtnRadius": { "type": "string" },
+        "pillActiveWeight": { "type": "string" },
+        "badgeRadius": { "type": "string" },
+        "rowRadius": { "type": "string" },
+        "curveWidth": { "type": "string" },
+        "curveOpacity": { "type": "string" },
+        "curveFillOpacity": { "type": "string" },
+        "hoverBorder": { "type": "string" },
+        "hoverRadius": { "type": "string" },
+        "hoverTitleFont": { "type": "string" },
+        "hoverTitleTracking": { "type": "string" },
+        "wfRadius": { "type": "string" }
+      }
+    },
+    "light": { "$ref": "#/$defs/modePalette" },
+    "dark": { "$ref": "#/$defs/modePalette" }
+  },
+  "$defs": {
+    "opaqueHex": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "Opaque 6-digit hex color (#RRGGBB). Validated against WCAG AA >= 4.5:1 contrast rules."
+    },
+    "modePalette": {
+      "type": "object",
+      "required": ["surfaces", "ink", "brand"],
+      "additionalProperties": false,
+      "properties": {
+        "traits": {
+          "type": "object",
+          "description": "Universal per-mode Host engine switches.",
+          "additionalProperties": false,
+          "properties": {
+            "surfaceMode": {
+              "type": "string",
+              "enum": ["opaque", "canvas-wash"],
+              "description": "\"canvas-wash\" activates translucent tonal card/sticky/scroll-mask rules over a canvas gradient."
+            },
+            "sceneChrome": {
+              "type": "string",
+              "enum": ["veil", "feather", "frosted-feather"],
+              "description": "How sidebar/shell blends over live WebGL2 artwork when [data-ag-scene-art] is active."
+            },
+            "sidebarActionStyle": {
+              "type": "string",
+              "enum": ["fade", "truncate"],
+              "description": "\"truncate\" removes the opaque hover gradient mask on sidebar actions and reserves right padding instead."
+            }
+          }
+        },
+        "surfaces": {
+          "type": "object",
+          "required": ["shell", "background", "card", "popover", "secondary", "muted", "sidebarSecondary", "sidebarMuted"],
+          "additionalProperties": false,
+          "properties": {
+            "shell": { "$ref": "#/$defs/opaqueHex" },
+            "background": { "$ref": "#/$defs/opaqueHex" },
+            "card": { "$ref": "#/$defs/opaqueHex" },
+            "popover": { "$ref": "#/$defs/opaqueHex" },
+            "secondary": { "$ref": "#/$defs/opaqueHex" },
+            "muted": { "$ref": "#/$defs/opaqueHex" },
+            "sidebarSecondary": { "$ref": "#/$defs/opaqueHex" },
+            "sidebarMuted": { "$ref": "#/$defs/opaqueHex" },
+            "sidebarHover": { "type": "string" },
+            "sidebarSelected": { "type": "string" },
+            "menuBg": { "type": "string", "description": "Independent floating menu / popover background (--ag-menu-bg; falls back to surfaces.popover)." },
+            "menuHover": { "type": "string" },
+            "composer": { "type": "string" },
+            "composerTop": { "type": "string" },
+            "composerCtrlHover": { "type": "string" },
+            "codeBlock": { "type": "string" },
+            "userBubble": { "type": "string" },
+            "inlineCodeBg": { "type": "string" },
+            "blockquoteBg": { "type": "string" },
+            "tableHeadBg": { "type": "string" },
+            "scrim": { "type": "string" }
+          }
+        },
+        "ink": {
+          "type": "object",
+          "required": ["foreground", "secondary", "muted", "placeholder"],
+          "additionalProperties": false,
+          "properties": {
+            "foreground": { "$ref": "#/$defs/opaqueHex" },
+            "secondary": { "$ref": "#/$defs/opaqueHex" },
+            "muted": { "$ref": "#/$defs/opaqueHex" },
+            "placeholder": { "$ref": "#/$defs/opaqueHex" },
+            "heading": { "$ref": "#/$defs/opaqueHex" },
+            "code": { "$ref": "#/$defs/opaqueHex" },
+            "inlineCode": { "$ref": "#/$defs/opaqueHex" },
+            "strong": { "$ref": "#/$defs/opaqueHex" }
+          }
+        },
+        "brand": {
+          "type": "object",
+          "required": ["primary", "primaryForeground", "accent", "accentForeground"],
+          "additionalProperties": false,
+          "properties": {
+            "primary": { "$ref": "#/$defs/opaqueHex" },
+            "primaryForeground": { "$ref": "#/$defs/opaqueHex" },
+            "accent": { "$ref": "#/$defs/opaqueHex" },
+            "accentHover": { "type": "string" },
+            "accentForeground": { "$ref": "#/$defs/opaqueHex" },
+            "iconAccent": { "type": "string" },
+            "link": { "type": "string" },
+            "linkHover": { "type": "string" },
+            "error": { "type": "string" },
+            "warning": { "type": "string" },
+            "success": { "type": "string" },
+            "selection": { "type": "string" },
+            "commentSelection": { "type": "string" }
+          }
+        },
+        "borders": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "border": { "type": "string" },
+            "menu": { "type": "string" },
+            "focus": { "type": "string" },
+            "hairline": { "type": "string" },
+            "hairlineStrong": { "type": "string" }
+          }
+        },
+        "shadows": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "composer": { "type": "string" },
+            "composerFocus": { "type": "string" },
+            "menu": { "type": "string" },
+            "send": { "type": "string" },
+            "sendHover": { "type": "string" },
+            "sendActive": { "type": "string" }
+          }
+        },
+        "controls": {
+          "type": "object",
+          "description": "Open CSS slots for Host send/voice/cancel buttons, scrollbars, and active menu checkmarks.",
+          "additionalProperties": false,
+          "properties": {
+            "sendBg": { "type": "string" },
+            "sendBgSolid": { "type": "string" },
+            "sendBgImage": { "type": "string" },
+            "sendFg": { "type": "string" },
+            "sendHoverBg": { "type": "string" },
+            "sendHoverBgImage": { "type": "string" },
+            "sendActiveBgImage": { "type": "string" },
+            "sendHoverTransform": { "type": "string" },
+            "sendActiveTransform": { "type": "string" },
+            "sendDisabledBg": { "type": "string" },
+            "sendDisabledFg": { "type": "string" },
+            "voicePillRadius": { "type": "string" },
+            "voicePillShadow": { "type": "string" },
+            "cancelBg": { "type": "string" },
+            "cancelFg": { "type": "string" },
+            "cancelHoverBg": { "type": "string" },
+            "cancelHoverFg": { "type": "string" },
+            "cancelRadius": { "type": "string" },
+            "cancelActiveTransform": { "type": "string" },
+            "scrollbarSize": { "type": "string" },
+            "scrollbarRadius": { "type": "string" },
+            "scrollbarThumb": { "type": "string" },
+            "scrollbarHover": { "type": "string" },
+            "scrollbarActive": { "type": "string" },
+            "menuBackdrop": { "type": "string", "description": "Optional CSS backdrop-filter applied to floating menus and popovers (--ag-menu-backdrop)." },
+            "menuCheckColor": { "type": "string" }
+          }
+        },
+        "markdown": {
+          "type": "object",
+          "description": "Open CSS slots for Host Markdown prose, headings, quotes, code, tables, and home greeting.",
+          "additionalProperties": false,
+          "properties": {
+            "lineHeight": { "type": "string" },
+            "tracking": { "type": "string" },
+            "headingFont": { "type": "string" },
+            "h1Tracking": { "type": "string" },
+            "h2Tracking": { "type": "string" },
+            "h3Tracking": { "type": "string" },
+            "headingRule": { "type": "string" },
+            "hrLine": { "type": "string" },
+            "hrBg": { "type": "string" },
+            "linkUnderline": { "type": "string" },
+            "linkOffset": { "type": "string" },
+            "markerColor": { "type": "string" },
+            "quoteRadius": { "type": "string" },
+            "quotePadding": { "type": "string" },
+            "preRadius": { "type": "string" },
+            "codeRadius": { "type": "string" },
+            "tableRadius": { "type": "string" },
+            "tableStripe": { "type": "string" },
+            "tableRowHover": { "type": "string" },
+            "tableRuleStrong": { "type": "string" },
+            "preShadow": { "type": "string" },
+            "greetingFont": { "type": "string" },
+            "greetingWeight": { "type": "string" },
+            "greetingTracking": { "type": "string" },
+            "greetingLineHeight": { "type": "string" },
+            "greetingShadow": { "type": "string" }
+          }
+        },
+        "telemetry": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cache": { "type": "string" },
+            "good": { "type": "string" },
+            "fresh": { "type": "string" },
+            "think": { "type": "string" },
+            "resp": { "type": "string" },
+            "mcp": { "type": "string" },
+            "wait": { "type": "string" },
+            "cp": { "type": "string" },
+            "curve": { "type": "string" },
+            "bars": {
+              "type": "object",
+              "description": "Optional CSS background-image gradients for stacked telemetry bars.",
+              "additionalProperties": false,
+              "properties": {
+                "cache": { "type": "string" },
+                "fresh": { "type": "string" },
+                "think": { "type": "string" },
+                "resp": { "type": "string" },
+                "mcp": { "type": "string" }
+              }
+            }
+          }
+        },
+        "dock": {
+          "type": "object",
+          "description": "Per-mode surface colors for the Telemetry Dock and hover tooltip.",
+          "additionalProperties": false,
+          "properties": {
+            "bg": { "type": "string" },
+            "cardBg": { "type": "string" },
+            "surfaceDeep": { "type": "string" },
+            "segTrack": { "type": "string" },
+            "trackBg": { "type": "string" },
+            "rowHoverBg": { "type": "string" },
+            "rowActiveBg": { "type": "string" },
+            "frowBg": { "type": "string" },
+            "frowActiveBg": { "type": "string" },
+            "pillHoverBg": { "type": "string" },
+            "pillActiveBg": { "type": "string" },
+            "pillActiveFg": { "type": "string" },
+            "pillActiveShadow": { "type": "string" },
+            "ttBg": { "type": "string", "description": "Independent background color for telemetry tooltips and dock hover cards (--ag-tt-bg; falls back to surfaces.popover)." },
+            "ttSurface": { "type": "string" },
+            "ttSurfaceHover": { "type": "string" },
+            "ttSurfaceActive": { "type": "string" },
+            "ttTrack": { "type": "string" }
+          }
+        },
+        "veil": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "shell": { "type": "string" },
+            "shellEnd": { "type": "string" },
+            "rail": { "type": "string" }
+          }
+        },
+        "artChrome": {
+          "type": "object",
+          "description": "Translucent chrome tokens applied over live WebGL2 artwork.",
+          "additionalProperties": false,
+          "properties": {
+            "chromeSecondary": { "type": "string" },
+            "chromeMuted": { "type": "string" },
+            "sbHover": { "type": "string" },
+            "sbSelected": { "type": "string" },
+            "sbRaised": { "type": "string" },
+            "sbRaisedHover": { "type": "string" },
+            "sbFade": { "type": "string" },
+            "sbFadeSelected": { "type": "string" },
+            "sbStuck": { "type": "string" },
+            "veilGradient": { "type": "string" }
+          }
+        },
+        "canvasWash": {
+          "type": "object",
+          "description": "Tonal surface tokens used when traits.surfaceMode is \"canvas-wash\".",
+          "additionalProperties": false,
+          "properties": {
+            "main": { "type": "string" },
+            "side": { "type": "string" },
+            "sticky": { "type": "string" },
+            "stickyHover": { "type": "string" },
+            "stickyStuck": { "type": "string" },
+            "card": { "type": "string" },
+            "cardHover": { "type": "string" },
+            "cardSubtle": { "type": "string" },
+            "cardReview": { "type": "string" },
+            "cardReviewHover": { "type": "string" },
+            "cardPlan": { "type": "string" },
+            "sideScrim": { "type": "string" }
+          }
+        },
+        "crest": {
+          "type": "object",
+          "description": "Open composer decorative crest tokens (--ag-composer-crest-bg / --ag-composer-crest-image) and Studio preview --sk-crest-bg.",
+          "additionalProperties": false,
+          "properties": {
+            "bg": { "type": "string" },
+            "image": { "type": "string" }
+          }
+        },
+        "studio": {
+          "type": "object",
+          "description": "Open CSS surface and shadow slots consumed directly by core/studio/*.css.",
+          "additionalProperties": false,
+          "properties": {
+            "appBg": { "type": "string" },
+            "topbarBg": { "type": "string" },
+            "surface": { "type": "string" },
+            "elevated": { "type": "string" },
+            "elevatedHover": { "type": "string" },
+            "recessed": { "type": "string" },
+            "segTrack": { "type": "string" },
+            "pillBg": { "type": "string" },
+            "pillShadow": { "type": "string" },
+            "hover": { "type": "string" },
+            "hoverBlock": { "type": "string" },
+            "track": { "type": "string" },
+            "btnBg": { "type": "string" },
+            "btnHoverBg": { "type": "string" },
+            "groupShadow": { "type": "string" },
+            "cardBg": { "type": "string" },
+            "cardActiveBody": { "type": "string" },
+            "cardShadow": { "type": "string" },
+            "cardHoverShadow": { "type": "string" },
+            "cardActiveShadow": { "type": "string" },
+            "toastBg": { "type": "string" },
+            "toastErrBg": { "type": "string" }
+          }
+        },
+        "extra": {
+          "type": "object",
+          "description": "Open escape hatch for arbitrary custom CSS custom properties (--*).",
+          "additionalProperties": { "type": "string" },
+          "propertyNames": {
+            "pattern": "^--[A-Za-z0-9_-]+$"
+          }
+        }
+      }
+    }
+  }
+}

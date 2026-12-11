@@ -1005,7 +1005,17 @@ function xuanBuildAtlas() {
     }));
   });
   const built = { canvas: c, ix: ix, uv: uv, seals: seals };
-  if (win) win.__agXuanAtlas = built;
+  if (win) {
+    win.__agXuanAtlas = built;
+    if (safeCtx && typeof safeCtx.registerDisposer === 'function') {
+      safeCtx.registerDisposer('washi-atlas', function (helpers) {
+        if (win.__agXuanAtlas && helpers && typeof helpers.zeroCanvas === 'function') {
+          helpers.zeroCanvas(win.__agXuanAtlas.canvas);
+        }
+        win.__agXuanAtlas = null;
+      });
+    }
+  }
   return built;
 }
 

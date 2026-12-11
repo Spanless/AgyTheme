@@ -1,0 +1,1054 @@
+  function setMode(mode) {
+    const want = mode === 'dark' ? 'dark' : 'light';
+    const changed = st.mode !== want;
+    st.mode = want;
+    const root = document.documentElement;
+    if (root.getAttribute('data-ag-theme-mode') !== want) root.setAttribute('data-ag-theme-mode', want);
+    if (root.getAttribute('data-ag-page-type') !== 'plugin') root.setAttribute('data-ag-page-type', 'plugin');
+    if (root.style.colorScheme !== want) root.style.colorScheme = want;
+    if (document.body) document.body.classList.toggle('dark', want === 'dark');
+    scheduleAccentContrast();
+    if (changed) {
+      // Sync per-card default preview mode to new host light/dark mode
+      st.cardModes = Object.create(null);
+      if (st.themes.length > 0) {
+        st.themesSig = '';
+        if (document.hidden || st.tab !== 'gallery') {
+          st.galleryDirty = true;
+        } else {
+          st.galleryDirty = false;
+          renderGallery();
+        }
+      }
+    }
+  }
+
+  function applyMcpHostContext(ctx) {
+    if (!ctx || typeof ctx !== 'object') return;
+    if (ctx.theme === 'dark' || ctx.theme === 'light') {
+      if (mcpSdk && typeof mcpSdk.applyDocumentTheme === 'function') {
+        try {
+          mcpSdk.applyDocumentTheme(ctx.theme);
+        } catch (e) {}
+      }
+      setMode(ctx.theme);
+    }
+    if (ctx.styles && ctx.styles.variables && typeof ctx.styles.variables === 'object') {
+      if (mcpSdk && typeof mcpSdk.applyHostStyleVariables === 'function') {
+        try {
+          mcpSdk.applyHostStyleVariables(ctx.styles.variables);
+        } catch (e) {}
+      }
+    }
+    scheduleAccentContrast();
+  }
+
+  function setThemePackStyle(css) {
+    if (typeof css !== 'string') return;
+    const root = document.documentElement;
+    let styleEl = document.getElementById('ag-theme-pack');
+    if (!styleEl && css) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'ag-theme-pack';
+      (document.head || root).appendChild(styleEl);
+    }
+    if (styleEl && styleEl.textContent !== css) {
+      styleEl.textContent = css;
+    }
+  }
+
+  function setPreviewTokensStyle(css) {
+    if (typeof css !== 'string' || !css.trim()) return;
+    let styleEl = byId('ag-studio-preview-tokens');
+    if (!styleEl && document.head && typeof document.createElement === 'function') {
+      styleEl = document.createElement('style');
+      styleEl.id = 'ag-studio-preview-tokens';
+      document.head.appendChild(styleEl);
+    }
+    if (styleEl && styleEl.textContent !== css) {
+      styleEl.textContent = css;
+    }
+  }
+
+  function isHostCraftCss(css) {
+    return typeof css === 'string' && /\.surface-composer|\[data-ag-icon|\[data-testid="conversation-row-sidebar"/.test(css);
+  }
+
+  function cacheAndApplyThemeCss(themeId, css) {
+    const id = typeof themeId === 'string' ? themeId.trim() : '';
+    const safeCss = typeof css === 'string' && !isHostCraftCss(css) ? css : '';
+    if (!id || !safeCss.trim()) return false;
+    st.themeCssCache[id] = safeCss;
+    if (st.activeTheme === id) {
+      st.themeCssReqSeq++;
+      st.themeCssPendingId = '';
+      setThemePackStyle(safeCss);
+      scheduleAccentContrast();
+    }
+    return true;
+  }
+
+  function fetchStudioThemeCss(themeId, fallbackCss) {
+    const id = typeof themeId === 'string' ? themeId.trim() : '';
+    const safeFallback = typeof fallbackCss === 'string' && !isHostCraftCss(fallbackCss) ? fallbackCss : '';
+    if (!id) {
+      st.themeCssReqSeq++;
+      st.themeCssPendingId = '';
+      if (safeFallback || fallbackCss === '') setThemePackStyle(safeFallback);
+      scheduleAccentContrast();
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(st.themeCssCache, id)) {
+      st.themeCssReqSeq++;
+      st.themeCssPendingId = '';
+      setThemePackStyle(st.themeCssCache[id]);
+      scheduleAccentContrast();
+      return;
+    }
+    if (st.themeCssPendingId === id) {
+      scheduleAccentContrast();
+      return;
+    }
+    if (safeFallback) {
+      setThemePackStyle(safeFallback);
+      scheduleAccentContrast();
+    }
+    const seq = ++st.themeCssReqSeq;
+    st.themeCssPendingId = id;
+    callBackend('studio_get_theme_css', { theme: id })
+      .then((res) => {
+        const css = res && typeof res.css === 'string' ? res.css : typeof res === 'string' ? res : '';
+        if (typeof css === 'string' && css.trim() && !isHostCraftCss(css)) {
+          st.themeCssCache[id] = css;
+          if (seq !== st.themeCssReqSeq || st.activeTheme !== id) return;
+          setThemePackStyle(css);
+          scheduleAccentContrast();
+        } else if (seq === st.themeCssReqSeq && st.activeTheme === id && safeFallback) {
+          setThemePackStyle(safeFallback);
+          scheduleAccentContrast();
+        }
+      })
+      .catch(() => {
+        if (seq !== st.themeCssReqSeq || st.activeTheme !== id) return;
+        if (safeFallback) {
+          setThemePackStyle(safeFallback);
+        }
+        scheduleAccentContrast();
+      })
+      .finally(() => {
+        if (st.themeCssPendingId === id) st.themeCssPendingId = '';
+      });
+  }
+
+  function clearConfirmTimers() {
+    st.rollbackConfirm = false;
+    if (st.rollbackTimer) {
+      clearTimeout(st.rollbackTimer);
+      st.rollbackTimer = 0;
+    }
+  }
+
+  function scheduleSafeRefresh() {
+    Promise.resolve().then(() => {
+      const now = Date.now();
+      if (!st.settings || now - st.lastSettingsAt > 3000) {
+        try {
+          loadSettings();
+        } catch (e) {}
+      }
+      if (!st.doctor || now - st.lastDoctorAt > 3000) {
+        try {
+          loadDoctor(false);
+        } catch (e) {}
+      }
+    });
+  }
+
+  function setTab(nextTab, skipRefresh) {
+    const tab = nextTab === 'settings' ? 'settings' : 'gallery';
+    st.tab = tab;
+    if (tab !== 'gallery') StudioSceneEngine.stopHover();
+
+    const tabBtns = dom.tabBtns.length ? dom.tabBtns : document.querySelectorAll('.ag-st-tab[data-tab]');
+    for (let i = 0; i < tabBtns.length; i++) {
+      const btn = tabBtns[i];
+      const on = btn.getAttribute('data-tab') === tab;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      btn.tabIndex = on ? 0 : -1;
+    }
+
+    const galleryPanel = dom.galleryPanel || byId('ag-st-panel-gallery');
+    const settingsPanel = dom.settingsPanel || byId('ag-st-panel-settings');
+    const onGallery = tab === 'gallery';
+    const onSettings = tab === 'settings';
+
+    if (galleryPanel) {
+      galleryPanel.hidden = !onGallery;
+      galleryPanel.style.display = onGallery ? '' : 'none';
+      galleryPanel.classList.toggle('is-active', onGallery);
+    }
+    if (settingsPanel) {
+      settingsPanel.hidden = !onSettings;
+      settingsPanel.style.display = onSettings ? '' : 'none';
+      settingsPanel.classList.toggle('is-active', onSettings);
+    }
+
+    try {
+      const scroller = dom.scroller || byId('ag-st-scroll');
+      if (scroller) scroller.scrollTop = 0;
+    } catch (e) {}
+
+    if (onGallery && !document.hidden) {
+      if (st.galleryDirty) {
+        st.galleryDirty = false;
+        try {
+          renderGallery();
+        } catch (e) {}
+      } else {
+        StudioSceneEngine.resumeQueue();
+      }
+    }
+    if (onSettings) {
+      clearConfirmTimers();
+      try {
+        renderSettings();
+      } catch (e) {}
+      if (!skipRefresh) {
+        scheduleSafeRefresh();
+      }
+    }
+  }
+
+  function setInlineNote(el, text, tone) {
+    if (!el) return;
+    const msg = String(text || '').trim();
+    el.textContent = msg;
+    el.title = msg;
+    el.hidden = !msg;
+    el.className = 'ag-st-inline-note' + (tone === 'err' ? ' is-err' : tone === 'warn' ? ' is-warn' : '');
+  }
+
+  function buildSegmentRow(label, key, items) {
+    const row = createEl('div', 'ag-st-row');
+    const info = createEl('div', 'ag-st-row-info');
+    info.appendChild(createEl('div', 'ag-st-row-label', label));
+
+    const ctrl = createEl('div', 'ag-st-row-ctrl');
+    const seg = createEl('div', 'ag-st-seg');
+    seg.setAttribute('data-set-seg', key);
+    for (let i = 0; i < items.length; i++) {
+      const b = createEl('button', '', items[i].label);
+      b.type = 'button';
+      b.setAttribute('data-val', items[i].val);
+      seg.appendChild(b);
+    }
+    ctrl.appendChild(seg);
+    row.appendChild(info);
+    row.appendChild(ctrl);
+    return row;
+  }
+
+  function syncThemeNotice() {
+    const notice = dom.themeNotice || byId('ag-st-theme-notice');
+    if (notice) {
+      const s = st.settings;
+      const masterOff = Boolean(s && s.config && s.config.enabled === false);
+      const themeOff = st.settingsLoaded && !isStudioThemeEnabled();
+      const cdpDisconnected = Boolean(st.doctor && st.doctor.cdpReachable === false);
+      if (dom.themeNoticeText) {
+        if (masterOff) {
+          dom.themeNoticeText.textContent = 'AgyTheme 当前已关闭，开启后主题样式即刻生效';
+        } else if (themeOff) {
+          dom.themeNoticeText.textContent = '「主题外观」模块当前已关闭，开启后主题样式即刻生效';
+        } else if (cdpDisconnected) {
+          dom.themeNoticeText.textContent = '当前窗口未以调试参数启动，请用带参数快捷方式打开或在设置中开启自动重启';
+        }
+      }
+      notice.hidden = !(themeOff || (st.settingsLoaded && cdpDisconnected));
+    }
+  }
+
+  function normalizeStudioPlatform(raw) {
+    const p = String(raw || '').trim().toLowerCase();
+    if (p === 'darwin' || p === 'macos') return 'darwin';
+    if (p === 'windows' || p === 'win32') return 'windows';
+    return 'linux';
+  }
+
+  function getLauncherPlatformCopy(rawPlatform) {
+    const plat = normalizeStudioPlatform(rawPlatform);
+    if (plat === 'darwin') {
+      return {
+        plat,
+        shortReveal: '在访达中显示',
+        fullReveal: '在访达中显示',
+        revealToast: '已在访达中定位启动器',
+        platTag: 'macOS 启动器',
+        steps: [
+          {
+            title: '找到启动器',
+            desc: '已在 ~/Applications 生成「Antigravity (AgyTheme).app」，原应用不变。'
+          },
+          {
+            title: '拖入程序坞',
+            desc: '拖入 Dock 或用聚焦搜索打开，平时启动免重启。'
+          },
+          {
+            title: '退出后重开',
+            desc: '按 ⌘Q 退出当前窗口后从它启动；可同开「自动重启」做更新兜底。'
+          }
+        ],
+        manualSteps: [
+          {
+            title: '复制调试参数',
+            desc: '点击下方按钮复制 --remote-debugging-port=0。'
+          },
+          {
+            title: '附带参数启动',
+            desc: '运行 open -a "Antigravity" --args --remote-debugging-port=0，或开启「自动重启」。'
+          }
+        ]
+      };
+    }
+    if (plat === 'windows') {
+      return {
+        plat,
+        shortReveal: '打开位置',
+        fullReveal: '在资源管理器中定位',
+        revealToast: '已在资源管理器中定位快捷方式',
+        platTag: 'Windows 快捷方式',
+        steps: [
+          {
+            title: '找到图标',
+            desc: '桌面已生成「Antigravity (AgyTheme)」，原快捷方式完整保留。'
+          },
+          {
+            title: '固定常用',
+            desc: '右键可「固定到任务栏」或开始菜单，以后启动免重启。'
+          },
+          {
+            title: '退出后重开',
+            desc: '退出当前窗口后双击它打开；可同开「自动重启」做更新兜底。'
+          }
+        ],
+        manualSteps: [
+          {
+            title: '复制调试参数',
+            desc: '点击下方按钮复制 --remote-debugging-port=0。'
+          },
+          {
+            title: '加到快捷方式',
+            desc: '右键快捷方式 → 属性 → 在「目标」末尾空一格粘贴，或开启「自动重启」。'
+          }
+        ]
+      };
+    }
+    return {
+      plat,
+      shortReveal: '打开目录',
+      fullReveal: '打开所在目录',
+      revealToast: '已打开启动器目录',
+      platTag: 'Linux 应用入口',
+      steps: [
+        {
+          title: '找到入口',
+          desc: '已在 ~/.local/share/applications 生成独立入口，原入口不变。'
+        },
+        {
+          title: '固定收藏',
+          desc: '在应用菜单搜索「Antigravity (AgyTheme)」并固定，启动免重启。'
+        },
+        {
+          title: '退出后重开',
+          desc: '退出当前窗口后从新入口打开；可同开「自动重启」做更新兜底。'
+        }
+      ],
+      manualSteps: [
+        {
+          title: '复制调试参数',
+          desc: '点击下方按钮复制 --remote-debugging-port=0。'
+        },
+        {
+          title: '加到启动命令',
+          desc: '在启动命令或 .desktop 的 Exec 行附加该参数，或开启「自动重启」。'
+        }
+      ]
+    };
+  }
+
+  function buildHintControl(opts) {
+    const anchor = createEl('span', 'ag-st-hint-anchor');
+    const btn = createEl('button', 'ag-st-hint-btn');
+    if (opts.btnId) btn.id = opts.btnId;
+    btn.type = 'button';
+    btn.setAttribute('aria-label', opts.ariaLabel || '查看说明');
+    if (opts.tipId) btn.setAttribute('aria-describedby', opts.tipId);
+    const svg = createSvgEl('svg', { width: '13', height: '13', viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' });
+    if (svg) {
+      svg.appendChild(createSvgEl('circle', { cx: '8', cy: '8', r: '6.2', stroke: 'currentColor', 'stroke-width': '1.25' }));
+      svg.appendChild(createSvgEl('path', { d: 'M8 7.3V11', stroke: 'currentColor', 'stroke-width': '1.3', 'stroke-linecap': 'round' }));
+      svg.appendChild(createSvgEl('circle', { cx: '8', cy: '5.1', r: '0.8', fill: 'currentColor' }));
+      btn.appendChild(svg);
+    } else {
+      btn.textContent = 'i';
+    }
+    const tip = createEl('div', 'ag-st-tip' + (opts.up ? ' is-up' : ''));
+    if (opts.tipId) tip.id = opts.tipId;
+    tip.setAttribute('role', 'tooltip');
+    if (Array.isArray(opts.nodes)) {
+      for (let i = 0; i < opts.nodes.length; i++) {
+        tip.appendChild(opts.nodes[i]);
+      }
+    } else if (opts.text) {
+      tip.textContent = String(opts.text);
+    }
+    anchor.appendChild(btn);
+    anchor.appendChild(tip);
+    const entry = {
+      anchor,
+      btn,
+      tip,
+      row: opts.row || null,
+      sec: opts.sec || null,
+      pinned: false
+    };
+    dom.hintEntries.push(entry);
+    return anchor;
+  }
+
+  function setHintOpen(entry, open) {
+    if (!entry) return;
+    entry.anchor.classList.toggle('is-open', open);
+    entry.tip.classList.toggle('is-show', open);
+    if (entry.row) entry.row.classList.toggle('is-tip-open', open);
+    if (entry.sec) {
+      if (open) {
+        entry.sec.classList.add('is-tip-open');
+      } else {
+        let anyInSec = false;
+        for (let i = 0; i < dom.hintEntries.length; i++) {
+          const other = dom.hintEntries[i];
+          if (other.sec === entry.sec && other.tip.classList.contains('is-show')) {
+            anyInSec = true;
+            break;
+          }
+        }
+        entry.sec.classList.toggle('is-tip-open', anyInSec);
+      }
+    }
+  }
+
+  function closeAllHints(except) {
+    for (let i = 0; i < dom.hintEntries.length; i++) {
+      const entry = dom.hintEntries[i];
+      if (entry === except) continue;
+      entry.pinned = false;
+      setHintOpen(entry, false);
+    }
+  }
+
+  function onDocPointerDownHints(e) {
+    const target = e && e.target;
+    for (let i = 0; i < dom.hintEntries.length; i++) {
+      const entry = dom.hintEntries[i];
+      if (!entry.tip.classList.contains('is-show')) continue;
+      if (target && typeof entry.anchor.contains === 'function' && entry.anchor.contains(target)) {
+        return;
+      }
+    }
+    closeAllHints(null);
+  }
+
+  function onDocKeyDownHints(e) {
+    if (e && e.key === 'Escape') {
+      closeAllHints(null);
+    }
+  }
+
+  function clearChildren(el) {
+    if (!el) return;
+    el.textContent = '';
+  }
+
+  function setGuideEmblemIcon(iconEl, isWarn) {
+    if (!iconEl) return;
+    clearChildren(iconEl);
+    const svg = createSvgEl('svg', { width: '14', height: '14', viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' });
+    if (svg) {
+      if (isWarn) {
+        svg.appendChild(createSvgEl('path', { d: 'M8 4.2V8.8', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round' }));
+        svg.appendChild(createSvgEl('circle', { cx: '8', cy: '11.6', r: '0.95', fill: 'currentColor' }));
+      } else {
+        svg.appendChild(createSvgEl('path', { d: 'M3.5 8.3L6.6 11.4L12.6 5.2', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+      }
+      iconEl.appendChild(svg);
+    } else {
+      iconEl.textContent = isWarn ? '!' : '✓';
+    }
+  }
+
+  function buildDom() {
+    const app = createEl('div');
+    app.id = 'ag-studio-app';
+
+    // Quiet 52px top bar: segmented tabs left
+    const topbar = createEl('header', 'ag-st-topbar');
+    const topInner = createEl('div', 'ag-st-topbar-inner');
+
+    const tabs = createEl('nav', 'ag-st-tabs');
+    tabs.id = 'ag-st-tabs';
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', 'AgyTheme');
+
+    const tabGallery = createEl('button', 'ag-st-tab');
+    tabGallery.type = 'button';
+    tabGallery.setAttribute('role', 'tab');
+    tabGallery.setAttribute('data-tab', 'gallery');
+    tabGallery.setAttribute('aria-controls', 'ag-st-panel-gallery');
+    tabGallery.appendChild(createEl('span', '', '主题'));
+
+    const tabSettings = createEl('button', 'ag-st-tab');
+    tabSettings.type = 'button';
+    tabSettings.setAttribute('role', 'tab');
+    tabSettings.setAttribute('data-tab', 'settings');
+    tabSettings.setAttribute('aria-controls', 'ag-st-panel-settings');
+    tabSettings.appendChild(createEl('span', '', '设置'));
+    const updDot = createEl('i', 'ag-st-tab-dot');
+    updDot.id = 'ag-st-upd-dot';
+    tabSettings.appendChild(updDot);
+
+    tabs.appendChild(tabGallery);
+    tabs.appendChild(tabSettings);
+
+    topInner.appendChild(tabs);
+    topbar.appendChild(topInner);
+
+    const scroller = createEl('div', 'ag-st-scroll');
+    scroller.id = 'ag-st-scroll';
+
+    const main = createEl('main', 'ag-st-main');
+
+    // Panel 1: Wide Vertical Editorial Theme Exhibition Gallery
+    const galleryPanel = createEl('section', 'ag-st-panel');
+    galleryPanel.id = 'ag-st-panel-gallery';
+    galleryPanel.setAttribute('role', 'tabpanel');
+    galleryPanel.setAttribute('aria-label', '主题');
+
+    const themeNotice = createEl('div', 'ag-st-notice');
+    themeNotice.id = 'ag-st-theme-notice';
+    themeNotice.hidden = true;
+    const themeNoticeText = createEl('span', '', '「主题外观」模块当前已关闭，开启后主题样式即刻生效');
+    themeNotice.appendChild(themeNoticeText);
+    const noticeBtn = createEl('button', 'ag-st-text-btn', '前往设置');
+    noticeBtn.id = 'ag-st-notice-settings-btn';
+    noticeBtn.type = 'button';
+    themeNotice.appendChild(noticeBtn);
+    galleryPanel.appendChild(themeNotice);
+
+    const grid = createEl('div', 'ag-st-grid');
+    grid.id = 'ag-st-grid';
+    renderGalleryLoading(grid);
+    galleryPanel.appendChild(grid);
+
+    // Panel 2: Control Panel Settings
+    const settingsPanel = createEl('section', 'ag-st-panel');
+    settingsPanel.id = 'ag-st-panel-settings';
+    settingsPanel.setAttribute('role', 'tabpanel');
+    settingsPanel.setAttribute('aria-label', '设置');
+
+    const setGrid = createEl('div', 'ag-st-settings-grid');
+
+    dom.hintEntries = [];
+
+    // Top full-width section: independent master toggle, cold-start auto-relaunch, and on-demand CDP shortcut + guide
+    const secMaster = createEl('section', 'ag-st-sec ag-st-sec-master');
+    secMaster.appendChild(createEl('h2', 'ag-st-sec-title', '启动与开关'));
+
+    // Row 1: 插件总开关
+    const masterRow = createEl('div', 'ag-st-row');
+    masterRow.id = 'ag-st-master-row';
+    const masterInfo = createEl('div', 'ag-st-row-info');
+    const masterLabel = createEl('div', 'ag-st-row-label');
+    masterLabel.appendChild(createEl('span', '', '启用 AgyTheme'));
+    masterLabel.appendChild(
+      buildHintControl({
+        btnId: 'ag-st-master-hint-btn',
+        tipId: 'ag-st-master-hint-tip',
+        ariaLabel: '启用 AgyTheme 说明',
+        text: '插件总开关，关闭后立即恢复原界面并保留侧边栏入口。',
+        row: masterRow,
+        sec: secMaster
+      })
+    );
+    masterInfo.appendChild(masterLabel);
+    const masterCtrl = createEl('div', 'ag-st-row-ctrl');
+    const masterSw = createSwitch('启用 AgyTheme', 'ag-st-master-sw', '');
+    masterCtrl.appendChild(masterSw);
+    masterRow.appendChild(masterInfo);
+    masterRow.appendChild(masterCtrl);
+    secMaster.appendChild(masterRow);
+
+    // Row 2: 是否自动重启（默认关闭）
+    const autoRelaunchRow = createEl('div', 'ag-st-row');
+    autoRelaunchRow.id = 'ag-st-autorelaunch-row';
+    const autoRelaunchInfo = createEl('div', 'ag-st-row-info');
+    const autoRelaunchLabel = createEl('div', 'ag-st-row-label');
+    autoRelaunchLabel.appendChild(createEl('span', '', '自动重启'));
+    autoRelaunchLabel.appendChild(
+      buildHintControl({
+        btnId: 'ag-st-autorelaunch-hint-btn',
+        tipId: 'ag-st-autorelaunch-hint-tip',
+        ariaLabel: '自动重启说明',
+        nodes: [
+          createEl('span', '', '需以调试参数'),
+          createEl('code', 'ag-st-code-chip', CDP_LAUNCH_FLAG),
+          createEl('span', '', '启动才能运行；开启后缺参数时自动重开一次，可与快捷方式共存。')
+        ],
+        row: autoRelaunchRow,
+        sec: secMaster
+      })
+    );
+    autoRelaunchInfo.appendChild(autoRelaunchLabel);
+    const autoRelaunchCtrl = createEl('div', 'ag-st-row-ctrl');
+    const autoRelaunchSw = createSwitch('自动重启', 'ag-st-autorelaunch-sw', '');
+    autoRelaunchCtrl.appendChild(autoRelaunchSw);
+    autoRelaunchRow.appendChild(autoRelaunchInfo);
+    autoRelaunchRow.appendChild(autoRelaunchCtrl);
+    secMaster.appendChild(autoRelaunchRow);
+
+    // Row 3: 带参数快捷方式（点击后创建 + 交互引导）
+    const launcherRow = createEl('div', 'ag-st-row is-launcher-row');
+    launcherRow.id = 'ag-st-launcher-row';
+    const launcherInfo = createEl('div', 'ag-st-row-info');
+    const launcherLabel = createEl('div', 'ag-st-row-label');
+    launcherLabel.appendChild(createEl('span', '', '带参数快捷方式'));
+    launcherLabel.appendChild(
+      buildHintControl({
+        btnId: 'ag-st-launcher-hint-btn',
+        tipId: 'ag-st-launcher-hint-tip',
+        ariaLabel: '带参数快捷方式说明',
+        text: '创建独立「Antigravity (AgyTheme)」快捷方式，启动免重启，原图标保留且可与自动重启共存。',
+        row: launcherRow,
+        sec: secMaster
+      })
+    );
+    const launcherBadge = createEl('span', 'ag-st-status-pill', '已创建');
+    launcherBadge.id = 'ag-st-launcher-badge';
+    launcherBadge.hidden = true;
+    launcherLabel.appendChild(launcherBadge);
+    launcherInfo.appendChild(launcherLabel);
+
+    const launcherCtrl = createEl('div', 'ag-st-row-ctrl');
+    const launcherGuideBtn = createEl('button', 'ag-st-text-btn', '使用引导');
+    launcherGuideBtn.id = 'ag-st-launcher-guide-btn';
+    launcherGuideBtn.type = 'button';
+    launcherGuideBtn.style.display = 'none';
+    const launcherRevealBtn = createEl('button', 'ag-st-text-btn', '打开位置');
+    launcherRevealBtn.id = 'ag-st-launcher-reveal-btn';
+    launcherRevealBtn.type = 'button';
+    launcherRevealBtn.style.display = 'none';
+    const launcherCreateBtn = createEl('button', 'ag-st-btn is-primary', '创建快捷方式');
+    launcherCreateBtn.id = 'ag-st-launcher-create-btn';
+    launcherCreateBtn.type = 'button';
+    launcherCtrl.appendChild(launcherGuideBtn);
+    launcherCtrl.appendChild(launcherRevealBtn);
+    launcherCtrl.appendChild(launcherCreateBtn);
+
+    // Inline Interactive User Guidance Panel (shown after clicking Create or toggling Guide)
+    const launcherGuide = createEl('div', 'ag-st-guide');
+    launcherGuide.id = 'ag-st-launcher-guide';
+    launcherGuide.hidden = true;
+    launcherGuide.setAttribute('role', 'region');
+    launcherGuide.setAttribute('aria-label', '带参数快捷方式使用引导');
+
+    const guideHead = createEl('div', 'ag-st-guide-head');
+    const guideLead = createEl('div', 'ag-st-guide-lead');
+    const guideIcon = createEl('span', 'ag-st-guide-icon');
+    setGuideEmblemIcon(guideIcon, false);
+    const guideTitles = createEl('div', 'ag-st-guide-titles');
+    const guideTitle = createEl('div', 'ag-st-guide-title', '带参数快捷方式使用引导');
+    guideTitle.id = 'ag-st-guide-title';
+    const guideSub = createEl('div', 'ag-st-guide-sub', '');
+    guideSub.id = 'ag-st-guide-sub';
+    guideTitles.appendChild(guideTitle);
+    guideTitles.appendChild(guideSub);
+    guideLead.appendChild(guideIcon);
+    guideLead.appendChild(guideTitles);
+    const guideCloseBtn = createEl('button', 'ag-st-text-btn', '收起');
+    guideCloseBtn.id = 'ag-st-launcher-guide-close';
+    guideCloseBtn.type = 'button';
+    guideHead.appendChild(guideLead);
+    guideHead.appendChild(guideCloseBtn);
+    launcherGuide.appendChild(guideHead);
+
+    const guideArtifact = createEl('div', 'ag-st-guide-artifact');
+    guideArtifact.id = 'ag-st-guide-artifact';
+    const guideArtifactMeta = createEl('div', 'ag-st-guide-artifact-meta');
+    const guidePlatTag = createEl('span', 'ag-st-guide-plat-tag', '');
+    guidePlatTag.id = 'ag-st-guide-plat-tag';
+    const guidePath = createEl('div', 'ag-st-guide-path', '');
+    guidePath.id = 'ag-st-guide-path';
+    guideArtifactMeta.appendChild(guidePlatTag);
+    guideArtifactMeta.appendChild(guidePath);
+    const guideRevealBtn = createEl('button', 'ag-st-btn is-primary', '在资源管理器中定位');
+    guideRevealBtn.id = 'ag-st-guide-reveal-btn';
+    guideRevealBtn.type = 'button';
+    guideArtifact.appendChild(guideArtifactMeta);
+    guideArtifact.appendChild(guideRevealBtn);
+    launcherGuide.appendChild(guideArtifact);
+
+    const guideSteps = createEl('div', 'ag-st-guide-steps');
+    guideSteps.id = 'ag-st-guide-steps';
+    launcherGuide.appendChild(guideSteps);
+
+    const guideFoot = createEl('div', 'ag-st-guide-foot');
+    const guideStatus = createEl('div', 'ag-st-guide-status');
+    guideStatus.id = 'ag-st-guide-status';
+    const guideStatusDot = createEl('i', 'ag-st-dot is-idle');
+    guideStatusDot.id = 'ag-st-guide-status-dot';
+    const guideStatusText = createEl('span', '', '');
+    guideStatusText.id = 'ag-st-guide-status-text';
+    guideStatus.appendChild(guideStatusDot);
+    guideStatus.appendChild(guideStatusText);
+
+    const guideFlagWrap = createEl('div', 'ag-st-guide-flag-wrap');
+    guideFlagWrap.appendChild(createEl('span', 'ag-st-guide-flag-label', '启动参数'));
+    const guideCopyBtn = createEl('button', 'ag-st-guide-copy');
+    guideCopyBtn.id = 'ag-st-guide-copy-flag';
+    guideCopyBtn.type = 'button';
+    guideCopyBtn.setAttribute('aria-label', '复制启动参数 --remote-debugging-port=0');
+    const copySvg = createSvgEl('svg', { width: '12', height: '12', viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' });
+    if (copySvg) {
+      copySvg.appendChild(createSvgEl('rect', { x: '5.5', y: '5.5', width: '8', height: '8', rx: '1.6', stroke: 'currentColor', 'stroke-width': '1.3' }));
+      copySvg.appendChild(createSvgEl('path', { d: 'M10.5 5.5V3.9C10.5 3.12 9.88 2.5 9.1 2.5H3.9C3.12 2.5 2.5 3.12 2.5 3.9V9.1C2.5 9.88 3.12 10.5 3.9 10.5H5.5', stroke: 'currentColor', 'stroke-width': '1.3', 'stroke-linecap': 'round' }));
+      guideCopyBtn.appendChild(copySvg);
+    }
+    const guideCopyLabel = createEl('span', '', CDP_LAUNCH_FLAG);
+    guideCopyBtn.appendChild(guideCopyLabel);
+    guideFlagWrap.appendChild(guideCopyBtn);
+    guideFoot.appendChild(guideStatus);
+    guideFoot.appendChild(guideFlagWrap);
+    launcherGuide.appendChild(guideFoot);
+
+    launcherRow.appendChild(launcherInfo);
+    launcherRow.appendChild(launcherCtrl);
+    launcherRow.appendChild(launcherGuide);
+    secMaster.appendChild(launcherRow);
+
+    setGrid.appendChild(secMaster);
+
+    // Section: 显示
+    const secDisplay = createEl('section', 'ag-st-sec ag-st-sec-display');
+    secDisplay.appendChild(createEl('h2', 'ag-st-sec-title', '显示'));
+    secDisplay.appendChild(
+      buildSegmentRow('状态栏', 'telemetryLayout', [
+        { val: 'compact', label: '精简' },
+        { val: 'detailed', label: '详细' }
+      ])
+    );
+    secDisplay.appendChild(
+      buildSegmentRow('缓存口径', 'telemetryCacheMode', [
+        { val: 'step', label: '单步' },
+        { val: 'session', label: '整场' }
+      ])
+    );
+    const dynRow = createEl('div', 'ag-st-row');
+    const dynInfo = createEl('div', 'ag-st-row-info');
+    dynInfo.appendChild(createEl('div', 'ag-st-row-label', '动态背景'));
+    const dynCtrl = createEl('div', 'ag-st-row-ctrl');
+    dynCtrl.appendChild(createSwitch('动态背景', 'ag-st-dynbg-sw', ''));
+    dynRow.appendChild(dynInfo);
+    dynRow.appendChild(dynCtrl);
+    secDisplay.appendChild(dynRow);
+
+    const resRow = createEl('div', 'ag-st-row is-scene-row');
+    resRow.id = 'ag-st-res-row';
+    const resInfo = createEl('div', 'ag-st-row-info');
+    const resLabel = createEl('div', 'ag-st-row-label');
+    resLabel.appendChild(createEl('span', '', '分辨率'));
+    const resNote = createEl('div', 'ag-st-inline-note');
+    resNote.id = 'ag-st-res-note';
+    resLabel.appendChild(
+      buildHintControl({
+        btnId: 'ag-st-res-hint-btn',
+        tipId: 'ag-st-res-hint-tip',
+        ariaLabel: '分辨率说明',
+        nodes: [resNote],
+        row: resRow,
+        sec: secDisplay,
+        up: true
+      })
+    );
+    resInfo.appendChild(resLabel);
+    const resCtrl = createEl('div', 'ag-st-row-ctrl');
+    const resSeg = createEl('div', 'ag-st-seg is-quad');
+    resSeg.setAttribute('data-set-seg', 'sceneResolution');
+    for (let i = 0; i < SCENE_RES_TIERS.length; i++) {
+      const tier = SCENE_RES_TIERS[i];
+      const b = createEl('button', '', tier.name);
+      b.type = 'button';
+      b.setAttribute('data-val', tier.val);
+      resSeg.appendChild(b);
+    }
+    resCtrl.appendChild(resSeg);
+    resRow.appendChild(resInfo);
+    resRow.appendChild(resCtrl);
+    secDisplay.appendChild(resRow);
+
+    const qualityRow = createEl('div', 'ag-st-row is-scene-row');
+    qualityRow.id = 'ag-st-quality-row';
+    const qualityInfo = createEl('div', 'ag-st-row-info');
+    const qualityLabel = createEl('div', 'ag-st-row-label');
+    qualityLabel.appendChild(createEl('span', '', '画质'));
+    const qualityNote = createEl('div', 'ag-st-inline-note');
+    qualityNote.id = 'ag-st-quality-note';
+    qualityLabel.appendChild(
+      buildHintControl({
+        btnId: 'ag-st-quality-hint-btn',
+        tipId: 'ag-st-quality-hint-tip',
+        ariaLabel: '画质说明',
+        nodes: [qualityNote],
+        row: qualityRow,
+        sec: secDisplay,
+        up: true
+      })
+    );
+    qualityInfo.appendChild(qualityLabel);
+    const qualityCtrl = createEl('div', 'ag-st-row-ctrl');
+    const qualitySeg = createEl('div', 'ag-st-seg is-quad');
+    qualitySeg.setAttribute('data-set-seg', 'sceneQuality');
+    for (let i = 0; i < SCENE_QUALITY_ITEMS.length; i++) {
+      const item = SCENE_QUALITY_ITEMS[i];
+      const b = createEl('button', '', item.label);
+      b.type = 'button';
+      b.setAttribute('data-val', item.val);
+      const tip = item.label + ' · ' + item.note;
+      b.title = tip;
+      b.setAttribute('aria-label', tip);
+      qualitySeg.appendChild(b);
+    }
+    qualityCtrl.appendChild(qualitySeg);
+    qualityRow.appendChild(qualityInfo);
+    qualityRow.appendChild(qualityCtrl);
+    secDisplay.appendChild(qualityRow);
+    setGrid.appendChild(secDisplay);
+
+    // Section: 功能
+    const secMods = createEl('section', 'ag-st-sec ag-st-sec-modules');
+    secMods.appendChild(createEl('h2', 'ag-st-sec-title', '功能'));
+    for (let i = 0; i < MODULE_ITEMS.length; i++) {
+      const m = MODULE_ITEMS[i];
+      const row = createEl('div', 'ag-st-row');
+      const info = createEl('div', 'ag-st-row-info');
+      const lbl = createEl('div', 'ag-st-row-label');
+      lbl.appendChild(createEl('span', '', m.label));
+      if (m.hint) {
+        lbl.appendChild(
+          buildHintControl({
+            btnId: 'ag-st-mod-' + m.key + '-hint-btn',
+            tipId: 'ag-st-mod-' + m.key + '-hint-tip',
+            ariaLabel: m.label + '说明',
+            text: m.hint,
+            row,
+            sec: secMods,
+            up: i >= MODULE_ITEMS.length - 2
+          })
+        );
+      }
+      const tag = createEl('span', 'ag-st-uninstalled', '未安装');
+      tag.setAttribute('data-mod-tag', m.key);
+      tag.style.display = 'none';
+      lbl.appendChild(tag);
+      info.appendChild(lbl);
+
+      const ctrl = createEl('div', 'ag-st-row-ctrl');
+      ctrl.appendChild(createSwitch(m.label, '', m.key));
+
+      row.appendChild(info);
+      row.appendChild(ctrl);
+      secMods.appendChild(row);
+    }
+    setGrid.appendChild(secMods);
+
+    // Section: 系统
+    const secSys = createEl('section', 'ag-st-sec ag-st-sec-system');
+    secSys.appendChild(createEl('h2', 'ag-st-sec-title', '系统'));
+
+    const autoRow = createEl('div', 'ag-st-row');
+    const autoInfo = createEl('div', 'ag-st-row-info');
+    autoInfo.appendChild(createEl('div', 'ag-st-row-label', '静默更新'));
+    const autoCtrl = createEl('div', 'ag-st-row-ctrl');
+    autoCtrl.appendChild(createSwitch('静默更新', 'ag-st-autoupd-sw', ''));
+    autoRow.appendChild(autoInfo);
+    autoRow.appendChild(autoCtrl);
+    secSys.appendChild(autoRow);
+
+    const verRow = createEl('div', 'ag-st-row');
+    verRow.id = 'ag-st-upd-row';
+    const verInfo = createEl('div', 'ag-st-row-info');
+    const verLabel = createEl('div', 'ag-st-row-label');
+    const verDot = createEl('i', 'ag-st-dot is-warn');
+    verDot.id = 'ag-st-ver-dot';
+    verDot.style.display = 'none';
+    verLabel.appendChild(verDot);
+    verLabel.appendChild(createEl('span', '', '版本'));
+    const verNum = createEl('span', 'ag-st-ver', 'v--');
+    verNum.id = 'ag-st-ver';
+    verLabel.appendChild(verNum);
+    const updNote = createEl('div', 'ag-st-inline-note');
+    updNote.id = 'ag-st-upd-note';
+    updNote.hidden = true;
+    verInfo.appendChild(verLabel);
+    verInfo.appendChild(updNote);
+
+    const verCtrl = createEl('div', 'ag-st-row-ctrl');
+    const rbBtn = createEl('button', 'ag-st-text-btn', '回滚');
+    rbBtn.id = 'ag-st-rb-btn';
+    rbBtn.type = 'button';
+    rbBtn.style.display = 'none';
+    const updBtn = createEl('button', 'ag-st-btn', '检查更新');
+    updBtn.id = 'ag-st-upd-btn';
+    updBtn.type = 'button';
+    verCtrl.appendChild(rbBtn);
+    verCtrl.appendChild(updBtn);
+
+    const prog = createEl('div', 'ag-st-prog');
+    prog.id = 'ag-st-prog';
+    const progBar = createEl('i');
+    progBar.id = 'ag-st-prog-bar';
+    prog.appendChild(progBar);
+
+    verRow.appendChild(verInfo);
+    verRow.appendChild(verCtrl);
+    verRow.appendChild(prog);
+    secSys.appendChild(verRow);
+
+    const docRow = createEl('div', 'ag-st-row');
+    const docInfo = createEl('div', 'ag-st-row-info');
+    const docLabel = createEl('div', 'ag-st-row-label');
+    const docDot = createEl('i', 'ag-st-dot is-idle');
+    docDot.id = 'ag-st-doc-dot';
+    docLabel.appendChild(docDot);
+    docLabel.appendChild(createEl('span', '', '连接'));
+    const docNote = createEl('div', 'ag-st-inline-note');
+    docNote.id = 'ag-st-doc-note';
+    docNote.hidden = true;
+    docInfo.appendChild(docLabel);
+    docInfo.appendChild(docNote);
+
+    const docCtrl = createEl('div', 'ag-st-row-ctrl');
+    const docBtn = createEl('button', 'ag-st-text-btn', '重检');
+    docBtn.id = 'ag-st-doc-btn';
+    docBtn.type = 'button';
+    docCtrl.appendChild(docBtn);
+    docRow.appendChild(docInfo);
+    docRow.appendChild(docCtrl);
+    secSys.appendChild(docRow);
+
+    const dirRow = createEl('div', 'ag-st-row');
+    const dirInfo = createEl('div', 'ag-st-row-info');
+    dirInfo.appendChild(createEl('div', 'ag-st-row-label', '配置与主题目录'));
+    const dirNote = createEl('div', 'ag-st-inline-note');
+    dirNote.id = 'ag-st-dir-note';
+    dirNote.hidden = true;
+    dirInfo.appendChild(dirNote);
+    const dirCtrl = createEl('div', 'ag-st-row-ctrl');
+    const themesDirBtn = createEl('button', 'ag-st-btn', '主题目录');
+    themesDirBtn.id = 'ag-st-themes-dir-btn';
+    themesDirBtn.type = 'button';
+    const dirBtn = createEl('button', 'ag-st-btn', '配置目录');
+    dirBtn.id = 'ag-st-dir-btn';
+    dirBtn.type = 'button';
+    dirCtrl.appendChild(themesDirBtn);
+    dirCtrl.appendChild(dirBtn);
+    dirRow.appendChild(dirInfo);
+    dirRow.appendChild(dirCtrl);
+    secSys.appendChild(dirRow);
+
+    setGrid.appendChild(secSys);
+    settingsPanel.appendChild(setGrid);
+
+    main.appendChild(galleryPanel);
+    main.appendChild(settingsPanel);
+    scroller.appendChild(main);
+
+    const toast = createEl('div', 'ag-st-toast');
+    toast.id = 'ag-st-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+
+    app.appendChild(topbar);
+    app.appendChild(scroller);
+    app.appendChild(toast);
+    document.body.appendChild(app);
+
+    dom.tabBtns = [tabGallery, tabSettings];
+    dom.themeNotice = themeNotice;
+    dom.themeNoticeText = themeNoticeText;
+    dom.galleryPanel = galleryPanel;
+    dom.settingsPanel = settingsPanel;
+    dom.secDisplay = secDisplay;
+    dom.secMods = secMods;
+    dom.scroller = scroller;
+    dom.grid = grid;
+    dom.segRows = [];
+    document.querySelectorAll('[data-set-seg]').forEach((seg) => {
+      dom.segRows.push({
+        key: seg.getAttribute('data-set-seg'),
+        el: seg,
+        buttons: Array.prototype.slice.call(seg.querySelectorAll('button[data-val]'))
+      });
+    });
+    for (let i = 0; i < MODULE_ITEMS.length; i++) {
+      const k = MODULE_ITEMS[i].key;
+      dom.modSwByKey[k] = document.querySelector('[data-set-mod="' + k + '"]');
+      dom.modTagByKey[k] = document.querySelector('[data-mod-tag="' + k + '"]');
+    }
+    dom.dynSw = byId('ag-st-dynbg-sw');
+    dom.resRow = resRow;
+    dom.resSeg = resSeg;
+    dom.resNote = resNote;
+    dom.qualityRow = qualityRow;
+    dom.qualitySeg = qualitySeg;
+    dom.qualityNote = qualityNote;
+    dom.autoSw = byId('ag-st-autoupd-sw');
+    dom.masterSw = masterSw;
+    dom.autoRelaunchRow = autoRelaunchRow;
+    dom.autoRelaunchSw = autoRelaunchSw;
+    dom.launcherRow = launcherRow;
+    dom.launcherBadge = launcherBadge;
+    dom.launcherGuideBtn = launcherGuideBtn;
+    dom.launcherRevealBtn = launcherRevealBtn;
+    dom.launcherCreateBtn = launcherCreateBtn;
+    dom.launcherGuide = launcherGuide;
+    dom.guideIcon = guideIcon;
+    dom.guideTitle = guideTitle;
+    dom.guideSub = guideSub;
+    dom.guideCloseBtn = guideCloseBtn;
+    dom.guideArtifact = guideArtifact;
+    dom.guidePlatTag = guidePlatTag;
+    dom.guidePath = guidePath;
+    dom.guideRevealBtn = guideRevealBtn;
+    dom.guideSteps = guideSteps;
+    dom.guideStatus = guideStatus;
+    dom.guideStatusDot = guideStatusDot;
+    dom.guideStatusText = guideStatusText;
+    dom.guideCopyBtn = guideCopyBtn;
+    dom.guideCopyLabel = guideCopyLabel;
+    dom.rbBtn = rbBtn;
+    dom.updDot = updDot;
+    dom.verDot = verDot;
+    dom.verEl = verNum;
+    dom.updNote = updNote;
+    dom.updBtn = updBtn;
+    dom.progEl = prog;
+    dom.progBar = progBar;
+    dom.docDot = docDot;
+    dom.docNote = docNote;
+    dom.dirNote = dirNote;
+    dom.toastEl = toast;
+
+    bindEvents();
+    renderSettings();
+  }

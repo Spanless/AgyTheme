@@ -2,6 +2,14 @@
   "id": "washi",
   "name": "宣墨",
   "subtitle": "松烟墨块 · 御窑宣纸",
+  "sceneSubtitle": {
+    "light": "穿云水墨 · 御窑宣纸",
+    "dark": "古卷泼墨 · 松烟流金"
+  },
+  "stageFallback": {
+    "light": "linear-gradient(145deg, #F5EFE3 0%, #FAF7F0 52%, #EAE2D1 100%)",
+    "dark": "linear-gradient(145deg, #101013 0%, #17161B 52%, #0D0C0F 100%)"
+  },
   "description": "四阶明度松烟墨与御窑宣纸无框色块层级；背景层深色为古宣泼墨流金卷轴、斑驳朱栏与雕印朱砂藏书印，浅色为「穿云」水墨山水与迎面缓行的行书诗列；二十一枚双色宋风器物图标与宋瓷矿物遥测仪表。",
   "order": 1,
   "version": "9.1.0",
@@ -10,7 +18,22 @@
     "light": "#B03016"
   },
   "swatches": {
-    "dark": ["#141417", "#F67D62", "#F2BE42", "#629CF9"],
-    "light": ["#FAF7F0", "#B03016", "#C98A14", "#2656B5"]
+    "dark": ["#0C0C0E", "#141417", "#1C1B20", "#F67D62"],
+    "light": ["#ECE6DA", "#FAF7F0", "#FFFCF4", "#B03016"]
+  },
+  "preview": {
+    "greetingSlot": {
+      "width": "4.5px",
+      "height": "4.5px",
+      "borderRadius": "1px",
+      "background": "var(--sk-accent)"
+    },
+    "composerSlot": {
+      "top": "-11px",
+      "right": "7px",
+      "width": "34px",
+      "height": "13px",
+      "image": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 16' fill='none'%3E%3Cpath d='M3 13 C12 12 22 9 39 5 M19 10 C23 6 27 4 32 3' stroke='%237A7267' stroke-width='1.05' stroke-linecap='round' opacity='0.82'/%3E%3Ccircle cx='14' cy='10.6' r='1.55' fill='%23D93E1E'/%3E%3Ccircle cx='24' cy='6.4' r='1.8' fill='%23D93E1E'/%3E%3Ccircle cx='31.5' cy='3.3' r='1.35' fill='%23F25C3B'/%3E%3Ccircle cx='36' cy='5.5' r='1.45' fill='%23D93E1E'/%3E%3C/svg%3E\")"
+    }
   }
 }

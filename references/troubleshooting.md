@@ -20,7 +20,8 @@
 | **左侧边栏不显示「AgyTheme」Studio 入口** | `AGY doctor` 检查 `install.mcpConfigured`、`install.mcpFile`、`install.plugin.enabled`，并检查 `<plugin>/mcp_config.json` | AgyTheme Studio 是通过 `<plugin>/mcp_config.json`（`mcpServers` 下键名为 `"studio"`，Antigravity 中限定服务名为 `"agytheme_studio"`，命令 `agytheme mcp`）注册的官方 MCP App `global` 入口，**不依赖 CDP 注入或 `modules.theme`**：<br>1. 若 `install.mcpConfigured === false` 或 `mcp_config.json` 路径错误 → 重新运行 `install` 重写配置并触发 `RefreshMcpServers`；<br>2. 确认插件已启用（`agy plugin enable agytheme`）；<br>3. 在 Antigravity **MCP Servers** 设置中点击刷新（或在终端执行一次 `install` 触发 Language Server ConnectRPC `RefreshMcpServers`），必要时重启 Antigravity 一次以加载新注册的 MCP App。 |
 | **侧边栏找不到「用量统计」面板** | 检查 `install.sidecarPid`、`install.sidecarConfigured` 与 `config.json` 的 `modules.metrics` | 「用量统计」是官方 Sidecar `AUX_PANE` 视图：请通过 Antigravity 原生侧边栏的 **`+`** 或标签页菜单选择「用量统计」打开；若菜单中无此项，确认 `sidecar.json` 正常且侧车正在运行。 |
 | **改完 `user/` 文件后界面错位、白屏或报错** | 运行 `AGY verify --safe-mode`（临时忽略整个 `<data>/user/` 目录做单次注入） | 若 `--safe-mode` 返回 `ok: true`，即可确认是 `<data>/user/` 中某个文件写坏：<br>1. 校验 `config.json` 与 `i18n.override.json` 是否为合法 JSON；<br>2. 清空 `custom.css` / `custom.js` 逐一排查；<br>3. 如需恢复默认配置，重新运行安装包 `install --sync-user`。 |
-| **编辑配置/CSS 后热重载未生效** | 检查 `<data>/logs/sidecar.log` 与 `AGY doctor` 的 `liveWindow.state` | 1. 检查 `config.json` 是否存在语法错误（JSON 解析失败会保留旧配置并记日志）；<br>2. 确认 `enabled: true` 以及对应的 `modules.customCss` / `modules.customJs` 为 `true`；<br>3. 若是在源码开发模式 `daemon --core-dir ./core` 下改 `./core/`，watcher 不监听 `coreDir`，需等待最长 12.5 s 轮询或运行 `daemon --once --core-dir ./core`。 |
+| **外置主题包（`<data>/user/themes/<id>/`）未显示或加载报错** | 运行 `AGY doctor` 查看 `themes.errors`，或在 **Studio → 设置 → 配置与主题目录** 查看内联报错 | 1. 确认目录名匹配 `^[A-Za-z0-9_-]{1,64}$` 且与 `theme.json` 中 `id` 一致，包含必需的 `theme.json` 与 `palette.json`；<br>2. 检查常见校验拦截：核心色非 7 位 `#RRGGBB`、WCAG AA 对比度 < 4.5:1、非法 `traits` 枚举、`icons.css` 缺少 21 个必需 `--ag-ico-*` 槽位之一、CSS 含 `@import`/`:has()`/`</style`/外链 `http(s)` URL、包含符号链接或单文件超过 2 MB；<br>3. 若样式生效但动态场景 `hook.js` 未运行，检查 `modules.customJs` 是否开启，以及是否误启 `--safe-mode`。 |
+| **编辑配置/CSS 后热重载未生效** | 检查 `<data>/logs/sidecar.log` 与 `AGY doctor` 的 `liveWindow.state` | 1. 检查 `config.json` 是否存在语法错误（JSON 解析失败会保留旧配置并记日志）；<br>2. 确认 `enabled: true` 以及对应的 `modules.customCss` / `modules.customJs` 为 `true`；<br>3. 若是在源码开发模式 `daemon --core-dir ./core` 下改 `./core/`，watcher 不监听 `coreDir`，需等待最长 12.5 s 轮询或运行 `daemon --once --core-dir ./core`（编辑 `<data>/user/themes/<id>/` 会即时热重载）。 |
 | **主页动态背景黑屏或无动画** | 检查 `liveWindow.state.dynamicBackground`、`hookStatus`、`hookError`、`sceneStatus`（含 `sceneStatus.worker`） | • `dynamicBackground === false` → 在 Studio 设置页或 `config.json` 开启；<br>• 打开原生设置弹窗（`[role="dialog"]`）或窗口失焦时动画会自动暂停以节省 GPU；<br>• `sceneStatus.worker === false` 属正常自动回退（宿主环境限制 Blob Worker/`OffscreenCanvas` 或该模式含自定义 GPU `prepass` 时自动走主线程 WebGL2）；<br>• `hookStatus === "none"` 且 `theme !== "classic"` → 可能触发了 `nativeThemeYield` 让位（若想强制保留，设 `modules.nativeThemeYield: false`）；<br>• `hookStatus === "failed"` → 查看 `hookError` / `sceneStatus.error`（如系统禁用 WebGL2 或开启了 `prefers-reduced-motion`）。 |
 | **`AGY update` 失败** | 失败时状态 JSON 输出在 **stderr**（退出码 `1`），检查 `error` 与 `message` | 检查网络连接与 GitHub Releases 可达性、SHA-256 校验是否匹配；元数据写入失败时程序会自动恢复旧二进制。如需手工回退版本，执行 `AGY rollback`。 |
 | **Windows 卸载后插件目录短暂残留** | `AGY uninstall` 输出包含延迟清理提示 | 正常现象：Windows 不允许进程移除自身正在运行的 `.exe`，`uninstall` 已自动调度后台任务等待原进程退出（`Wait-Process`）后通过系统回收站接口（`SendToRecycleBin`）移入回收站。 |
@@ -35,7 +36,7 @@
 | **已安装二进制** | `<plugin>/bin/agytheme`（回滚备份 `agytheme.prev`） | `<plugin>\bin\agytheme.exe`（回滚备份 `agytheme.exe.prev`） | `<plugin>/bin/agytheme`（回滚备份 `agytheme.prev`） |
 | **插件元数据、MCP 与 Skill** | `<plugin>/plugin.json`, `mcp_config.json`, `README.md`, `assets/logo.svg`, `skills/agytheme/SKILL.md`, `skills/agytheme/references/*.md`, `sidecars/agytheme/sidecar.json` | 同左（反斜杠分隔） | 同左 |
 | **数据目录 `<data>`** *(优先读取 `${PLUGIN_DATA}`，可用 `--target-dir` / `--root` 覆盖；升级自动迁移旧 `~/.gemini/antigravity/agytheme`)* | `~/.gemini/antigravity/plugin_data/agytheme` | `%USERPROFILE%\.gemini\antigravity\plugin_data\agytheme` | `~/.gemini/antigravity/plugin_data/agytheme` |
-| **用户配置与日志** | `<data>/user/{config.json,custom.css,custom.js,i18n.override.json}`<br>`<data>/state.json`<br>`<data>/logs/sidecar.log` | 同左（反斜杠分隔） | 同左 |
+| **用户配置、外置主题与日志** | `<data>/user/{config.json,custom.css,custom.js,i18n.override.json}`<br>`<data>/user/themes/<id>/`<br>`<data>/state.json`<br>`<data>/logs/sidecar.log` | 同左（反斜杠分隔） | 同左 |
 | **运行时私有目录 `RuntimeDir()`** *(权限 `0700`/`0600`)* | 若设置了 `XDG_RUNTIME_DIR` 则为 `$XDG_RUNTIME_DIR/agytheme`，否则 `<data>/run`；含单实例 OS 锁文件 `agytheme-daemon-<channel>.pid`、跨进程更新锁 `agytheme-update.lock` 与冷启动熔断状态 `agytheme-relaunch-guard.json` | 同左（默认 `%USERPROFILE%\.gemini\antigravity\plugin_data\agytheme\run`） | `$XDG_RUNTIME_DIR/agytheme`（若未设置则 `<data>/run`） |
 | **`argv.json`** *(仅显式 `--legacy-argv` 时写入默认端口 `9222` / `9223`)* | Stable: `~/.antigravity/argv.json`<br>Insiders: `~/.antigravity-insiders/argv.json` | Stable: `%USERPROFILE%\.antigravity\argv.json`<br>Insiders: `%USERPROFILE%\.antigravity-insiders\argv.json` | Stable: `~/.antigravity/argv.json`<br>Insiders: `~/.antigravity-insiders/argv.json` |
 | **`DevToolsActivePort`** | Stable: `~/Library/Application Support/Antigravity/DevToolsActivePort`<br>Insiders: `~/Library/Application Support/Antigravity - Insiders/DevToolsActivePort` | Stable: `%APPDATA%\Antigravity\DevToolsActivePort`<br>Insiders: `%APPDATA%\Antigravity - Insiders\DevToolsActivePort` | Stable: `${XDG_CONFIG_HOME:-~/.config}/Antigravity/DevToolsActivePort`<br>Insiders: `${XDG_CONFIG_HOME:-~/.config}/Antigravity - Insiders/DevToolsActivePort` |
@@ -85,14 +86,14 @@
 
 由 Antigravity 按 `<plugin>/mcp_config.json`（`mcpServers` 键名为 `"studio"`，在 Antigravity 与 `RefreshMcpServers` 中对应限定服务名 `"agytheme_studio"`）启动，使用换行分隔 JSON-RPC 2.0 通过 stdio 通信（`internal/mcp/server.go`，共注册 **12 个工具** = 1 个全局入口 + 11 个仅 App 可见工具）：
 
-- **UI 资源**：`ui://agytheme/studio.html`（`mimeType: text/html;profile=mcp-app`，`_meta.ui.prefersBorder: false`），内联官方 `@modelcontextprotocol/ext-apps` SDK 与 `studio.css`/`studio.js`。
-- **全局入口工具（1 个）**：`open_studio`（带 `com.google.antigravity/ui` 的 `global` 入口 `"AgyTheme"`），返回 `{ tab, settings, doctor, themeCss }`（主题清单位于 `settings.themes`）。
+- **UI 资源**：`ui://agytheme/studio.html`（`mimeType: text/html;profile=mcp-app`，`_meta.ui.prefersBorder: false`），内联官方 `@modelcontextprotocol/ext-apps` SDK 与模块化 `core/studio/*.css` / `core/studio/*.js`。
+- **全局入口工具（1 个）**：`open_studio`（带 `com.google.antigravity/ui` 的 `global` 入口 `"AgyTheme"`），返回 `{ tab, settings, doctor, themeCss, previewCss }`（主题清单位于 `settings.themes`，外置主题加载报错位于 `settings.themeErrors`）。
 - **仅 App 可见工具（11 个）**（`_meta.ui.visibility: ["app"]`，通过 `structuredContent` 返回结构化 JSON）：
   - `studio_get_settings` / `studio_save_settings`
   - `studio_get_theme_css`（参数 `{ theme }`）
   - `studio_doctor`
   - `studio_update_check` / `studio_update_apply` / `studio_update_status`
-  - `studio_rollback` / `studio_open_dir` / `studio_create_launcher` / `studio_reveal_launcher`
+  - `studio_rollback` / `studio_open_dir`（可选参数 `{ subdir: "themes" }` 打开外置主题目录）/ `studio_create_launcher` / `studio_reveal_launcher`
 
 ### 4.2 本地侧车 HTTP 端点（1 页面 + 3 遥测/主题端点）
 
@@ -144,5 +145,5 @@
    - 手动或开启 `autoUpdate: true` 后的更新仅允许访问官方 GitHub Releases HTTPS 白名单，下载后使用常量时间 SHA-256 核验 `SHA256SUMS`，解压校验路径穿越，且元数据写入失败时自动恢复旧二进制；
    - 单实例锁文件（`agytheme-daemon-*.pid`）与跨进程更新/回滚锁（`agytheme-update.lock`）存放在 `0700` 权限私有目录（文件权限 `0600`，基于 OS 原生文件锁 Windows 高偏移 `LockFileEx` / Unix `flock`），`AGY uninstall --purge` 会通过 `purgeRuntimeFiles()` 一并清理 `RuntimeDir()` 与 `<data>`。
 5. **高权限用户扩展点与应急逃生**：
-   - `<data>/user/custom.js` 通过 `new Function` 在 Antigravity 主窗口上下文执行，`config.json` 的 `allowedOrigins` 可覆盖默认注入白名单——切勿粘贴来源不明的脚本或放宽不受信任的远程 Origin；
-   - 如遇异常，使用 `AGY verify --safe-mode` 临时绕过 `<data>/user/` 排查，或执行 `AGY uninstall --purge` 彻底恢复干净环境。
+   - `<data>/user/custom.js` 与 `<data>/user/themes/<id>/hook.js` 均受 `modules.customJs` 门控并运行在 Antigravity 渲染上下文中，`config.json` 的 `allowedOrigins` 可覆盖默认注入白名单——切勿安装来源不明的脚本或放宽不受信任的远程 Origin；外置主题同时拒绝符号链接、> 2 MB 文件、外链 URL、`@import` 与 `:has()`；
+   - 如遇异常，使用 `AGY verify --safe-mode` 临时绕过 `<data>/user/`（含 `user/themes/`）排查，或执行 `AGY uninstall --purge` 彻底恢复干净环境。

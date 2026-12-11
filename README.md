@@ -19,10 +19,11 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（`palette.json` �
 
 核心架构特性：
 
-- **`palette.json` 单一真相源（SSOT）**：每套主题由 `palette.json` 统一编译出 40 项宿主原生 CSS 变量与全部语义/遥测/Studio Token，编译期自动校验核心表面不透明十六进制色与 WCAG AA（>= 4.5:1）对比度。
-- **Token-First 五表面染色**：主题样式仅精雕五处高价值视觉面（主页 WebGL2 场景与侧边栏画透层、单层悬浮输入框岛、编辑感 Markdown 与用户气泡、双色定制图标、极少量硬编码宿主补丁）；原生设置弹窗、表单、标签页与标准菜单完全继承 40 项原生宿主变量，不破坏交互。
-- **双色 CSS `mask-image` 图标**：`washi`、`eclipse`、`monolith` 的 21 枚图标采用单态透明掩码 + `currentColor` / `var(--ag-icon-accent)` 渲染，自动跟随浅/深色、主题强调色与用户自定义强调色。
-- **Worker `OffscreenCanvas` WebGL2**：三套艺术主题的主页由内置 WebGL2 引擎在独立 Worker 中通过 `OffscreenCanvas` 实时程序化渲染（无外部图片请求，环境受限时自动无感回退主线程 WebGL2），并烘焙一帧静态场景画透入侧边栏与底壳；关闭 `dynamicBackground` 仅停用主页实时动画，静画透层仍会保留。
+- **`palette.json` 开放插槽与单真相源（SSOT）**：上层引擎（Host / Telemetry Dock / Studio / Swarm）采用控制反转 + 开放适配槽位设计，共享层零硬编码主题 ID；每套主题由 `palette.json` 统一编译出 40 项宿主原生 CSS 变量、开放 Host/Dock/Studio 适配变量与 4 项通用引擎开关，编译期自动校验核心不透明色、安全 CSS 语法与 WCAG AA（>= 4.5:1）对比度。
+- **零源码外置主题热插拔（`<data>/user/themes/<id>/`）**：内置与外置主题共享同一文件夹契约与 JSON Schema（`schemas/theme.schema.json`、`schemas/palette.schema.json`）。单独发布或自定义主题时，直接将主题文件夹复制到 `<data>/user/themes/<id>/` 即可热重载生效，无需修改源码或重编译；校验失败的外置主题会自动隔离报错，不影响内置主题。
+- **Token-First 五表面染色**：主题样式聚焦五处高价值视觉面（主页 WebGL2 场景与侧边栏画透层、单层悬浮输入框岛、编辑感 Markdown 与用户气泡、双色定制图标、极少量宿主补丁）；原生设置弹窗、表单、标签页与标准菜单完全继承 40 项原生宿主变量，不破坏交互。
+- **双色 CSS `mask-image` 图标**：内置艺术主题及任意提供完整 21 枚 `--ag-ico-*` 单态透明掩码 `icons.css` 的外置主题，都会自动激活 `currentColor` / `var(--ag-icon-accent)` 双色着墨引擎，随浅/深色与强调色自动同步。
+- **Worker `OffscreenCanvas` WebGL2**：内置 WebGL2 引擎在独立 Worker 中通过 `OffscreenCanvas` 实时程序化渲染（无外部图片请求，环境受限时自动无感回退主线程 WebGL2），并烘焙一帧静态场景画透入侧边栏与底壳；关闭 `dynamicBackground` 仅停用主页实时动画，静画透层仍会保留。
 - **分阶段 CDP 与 `adoptedStyleSheets`**：通过首帧防闪烁短脚本 + 按需懒加载主题块 + 5 槽位 `document.adoptedStyleSheets` 管理样式，Swarm 插件子窗口仅加载轻量 Token 包。
 
 ![四套主题包与浅/深色外观](assets/light-dark-themes.png)
@@ -30,8 +31,8 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（`palette.json` �
 ## 交互与统计
 
 - **AgyTheme Studio（官方 MCP App）**：通过 `mcp_config.json` 注册为 Antigravity 左侧边栏官方 `global` 入口「AgyTheme」（由 `agytheme mcp` 承载，不依赖 CDP 注入，未连调试端口或关闭 `modules.theme` 时同样可用），分为两栏：
-  - **主题**：宽幅展廊实时渲染四套主题包的 WebGL2 场景与浅 / 深色缩略图，无刷新热切换即时生效。
-  - **设置**：集中管理顶部统一「启动与开关」控制（总开关、自动重启与带参数快捷方式）、**显示**（状态栏精简 / 详细、缓存口径单步 / 整场、动态背景开关、场景分辨率与画质）、**功能**（全部 6 个已安装模块热启停：`theme`、`i18n`、`metrics`、`zoomShortcuts`、`customCss`、`customJs`）与**系统**（静默更新开关、在线检查与一键更新、版本回滚、CDP 连接检测、配置目录 → 打开）。
+  - **主题**：宽幅展廊实时渲染内置及 `<data>/user/themes/` 外置主题包的 WebGL2 场景、开放预览插槽与浅 / 深色缩略图（外置主题标注「自定义」），无刷新热切换即时生效。
+  - **设置**：集中管理顶部统一「启动与开关」控制（总开关、自动重启与带参数快捷方式）、**显示**（状态栏精简 / 详细、缓存口径单步 / 整场、动态背景开关、场景分辨率与画质）、**功能**（全部 6 个已安装模块热启停：`theme`、`i18n`、`metrics`、`zoomShortcuts`、`customCss`、`customJs`）与**系统**（静默更新开关、在线检查与一键更新、版本回滚、CDP 连接检测、配置与主题目录一键打开及外置主题校验错误提示）。
 
 ![AgyTheme Studio 主题展廊与控制设置](assets/studio.png)
 
@@ -104,20 +105,20 @@ agytheme\bin\agytheme-windows-amd64.exe install
 | :--- | :--- |
 | [SKILL.md](SKILL.md) | 安装、在线更新、回滚、卸载与完整 CLI 参数参考（同时作为 AI 助手与已安装插件内嵌的 Skill） |
 | [references/customization.md](references/customization.md) | **运行时定制**：`config.json` 完整字段、`themeVars` 变量覆盖、`custom.css` / `custom.js` / `i18n.override.json` 实战模板与热重载分级 |
-| [references/theme-authoring.md](references/theme-authoring.md) | **主题包一条龙开发**：`palette.json` SSOT 规范、WCAG AA 自动校验、双色掩码图标、Worker WebGL2 场景接口、预览测试与重编重装 |
+| [references/theme-authoring.md](references/theme-authoring.md) | **外置主题热插拔与主题包开发**：`<data>/user/themes/<id>/` 文件夹契约、`schemas/*.schema.json` 开放插槽、WCAG AA 校验、双色掩码图标、WebGL2 `hook.js` 与内置主题开发 |
 | [references/troubleshooting.md](references/troubleshooting.md) | **排障与参考**：故障决策树、macOS / Windows / Linux 路径总表、环境变量清单、MCP App / Sidecar / ConnectRPC 接口与安全边界 |
 
 ## 常用配置与命令
 
 ### 配置速览
 
-配置目录：`~/.gemini/antigravity/plugin_data/agytheme/user/`（升级时自动无损迁移旧 `~/.gemini/antigravity/agytheme/user/`）。文件改动由原生文件监听即时触发重载（配定时轮询兜底），在 Studio 内修改立即生效；其中 `theme`、`dynamicBackground`、`telemetryLayout`、`telemetryCacheMode` 走轻量热补，无需全量重注入。
+配置目录：`~/.gemini/antigravity/plugin_data/agytheme/user/`（升级时自动无损迁移旧 `~/.gemini/antigravity/agytheme/user/`），外置主题包放入其下的 `themes/<id>/`。文件改动由原生文件监听即时触发重载（配定时轮询兜底），在 Studio 内修改立即生效；其中 `theme`、`dynamicBackground`、`telemetryLayout`、`telemetryCacheMode` 走轻量热补，无需全量重注入。
 
 高频字段（`user/config.json`，完整字段与 `themeVars` / `custom.css` / `custom.js` / `i18n.override.json` 见 [references/customization.md](references/customization.md)）：
 
 | 字段 | 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `theme` | `"washi"` | 当前主题包：`washi`（宣墨）/ `eclipse`（星空）/ `monolith`（印象厚涂）/ `classic`（原生纯净） |
+| `theme` | `"washi"` | 当前主题包：内置 `washi`（宣墨）/ `eclipse`（星空）/ `monolith`（印象厚涂）/ `classic`（原生纯净），或 `user/themes/<id>/` 中的外置自定义主题 ID |
 | `channel` | `"auto"` | 目标通道：`auto` / `stable` / `insiders` |
 | `dynamicBackground` | `true` | 主页实时 WebGL2 动画画布开关（关闭时仍保留侧边栏 / 底壳静态场景画透层） |
 | `sceneResolution` | `"native"` | 动态场景渲染分辨率档位：`low` / `medium` / `high` / `native` |
@@ -145,16 +146,17 @@ agytheme\bin\agytheme-windows-amd64.exe install
 ## 开发与发版
 
 ```text
-cmd/agytheme/       CLI 入口（含 sidecar 与 mcp 子命令）
-internal/           Bundle（palette.json 编译器 + 分阶段 CDP）、Daemon、CDP、ConnectRPC 语言服务、MCP App 服务、Sidecar Pane、更新与安装器（Go）
-core/runtime/       页面注入脚本、adoptedStyleSheets 管理与 Worker OffscreenCanvas WebGL2 动态场景引擎
-core/pane/          侧边栏「用量统计」AUX_PANE 页面脚本与样式
-core/studio/        AgyTheme Studio MCP App 主题展廊与设置页面
+cmd/agytheme/       模块化 CLI 命令（入口、daemon/sidecar/mcp、install/update/rollback/uninstall、doctor/verify）
+internal/           Bundle（开放槽位 palette 校验/编译器、traits 引擎、外置主题加载器与分阶段 CDP）、Daemon（三平台监听 user/ 与 user/themes/）、CDP、ConnectRPC、MCP App、Sidecar Pane、更新与安装器（Go）
+core/runtime/       页面注入脚本、adoptedStyleSheets 管理与模块化 Worker OffscreenCanvas WebGL2 场景引擎
+core/pane/          侧边栏「用量统计」AUX_PANE 页面脚本与全变量化样式
+core/studio/        AgyTheme Studio MCP App 模块化样式与脚本（状态、WebGL2 预览、画廊、设置、启动）
 core/styles/        Token-First 五表面骨架、场景画透层、双色掩码图标引擎与遥测样式
-core/themes/        四套独立主题包（washi / eclipse / monolith / classic，palette.json SSOT）
+core/themes/        四套内置主题包（washi / eclipse / monolith / classic，与 user/themes/<id>/ 共享契约）
 core/i18n.json      内置中文词典
+schemas/            主题契约 JSON Schema（theme.schema.json / palette.schema.json）
 user/               默认配置模板
-references/         运行时定制、主题包开发与排障参考手册
+references/         运行时定制、外置主题热插拔与排障参考手册
 scripts/release.py  多平台构建、签名校验与 GitHub 发版脚本（Python 3 标准库）
 ```
 
@@ -188,7 +190,7 @@ go build -o ./agytheme ./cmd/agytheme
 ## 安全
 
 - **本地调试端口与服务隔离**：三端（macOS / Windows / Linux）均将「启用 AgyTheme（总开关）」「自动重启（默认关闭）」与「带参数快捷方式（按需点击创建）」三项拆分独立控制且支持共存，不修改 `argv.json` 或系统原有快捷方式；用户点击创建后生成独立的 `Antigravity (AgyTheme)` 快捷方式（随机端口 `--remote-debugging-port=0`，绝不重启），开启「自动重启」时仅在冷启动或宿主更新缺参数且无活跃对话时优雅重开一次（上次未确认成功时 1 小时内熔断）；若用户在插件列表中禁用或移除插件，前端租约看门狗与退出钩子会自动还原宿主界面并清理私有存储；MCP App Studio 仅通过本地 stdio 通信；Sidecar Web UI 仅绑定 `127.0.0.1` 并通过宿主签发令牌鉴权，CDP 与语言服务客户端严格限制本机回环地址。
-- **更新与扩展边界**：默认 `autoUpdate: false` 不后台联网，在线更新仅信任 GitHub 官方 HTTPS 源并校验 SHA-256；`user/custom.js` 与 `allowedOrigins` 属用户侧高权限扩展点，可使用 `agytheme verify --safe-mode` 紧急跳过。完整安全模型与漏洞上报见 [SECURITY.md](SECURITY.md)。
+- **更新与扩展边界**：默认 `autoUpdate: false` 不后台联网，在线更新仅信任 GitHub 官方 HTTPS 源并校验 SHA-256；`user/custom.js`、`user/themes/<id>/hook.js`（均受 `modules.customJs` 门控）与 `allowedOrigins` 属用户侧高权限扩展点，外置主题同步拒绝 symlink、> 2 MB 文件、外链 URL、`@import` 与 `:has()`，可使用 `agytheme verify --safe-mode` 紧急绕过全部 `user/` 内容。完整安全模型与漏洞上报见 [SECURITY.md](SECURITY.md)。
 
 ## 协议
 
