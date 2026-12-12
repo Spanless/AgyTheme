@@ -9,11 +9,21 @@
     committedTheme: '',
     themes: [],
     themesSig: '',
+    themeSigsById: Object.create(null),
+    previewCssSig: '',
     galleryLoading: false,
     galleryDirty: false,
+    bootReady: false,
+    bootGalleryDeferred: false,
+    bootWaitTimer: 0,
+    focusRefreshTimer: 0,
+    initialDoctorTimer: 0,
+    initialDoctorScheduled: false,
     settings: null,
     settingsLoaded: false,
     settingsSaveSeq: 0,
+    pendingSaveCount: 0,
+    optimisticBaseConfig: null,
     settingsSaveQueue: Promise.resolve(),
     doctor: null,
     themeReqSeq: 0,
@@ -268,6 +278,24 @@
     return s ? 'v' + s : 'v--';
   }
 
+  function hashString(str) {
+    const s = typeof str === 'string' ? str : '';
+    if (!s) return '0';
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return s.length.toString(36) + ':' + (h >>> 0).toString(16);
+  }
+
+  function cloneConfig(cfg) {
+    const src = cfg && typeof cfg === 'object' ? cfg : {};
+    const out = Object.assign({}, src);
+    out.modules = src.modules && typeof src.modules === 'object' ? Object.assign({}, src.modules) : {};
+    return out;
+  }
+
   function parseColorRgb(raw) {
     const s = String(raw || '').trim();
     if (!s) return null;
@@ -308,6 +336,10 @@
     tabBtns: [],
     themeNotice: null,
     themeNoticeText: null,
+    themeErrorsBanner: null,
+    themeErrorsTitle: null,
+    themeErrorsList: null,
+    themeErrorsDirBtn: null,
     galleryPanel: null,
     settingsPanel: null,
     secDisplay: null,
@@ -358,6 +390,7 @@
     progBar: null,
     docDot: null,
     docNote: null,
+    dirNote: null,
     toastEl: null,
     hintEntries: []
   };

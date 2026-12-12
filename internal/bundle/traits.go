@@ -82,6 +82,10 @@ func ValidateIconsCSS(themeID, css string) error {
 	return nil
 }
 
+// canonicalPortalRestoreList enumerates every overlay/portal/editor scope where solid
+// surface tokens must be restored over canvas-wash translucent washes.
+const canonicalPortalRestoreList = `:is([role="dialog"], [role="alertdialog"], [data-base-ui-portal], [data-floating-ui-portal], [data-radix-popper-content-wrapper], [data-radix-menu-content], [data-radix-popover-content], [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-tooltip-popup], [data-testid="model-selector-panel"], .bg-popover, [role="menu"], [role="listbox"], [role="tooltip"], .compact-tooltip, .agy-overlay, .toast-viewport, [role="status"], [role="alert"], .surface-opaque, .agy-fastpick, .quick-input-widget, .monaco-editor, .xterm)`
+
 func hostModePrefixes(themeID, mode string, requireSceneArt bool) []string {
 	artAttr := ""
 	if requireSceneArt {
@@ -91,11 +95,12 @@ func hostModePrefixes(themeID, mode string, requireSceneArt bool) []string {
 	if mode == "dark" {
 		return []string{
 			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-theme-mode="dark"]%s:not(%s) body:not([data-has-browser-hole="true"])`, themeID, artAttr, safeGuards),
-			fmt.Sprintf(`html[data-ag-theme="%s"]%s:not([data-ag-theme-mode="light"], %s) :is(body.dark, body.theme-dark):not([data-has-browser-hole="true"])`, themeID, artAttr, safeGuards),
+			fmt.Sprintf(`html[data-ag-theme="%s"]%s:not([data-ag-theme-mode="light"], %s):is(.dark, .theme-dark, .dark-theme, [data-theme="dark"]) body:not([data-has-browser-hole="true"])`, themeID, artAttr, safeGuards),
+			fmt.Sprintf(`html[data-ag-theme="%s"]%s:not([data-ag-theme-mode="light"], %s) :is(body.dark, body.theme-dark, body.dark-theme):not([data-has-browser-hole="true"])`, themeID, artAttr, safeGuards),
 		}
 	}
 	return []string{
-		fmt.Sprintf(`html[data-ag-theme="%s"]%s:not([data-ag-theme-mode="dark"], %s) body:not(.dark, .theme-dark, [data-has-browser-hole="true"])`, themeID, artAttr, safeGuards),
+		fmt.Sprintf(`html[data-ag-theme="%s"]%s:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark, .theme-dark, .dark-theme, %s) body:not(.dark, .theme-dark, .dark-theme, [data-has-browser-hole="true"])`, themeID, artAttr, safeGuards),
 	}
 }
 
@@ -134,7 +139,7 @@ func CompileHostTraitsCSS(themeID string, p ThemePalette) string {
 			parts = append(parts, compileSidebarTruncateTrait(themeID, mode))
 		}
 		if strings.TrimSpace(m.Traits.SurfaceMode) == "canvas-wash" {
-			parts = append(parts, compileCanvasWashTrait(themeID, mode, m.CanvasWash))
+			parts = append(parts, compileCanvasWashTrait(themeID, mode, m.CanvasWash, m.Surfaces))
 		} else if strings.TrimSpace(p.Traits.BorderStyle) == "borderless" {
 			parts = append(parts, compileOpaqueBorderlessCardsTrait(themeID, mode))
 		}
@@ -220,23 +225,30 @@ func compileSidebarTruncateTrait(themeID, mode string) string {
 	return joinCSS(parts...)
 }
 
-func compileCanvasWashTrait(themeID, mode string, cw PaletteCanvasWash) string {
+func compileCanvasWashTrait(themeID, mode string, cw PaletteCanvasWash, s PaletteSurfaces) string {
 	prefixes := hostModePrefixes(themeID, mode, false)
 	var parts []string
 
-	parts = append(parts, fmt.Sprintf(`%s {
-  --secondary: var(--ag-art-chrome-secondary, color-mix(in srgb, var(--foreground) 8.5%%, transparent));
-  --color-secondary: var(--ag-art-chrome-secondary, color-mix(in srgb, var(--foreground) 8.5%%, transparent));
-  --muted: var(--ag-art-chrome-muted, color-mix(in srgb, var(--foreground) 5.5%%, transparent));
-  --color-muted: var(--ag-art-chrome-muted, color-mix(in srgb, var(--foreground) 5.5%%, transparent));
-}`, joinPrefixed(prefixes, `:is(.agy-inset-shell, .bg-sidebar, [data-main-content-body], [data-side-panel-body]):not([role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, .bg-popover *, [role="menu"] *)`)))
+	secPct, mutPct := "8.5%", "5.5%"
+	if mode == "dark" {
+		secPct, mutPct = "9.5%", "6%"
+	}
+	solidSecFallback := pickStr(s.Secondary, "color-mix(in srgb, var(--foreground) 8%, var(--background))")
+	solidMutFallback := pickStr(s.Muted, "color-mix(in srgb, var(--foreground) 5%, var(--background))")
 
 	parts = append(parts, fmt.Sprintf(`%s {
-  --secondary: var(--ag-solid-secondary);
-  --color-secondary: var(--ag-solid-secondary);
-  --muted: var(--ag-solid-muted);
-  --color-muted: var(--ag-solid-muted);
-}`, joinPrefixed(prefixes, `:is([role="dialog"], [role="alertdialog"], [data-base-ui-portal], .bg-popover, [role="menu"], [role="listbox"], .surface-opaque, .agy-fastpick, .quick-input-widget, .monaco-editor, .xterm)`)))
+  --secondary: var(--ag-art-chrome-secondary, color-mix(in srgb, var(--foreground) %s, transparent));
+  --color-secondary: var(--ag-art-chrome-secondary, color-mix(in srgb, var(--foreground) %s, transparent));
+  --muted: var(--ag-art-chrome-muted, color-mix(in srgb, var(--foreground) %s, transparent));
+  --color-muted: var(--ag-art-chrome-muted, color-mix(in srgb, var(--foreground) %s, transparent));
+}`, joinPrefixed(prefixes, `:is(.agy-inset-shell, .bg-sidebar, [data-main-content-body], [data-side-panel-body]):not([role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, .bg-popover *, [role="menu"] *, .agy-overlay *)`), secPct, secPct, mutPct, mutPct))
+
+	parts = append(parts, fmt.Sprintf(`%s {
+  --secondary: var(--ag-solid-secondary, %s);
+  --color-secondary: var(--ag-solid-secondary, %s);
+  --muted: var(--ag-solid-muted, %s);
+  --color-muted: var(--ag-solid-muted, %s);
+}`, joinPrefixed(prefixes, canonicalPortalRestoreList), solidSecFallback, solidSecFallback, solidMutFallback, solidMutFallback))
 
 	if v := strings.TrimSpace(cw.Main); v != "" {
 		parts = append(parts, fmt.Sprintf(`%s {
@@ -253,7 +265,7 @@ func compileCanvasWashTrait(themeID, mode string, cw PaletteCanvasWash) string {
 
 	parts = append(parts, fmt.Sprintf(`%s {
   background-color: transparent !important;
-}`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) .bg-background:not([data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, .bg-popover *, [role="menu"] *, .monaco-editor *, .xterm *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *, .sticky.top-0.bg-background *, button, a, .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"])`)))
+}`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.bg-background, .bg-content, [class*="bg-background/"]):not([data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, .bg-popover *, [role="menu"] *, .agy-overlay *, .monaco-editor *, .xterm *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *, .sticky.top-0.bg-background *, button, a, .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"])`)))
 
 	parts = append(parts, fmt.Sprintf(`%s {
   background: none !important;
@@ -284,27 +296,31 @@ func compileCanvasWashTrait(themeID, mode string, cw PaletteCanvasWash) string {
 	stickyBg := pickStr(cw.Sticky, "color-mix(in srgb, var(--foreground) 4.5%, transparent)")
 	stickyHover := pickStr(cw.StickyHover, "color-mix(in srgb, var(--foreground) 8.5%, transparent)")
 	stickyStuck := pickStr(cw.StickyStuck, "color-mix(in srgb, var(--background) 88%, transparent)")
-	const stickySel = `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) .sticky.top-0.bg-background:not([role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, .bg-popover *, [role="menu"] *, .monaco-editor *, .xterm *)`
+	const stickySel = `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) .sticky.top-0.bg-background:not([role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, .bg-popover *, [role="menu"] *, .monaco-editor *, .xterm *)`
 	parts = append(parts, fmt.Sprintf(`%s {
   container-type: scroll-state;
   isolation: isolate;
-  background-color: transparent !important;
+  background-color: %s !important;
+  border-bottom-color: transparent !important;
+
+  &:hover {
+    background-color: %s !important;
+  }
 
   & > * {
-    background-color: %s !important;
+    background-color: transparent !important;
     border-bottom-color: transparent !important;
-
-    &:hover {
-      background-color: %s !important;
-    }
   }
 }
 
 @container scroll-state(stuck: top) {
-  %s > * {
-    background-color: %s !important;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+  %s {
+    & > :only-child,
+    & > :not(:only-child) {
+      background-color: %s !important;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
   }
 }`, joinPrefixed(prefixes, stickySel), stickyBg, stickyHover, joinPrefixed(prefixes, stickySel), stickyStuck))
 
@@ -318,7 +334,13 @@ func compileCanvasWashTrait(themeID, mode string, cw PaletteCanvasWash) string {
 	parts = append(parts, fmt.Sprintf(`%s {
   background-color: %s !important;
   border-color: transparent !important;
-}`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) .bg-card:not(.agy-user-bubble, [data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .monaco-editor *, .xterm *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *, .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"])`), cardBg))
+  --tw-ring-color: transparent !important;
+}`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.bg-card, [class*="bg-card/"]):not(.agy-user-bubble, [data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .monaco-editor *, .xterm *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *, .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"])`), cardBg))
+
+	parts = append(parts, fmt.Sprintf(`%s {
+  border-color: transparent !important;
+  --tw-ring-color: transparent !important;
+}`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.ring-1, [class*="ring-1"]):not([data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .monaco-editor *, .xterm *)`)))
 
 	parts = append(parts, fmt.Sprintf(`%s {
   & [data-testid="changed-files-card-header"] {
@@ -350,68 +372,37 @@ func compileCanvasWashTrait(themeID, mode string, cw PaletteCanvasWash) string {
   }
 }`, joinPrefixed(prefixes, `[data-main-content-body]:not([data-has-browser-hole="true"])`), cardBg, cardHover, cardSubtle, cardReview, cardReviewHover, cardPlan))
 
-	parts = append(parts, fmt.Sprintf(`%s {
-  border-color: transparent !important;
-}`, joinPrefixed(prefixes, `[data-side-panel-body]:not([data-has-browser-hole="true"]) button.border.bg-muted`)))
-
 	return joinCSS(parts...)
 }
 
 func compileOpaqueBorderlessCardsTrait(themeID, mode string) string {
 	prefixes := hostModePrefixes(themeID, mode, false)
-	subtle := "rgba(255, 255, 255, 0.025)"
-	if mode == "light" {
-		subtle = "rgba(17, 19, 24, 0.03)"
+	subtle := "color-mix(in srgb, var(--foreground) 3%, transparent)"
+	if mode == "dark" {
+		subtle = "color-mix(in srgb, var(--foreground) 3.5%, transparent)"
 	}
 	var parts []string
 	parts = append(parts, fmt.Sprintf(`%s {
   border-color: transparent !important;
-}`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) .bg-card:not([data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .monaco-editor *, .xterm *, .surface-composer, .surface-composer *, #antigravity\.agentSidePanelInputBox, #antigravity\.agentSidePanelInputBox *)`)))
+  --tw-ring-color: transparent !important;
+}`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.bg-card, [class*="bg-card/"], .ring-1, [class*="ring-1"]):not([data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .monaco-editor *, .xterm *, .surface-composer, .surface-composer *, #antigravity\.agentSidePanelInputBox, #antigravity\.agentSidePanelInputBox *)`)))
 
 	parts = append(parts, fmt.Sprintf(`%s {
-  & [data-testid="changed-files-card-header"] {
-    background-color: var(--card) !important;
-    border-color: transparent !important;
-
-    &.hover\:bg-muted:hover {
-      background-color: var(--secondary) !important;
-    }
-  }
-
   & [data-testid="changed-files-card"] > div:not([data-testid="changed-files-card-header"]) > div {
     background-color: %s !important;
     border-color: transparent !important;
   }
-
-  & [data-testid="changed-files-card-review"] {
-    background-color: var(--secondary) !important;
-    border-color: transparent !important;
-
-    &:hover {
-      background-color: color-mix(in srgb, var(--foreground) 13%%, var(--secondary)) !important;
-    }
-  }
-
-  & [data-testid="step-plan"] {
-    background-color: var(--card) !important;
-    border-color: transparent !important;
-  }
 }`, joinPrefixed(prefixes, `[data-main-content-body]:not([data-has-browser-hole="true"])`), subtle))
-
-	parts = append(parts, fmt.Sprintf(`%s {
-  background-color: var(--card) !important;
-  border-color: transparent !important;
-
-  &:hover {
-    background-color: var(--secondary) !important;
-  }
-}`, joinPrefixed(prefixes, `[data-side-panel-body]:not([data-has-browser-hole="true"]) button.border.bg-muted`)))
 
 	return joinCSS(parts...)
 }
 
 func compileHostBorderlessTrait(themeID string) string {
-	return fmt.Sprintf(`html[data-ag-theme="%s"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer) {
+	return fmt.Sprintf(`html[data-ag-theme="%s"] {
+  --ag-composer-border-width: 0px;
+}
+
+html[data-ag-theme="%s"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer) {
   border: none !important;
 }
 
@@ -431,7 +422,11 @@ html[data-ag-theme="%s"] #ag-live-metrics-tooltip::before {
   border: none !important;
 }
 
-@scope (html[data-ag-theme="%s"] [data-markdown-root], html[data-ag-theme="%s"] .prose, html[data-ag-theme="%s"] .markdown) to (.monaco-editor, .xterm, [role="dialog"]) {
+html[data-ag-theme="%s"] #ag-live-metrics-tooltip .ag-mp-mini-foot {
+  border-top: none !important;
+}
+
+@scope (html[data-ag-theme="%s"] [data-markdown-root], html[data-ag-theme="%s"] .prose, html[data-ag-theme="%s"] .markdown) to (.monaco-editor, .xterm) {
   :scope blockquote {
     border: none !important;
   }
@@ -459,7 +454,7 @@ html[data-ag-theme="%s"] #ag-live-metrics-tooltip::before {
   :scope :is(th, td, .md-table-frame th, .md-table-frame td) {
     border: 0 !important;
   }
-}`, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID)
+}`, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID)
 }
 
 // CompileDockTraitsCSS compiles only the generic borderless focus/hover behavior for Pane Dock.
@@ -476,7 +471,7 @@ func CompileDockTraitsCSS(themeID string, p ThemePalette) string {
 html[data-ag-theme="%s"] #ag-telemetry-dock .ag-dk-crow:focus-visible,
 html[data-ag-theme="%s"] #ag-telemetry-dock .ag-dk-pin:focus-visible {
   box-shadow: none;
-  background-color: var(--ag-tt-accent-bg);
+  background-color: var(--ag-focus-bg, var(--ag-tt-accent-bg));
 }
 
 html[data-ag-theme="%s"] #ag-telemetry-dock .ag-dk-pills button.is-active:focus-visible {
@@ -490,15 +485,21 @@ html[data-ag-theme="%s"] #ag-telemetry-hover {
 }`, themeID, themeID, themeID, themeID, themeID)
 }
 
-// CompileStudioTraitsCSS compiles generic Studio borderless behavior and open mode-level surface slots.
+// CompileStudioTraitsCSS compiles generic Studio borderless behavior on html root.
+// Mode-level Studio surface overrides (appBg, topbarBg, toastBg, toastErrBg, swThumbBg)
+// are compiled as CSS custom properties in CompilePaletteCSS so .ag-st-toast.is-err and
+// dark mode never suffer selector specificity collisions.
 func CompileStudioTraitsCSS(themeID string, p ThemePalette) string {
 	if !isValidThemeID(themeID) {
 		return ""
 	}
-	var parts []string
-
-	if strings.TrimSpace(p.Traits.BorderStyle) == "borderless" {
-		parts = append(parts, fmt.Sprintf(`html[data-ag-theme="%s"] {
+	if strings.TrimSpace(p.Traits.BorderStyle) != "borderless" {
+		return ""
+	}
+	return fmt.Sprintf(`html[data-ag-theme="%s"],
+html[data-ag-theme="%s"][data-ag-theme-mode="dark"],
+html[data-ag-theme="%s"][data-theme="dark"],
+html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark) {
   --st-border: transparent;
   --st-border-strong: transparent;
   --st-recessed-shadow: none;
@@ -535,40 +536,5 @@ html[data-ag-theme="%s"] .ag-st-notice {
 html[data-ag-theme="%s"] .ag-st-tip,
 html[data-ag-theme="%s"] .ag-st-toast {
   border: none;
-}`, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID))
-	}
-
-	emitModeStudio := func(mode string, st PaletteStudio) {
-		var modeSel string
-		if mode == "dark" {
-			modeSel = fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-theme-mode="dark"],
-html[data-ag-theme="%s"][data-theme="dark"],
-html[data-ag-theme="%s"] body.dark`, themeID, themeID, themeID)
-		} else {
-			modeSel = fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"]):not([data-theme="dark"])`, themeID)
-		}
-		prefixEach := func(suffix string) string {
-			lines := strings.Split(modeSel, ",\n")
-			for i, l := range lines {
-				lines[i] = l + " " + suffix
-			}
-			return strings.Join(lines, ",\n")
-		}
-		if v := strings.TrimSpace(st.AppBg); v != "" {
-			parts = append(parts, fmt.Sprintf("%s {\n  background: %s;\n}", prefixEach("#ag-studio-app"), v))
-		}
-		if v := strings.TrimSpace(st.TopbarBg); v != "" {
-			parts = append(parts, fmt.Sprintf("%s {\n  background: %s;\n}", prefixEach(".ag-st-topbar"), v))
-		}
-		if v := strings.TrimSpace(st.ToastBg); v != "" {
-			parts = append(parts, fmt.Sprintf("%s,\n%s {\n  background: %s;\n}", prefixEach(".ag-st-tip"), prefixEach(".ag-st-toast"), v))
-		}
-		if v := strings.TrimSpace(st.ToastErrBg); v != "" {
-			parts = append(parts, fmt.Sprintf("%s {\n  background: %s;\n}", prefixEach(".ag-st-toast.is-err"), v))
-		}
-	}
-	emitModeStudio("light", p.Light.Studio)
-	emitModeStudio("dark", p.Dark.Studio)
-
-	return joinCSS(parts...)
+}`, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID)
 }

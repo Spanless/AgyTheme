@@ -349,12 +349,37 @@ func (c *Controller) ThemeTokenChunkJS(themeID string) (string, bool) {
 	return b.String(), true
 }
 
+const swarmLiteBaseCSS = `html[data-ag-theme]:not([data-ag-native-theme="active"]) ::-webkit-scrollbar {
+  width: var(--ag-scrollbar-size, 6px);
+  height: var(--ag-scrollbar-size, 6px);
+}
+html[data-ag-theme]:not([data-ag-native-theme="active"]) ::-webkit-scrollbar-track,
+html[data-ag-theme]:not([data-ag-native-theme="active"]) ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+html[data-ag-theme]:not([data-ag-native-theme="active"]) ::-webkit-scrollbar-thumb {
+  background-color: var(--ag-scrollbar-thumb, rgba(128, 128, 128, 0.28));
+  border-radius: var(--ag-scrollbar-radius, 999px);
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+html[data-ag-theme]:not([data-ag-native-theme="active"]) ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ag-scrollbar-thumb-hover, rgba(128, 128, 128, 0.44));
+}
+html[data-ag-theme]:not([data-ag-native-theme="active"]) ::-webkit-scrollbar-thumb:active {
+  background-color: var(--ag-scrollbar-thumb-active, var(--ag-scrollbar-thumb-hover, rgba(128, 128, 128, 0.44)));
+}
+html[data-ag-theme]:not([data-ag-native-theme="active"]) ::selection {
+  background-color: var(--editor-selection-background);
+}`
+
 func buildNewDocShim(cfg ActiveConfig, st *stageBuildState) string {
 	if !cfg.Enabled {
 		return ""
 	}
 	platJSON, _ := shared.MarshalNoEscape(shared.Platform())
 	themeOn := cfg.ModuleOn("theme") && cfg.Theme != "" && (st == nil || st.installedTheme)
+	yieldOn := cfg.ModuleOn("nativeThemeYield")
 	themeIDJSON, _ := shared.MarshalNoEscape(cfg.Theme)
 	presetJSON, _ := shared.MarshalNoEscape(cfg.Preset)
 	dynVal := "off"
@@ -371,17 +396,24 @@ func buildNewDocShim(cfg ActiveConfig, st *stageBuildState) string {
 	tokJSON, _ := shared.MarshalNoEscape(tokenCSS)
 
 	var b strings.Builder
-	b.Grow(len(tokJSON) + 1280)
+	b.Grow(len(tokJSON) + 1600)
 	b.WriteString("(()=>{if(window.top!==window)return;const r=document.documentElement;if(!r)return;r.setAttribute('data-ag-os',")
 	b.Write(platJSON)
 	b.WriteString(");")
 	if themeOn {
-		b.WriteString("let m=")
+		b.WriteString("let yieldActive=false;")
+		if yieldOn {
+			b.WriteString("try{const bd=document.body;const h=e=>!!(e&&((e.getAttribute('data-plugin-theme')||'').trim()||(e.getAttribute('data-custom-theme')||'').trim()));")
+			b.WriteString("if(h(r)||h(bd)||(typeof document.querySelector==='function'&&document.querySelector('style[data-plugin-theme], style[data-ag-official-theme]'))){yieldActive=true;r.setAttribute('data-ag-native-theme','active');}}catch(e){}")
+		}
+		b.WriteString("if(!yieldActive){let m=")
 		b.Write(presetJSON)
-		b.WriteString(";try{const c=r.classList;if(c&&(c.contains('dark')||c.contains('theme-dark')||c.contains('dark-theme')))m='dark';")
+		b.WriteString(";try{const c=r.classList,cs=(r.style&&r.style.colorScheme)||'';if(c&&(c.contains('dark')||c.contains('theme-dark')||c.contains('dark-theme')))m='dark';")
 		b.WriteString("else if(c&&(c.contains('light')||c.contains('theme-light')||c.contains('light-theme')))m='light';")
 		b.WriteString("else if(r.getAttribute('data-theme')==='dark')m='dark';else if(r.getAttribute('data-theme')==='light')m='light';")
+		b.WriteString("else if(cs==='dark'||cs==='light')m=cs;")
 		b.WriteString("else{const s=Storage.prototype.getItem.call(localStorage,'theme-mode');if(s==='dark'||s==='light')m=s;")
+		b.WriteString("else if(s==='system'||s==='auto')m=(typeof window.matchMedia==='function'&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';")
 		b.WriteString("else if(typeof window.matchMedia==='function'&&window.matchMedia('(prefers-color-scheme: dark)').matches)m='dark';}}catch(e){}")
 		b.WriteString("r.setAttribute('data-ag-theme',")
 		b.Write(themeIDJSON)
@@ -395,9 +427,9 @@ func buildNewDocShim(cfg ActiveConfig, st *stageBuildState) string {
 		b.Write(tokJSON)
 		b.WriteString(";if(css){if(typeof CSSStyleSheet==='function'&&Array.isArray(document.adoptedStyleSheets)&&typeof CSSStyleSheet.prototype.replaceSync==='function'){try{")
 		b.WriteString("const sm=window.__ag_style_sheets||(window.__ag_style_sheets=Object.create(null));let sh=sm['ag-theme-tokens'];")
-		b.WriteString("if(!sh){sh=new CSSStyleSheet();sh.__ag_slot_id='ag-theme-tokens';sm['ag-theme-tokens']=sh;}sh.replaceSync(css);")
+		b.WriteString("if(!sh){sh=new CSSStyleSheet();sh.__ag_slot_id='ag-theme-tokens';sm['ag-theme-tokens']=sh;}sh.replaceSync(css);sh.__ag_css_text=css;")
 		b.WriteString("if(document.adoptedStyleSheets.indexOf(sh)===-1)document.adoptedStyleSheets=document.adoptedStyleSheets.concat([sh]);}catch(e){}}")
-		b.WriteString("else{try{let el=document.getElementById('ag-theme-tokens');if(!el){el=document.createElement('style');el.id='ag-theme-tokens';(document.head||r).appendChild(el);}el.textContent=css;}catch(e){}}}")
+		b.WriteString("else{try{let el=document.getElementById('ag-theme-tokens');if(!el){el=document.createElement('style');el.id='ag-theme-tokens';(document.head||r).appendChild(el);}el.textContent=css;}catch(e){}}}}")
 	}
 	b.WriteString("try{if(typeof window.__agRequestBoot==='function')window.__agRequestBoot('host');}catch(e){}})();")
 	return b.String()
@@ -444,7 +476,7 @@ func buildSwarmScript(src Source, cfg ActiveConfig, st *stageBuildState) string 
 	baseCSS := ""
 	var tokensRaw json.RawMessage
 	if cfg.ModuleOn("theme") && st.installedTheme {
-		baseCSS = src.read("styles/00-base.css")
+		baseCSS = joinCSS(src.read("styles/00-base.css"), swarmLiteBaseCSS)
 		if st.activePack != nil {
 			raw, _ := shared.MarshalNoEscape(map[string]string{st.activePack.Manifest.ID: st.activePack.TokenCSS()})
 			tokensRaw = json.RawMessage(raw)
@@ -779,10 +811,7 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		Endpoints:            endpoints,
 	}
 
-	themeModOff := false
-	if v, ok := modules["theme"].(bool); ok && !v {
-		themeModOff = true
-	}
+	themeModOff := !cfg.ModuleOn("theme")
 	coreKey := fmt.Sprintf("%s|ft:%v,%v,%v,%v|m:%v,%v",
 		coreSig, installed("theme"), installed("i18n"), installed("metrics"), installed("fixes"),
 		!themeModOff, cfg.ModuleOn("metrics"))

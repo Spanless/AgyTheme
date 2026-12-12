@@ -52,12 +52,20 @@
     }
 
     if (avail) {
-      if (verDot) verDot.style.display = 'inline-block';
+      const hasErr = phase === 'error' || Boolean(u.error);
+      if (verDot) {
+        verDot.style.display = 'inline-block';
+        verDot.className = 'ag-st-dot ' + (hasErr ? 'is-err' : 'is-warn');
+      }
       verEl.textContent = cur + ' → ' + latest;
-      setInlineNote(noteEl, u.releaseNote || '发现新版本', 'warn');
+      if (hasErr) {
+        setInlineNote(noteEl, u.error || u.message || '更新失败，请重试', 'err');
+      } else {
+        setInlineNote(noteEl, u.releaseNote || '发现新版本', 'warn');
+      }
       btn.className = 'ag-st-btn is-primary';
       btn.disabled = st.rollingBack;
-      btn.textContent = '立即更新';
+      btn.textContent = hasErr ? '重试更新' : '立即更新';
       return;
     }
 
@@ -415,10 +423,12 @@
     if (dirNote) {
       const errs = s && Array.isArray(s.themeErrors) ? s.themeErrors : [];
       if (errs.length > 0) {
-        const first = errs[0] || {};
-        const detail = (first.id ? first.id + ': ' : '') + (first.error || '格式无效');
+        const items = errs.map((e) => {
+          const rec = e || {};
+          return (rec.id ? String(rec.id) + ': ' : '') + (rec.error ? String(rec.error) : '格式无效');
+        });
         const prefix = errs.length > 1 ? errs.length + ' 个自定义主题加载失败 · ' : '自定义主题加载失败 · ';
-        setInlineNote(dirNote, prefix + detail, 'warn');
+        setInlineNote(dirNote, prefix + items.join('；'), 'warn');
       } else {
         setInlineNote(dirNote, '', '');
       }
@@ -427,41 +437,112 @@
     syncThemeNotice();
   }
 
+  function themeItemSignature(t, themeHashes) {
+    if (!t || typeof t !== 'object') return '';
+    let previewSig = '';
+    try {
+      previewSig = t.preview ? JSON.stringify(t.preview) : '';
+    } catch (e) {}
+    const subL = t.sceneSubtitle && t.sceneSubtitle.light ? t.sceneSubtitle.light : '';
+    const subD = t.sceneSubtitle && t.sceneSubtitle.dark ? t.sceneSubtitle.dark : '';
+    const fbL = t.stageFallback && t.stageFallback.light ? t.stageFallback.light : '';
+    const fbD = t.stageFallback && t.stageFallback.dark ? t.stageFallback.dark : '';
+    const accL = t.accent && t.accent.light ? t.accent.light : '';
+    const accD = t.accent && t.accent.dark ? t.accent.dark : '';
+    const swL = t.swatches && Array.isArray(t.swatches.light) ? t.swatches.light.join(',') : '';
+    const swD = t.swatches && Array.isArray(t.swatches.dark) ? t.swatches.dark.join(',') : '';
+    const serverHash =
+      (themeHashes && typeof themeHashes[t.id] === 'string' && themeHashes[t.id]) ||
+      t.paletteHash ||
+      t.hash ||
+      t.contentHash ||
+      '';
+    return [
+      t.id,
+      t.name,
+      t.subtitle || '',
+      t.description || '',
+      subL,
+      subD,
+      fbL,
+      fbD,
+      accL,
+      accD,
+      swL,
+      swD,
+      t.order,
+      t.source || '',
+      t.hasScene ? '1' : '0',
+      t.borderless ? '1' : '0',
+      serverHash,
+      previewSig
+    ].join(':');
+  }
+
   function themesSignature(list) {
     if (!Array.isArray(list) || list.length === 0) return '';
+    const hashes = st.settings && st.settings.themeHashes && typeof st.settings.themeHashes === 'object' ? st.settings.themeHashes : null;
+    const customJsOn = !(st.settings && st.settings.config && st.settings.config.modules && st.settings.config.modules.customJs === false);
     return (
       st.mode +
       '|' +
-      list
-        .map((t) => {
-          let previewSig = '';
-          try {
-            previewSig = t.preview ? JSON.stringify(t.preview) : '';
-          } catch (e) {}
-          const subL = t.sceneSubtitle && t.sceneSubtitle.light ? t.sceneSubtitle.light : '';
-          const subD = t.sceneSubtitle && t.sceneSubtitle.dark ? t.sceneSubtitle.dark : '';
-          return [t.id, t.name, t.subtitle || '', subL, subD, t.order, t.source || '', t.hasScene ? '1' : '0', t.borderless ? '1' : '0', previewSig].join(':');
-        })
-        .join(';')
+      (customJsOn ? '1' : '0') +
+      '|' +
+      st.previewCssSig +
+      '|' +
+      list.map((t) => themeItemSignature(t, hashes)).join(';')
     );
   }
 
   function applySettingsData(data, keepActiveTheme, extraThemeCss, extraPreviewCss) {
     if (!data || typeof data !== 'object') return;
+    const prevPreviewSig = st.previewCssSig;
     st.settings = data;
     st.settingsLoaded = true;
-    const incomingPreviewCss =
-      typeof extraPreviewCss === 'string' && extraPreviewCss.trim()
-        ? extraPreviewCss
-        : typeof data.previewCss === 'string' && data.previewCss.trim()
-          ? data.previewCss
-          : '';
-    if (incomingPreviewCss) {
-      setPreviewTokensStyle(incomingPreviewCss);
+    const hasExtraPreview = typeof extraPreviewCss === 'string' && extraPreviewCss.trim() !== '';
+    const hasDataPreview = typeof data.previewCss === 'string';
+    if (hasExtraPreview) {
+      setPreviewTokensStyle(extraPreviewCss);
+    } else if (hasDataPreview) {
+      setPreviewTokensStyle(data.previewCss);
     }
+    const hashes = data.themeHashes && typeof data.themeHashes === 'object' ? data.themeHashes : null;
+    let themeContentChanged = false;
     if (Array.isArray(data.themes)) {
       st.themes = data.themes;
+      const nextMap = Object.create(null);
+      for (let i = 0; i < data.themes.length; i++) {
+        const t = data.themes[i];
+        if (!t || !t.id) continue;
+        const sig = themeItemSignature(t, hashes);
+        nextMap[t.id] = sig;
+        if (Object.prototype.hasOwnProperty.call(st.themeSigsById, t.id) && st.themeSigsById[t.id] !== sig) {
+          StudioSceneEngine.invalidate(t.id);
+          delete st.themeCssCache[t.id];
+          themeContentChanged = true;
+        }
+      }
+      for (const oldId in st.themeSigsById) {
+        if (!Object.prototype.hasOwnProperty.call(nextMap, oldId)) {
+          StudioSceneEngine.invalidate(oldId);
+          delete st.themeCssCache[oldId];
+          themeContentChanged = true;
+        }
+      }
+      st.themeSigsById = nextMap;
     }
+    if (!hashes && prevPreviewSig && st.previewCssSig && prevPreviewSig !== st.previewCssSig) {
+      for (let i = 0; i < st.themes.length; i++) {
+        const t = st.themes[i];
+        if (t && t.id && t.source === 'user') {
+          StudioSceneEngine.invalidate(t.id);
+          delete st.themeCssCache[t.id];
+          themeContentChanged = true;
+        }
+      }
+    }
+    const customJsOn = !(data.config && data.config.modules && data.config.modules.customJs === false);
+    const customJsChanged = StudioSceneEngine.setCustomJsEnabled(customJsOn);
     const cfgTheme = data.config && typeof data.config.theme === 'string' ? data.config.theme.trim() : '';
     if (cfgTheme) st.committedTheme = cfgTheme;
     const incomingCss =
@@ -502,9 +583,17 @@
     const cfgRes = normalizeSceneResolution(data.config && data.config.sceneResolution);
     const qualityChanged = StudioSceneEngine.setScenePrefs(cfgQuality, cfgRes);
     const nextSig = themesSignature(st.themes);
-    if (nextSig !== st.themesSig || st.galleryLoading) {
+    if (!st.bootReady && mcpSdk) {
+      st.bootGalleryDeferred = true;
+    } else if (nextSig !== st.themesSig || st.galleryLoading || themeContentChanged || customJsChanged) {
       st.themesSig = nextSig;
-      renderGallery();
+      if (document.hidden || st.tab !== 'gallery') {
+        st.galleryDirty = true;
+        syncGalleryActiveState();
+      } else {
+        st.galleryDirty = false;
+        renderGallery();
+      }
     } else if (qualityChanged) {
       refreshGalleryForSceneChange();
       syncGalleryActiveState();
@@ -574,8 +663,12 @@
           fetchStudioThemeCss(active, '');
         }
       }
-      st.themesSig = themesSignature(st.themes);
-      renderGallery();
+      if (!st.bootReady && mcpSdk) {
+        st.bootGalleryDeferred = true;
+      } else {
+        st.themesSig = themesSignature(st.themes);
+        renderGallery();
+      }
       renderSettings();
     } else if (payload.doctor) {
       renderSettings();
@@ -587,6 +680,19 @@
       if (!st.settingsLoaded) loadSettings();
       if (!st.doctor && st.tab === 'settings') loadDoctor(false);
     }
+  }
+
+  function scheduleSettingsRefresh(minAgeMs) {
+    if (!mcpConnected || document.hidden || st.settingsInFlight || st.pendingSaveCount > 0) return;
+    const age = typeof minAgeMs === 'number' && minAgeMs >= 0 ? minAgeMs : 1500;
+    if (st.settingsLoaded && Date.now() - st.lastSettingsAt < age) return;
+    if (st.focusRefreshTimer) clearTimeout(st.focusRefreshTimer);
+    st.focusRefreshTimer = setTimeout(() => {
+      st.focusRefreshTimer = 0;
+      if (!mcpConnected || document.hidden || st.settingsInFlight || st.pendingSaveCount > 0) return;
+      if (st.settingsLoaded && Date.now() - st.lastSettingsAt < age) return;
+      loadSettings();
+    }, 200);
   }
 
   function loadSettings() {
@@ -603,9 +709,11 @@
           applySettingsData(data, false);
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (st.themes.length === 0) {
           renderGalleryEmpty('未连接到本地服务');
+        } else {
+          showToast((err && err.message) || '刷新设置失败', true);
         }
       })
       .finally(() => {
@@ -649,22 +757,55 @@
       });
   }
 
+  function applyPatchToConfig(cfg, patch) {
+    const next = cloneConfig(cfg);
+    if (!patch || typeof patch !== 'object') return next;
+    for (const k in patch) {
+      if (!Object.prototype.hasOwnProperty.call(patch, k)) continue;
+      if (k === 'modules' && patch.modules && typeof patch.modules === 'object') {
+        for (const mk in patch.modules) {
+          if (Object.prototype.hasOwnProperty.call(patch.modules, mk)) {
+            next.modules[mk] = Boolean(patch.modules[mk]);
+          }
+        }
+      } else {
+        next[k] = patch[k];
+      }
+    }
+    return next;
+  }
+
   function saveSettingsPatch(patch) {
     if (!st.settingsLoaded) return Promise.resolve();
+    const prevConfig = cloneConfig(st.settings && st.settings.config);
+    if (st.pendingSaveCount === 0) {
+      st.optimisticBaseConfig = prevConfig;
+    }
+    st.pendingSaveCount++;
+    if (st.settings && typeof st.settings === 'object') {
+      st.settings = Object.assign({}, st.settings, { config: applyPatchToConfig(prevConfig, patch) });
+    }
+    renderSettings();
     const seq = ++st.settingsSaveSeq;
     const run = () =>
       callBackend('studio_save_settings', patch)
         .then((data) => {
+          st.pendingSaveCount = Math.max(0, st.pendingSaveCount - 1);
           st.lastSettingsAt = Date.now();
           if (data && typeof data === 'object') {
-            st.settings = data;
-            st.settingsLoaded = true;
             const cfgTheme =
               data.config && typeof data.config.theme === 'string' ? data.config.theme.trim() : '';
             if (cfgTheme) st.committedTheme = cfgTheme;
+            if (seq === st.settingsSaveSeq) {
+              st.optimisticBaseConfig = null;
+              applySettingsData(data, true);
+            } else {
+              st.optimisticBaseConfig = cloneConfig(data.config);
+              const keepCfg = cloneConfig(st.settings && st.settings.config);
+              st.settings = Object.assign({}, data, { config: keepCfg });
+            }
           }
           if (seq !== st.settingsSaveSeq) return;
-          applySettingsData(data, true);
           if (patch && typeof patch.enabled === 'boolean') {
             showToast(patch.enabled ? '已启用 AgyTheme' : '已关闭，保留侧边栏入口', false);
           } else if (patch && typeof patch.autoRelaunch === 'boolean') {
@@ -675,15 +816,21 @@
           }
         })
         .catch((err) => {
+          st.pendingSaveCount = Math.max(0, st.pendingSaveCount - 1);
           showToast((err && err.message) || '保存失败', true);
           if (seq !== st.settingsSaveSeq) return;
-          if (patch && (typeof patch.sceneQuality === 'string' || typeof patch.sceneResolution === 'string')) {
-            const cfg = (st.settings && st.settings.config) || {};
-            if (StudioSceneEngine.setScenePrefs(cfg.sceneQuality, cfg.sceneResolution)) {
-              refreshGalleryForSceneChange();
-            }
+          const rollbackCfg = cloneConfig(st.optimisticBaseConfig || prevConfig);
+          st.optimisticBaseConfig = null;
+          if (st.settings && typeof st.settings === 'object') {
+            st.settings = Object.assign({}, st.settings, { config: rollbackCfg });
+          }
+          const customJsChanged = StudioSceneEngine.setCustomJsEnabled(rollbackCfg.modules.customJs !== false);
+          const qualityChanged = StudioSceneEngine.setScenePrefs(rollbackCfg.sceneQuality, rollbackCfg.sceneResolution);
+          if (customJsChanged || qualityChanged) {
+            refreshGalleryForSceneChange();
           }
           renderSettings();
+          syncGalleryActiveState();
         });
     st.settingsSaveQueue = st.settingsSaveQueue.then(run, run);
     return st.settingsSaveQueue;

@@ -1,18 +1,14 @@
-/* 印象厚涂 (Monolith) — Bespoke Tuscan Olive Impasto Rim & Atelier Typography */
+/* 印象厚涂 (Monolith) — Tier 3 Bespoke Impasto Composer Rim & Minimal Atelier Table Divider */
 
-html[data-ag-theme="monolith"] body:not([data-has-browser-hole="true"]) {
-  letter-spacing: 0.004em;
-}
-
-/* Bristle-Brush Impasto Top Rim on Single-Slab Composer (concentric with 1px outer border) */
+/* Bristle-Brush Impasto Top Rim on Single-Slab Composer (concentric with outer composer radius) */
 html[data-ag-theme="monolith"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer)::before {
   content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: calc(var(--ag-composer-outer-radius, 12px) - 1px);
-  border-radius: calc(var(--ag-composer-outer-radius, 12px) - 1px) calc(var(--ag-composer-outer-radius, 12px) - 1px) 0 0;
+  height: var(--ag-composer-outer-radius, 12px);
+  border-radius: var(--ag-composer-outer-radius, 12px) var(--ag-composer-outer-radius, 12px) 0 0;
   background-image: var(--ag-composer-crest-strip, var(--ag-composer-crest-bg));
   background-size: 100% 5px;
   background-position: top center;
@@ -28,7 +24,8 @@ html[data-ag-theme="monolith"] :where(#antigravity\.agentSidePanelInputBox)[id] 
 @scope (html[data-ag-theme="monolith"] :where(#antigravity\.agentSidePanelInputBox)[id], html[data-ag-theme="monolith"] .surface-composer) to (
   [role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"],
   [data-select-popup], [data-menu-popup], [data-popover-popup],
-  [data-hover-card-popup], [data-tooltip-popup], [data-radix-popper-content-wrapper],
+  [data-hover-card-popup], [data-tooltip-popup], [data-floating-ui-portal],
+  [data-radix-popper-content-wrapper],
   .bg-popover, .agy-overlay, .bottom-full, [class*="bottom-full"], [data-lexical-editor="true"]
 ) {
   :scope > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden="true"], [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) {
@@ -36,54 +33,11 @@ html[data-ag-theme="monolith"] :where(#antigravity\.agentSidePanelInputBox)[id] 
   }
 }
 
-/* Botanical Atelier Editorial Markdown Craft */
+/* Minimal Atelier Markdown editorial table header divider */
 @scope (html[data-ag-theme="monolith"] [data-markdown-root], html[data-ag-theme="monolith"] .prose, html[data-ag-theme="monolith"] .markdown) to (.monaco-editor, .xterm, [role="dialog"]) {
-  :scope :is(h1, h2) {
-    line-height: 1.28;
-    border-bottom: 1px solid var(--ag-hairline);
-    padding-bottom: 0.42em;
-    margin-top: 1.38em;
-    margin-bottom: 0.7em;
-  }
-
-  :scope h3 {
-    margin-top: 1.2em;
-    margin-bottom: 0.46em;
-  }
-
-  :scope blockquote { margin: 1.05em 0; }
-
-  :scope hr {
-    border-top: 1px solid var(--ag-hairline-strong);
-    background: none;
-    margin: 1.55em 0;
-  }
-
-  :scope ol li::marker { font-weight: 600; }
-
-  :scope .md-table-frame { border: none; }
-
-  :scope table {
-    border: none;
-    margin: 1em 0;
-  }
-
-  :scope :is(th, td, .md-table-frame th, .md-table-frame td) {
-    padding: 0.56em 0.88em;
-  }
-
   :scope :is(thead th, .md-table-frame thead th) {
-    border-bottom: 1px solid var(--ag-hairline-strong);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    font-size: 0.78em;
+    border-bottom: 1px solid var(--ag-table-rule-strong);
+    font-size: 0.8em;
     color: var(--muted-foreground);
   }
-}
-
-html[data-ag-theme="monolith"] .bg-sidebar :is([class*="text-[11px]"], [class*="uppercase"]):not([data-testid="conversation-row-sidebar"] *, .agy-sidebar-row *),
-html[data-ag-theme="monolith"] [data-project-label] {
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  font-variant-numeric: tabular-nums;
 }

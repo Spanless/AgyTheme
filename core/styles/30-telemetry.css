@@ -68,7 +68,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   padding: 2px 2px 0 2px !important;
   justify-content: center !important;
   overflow: hidden;
-  border-top: 1px dashed var(--border, rgba(0, 0, 0, 0.11)) !important;
+  border-top: none !important;
 }
 
 :is(#ag-live-metrics-pill, .ag-live-metrics-pill):is([data-ag-fit="short"], [data-ag-fit="units"], [data-ag-fit="min"]) .ag-lm-k[data-short] {
@@ -231,10 +231,6 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   }
 }
 
-:where(html[data-ag-theme-mode="dark"], html:not([data-ag-theme-mode="light"])[data-theme="dark"], html:not([data-ag-theme-mode="light"]):is(.dark, .theme-dark, .dark-theme), html:not([data-ag-theme-mode="light"]) body.dark, html:not([data-ag-theme-mode="light"]) body.theme-dark, html:not([data-ag-theme-mode="light"]) body.dark-theme) :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-row-mode="bottom"]:not([data-ag-probe="1"]) {
-  border-top-color: var(--border, rgba(255, 255, 255, 0.13)) !important;
-}
-
 :where(html[data-ag-theme-mode="dark"], html:not([data-ag-theme-mode="light"])[data-theme="dark"], html:not([data-ag-theme-mode="light"]):is(.dark, .theme-dark, .dark-theme), html:not([data-ag-theme-mode="light"]) body.dark, html:not([data-ag-theme-mode="light"]) body.theme-dark, html:not([data-ag-theme-mode="light"]) body.dark-theme) :is(#ag-live-metrics-pill, .ag-live-metrics-pill) {
   --ag-lm-ink: var(--secondary-foreground, var(--foreground, #E4E6EA));
   --ag-lm-ink-3: var(--muted-foreground, #8D939C);
@@ -255,7 +251,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   --ag-lm-shim-err-hi: var(--error, #FB7185);
 }
 
-:is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) {
+:where(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) {
   --ag-tt-bg: var(--ag-menu-bg, var(--popover, var(--card, #FFFFFF)));
   --ag-dk-bg: var(--background, #FAFAFB);
   --ag-tt-border: var(--border, rgba(15, 23, 42, 0.11));
@@ -290,12 +286,12 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   --ag-c-crit-bg: color-mix(in srgb, var(--error, #B81B1B) 10%, transparent);
 }
 
-:where(html[data-ag-theme-mode="dark"], html:not([data-ag-theme-mode="light"])[data-theme="dark"], html:not([data-ag-theme-mode="light"]):is(.dark, .theme-dark, .dark-theme), html:not([data-ag-theme-mode="light"]) body.dark, html:not([data-ag-theme-mode="light"]) body.theme-dark, html:not([data-ag-theme-mode="light"]) body.dark-theme) :is(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) {
+:where(html[data-ag-theme-mode="dark"], html:not([data-ag-theme-mode="light"])[data-theme="dark"], html:not([data-ag-theme-mode="light"]):is(.dark, .theme-dark, .dark-theme), html:not([data-ag-theme-mode="light"]) body.dark, html:not([data-ag-theme-mode="light"]) body.theme-dark, html:not([data-ag-theme-mode="light"]) body.dark-theme) :where(#ag-live-metrics-tooltip, #ag-telemetry-dock, #ag-telemetry-hover) {
   --ag-tt-bg: var(--ag-menu-bg, var(--popover, var(--card, #242426)));
   --ag-dk-bg: var(--background, #1C1C1D);
   --ag-tt-border: var(--border, rgba(255, 255, 255, 0.095));
   --ag-tt-border-strong: var(--ag-hairline-strong, var(--border, rgba(255, 255, 255, 0.16)));
-  --ag-tt-shadow: 0 22px 48px -8px rgba(0, 0, 0, 0.68), 0 4px 12px rgba(0, 0, 0, 0.38), inset 0 1px 0 color-mix(in srgb, var(--foreground, #FFFFFF) 5%, transparent);
+  --ag-tt-shadow: 0 22px 48px -8px rgba(0, 0, 0, 0.68), 0 4px 12px rgba(0, 0, 0, 0.38);
   --ag-tt-pill-shadow: 0 1px 3px rgba(0, 0, 0, 0.34);
   --ag-tt-surface: color-mix(in srgb, var(--foreground, #FFFFFF) 4.8%, transparent);
   --ag-tt-surface-hover: color-mix(in srgb, var(--foreground, #FFFFFF) 7.2%, transparent);
@@ -340,7 +336,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   max-height: var(--ag-tt-max-h, 70vh);
   border-radius: var(--ag-radius-menu, var(--ag-radius-card, var(--ag-radius, 10px)));
   background-color: var(--ag-tt-bg) !important;
-  border: 1px solid var(--ag-tt-border) !important;
+  border: none !important;
   box-shadow: var(--ag-tt-shadow);
   font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", sans-serif) !important;
   font-variant-numeric: tabular-nums;
@@ -372,24 +368,20 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
 #ag-live-metrics-tooltip::before {
   content: "";
   position: absolute;
-  bottom: -5px;
+  bottom: -4.5px;
   left: calc(var(--ag-tt-arrow-x, 50%) - 4.5px);
   width: 9px;
   height: 9px;
   background-color: var(--ag-tt-bg);
-  border-right: 1px solid var(--ag-tt-border);
-  border-bottom: 1px solid var(--ag-tt-border);
+  border: none !important;
   transform: rotate(45deg);
   pointer-events: none;
 }
 
 #ag-live-metrics-tooltip[data-ag-placement="below"]::before {
-  top: -5px;
+  top: -4.5px;
   bottom: auto;
-  border-right: none;
-  border-bottom: none;
-  border-left: 1px solid var(--ag-tt-border);
-  border-top: 1px solid var(--ag-tt-border);
+  border: none !important;
 }
 
 #ag-live-metrics-tooltip[data-visible="1"]::after {
@@ -417,12 +409,12 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
 /* Scroll inner wrapper so #ag-live-metrics-tooltip::before arrow and ::after hover bridge are not clipped. */
 #ag-live-metrics-tooltip .ag-mp-mini {
   padding: 9px 11px 8px;
-  max-height: calc(var(--ag-tt-max-h, 70vh) - 2px);
+  max-height: var(--ag-tt-max-h, 70vh);
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: inherit;
   scrollbar-width: thin;
-  scrollbar-color: var(--ag-tt-border-strong) transparent;
+  scrollbar-color: var(--ag-scrollbar-thumb, var(--ag-tt-border-strong)) transparent;
 }
 
 #ag-live-metrics-tooltip .ag-mp-mini-hd {
@@ -554,8 +546,11 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
 }
 
 #ag-live-metrics-tooltip .ag-mp-mini-foot {
-  padding-top: 6px;
-  border-top: 1px solid var(--ag-tt-hairline);
+  margin-top: 2px;
+  padding: 5px 7px;
+  border-top: none;
+  border-radius: 6px;
+  background-color: var(--ag-tt-surface);
   display: flex;
   align-items: center;
   justify-content: space-between;

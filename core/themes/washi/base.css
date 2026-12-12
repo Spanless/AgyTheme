@@ -1,4 +1,4 @@
-/* 宣墨 (Washi) — Bespoke Song Woodblock Craft & Ink-Plum Composer Crest */
+/* 宣墨 (Washi) — Tier 3 Bespoke Song Woodblock Craft & Ink-Plum Composer Crest */
 
 /* Pure CSS 108x36 Ink-Plum Crest anchored above the composer top-right edge */
 html[data-ag-theme="washi"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer) {
@@ -26,15 +26,7 @@ html[data-ag-theme="washi"] body[data-has-browser-hole="true"] :is(:where(#antig
   content: none !important;
 }
 
-/* Carved Vermilion Seal Accent next to Home Greeting (greeting typography lives in palette.json) */
-html[data-ag-theme="washi"] [data-ag-washi-seal-host="1"] {
-  font-family: var(--ag-greeting-font, var(--ag-font-display)) !important;
-  font-weight: var(--ag-greeting-weight, 500);
-  letter-spacing: var(--ag-greeting-tracking, 0.06em);
-  line-height: var(--ag-greeting-line-height, 1.38);
-  color: var(--ag-heading-fg);
-}
-
+/* Carved Vermilion Seal Accent next to Home Greeting */
 html[data-ag-theme="washi"] [data-ag-washi-seal-host="1"]::after {
   content: "";
   display: inline-block;
@@ -47,13 +39,8 @@ html[data-ag-theme="washi"] [data-ag-washi-seal-host="1"]::after {
   pointer-events: none;
 }
 
-/* Song Woodblock Editorial Markdown Craft */
+/* Song Woodblock Editorial Markdown Craft (ink heading fade, diamond HR & 3-line booktable) */
 @scope (html[data-ag-theme="washi"] [data-markdown-root], html[data-ag-theme="washi"] .prose, html[data-ag-theme="washi"] .markdown) to (.monaco-editor, .xterm, [role="dialog"]) {
-  :scope :is(td, th) {
-    letter-spacing: 0.006em;
-    line-height: 1.78;
-  }
-
   :scope :is(h1, h2) {
     line-height: 1.38;
     border-bottom: none;
@@ -81,15 +68,6 @@ html[data-ag-theme="washi"] [data-ag-washi-seal-host="1"]::after {
     margin-bottom: 0.45em;
   }
 
-  :scope a { text-decoration-style: dotted; }
-  :scope a:hover { text-decoration-style: solid; }
-
-  :scope blockquote,
-  :scope blockquote p {
-    font-family: var(--ag-font-display) !important;
-  }
-  :scope blockquote { font-style: italic; }
-
   :scope hr {
     position: relative;
     margin: 1.6em 0;
@@ -109,11 +87,6 @@ html[data-ag-theme="washi"] [data-ag-washi-seal-host="1"]::after {
     pointer-events: none;
   }
 
-  :scope .md-table-frame {
-    border: none;
-    border-radius: 0;
-  }
-
   :scope :is(table, .md-table-frame table) {
     margin: 1em 0;
     border-top: 1.5px solid var(--ag-table-rule-strong);
@@ -122,14 +95,11 @@ html[data-ag-theme="washi"] [data-ag-washi-seal-host="1"]::after {
 
   :scope :is(th, .md-table-frame th) {
     font-family: var(--ag-font-display) !important;
-    letter-spacing: 0.03em;
-    padding: 0.58em 0.82em;
     border: none;
     border-bottom: 1px solid var(--ag-table-rule-strong);
   }
 
   :scope :is(td, .md-table-frame td) {
-    padding: 0.54em 0.82em;
     border: none;
     border-bottom: 1px solid var(--border);
   }
@@ -137,8 +107,4 @@ html[data-ag-theme="washi"] [data-ag-washi-seal-host="1"]::after {
   :scope :is(tbody, .md-table-frame tbody) tr:last-child td {
     border-bottom: none;
   }
-}
-
-html[data-ag-theme="washi"] .bg-sidebar :is([class*="text-muted"], [class*="text-[11px]"], [class*="uppercase"]) {
-  letter-spacing: 0.025em;
 }

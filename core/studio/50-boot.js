@@ -15,6 +15,15 @@
       noticeSettingsBtn.addEventListener('click', () => setTab('settings'));
     }
 
+    const errorsDirBtn = dom.themeErrorsDirBtn || byId('ag-st-errors-dir-btn');
+    if (errorsDirBtn) {
+      errorsDirBtn.addEventListener('click', () => {
+        callBackend('studio_open_dir', { subdir: 'themes' })
+          .then(() => showToast('已打开主题目录', false))
+          .catch((err) => showToast((err && err.message) || '打开失败', true));
+      });
+    }
+
     const tabsEl = byId('ag-st-tabs');
     if (tabsEl) {
       tabsEl.addEventListener('keydown', (e) => {
@@ -397,6 +406,60 @@
     }, 120);
   }
 
+  function onWindowFocus() {
+    scheduleSettingsRefresh(1500);
+  }
+
+  function onDocumentVisibilityChange() {
+    if (document.hidden) {
+      StudioSceneEngine.stopHover();
+    } else {
+      if (st.galleryDirty && st.tab === 'gallery') {
+        st.galleryDirty = false;
+        try { renderGallery(); } catch (e) {}
+      }
+      scheduleSettingsRefresh(1500);
+    }
+  }
+
+  function scheduleInitialDoctor() {
+    if (st.initialDoctorScheduled || st.doctor || st.doctorInFlight || !mcpConnected) return;
+    st.initialDoctorScheduled = true;
+    const trigger = () => {
+      st.initialDoctorTimer = setTimeout(() => {
+        st.initialDoctorTimer = 0;
+        if (!st.doctor && !st.doctorInFlight && mcpConnected) {
+          loadDoctor(false);
+        }
+      }, 160);
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(trigger);
+    } else {
+      trigger();
+    }
+  }
+
+  function flushDeferredBootGallery() {
+    if (st.bootWaitTimer) {
+      clearTimeout(st.bootWaitTimer);
+      st.bootWaitTimer = 0;
+    }
+    const wasDeferred = st.bootGalleryDeferred;
+    st.bootReady = true;
+    st.bootGalleryDeferred = false;
+    if (wasDeferred && st.themes.length > 0) {
+      if (document.hidden || st.tab !== 'gallery') {
+        st.galleryDirty = true;
+        syncGalleryActiveState();
+      } else {
+        st.galleryDirty = false;
+        renderGallery();
+      }
+    }
+    scheduleInitialDoctor();
+  }
+
   function cleanupStudio() {
     stopUpdatePoll();
     if (st.accentRaf && typeof cancelAnimationFrame === 'function') {
@@ -427,6 +490,18 @@
       clearTimeout(st.reloadSettingsTimer);
       st.reloadSettingsTimer = 0;
     }
+    if (st.bootWaitTimer) {
+      clearTimeout(st.bootWaitTimer);
+      st.bootWaitTimer = 0;
+    }
+    if (st.focusRefreshTimer) {
+      clearTimeout(st.focusRefreshTimer);
+      st.focusRefreshTimer = 0;
+    }
+    if (st.initialDoctorTimer) {
+      clearTimeout(st.initialDoctorTimer);
+      st.initialDoctorTimer = 0;
+    }
     if (mcpFallbackTimer) {
       clearTimeout(mcpFallbackTimer);
       mcpFallbackTimer = 0;
@@ -434,28 +509,25 @@
     if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
       try { document.removeEventListener('click', onDocPointerDownHints); } catch (e) {}
       try { document.removeEventListener('keydown', onDocKeyDownHints); } catch (e) {}
+      try { document.removeEventListener('visibilitychange', onDocumentVisibilityChange); } catch (e) {}
     }
     if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
       try { window.removeEventListener('resize', onWindowResize); } catch (e) {}
+      try { window.removeEventListener('focus', onWindowFocus); } catch (e) {}
     }
     StudioSceneEngine.dispose();
   }
   window.addEventListener('resize', onWindowResize);
+  window.addEventListener('focus', onWindowFocus);
   window.addEventListener('pagehide', cleanupStudio);
   window.addEventListener('beforeunload', cleanupStudio);
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        StudioSceneEngine.stopHover();
-      } else if (st.galleryDirty && st.tab === 'gallery') {
-        st.galleryDirty = false;
-        try { renderGallery(); } catch (e) {}
-      }
-    });
+    document.addEventListener('visibilitychange', onDocumentVisibilityChange);
   }
 
   async function initMcpApp() {
     if (!mcpSdk) {
+      flushDeferredBootGallery();
       if (st.themes.length === 0) {
         renderGalleryEmpty('未检测到 MCP App 运行环境');
       }
@@ -514,6 +586,7 @@
       await connectTask;
     } catch (err) {
       mcpConnected = false;
+      flushDeferredBootGallery();
       if (st.themes.length === 0) {
         renderGalleryEmpty('未连接到本地服务');
       } else {
@@ -522,20 +595,25 @@
       return;
     }
 
+    flushDeferredBootGallery();
+
     if (!mcpHydrated) {
       mcpFallbackTimer = setTimeout(() => {
         mcpFallbackTimer = 0;
         if (!st.settingsLoaded) loadSettings();
-        if (!st.doctor && st.tab === 'settings') loadDoctor(false);
+        if (!st.doctor) loadDoctor(false);
       }, 120);
     } else {
       if (!st.settingsLoaded) loadSettings();
-      if (!st.doctor && st.tab === 'settings') loadDoctor(false);
+      if (!st.doctor) scheduleInitialDoctor();
     }
   }
 
   function hydrateInitialBoot() {
-    if (!mcpSdk || typeof window === 'undefined') return;
+    if (!mcpSdk || typeof window === 'undefined') {
+      st.bootReady = true;
+      return;
+    }
     const boot = window.__AG_STUDIO_BOOT__;
     if (!boot || typeof boot !== 'object') return;
     try {
@@ -551,6 +629,9 @@
         typeof boot.themeCss === 'string' ? boot.themeCss : '',
         typeof boot.previewCss === 'string' ? boot.previewCss : ''
       );
+      if (st.bootGalleryDeferred && !st.bootWaitTimer) {
+        st.bootWaitTimer = setTimeout(flushDeferredBootGallery, 60);
+      }
     }
   }
 
@@ -573,6 +654,10 @@
     st.activeTheme = initialTheme;
     st.committedTheme = initialTheme;
     document.documentElement.setAttribute('data-ag-theme', initialTheme);
+  }
+  const prePreviewEl = byId('ag-studio-preview-tokens');
+  if (prePreviewEl) {
+    st.previewCssSig = hashString(prePreviewEl.textContent || '');
   }
   setMode(initialMode);
   buildDom();

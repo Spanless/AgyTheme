@@ -1,18 +1,1 @@
-/* 星空 (Eclipse) — Bespoke Font Smoothing & Table Header Weight
- * Greeting, borderless code/table/composer/pill surfaces, and Studio tokens are driven by palette.json + traits.
- */
-
-html[data-ag-theme="eclipse"] body {
-  -moz-osx-font-smoothing: grayscale;
-}
-
-html[data-ag-theme="eclipse"] :is([data-testid="home-greeting"], [data-testid="home-splash-content"]) :is(h1, h2, h3, p, span) {
-  font-variation-settings: normal;
-}
-
-@scope (html[data-ag-theme="eclipse"] [data-markdown-root], html[data-ag-theme="eclipse"] .prose, html[data-ag-theme="eclipse"] .markdown) to (.monaco-editor, .xterm, [role="dialog"]) {
-  :scope :is(th, .md-table-frame th) {
-    font-weight: 500;
-    padding: 0.52em 0.78em;
-  }
-}
+/* 星空 (Eclipse) — Pure Token-Driven Theme (all styling lives in palette.json + traits) */

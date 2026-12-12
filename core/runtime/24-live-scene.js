@@ -132,8 +132,12 @@
     let staticH = 0;
     let staticFloatOk = false;
     let built = null;
-    // Versioned caches so hot re-injection evicts entries built under older ImageBitmap/viewport semantics.
-    const SCENE_CACHE_VER = 'v2';
+    // Versioned caches keyed by PATCH_VERSION + hook chunk rev so hot-reloading hook.js never serves stale textures or art.
+    const SCENE_CACHE_VER =
+      'v2:' +
+      (typeof PATCH_VERSION === 'string' && PATCH_VERSION ? PATCH_VERSION : '0') +
+      ':' +
+      ((win && win.__ag_hook_chunk_rev) || 0);
     const buildStore = win ? (win.__agSceneBuildCache = win.__agSceneBuildCache || new Map()) : new Map();
     function releaseTexSource(src) {
       if (!src || typeof src !== 'object') return;
@@ -141,6 +145,8 @@
         try { src.close(); } catch (e) {}
       } else if (Array.isArray(src.pack)) {
         for (let i = 0; i < src.pack.length; i++) releaseTexSource(src.pack[i]);
+      } else if (typeof src.width === 'number' && typeof src.height === 'number') {
+        try { src.width = 0; src.height = 0; } catch (e) {}
       }
     }
     function releaseBuildEntry(entry) {
@@ -300,6 +306,8 @@
     let artTimer = 0;
     let artIdleId = 0;
     let artBusy = false;
+    let artGen = 0;
+    let artWantedMode = '';
     let artAppliedKey = '';
     let artAppliedMode = '';
     let t0 = 0;
@@ -2195,9 +2203,9 @@
     // with the live home sub-viewport (uView).
     const STILL_POLL_MS = 60;
     const STILL_GIVE_UP_MS = 120000;
-    function renderStill(m, art, done) {
+    function renderStill(m, art, bakeGen, done) {
       if (!doc || typeof spec.fragment !== 'function') {
-        done('');
+        done('', false);
         return;
       }
       const aw = art.w;
@@ -2211,7 +2219,8 @@
         g = null;
       }
       if (!g) {
-        done('');
+        try { c.width = 0; c.height = 0; } catch (e) {}
+        done('', false);
         return;
       }
       let ext = null;
@@ -2221,12 +2230,13 @@
       const made = [];
       let entry = null;
       let out = null;
+      let outOwned = false;
       let stillQuad = null;
       let stillVbo = null;
       const stillPackHolder = { entry: null };
       let finished = false;
 
-      function finish(url) {
+      function finish(url, aborted) {
         if (finished) return;
         finished = true;
         releasePrepass(g);
@@ -2254,12 +2264,18 @@
           const lose = g.getExtension('WEBGL_lose_context');
           if (lose) lose.loseContext();
         } catch (e) {}
-        done(url);
+        try { c.width = 0; c.height = 0; } catch (e) {}
+        if (outOwned && out) {
+          releaseBuildEntry(out);
+          out = null;
+          outOwned = false;
+        }
+        done(url, Boolean(aborted));
       }
 
       function later() {
         if (!win || typeof win.setTimeout !== 'function' || clock() - started > STILL_GIVE_UP_MS) {
-          finish('');
+          finish('', false);
           return;
         }
         win.setTimeout(attempt, STILL_POLL_MS);
@@ -2310,13 +2326,13 @@
         const uni = out.uni || {};
         for (const k in uni) g.uniform1f(g.getUniformLocation(p, k), uni[k]);
         g.drawArrays(g.TRIANGLES, 0, 3);
-        encodeCanvasArt(c, finish, art.webpQ);
+        encodeCanvasArt(c, function (url) { finish(url, false); }, art.webpQ);
       }
 
       function attempt() {
         if (finished) return;
-        if (!mounted) {
-          finish('');
+        if (!mounted || m !== mode || bakeGen !== artGen) {
+          finish('', true);
           return;
         }
         try {
@@ -2327,7 +2343,13 @@
               cached && cached.tex && cached.quality === sceneQualityKey && cached.w > 0 && cached.h > 0 &&
               Math.abs(cached.w / cached.h - aw / ah) <= 0.04
             );
-            out = cachedAspectOk ? cached : (typeof spec.build === 'function' ? spec.build(aw, ah, artDpr, m, kit) || {} : {});
+            if (cachedAspectOk) {
+              out = cached;
+              outOwned = false;
+            } else {
+              out = typeof spec.build === 'function' ? spec.build(aw, ah, artDpr, m, kit) || {} : {};
+              outOwned = true;
+            }
           }
           if (!programReady(g, entry, ext)) {
             later();
@@ -2338,17 +2360,21 @@
             later();
             return;
           }
+          if (!mounted || m !== mode || bakeGen !== artGen) {
+            finish('', true);
+            return;
+          }
           paint(extra);
         } catch (e) {
           try { console.warn('[agytheme] scene art skipped:', e && e.message ? e.message : e); } catch (err) {}
-          finish('');
+          finish('', false);
         }
       }
 
       attempt();
     }
 
-    function requestWorkerArt(m, art, done) {
+    function requestWorkerArt(m, art, bakeGen, done) {
       if (!worker || !workerReady || typeof spec.fragment !== 'function') {
         done('', false);
         return;
@@ -2362,13 +2388,16 @@
         Math.abs(cached.w / cached.h - aw / ah) <= 0.04
       );
       const out = cachedAspectOk ? cached : (typeof spec.build === 'function' ? spec.build(aw, ah, artDpr, m, kit) || {} : {});
+      const outOwned = !cachedAspectOk;
       const artT = typeof spec.artTime === 'number' ? spec.artTime : 24 + (spec.timeOffset || 0);
       const wRef = worker;
       const gen = workerSeq;
       serializeTextures(out.tex || {}, function (texDescs, transfer) {
-        if (!mounted || worker !== wRef || gen !== workerSeq || !texDescs) {
+        if (outOwned) releaseBuildEntry(out);
+        const stale = !mounted || m !== mode || bakeGen !== artGen || worker !== wRef || gen !== workerSeq;
+        if (stale || !texDescs) {
           closeSerializedTextures(texDescs);
-          done('', !mounted || worker !== wRef || gen !== workerSeq);
+          done('', stale);
           return;
         }
         const reqId = ++workerArtSeq;
@@ -2412,7 +2441,7 @@
       if (attr(rootEl, 'data-ag-scene-art') !== spec.id) rootEl.setAttribute('data-ag-scene-art', spec.id);
     }
 
-    function clearArt() {
+    function cancelArtSchedule() {
       if (artTimer && win) {
         try { win.clearTimeout(artTimer); } catch (e) {}
       }
@@ -2421,6 +2450,10 @@
         try { win.cancelIdleCallback(artIdleId); } catch (e) {}
       }
       artIdleId = 0;
+    }
+
+    function clearArt() {
+      cancelArtSchedule();
       artAppliedKey = '';
       artAppliedMode = '';
       lastSidebarArtPos = '';
@@ -2434,60 +2467,60 @@
 
     function scheduleArt() {
       if (!mounted || !doc || !win || typeof win.setTimeout !== 'function' || isPluginContext()) return;
+      artWantedMode = mode;
       if (artCache.get(mode)) {
         applyArt();
         return;
       }
       if (artTimer || artIdleId || artBusy) return;
+      const schedGen = artGen;
       artTimer = win.setTimeout(function () {
         artTimer = 0;
-        if (!mounted) return;
-        const m = mode;
+        if (!mounted || schedGen !== artGen) return;
         const run = function () {
           artIdleId = 0;
-          if (!mounted || artCache.get(m)) return;
-          const art = computeArtSize();
-          const artKey = artCache.key(m);
-          if (worker && workerReady && !modeNeedsPrepass(m)) {
-            artBusy = true;
-            requestWorkerArt(m, art, function (url, aborted) {
-              artBusy = false;
-              if (!mounted) {
-                revokeBlobUrl(url);
-                return;
-              }
-              if (url) {
-                artCache.set(m, url, artKey);
-                if (m === mode && artKey === artCache.key(mode)) applyArt();
-                else scheduleArt();
-              } else if (!aborted && !glFailed && !lostAt && !hasBrowserHole()) {
-                artBusy = true;
-                renderStill(m, art, function (fbUrl) {
-                  artBusy = false;
-                  if (!mounted) {
-                    revokeBlobUrl(fbUrl);
-                    return;
-                  }
-                  if (!fbUrl) return;
-                  artCache.set(m, fbUrl, artKey);
-                  if (m === mode && artKey === artCache.key(mode)) applyArt();
-                  else scheduleArt();
-                });
-              }
-            });
+          if (!mounted || schedGen !== artGen) return;
+          const m = mode;
+          if (artCache.get(m)) {
+            applyArt();
             return;
           }
-          artBusy = true;
-          renderStill(m, art, function (url) {
+          const bakeGen = artGen;
+          const art = computeArtSize();
+          const artKey = artCache.key(m);
+          const settle = function (url, allowFallback, aborted) {
             artBusy = false;
             if (!mounted) {
               revokeBlobUrl(url);
               return;
             }
-            if (!url) return;
-            artCache.set(m, url, artKey);
-            if (m === mode && artKey === artCache.key(mode)) applyArt();
-            else scheduleArt();
+            if (url) {
+              artCache.set(m, url, artKey);
+              if (m === mode && artKey === artCache.key(mode)) {
+                applyArt();
+                return;
+              }
+            } else if (allowFallback && !aborted && m === mode && bakeGen === artGen && !glFailed && !lostAt && !hasBrowserHole()) {
+              artBusy = true;
+              renderStill(m, art, bakeGen, function (fbUrl, fbAborted) {
+                settle(fbUrl, false, Boolean(fbAborted));
+              });
+              return;
+            }
+            if (mounted && (url || bakeGen !== artGen || m !== mode || artWantedMode !== m || (aborted && !artCache.get(mode)))) {
+              scheduleArt();
+            }
+          };
+          if (worker && workerReady && !modeNeedsPrepass(m)) {
+            artBusy = true;
+            requestWorkerArt(m, art, bakeGen, function (url, aborted) {
+              settle(url, true, Boolean(aborted));
+            });
+            return;
+          }
+          artBusy = true;
+          renderStill(m, art, bakeGen, function (url, aborted) {
+            settle(url, false, Boolean(aborted));
           });
         };
         if (typeof win.requestIdleCallback === 'function') artIdleId = win.requestIdleCallback(run, { timeout: 2500 });
@@ -2521,7 +2554,11 @@
     function update(next) {
       const prevMode = mode;
       if (next === 'dark' || next === 'light') mode = next;
-      if (mode !== prevMode) flushRetiring();
+      if (mode !== prevMode) {
+        artGen++;
+        cancelArtSchedule();
+        flushRetiring();
+      }
       if (mode !== prevMode && canvas && shown) {
         shown = false;
         canvas.style.transition = 'none';
@@ -2538,6 +2575,8 @@
     function unmount() {
       mounted = false;
       lastBlockReason = '';
+      artGen++;
+      artWantedMode = '';
       artBusy = false;
       dialogPaused = false;
       clearLostRetryTimer();

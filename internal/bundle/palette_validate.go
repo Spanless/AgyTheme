@@ -132,6 +132,13 @@ func defaultModeSuccessColor(isDark bool) string {
 	return "#046C4E"
 }
 
+const (
+	minLightModeBgL    = 65.0
+	maxDarkModeBgL     = 35.0
+	minCorePairDeltaL  = 0.8
+	minNonTextContrast = 3.0
+)
+
 func validateModePalette(id, mode string, m ModePalette) error {
 	isDark := mode == "dark"
 	coreSurfaces := [8]struct {
@@ -206,12 +213,27 @@ func validateModePalette(id, mode string, m ModePalette) error {
 	}{
 		{"surfaces.sidebarHover", m.Surfaces.SidebarHover},
 		{"surfaces.sidebarSelected", m.Surfaces.SidebarSelected},
+		{"surfaces.sidebarRaised", m.Surfaces.SidebarRaised},
+		{"surfaces.sidebarRaisedHover", m.Surfaces.SidebarRaisedHover},
 		{"surfaces.menuBg", m.Surfaces.MenuBg},
 		{"surfaces.menuHover", m.Surfaces.MenuHover},
+		{"surfaces.menuSelected", m.Surfaces.MenuSelected},
+		{"surfaces.tooltipBg", m.Surfaces.TooltipBg},
+		{"surfaces.dialogBg", m.Surfaces.DialogBg},
+		{"surfaces.dialogSidebar", m.Surfaces.DialogSidebar},
+		{"surfaces.dialogCard", m.Surfaces.DialogCard},
+		{"surfaces.controlBg", m.Surfaces.ControlBg},
+		{"surfaces.controlHoverBg", m.Surfaces.ControlHoverBg},
+		{"surfaces.segTrack", m.Surfaces.SegTrack},
+		{"surfaces.segActiveBg", m.Surfaces.SegActiveBg},
+		{"surfaces.choiceBg", m.Surfaces.ChoiceBg},
+		{"surfaces.choiceHoverBg", m.Surfaces.ChoiceHoverBg},
+		{"surfaces.choiceSelectedBg", m.Surfaces.ChoiceSelectedBg},
 		{"surfaces.composer", m.Surfaces.Composer},
 		{"surfaces.composerTop", m.Surfaces.ComposerTop},
 		{"surfaces.composerCtrlHover", m.Surfaces.ComposerCtrlHover},
 		{"surfaces.codeBlock", m.Surfaces.CodeBlock},
+		{"surfaces.codeBlockHeader", m.Surfaces.CodeBlockHeader},
 		{"surfaces.userBubble", m.Surfaces.UserBubble},
 		{"surfaces.inlineCodeBg", m.Surfaces.InlineCodeBg},
 		{"surfaces.blockquoteBg", m.Surfaces.BlockquoteBg},
@@ -234,6 +256,9 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		{"shadows.composer", m.Shadows.Composer},
 		{"shadows.composerFocus", m.Shadows.ComposerFocus},
 		{"shadows.menu", m.Shadows.Menu},
+		{"shadows.tooltip", m.Shadows.Tooltip},
+		{"shadows.segActive", m.Shadows.SegActive},
+		{"shadows.choiceSelected", m.Shadows.ChoiceSelected},
 		{"shadows.send", m.Shadows.Send},
 		{"shadows.sendHover", m.Shadows.SendHover},
 		{"shadows.sendActive", m.Shadows.SendActive},
@@ -263,6 +288,14 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		{"controls.scrollbarActive", m.Controls.ScrollbarActive},
 		{"controls.menuBackdrop", m.Controls.MenuBackdrop},
 		{"controls.menuCheckColor", m.Controls.MenuCheckColor},
+		{"controls.segActiveFg", m.Controls.SegActiveFg},
+		{"controls.choiceSelectedFg", m.Controls.ChoiceSelectedFg},
+		{"controls.switchTrackBg", m.Controls.SwitchTrackBg},
+		{"controls.switchThumbBg", m.Controls.SwitchThumbBg},
+		{"controls.switchCheckedBg", m.Controls.SwitchCheckedBg},
+		{"controls.sliderTrackBg", m.Controls.SliderTrackBg},
+		{"controls.sliderFillBg", m.Controls.SliderFillBg},
+		{"controls.focusBg", m.Controls.FocusBg},
 		{"markdown.lineHeight", m.Markdown.LineHeight},
 		{"markdown.tracking", m.Markdown.Tracking},
 		{"markdown.headingFont", m.Markdown.HeadingFont},
@@ -274,15 +307,22 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		{"markdown.hrBg", m.Markdown.HrBg},
 		{"markdown.linkUnderline", m.Markdown.LinkUnderline},
 		{"markdown.linkOffset", m.Markdown.LinkOffset},
+		{"markdown.linkDecorationStyle", m.Markdown.LinkDecorationStyle},
 		{"markdown.markerColor", m.Markdown.MarkerColor},
 		{"markdown.quoteRadius", m.Markdown.QuoteRadius},
 		{"markdown.quotePadding", m.Markdown.QuotePadding},
+		{"markdown.quoteFont", m.Markdown.QuoteFont},
+		{"markdown.quoteStyle", m.Markdown.QuoteStyle},
 		{"markdown.preRadius", m.Markdown.PreRadius},
 		{"markdown.codeRadius", m.Markdown.CodeRadius},
 		{"markdown.tableRadius", m.Markdown.TableRadius},
 		{"markdown.tableStripe", m.Markdown.TableStripe},
 		{"markdown.tableRowHover", m.Markdown.TableRowHover},
 		{"markdown.tableRuleStrong", m.Markdown.TableRuleStrong},
+		{"markdown.tableHeadWeight", m.Markdown.TableHeadWeight},
+		{"markdown.tableCellPadding", m.Markdown.TableCellPadding},
+		{"markdown.tableHeadTransform", m.Markdown.TableHeadTransform},
+		{"markdown.tableHeadTracking", m.Markdown.TableHeadTracking},
 		{"markdown.preShadow", m.Markdown.PreShadow},
 		{"markdown.greetingFont", m.Markdown.GreetingFont},
 		{"markdown.greetingWeight", m.Markdown.GreetingWeight},
@@ -360,6 +400,7 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		{"studio.hover", m.Studio.Hover},
 		{"studio.hoverBlock", m.Studio.HoverBlock},
 		{"studio.track", m.Studio.Track},
+		{"studio.swThumbBg", m.Studio.SwThumbBg},
 		{"studio.btnBg", m.Studio.BtnBg},
 		{"studio.btnHoverBg", m.Studio.BtnHoverBg},
 		{"studio.groupShadow", m.Studio.GroupShadow},
@@ -392,6 +433,94 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		}
 	}
 
+	bgR, bgG, bgB, _ := parseOpaqueHex(m.Surfaces.Background)
+	cardR, cardG, cardB, _ := parseOpaqueHex(m.Surfaces.Card)
+	bgL := cieLightnessRGB(bgR, bgG, bgB)
+	cardL := cieLightnessRGB(cardR, cardG, cardB)
+
+	// Universal mode polarity safety rail: prevent light/dark theme inversion.
+	if !isDark && bgL < minLightModeBgL {
+		return fmt.Errorf("theme %q (%s) surfaces.background L*=%.1f is too dark for light mode (expected >= %.0f)",
+			id, mode, bgL, minLightModeBgL)
+	}
+	if isDark && bgL > maxDarkModeBgL {
+		return fmt.Errorf("theme %q (%s) surfaces.background L*=%.1f is too light for dark mode (expected <= %.0f)",
+			id, mode, bgL, maxDarkModeBgL)
+	}
+
+	// Non-collapsed core surface pairs: ensure baseline separation without constraining creative palettes.
+	corePairs := []struct {
+		nameA, valA string
+		nameB, valB string
+	}{
+		{"surfaces.shell", m.Surfaces.Shell, "surfaces.background", m.Surfaces.Background},
+		{"surfaces.background", m.Surfaces.Background, "surfaces.card", m.Surfaces.Card},
+		{"surfaces.background", m.Surfaces.Background, "surfaces.secondary", m.Surfaces.Secondary},
+		{"surfaces.sidebarMuted", m.Surfaces.SidebarMuted, "surfaces.sidebarSecondary", m.Surfaces.SidebarSecondary},
+	}
+	for _, pair := range corePairs {
+		r1, g1, b1, ok1 := resolveRGBOver(pair.valA, bgR, bgG, bgB)
+		r2, g2, b2, ok2 := resolveRGBOver(pair.valB, bgR, bgG, bgB)
+		if !ok1 || !ok2 {
+			continue
+		}
+		if dL := math.Abs(cieLightnessRGB(r1, g1, b1) - cieLightnessRGB(r2, g2, b2)); dL < minCorePairDeltaL {
+			return fmt.Errorf("theme %q (%s) %s and %s collapse in lightness (|ΔL*|=%.2f < %.1f: %s vs %s)",
+				id, mode, pair.nameA, pair.nameB, dL, minCorePairDeltaL, pair.valA, pair.valB)
+		}
+	}
+
+	// Floating elevation sanity: floating popovers, menus, and tooltips must not sink below card.
+	floatingSurfaces := []struct {
+		name string
+		val  string
+	}{
+		{"surfaces.popover", m.Surfaces.Popover},
+		{"surfaces.menuBg", m.Surfaces.MenuBg},
+		{"dock.ttBg", m.Dock.TtBg},
+	}
+	for _, fs := range floatingSurfaces {
+		if strings.TrimSpace(fs.val) == "" {
+			continue
+		}
+		fr, fgC, fb, ok := resolveRGBOver(fs.val, bgR, bgG, bgB)
+		if !ok {
+			continue
+		}
+		if floatL := cieLightnessRGB(fr, fgC, fb); floatL < cardL {
+			return fmt.Errorf("theme %q (%s) floating %s L*=%.1f sinks below surfaces.card L*=%.1f (%s vs %s)",
+				id, mode, fs.name, floatL, cardL, fs.val, m.Surfaces.Card)
+		}
+	}
+
+	// Non-identical Dock interactive states when both hover and active are declared.
+	dkBaseR, dkBaseG, dkBaseB := bgR, bgG, bgB
+	if dr, dg, db, ok := resolveRGBOver(m.Dock.CardBg, bgR, bgG, bgB); ok {
+		dkBaseR, dkBaseG, dkBaseB = dr, dg, db
+	}
+	dockStatePairs := []struct {
+		nameA, valA string
+		nameB, valB string
+	}{
+		{"dock.rowHoverBg", m.Dock.RowHoverBg, "dock.rowActiveBg", m.Dock.RowActiveBg},
+		{"dock.pillHoverBg", m.Dock.PillHoverBg, "dock.pillActiveBg", m.Dock.PillActiveBg},
+	}
+	for _, pair := range dockStatePairs {
+		a := strings.TrimSpace(pair.valA)
+		b := strings.TrimSpace(pair.valB)
+		if a == "" || b == "" {
+			continue
+		}
+		if strings.EqualFold(a, b) {
+			return fmt.Errorf("theme %q (%s) %s and %s must not be identical (%q)", id, mode, pair.nameA, pair.nameB, a)
+		}
+		r1, g1, b1, ok1 := resolveRGBOver(a, dkBaseR, dkBaseG, dkBaseB)
+		r2, g2, b2, ok2 := resolveRGBOver(b, dkBaseR, dkBaseG, dkBaseB)
+		if ok1 && ok2 && r1 == r2 && g1 == g2 && b1 == b2 {
+			return fmt.Errorf("theme %q (%s) %s and %s resolve to identical color (%s vs %s)", id, mode, pair.nameA, pair.nameB, a, b)
+		}
+	}
+
 	checkOpaque := func(label, fg, bg string) error {
 		ratio, ok := contrastRatioHex(fg, bg)
 		if !ok || ratio < MinWCAGContrast {
@@ -400,14 +529,33 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		}
 		return nil
 	}
-	checkTinted := func(label, fg, bg string, alpha float64) error {
-		fr, fgC, fb, ok1 := parseOpaqueHex(fg)
-		br, bgC, bb, ok2 := parseOpaqueHex(bg)
-		if !ok1 || !ok2 {
+	checkContrastOn := func(label, fg, bg string, baseR, baseG, baseB uint8, minRatio float64) error {
+		br, bgC, bb, okBg := resolveRGBOver(bg, baseR, baseG, baseB)
+		if !okBg {
 			return nil
 		}
-		mr, mg, mb := blendRGB(fr, fgC, fb, alpha, br, bgC, bb)
-		ratio := contrastRatioRGB(fr, fgC, fb, mr, mg, mb)
+		fr, fgC, fb, okFg := resolveRGBOver(fg, br, bgC, bb)
+		if !okFg {
+			return nil
+		}
+		if ratio := contrastRatioRGB(fr, fgC, fb, br, bgC, bb); ratio < minRatio {
+			return fmt.Errorf("theme %q (%s) %s contrast %.2f:1 is below %.1f:1 (%s on %s)",
+				id, mode, label, ratio, minRatio, fg, bg)
+		}
+		return nil
+	}
+	checkTinted := func(label, fg, bg string, alpha float64) error {
+		br, bgC, bb, ok2 := resolveRGBOver(bg, bgR, bgG, bgB)
+		if !ok2 {
+			return nil
+		}
+		fr, fgC, fb, fa, ok1 := parseRGBAColor(fg)
+		if !ok1 {
+			return nil
+		}
+		mr, mg, mb := blendRGB(fr, fgC, fb, alpha*fa, br, bgC, bb)
+		efr, efg, efb := blendRGB(fr, fgC, fb, fa, mr, mg, mb)
+		ratio := contrastRatioRGB(efr, efg, efb, mr, mg, mb)
 		if ratio < MinWCAGContrast {
 			return fmt.Errorf("theme %q (%s) %s contrast %.2f:1 is below WCAG AA %.1f:1 (%s on %.0f%% tint over %s)",
 				id, mode, label, ratio, MinWCAGContrast, fg, alpha*100, bg)
@@ -423,12 +571,81 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		{"ink.foreground vs surfaces.background", m.Ink.Foreground, m.Surfaces.Background},
 		{"ink.foreground vs surfaces.card", m.Ink.Foreground, m.Surfaces.Card},
 		{"ink.foreground vs surfaces.popover", m.Ink.Foreground, m.Surfaces.Popover},
+		{"ink.foreground vs surfaces.secondary", m.Ink.Foreground, m.Surfaces.Secondary},
+		{"ink.foreground vs surfaces.muted", m.Ink.Foreground, m.Surfaces.Muted},
+		{"ink.foreground vs surfaces.shell", m.Ink.Foreground, m.Surfaces.Shell},
+		{"ink.foreground vs surfaces.sidebarSecondary", m.Ink.Foreground, m.Surfaces.SidebarSecondary},
 		{"ink.secondary vs surfaces.background", m.Ink.Secondary, m.Surfaces.Background},
+		{"ink.secondary vs surfaces.secondary", m.Ink.Secondary, m.Surfaces.Secondary},
+		{"ink.secondary vs surfaces.muted", m.Ink.Secondary, m.Surfaces.Muted},
+		{"ink.secondary vs surfaces.shell", m.Ink.Secondary, m.Surfaces.Shell},
+		{"ink.secondary vs surfaces.sidebarSecondary", m.Ink.Secondary, m.Surfaces.SidebarSecondary},
 		{"brand.primaryForeground vs brand.primary", m.Brand.PrimaryForeground, m.Brand.Primary},
 		{"brand.accentForeground vs brand.accent", m.Brand.AccentForeground, m.Brand.Accent},
 	}
 	for _, pair := range contrastPairs {
 		if err := checkOpaque(pair.label, pair.fg, pair.bg); err != nil {
+			return err
+		}
+	}
+
+	// Optional dialog & control surface contrast when populated with parseable colors.
+	optionalTextSurfaces := []struct {
+		name string
+		val  string
+	}{
+		{"surfaces.dialogBg", m.Surfaces.DialogBg},
+		{"surfaces.dialogCard", m.Surfaces.DialogCard},
+		{"surfaces.controlBg", m.Surfaces.ControlBg},
+		{"surfaces.segActiveBg", m.Surfaces.SegActiveBg},
+		{"surfaces.choiceSelectedBg", m.Surfaces.ChoiceSelectedBg},
+	}
+	for _, surf := range optionalTextSurfaces {
+		if strings.TrimSpace(surf.val) == "" {
+			continue
+		}
+		if err := checkContrastOn("ink.foreground vs "+surf.name, m.Ink.Foreground, surf.val, bgR, bgG, bgB, MinWCAGContrast); err != nil {
+			return err
+		}
+		if err := checkContrastOn("ink.secondary vs "+surf.name, m.Ink.Secondary, surf.val, bgR, bgG, bgB, MinWCAGContrast); err != nil {
+			return err
+		}
+	}
+	if strings.TrimSpace(m.Controls.SegActiveFg) != "" && strings.TrimSpace(m.Surfaces.SegActiveBg) != "" {
+		if err := checkContrastOn("controls.segActiveFg vs surfaces.segActiveBg", m.Controls.SegActiveFg, m.Surfaces.SegActiveBg, bgR, bgG, bgB, MinWCAGContrast); err != nil {
+			return err
+		}
+	}
+	if strings.TrimSpace(m.Controls.ChoiceSelectedFg) != "" && strings.TrimSpace(m.Surfaces.ChoiceSelectedBg) != "" {
+		if err := checkContrastOn("controls.choiceSelectedFg vs surfaces.choiceSelectedBg", m.Controls.ChoiceSelectedFg, m.Surfaces.ChoiceSelectedBg, bgR, bgG, bgB, MinWCAGContrast); err != nil {
+			return err
+		}
+	}
+
+	// Universal gentle contrast rail for muted ink (>= 3.0; built-in themes enforce >= 4.5 in Tier B).
+	mutedSurfaces := []struct {
+		name string
+		val  string
+	}{
+		{"surfaces.background", m.Surfaces.Background},
+		{"surfaces.card", m.Surfaces.Card},
+		{"surfaces.dialogBg", m.Surfaces.DialogBg},
+	}
+	for _, surf := range mutedSurfaces {
+		if strings.TrimSpace(surf.val) == "" {
+			continue
+		}
+		if err := checkContrastOn("ink.muted vs "+surf.name, m.Ink.Muted, surf.val, bgR, bgG, bgB, minNonTextContrast); err != nil {
+			return err
+		}
+	}
+
+	// Icon accent readability (supports RGBA composited over background & card).
+	if strings.TrimSpace(m.Brand.IconAccent) != "" {
+		if err := checkContrastOn("brand.iconAccent vs surfaces.background", m.Brand.IconAccent, m.Surfaces.Background, bgR, bgG, bgB, minNonTextContrast); err != nil {
+			return err
+		}
+		if err := checkContrastOn("brand.iconAccent vs surfaces.card", m.Brand.IconAccent, m.Surfaces.Card, bgR, bgG, bgB, minNonTextContrast); err != nil {
 			return err
 		}
 	}
@@ -448,46 +665,55 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		return err
 	}
 	if bgRaw := strings.TrimSpace(m.Surfaces.InlineCodeBg); bgRaw != "" {
-		if br, bgC, bb, alpha, ok := parseRGBAColor(bgRaw); ok {
-			cr, cg, cb, _ := parseOpaqueHex(m.Surfaces.Card)
-			effR, effG, effB := blendRGB(br, bgC, bb, alpha, cr, cg, cb)
-			fr, fgC, fb, _ := parseOpaqueHex(inlineCodeFg)
-			if ratio := contrastRatioRGB(fr, fgC, fb, effR, effG, effB); ratio < MinWCAGContrast {
-				return fmt.Errorf("theme %q (%s) ink.inlineCode vs surfaces.inlineCodeBg contrast %.2f:1 is below WCAG AA %.1f:1 (%s on %s over %s)",
-					id, mode, ratio, MinWCAGContrast, inlineCodeFg, bgRaw, m.Surfaces.Card)
-			}
+		if err := checkContrastOn("ink.inlineCode vs surfaces.inlineCodeBg", inlineCodeFg, bgRaw, cardR, cardG, cardB, MinWCAGContrast); err != nil {
+			return err
 		}
 	}
 
 	if menuBgRaw := strings.TrimSpace(m.Surfaces.MenuBg); menuBgRaw != "" {
-		if br, bgC, bb, alpha, ok := parseRGBAColor(menuBgRaw); ok {
-			cr, cg, cb, _ := parseOpaqueHex(m.Surfaces.Background)
-			effR, effG, effB := blendRGB(br, bgC, bb, alpha, cr, cg, cb)
-			fr, fgC, fb, _ := parseOpaqueHex(m.Ink.Foreground)
-			if ratio := contrastRatioRGB(fr, fgC, fb, effR, effG, effB); ratio < MinWCAGContrast {
-				return fmt.Errorf("theme %q (%s) ink.foreground vs surfaces.menuBg contrast %.2f:1 is below WCAG AA %.1f:1 (%s on %s)",
-					id, mode, ratio, MinWCAGContrast, m.Ink.Foreground, menuBgRaw)
-			}
+		if err := checkContrastOn("ink.foreground vs surfaces.menuBg", m.Ink.Foreground, menuBgRaw, bgR, bgG, bgB, MinWCAGContrast); err != nil {
+			return err
+		}
+	}
+
+	// Telemetry series readability vs dock card & dock root background (>= 3.0).
+	dkBg := pickStr(m.Dock.Bg, m.Extra["--ag-dk-bg"], m.Surfaces.Shell)
+	dkCardBg := pickStr(m.Dock.CardBg, m.Extra["--ag-dk-card-bg"], m.Surfaces.Background)
+	dkFrowBg := pickStr(m.Dock.FrowBg, m.Extra["--ag-dk-frow-bg"], m.Surfaces.Card)
+	telemetrySeries := []struct {
+		name string
+		val  string
+	}{
+		{"telemetry.cache", m.Telemetry.Cache},
+		{"telemetry.good", m.Telemetry.Good},
+		{"telemetry.fresh", m.Telemetry.Fresh},
+		{"telemetry.think", m.Telemetry.Think},
+		{"telemetry.resp", m.Telemetry.Resp},
+		{"telemetry.mcp", m.Telemetry.MCP},
+		{"telemetry.cp", m.Telemetry.CP},
+		{"telemetry.curve", m.Telemetry.Curve},
+	}
+	for _, ts := range telemetrySeries {
+		if strings.TrimSpace(ts.val) == "" {
+			continue
+		}
+		if err := checkContrastOn(ts.name+" vs dock.cardBg", ts.val, dkCardBg, bgR, bgG, bgB, minNonTextContrast); err != nil {
+			return err
+		}
+		if err := checkContrastOn(ts.name+" vs dock.bg", ts.val, dkBg, bgR, bgG, bgB, minNonTextContrast); err != nil {
+			return err
 		}
 	}
 
 	// Telemetry live chip, wait/error note, and good badge contrast over tinted surfaces.
 	ttBgRaw := pickStr(m.Dock.TtBg, m.Extra["--ag-tt-bg"], m.Surfaces.Popover)
 	ttCheckBg := m.Surfaces.Popover
-	if _, _, _, ok := parseOpaqueHex(ttBgRaw); ok {
+	if _, _, _, _, ok := parseRGBAColor(ttBgRaw); ok {
 		ttCheckBg = ttBgRaw
 		if strings.TrimSpace(m.Dock.TtBg) != "" {
-			if err := checkOpaque("ink.foreground vs dock.ttBg", m.Ink.Foreground, ttCheckBg); err != nil {
+			if err := checkContrastOn("ink.foreground vs dock.ttBg", m.Ink.Foreground, ttCheckBg, bgR, bgG, bgB, MinWCAGContrast); err != nil {
 				return err
 			}
-		}
-	} else if br, bgC, bb, alpha, ok := parseRGBAColor(ttBgRaw); ok {
-		cr, cg, cb, _ := parseOpaqueHex(m.Surfaces.Background)
-		effR, effG, effB := blendRGB(br, bgC, bb, alpha, cr, cg, cb)
-		fr, fgC, fb, _ := parseOpaqueHex(m.Ink.Foreground)
-		if ratio := contrastRatioRGB(fr, fgC, fb, effR, effG, effB); ratio < MinWCAGContrast {
-			return fmt.Errorf("theme %q (%s) ink.foreground vs dock.ttBg contrast %.2f:1 is below WCAG AA %.1f:1 (%s on %s)",
-				id, mode, ratio, MinWCAGContrast, m.Ink.Foreground, ttBgRaw)
 		}
 	}
 	accentTint := 0.11
@@ -502,8 +728,6 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		return err
 	}
 	warnCol := pickStr(m.Brand.Warning, defaultModeWarnColor(isDark))
-	dkCardBg := pickStr(m.Dock.CardBg, m.Extra["--ag-dk-card-bg"], m.Surfaces.Background)
-	dkFrowBg := pickStr(m.Dock.FrowBg, m.Extra["--ag-dk-frow-bg"], m.Surfaces.Card)
 	if err := checkTinted("telemetry warn note (brand.warning)", warnCol, ttCheckBg, 0.14); err != nil {
 		return err
 	}
@@ -512,8 +736,8 @@ func validateModePalette(id, mode string, m ModePalette) error {
 	}
 	okCol := pickStr(m.Brand.Success, defaultModeSuccessColor(isDark))
 	goodFg := pickStr(m.Telemetry.Good, m.Extra["--ag-c-good"], m.Telemetry.Cache, okCol)
-	if _, _, _, ok := parseOpaqueHex(goodFg); ok {
-		if err := checkOpaque("telemetry good text vs tooltip surface", goodFg, ttCheckBg); err != nil {
+	if _, _, _, _, ok := parseRGBAColor(goodFg); ok {
+		if err := checkContrastOn("telemetry good text vs tooltip surface", goodFg, ttCheckBg, bgR, bgG, bgB, MinWCAGContrast); err != nil {
 			return err
 		}
 		if err := checkTinted("telemetry good badge vs dkCardBg", goodFg, dkCardBg, 0.14); err != nil {
@@ -560,6 +784,27 @@ func parseRGBAColor(raw string) (r, g, b uint8, a float64, ok bool) {
 		alpha = af
 	}
 	return uint8(math.Round(rf)), uint8(math.Round(gf)), uint8(math.Round(bf)), alpha, true
+}
+
+func resolveRGBOver(raw string, baseR, baseG, baseB uint8) (uint8, uint8, uint8, bool) {
+	r, g, b, a, ok := parseRGBAColor(raw)
+	if !ok {
+		return 0, 0, 0, false
+	}
+	if a < 1.0 {
+		r, g, b = blendRGB(r, g, b, a, baseR, baseG, baseB)
+	}
+	return r, g, b, true
+}
+
+func cieLightnessRGB(r, g, b uint8) float64 {
+	y := relLuminance(r, g, b)
+	const epsilon = 216.0 / 24389.0
+	const kappa = 24389.0 / 27.0
+	if y <= epsilon {
+		return kappa * y
+	}
+	return 116.0*math.Cbrt(y) - 16.0
 }
 
 func blendRGB(fgR, fgG, fgB uint8, alpha float64, bgR, bgG, bgB uint8) (uint8, uint8, uint8) {

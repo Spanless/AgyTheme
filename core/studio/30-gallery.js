@@ -30,8 +30,10 @@
     return el;
   }
 
-  function applyPreviewSlotStyle(el, slot) {
+  function applyPreviewSlotStyle(el, slot, mode, isComposerSlot) {
     if (!el || !slot || typeof slot !== 'object' || !el.style) return false;
+    const modeKey = mode === 'dark' ? 'dark' : 'light';
+    const modeOverride = slot[modeKey] && typeof slot[modeKey] === 'object' ? slot[modeKey] : null;
     let applied = false;
     const map = [
       ['top', 'top'],
@@ -42,22 +44,67 @@
       ['height', 'height'],
       ['borderRadius', 'borderRadius'],
       ['background', 'background'],
-      ['image', 'backgroundImage'],
       ['opacity', 'opacity']
     ];
     for (let i = 0; i < map.length; i++) {
-      const val = slot[map[i][0]];
+      const key = map[i][0];
+      const prop = map[i][1];
+      const val =
+        modeOverride && typeof modeOverride[key] === 'string' && modeOverride[key].trim()
+          ? modeOverride[key]
+          : slot[key];
       if (typeof val === 'string' && val.trim()) {
-        el.style[map[i][1]] = val.trim();
+        el.style[prop] = val.trim();
         applied = true;
+      } else {
+        el.style[prop] = '';
+      }
+    }
+    const modeImg =
+      modeOverride && typeof modeOverride.image === 'string' && modeOverride.image.trim()
+        ? modeOverride.image.trim()
+        : '';
+    const baseImg = typeof slot.image === 'string' && slot.image.trim() ? slot.image.trim() : '';
+    if (isComposerSlot) {
+      if (modeImg) {
+        if (typeof el.style.removeProperty === 'function') el.style.removeProperty('--sk-slot-image');
+        el.style.backgroundImage = modeImg;
+        applied = true;
+      } else if (baseImg) {
+        el.style.backgroundImage = '';
+        if (baseImg.indexOf('--sk-crest-image') >= 0) {
+          if (typeof el.style.removeProperty === 'function') el.style.removeProperty('--sk-slot-image');
+          el.style.backgroundImage = baseImg;
+        } else if (typeof el.style.setProperty === 'function') {
+          el.style.setProperty('--sk-slot-image', baseImg);
+        } else {
+          el.style.backgroundImage = baseImg;
+        }
+        applied = true;
+      } else {
+        el.style.backgroundImage = '';
+        if (typeof el.style.removeProperty === 'function') el.style.removeProperty('--sk-slot-image');
+      }
+    } else {
+      const imgVal = modeImg || baseImg;
+      if (imgVal) {
+        el.style.backgroundImage = imgVal;
+        applied = true;
+      } else {
+        el.style.backgroundImage = '';
       }
     }
     return applied;
   }
 
   function hasCompiledPreviewTokens(themeId) {
-    if (!themeId || !document || !document.head || typeof document.head.querySelectorAll !== 'function') return false;
+    if (!themeId || !document) return false;
     const needle = '[data-scene-theme="' + themeId + '"]';
+    const previewEl = byId('ag-studio-preview-tokens');
+    if (previewEl) {
+      return (previewEl.textContent || '').indexOf(needle) >= 0;
+    }
+    if (!document.head || typeof document.head.querySelectorAll !== 'function') return false;
     const styles = document.head.querySelectorAll('style');
     for (let i = 0; i < styles.length; i++) {
       const txt = styles[i].textContent || '';
@@ -68,9 +115,15 @@
 
   function applyCustomStageFallbackVars(stageEl, themeObj, mode) {
     if (!stageEl || !themeObj || !stageEl.style || typeof stageEl.style.setProperty !== 'function') return;
-    // Preview tokens for all discovered built-in & user themes are compiled into head <style>;
+    // Preview tokens for all discovered built-in & user themes are compiled into #ag-studio-preview-tokens;
     // only fall back to swatch-derived inline vars if no compiled rule exists for this theme ID.
-    if (hasCompiledPreviewTokens(String(themeObj.id || ''))) return;
+    if (hasCompiledPreviewTokens(String(themeObj.id || ''))) {
+      if (typeof stageEl.style.removeProperty === 'function') {
+        const keys = ['--sk-shell', '--sk-bg', '--sk-composer', '--sk-accent', '--sk-send-bg', '--sk-send-fg'];
+        for (let i = 0; i < keys.length; i++) stageEl.style.removeProperty(keys[i]);
+      }
+      return;
+    }
     const sw = themeObj.swatches && Array.isArray(themeObj.swatches[mode]) ? themeObj.swatches[mode] : [];
     const accent = (themeObj.accent && themeObj.accent[mode]) || sw[3] || '';
     if (sw[0]) stageEl.style.setProperty('--sk-shell', sw[0]);
@@ -85,10 +138,12 @@
 
   // Authentic Antigravity Home UI skeleton overlaid cleanly on top of the live WebGL2 canvas:
   // frosted left sidebar + quiet upper-middle greeting + bottom-anchored composer island.
-  function buildStageSkeleton(themeObj) {
+  function buildStageSkeleton(themeObj, initialMode) {
     const preview = themeObj && themeObj.preview && typeof themeObj.preview === 'object' ? themeObj.preview : null;
     const skel = createEl('div', 'ag-st-skel');
     skel.setAttribute('aria-hidden', 'true');
+    let gSlot = null;
+    let cSlot = null;
 
     const sb = createEl('aside', 'ag-st-skel-sb');
     const sbTop = createEl('div', 'ag-st-skel-sb-top');
@@ -143,18 +198,22 @@
     const greet = createEl('div', 'ag-st-skel-greet');
     greet.appendChild(createEl('span', 'ag-st-skel-greet-text', '接下来做什么？'));
     if (preview && preview.greetingSlot) {
-      const gSlot = createEl('i', 'ag-st-skel-greeting-slot');
-      if (applyPreviewSlotStyle(gSlot, preview.greetingSlot)) {
+      gSlot = createEl('i', 'ag-st-skel-greeting-slot');
+      if (applyPreviewSlotStyle(gSlot, preview.greetingSlot, initialMode, false)) {
         greet.appendChild(gSlot);
+      } else {
+        gSlot = null;
       }
     }
     main.appendChild(greet);
 
     const composer = createEl('div', 'ag-st-skel-composer');
     if (preview && preview.composerSlot) {
-      const cSlot = createEl('div', 'ag-st-skel-composer-slot');
-      if (applyPreviewSlotStyle(cSlot, preview.composerSlot)) {
+      cSlot = createEl('div', 'ag-st-skel-composer-slot');
+      if (applyPreviewSlotStyle(cSlot, preview.composerSlot, initialMode, true)) {
         composer.appendChild(cSlot);
+      } else {
+        cSlot = null;
       }
     }
 
@@ -202,31 +261,51 @@
     main.appendChild(composer);
     skel.appendChild(sb);
     skel.appendChild(main);
+    skel.__agSyncSlots = (mode) => {
+      if (gSlot && preview && preview.greetingSlot) {
+        applyPreviewSlotStyle(gSlot, preview.greetingSlot, mode, false);
+      }
+      if (cSlot && preview && preview.composerSlot) {
+        applyPreviewSlotStyle(cSlot, preview.composerSlot, mode, true);
+      }
+    };
     return skel;
+  }
+
+  function findThemeDisplayName(id) {
+    for (let i = 0; i < st.themes.length; i++) {
+      const t = st.themes[i];
+      if (t && t.id === id) {
+        return (typeof t.name === 'string' && t.name.trim()) || id;
+      }
+    }
+    return id;
   }
 
   function renderThemeCard(t, index) {
     const id = String(t.id || '');
-    const active = id !== '' && id === st.activeTheme;
+    const themeEnabled = isStudioThemeEnabled();
+    const active = themeEnabled && id !== '' && id === st.activeTheme;
+    const queued = !themeEnabled && st.settingsLoaded && id !== '' && id === st.committedTheme;
     const cardMode = st.cardModes[id] === 'dark' || st.cardModes[id] === 'light' ? st.cardModes[id] : st.mode;
     st.cardModes[id] = cardMode;
 
     const displayName = (t && typeof t.name === 'string' && t.name.trim()) || id;
     const desc = (t && typeof t.description === 'string' && t.description.trim()) || '';
 
-    const card = createEl('article', 'ag-st-card' + (active ? ' is-active' : ''));
+    const card = createEl('article', 'ag-st-card' + (active ? ' is-active' : '') + (queued ? ' is-queued' : ''));
     card.setAttribute('role', 'button');
     card.tabIndex = 0;
     card.setAttribute('data-theme-id', id);
     card.setAttribute('data-active', active ? 'true' : 'false');
-    card.setAttribute('aria-pressed', active ? 'true' : 'false');
+    card.setAttribute('data-queued', queued ? 'true' : 'false');
+    card.setAttribute('aria-pressed', active || queued ? 'true' : 'false');
     card.setAttribute('aria-label', displayName);
 
     // Left: 16:10 live WebGL2 artwork canvas + authentic Antigravity Home UI skeleton
     const stage = createEl('div', 'ag-st-stage');
     stage.setAttribute('data-scene-theme', id);
     stage.setAttribute('data-scene-mode', cardMode);
-    stage.setAttribute('data-scene-border', t && t.borderless ? 'borderless' : 'hairline');
     stage.style.setProperty('--st-stage-fallback', resolveStageBackdrop(t, cardMode));
     applyCustomStageFallbackVars(stage, t, cardMode);
 
@@ -235,7 +314,8 @@
     mainCanvas.height = StudioSceneEngine.RENDER_H;
     mainCanvas.setAttribute('aria-hidden', 'true');
     stage.appendChild(mainCanvas);
-    stage.appendChild(buildStageSkeleton(t));
+    const skel = buildStageSkeleton(t, cardMode);
+    stage.appendChild(skel);
 
     // Right: Monograph editorial metadata + Light/Dark live thumbnail switchers
     const body = createEl('div', 'ag-st-card-body');
@@ -254,6 +334,7 @@
     activeBadge.appendChild(createEl('i'));
     activeBadge.appendChild(createEl('span', '', '使用中'));
     stateSlot.appendChild(activeBadge);
+    stateSlot.appendChild(createEl('span', 'ag-st-card-queued', '已选 · 待启用'));
     stateSlot.appendChild(createEl('span', 'ag-st-card-apply', '切换'));
     top.appendChild(stateSlot);
     body.appendChild(top);
@@ -279,6 +360,7 @@
       stage.setAttribute('data-scene-mode', m);
       stage.style.setProperty('--st-stage-fallback', resolveStageBackdrop(t, m));
       applyCustomStageFallbackVars(stage, t, m);
+      if (skel && typeof skel.__agSyncSlots === 'function') skel.__agSyncSlots(m);
       subEl.textContent = resolveCardSubtitle(t, m);
       for (let k = 0; k < thumbBtns.length; k++) {
         const on = thumbBtns[k].getAttribute('data-thumb-mode') === m;
@@ -437,14 +519,18 @@
   function syncGalleryActiveState() {
     const grid = dom.grid || byId('ag-st-grid');
     const cards = grid ? grid.children : document.querySelectorAll('.ag-st-card[data-theme-id]');
+    const themeEnabled = isStudioThemeEnabled();
     for (let i = 0; i < cards.length; i++) {
       const card = cards[i];
       const themeId = typeof card.getAttribute === 'function' ? card.getAttribute('data-theme-id') : null;
       if (!themeId) continue;
-      const on = themeId === st.activeTheme;
+      const on = themeEnabled && themeId === st.activeTheme;
+      const queued = !themeEnabled && st.settingsLoaded && themeId === st.committedTheme;
       card.classList.toggle('is-active', on);
+      card.classList.toggle('is-queued', queued);
       card.setAttribute('data-active', on ? 'true' : 'false');
-      card.setAttribute('aria-pressed', on ? 'true' : 'false');
+      card.setAttribute('data-queued', queued ? 'true' : 'false');
+      card.setAttribute('aria-pressed', on || queued ? 'true' : 'false');
     }
     syncThemeNotice();
   }
@@ -465,6 +551,11 @@
     const styleEl = document.getElementById('ag-theme-pack');
     const prevCss = styleEl && typeof styleEl.textContent === 'string' ? styleEl.textContent : '';
     const canApplyVisual = isStudioThemeEnabled();
+    if (st.settings && st.settings.config) {
+      const nextCfg = cloneConfig(st.settings.config);
+      nextCfg.theme = id;
+      st.settings = Object.assign({}, st.settings, { config: nextCfg });
+    }
     if (canApplyVisual) {
       st.activeTheme = id;
       syncGalleryActiveState();
@@ -474,6 +565,9 @@
         }
         fetchStudioThemeCss(id, '');
       }
+    } else {
+      st.committedTheme = id;
+      syncGalleryActiveState();
     }
 
     const seq = ++st.themeReqSeq;
@@ -487,17 +581,19 @@
           st.committedTheme = resolvedTheme;
           st.lastSettingsAt = Date.now();
           if (data && typeof data === 'object') {
-            st.settings = data;
-            st.settingsLoaded = true;
             if (typeof data.themeCss === 'string' && data.themeCss.trim() && !isHostCraftCss(data.themeCss)) {
               st.themeCssCache[resolvedTheme] = data.themeCss;
             }
           }
           if (seq !== st.themeReqSeq) return;
+          const enabledNow = isStudioThemeEnabled(data);
+          if (enabledNow) {
+            st.activeTheme = resolvedTheme;
+          }
           if (saveSeq === st.settingsSaveSeq) {
             applySettingsData(data, true);
           } else if (
-            isStudioThemeEnabled(data) &&
+            enabledNow &&
             st.activeTheme === resolvedTheme &&
             data &&
             typeof data.themeCss === 'string' &&
@@ -508,11 +604,29 @@
             }
             cacheAndApplyThemeCss(resolvedTheme, data.themeCss);
           }
+          if (!enabledNow) {
+            const name = findThemeDisplayName(resolvedTheme);
+            const masterOff = Boolean(data && data.config && data.config.enabled === false);
+            const modOff = Boolean(data && data.config && data.config.modules && data.config.modules.theme === false);
+            if (masterOff) {
+              showToast('已选定「' + name + '」，启用 AgyTheme 后生效', false);
+            } else if (modOff) {
+              showToast('已选定「' + name + '」，开启「主题外观」后生效', false);
+            } else {
+              showToast('已选定「' + name + '」', false);
+            }
+          }
         })
         .catch((err) => {
           if (seq !== st.themeReqSeq) return;
+          const rollbackTheme = prevTheme;
+          st.committedTheme = rollbackTheme;
+          if (st.settings && st.settings.config) {
+            const nextCfg = cloneConfig(st.settings.config);
+            nextCfg.theme = rollbackTheme;
+            st.settings = Object.assign({}, st.settings, { config: nextCfg });
+          }
           if (canApplyVisual && isStudioThemeEnabled()) {
-            const rollbackTheme = st.committedTheme || prevTheme;
             const rollbackCss = rollbackTheme && rollbackTheme === prevActiveTheme ? prevCss : '';
             st.activeTheme = rollbackTheme;
             if (document.documentElement) {
@@ -528,6 +642,8 @@
               setThemePackStyle(rollbackCss);
               scheduleAccentContrast();
             }
+          } else {
+            syncGalleryActiveState();
           }
           showToast((err && err.message) || '保存失败', true);
         });

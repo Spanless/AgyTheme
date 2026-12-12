@@ -13,7 +13,9 @@
       st.cardModes = Object.create(null);
       if (st.themes.length > 0) {
         st.themesSig = '';
-        if (document.hidden || st.tab !== 'gallery') {
+        if (!st.bootReady && mcpSdk) {
+          st.bootGalleryDeferred = true;
+        } else if (document.hidden || st.tab !== 'gallery') {
           st.galleryDirty = true;
         } else {
           st.galleryDirty = false;
@@ -58,15 +60,17 @@
   }
 
   function setPreviewTokensStyle(css) {
-    if (typeof css !== 'string' || !css.trim()) return;
+    if (typeof css !== 'string') return;
+    const nextCss = css.trim() ? css : '';
+    st.previewCssSig = hashString(nextCss);
     let styleEl = byId('ag-studio-preview-tokens');
-    if (!styleEl && document.head && typeof document.createElement === 'function') {
+    if (!styleEl && nextCss && document.head && typeof document.createElement === 'function') {
       styleEl = document.createElement('style');
       styleEl.id = 'ag-studio-preview-tokens';
       document.head.appendChild(styleEl);
     }
-    if (styleEl && styleEl.textContent !== css) {
-      styleEl.textContent = css;
+    if (styleEl && styleEl.textContent !== nextCss) {
+      styleEl.textContent = nextCss;
     }
   }
 
@@ -118,10 +122,19 @@
     callBackend('studio_get_theme_css', { theme: id })
       .then((res) => {
         const css = res && typeof res.css === 'string' ? res.css : typeof res === 'string' ? res : '';
+        const resolved = res && typeof res.theme === 'string' && res.theme.trim() ? res.theme.trim() : id;
         if (typeof css === 'string' && css.trim() && !isHostCraftCss(css)) {
-          st.themeCssCache[id] = css;
+          st.themeCssCache[resolved] = css;
           if (seq !== st.themeCssReqSeq || st.activeTheme !== id) return;
+          if (resolved !== id) {
+            st.activeTheme = resolved;
+            st.committedTheme = resolved;
+          }
+          if (document.documentElement) {
+            document.documentElement.setAttribute('data-ag-theme', resolved);
+          }
           setThemePackStyle(css);
+          if (resolved !== id) syncGalleryActiveState();
           scheduleAccentContrast();
         } else if (seq === st.themeCssReqSeq && st.activeTheme === id && safeFallback) {
           setThemePackStyle(safeFallback);
@@ -136,7 +149,7 @@
         scheduleAccentContrast();
       })
       .finally(() => {
-        if (st.themeCssPendingId === id) st.themeCssPendingId = '';
+        if (seq === st.themeCssReqSeq && st.themeCssPendingId === id) st.themeCssPendingId = '';
       });
   }
 
@@ -208,6 +221,9 @@
       } else {
         StudioSceneEngine.resumeQueue();
       }
+      if (!skipRefresh) {
+        scheduleSettingsRefresh(1500);
+      }
     }
     if (onSettings) {
       clearConfirmTimers();
@@ -251,8 +267,8 @@
 
   function syncThemeNotice() {
     const notice = dom.themeNotice || byId('ag-st-theme-notice');
+    const s = st.settings;
     if (notice) {
-      const s = st.settings;
       const masterOff = Boolean(s && s.config && s.config.enabled === false);
       const themeOff = st.settingsLoaded && !isStudioThemeEnabled();
       const cdpDisconnected = Boolean(st.doctor && st.doctor.cdpReachable === false);
@@ -266,6 +282,27 @@
         }
       }
       notice.hidden = !(themeOff || (st.settingsLoaded && cdpDisconnected));
+    }
+    const errBanner = dom.themeErrorsBanner || byId('ag-st-theme-errors');
+    if (errBanner) {
+      const errs = s && Array.isArray(s.themeErrors) ? s.themeErrors : [];
+      if (errs.length === 0) {
+        errBanner.hidden = true;
+      } else {
+        errBanner.hidden = false;
+        if (dom.themeErrorsTitle) {
+          dom.themeErrorsTitle.textContent =
+            errs.length === 1 ? '1 个自定义主题加载失败' : errs.length + ' 个自定义主题加载失败';
+        }
+        if (dom.themeErrorsList) {
+          clearChildren(dom.themeErrorsList);
+          for (let i = 0; i < errs.length; i++) {
+            const item = errs[i] || {};
+            const line = (item.id ? String(item.id) + '：' : '') + (item.error ? String(item.error) : '格式无效');
+            dom.themeErrorsList.appendChild(createEl('div', 'ag-st-notice-item', line));
+          }
+        }
+      }
     }
   }
 
@@ -411,14 +448,38 @@
       tip,
       row: opts.row || null,
       sec: opts.sec || null,
+      defaultUp: Boolean(opts.up),
       pinned: false
     };
     dom.hintEntries.push(entry);
     return anchor;
   }
 
+  function positionHintTip(entry) {
+    if (!entry || !entry.anchor || !entry.tip) return;
+    if (typeof entry.anchor.getBoundingClientRect !== 'function') return;
+    const r = entry.anchor.getBoundingClientRect();
+    const vw = (document.documentElement && document.documentElement.clientWidth) || window.innerWidth || 0;
+    const vh = (document.documentElement && document.documentElement.clientHeight) || window.innerHeight || 0;
+    const tipW = entry.tip.offsetWidth || Math.min(300, Math.max(180, vw - 44));
+    const tipH = entry.tip.offsetHeight || 68;
+    const spaceRight = vw - (r.left - 6);
+    const spaceLeft = r.right + 6;
+    const flipRight = vw > 0 && spaceRight < tipW + 12 && spaceLeft > spaceRight;
+    entry.tip.classList.toggle('is-right', flipRight);
+    let flipUp = Boolean(entry.defaultUp);
+    if (vh > 0) {
+      const spaceBelow = vh - r.bottom - 12;
+      const spaceAbove = r.top - 12;
+      if (flipUp && spaceAbove < tipH && spaceBelow > spaceAbove) flipUp = false;
+      else if (!flipUp && spaceBelow < tipH && spaceAbove > spaceBelow) flipUp = true;
+    }
+    entry.tip.classList.toggle('is-up', flipUp);
+  }
+
   function setHintOpen(entry, open) {
     if (!entry) return;
+    if (open) positionHintTip(entry);
     entry.anchor.classList.toggle('is-open', open);
     entry.tip.classList.toggle('is-show', open);
     if (entry.row) entry.row.classList.toggle('is-tip-open', open);
@@ -545,6 +606,22 @@
     noticeBtn.type = 'button';
     themeNotice.appendChild(noticeBtn);
     galleryPanel.appendChild(themeNotice);
+
+    const themeErrorsBanner = createEl('div', 'ag-st-notice is-err');
+    themeErrorsBanner.id = 'ag-st-theme-errors';
+    themeErrorsBanner.setAttribute('role', 'alert');
+    themeErrorsBanner.hidden = true;
+    const themeErrorsBody = createEl('div', 'ag-st-notice-body');
+    const themeErrorsTitle = createEl('div', 'ag-st-notice-title', '');
+    const themeErrorsList = createEl('div', 'ag-st-notice-list');
+    themeErrorsBody.appendChild(themeErrorsTitle);
+    themeErrorsBody.appendChild(themeErrorsList);
+    const themeErrorsDirBtn = createEl('button', 'ag-st-text-btn', '打开主题目录');
+    themeErrorsDirBtn.id = 'ag-st-errors-dir-btn';
+    themeErrorsDirBtn.type = 'button';
+    themeErrorsBanner.appendChild(themeErrorsBody);
+    themeErrorsBanner.appendChild(themeErrorsDirBtn);
+    galleryPanel.appendChild(themeErrorsBanner);
 
     const grid = createEl('div', 'ag-st-grid');
     grid.id = 'ag-st-grid';
@@ -986,6 +1063,10 @@
     dom.tabBtns = [tabGallery, tabSettings];
     dom.themeNotice = themeNotice;
     dom.themeNoticeText = themeNoticeText;
+    dom.themeErrorsBanner = themeErrorsBanner;
+    dom.themeErrorsTitle = themeErrorsTitle;
+    dom.themeErrorsList = themeErrorsList;
+    dom.themeErrorsDirBtn = themeErrorsDirBtn;
     dom.galleryPanel = galleryPanel;
     dom.settingsPanel = settingsPanel;
     dom.secDisplay = secDisplay;

@@ -44,8 +44,9 @@ func startConfigWatcher(dirs []string, onChange func(), _ ...string) (func(), bo
 			}
 		}
 	}
-	syncThemeSubdirs := func() {
+	syncDirWatches := func() {
 		for _, dir := range dirs {
+			addWatch(dir, true)
 			if filepath.Base(filepath.Clean(dir)) != "user" {
 				continue
 			}
@@ -60,10 +61,7 @@ func startConfigWatcher(dirs []string, onChange func(), _ ...string) (func(), bo
 			}
 		}
 	}
-	for _, dir := range dirs {
-		addWatch(dir, false)
-	}
-	syncThemeSubdirs()
+	syncDirWatches()
 	if watched == 0 {
 		_ = unix.Close(ifd)
 		return func() {}, false
@@ -143,7 +141,7 @@ func startConfigWatcher(dirs []string, onChange func(), _ ...string) (func(), bo
 			if !gotEvent {
 				continue
 			}
-			syncThemeSubdirs()
+			syncDirWatches()
 			// Coalesce atomic temp-write + rename bursts into one Sync wake.
 			debounceMu.Lock()
 			if debounce != nil {

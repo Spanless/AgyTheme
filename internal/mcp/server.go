@@ -330,20 +330,16 @@ func (s *Server) handleResourcesList() map[string]any {
 }
 
 func (s *Server) studioHTMLWithBoot() string {
-	var base string
-	if s.API != nil {
-		base = string(s.studioPage().MCPBytesWithSource(s.API.ThemeSource()))
-	} else {
-		base = string(s.studioPage().MCPBytes())
-	}
 	if s.API == nil {
-		return base
+		return string(s.studioPage().MCPBytes())
 	}
-	settings := s.API.ReadSettings()
+	snap := s.API.ReadStudioSnapshot()
+	base := string(s.studioPage().MCPBytesWithSnapshot(snap.Source, snap.Packs, snap.PreviewCSS))
+	// Preview tokens are already embedded once inside <style id="ag-studio-preview-tokens">;
+	// omit previewCss from boot payload to avoid duplicate parsing/stale override layers.
 	boot := map[string]any{
-		"settings":   settings,
-		"themeCss":   s.API.ReadThemeCSS(settings.Config.Theme, "studio"),
-		"previewCss": s.API.ReadStudioPreviewCSS(),
+		"settings": snap.Settings,
+		"themeCss": snap.ThemeCSS,
 	}
 	// Standard json.Marshal escapes <, >, & and line separators so inline script injection stays safe.
 	raw, err := json.Marshal(boot)
@@ -554,27 +550,26 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		if strings.TrimSpace(args.Tab) == "settings" {
 			tab = "settings"
 		}
-		settings := api.ReadSettings()
-		themeCSS := api.ReadThemeCSS(settings.Config.Theme, "studio")
+		snap := api.ReadStudioSnapshot()
 		payload := map[string]any{
 			"tab":        tab,
-			"settings":   settings,
-			"themeCss":   themeCSS,
-			"previewCss": api.ReadStudioPreviewCSS(),
+			"settings":   snap.Settings,
+			"themeCss":   snap.ThemeCSS,
+			"previewCss": snap.PreviewCSS,
 		}
 		// Skip CDP network probe on gallery open; Settings tab fetches doctor lazily when opened.
 		if tab == "settings" {
 			payload["doctor"] = api.DoctorStatus()
 		}
-		summary := fmt.Sprintf("AgyTheme Studio opened (theme=%s, tab=%s).", settings.Config.Theme, tab)
+		summary := fmt.Sprintf("AgyTheme Studio opened (theme=%s, tab=%s).", snap.Settings.Config.Theme, tab)
 		return structuredToolResult(payload, false, summary), nil, nil
 
 	case "studio_get_settings":
-		settings := api.ReadSettings()
+		snap := api.ReadStudioSnapshot()
 		res := studioSettingsResult{
-			SettingsView: settings,
-			ThemeCSS:     api.ReadThemeCSS(settings.Config.Theme, "studio"),
-			PreviewCSS:   api.ReadStudioPreviewCSS(),
+			SettingsView: snap.Settings,
+			ThemeCSS:     snap.ThemeCSS,
+			PreviewCSS:   snap.PreviewCSS,
 		}
 		return structuredToolResult(res, false, ""), nil, nil
 
@@ -585,14 +580,14 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 				return structuredToolResult(map[string]any{"error": "无效的请求格式"}, true, ""), nil, nil
 			}
 		}
-		settings, err := api.SaveSettings(patch)
+		snap, err := api.SaveSettingsSnapshot(patch)
 		if err != nil {
 			return structuredToolResult(map[string]any{"error": err.Error()}, true, ""), nil, nil
 		}
 		res := studioSettingsResult{
-			SettingsView: settings,
-			ThemeCSS:     api.ReadThemeCSS(settings.Config.Theme, "studio"),
-			PreviewCSS:   api.ReadStudioPreviewCSS(),
+			SettingsView: snap.Settings,
+			ThemeCSS:     snap.ThemeCSS,
+			PreviewCSS:   snap.PreviewCSS,
 		}
 		return structuredToolResult(res, false, ""), nil, nil
 
@@ -603,13 +598,7 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		if len(p.Arguments) > 0 {
 			_ = json.Unmarshal(p.Arguments, &args)
 		}
-		tv := api.ReadThemes()
-		reqTheme := strings.TrimSpace(args.Theme)
-		resolved := tv.Active
-		if reqTheme != "" {
-			resolved = bundle.ResolveThemeIDFromManifests(reqTheme, tv.Themes)
-		}
-		css := api.ReadThemeCSS(resolved, "studio")
+		resolved, css := api.ReadThemeCSSResolved(args.Theme, "studio")
 		return structuredToolResult(map[string]any{"theme": resolved, "css": css}, false, ""), nil, nil
 
 	case "studio_doctor":

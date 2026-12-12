@@ -117,27 +117,42 @@ type ModePalette struct {
 }
 
 type PaletteSurfaces struct {
-	Shell             string `json:"shell"`
-	Background        string `json:"background"`
-	Card              string `json:"card"`
-	Popover           string `json:"popover"`
-	Secondary         string `json:"secondary"`
-	Muted             string `json:"muted"`
-	SidebarSecondary  string `json:"sidebarSecondary"`
-	SidebarMuted      string `json:"sidebarMuted"`
-	SidebarHover      string `json:"sidebarHover,omitempty"`
-	SidebarSelected   string `json:"sidebarSelected,omitempty"`
-	MenuBg            string `json:"menuBg,omitempty"`
-	MenuHover         string `json:"menuHover,omitempty"`
-	Composer          string `json:"composer,omitempty"`
-	ComposerTop       string `json:"composerTop,omitempty"`
-	ComposerCtrlHover string `json:"composerCtrlHover,omitempty"`
-	CodeBlock         string `json:"codeBlock,omitempty"`
-	UserBubble        string `json:"userBubble,omitempty"`
-	InlineCodeBg      string `json:"inlineCodeBg,omitempty"`
-	BlockquoteBg      string `json:"blockquoteBg,omitempty"`
-	TableHeadBg       string `json:"tableHeadBg,omitempty"`
-	Scrim             string `json:"scrim,omitempty"`
+	Shell              string `json:"shell"`
+	Background         string `json:"background"`
+	Card               string `json:"card"`
+	Popover            string `json:"popover"`
+	Secondary          string `json:"secondary"`
+	Muted              string `json:"muted"`
+	SidebarSecondary   string `json:"sidebarSecondary"`
+	SidebarMuted       string `json:"sidebarMuted"`
+	SidebarHover       string `json:"sidebarHover,omitempty"`
+	SidebarSelected    string `json:"sidebarSelected,omitempty"`
+	SidebarRaised      string `json:"sidebarRaised,omitempty"`
+	SidebarRaisedHover string `json:"sidebarRaisedHover,omitempty"`
+	MenuBg             string `json:"menuBg,omitempty"`
+	MenuHover          string `json:"menuHover,omitempty"`
+	MenuSelected       string `json:"menuSelected,omitempty"`
+	TooltipBg          string `json:"tooltipBg,omitempty"`
+	DialogBg           string `json:"dialogBg,omitempty"`
+	DialogSidebar      string `json:"dialogSidebar,omitempty"`
+	DialogCard         string `json:"dialogCard,omitempty"`
+	ControlBg          string `json:"controlBg,omitempty"`
+	ControlHoverBg     string `json:"controlHoverBg,omitempty"`
+	SegTrack           string `json:"segTrack,omitempty"`
+	SegActiveBg        string `json:"segActiveBg,omitempty"`
+	ChoiceBg           string `json:"choiceBg,omitempty"`
+	ChoiceHoverBg      string `json:"choiceHoverBg,omitempty"`
+	ChoiceSelectedBg   string `json:"choiceSelectedBg,omitempty"`
+	Composer           string `json:"composer,omitempty"`
+	ComposerTop        string `json:"composerTop,omitempty"`
+	ComposerCtrlHover  string `json:"composerCtrlHover,omitempty"`
+	CodeBlock          string `json:"codeBlock,omitempty"`
+	CodeBlockHeader    string `json:"codeBlockHeader,omitempty"`
+	UserBubble         string `json:"userBubble,omitempty"`
+	InlineCodeBg       string `json:"inlineCodeBg,omitempty"`
+	BlockquoteBg       string `json:"blockquoteBg,omitempty"`
+	TableHeadBg        string `json:"tableHeadBg,omitempty"`
+	Scrim              string `json:"scrim,omitempty"`
 }
 
 type PaletteControls struct {
@@ -167,35 +182,50 @@ type PaletteControls struct {
 	ScrollbarActive       string `json:"scrollbarActive,omitempty"`
 	MenuBackdrop          string `json:"menuBackdrop,omitempty"`
 	MenuCheckColor        string `json:"menuCheckColor,omitempty"`
+	SegActiveFg           string `json:"segActiveFg,omitempty"`
+	ChoiceSelectedFg      string `json:"choiceSelectedFg,omitempty"`
+	SwitchTrackBg         string `json:"switchTrackBg,omitempty"`
+	SwitchThumbBg         string `json:"switchThumbBg,omitempty"`
+	SwitchCheckedBg       string `json:"switchCheckedBg,omitempty"`
+	SliderTrackBg         string `json:"sliderTrackBg,omitempty"`
+	SliderFillBg          string `json:"sliderFillBg,omitempty"`
+	FocusBg               string `json:"focusBg,omitempty"`
 }
 
 type PaletteMarkdown struct {
-	LineHeight         string `json:"lineHeight,omitempty"`
-	Tracking           string `json:"tracking,omitempty"`
-	HeadingFont        string `json:"headingFont,omitempty"`
-	H1Tracking         string `json:"h1Tracking,omitempty"`
-	H2Tracking         string `json:"h2Tracking,omitempty"`
-	H3Tracking         string `json:"h3Tracking,omitempty"`
-	HeadingRule        string `json:"headingRule,omitempty"`
-	HrLine             string `json:"hrLine,omitempty"`
-	HrBg               string `json:"hrBg,omitempty"`
-	LinkUnderline      string `json:"linkUnderline,omitempty"`
-	LinkOffset         string `json:"linkOffset,omitempty"`
-	MarkerColor        string `json:"markerColor,omitempty"`
-	QuoteRadius        string `json:"quoteRadius,omitempty"`
-	QuotePadding       string `json:"quotePadding,omitempty"`
-	PreRadius          string `json:"preRadius,omitempty"`
-	CodeRadius         string `json:"codeRadius,omitempty"`
-	TableRadius        string `json:"tableRadius,omitempty"`
-	TableStripe        string `json:"tableStripe,omitempty"`
-	TableRowHover      string `json:"tableRowHover,omitempty"`
-	TableRuleStrong    string `json:"tableRuleStrong,omitempty"`
-	PreShadow          string `json:"preShadow,omitempty"`
-	GreetingFont       string `json:"greetingFont,omitempty"`
-	GreetingWeight     string `json:"greetingWeight,omitempty"`
-	GreetingTracking   string `json:"greetingTracking,omitempty"`
-	GreetingLineHeight string `json:"greetingLineHeight,omitempty"`
-	GreetingShadow     string `json:"greetingShadow,omitempty"`
+	LineHeight          string `json:"lineHeight,omitempty"`
+	Tracking            string `json:"tracking,omitempty"`
+	HeadingFont         string `json:"headingFont,omitempty"`
+	H1Tracking          string `json:"h1Tracking,omitempty"`
+	H2Tracking          string `json:"h2Tracking,omitempty"`
+	H3Tracking          string `json:"h3Tracking,omitempty"`
+	HeadingRule         string `json:"headingRule,omitempty"`
+	HrLine              string `json:"hrLine,omitempty"`
+	HrBg                string `json:"hrBg,omitempty"`
+	LinkUnderline       string `json:"linkUnderline,omitempty"`
+	LinkOffset          string `json:"linkOffset,omitempty"`
+	LinkDecorationStyle string `json:"linkDecorationStyle,omitempty"`
+	MarkerColor         string `json:"markerColor,omitempty"`
+	QuoteRadius         string `json:"quoteRadius,omitempty"`
+	QuotePadding        string `json:"quotePadding,omitempty"`
+	QuoteFont           string `json:"quoteFont,omitempty"`
+	QuoteStyle          string `json:"quoteStyle,omitempty"`
+	PreRadius           string `json:"preRadius,omitempty"`
+	CodeRadius          string `json:"codeRadius,omitempty"`
+	TableRadius         string `json:"tableRadius,omitempty"`
+	TableStripe         string `json:"tableStripe,omitempty"`
+	TableRowHover       string `json:"tableRowHover,omitempty"`
+	TableRuleStrong     string `json:"tableRuleStrong,omitempty"`
+	TableHeadWeight     string `json:"tableHeadWeight,omitempty"`
+	TableCellPadding    string `json:"tableCellPadding,omitempty"`
+	TableHeadTransform  string `json:"tableHeadTransform,omitempty"`
+	TableHeadTracking   string `json:"tableHeadTracking,omitempty"`
+	PreShadow           string `json:"preShadow,omitempty"`
+	GreetingFont        string `json:"greetingFont,omitempty"`
+	GreetingWeight      string `json:"greetingWeight,omitempty"`
+	GreetingTracking    string `json:"greetingTracking,omitempty"`
+	GreetingLineHeight  string `json:"greetingLineHeight,omitempty"`
+	GreetingShadow      string `json:"greetingShadow,omitempty"`
 }
 
 type PaletteTelemetryBars struct {
@@ -273,6 +303,7 @@ type PaletteStudio struct {
 	Hover            string `json:"hover,omitempty"`
 	HoverBlock       string `json:"hoverBlock,omitempty"`
 	Track            string `json:"track,omitempty"`
+	SwThumbBg        string `json:"swThumbBg,omitempty"`
 	BtnBg            string `json:"btnBg,omitempty"`
 	BtnHoverBg       string `json:"btnHoverBg,omitempty"`
 	GroupShadow      string `json:"groupShadow,omitempty"`
@@ -321,12 +352,15 @@ type PaletteBorders struct {
 }
 
 type PaletteShadows struct {
-	Composer      string `json:"composer,omitempty"`
-	ComposerFocus string `json:"composerFocus,omitempty"`
-	Menu          string `json:"menu,omitempty"`
-	Send          string `json:"send,omitempty"`
-	SendHover     string `json:"sendHover,omitempty"`
-	SendActive    string `json:"sendActive,omitempty"`
+	Composer       string `json:"composer,omitempty"`
+	ComposerFocus  string `json:"composerFocus,omitempty"`
+	Menu           string `json:"menu,omitempty"`
+	Tooltip        string `json:"tooltip,omitempty"`
+	SegActive      string `json:"segActive,omitempty"`
+	ChoiceSelected string `json:"choiceSelected,omitempty"`
+	Send           string `json:"send,omitempty"`
+	SendHover      string `json:"sendHover,omitempty"`
+	SendActive     string `json:"sendActive,omitempty"`
 }
 
 type PaletteTelemetry struct {

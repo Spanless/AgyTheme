@@ -45,6 +45,9 @@
     const staticProgramBySrc = Object.create(null);
     const staticCache = Object.create(null);
     const specs = Object.create(null);
+    const specHookApis = Object.create(null);
+    const specLastMode = Object.create(null);
+    const hookDisposers = Object.create(null);
     const buildCache = Object.create(null);
     const bitmapCache = Object.create(null);
     const surfaceCache = Object.create(null);
@@ -54,6 +57,7 @@
     const highQueue = [];
     const lowQueue = [];
     const queuedJobs = Object.create(null);
+    let customJsEnabled = true;
     let jobTimeout = 0;
     let jobRaf = 0;
     let disposed = false;
@@ -176,51 +180,114 @@
       return glCore.uploadTo(g, vao, packHolder, src, premul);
     }
 
-    function getSpec(themeId) {
-      if (Object.prototype.hasOwnProperty.call(specs, themeId)) return specs[themeId];
+    function createDisposerHelpers() {
+      return {
+        revoke(u) {
+          if (typeof u === 'string' && u.indexOf('blob:') === 0 && window.URL && typeof window.URL.revokeObjectURL === 'function') {
+            try { window.URL.revokeObjectURL(u); } catch (e) {}
+          }
+        },
+        zeroCanvas(c) {
+          if (c && typeof c === 'object' && typeof c.width === 'number' && typeof c.height === 'number') {
+            try { c.width = 0; c.height = 0; } catch (e) {}
+          }
+        }
+      };
+    }
+
+    function runThemeDisposers(themeId) {
+      const map = hookDisposers[themeId];
+      if (!map) return;
+      delete hookDisposers[themeId];
+      const helpers = createDisposerHelpers();
+      for (const k in map) {
+        if (Object.prototype.hasOwnProperty.call(map, k) && typeof map[k] === 'function') {
+          try { map[k](helpers); } catch (e) {}
+        }
+      }
+    }
+
+    function isUserThemeId(themeId) {
+      const t = findThemeObj(themeId);
+      return Boolean(t && t.source === 'user');
+    }
+
+    function syncSpecMode(themeId, mode, spec) {
+      if (!spec || typeof spec.onMode !== 'function') return;
+      const m = mode === 'dark' ? 'dark' : 'light';
+      if (specLastMode[themeId] === m) return;
+      specLastMode[themeId] = m;
+      try { spec.onMode(m, specHookApis[themeId]); } catch (e) {}
+    }
+
+    function getSpec(themeId, mode) {
+      if (!themeId) return null;
+      if (!customJsEnabled && isUserThemeId(themeId)) {
+        return null;
+      }
+      if (Object.prototype.hasOwnProperty.call(specs, themeId)) {
+        const existing = specs[themeId];
+        if (existing && mode) syncSpecMode(themeId, mode, existing);
+        return existing;
+      }
       const hooks = typeof window !== 'undefined' && window.__AG_STUDIO_SCENE_HOOKS__;
       const fn = hooks && typeof hooks[themeId] === 'function' ? hooks[themeId] : null;
       if (!fn) {
         specs[themeId] = null;
         return null;
       }
+      const initMode = mode === 'dark' || mode === 'light' ? mode : st.mode === 'dark' ? 'dark' : 'light';
       let captured = null;
       const hookApi = {
-        isMounted: () => !disposed,
-        requestSync: () => {
-          // Called when Washi's embedded Zhi Mang Xing WOFF2 calligraphy font finishes loading.
-          if (!disposed) {
-            const wantFull = bitmapTier[themeId + ':light'] !== 'thumb';
-            enqueue(themeId, 'light', true, true, wantFull, true);
+        isMounted: () => !disposed && specs[themeId] === captured,
+        requestSync: (reqMode) => {
+          if (disposed || specs[themeId] !== captured) return;
+          const modes = reqMode === 'dark' || reqMode === 'light' ? [reqMode] : ['light', 'dark'];
+          for (let i = 0; i < modes.length; i++) {
+            const m = modes[i];
+            const k = themeId + ':' + m;
+            if (reqMode || subscribers[k] || bitmapCache[k] || queuedJobs[k] || specLastMode[themeId] === m) {
+              const wantFull = bitmapTier[k] !== 'thumb';
+              enqueue(themeId, m, true, true, wantFull, true);
+            }
           }
         },
         mount() {},
         unmount() {},
-        setMode() {},
+        setMode(nextMode) {
+          syncSpecMode(themeId, nextMode, captured);
+        },
         sync() {}
       };
       try {
         fn({
           id: themeId,
           root: document.documentElement,
-          mode: 'light',
+          mode: initMode,
           isPluginFrame: true,
           blobUrl: (u) => u,
           setVar() {},
           removeVar() {},
-          registerDisposer() {},
+          registerDisposer(key, disposerFn) {
+            if (typeof key !== 'string' || !key || typeof disposerFn !== 'function') return;
+            if (!hookDisposers[themeId]) hookDisposers[themeId] = Object.create(null);
+            hookDisposers[themeId][key] = disposerFn;
+          },
           createLiveScene: (_c, spec) => {
             captured = spec || null;
             return hookApi;
           }
         });
-        if (captured && typeof captured.onMode === 'function') {
-          try { captured.onMode('light', hookApi); } catch (e) {}
-        }
       } catch (e) {
         captured = null;
       }
       specs[themeId] = captured;
+      if (captured) {
+        specHookApis[themeId] = hookApi;
+        syncSpecMode(themeId, initMode, captured);
+      } else {
+        runThemeDisposers(themeId);
+      }
       return captured;
     }
 
@@ -464,8 +531,6 @@
       // Recessed left shell rail (for thumbnail view without HTML overlay)
       ctx.fillStyle = shell;
       ctx.fillRect(0, 0, mainX, RENDER_H);
-      ctx.fillStyle = lightCanvas ? 'rgba(17,19,24,0.075)' : 'rgba(255,255,255,0.075)';
-      ctx.fillRect(mainX, 0, 1.5, RENDER_H);
 
       const railPad = 18;
       const rowW = mainX - railPad * 2;
@@ -518,11 +583,6 @@
       ctx.fillStyle = composer;
       ctx.fill();
       ctx.restore();
-
-      drawRoundedRect(ctx, islandX + 0.5, islandY + 0.5, islandW - 1, islandH - 1, 16);
-      ctx.strokeStyle = lightCanvas ? 'rgba(17,19,24,0.09)' : 'rgba(255,255,255,0.10)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
 
       // Top context chips + input line + bottom toolbar inside bottom composer
       drawRoundedRect(ctx, islandX + 18, islandY + 14, 42, 6, 3);
@@ -606,7 +666,7 @@
       if (!g || !list || list.length === 0) return;
       for (let i = 0; i < list.length; i++) {
         const item = list[i];
-        const sp = getSpec(item.themeId);
+        const sp = getSpec(item.themeId, item.mode);
         if (!sp) continue;
         // Static card snapshots use single-pass fragment shaders to halve compile cost and avoid RGBA16F FBO bakes.
         const entry = getProgram(g, item.themeId, item.mode, sp, false);
@@ -619,6 +679,7 @@
     }
 
     function renderWebGLOnce(g, themeId, mode, spec, timeVal, mouseX, mouseY, actVal, stillFlag, reusableTex, targetW, targetH) {
+      syncSpecMode(themeId, mode, spec);
       const rw = targetW || RENDER_W;
       const rh = targetH || RENDER_H;
       const split = !stillFlag && usesSplitPass(spec, mode);
@@ -790,7 +851,7 @@
       for (let i = 0; i < list.length; i++) {
         const job = list[i];
         const key = job.themeId + ':' + job.mode;
-        const spec = getSpec(job.themeId);
+        const spec = getSpec(job.themeId, job.mode);
         const g = spec ? ensureGl() : null;
         if (g && !prewarmed) {
           prewarmed = true;
@@ -1017,7 +1078,7 @@
         return;
       }
       const g = ensureGl();
-      const spec = getSpec(h.themeId);
+      const spec = getSpec(h.themeId, h.mode);
       if (!g || !spec) {
         stopHover();
         return;
@@ -1075,8 +1136,8 @@
     function bindStageHover(stageEl, canvasEl, themeId, getMode) {
       if (!stageEl || !canvasEl || typeof requestAnimationFrame !== 'function') return;
       stageEl.addEventListener('pointerenter', () => {
-        if (disposed || reducedMotion() || !getSpec(themeId)) return;
         const mode = getMode();
+        if (disposed || reducedMotion() || !getSpec(themeId, mode)) return;
         if (!bitmapCache[themeId + ':' + mode]) return;
         hover = {
           themeId,
@@ -1132,6 +1193,83 @@
       return true;
     }
 
+    function removeQueuedByTheme(list, themeId) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i] && list[i].themeId === themeId) list.splice(i, 1);
+      }
+    }
+
+    function invalidate(themeId) {
+      if (!themeId) {
+        stopHover();
+        cancelScheduledJob();
+        highQueue.length = 0;
+        lowQueue.length = 0;
+        for (const qk in queuedJobs) delete queuedJobs[qk];
+        for (const bk in bitmapCache) delete bitmapCache[bk];
+        for (const sk in surfaceCache) delete surfaceCache[sk];
+        for (const tk in bitmapTier) delete bitmapTier[tk];
+        for (const ck in buildCache) delete buildCache[ck];
+        for (const sck in staticCache) freeStaticKey(gl, sck);
+        for (const id in specs) {
+          const sp = specs[id];
+          if (gl && sp && typeof sp.release === 'function') {
+            try { sp.release(gl); } catch (e) {}
+          }
+          delete specs[id];
+          delete specHookApis[id];
+          delete specLastMode[id];
+        }
+        for (const did in hookDisposers) runThemeDisposers(did);
+        for (const pk in programs) delete programs[pk];
+        for (const spk in staticPrograms) delete staticPrograms[spk];
+        return;
+      }
+      if (hover && hover.themeId === themeId) stopHover();
+      removeQueuedByTheme(highQueue, themeId);
+      removeQueuedByTheme(lowQueue, themeId);
+      const modes = ['light', 'dark'];
+      for (let i = 0; i < modes.length; i++) {
+        const k = themeId + ':' + modes[i];
+        delete queuedJobs[k];
+        delete bitmapCache[k];
+        delete surfaceCache[k];
+        delete bitmapTier[k];
+        delete buildCache[k];
+        freeStaticKey(gl, k);
+      }
+      const sp = specs[themeId];
+      if (gl && sp && typeof sp.release === 'function') {
+        try { sp.release(gl); } catch (e) {}
+      }
+      delete specs[themeId];
+      delete specHookApis[themeId];
+      delete specLastMode[themeId];
+      runThemeDisposers(themeId);
+      const prefix = themeId + ':';
+      for (const pk in programs) {
+        if (pk.indexOf(prefix) === 0) delete programs[pk];
+      }
+      for (const spk in staticPrograms) {
+        if (spk.indexOf(prefix) === 0) delete staticPrograms[spk];
+      }
+    }
+
+    function setCustomJsEnabled(enabled) {
+      const next = enabled !== false;
+      if (next === customJsEnabled) return false;
+      customJsEnabled = next;
+      let changed = false;
+      for (let i = 0; i < st.themes.length; i++) {
+        const t = st.themes[i];
+        if (t && t.id && t.source === 'user') {
+          invalidate(t.id);
+          changed = true;
+        }
+      }
+      return changed;
+    }
+
     function dispose() {
       disposed = true;
       stopHover();
@@ -1141,6 +1279,7 @@
       for (const sk in surfaceCache) delete surfaceCache[sk];
       for (const tk in bitmapTier) delete bitmapTier[tk];
       for (const ck in buildCache) delete buildCache[ck];
+      for (const did in hookDisposers) runThemeDisposers(did);
       if (gl) {
         for (const id in specs) {
           const sp = specs[id];
@@ -1182,11 +1321,28 @@
           if (ext) ext.loseContext();
         } catch (e) {}
       }
+      for (const id in specs) {
+        delete specs[id];
+        delete specHookApis[id];
+        delete specLastMode[id];
+      }
       vbo = null;
       vao = null;
       gl = null;
       glCanvas = null;
     }
 
-    return { RENDER_W, RENDER_H, attach, bindStageHover, stopHover, resetSubscribers, resumeQueue, setScenePrefs, dispose };
+    return {
+      RENDER_W,
+      RENDER_H,
+      attach,
+      bindStageHover,
+      stopHover,
+      resetSubscribers,
+      resumeQueue,
+      setScenePrefs,
+      invalidate,
+      setCustomJsEnabled,
+      dispose
+    };
   })();

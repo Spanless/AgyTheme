@@ -96,7 +96,7 @@
     },
     "previewSlot": {
       "type": "object",
-      "description": "CSS-safe declarative ornament slot. External http(s):// and // URLs are rejected; use solid colors, CSS gradients, var(--sk-*), or inline data:image/svg+xml URIs.",
+      "description": "CSS-safe declarative ornament slot. External http(s):// and // URLs are rejected; use solid colors, CSS gradients, mode-aware palette preview vars such as var(--sk-accent), var(--sk-crest-bg), var(--sk-crest-image), or inline data:image/svg+xml URIs.",
       "additionalProperties": false,
       "properties": {
         "top": { "type": "string" },
@@ -106,8 +106,8 @@
         "width": { "type": "string" },
         "height": { "type": "string" },
         "borderRadius": { "type": "string" },
-        "background": { "type": "string" },
-        "image": { "type": "string", "description": "CSS background-image value (e.g. url(\"data:image/svg+xml,...\") or CSS gradient)." },
+        "background": { "type": "string", "description": "CSS background value (e.g. solid color, gradient, or mode-aware var(--sk-crest-bg) / var(--sk-accent))." },
+        "image": { "type": "string", "description": "CSS background-image value (e.g. mode-aware var(--sk-crest-image), url(\"data:image/svg+xml,...\"), or CSS gradient)." },
         "opacity": { "type": "string" }
       }
     }

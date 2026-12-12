@@ -442,11 +442,14 @@ func Run(opts Options) {
 		fmt.Printf("[agytheme] %s\n", paneNote)
 	}
 
-	// Start watching user/root directories BEFORE the initial CDP Sync so any config.json
-	// edit written during startup handshake is queued into syncNow rather than missed until IdleSyncInterval.
+	// Ensure user/ exists and start watching user/root directories BEFORE the initial CDP Sync so
+	// fresh installs watch user/ immediately and startup edits are queued into syncNow rather than missed.
 	stopWatch := func() {}
 	watching := false
 	if !opts.Cli.RunOnce {
+		if userDir := ctrl.UserDir(); userDir != "" {
+			_ = os.MkdirAll(userDir, 0o700)
+		}
 		stopWatch, watching = startConfigWatcher([]string{ctrl.UserDir(), opts.RootDir}, func() {
 			select {
 			case syncNow <- struct{}{}:

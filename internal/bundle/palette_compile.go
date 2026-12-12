@@ -2,9 +2,12 @@ package bundle
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 )
+
+var importantSuffixRe = regexp.MustCompile(`(?i)\s*!\s*important\s*$`)
 
 func CompilePaletteCSS(themeID string, p ThemePalette) string {
 	if !isValidThemeID(themeID) {
@@ -73,6 +76,8 @@ func compilePaletteSharedBlock(themeID string, p ThemePalette) string {
 	decls = append(decls,
 		fmt.Sprintf("  --ag-theme-bar-radius: %s;", barRad),
 		fmt.Sprintf("  --ag-theme-pill-radius: %s;", pillRad),
+		fmt.Sprintf("  --ag-dk-bar-radius: %s;", barRad),
+		fmt.Sprintf("  --ag-dk-pill-radius: %s;", pillRad),
 	)
 	if v := strings.TrimSpace(p.Radius.StudioGallery); v != "" {
 		decls = append(decls, fmt.Sprintf("  --ag-studio-radius-gallery: %s;", v))
@@ -154,12 +159,15 @@ func modeSelectors(themeID, mode string) string {
 			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-theme-mode="dark"] body`, themeID),
 			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-theme-mode="dark"] body[data-agy-theme]`, themeID),
 			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-theme-mode="dark"] body[data-agy-theme][data-newux-theme="onyx"]`, themeID),
-			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]) body.dark`, themeID),
-			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]) body.theme-dark`, themeID),
-			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark`, themeID),
-			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]) body[data-agy-theme][data-newux-theme="onyx"].dark`, themeID),
-			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"]`, themeID),
-			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] body`, themeID),
+			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]):is(.dark, .theme-dark, .dark-theme, [data-theme="dark"])`, themeID),
+			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]):is(.dark, .theme-dark, .dark-theme, [data-theme="dark"]) body`, themeID),
+			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]):is(.dark, .theme-dark, .dark-theme, [data-theme="dark"]) body[data-agy-theme]`, themeID),
+			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]):is(.dark, .theme-dark, .dark-theme, [data-theme="dark"]) body[data-agy-theme][data-newux-theme="onyx"]`, themeID),
+			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]) :is(body.dark, body.theme-dark, body.dark-theme)`, themeID),
+			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]) body[data-agy-theme]:is(.dark, .theme-dark, .dark-theme)`, themeID),
+			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]) body[data-agy-theme][data-newux-theme="onyx"]:is(.dark, .theme-dark, .dark-theme)`, themeID),
+			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-page-type="plugin"]:is([data-ag-theme-mode="dark"], :not([data-ag-theme-mode="light"])[data-theme="dark"])`, themeID),
+			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-page-type="plugin"]:is([data-ag-theme-mode="dark"], :not([data-ag-theme-mode="light"])[data-theme="dark"]) body`, themeID),
 		}, ",\n")
 	}
 	return strings.Join([]string{
@@ -167,14 +175,13 @@ func modeSelectors(themeID, mode string) string {
 		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-theme-mode="light"] body`, themeID),
 		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-theme-mode="light"] body[data-agy-theme]`, themeID),
 		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-theme-mode="light"] body[data-agy-theme][data-newux-theme="onyx"]`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"])`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark)`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"]) body[data-agy-theme]:not(.dark):not(.theme-dark)`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"]) body[data-agy-theme][data-newux-theme="onyx"]:not(.dark):not(.theme-dark)`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"]) body.light`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"]) body.theme-light`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"])`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) body`, themeID),
+		fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark, .theme-dark, .dark-theme)`, themeID),
+		fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark, .theme-dark, .dark-theme) body:not(.dark, .theme-dark, .dark-theme)`, themeID),
+		fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark, .theme-dark, .dark-theme) body[data-agy-theme]:not(.dark, .theme-dark, .dark-theme)`, themeID),
+		fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark, .theme-dark, .dark-theme) body[data-agy-theme][data-newux-theme="onyx"]:not(.dark, .theme-dark, .dark-theme)`, themeID),
+		fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"]) :is(body.light, body.theme-light)`, themeID),
+		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"], [data-theme="dark"])`, themeID),
+		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"], [data-theme="dark"]) body`, themeID),
 	}, ",\n")
 }
 
@@ -183,15 +190,15 @@ func telemetryScopeSelectors(themeID, mode string) string {
 	if mode == "dark" {
 		return strings.Join([]string{
 			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-theme-mode="dark"] %s`, themeID, targets),
-			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]) body.dark %s`, themeID, targets),
-			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]) body.theme-dark %s`, themeID, targets),
-			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-page-type="plugin"][data-ag-theme-mode="dark"] %s`, themeID, targets),
+			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]):is(.dark, .theme-dark, .dark-theme, [data-theme="dark"]) %s`, themeID, targets),
+			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"]) :is(body.dark, body.theme-dark, body.dark-theme) %s`, themeID, targets),
+			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-page-type="plugin"]:is([data-ag-theme-mode="dark"], :not([data-ag-theme-mode="light"])[data-theme="dark"]) %s`, themeID, targets),
 		}, ",\n")
 	}
 	return strings.Join([]string{
 		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-theme-mode="light"] %s`, themeID, targets),
-		fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark) %s`, themeID, targets),
-		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"]) %s`, themeID, targets),
+		fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark, .theme-dark, .dark-theme) body:not(.dark, .theme-dark, .dark-theme) %s`, themeID, targets),
+		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-page-type="plugin"]:not([data-ag-theme-mode="dark"], [data-theme="dark"]) %s`, themeID, targets),
 	}, ",\n")
 }
 
@@ -200,18 +207,18 @@ func veilSelectors(themeID, mode string) string {
 		return strings.Join([]string{
 			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art][data-ag-theme-mode="dark"]`, themeID),
 			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art][data-ag-theme-mode="dark"] body`, themeID),
-			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="light"]) body.dark`, themeID),
-			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="light"]) body.theme-dark`, themeID),
-			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="light"]) body[data-agy-theme].dark`, themeID),
+			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="light"]):is(.dark, .theme-dark, .dark-theme, [data-theme="dark"])`, themeID),
+			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="light"]):is(.dark, .theme-dark, .dark-theme, [data-theme="dark"]) body`, themeID),
+			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="light"]) :is(body.dark, body.theme-dark, body.dark-theme)`, themeID),
+			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="light"]) body[data-agy-theme]:is(.dark, .theme-dark, .dark-theme)`, themeID),
 		}, ",\n")
 	}
 	return strings.Join([]string{
 		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art][data-ag-theme-mode="light"]`, themeID),
 		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art][data-ag-theme-mode="light"] body`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="dark"])`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="dark"]) body:not(.dark):not(.theme-dark)`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="dark"]) body.light`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="dark"]) body.theme-light`, themeID),
+		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark, .theme-dark, .dark-theme)`, themeID),
+		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark, .theme-dark, .dark-theme) body:not(.dark, .theme-dark, .dark-theme)`, themeID),
+		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="dark"]) :is(body.light, body.theme-light)`, themeID),
 	}, ",\n")
 }
 
@@ -268,20 +275,28 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	tel := m.Telemetry
 
 	// Derived defaults keep partial optional fields consistent while honoring explicit overrides.
+	isBorderless := strings.TrimSpace(p.Traits.BorderStyle) == "borderless"
 	border := pickStr(bd.Border, func() string {
 		if isDark {
 			return "rgba(255, 255, 255, 0.08)"
 		}
 		return "rgba(17, 19, 24, 0.08)"
 	}())
-	menuBorder := pickStr(bd.Menu, border)
-	focusBorder := pickStr(bd.Focus, menuBorder)
+	menuBorder := "transparent"
+	if !isBorderless && strings.TrimSpace(bd.Menu) != "" {
+		menuBorder = strings.TrimSpace(bd.Menu)
+	}
 	hairline := pickStr(bd.Hairline, border)
-	hairlineStrong := pickStr(bd.HairlineStrong, menuBorder)
+	hairlineStrong := pickStr(bd.HairlineStrong, bd.Menu, border)
 
 	composerBg := pickStr(s.Composer, s.Popover)
 	composerTopBg := pickStr(s.ComposerTop, s.Card)
 	codeBlockBg := pickStr(s.CodeBlock, s.Muted)
+	onyxWell := s.Card
+	if _, _, _, alpha, ok := parseRGBAColor(codeBlockBg); ok && alpha >= 0.999 {
+		onyxWell = codeBlockBg
+	}
+	codeBlockHeader := pickStr(s.CodeBlockHeader, fmt.Sprintf("color-mix(in srgb, %s 3.5%%, transparent)", ink.Foreground))
 	userBubbleBg := pickStr(s.UserBubble, s.Muted)
 	inlineCodeBg := pickStr(s.InlineCodeBg, s.Muted)
 	blockquoteBg := pickStr(s.BlockquoteBg, s.Card)
@@ -293,6 +308,32 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 		return "rgba(17, 19, 24, 0.34)"
 	}())
 
+	dialogBg := pickStr(s.DialogBg, s.Background)
+	dialogSidebar := pickStr(s.DialogSidebar, s.Shell)
+	dialogCard := pickStr(s.DialogCard, s.Card)
+	defaultControlBg := fmt.Sprintf("color-mix(in srgb, %s 5%%, %s)", ink.Foreground, dialogBg)
+	defaultControlHoverBg := fmt.Sprintf("color-mix(in srgb, %s 9%%, %s)", ink.Foreground, dialogBg)
+	defaultSegTrack := fmt.Sprintf("color-mix(in srgb, %s 7.5%%, %s)", ink.Foreground, dialogBg)
+	defaultSegActiveBg := s.Popover
+	if isDark {
+		defaultControlBg = s.Card
+		defaultControlHoverBg = s.Secondary
+		defaultSegTrack = s.Shell
+		defaultSegActiveBg = s.Secondary
+	}
+	controlBg := pickStr(s.ControlBg, defaultControlBg)
+	controlHoverBg := pickStr(s.ControlHoverBg, defaultControlHoverBg)
+	segTrack := pickStr(s.SegTrack, defaultSegTrack)
+	segActiveBg := pickStr(s.SegActiveBg, defaultSegActiveBg)
+	choiceBg := pickStr(s.ChoiceBg, dialogCard)
+	choiceHoverBg := pickStr(s.ChoiceHoverBg, controlHoverBg)
+	choiceSelectedBg := pickStr(s.ChoiceSelectedBg, fmt.Sprintf("color-mix(in srgb, %s 13%%, %s)", br.Accent, dialogCard))
+	menuBg := pickStr(s.MenuBg, s.Popover)
+	menuSelected := pickStr(s.MenuSelected, fmt.Sprintf("color-mix(in srgb, %s 11%%, %s)", br.Accent, menuBg))
+	tooltipBg := pickStr(s.TooltipBg, s.MenuBg, s.Popover)
+	sidebarRaised := pickStr(s.SidebarRaised, m.ArtChrome.SbRaised, s.SidebarHover, s.SidebarMuted)
+	sidebarRaisedHover := pickStr(s.SidebarRaisedHover, m.ArtChrome.SbRaisedHover, s.SidebarSelected, s.SidebarSecondary)
+
 	headingFg := pickStr(ink.Heading, ink.Foreground)
 	codeFg := pickStr(ink.Code, ink.Foreground)
 	inlineCodeFg := pickStr(ink.InlineCode, codeFg)
@@ -303,6 +344,12 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	link := pickStr(br.Link, br.Accent)
 	linkHover := pickStr(br.LinkHover, accentHover)
 	errCol := pickStr(br.Error, defaultModeErrColor(isDark))
+	destructiveFg := "#FFFFFF"
+	if crW, okW := contrastRatioHex("#FFFFFF", errCol); okW {
+		if crD, okD := contrastRatioHex("#111318", errCol); okD && crD > crW {
+			destructiveFg = "#111318"
+		}
+	}
 	warnCol := pickStr(br.Warning, defaultModeWarnColor(isDark))
 	okCol := pickStr(br.Success, defaultModeSuccessColor(isDark))
 	selection := pickStr(br.Selection, fmt.Sprintf("color-mix(in srgb, %s %s, transparent)", br.Accent, func() string {
@@ -317,11 +364,15 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	accentSoftPct := "11%"
 	pillActiveShadow := "0 1px 3px rgba(0, 0, 0, 0.09)"
 	dkCardHover := s.Popover
+	defaultSwitchThumbBg := "#FFFFFF"
+	defaultTooltipShadow := "0 8px 20px -6px rgba(17, 19, 24, 0.12)"
 	if isDark {
 		glassHighlight = "rgba(255, 255, 255, 0.06)"
 		accentSoftPct = "16%"
 		pillActiveShadow = "0 1px 3px rgba(0, 0, 0, 0.36)"
 		dkCardHover = s.Secondary
+		defaultSwitchThumbBg = ink.Foreground
+		defaultTooltipShadow = "0 10px 24px -6px rgba(0, 0, 0, 0.52)"
 	}
 	accentSoft := fmt.Sprintf("color-mix(in srgb, %s %s, transparent)", br.Accent, accentSoftPct)
 
@@ -338,6 +389,9 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 		}
 		return "0 16px 38px rgba(17, 19, 24, 0.13), 0 3px 8px rgba(17, 19, 24, 0.06)"
 	}())
+	tooltipShadow := pickStr(sh.Tooltip, defaultTooltipShadow)
+	segActiveShadow := pickStr(sh.SegActive, pillActiveShadow)
+	choiceSelectedShadow := pickStr(sh.ChoiceSelected, "none")
 	sendShadow := pickStr(sh.Send, "none")
 	sendHoverShadow := pickStr(sh.SendHover, sendShadow)
 	sendActiveShadow := pickStr(sh.SendActive, "none")
@@ -368,74 +422,83 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	// Allow extra to override host !important tokens cleanly without duplicate declarations.
 	hostVal := func(name, def string) string {
 		if v, ok := m.Extra[name]; ok && strings.TrimSpace(v) != "" {
-			return strings.TrimSuffix(strings.TrimSpace(v), "!important")
+			return strings.TrimSpace(importantSuffixRe.ReplaceAllString(strings.TrimSpace(v), ""))
 		}
 		return def
 	}
-	hostImportantKeys := map[string]bool{
-		"--background": true, "--content": true, "--foreground": true, "--secondary-foreground": true,
-		"--muted-foreground": true, "--placeholder": true, "--shell": true, "--sidebar": true,
-		"--vscode-sideBar-background": true, "--sidebar-secondary": true, "--sidebar-muted": true,
-		"--sidebar-border": true, "--border": true, "--card": true, "--card-border": true,
-		"--card-edge": true, "--sash-line": true, "--popover": true, "--popover-foreground": true,
-		"--primary": true, "--primary-foreground": true, "--secondary": true, "--muted": true,
-		"--glass": true, "--glass-border": true, "--glass-highlight": true, "--scrim": true,
-		"--onyx-frame": true, "--onyx-well": true, "--onyx-raised": true, "--onyx-selected": true,
-		"--onyx-key": true, "--home-glow": true, "--code-foreground": true,
-		"--editor-selection-background": true, "--editor-comment-selection-background": true,
-		"--error": true, "--warning": true, "--link": true, "--success": true,
-		"--ag-menu-bg": true,
+	hostImportantKeys := make(map[string]bool, 110)
+
+	decls := newCSSDeclList(240)
+	setHostImp := func(name, def string) {
+		hostImportantKeys[name] = true
+		decls.setImp(name, hostVal(name, def))
+	}
+	setHostColor := func(name, def string) {
+		setHostImp(name, def)
+		alias := "--color-" + strings.TrimPrefix(name, "--")
+		hostImportantKeys[alias] = true
+		decls.setImp(alias, hostVal(alias, "var("+name+")"))
 	}
 
-	decls := newCSSDeclList(160)
+	// Native host semantic CSS variables + mirrored Tailwind v4 --color-* aliases.
+	setHostColor("--background", s.Background)
+	setHostColor("--content", s.Background)
+	setHostColor("--foreground", ink.Foreground)
+	setHostColor("--secondary-foreground", ink.Secondary)
+	setHostColor("--muted-foreground", ink.Muted)
+	setHostColor("--placeholder", ink.Placeholder)
+	setHostColor("--shell", s.Shell)
+	setHostColor("--shell-canvas", s.Shell)
+	setHostColor("--sidebar", s.Shell)
+	setHostColor("--sidebar-foreground", ink.Foreground)
+	setHostColor("--sidebar-primary", br.Accent)
+	setHostColor("--sidebar-primary-foreground", br.AccentForeground)
+	setHostColor("--sidebar-accent", pickStr(s.SidebarHover, s.SidebarMuted))
+	setHostColor("--sidebar-accent-foreground", ink.Foreground)
+	setHostImp("--vscode-sideBar-background", s.Shell)
+	setHostColor("--sidebar-secondary", s.SidebarSecondary)
+	setHostColor("--sidebar-muted", s.SidebarMuted)
+	setHostColor("--sidebar-border", "transparent")
+	setHostColor("--border", border)
+	setHostColor("--input", controlBg)
+	setHostColor("--ring", "transparent")
+	setHostColor("--card", s.Card)
+	setHostColor("--card-foreground", ink.Foreground)
+	setHostColor("--card-border", "transparent")
+	setHostImp("--card-edge", "transparent")
+	setHostImp("--sash-line", "transparent")
+	setHostColor("--popover", s.Popover)
+	setHostColor("--popover-foreground", ink.Foreground)
+	setHostColor("--primary", br.Primary)
+	setHostColor("--primary-foreground", br.PrimaryForeground)
+	setHostColor("--secondary", s.Secondary)
+	setHostColor("--muted", s.Muted)
+	setHostColor("--accent", s.Secondary)
+	setHostColor("--accent-foreground", ink.Foreground)
+	setHostColor("--destructive", errCol)
+	setHostColor("--destructive-foreground", destructiveFg)
+	setHostImp("--glass", s.Popover)
+	setHostImp("--glass-border", menuBorder)
+	setHostImp("--glass-highlight", glassHighlight)
+	setHostImp("--scrim", scrim)
+	setHostImp("--onyx-frame", s.Shell)
+	setHostImp("--onyx-well", onyxWell)
+	setHostImp("--onyx-raised", s.Card)
+	setHostImp("--onyx-selected", s.SidebarSecondary)
+	setHostImp("--onyx-key", s.Secondary)
+	setHostImp("--home-glow", "transparent")
+	setHostImp("--code-foreground", codeFg)
+	setHostImp("--editor-selection-background", selection)
+	setHostImp("--editor-comment-selection-background", commentSelection)
+	setHostColor("--error", errCol)
+	setHostColor("--warning", warnCol)
+	setHostColor("--link", link)
+	setHostColor("--success", okCol)
 
-	// 40 native host semantic CSS variables.
-	decls.setImp("--background", hostVal("--background", s.Background))
-	decls.setImp("--content", hostVal("--content", s.Background))
-	decls.setImp("--foreground", hostVal("--foreground", ink.Foreground))
-	decls.setImp("--secondary-foreground", hostVal("--secondary-foreground", ink.Secondary))
-	decls.setImp("--muted-foreground", hostVal("--muted-foreground", ink.Muted))
-	decls.setImp("--placeholder", hostVal("--placeholder", ink.Placeholder))
-	decls.setImp("--shell", hostVal("--shell", s.Shell))
-	decls.setImp("--sidebar", hostVal("--sidebar", s.Shell))
-	decls.setImp("--vscode-sideBar-background", hostVal("--vscode-sideBar-background", s.Shell))
-	decls.setImp("--sidebar-secondary", hostVal("--sidebar-secondary", s.SidebarSecondary))
-	decls.setImp("--sidebar-muted", hostVal("--sidebar-muted", s.SidebarMuted))
-	decls.setImp("--sidebar-border", hostVal("--sidebar-border", "transparent"))
-	decls.setImp("--border", hostVal("--border", border))
-	decls.setImp("--card", hostVal("--card", s.Card))
-	decls.setImp("--card-border", hostVal("--card-border", "transparent"))
-	decls.setImp("--card-edge", hostVal("--card-edge", "transparent"))
-	decls.setImp("--sash-line", hostVal("--sash-line", "transparent"))
-	decls.setImp("--popover", hostVal("--popover", s.Popover))
-	decls.setImp("--popover-foreground", hostVal("--popover-foreground", ink.Foreground))
-	decls.setImp("--primary", hostVal("--primary", br.Primary))
-	decls.setImp("--primary-foreground", hostVal("--primary-foreground", br.PrimaryForeground))
-	decls.setImp("--secondary", hostVal("--secondary", s.Secondary))
-	decls.setImp("--muted", hostVal("--muted", s.Muted))
-	decls.setImp("--glass", hostVal("--glass", s.Popover))
-	decls.setImp("--glass-border", hostVal("--glass-border", menuBorder))
-	decls.setImp("--glass-highlight", hostVal("--glass-highlight", glassHighlight))
-	decls.setImp("--scrim", hostVal("--scrim", scrim))
-	decls.setImp("--onyx-frame", hostVal("--onyx-frame", s.Shell))
-	decls.setImp("--onyx-well", hostVal("--onyx-well", codeBlockBg))
-	decls.setImp("--onyx-raised", hostVal("--onyx-raised", s.Card))
-	decls.setImp("--onyx-selected", hostVal("--onyx-selected", s.SidebarSecondary))
-	decls.setImp("--onyx-key", hostVal("--onyx-key", s.Secondary))
-	decls.setImp("--home-glow", hostVal("--home-glow", "transparent"))
-	decls.setImp("--code-foreground", hostVal("--code-foreground", codeFg))
-	decls.setImp("--editor-selection-background", hostVal("--editor-selection-background", selection))
-	decls.setImp("--editor-comment-selection-background", hostVal("--editor-comment-selection-background", commentSelection))
-	decls.setImp("--error", hostVal("--error", errCol))
-	decls.setImp("--warning", hostVal("--warning", warnCol))
-	decls.setImp("--link", hostVal("--link", link))
-	decls.setImp("--success", hostVal("--success", okCol))
-
-	// AgyTheme semantic & surface tokens (active consumers only).
+	// AgyTheme semantic, surface, dialog, and control tokens (active consumers only).
 	decls.set("--ag-solid-secondary", s.Secondary)
 	decls.set("--ag-solid-muted", s.Muted)
 	decls.set("--ag-accent", br.Accent)
-	decls.set("--ag-accent-border", fmt.Sprintf("color-mix(in srgb, %s 44%%, transparent)", br.Accent))
 	decls.set("--ag-icon-accent", iconAccent)
 	decls.set("--ag-hairline", hairline)
 	decls.set("--ag-hairline-strong", hairlineStrong)
@@ -444,6 +507,31 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	decls.set("--ag-strong-fg", strongFg)
 	decls.set("--ag-link-hover", linkHover)
 	decls.set("--ag-link-underline", pickStr(m.Markdown.LinkUnderline, fmt.Sprintf("color-mix(in srgb, %s 42%%, transparent)", link)))
+
+	// Scoped dialog, form-control, segmented, and choice-card open slots.
+	ctrl := m.Controls
+	switchThumbBg := pickStr(ctrl.SwitchThumbBg, defaultSwitchThumbBg)
+	decls.set("--ag-dialog-bg", dialogBg)
+	decls.set("--ag-dialog-sidebar-bg", dialogSidebar)
+	decls.set("--ag-dialog-card-bg", dialogCard)
+	decls.set("--ag-ctrl-bg", controlBg)
+	decls.set("--ag-ctrl-hover-bg", controlHoverBg)
+	decls.set("--ag-seg-track-bg", segTrack)
+	decls.set("--ag-seg-active-bg", segActiveBg)
+	decls.set("--ag-seg-active-fg", pickStr(ctrl.SegActiveFg, ink.Foreground))
+	decls.set("--ag-seg-active-shadow", segActiveShadow)
+	decls.set("--ag-choice-bg", choiceBg)
+	decls.set("--ag-choice-hover-bg", choiceHoverBg)
+	decls.set("--ag-choice-selected-bg", choiceSelectedBg)
+	decls.set("--ag-choice-selected-fg", pickStr(ctrl.ChoiceSelectedFg, ink.Foreground))
+	decls.set("--ag-choice-selected-shadow", choiceSelectedShadow)
+	decls.set("--ag-switch-track-bg", pickStr(ctrl.SwitchTrackBg, fmt.Sprintf("color-mix(in srgb, %s 16%%, %s)", ink.Foreground, dialogBg)))
+	decls.set("--ag-switch-thumb-bg", switchThumbBg)
+	decls.set("--ag-switch-checked-bg", pickStr(ctrl.SwitchCheckedBg, br.Accent))
+	decls.set("--ag-slider-track-bg", pickStr(ctrl.SliderTrackBg, segTrack))
+	decls.set("--ag-slider-fill-bg", pickStr(ctrl.SliderFillBg, br.Accent))
+	decls.set("--ag-focus-bg", pickStr(ctrl.FocusBg, accentSoft))
+
 	setOpt := func(k, v string) {
 		if s := strings.TrimSpace(v); s != "" {
 			decls.set(k, s)
@@ -456,12 +544,19 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	setOpt("--ag-md-h2-tracking", m.Markdown.H2Tracking)
 	setOpt("--ag-md-h3-tracking", m.Markdown.H3Tracking)
 	setOpt("--ag-md-link-offset", m.Markdown.LinkOffset)
+	setOpt("--ag-md-link-style", m.Markdown.LinkDecorationStyle)
 	setOpt("--ag-md-marker", m.Markdown.MarkerColor)
 	setOpt("--ag-md-quote-radius", m.Markdown.QuoteRadius)
 	setOpt("--ag-md-quote-padding", m.Markdown.QuotePadding)
+	setOpt("--ag-md-quote-font", m.Markdown.QuoteFont)
+	setOpt("--ag-md-quote-style", m.Markdown.QuoteStyle)
 	setOpt("--ag-md-pre-radius", m.Markdown.PreRadius)
 	setOpt("--ag-md-code-radius", m.Markdown.CodeRadius)
 	setOpt("--ag-md-table-radius", m.Markdown.TableRadius)
+	setOpt("--ag-md-th-weight", m.Markdown.TableHeadWeight)
+	setOpt("--ag-md-cell-padding", m.Markdown.TableCellPadding)
+	setOpt("--ag-md-th-transform", m.Markdown.TableHeadTransform)
+	setOpt("--ag-md-th-tracking", m.Markdown.TableHeadTracking)
 	setOpt("--ag-greeting-font", m.Markdown.GreetingFont)
 	setOpt("--ag-greeting-weight", m.Markdown.GreetingWeight)
 	setOpt("--ag-greeting-tracking", m.Markdown.GreetingTracking)
@@ -469,9 +564,9 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	setOpt("--ag-greeting-shadow", m.Markdown.GreetingShadow)
 
 	composerOuterBorder := "transparent"
-	composerFocusBorder := focusBorder
-	if strings.TrimSpace(p.Traits.BorderStyle) == "borderless" {
-		composerFocusBorder = "transparent"
+	composerFocusBorder := "transparent"
+	if !isBorderless && strings.TrimSpace(bd.Focus) != "" {
+		composerFocusBorder = strings.TrimSpace(bd.Focus)
 	}
 	decls.set("--ag-composer-outer-border", composerOuterBorder)
 	decls.set("--ag-composer-focus-border", composerFocusBorder)
@@ -488,12 +583,17 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	decls.set("--ag-composer-ctrl-hover-bg", composerCtrlHoverBg)
 	decls.set("--ag-composer-ctrl-hover-fg", ink.Foreground)
 
-	ctrl := m.Controls
 	sendBg := pickStr(ctrl.SendBg, br.Primary)
+	sendBgIsGrad := strings.Contains(strings.ToLower(sendBg), "gradient(")
 	sendBgImg := strings.TrimSpace(ctrl.SendBgImage)
-	if sendBgImg == "" && strings.Contains(strings.ToLower(sendBg), "gradient(") {
+	if sendBgImg == "" && sendBgIsGrad {
 		sendBgImg = sendBg
 	}
+	sendBgSolidDef := br.Primary
+	if sendBgIsGrad {
+		sendBgSolidDef = "transparent"
+	}
+	sendBgSolid := pickStr(ctrl.SendBgSolid, sendBgSolidDef)
 	sendHoverBgVal := pickStr(ctrl.SendHoverBg, sendHoverBg)
 	sendHoverBgImg := strings.TrimSpace(ctrl.SendHoverBgImage)
 	sendHoverSolid := sendHoverBgVal
@@ -501,10 +601,10 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 		if sendHoverBgImg == "" {
 			sendHoverBgImg = sendHoverBgVal
 		}
-		sendHoverSolid = pickStr(ctrl.SendBgSolid, br.Primary)
+		sendHoverSolid = pickStr(ctrl.SendBgSolid, "transparent")
 	}
 	decls.set("--ag-send-btn-bg", sendBg)
-	decls.set("--ag-send-btn-bg-solid", pickStr(ctrl.SendBgSolid, br.Primary))
+	decls.set("--ag-send-btn-bg-solid", sendBgSolid)
 	setOpt("--ag-send-btn-bg-image", sendBgImg)
 	decls.set("--ag-send-btn-fg", pickStr(ctrl.SendFg, br.PrimaryForeground))
 	decls.set("--ag-send-btn-hover-bg", sendHoverSolid)
@@ -534,6 +634,8 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	decls.set("--ag-sidebar-selected-fg", ink.Foreground)
 	decls.set("--ag-sidebar-selected-bg", pickStr(s.SidebarSelected, s.SidebarSecondary))
 	decls.set("--ag-sidebar-hover-bg", pickStr(s.SidebarHover, s.SidebarMuted))
+	decls.set("--ag-sidebar-raised-bg", sidebarRaised)
+	decls.set("--ag-sidebar-raised-hover-bg", sidebarRaisedHover)
 	decls.set("--ag-subbtn-bg", s.Secondary)
 	decls.set("--ag-subbtn-hover-bg", secondaryHover)
 
@@ -542,16 +644,20 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 		menuHoverBg = s.Secondary
 	}
 	menuHoverBg = pickStr(s.MenuHover, menuHoverBg)
-	decls.setImp("--ag-menu-bg", hostVal("--ag-menu-bg", pickStr(s.MenuBg, s.Popover)))
+	setHostImp("--ag-menu-bg", menuBg)
 	decls.set("--ag-menu-border", menuBorder)
 	decls.set("--ag-menu-shadow", menuShadow)
 	decls.set("--ag-menu-hover-bg", menuHoverBg)
+	decls.set("--ag-menu-selected-bg", menuSelected)
 	decls.set("--ag-menu-item-fg", ink.Foreground)
+	decls.set("--ag-tooltip-bg", tooltipBg)
+	decls.set("--ag-tooltip-shadow", tooltipShadow)
 
 	decls.set("--ag-heading-rule", pickStr(m.Markdown.HeadingRule, hairline))
 	decls.set("--ag-inline-code-bg", inlineCodeBg)
 	decls.set("--ag-inline-code-fg", inlineCodeFg)
 	decls.set("--ag-codeblock-bg", codeBlockBg)
+	decls.set("--ag-codeblock-header-bg", codeBlockHeader)
 	decls.set("--ag-pre-shadow", pickStr(m.Markdown.PreShadow, "none"))
 	decls.set("--ag-blockquote-bg", blockquoteBg)
 	decls.set("--ag-quote-fg", ink.Secondary)
@@ -614,6 +720,8 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	// Studio tokens (wired in core/studio/*.css).
 	st := m.Studio
 	decls.set("--ag-studio-bg", s.Background)
+	setOpt("--ag-studio-app-bg", st.AppBg)
+	setOpt("--ag-studio-topbar-bg", st.TopbarBg)
 	decls.set("--ag-studio-surface", pickStr(st.Surface, s.Card))
 	decls.set("--ag-studio-card", pickStr(st.Surface, s.Card))
 	decls.set("--ag-studio-border", border)
@@ -621,65 +729,36 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	decls.set("--ag-studio-hairline", hairline)
 	decls.set("--ag-studio-ink", ink.Foreground)
 	decls.set("--ag-studio-fg", ink.Foreground)
+	decls.set("--ag-studio-ink-2", ink.Secondary)
 	decls.set("--ag-studio-muted", ink.Muted)
 	decls.set("--ag-studio-ink-muted", ink.Muted)
 	decls.set("--ag-studio-accent", br.Accent)
 	decls.set("--ag-studio-accent-fg", br.AccentForeground)
 	decls.set("--ag-studio-accent-soft", accentSoft)
-	if v := strings.TrimSpace(st.Elevated); v != "" {
-		decls.set("--ag-studio-elevated", v)
-	}
-	if v := strings.TrimSpace(st.ElevatedHover); v != "" {
-		decls.set("--ag-studio-elevated-hover", v)
-	}
-	if v := strings.TrimSpace(st.Recessed); v != "" {
-		decls.set("--ag-studio-recessed", v)
-	}
-	if v := strings.TrimSpace(st.SegTrack); v != "" {
-		decls.set("--ag-studio-seg-track", v)
-	}
-	if v := strings.TrimSpace(st.PillBg); v != "" {
-		decls.set("--ag-studio-pill-bg", v)
-	}
-	if v := strings.TrimSpace(st.PillShadow); v != "" {
-		decls.set("--ag-studio-pill-shadow", v)
-	}
-	if v := strings.TrimSpace(st.Hover); v != "" {
-		decls.set("--ag-studio-hover", v)
-	}
-	if v := strings.TrimSpace(st.HoverBlock); v != "" {
-		decls.set("--ag-studio-hover-block", v)
-	}
-	if v := strings.TrimSpace(st.Track); v != "" {
-		decls.set("--ag-studio-track", v)
-	}
-	if v := strings.TrimSpace(st.BtnBg); v != "" {
-		decls.set("--ag-studio-btn-bg", v)
-	}
-	if v := strings.TrimSpace(st.BtnHoverBg); v != "" {
-		decls.set("--ag-studio-btn-hover-bg", v)
-	}
-	if v := strings.TrimSpace(st.GroupShadow); v != "" {
-		decls.set("--ag-studio-group-shadow", v)
-	}
-	if v := strings.TrimSpace(st.CardBg); v != "" {
-		decls.set("--ag-studio-card-bg", v)
-	}
-	if v := strings.TrimSpace(st.CardActiveBody); v != "" {
-		decls.set("--ag-studio-card-active-body", v)
-	}
-	if v := strings.TrimSpace(st.CardShadow); v != "" {
-		decls.set("--ag-studio-card-shadow", v)
-	}
-	if v := strings.TrimSpace(st.CardHoverShadow); v != "" {
-		decls.set("--ag-studio-card-hover-shadow", v)
-	}
-	if v := strings.TrimSpace(st.CardActiveShadow); v != "" {
-		decls.set("--ag-studio-card-active-shadow", v)
-	}
+	decls.set("--ag-studio-sw-thumb-bg", pickStr(st.SwThumbBg, switchThumbBg))
+	setOpt("--ag-studio-elevated", st.Elevated)
+	setOpt("--ag-studio-elevated-hover", st.ElevatedHover)
+	setOpt("--ag-studio-recessed", st.Recessed)
+	setOpt("--ag-studio-seg-track", st.SegTrack)
+	setOpt("--ag-studio-pill-bg", st.PillBg)
+	setOpt("--ag-studio-pill-shadow", st.PillShadow)
+	setOpt("--ag-studio-hover", st.Hover)
+	setOpt("--ag-studio-hover-block", st.HoverBlock)
+	setOpt("--ag-studio-track", st.Track)
+	setOpt("--ag-studio-btn-bg", st.BtnBg)
+	setOpt("--ag-studio-btn-hover-bg", st.BtnHoverBg)
+	setOpt("--ag-studio-group-shadow", st.GroupShadow)
+	setOpt("--ag-studio-card-bg", st.CardBg)
+	setOpt("--ag-studio-card-active-body", st.CardActiveBody)
+	setOpt("--ag-studio-card-shadow", st.CardShadow)
+	setOpt("--ag-studio-card-hover-shadow", st.CardHoverShadow)
+	setOpt("--ag-studio-card-active-shadow", st.CardActiveShadow)
+	setOpt("--ag-studio-toast-bg", st.ToastBg)
+	setOpt("--ag-studio-toast-err-bg", st.ToastErrBg)
 
 	// Telemetry theme bridge, dock, tooltip, and series tokens.
 	dk := m.Dock
+	dkSurfaceDeep := pickStr(dk.SurfaceDeep, dk.SegTrack, s.Shell)
 	telDecls := newCSSDeclList(64)
 	telDecls.set("--ag-theme-c-cache", telCache)
 	telDecls.set("--ag-theme-c-fresh", telFresh)
@@ -690,10 +769,8 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	telDecls.set("--ag-theme-c-cp", telCP)
 	telDecls.set("--ag-theme-c-curve", telCurve)
 	telDecls.set("--ag-dk-bg", pickStr(dk.Bg, s.Shell))
-	telDecls.set("--ag-dk-surface-deep", pickStr(dk.SurfaceDeep, dk.SegTrack, s.Shell))
-	if v := strings.TrimSpace(dk.SurfaceDeep); v != "" {
-		telDecls.set("--ag-dk-csub-bg", v)
-	}
+	telDecls.set("--ag-dk-surface-deep", dkSurfaceDeep)
+	telDecls.set("--ag-dk-csub-bg", dkSurfaceDeep)
 	telDecls.set("--ag-dk-seg-track", pickStr(dk.SegTrack, s.Shell))
 	telDecls.set("--ag-dk-track-bg", pickStr(dk.TrackBg, dk.TtTrack, dk.SegTrack, s.Shell))
 	telDecls.set("--ag-dk-card-bg", pickStr(dk.CardBg, s.Background))
@@ -728,6 +805,7 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	telDecls.set("--ag-c-good", pickStr(tel.Good, telCache))
 	telDecls.set("--ag-c-fresh", telFresh)
 	telDecls.set("--ag-c-think", telThink)
+	telDecls.set("--ag-c-ctx-sys", telThink)
 	telDecls.set("--ag-c-resp", telResp)
 	telDecls.set("--ag-c-mcp", telMCP)
 	telDecls.set("--ag-c-wait", telWait)
@@ -745,7 +823,6 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	}
 	if v := strings.TrimSpace(tel.Bars.Think); v != "" {
 		telDecls.set("--ag-bar-think", v)
-		telDecls.set("--ag-c-ctx-sys", telThink)
 		telDecls.set("--ag-bar-ctx-sys", v)
 	}
 	if v := strings.TrimSpace(tel.Bars.Resp); v != "" {
@@ -812,12 +889,12 @@ func compileModeBlocks(themeID, mode string, p ThemePalette, m ModePalette) stri
 	// Explicit color-scheme for plugin frames (Studio / Telemetry pane / Swarm iframe).
 	if isDark {
 		blocks = append(blocks, fmt.Sprintf(
-			"html[data-ag-theme=\"%s\"][data-ag-page-type=\"plugin\"][data-ag-theme-mode=\"dark\"],\nhtml[data-ag-theme=\"%s\"][data-ag-page-type=\"plugin\"][data-ag-theme-mode=\"dark\"] body {\n  color-scheme: dark;\n}",
+			"html[data-ag-theme=\"%s\"][data-ag-page-type=\"plugin\"]:is([data-ag-theme-mode=\"dark\"], :not([data-ag-theme-mode=\"light\"])[data-theme=\"dark\"]),\nhtml[data-ag-theme=\"%s\"][data-ag-page-type=\"plugin\"]:is([data-ag-theme-mode=\"dark\"], :not([data-ag-theme-mode=\"light\"])[data-theme=\"dark\"]) body {\n  color-scheme: dark;\n}",
 			themeID, themeID,
 		))
 	} else {
 		blocks = append(blocks, fmt.Sprintf(
-			"html[data-ag-theme=\"%s\"][data-ag-page-type=\"plugin\"]:not([data-ag-theme-mode=\"dark\"]),\nhtml[data-ag-theme=\"%s\"][data-ag-page-type=\"plugin\"]:not([data-ag-theme-mode=\"dark\"]) body {\n  color-scheme: light;\n}",
+			"html[data-ag-theme=\"%s\"][data-ag-page-type=\"plugin\"]:not([data-ag-theme-mode=\"dark\"], [data-theme=\"dark\"]),\nhtml[data-ag-theme=\"%s\"][data-ag-page-type=\"plugin\"]:not([data-ag-theme-mode=\"dark\"], [data-theme=\"dark\"]) body {\n  color-scheme: light;\n}",
 			themeID, themeID,
 		))
 	}

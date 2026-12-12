@@ -180,7 +180,7 @@
     return segsHtml + (lblsHtml ? '<div class="ag-dk-tlbls" aria-hidden="true">' + lblsHtml + '</div>' : '');
   }
 
-  function tmFlowDistHtml(scope, stats, errors, subLabel, barRadius) {
+  function tmFlowDistHtml(scope, stats, errors, subLabel, barRadius, svgWidth) {
     const prompt = tmNum(stats.prompt);
     const cr = tmNum(stats.cr);
     const fresh = tmNum(stats.fresh);
@@ -197,11 +197,11 @@
       { key: 'resp', label: '输出', val: resp, color: 'var(--ag-c-resp)', dotCls: 'ag-c-resp' }
     ];
 
-    const svgW = 64;
+    const svgW = typeof svgWidth === 'number' && isFinite(svgWidth) ? Math.max(36, Math.min(80, Math.round(svgWidth))) : 64;
     const svgH = 124;
     const rowCenters = [14, 46, 78, 110];
     const spineX = 1;
-    const spineW = 9;
+    const spineW = svgW <= 50 ? 7.5 : 9;
     const startX = spineX + spineW + 2;
     const endX = svgW - 3;
     const c1x = startX + (endX - startX) * 0.46;
@@ -210,7 +210,7 @@
 
     let svgBody = '';
     if (total <= 0) {
-      svgBody = '<rect class="ag-dk-fempty" x="1" y="2" width="9" height="120" rx="' + emptyRx + '" ry="' + emptyRx + '"/>';
+      svgBody = '<rect class="ag-dk-fempty" x="' + spineX + '" y="2" width="' + spineW + '" height="120" rx="' + emptyRx + '" ry="' + emptyRx + '"/>';
     } else {
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
@@ -327,7 +327,7 @@
       svgW +
       ' ' +
       svgH +
-      '" preserveAspectRatio="none" aria-hidden="true">' +
+      '" aria-hidden="true">' +
       svgBody +
       '</svg>' +
       '<div class="ag-dk-frows">' +
@@ -550,7 +550,7 @@
     );
   }
 
-  function renderDockDistSectionInner(view, distScope, barRadius) {
+  function renderDockDistSectionInner(view, distScope, barRadius, flowSvgW) {
     const v = view || {};
     const turn = v.turn || {};
     const sess = v.session || {};
@@ -607,7 +607,7 @@
       (scope === 'session' ? ' class="is-active"' : '') +
       '>整场</button>' +
       '</div></div>' +
-      tmFlowDistHtml(scope, activeStats, activeErrors, activeSub, barRadius)
+      tmFlowDistHtml(scope, activeStats, activeErrors, activeSub, barRadius, flowSvgW)
     );
   }
 
@@ -658,7 +658,7 @@
       turnAxisHtml +
       '</section>' +
       '<section class="ag-dk-sec ag-dk-sec-dist" data-ag-sec="dist">' +
-      renderDockDistSectionInner(v, distScope, st.barRadius) +
+      renderDockDistSectionInner(v, distScope, st.barRadius, st.flowSvgW) +
       '</section>'
     );
   }

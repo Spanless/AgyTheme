@@ -1,6 +1,8 @@
 package pane
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -57,7 +59,7 @@ type API struct {
 	Subscribe       func() (<-chan string, func())
 	MaxStreams      int
 
-	cfgMu    sync.Mutex
+	cfgMu    sync.RWMutex
 	streamMu sync.Mutex
 	streams  []*sseStream
 }
@@ -85,10 +87,21 @@ type SettingsView struct {
 	LauncherPath      string                  `json:"launcherPath,omitempty"`
 	Config            SettingsValues          `json:"config"`
 	Themes            []bundle.ThemeManifest  `json:"themes"`
+	ThemeHashes       map[string]string       `json:"themeHashes,omitempty"`
 	ThemeErrors       []bundle.ThemeLoadError `json:"themeErrors,omitempty"`
 	UserThemesDir     string                  `json:"userThemesDir,omitempty"`
 	InstalledFeatures map[string]bool         `json:"installedFeatures"`
 	Update            updater.Status          `json:"update"`
+}
+
+// StudioSnapshot captures a consistent single-read view of config, discovered theme packs,
+// compiled active Studio CSS, and preview tokens so each RPC/HTTP call scans disk once.
+type StudioSnapshot struct {
+	Settings   SettingsView
+	Source     bundle.Source
+	Packs      []bundle.ThemePack
+	ThemeCSS   string
+	PreviewCSS string
 }
 
 type SettingsValues struct {
@@ -111,42 +124,153 @@ type ThemesView struct {
 	ThemeErrors []bundle.ThemeLoadError `json:"themeErrors,omitempty"`
 }
 
-func (a *API) userCustomJSEnabled() bool {
-	if strings.TrimSpace(a.RootDir) == "" {
-		return true
-	}
+func (a *API) readConfigJSON() (map[string]any, bool) {
 	raw := map[string]any{}
-	if !shared.ReadJSONFile(filepath.Join(a.RootDir, "user", "config.json"), &raw) {
-		return true
+	if strings.TrimSpace(a.RootDir) == "" {
+		return raw, false
 	}
-	if mods, ok := raw["modules"].(map[string]any); ok {
-		if v, exists := mods["customJs"]; exists {
-			return bundle.Truthy(v)
+	a.cfgMu.RLock()
+	ok := shared.ReadJSONFile(filepath.Join(a.RootDir, "user", "config.json"), &raw)
+	a.cfgMu.RUnlock()
+	return raw, ok
+}
+
+func customJSEnabledFromGetter(get func(string) (any, bool)) bool {
+	if rawMods, ok := get("modules"); ok {
+		switch m := rawMods.(type) {
+		case map[string]any:
+			if v, exists := m["customJs"]; exists {
+				return bundle.Truthy(v)
+			}
+		case *shared.OrderedMap:
+			if v, exists := m.Get("customJs"); exists {
+				return bundle.Truthy(v)
+			}
 		}
 	}
 	return true
 }
 
-// ThemeSource returns the effective bundle.Source including <RootDir>/user/themes overlay.
-func (a *API) ThemeSource() bundle.Source {
+func (a *API) userCustomJSEnabled() bool {
+	if strings.TrimSpace(a.RootDir) == "" {
+		return true
+	}
+	raw, ok := a.readConfigJSON()
+	if !ok {
+		return true
+	}
+	return customJSEnabledFromGetter(func(k string) (any, bool) {
+		v, exists := raw[k]
+		return v, exists
+	})
+}
+
+func (a *API) themeSourceForCustomJS(customJSEnabled bool) bundle.Source {
 	src := a.Source
 	if src.FS == nil {
 		src = bundle.EmbeddedSource()
 	}
 	if strings.TrimSpace(src.UserThemesDir) == "" && strings.TrimSpace(a.RootDir) != "" {
-		src = src.WithUserThemes(filepath.Join(a.RootDir, "user", "themes"), !a.userCustomJSEnabled())
-	} else if strings.TrimSpace(src.UserThemesDir) != "" && !a.userCustomJSEnabled() {
+		src = src.WithUserThemes(filepath.Join(a.RootDir, "user", "themes"), !customJSEnabled)
+	} else if strings.TrimSpace(src.UserThemesDir) != "" && !customJSEnabled {
 		src.DisableUserJS = true
 	}
 	return src
+}
+
+// ThemeSource returns the effective bundle.Source including <RootDir>/user/themes overlay.
+func (a *API) ThemeSource() bundle.Source {
+	return a.themeSourceForCustomJS(a.userCustomJSEnabled())
 }
 
 func (a *API) themeSource() bundle.Source {
 	return a.ThemeSource()
 }
 
+func resolvePackInSlice(requested string, packs []bundle.ThemePack) (string, *bundle.ThemePack) {
+	if len(packs) == 0 {
+		return "", nil
+	}
+	manifests := make([]bundle.ThemeManifest, len(packs))
+	for i := range packs {
+		manifests[i] = packs[i].Manifest
+	}
+	resolved := bundle.ResolveThemeIDFromManifests(requested, manifests)
+	for i := range packs {
+		if packs[i].Manifest.ID == resolved {
+			return resolved, &packs[i]
+		}
+	}
+	return resolved, nil
+}
+
+func packCSSForScope(pack *bundle.ThemePack, scope string) string {
+	if pack == nil {
+		return ""
+	}
+	switch strings.ToLower(strings.TrimSpace(scope)) {
+	case "pane":
+		return pack.PaneCSS()
+	case "studio", "tokens":
+		return pack.StudioCSS()
+	default:
+		return pack.HostCSS()
+	}
+}
+
+func computeThemeHashes(packs []bundle.ThemePack) map[string]string {
+	if len(packs) == 0 {
+		return nil
+	}
+	hashes := make(map[string]string, len(packs))
+	for i := range packs {
+		p := &packs[i]
+		h := sha256.New()
+		if rawMf, err := json.Marshal(p.Manifest); err == nil {
+			h.Write(rawMf)
+		}
+		h.Write([]byte{'\n'})
+		h.Write([]byte(p.PaletteCSS))
+		h.Write([]byte{'\n'})
+		h.Write([]byte(p.HostTraitsCSS))
+		h.Write([]byte{'\n'})
+		h.Write([]byte(p.DockTraitsCSS))
+		h.Write([]byte{'\n'})
+		h.Write([]byte(p.StudioTraitsCSS))
+		h.Write([]byte{'\n'})
+		h.Write([]byte(p.BaseCSS))
+		h.Write([]byte{'\n'})
+		h.Write([]byte(p.TelemetryCSS))
+		h.Write([]byte{'\n'})
+		h.Write([]byte(p.IconsCSS))
+		h.Write([]byte{'\n'})
+		h.Write([]byte(p.HookJS))
+		hashes[p.Manifest.ID] = hex.EncodeToString(h.Sum(nil))[:12]
+	}
+	return hashes
+}
+
 func (a *API) ReadStudioPreviewCSS() string {
 	return bundle.CompileStudioPreviewTokens(a.themeSource())
+}
+
+func (a *API) ReadStudioSnapshot() StudioSnapshot {
+	raw, _ := a.readConfigJSON()
+	get := func(k string) (any, bool) {
+		v, ok := raw[k]
+		return v, ok
+	}
+	src := a.themeSourceForCustomJS(customJSEnabledFromGetter(get))
+	packs, themeErrs := src.DiscoverThemesWithErrors()
+	settings := a.buildSettingsViewWithPacks(get, packs, themeErrs)
+	_, activePack := resolvePackInSlice(settings.Config.Theme, packs)
+	return StudioSnapshot{
+		Settings:   settings,
+		Source:     src,
+		Packs:      packs,
+		ThemeCSS:   packCSSForScope(activePack, "studio"),
+		PreviewCSS: bundle.CompileStudioPreviewTokensFromPacks(packs),
+	}
 }
 
 func (a *API) handle(w http.ResponseWriter, r *http.Request) bool {
@@ -168,19 +292,29 @@ func (a *API) handle(w http.ResponseWriter, r *http.Request) bool {
 		scope := q.Get("scope")
 		var css string
 		if reqTheme == "" {
-			s := a.ReadSettings()
-			if s.Config.Preset != "" {
-				w.Header().Set("X-AgyTheme-Preset", s.Config.Preset)
+			raw, _ := a.readConfigJSON()
+			get := func(k string) (any, bool) {
+				v, ok := raw[k]
+				return v, ok
 			}
-			themeEnabled := s.Config.Modules["theme"] && s.InstalledFeatures["theme"]
+			src := a.themeSourceForCustomJS(customJSEnabledFromGetter(get))
+			packs, themeErrs := src.DiscoverThemesWithErrors()
+			s := a.buildSettingsViewWithPacks(get, packs, themeErrs)
+			themeEnabled := s.Config.Enabled && s.Config.Modules["theme"] && s.InstalledFeatures["theme"]
 			if themeEnabled {
+				if s.Config.Preset != "" {
+					w.Header().Set("X-AgyTheme-Preset", s.Config.Preset)
+				}
 				w.Header().Set("X-AgyTheme-Theme", s.Config.Theme)
-				css = a.ReadThemeCSS(s.Config.Theme, scope)
+				_, pack := resolvePackInSlice(s.Config.Theme, packs)
+				css = packCSSForScope(pack, scope)
 			}
 		} else {
-			resolved := bundle.ResolveThemeIDFromManifests(reqTheme, a.themeSource().ThemeManifests())
-			css = a.ReadThemeCSS(resolved, scope)
-			w.Header().Set("X-AgyTheme-Theme", resolved)
+			resolved, resolvedCSS := a.ReadThemeCSSResolved(reqTheme, scope)
+			css = resolvedCSS
+			if resolved != "" {
+				w.Header().Set("X-AgyTheme-Theme", resolved)
+			}
 		}
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
@@ -289,8 +423,7 @@ func (a *API) createLauncher(channel string) (string, error) {
 }
 
 func (a *API) readConfigChannel() string {
-	raw := map[string]any{}
-	shared.ReadJSONFile(filepath.Join(a.RootDir, "user", "config.json"), &raw)
+	raw, _ := a.readConfigJSON()
 	if ch, ok := raw["channel"].(string); ok && strings.TrimSpace(ch) != "" {
 		return strings.TrimSpace(ch)
 	}
@@ -314,8 +447,8 @@ func (a *API) RevealLauncher() (string, error) {
 }
 
 func (a *API) ReadAutoUpdate() bool {
-	raw := map[string]any{}
-	if !shared.ReadJSONFile(filepath.Join(a.RootDir, "user", "config.json"), &raw) {
+	raw, ok := a.readConfigJSON()
+	if !ok {
 		return false
 	}
 	v, ok := raw["autoUpdate"]
@@ -323,9 +456,12 @@ func (a *API) ReadAutoUpdate() bool {
 }
 
 func (a *API) ReadThemes() ThemesView {
-	raw := map[string]any{}
-	shared.ReadJSONFile(filepath.Join(a.RootDir, "user", "config.json"), &raw)
-	manifests, errs := a.themeSource().ThemeManifestsWithErrors()
+	raw, _ := a.readConfigJSON()
+	src := a.themeSourceForCustomJS(customJSEnabledFromGetter(func(k string) (any, bool) {
+		v, exists := raw[k]
+		return v, exists
+	}))
+	manifests, errs := src.ThemeManifestsWithErrors()
 	rawTheme, _ := raw["theme"].(string)
 	return ThemesView{
 		Active:      bundle.ResolveThemeIDFromManifests(rawTheme, manifests),
@@ -334,39 +470,43 @@ func (a *API) ReadThemes() ThemesView {
 	}
 }
 
-func (a *API) ReadThemeCSS(requested, scope string) string {
+func (a *API) ReadThemeCSSResolved(requested, scope string) (string, string) {
+	raw, _ := a.readConfigJSON()
 	want := strings.TrimSpace(requested)
 	if want == "" {
-		raw := map[string]any{}
-		shared.ReadJSONFile(filepath.Join(a.RootDir, "user", "config.json"), &raw)
 		want, _ = raw["theme"].(string)
 	}
-	pack, found := a.themeSource().FindThemePack(want)
-	if !found {
-		return ""
-	}
-	switch strings.ToLower(strings.TrimSpace(scope)) {
-	case "pane":
-		return pack.PaneCSS()
-	case "studio", "tokens":
-		return pack.StudioCSS()
-	default:
-		return pack.HostCSS()
-	}
+	src := a.themeSourceForCustomJS(customJSEnabledFromGetter(func(k string) (any, bool) {
+		v, exists := raw[k]
+		return v, exists
+	}))
+	packs := src.DiscoverThemes()
+	resolved, pack := resolvePackInSlice(want, packs)
+	return resolved, packCSSForScope(pack, scope)
+}
+
+func (a *API) ReadThemeCSS(requested, scope string) string {
+	_, css := a.ReadThemeCSSResolved(requested, scope)
+	return css
 }
 
 func (a *API) ReadSettings() SettingsView {
-	cfgPath := filepath.Join(a.RootDir, "user", "config.json")
-	raw := map[string]any{}
-	shared.ReadJSONFile(cfgPath, &raw)
-	return a.buildSettingsView(func(k string) (any, bool) {
+	raw, _ := a.readConfigJSON()
+	get := func(k string) (any, bool) {
 		v, ok := raw[k]
 		return v, ok
-	})
+	}
+	src := a.themeSourceForCustomJS(customJSEnabledFromGetter(get))
+	packs, themeErrs := src.DiscoverThemesWithErrors()
+	return a.buildSettingsViewWithPacks(get, packs, themeErrs)
 }
 
-func (a *API) buildSettingsView(get func(string) (any, bool)) SettingsView {
-	manifests, themeErrs := a.themeSource().ThemeManifestsWithErrors()
+func (a *API) buildSettingsViewWithPacks(get func(string) (any, bool), packs []bundle.ThemePack, themeErrs []bundle.ThemeLoadError) SettingsView {
+	manifests := make([]bundle.ThemeManifest, 0, len(packs))
+	for i := range packs {
+		manifests = append(manifests, packs[i].Manifest)
+	}
+	themeHashes := computeThemeHashes(packs)
 	var rawTheme string
 	if v, ok := get("theme"); ok {
 		rawTheme, _ = v.(string)
@@ -510,6 +650,7 @@ func (a *API) buildSettingsView(get func(string) (any, bool)) SettingsView {
 			Modules:            mods,
 		},
 		Themes:            manifests,
+		ThemeHashes:       themeHashes,
 		ThemeErrors:       themeErrs,
 		UserThemesDir:     userThemesDir,
 		InstalledFeatures: features,
@@ -523,44 +664,67 @@ func (e settingsValidationError) Error() string { return e.msg }
 func (e settingsValidationError) Unwrap() error { return ErrInvalidSettings }
 
 func (a *API) SaveSettings(patch SettingsPatch) (SettingsView, error) {
-	if patch.Theme != nil {
-		want := strings.TrimSpace(*patch.Theme)
-		found := false
-		for _, m := range a.themeSource().ThemeManifests() {
-			if m.ID == want {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return SettingsView{}, settingsValidationError{"无效的 theme 值"}
-		}
-		*patch.Theme = want
+	snap, err := a.saveSettingsInternal(patch, false)
+	if err != nil {
+		return SettingsView{}, err
 	}
+	return snap.Settings, nil
+}
+
+func (a *API) SaveSettingsSnapshot(patch SettingsPatch) (StudioSnapshot, error) {
+	return a.saveSettingsInternal(patch, true)
+}
+
+func (a *API) saveSettingsInternal(patch SettingsPatch, includePreview bool) (StudioSnapshot, error) {
 	if patch.TelemetryLayout != nil && *patch.TelemetryLayout != "compact" && *patch.TelemetryLayout != "detailed" {
-		return SettingsView{}, settingsValidationError{"无效的 telemetryLayout 值"}
+		return StudioSnapshot{}, settingsValidationError{"无效的 telemetryLayout 值"}
 	}
 	if patch.TelemetryCacheMode != nil && *patch.TelemetryCacheMode != "session" && *patch.TelemetryCacheMode != "step" {
-		return SettingsView{}, settingsValidationError{"无效的 telemetryCacheMode 值"}
+		return StudioSnapshot{}, settingsValidationError{"无效的 telemetryCacheMode 值"}
 	}
 	if patch.SceneResolution != nil {
 		norm, ok := bundle.NormalizeSceneResolution(*patch.SceneResolution)
 		if !ok {
-			return SettingsView{}, settingsValidationError{"无效的 sceneResolution 值"}
+			return StudioSnapshot{}, settingsValidationError{"无效的 sceneResolution 值"}
 		}
 		*patch.SceneResolution = norm
 	}
 	if patch.SceneQuality != nil {
 		norm, ok := bundle.NormalizeSceneQuality(*patch.SceneQuality)
 		if !ok {
-			return SettingsView{}, settingsValidationError{"无效的 sceneQuality 值"}
+			return StudioSnapshot{}, settingsValidationError{"无效的 sceneQuality 值"}
 		}
 		*patch.SceneQuality = norm
 	}
 
+	var preSrc bundle.Source
+	var prePacks []bundle.ThemePack
+	var preErrs []bundle.ThemeLoadError
+	var preCustomJS bool
+	if patch.Theme != nil {
+		want := strings.TrimSpace(*patch.Theme)
+		preCustomJS = a.userCustomJSEnabled()
+		if v, ok := patch.Modules["customJs"]; ok {
+			preCustomJS = v
+		}
+		preSrc = a.themeSourceForCustomJS(preCustomJS)
+		prePacks, preErrs = preSrc.DiscoverThemesWithErrors()
+		found := false
+		for i := range prePacks {
+			if prePacks[i].Manifest.ID == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return StudioSnapshot{}, settingsValidationError{"无效的 theme 值"}
+		}
+		*patch.Theme = want
+	}
+
 	cfgPath := filepath.Join(a.RootDir, "user", "config.json")
 	if err := os.MkdirAll(filepath.Dir(cfgPath), 0o700); err != nil {
-		return SettingsView{}, err
+		return StudioSnapshot{}, err
 	}
 
 	a.cfgMu.Lock()
@@ -623,7 +787,7 @@ func (a *API) SaveSettings(patch SettingsPatch) (SettingsView, error) {
 	err := installer.WriteFileAtomic(cfgPath, shared.MarshalPretty(doc, "  "), 0o600)
 	a.cfgMu.Unlock()
 	if err != nil {
-		return SettingsView{}, err
+		return StudioSnapshot{}, err
 	}
 	if a.OnConfigChanged != nil {
 		a.OnConfigChanged()
@@ -631,7 +795,27 @@ func (a *API) SaveSettings(patch SettingsPatch) (SettingsView, error) {
 	if patch.AutoUpdate != nil && *patch.AutoUpdate && a.Updater != nil {
 		a.Updater.MaybeAutoApplyCached()
 	}
-	return a.buildSettingsView(doc.Get), nil
+
+	finalCustomJS := customJSEnabledFromGetter(doc.Get)
+	src := preSrc
+	packs := prePacks
+	themeErrs := preErrs
+	if packs == nil || finalCustomJS != preCustomJS {
+		src = a.themeSourceForCustomJS(finalCustomJS)
+		packs, themeErrs = src.DiscoverThemesWithErrors()
+	}
+	settings := a.buildSettingsViewWithPacks(doc.Get, packs, themeErrs)
+	snap := StudioSnapshot{
+		Settings: settings,
+		Source:   src,
+		Packs:    packs,
+	}
+	if includePreview {
+		_, activePack := resolvePackInSlice(settings.Config.Theme, packs)
+		snap.ThemeCSS = packCSSForScope(activePack, "studio")
+		snap.PreviewCSS = bundle.CompileStudioPreviewTokensFromPacks(packs)
+	}
+	return snap, nil
 }
 
 func (a *API) activeStreamCidsLocked() []string {

@@ -665,6 +665,7 @@
     const RE_SHOWING_HOST_AGAIN = /^Showing\s+([^\r\n]{1,100})\s+again$/;
     const RE_SELECT_WORKTREE_ENV = /^Select (Worktree|Environment)\s*\(([^\r\n)]{1,100})\)$/;
     const RE_SHOW_EARLIER_POSTS = /^Show\s+(\d+)\s+earlier posts?(?:\s*\((\d+)\s+older\))?$/i;
+    const RE_HOLIDAY_DETAILS_THROUGH = /^Small holiday details through ([A-Za-z]{3,9})\s+(\d{1,2})\.?$/i;
 
     const RE_THINKING_FOR = /^Thinking for\s+([<0-9smhd]+(?:\s+\d+[smhd])*)(?:…|\.\.\.)?$/i;
     const RE_THINKING_PAREN = /^Thinking\s*\(([0-9smhd\s]+)\)(?:…|\.\.\.)?$/i;
@@ -727,6 +728,7 @@
 
     function formatCompactDurationZh(str) {
       const s = String(str || '').trim();
+      if (s === '<1s' || s === '< 1s') return '不到 1 秒';
       if (s === '<1m' || s === '< 1m') return '不到 1 分钟';
       return s
         .replace(/(\d+)\s*d\b/gi, '$1 天')
@@ -928,9 +930,57 @@
       return !IDENTIFIER_PLACEHOLDER_ALLOWLIST.has(trimmed.toLowerCase());
     }
 
+    const EFFORT_MENU_ITEM_RE = /^(?:minimal|low|medium|high|extra\s+high|xhigh|max|默认|极低|低|中|高|极高)(?:\s*\([^)]*\))?$/i;
+
+    function isThinkingEffortMenu(contextEl) {
+      if (!contextEl || !contextEl.closest) return false;
+      if (contextEl.closest('[data-testid="model-selector-trigger"]')) return false;
+      const menu = contextEl.closest(
+        '[data-testid*="thinking-effort"], [data-testid*="effort-menu"], [data-testid*="effort-option"], [data-testid="model-selector-panel"], [role="menu"], [role="listbox"], [data-menu-popup], [data-select-popup], [data-popover-popup], [data-radix-popper-content-wrapper]'
+      );
+      if (!menu) return false;
+      const tid = (menu.getAttribute && menu.getAttribute('data-testid')) || '';
+      if (/thinking-effort|effort/i.test(tid)) return true;
+      const aria =
+        (menu.getAttribute && (menu.getAttribute('data-ag-orig-aria-label') || menu.getAttribute('aria-label'))) || '';
+      if (/thinking\s*effort|推理强度/i.test(aria)) return true;
+      const labelledBy = menu.getAttribute && menu.getAttribute('aria-labelledby');
+      if (labelledBy && typeof document.getElementById === 'function') {
+        const ids = labelledBy.trim().split(/\s+/);
+        for (let i = 0; i < ids.length; i++) {
+          const lblEl = document.getElementById(ids[i]);
+          const lblTxt = lblEl ? lblEl.textContent || '' : '';
+          if (/thinking\s*effort|推理强度/i.test(lblTxt)) return true;
+        }
+      }
+      const txt = menu.textContent || '';
+      if (/thinking\s*effort|推理强度/i.test(txt)) return true;
+      if (!menu.closest('[role="dialog"], [role="alertdialog"]') && typeof menu.querySelectorAll === 'function') {
+        const items = menu.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"]');
+        if (items.length >= 2 && items.length <= 6) {
+          let matched = 0;
+          for (let i = 0; i < items.length; i++) {
+            const it = (items[i].textContent || '').replace(/\s+/g, ' ').trim();
+            if (!it || !EFFORT_MENU_ITEM_RE.test(it)) return false;
+            matched++;
+          }
+          if (matched >= 2) return true;
+        }
+      }
+      return false;
+    }
+
     function resolveContextualDictTranslation(trimmed, contextEl, baseVal) {
       if (!contextEl || !contextEl.closest) return baseVal;
       switch (trimmed) {
+        case 'Low':
+          return baseVal === undefined && isThinkingEffortMenu(contextEl) ? '低' : baseVal;
+        case 'Medium':
+          return baseVal === undefined && isThinkingEffortMenu(contextEl) ? '中' : baseVal;
+        case 'High':
+          return baseVal === undefined && isThinkingEffortMenu(contextEl) ? '高' : baseVal;
+        case 'Extra High':
+          return baseVal === undefined && isThinkingEffortMenu(contextEl) ? '极高' : baseVal;
         case 'Plan':
           if (baseVal === '计划') {
             if (contextEl.closest('[role="dialog"]')) return '方案套餐';
@@ -952,12 +1002,12 @@
             return '全局默认';
           }
           if (contextEl.closest('[data-testid="permissions-preset-option-default"], [data-testid="permissions-selector-trigger"]')) {
-            return '敏感确认 (Default)';
+            return '敏感确认';
           }
           const permOpt = contextEl.closest('[role="option"], [role="menuitem"]');
           const optTxt = permOpt ? permOpt.textContent || '' : '';
           if (optTxt.includes('Ask before sensitive operations') || optTxt.includes('执行敏感操作前进行确认')) {
-            return '敏感确认 (Default)';
+            return '敏感确认';
           }
           return baseVal;
         }
@@ -1452,6 +1502,14 @@
         if (mSelWt) {
           return raw.replace(trimmed, () => (mSelWt[1] === 'Worktree' ? '选择 Worktree' : '选择环境') + ' (' + mSelWt[2] + ')');
         }
+        const mHoliday = trimmed.match(RE_HOLIDAY_DETAILS_THROUGH);
+        if (mHoliday) {
+          const mKey = mHoliday[1].toLowerCase();
+          const mNum = MONTH_SHORT_MAP[mKey] || MONTH_LONG_MAP[mKey];
+          if (mNum) {
+            return raw.replace(trimmed, () => mNum + ' 月 ' + mHoliday[2] + ' 日前展示节日细节');
+          }
+        }
         const mFeedbackAs = trimmed.match(RE_SEND_FEEDBACK_AS);
         if (mFeedbackAs) return raw.replace(trimmed, () => '以 ' + mFeedbackAs[1] + ' 的身份发送反馈');
         if (RE_SEARCH_GOOGLE.test(trimmed)) return raw.replace(RE_SEARCH_GOOGLE, (_, q) => '使用 Google 搜索“' + q + '”');
@@ -1500,10 +1558,17 @@
         }
         if (firstUpper === 'W') {
           if (RE_WORKED_FOR_UPDATES.test(trimmed)) {
-            return raw.replace(RE_WORKED_FOR_UPDATES, (_, dur, cnt) => '已工作 ' + dur.trim() + ' · ' + cnt + ' 条进展');
+            return raw.replace(
+              RE_WORKED_FOR_UPDATES,
+              (_, dur, cnt) => '已工作 ' + formatCompactDurationZh(dur) + ' · ' + cnt + ' 条进展'
+            );
           }
-          if (RE_WORKED_FOR.test(trimmed)) return raw.replace(RE_WORKED_FOR, '已工作 $1');
-          if (RE_WORKING_DOT_SEC.test(trimmed)) return raw.replace(RE_WORKING_DOT_SEC, '工作中 · $1');
+          if (RE_WORKED_FOR.test(trimmed)) {
+            return raw.replace(RE_WORKED_FOR, (_, dur) => '已工作 ' + formatCompactDurationZh(dur));
+          }
+          if (RE_WORKING_DOT_SEC.test(trimmed)) {
+            return raw.replace(RE_WORKING_DOT_SEC, (_, dur) => '工作中 · ' + formatCompactDurationZh(dur));
+          }
           if (RE_WORKING_FOR_AT.test(trimmed)) return raw.replace(RE_WORKING_FOR_AT, '正为 @$1 执行任务');
           if (RE_WSL_DISTRO.test(trimmed)) return raw.replace(RE_WSL_DISTRO, 'WSL：$1');
           const mOverage = trimmed.match(RE_OVERAGE_DESC);
@@ -1545,14 +1610,16 @@
           }
         }
       } else if (firstUpper === 'T') {
-        if (RE_THOUGHT_FOR.test(trimmed)) return raw.replace(RE_THOUGHT_FOR, '已思考 $1');
+        if (RE_THOUGHT_FOR.test(trimmed)) {
+          return raw.replace(RE_THOUGHT_FOR, (_, dur) => '已思考 ' + formatCompactDurationZh(dur));
+        }
         const mThinkFor = trimmed.match(RE_THINKING_FOR);
         if (mThinkFor) {
           const ell = trimmed.endsWith('…') || trimmed.endsWith('...') ? '…' : '';
-          return raw.replace(trimmed, () => '正在思考 ' + mThinkFor[1] + ell);
+          return raw.replace(trimmed, () => '正在思考 ' + formatCompactDurationZh(mThinkFor[1]) + ell);
         }
         const mThinkPar = trimmed.match(RE_THINKING_PAREN);
-        if (mThinkPar) return raw.replace(trimmed, () => '思考中（' + mThinkPar[1].trim() + '）…');
+        if (mThinkPar) return raw.replace(trimmed, () => '思考中（' + formatCompactDurationZh(mThinkPar[1]) + '）…');
         if (RE_TURNS_RANGE.test(trimmed)) return raw.replace(RE_TURNS_RANGE, '第 $1–$2 轮对话');
         if (RE_TURN_N.test(trimmed)) return raw.replace(RE_TURN_N, '第 $1 轮对话');
         const mRelDayT = trimmed.match(RE_REL_DAY_TIME);
@@ -1677,7 +1744,7 @@
         }
         if (firstUpper === 'R') {
           if (RE_RUNNING_FOR.test(trimmed)) {
-            return raw.replace(RE_RUNNING_FOR, '已运行 $1');
+            return raw.replace(RE_RUNNING_FOR, (_, dur) => '已运行 ' + formatCompactDurationZh(dur));
           }
           if (trimmed.startsWith('Running ') && RE_RUNNING_CMD.test(trimmed) && !isInHeaderOrBreadcrumb(contextEl)) {
             return raw.replace(RE_RUNNING_CMD, (_, cmd) => '正在运行 ' + cmd);
@@ -2423,7 +2490,7 @@
       }
       const actionZh = (a) => lookupDict(a.trim()) || a.trim();
       const lookupPerm = (s) => {
-        if (s && s.toLowerCase() === 'default') return '敏感确认 (Default)';
+        if (s && s.toLowerCase() === 'default') return '敏感确认';
         return DICT[s] || DICT[s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()] || s;
       };
 
@@ -2769,6 +2836,14 @@
         if (dirtyRoots.size > 0 || dirtyAttrs.size > 0) markFullRescanPending();
         return;
       }
+      // Drain genuine DOM mutations queued earlier in this frame BEFORE mutating the DOM,
+      // so the post-flush takeRecords() discards only our own synchronous translation writes.
+      if (window.__ag_i18n_observer && typeof window.__ag_i18n_observer.takeRecords === 'function') {
+        try {
+          const pre = window.__ag_i18n_observer.takeRecords();
+          if (pre && pre.length > 0) handleMutations(pre, true);
+        } catch (e) {}
+      }
       if (fullRescanPending) {
         fullRescanPending = false;
         dirtyRoots.clear();
@@ -2906,7 +2981,7 @@
       } catch (e) {}
     }
 
-    function handleMutations(mutations) {
+    function handleMutations(mutations, skipSchedule) {
       if (document.hidden) {
         markFullRescanPending();
         return;
@@ -2916,7 +2991,7 @@
       for (let i = 0; i < mutations.length; i++) {
         if (dirtyRoots.size + dirtyAttrs.size > MAX_DIRTY_QUEUE) {
           markFullRescanPending();
-          scheduleFlush();
+          if (!skipSchedule) scheduleFlush();
           return;
         }
         const m = mutations[i];
@@ -3008,8 +3083,8 @@
       }
       if (dirtyRoots.size + dirtyAttrs.size > MAX_DIRTY_QUEUE) {
         markFullRescanPending();
-        scheduleFlush();
-      } else if (dirtyRoots.size > 0 || dirtyAttrs.size > 0) {
+        if (!skipSchedule) scheduleFlush();
+      } else if (!skipSchedule && (dirtyRoots.size > 0 || dirtyAttrs.size > 0)) {
         scheduleFlush();
       }
     }

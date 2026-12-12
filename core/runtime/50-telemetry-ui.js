@@ -594,62 +594,7 @@
   }
 
   function hostThemeMode() {
-    const rootEl = document.documentElement;
-    const bodyEl = document.body;
-    const attr = rootEl && typeof rootEl.getAttribute === 'function' ? rootEl.getAttribute('data-ag-theme-mode') : '';
-    if (attr === 'dark' || attr === 'light') return attr;
-    if (bodyEl && bodyEl.classList) {
-      if (
-        bodyEl.classList.contains('dark') ||
-        bodyEl.classList.contains('theme-dark') ||
-        bodyEl.classList.contains('dark-theme')
-      ) {
-        return 'dark';
-      }
-      if (
-        bodyEl.classList.contains('theme-light') ||
-        bodyEl.classList.contains('light-theme') ||
-        bodyEl.classList.contains('light')
-      ) {
-        return 'light';
-      }
-    }
-    if (rootEl && rootEl.classList) {
-      if (
-        rootEl.classList.contains('dark') ||
-        rootEl.classList.contains('theme-dark') ||
-        rootEl.classList.contains('dark-theme')
-      ) {
-        return 'dark';
-      }
-      if (
-        rootEl.classList.contains('theme-light') ||
-        rootEl.classList.contains('light-theme') ||
-        rootEl.classList.contains('light')
-      ) {
-        return 'light';
-      }
-    }
-    const docTheme = rootEl && typeof rootEl.getAttribute === 'function' ? rootEl.getAttribute('data-theme') : '';
-    if (docTheme === 'dark' || docTheme === 'light') return docTheme;
-    const docCs = (rootEl && rootEl.style && rootEl.style.colorScheme) || '';
-    if (docCs === 'dark' || docCs === 'light') return docCs;
-    let stored = null;
-    try {
-      stored =
-        typeof Storage !== 'undefined' && Storage.prototype && typeof Storage.prototype.getItem === 'function'
-          ? Storage.prototype.getItem.call(localStorage, 'theme-mode')
-          : typeof localStorage !== 'undefined'
-          ? localStorage.getItem('theme-mode')
-          : null;
-    } catch (e) {}
-    if (stored === 'dark' || stored === 'light') return stored;
-    if (typeof window.matchMedia === 'function') {
-      try {
-        if (window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
-      } catch (e) {}
-    }
-    return 'light';
+    return detectHostThemeMode({ preferAgAttr: true });
   }
 
   function paneFrames() {

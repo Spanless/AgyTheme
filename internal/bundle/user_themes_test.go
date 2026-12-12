@@ -45,6 +45,8 @@ func TestSharedLayersHaveNoHardcodedThemeIDs(t *testing.T) {
 		"core/runtime/22-icon-tagger.js",
 		"internal/bundle/pane.go",
 		"internal/bundle/traits.go",
+		"internal/bundle/palette_compile.go",
+		"internal/bundle/palette_validate.go",
 	}
 
 	checkFile := func(path string) {
@@ -404,11 +406,15 @@ func TestDropInUserThemeEndToEnd(t *testing.T) {
 		`--ag-studio-radius-gallery: 14px;`,
 		`--ag-studio-card-active-body: #E8F3EF;`,
 		`--st-border: transparent;`,
-		`#ag-studio-app {`,
+		`--ag-studio-app-bg:`,
+		`--ag-studio-topbar-bg:`,
 	} {
 		if !strings.Contains(studioCSS, want) {
 			t.Errorf("celadon StudioCSS missing %q", want)
 		}
+	}
+	if strings.Contains(studioCSS, `#ag-studio-app {`) {
+		t.Errorf("celadon StudioCSS should use --ag-studio-app-bg token instead of raw #ag-studio-app element rule")
 	}
 
 	assertNoDuplicateDeclsPerBlock(t, "celadon/host", hostCSS)
@@ -561,5 +567,331 @@ func TestUserThemeSecurityBoundariesAndHotReload(t *testing.T) {
 	}
 	if chunk, ok := ctrlSafe.ThemeChunkJS("celadon"); ok || chunk != "" {
 		t.Errorf("SafeMode must not serve user theme chunk CSS (ok=%v)", ok)
+	}
+}
+
+func minimalDropInPalette() ThemePalette {
+	return ThemePalette{
+		Version: PaletteVersion,
+		Light: ModePalette{
+			Surfaces: PaletteSurfaces{
+				Shell:            "#E7EFEA",
+				Background:       "#F6FAF7",
+				Card:             "#EDF4EF",
+				Popover:          "#FBFDFC",
+				Secondary:        "#E2EBE5",
+				Muted:            "#E9F1EC",
+				SidebarSecondary: "#DCE7E0",
+				SidebarMuted:     "#E4EEE8",
+			},
+			Ink: PaletteInk{
+				Foreground:  "#15261F",
+				Secondary:   "#344C42",
+				Muted:       "#536B60",
+				Placeholder: "#6B8278",
+			},
+			Brand: PaletteBrand{
+				Primary:           "#1B6B50",
+				PrimaryForeground: "#FFFFFF",
+				Accent:            "#1B6B50",
+				AccentForeground:  "#FFFFFF",
+			},
+		},
+		Dark: ModePalette{
+			Surfaces: PaletteSurfaces{
+				Shell:            "#0A100D",
+				Background:       "#101915",
+				Card:             "#18251F",
+				Popover:          "#1D2A25",
+				Secondary:        "#22312B",
+				Muted:            "#14201B",
+				SidebarSecondary: "#1E2C26",
+				SidebarMuted:     "#131E19",
+			},
+			Ink: PaletteInk{
+				Foreground:  "#E8F3EE",
+				Secondary:   "#BDD1C8",
+				Muted:       "#8EA89D",
+				Placeholder: "#718B80",
+			},
+			Brand: PaletteBrand{
+				Primary:           "#67C7A3",
+				PrimaryForeground: "#0B1612",
+				Accent:            "#67C7A3",
+				AccentForeground:  "#0B1612",
+			},
+		},
+	}
+}
+
+func TestMinimalUserDropInAndValidationSafetyRails(t *testing.T) {
+	// 1. Minimal user drop-in theme (only required fields) must pass ValidatePalette & discover cleanly.
+	minPal := minimalDropInPalette()
+	if err := ValidatePalette("moss-min", minPal); err != nil {
+		t.Fatalf("minimal drop-in palette must pass ValidatePalette cleanly, got: %v", err)
+	}
+
+	tmp := t.TempDir()
+	userThemesDir := filepath.Join(tmp, "user", "themes")
+	writeThemeFolder(t, userThemesDir, "moss-min", map[string]string{
+		"theme.json": `{
+  "id": "moss-min",
+  "name": "Minimal Moss",
+  "swatches": {
+    "light": ["#E7EFEA", "#F6FAF7", "#FBFDFC", "#1B6B50"],
+    "dark": ["#0A100D", "#101915", "#1D2A25", "#67C7A3"]
+  }
+}`,
+		"palette.json": `{
+  "version": 1,
+  "light": {
+    "surfaces": {
+      "shell": "#E7EFEA", "background": "#F6FAF7", "card": "#EDF4EF", "popover": "#FBFDFC",
+      "secondary": "#E2EBE5", "muted": "#E9F1EC", "sidebarSecondary": "#DCE7E0", "sidebarMuted": "#E4EEE8"
+    },
+    "ink": { "foreground": "#15261F", "secondary": "#344C42", "muted": "#536B60", "placeholder": "#6B8278" },
+    "brand": { "primary": "#1B6B50", "primaryForeground": "#FFFFFF", "accent": "#1B6B50", "accentForeground": "#FFFFFF" }
+  },
+  "dark": {
+    "surfaces": {
+      "shell": "#0A100D", "background": "#101915", "card": "#18251F", "popover": "#1D2A25",
+      "secondary": "#22312B", "muted": "#14201B", "sidebarSecondary": "#1E2C26", "sidebarMuted": "#131E19"
+    },
+    "ink": { "foreground": "#E8F3EE", "secondary": "#BDD1C8", "muted": "#8EA89D", "placeholder": "#718B80" },
+    "brand": { "primary": "#67C7A3", "primaryForeground": "#0B1612", "accent": "#67C7A3", "accentForeground": "#0B1612" }
+  }
+}`,
+	})
+
+	src := EmbeddedSource().WithUserThemes(userThemesDir, false)
+	packs, errs := src.DiscoverThemesWithErrors()
+	if len(errs) != 0 {
+		t.Fatalf("minimal drop-in theme should discover with 0 errors, got: %+v", errs)
+	}
+	var moss *ThemePack
+	for i := range packs {
+		if packs[i].Manifest.ID == "moss-min" {
+			moss = &packs[i]
+			break
+		}
+	}
+	if moss == nil {
+		t.Fatal("minimal user drop-in theme moss-min not discovered")
+	}
+	for _, want := range []string{
+		"--ag-dialog-bg:",
+		"--ag-ctrl-bg:",
+		"--ag-seg-track-bg:",
+		"--ag-choice-selected-bg:",
+		"--ag-tooltip-bg:",
+		"--ag-studio-sw-thumb-bg:",
+	} {
+		if !strings.Contains(moss.HostCSS(), want) {
+			t.Errorf("minimal user theme HostCSS missing derived default %q", want)
+		}
+	}
+	assertNoDuplicateDeclsPerBlock(t, "moss-min/host", moss.HostCSS())
+	assertNoDuplicateDeclsPerBlock(t, "moss-min/pane", moss.PaneCSS())
+	assertNoDuplicateDeclsPerBlock(t, "moss-min/studio", moss.StudioCSS())
+
+	// 2. User drop-in defining explicit new Dialog / Control / Tooltip / Markdown / Studio slots.
+	richPal := minimalDropInPalette()
+	richPal.Light.Surfaces.DialogBg = "#F5F9F6"
+	richPal.Light.Surfaces.DialogSidebar = "#E5EEE8"
+	richPal.Light.Surfaces.DialogCard = "#ECF4EE"
+	richPal.Light.Surfaces.ControlBg = "#E8F1EB"
+	richPal.Light.Surfaces.ControlHoverBg = "#DFEAE3"
+	richPal.Light.Surfaces.SegTrack = "#E3EDE7"
+	richPal.Light.Surfaces.SegActiveBg = "#FCFEFD"
+	richPal.Light.Surfaces.ChoiceBg = "#ECF4EE"
+	richPal.Light.Surfaces.ChoiceHoverBg = "#E1ECE5"
+	richPal.Light.Surfaces.ChoiceSelectedBg = "#D9ECE2"
+	richPal.Light.Surfaces.MenuSelected = "#DCEEE5"
+	richPal.Light.Surfaces.TooltipBg = "#FCFEFD"
+	richPal.Light.Surfaces.CodeBlockHeader = "rgba(21, 38, 31, 0.045)"
+	richPal.Light.Surfaces.SidebarRaised = "#F3F8F5"
+	richPal.Light.Surfaces.SidebarRaisedHover = "#FCFEFD"
+	richPal.Light.Controls.SegActiveFg = "#15261F"
+	richPal.Light.Controls.ChoiceSelectedFg = "#15261F"
+	richPal.Light.Controls.SwitchTrackBg = "#D2DFD7"
+	richPal.Light.Controls.SwitchThumbBg = "#FFFFFF"
+	richPal.Light.Controls.SwitchCheckedBg = "#1B6B50"
+	richPal.Light.Controls.SliderTrackBg = "#DCE7E0"
+	richPal.Light.Controls.SliderFillBg = "#1B6B50"
+	richPal.Light.Controls.FocusBg = "rgba(27, 107, 80, 0.12)"
+	richPal.Light.Shadows.Tooltip = "0 8px 20px -6px rgba(21, 38, 31, 0.12)"
+	richPal.Light.Shadows.SegActive = "0 1.5px 4px rgba(21, 38, 31, 0.09)"
+	richPal.Light.Shadows.ChoiceSelected = "0 3px 10px -4px rgba(27, 107, 80, 0.14)"
+	richPal.Light.Markdown.TableHeadWeight = "600"
+	richPal.Light.Markdown.TableCellPadding = "0.5em 0.8em"
+	richPal.Light.Markdown.TableHeadTransform = "uppercase"
+	richPal.Light.Markdown.TableHeadTracking = "0.06em"
+	richPal.Light.Markdown.LinkDecorationStyle = "dotted"
+	richPal.Light.Markdown.QuoteFont = "Georgia, serif"
+	richPal.Light.Markdown.QuoteStyle = "italic"
+	richPal.Light.Studio.SwThumbBg = "#FCFEFD"
+	richPal.Light.Brand.IconAccent = "rgba(27, 107, 80, 0.92)"
+
+	if err := ValidatePalette("moss-rich", richPal); err != nil {
+		t.Fatalf("rich drop-in palette with Dialog/Control slots should pass, got: %v", err)
+	}
+	richCSS := CompilePaletteCSS("moss-rich", richPal)
+	for _, want := range []string{
+		"--ag-dialog-bg: #F5F9F6;",
+		"--ag-dialog-sidebar-bg: #E5EEE8;",
+		"--ag-dialog-card-bg: #ECF4EE;",
+		"--ag-ctrl-bg: #E8F1EB;",
+		"--ag-ctrl-hover-bg: #DFEAE3;",
+		"--ag-seg-track-bg: #E3EDE7;",
+		"--ag-seg-active-bg: #FCFEFD;",
+		"--ag-seg-active-fg: #15261F;",
+		"--ag-choice-selected-bg: #D9ECE2;",
+		"--ag-choice-selected-fg: #15261F;",
+		"--ag-switch-thumb-bg: #FFFFFF;",
+		"--ag-focus-bg: rgba(27, 107, 80, 0.12);",
+		"--ag-tooltip-bg: #FCFEFD;",
+		"--ag-tooltip-shadow: 0 8px 20px -6px rgba(21, 38, 31, 0.12);",
+		"--ag-md-th-weight: 600;",
+		"--ag-md-link-style: dotted;",
+		"--ag-md-quote-style: italic;",
+		"--ag-studio-sw-thumb-bg: #FCFEFD;",
+	} {
+		if !strings.Contains(richCSS, want) {
+			t.Errorf("rich drop-in CompilePaletteCSS missing %q", want)
+		}
+	}
+
+	// 3. Tier-A safety rails must reject polarity inversions, collapsed surfaces, bad elevation,
+	// identical dock states, WCAG failures, RGBA tinted failures, and syntax/external URL injection.
+	badCases := []struct {
+		name   string
+		mutate func(*ThemePalette)
+	}{
+		{
+			name: "light mode dark background polarity inversion",
+			mutate: func(p *ThemePalette) {
+				p.Light.Surfaces.Background = "#14181D"
+				p.Light.Ink.Foreground = "#F5F7FA"
+				p.Light.Ink.Secondary = "#CFD6DF"
+				p.Light.Ink.Muted = "#9AA4B2"
+			},
+		},
+		{
+			name: "dark mode light background polarity inversion",
+			mutate: func(p *ThemePalette) {
+				p.Dark.Surfaces.Background = "#F6F8FA"
+				p.Dark.Ink.Foreground = "#111318"
+				p.Dark.Ink.Secondary = "#3B404A"
+				p.Dark.Ink.Muted = "#555B67"
+			},
+		},
+		{
+			name: "collapsed shell and background",
+			mutate: func(p *ThemePalette) {
+				p.Light.Surfaces.Shell = p.Light.Surfaces.Background
+			},
+		},
+		{
+			name: "collapsed background and card",
+			mutate: func(p *ThemePalette) {
+				p.Light.Surfaces.Card = "#F5FAF7"
+			},
+		},
+		{
+			name: "collapsed background and secondary",
+			mutate: func(p *ThemePalette) {
+				p.Dark.Surfaces.Secondary = p.Dark.Surfaces.Background
+			},
+		},
+		{
+			name: "collapsed sidebarMuted and sidebarSecondary",
+			mutate: func(p *ThemePalette) {
+				p.Dark.Surfaces.SidebarMuted = p.Dark.Surfaces.SidebarSecondary
+			},
+		},
+		{
+			name: "floating popover sinks below card",
+			mutate: func(p *ThemePalette) {
+				p.Light.Surfaces.Popover = "#DCE6E0"
+			},
+		},
+		{
+			name: "floating menuBg RGBA sinks below card",
+			mutate: func(p *ThemePalette) {
+				p.Light.Surfaces.MenuBg = "rgba(180, 195, 188, 0.90)"
+			},
+		},
+		{
+			name: "floating dock.ttBg sinks below card",
+			mutate: func(p *ThemePalette) {
+				p.Dark.Dock.TtBg = "#14201B"
+			},
+		},
+		{
+			name: "identical dock rowHoverBg and rowActiveBg",
+			mutate: func(p *ThemePalette) {
+				p.Dark.Dock.RowHoverBg = "#22362D"
+				p.Dark.Dock.RowActiveBg = "#22362D"
+			},
+		},
+		{
+			name: "equivalent hex and rgb dock pillHoverBg/pillActiveBg",
+			mutate: func(p *ThemePalette) {
+				p.Dark.Dock.PillHoverBg = "#22362D"
+				p.Dark.Dock.PillActiveBg = "rgb(34, 54, 45)"
+			},
+		},
+		{
+			name: "unreadable ink.secondary on choiceSelectedBg",
+			mutate: func(p *ThemePalette) {
+				p.Light.Surfaces.ChoiceSelectedBg = "#4A665C"
+			},
+		},
+		{
+			name: "unreadable ink.muted below 3.0",
+			mutate: func(p *ThemePalette) {
+				p.Light.Ink.Muted = "#B8C7C0"
+			},
+		},
+		{
+			name: "low-contrast RGBA brand.iconAccent",
+			mutate: func(p *ThemePalette) {
+				p.Light.Brand.IconAccent = "rgba(27, 107, 80, 0.25)"
+			},
+		},
+		{
+			name: "low-contrast telemetry.resp vs dock.cardBg",
+			mutate: func(p *ThemePalette) {
+				p.Light.Dock.CardBg = "#F6FAF7"
+				p.Light.Telemetry.Resp = "#BFD4C9"
+			},
+		},
+		{
+			name: "RGBA checkTinted fails on translucent dock.ttBg",
+			mutate: func(p *ThemePalette) {
+				p.Light.Dock.TtBg = "rgba(255, 255, 255, 0.92)"
+				p.Light.Brand.Warning = "#D4A73A"
+			},
+		},
+		{
+			name: "external URL in new open slot",
+			mutate: func(p *ThemePalette) {
+				p.Light.Surfaces.DialogBg = `url("https://evil.example/bg.png")`
+			},
+		},
+		{
+			name: "disallowed CSS syntax injection in new open slot",
+			mutate: func(p *ThemePalette) {
+				p.Light.Controls.FocusBg = "red; body { display: none }"
+			},
+		},
+	}
+
+	for _, tc := range badCases {
+		p := minimalDropInPalette()
+		tc.mutate(&p)
+		if err := ValidatePalette("bad-case", p); err == nil {
+			t.Errorf("case %q: expected ValidatePalette error, got nil", tc.name)
+		}
 	}
 }

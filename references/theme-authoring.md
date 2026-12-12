@@ -17,10 +17,10 @@ AgyTheme 采用**控制反转 + 开放插槽（Open-Slot Plugin）**架构：上
 | **`<data>/user/themes/<id>/`**（推荐） | 独立发布/分享主题包、零编译自定义整套主题、覆盖同名内置主题 | **直接复制文件夹即可生效**（三平台原生 FS Watcher 自动热重载，无需修改源码或重新编译；可在 **Studio → 设置 → 主题目录** 一键打开） |
 | **`core/themes/<id>/`** | 维护官方内置主题（通过 `assets.go` `//go:embed core` 编进二进制） | 开发期用 `go run ./cmd/agytheme daemon --once --core-dir ./core` 预览，验收后 `go build` 发布 |
 
-- 同名覆盖与故障隔离：`<data>/user/themes/<id>/` 若与内置主题同 ID，校验通过时优先生效；若某用户主题校验失败（如对比度不足、枚举错误、缺少图标槽位、含外链等），会被自动隔离到诊断错误列表（`AGY doctor` 的 `themes.errors` 与 **Studio → 设置 → 配置与主题目录** 提示），**绝不影响内置主题与其他合法主题**。
+- 同名覆盖与故障隔离：`<data>/user/themes/<id>/` 若与内置主题同 ID，校验通过时优先生效；若某用户主题校验失败（如极性反转、表面明度塌陷、对比度不足、枚举错误、缺少图标槽位、含外链等），会被自动隔离到诊断错误列表（`AGY doctor` 的 `themes.errors`、**Studio → 主题** 展廊顶部内联错误横幅 `#ag-st-theme-errors` 与 **Studio → 设置 → 配置与主题目录** 提示），**绝不影响内置主题与其他合法主题**。
 - 安全边界：
-  - 用户主题的 `hook.js` 与 `user/custom.js` 共用权限门控，受 `modules.customJs` 控制（关闭时仅剥离用户主题 `hook.js`，保留其配色、结构样式与图标）。
-  - 严格拒绝符号链接（symlink）、单文件 > 2 MB、外部 `http(s)://` 或 `//` 资源 URL、`@import`、`:has()` 与 `</style`。
+  - 用户主题的 `hook.js` 与 `user/custom.js` 共用权限门控，在 **Host 宿主与 AgyTheme Studio 预览双端**均受 `modules.customJs` 控制（关闭时立即停用并清理用户主题 `hook.js` 及其 GPU/Canvas 预览资源，保留其配色、结构样式与图标）。
+  - 严格拒绝符号链接（symlink）、单文件 > 2 MB、外部 `http(s)://` 或 `//` 资源 URL（覆盖全部 CSS 文件、manifest 预览槽与 `palette.json` 全部开放槽位）、`@import`、`:has()` 与 `</style`。
   - 启动 `--safe-mode` 时会完全绕过 `<data>/user/themes/` 与 `<data>/user/` 下全部用户扩展。
 
 ### 开发期源码预览（仅修改内置 `core/` 时需要）
@@ -54,16 +54,27 @@ go run ./cmd/agytheme daemon --once --core-dir ./core
 
 | 方法 | 组成 | 消费端与槽位 | 关键契约 |
 | :--- | :--- | :--- | :--- |
-| **`TokenCSS()`** | `CompilePaletteCSS(id, palette)` | 宿主 `ag-theme-tokens`、Swarm、Studio、Pane 前置层 | 自动输出 **40 项宿主原生 `!important` 变量** + `--ag-*` + 开放 `controls`/`markdown`/`dockStyle`/`dock`/`telemetry.bars`/`artChrome`/`crest`/`studio` 变量 + 确定性排序的 `extra` + plugin iframe `color-scheme` |
-| **`CraftCSS()`** | `HostTraitsCSS` + `base.css`/`craft.css` + `icons.css` | 宿主 `ag-theme-pack`（按需懒推送） | **不含 `telemetry.css`**；仅编译该主题声明的通用引擎能力（`borderStyle` / `surfaceMode` / `sceneChrome` / `sidebarActionStyle`）及自定义工艺/图标 |
+| **`TokenCSS()`** | `CompilePaletteCSS(id, palette)` | 宿主 `ag-theme-tokens`、Swarm、Studio、Pane 前置层 | 自动输出 **53 项宿主原生 `!important` 变量** + **37 项 Tailwind v4 `--color-*` 自动镜像别名** + `--ag-*` 语义/弹窗/控件/浮层/提示槽位 + 开放 `controls`/`markdown`/`dockStyle`/`dock`/`telemetry.bars`/`artChrome`/`crest`/`studio` 变量 + 确定性排序的 `extra` + plugin iframe `color-scheme` |
+| **`CraftCSS()`** | `HostTraitsCSS` + `base.css`/`craft.css` + `icons.css` | 宿主 `ag-theme-pack`（按需懒推送） | **不含 `telemetry.css`**；仅编译该主题声明的通用引擎能力（`borderStyle` / `surfaceMode` / `sceneChrome` / `sidebarActionStyle`）及 Tier 3 纯美学工艺/图标 |
 | **`HostCSS()`** | `TokenCSS()` + `CraftCSS()` | 宿主完整主题样式（`/api/themes/css?scope=host`） | 检测到 Antigravity 官方插件主题且 `modules.nativeThemeYield !== false` 时自动让位 |
 | **`PaneCSS()`** | `TokenCSS()` + `DockTraitsCSS` + `telemetry.css` | 右侧「用量统计」Sidecar `AUX_PANE`（`/api/themes/css?scope=pane`） | **不加载 `base.css` 与 `icons.css`**；常规 Dock 定制仅靠 `palette.json` 即可完成，无需手写 `telemetry.css` |
-| **`StudioCSS()`** | `TokenCSS()` + `StudioTraitsCSS` | MCP App Studio（`studio_get_theme_css` / `?scope=studio`） | 消费 `--ag-studio-*`、`radius.studio*` 及 `studio.{appBg,topbarBg,toastBg,toastErrBg}`，Studio 无需任何主题硬编码规则 |
+| **`StudioCSS()`** | `TokenCSS()` + `StudioTraitsCSS` | MCP App Studio（`studio_get_theme_css` / `?scope=studio`） | 消费 `--ag-studio-*`、`radius.studio*`、`--ag-studio-sw-thumb-bg` 及纯 CSS 变量驱动的 `--ag-studio-{app-bg,topbar-bg,toast-bg,toast-err-bg}`，Studio 无需任何主题硬编码规则 |
 
-### 2.2 Token-First 五表面与安全约束
+### 2.2 三层可主题化作用域边界（3-Tier Scope Boundary）与无边框色块准则
 
-- 原生设置弹窗（`[role="dialog"]`）、表单控件、标签页与标准菜单**不做侵入式结构覆写**，由 `palette.json` 生成的 40 项宿主变量自动染色。
-- 所有自定义 CSS 文件（`base.css` / `craft.css` / `telemetry.css` / `icons.css`）均须限定在 `html[data-ag-theme="<id>"]` 作用域内，且**严禁** `@import`、外链 `url(http(s)://...)` / `url(//...)`、高开销 `:has(...)` 或 `</style`。
+AgyTheme 将全应用视觉面清晰划分为三层边界，确保结构可维护且主题表达自由：
+
+| 层级 | 范围与驱动方式 | 覆盖界面 | 规范要求 |
+| :--- | :--- | :--- | :--- |
+| **Tier 1：通用开放契约槽位** | 完全由 `palette.json` + 共享骨架样式（`10-theme-skeleton.css`、`dock.css`、`core/studio/*.css`）驱动，零主题硬编码 | 53 项宿主原生变量 + 37 项 Tailwind v4 `--color-*` 别名；独立 `@scope` 隔离的原生设置弹窗与模态控件（弹窗底色/侧栏/分组卡、下拉与输入框、分段切换、布局选择卡、开关、滑块、无框聚焦）；规范 Portal 浮层菜单/弹窗/Tooltip；单层悬浮输入舱；编辑感 Markdown（含表格与引用排版槽）；侧栏导航与卡片；Telemetry Dock 与 Studio | 内置主题须填满全部 Tier 1 槽位（由 CI 守卫）；外置用户主题可只填最小必填项并按需覆盖任意子集 |
+| **Tier 2：按需启用的引擎能力开关（Traits）** | `palette.json` 4 项通用 `traits`（由 `internal/bundle/traits.go` 编译）+ 可选 21 枚 `icons.css` 双色掩码包 | 无边框全端色块模式（`borderStyle`）、画布渐变洗色与 Portal 实色还原（`surfaceMode`）、场景透层羽化/磨砂（`sceneChrome`）、侧栏行操作截断（`sidebarActionStyle`）、双色图标引擎 | 仅提供机制开关，不锁死配色与形态 |
+| **Tier 3：纯美学工艺层（`base.css` / `craft.css` / `telemetry.css` / `hook.js`）** | 仅承载无法抽象为通用槽位的主题专属视觉工艺与程序化 WebGL2 场景 | 如宣墨的纯 CSS 水墨梅枝饰纹、朱砂印章与宋刻三线书表；印象厚涂的输入舱顶缘厚涂颜料脊；程序化 `hook.js` 动静场景 | 纯 Token 主题（如 `eclipse`）`base.css` 可完全留空；通用排版/控件样式应进入 Tier 1 槽位而非堆在 `base.css` |
+
+**通用无边框色块层级准则（Borderless Tonal Hierarchy）**：
+- **禁止边框线条表达状态**：跨全部主题的 Host、设置弹窗、浮层菜单/Tooltip、Telemetry Dock 与 Studio 中，**严禁**使用 `1px` 轮廓边框、左侧粗竖线（`border-left`）、`inset 0 0 0 1px` 内描边环或 `outline: 2px solid` 聚焦描边来表达选中态、聚焦态、卡片分组或装饰（发送钮 `shadows.send*` 同样禁用 `inset 0 0 0` 描边环）。
+- **改用明度阶梯与纯/半透明色块（Tonal Blocks）**：通过经校准的 CIE `ΔL*` 表面明度台阶（`shell` / `background` / `card` / `dialogCard` / `controlBg` / `segTrack` / `segActiveBg` / `choiceSelectedBg` / `menuSelected` / `tooltipBg`）、柔焦色块（`controls.focusBg` → `--ag-focus-bg`）与柔和环境阴影（`shadows.*`）建立层次。
+- **浮层透明边框**：内置主题与推荐外置主题将 `borders.menu` 设为 `"transparent"`（缺省或 `borderStyle: "borderless"` 时，编译器也会自动将 `--ag-menu-border`、`--ag-tt-border` 与 `--ag-composer-focus-border` 设为 `transparent`）。仅在 Tier 3 Markdown 散文阅读区允许克制的编辑排版分隔线（如宣墨/厚涂书表底线）。
+- **安全约束**：所有自定义 CSS 文件（`base.css` / `craft.css` / `telemetry.css` / `icons.css`）均须限定在 `html[data-ag-theme="<id>"]` 作用域内，且**严禁** `@import`、外链 `url(http(s)://...)` / `url(//...)`、高开销 `:has(...)` 或 `</style`。
 
 ---
 
@@ -114,8 +125,9 @@ go run ./cmd/agytheme daemon --once --core-dir ./core
 - `id`（必需）：与文件夹名完全一致；`name`（必需）：展示名；`order`（可选整数，用户主题默认 `100`）。
 - `sceneSubtitle.{light,dark}`（可选）：Studio 卡片在浅/深预览下切换显示的副标题，缺省回退 `subtitle`。
 - `stageFallback.{light,dark}`（可选）：加载期或无 WebGL2 场景时的展台 CSS 背景/渐变，缺省按 `swatches[mode][0..1]` 派生。
-- `preview.greetingSlot` / `preview.composerSlot`（可选）：开放的 Studio 骨架装饰插槽，支持任意安全 CSS 定位与尺寸（`top`/`right`/`bottom`/`left`/`width`/`height`/`borderRadius`/`background`/`image`/`opacity`），可放渐变条、印章色块或内联 `url("data:image/svg+xml,...")` 纹样，禁止外链 `http(s)` URL。
-- `swatches.{dark,light}`（必需）：`[shell, canvas, composer, accent]`；所有合法主题的预览 Token 都会被 `CompileStudioPreviewTokens` 自动编译为 `.ag-st-stage[data-scene-theme="<id>"]` CSS 变量。
+- `preview.greetingSlot` / `preview.composerSlot`（可选）：开放的 Studio 骨架装饰插槽，支持任意安全 CSS 定位与尺寸（`top`/`right`/`bottom`/`left`/`width`/`height`/`borderRadius`/`background`/`image`/`opacity`），可放渐变条、印章色块、模式感知预览变量或内联 `url("data:image/svg+xml,...")` 纹样，禁止外链 `http(s)` URL。
+  - **模式感知饰纹（`var(--sk-crest-image)`）**：`CompileStudioPreviewTokensFromPacks` 会为每个主题的 `light`/`dark` 预览态把 `palette.json` 中的 `crest.bg` / `crest.image` 与 `artChrome.veilGradient` 编译为 `--sk-crest-bg`、`--sk-crest-image` 与 `--sk-veil-bg`（统一输出至单个 `<style id="ag-studio-preview-tokens">` 节点）。在 `preview.composerSlot.image` 中引用 `"var(--sk-crest-image)"`（如宣墨浅/深不同墨梅纹样）即可随 Studio 浅/深预览自动切换，无需在 `theme.json` 写死单一模式 SVG。
+- `swatches.{dark,light}`（必需）：统一采用 **`[shell, background, composer-or-popover, accent]`** 四色顺序（其中索引 `3` 须与 `accent[mode]` 及 `palette.json` 的 `brand.accent` 保持一致）；所有合法主题的预览 Token 都会自动编译为 `.ag-st-stage[data-scene-theme="<id>"][data-scene-mode="<light|dark>"]` CSS 变量。
 
 ---
 
@@ -139,24 +151,41 @@ go run ./cmd/agytheme daemon --once --core-dir ./core
 | **`typography`** | 顶层 | `display`、`numFont`、`weightLight`、`weightBold` |
 | **`radius`** | 顶层 | `base`/`card`/`menu`（浮层/弹层圆角 `--ag-radius-menu`）/`btn`/`row`/`composer`/`send`/`bar`/`pill` + Studio 专用 `studioGallery`/`studioSeg`/`studioPill` |
 | **`dockStyle`** | 顶层 | 37 项开放 CSS 值槽位（标题字体/字号/字重/字距/前置标点、进度条高/圆角/分段圆角、曲线粗细/透明度、图例圆点、浮卡边框/字体等），直接映射 `core/pane/dock.css` 变量 |
-| **`surfaces`** | `light`/`dark` | 8 项必需实色 `#RRGGBB`（`shell`, `background`, `card`, `popover`, `secondary`, `muted`, `sidebarSecondary`, `sidebarMuted`）+ 可选扩展（`sidebarHover`, `sidebarSelected`, `menuBg` 浮层独立底色, `menuHover`, `composer`, `composerTop`, `composerCtrlHover`, `codeBlock`, `userBubble`, `inlineCodeBg`, `blockquoteBg`, `tableHeadBg`, `scrim`） |
+| **`surfaces`** | `light`/`dark` | **8 项必需实色 `#RRGGBB`**（`shell`, `background`, `card`, `popover`, `secondary`, `muted`, `sidebarSecondary`, `sidebarMuted`）+ **28 项可选扩展**：<br>• 侧边栏：`sidebarHover`, `sidebarSelected`, `sidebarRaised`（`--ag-sidebar-raised-bg`）, `sidebarRaisedHover`（`--ag-sidebar-raised-hover-bg`）<br>• 浮层与提示：`menuBg`（`--ag-menu-bg`）, `menuHover`, `menuSelected`（`--ag-menu-selected-bg`）, `tooltipBg`（`--ag-tooltip-bg`）<br>• 弹窗与表单：`dialogBg`（`--ag-dialog-bg`）, `dialogSidebar`（`--ag-dialog-sidebar-bg`）, `dialogCard`（`--ag-dialog-card-bg`）, `controlBg`（`--ag-ctrl-bg` + `--input`）, `controlHoverBg`（`--ag-ctrl-hover-bg`）, `segTrack`（`--ag-seg-track-bg`）, `segActiveBg`（`--ag-seg-active-bg`）, `choiceBg`（`--ag-choice-bg`）, `choiceHoverBg`（`--ag-choice-hover-bg`）, `choiceSelectedBg`（`--ag-choice-selected-bg`）<br>• 输入舱与内容：`composer`, `composerTop`, `composerCtrlHover`, `codeBlock`, `codeBlockHeader`（`--ag-codeblock-header-bg`）, `userBubble`, `inlineCodeBg`, `blockquoteBg`, `tableHeadBg`, `scrim` |
 | **`ink`** | `light`/`dark` | 4 项必需 `#RRGGBB`（`foreground`, `secondary`, `muted`, `placeholder`）+ 可选 `#RRGGBB`（`heading`, `code`, `inlineCode`, `strong`） |
 | **`brand`** | `light`/`dark` | 4 项必需 `#RRGGBB`（`primary`, `primaryForeground`, `accent`, `accentForeground`）+ 可选（`accentHover`, `iconAccent`, `link`, `linkHover`, `error`, `warning`, `success`, `selection`, `commentSelection`） |
-| **`borders` / `shadows`** | `light`/`dark` | 边框细线与输入框/菜单/发送按钮阴影 |
-| **`controls`** | `light`/`dark` | 开放 Host 控件槽位：发送/语音/取消按钮背景（渐变自动提升为 `--ag-send-btn-bg-image`）、禁用态、悬停/按压变换、滚动条、浮层毛玻璃（`menuBackdrop` → `--ag-menu-backdrop`）与菜单勾选色 |
-| **`markdown`** | `light`/`dark` | 开放 Markdown 与主页问候语槽位：行高、字距、各级标题字体/字距、分割线、列表符号色、引用/代码块/表格圆角与条纹、问候语排版与阴影 |
-| **`telemetry`** | `light`/`dark` | 遥测色系（`cache`, `good`, `fresh`, `think`, `resp`, `mcp`, `wait`, `cp`, `curve`）+ `bars.{cache,fresh,think,resp,mcp}` 阶梯渐变 |
-| **`dock`** | `light`/`dark` | 用量统计面板与悬浮提示卡每模式表面色（`bg`, `cardBg`, `surfaceDeep`, `segTrack`, `trackBg`, `rowHoverBg`, `rowActiveBg`, `frowBg`, `frowActiveBg`, `pillHoverBg`, `pillActiveBg`, `pillActiveFg`, `pillActiveShadow`, `ttBg`, `ttSurface*`, `ttTrack`） |
-| **`veil` / `artChrome` / `canvasWash` / `crest`** | `light`/`dark` | 场景透层遮罩百分比、场景上层半透明控件色、画布洗色表面与输入框顶部/角标装饰槽（`--ag-composer-crest-bg` / `--ag-composer-crest-image`） |
-| **`studio`** | `light`/`dark` | 开放 Studio 界面槽位（`appBg`, `topbarBg`, `surface`, `elevated`, `recessed`, `segTrack`, `pillBg`, `pillShadow`, `hover`, `btnBg`, `cardBg`, `cardActiveBody`, `cardShadow*`, `toastBg`, `toastErrBg` 等） |
+| **`borders` / `shadows`** | `light`/`dark` | `borders.{border,menu,focus,hairline,hairlineStrong}`（推荐 `borders.menu: "transparent"`）；`shadows.{composer,composerFocus,menu,tooltip,segActive,choiceSelected,send,sendHover,sendActive}`（分别映射 `--ag-tooltip-shadow`、`--ag-seg-active-shadow`、`--ag-choice-selected-shadow` 等，禁止 `inset` 描边环） |
+| **`controls`** | `light`/`dark` | 发送/语音/取消按钮（`sendBg` 渐变自动提升为 `--ag-send-btn-bg-image` 并将 `--ag-send-btn-bg-solid` 自动置 `transparent`）、滚动条、浮层毛玻璃（`menuBackdrop` → `--ag-menu-backdrop`）、菜单勾选色（`menuCheckColor`），以及 **8 项弹窗/交互控件槽位**：`segActiveFg`（`--ag-seg-active-fg`）、`choiceSelectedFg`（`--ag-choice-selected-fg`）、`switchTrackBg`（`--ag-switch-track-bg`）、`switchThumbBg`（`--ag-switch-thumb-bg`）、`switchCheckedBg`（`--ag-switch-checked-bg`）、`sliderTrackBg`（`--ag-slider-track-bg`）、`sliderFillBg`（`--ag-slider-fill-bg`）、`focusBg`（`--ag-focus-bg`） |
+| **`markdown`** | `light`/`dark` | 正文行高/字距、各级标题、分割线、列表符号、引用/代码块/表格与问候语槽位；含 **7 项提升至 Tier 1 的通用排版槽位**：`tableHeadWeight`（`--ag-md-th-weight`）、`tableCellPadding`（`--ag-md-cell-padding`）、`tableHeadTransform`（`--ag-md-th-transform`）、`tableHeadTracking`（`--ag-md-th-tracking`）、`linkDecorationStyle`（`--ag-md-link-style`）、`quoteFont`（`--ag-md-quote-font`）、`quoteStyle`（`--ag-md-quote-style`） |
+| **`telemetry`** | `light`/`dark` | 遥测色系（`cache`, `good`, `fresh`, `think`, `resp`, `mcp`, `wait`, `cp`, `curve`；编译器同时无条件输出 `--ag-c-ctx-sys: <think>`）+ `bars.{cache,fresh,think,resp,mcp}` 阶梯渐变 |
+| **`dock`** | `light`/`dark` | 用量统计面板与悬浮提示卡每模式表面色（`bg`, `cardBg`, `surfaceDeep` 同时映射 `--ag-dk-surface-deep` 与 `--ag-dk-csub-bg`, `segTrack`, `trackBg`, `rowHoverBg`, `rowActiveBg`, `frowBg`, `frowActiveBg`, `pillHoverBg`, `pillActiveBg`, `pillActiveFg`, `pillActiveShadow`, `ttBg`, `ttSurface*`, `ttTrack`） |
+| **`veil` / `artChrome` / `canvasWash` / `crest`** | `light`/`dark` | 场景透层遮罩百分比；场景上层半透明控件色（含 `artChrome.chromeSecondary` → `--ag-art-chrome-secondary` 与 `artChrome.chromeMuted` → `--ag-art-chrome-muted` 及 `veilGradient` → `--sk-veil-bg`）；画布洗色表面；输入舱装饰槽（`crest.{bg,image}` → `--ag-composer-crest-*` & `--sk-crest-*`） |
+| **`studio`** | `light`/`dark` | 开放 Studio CSS 变量槽位：`appBg`（`--ag-studio-app-bg`）、`topbarBg`（`--ag-studio-topbar-bg`）、`surface`、`elevated`、`elevatedHover`（`--ag-studio-elevated-hover`）、`recessed`、`segTrack`、`pillBg`、`pillShadow`、`hover`、`hoverBlock`、`track`、`swThumbBg`（`--ag-studio-sw-thumb-bg`）、`btnBg`、`btnHoverBg`、`groupShadow`、`cardBg`、`cardActiveBody`、`cardShadow*`、`toastBg`（`--ag-studio-toast-bg`）、`toastErrBg`（`--ag-studio-toast-err-bg`）；编译器同步输出 `--ag-studio-ink-2`（来自 `ink.secondary`） |
 | **`extra`** | `light`/`dark` | 自由扩展逃生舱：任意 `--[A-Za-z0-9_-]+` 自定义属性（块内自动去重；`--ag-dk-*`/`--ag-tt-*`/`--ag-c-*`/`--ag-bar-*` 自动镜像到遥测作用域） |
 
-### 4.3 编译期硬性校验（`internal/bundle/palette_validate.go`）
+### 4.3 53 项宿主原生变量与 Tailwind v4 `--color-*` 自动镜像
 
-1. **版本号**：`version` 必须为 `1`。
-2. **不透明实色校验**：8 个核心 `surfaces`、4 个必需 `ink`、4 个必需 `brand` 及已填写的可选 `ink` 必须为严格的 `#RRGGBB`。
-3. **WCAG AA >= 4.5:1 对比度校验**：自动校验主文本、次文本、主/强调按钮前景、Markdown 链接、行内代码、`surfaces.menuBg` / `dock.ttBg` 浮层文本、遥测实时胶囊、`brand.error`/`brand.warning` 14% 着底提示以及 `telemetry.good`（缺省回退 `telemetry.cache` → `brand.success`）在 tooltip 底色（`dock.ttBg` 或 `popover`） / `dock.cardBg` / `dock.frowBg` 14% 着底上的对比度。
-4. **枚举与安全校验**：4 项通用 `traits` 仅接受合法枚举值；全部自由 CSS 字段禁止 `{};\n\r` 与外链 `http(s)://` / `//`。
+`internal/bundle/palette_compile.go` 在全套 `modeSelectors`（统一覆盖 `data-ag-theme-mode`、`html.dark`、`html[data-theme="dark"]`、`body.dark`、`body.theme-dark`、`body.dark-theme` 与 `body[data-agy-theme][data-newux-theme="onyx"]`）内输出 **53 项宿主原生 `!important` 变量**，并对其中的 **37 项颜色变量** 自动镜像 Tailwind v4 别名 `--color-<name>: var(--<name>) !important`：
+
+- **新增接线的 13 项宿主原生变量**：`--accent`、`--accent-foreground`、`--destructive`、`--destructive-foreground`（自动对比 `#FFFFFF`/`#111318` 选取高对比前景）、`--ring`（固定 `transparent` 以消除轮廓聚焦线）、`--input`（接入 `surfaces.controlBg`）、`--card-foreground`、`--sidebar-foreground`、`--sidebar-primary`、`--sidebar-primary-foreground`、`--sidebar-accent`、`--sidebar-accent-foreground`、`--shell-canvas`。
+- **为何镜像 `--color-*`**：Tailwind v4 默认在 `:root` 解析 `--color-*` 别名，宿主切换 `body.dark` 时容易出现别名冻结在根作用域的问题；在 `modeSelectors` 中以 `var(--*)` 镜像所有 37 项宿主色变量，既根治深浅切换颜色滞后，又确保用户在 `themeVars` 中覆盖基础变量（如 `--background`）时自动联动对应的 `--color-background`。
+
+### 4.4 两级校验模型（`palette_validate.go` 通用护栏 vs `palette_test.go` 内置 CI 守卫）
+
+AgyTheme 将校验拆分为两级，兼顾**外置主题的轻量易写**与**内置主题的严格工业一致性**：
+
+1. **Tier A — 通用安全护栏（`ValidatePalette`，作用于全部内置与外置用户主题）**：
+   - **版本与核心实色**：`version === 1`；8 项核心 `surfaces`、4 项必需 `ink`、4 项必需 `brand` 及已填可选 `ink` 必须为严格 `#RRGGBB`。
+   - **枚举、语法与外链防护**：4 项 `traits` 仅接受合法枚举；全部共享与模式开放槽位（含全部新增的 `surfaces.*`、`controls.*`、`shadows.*`、`markdown.*`、`studio.swThumbBg` 及 `extra`）均禁止 `{};\n\r` 与外链 `http(s)://` / `//`。
+   - **明暗极性护栏**：当 `surfaces.background` 可解析时，浅色模式要求 `CIE L*(background) >= 65`，深色模式要求 `L*(background) <= 35`，防止明暗反置。
+   - **核心表面防塌陷与浮层抬升**：已填写且可解析的核心相邻对（`shell` vs `background`、`background` vs `card`、`background` vs `secondary`、`sidebarMuted` vs `sidebarSecondary`）须保持最小亮度差 `|ΔL*| >= 0.8`；浮层（`popover` / `menuBg` / `dock.ttBg`）不得反向沉降至 `card` 之下；Dock 交互态 `dock.rowHoverBg != dock.rowActiveBg` 且 `dock.pillHoverBg != dock.pillActiveBg`。
+   - **WCAG 对比度校验（支持 RGBA 合成）**：主文本与次文本在核心画布、侧栏、弹窗与控件表面（`background`, `card`, `popover`, `dialogBg`, `dialogCard`, `controlBg`, `segActiveBg`, `choiceSelectedBg`, `secondary`, `muted`, `shell`, `sidebarSecondary`, `menuBg`, `dock.ttBg`）及主/强调按钮前景、链接、行内代码、遥测着底提示须满足 WCAG AA `>= 4.5:1`（`rgba()` 半透明色自动与底色混合后计算）；`ink.muted`（对 `background`/`card`/`dialogBg`）、`brand.iconAccent`（支持 RGBA 混合）与遥测数据系列（对 `dock.cardBg`/`dock.bg`）在通用护栏下要求 `>= 3.0:1`。
+   - 最小用户主题只需填写 `version` 与 `light`/`dark` 的核心 `surfaces`/`ink`/`brand` 即可平滑通过。
+2. **Tier B — 内置主题严格 CI 守卫（`internal/bundle/palette_test.go`）**：
+   - **`assertBuiltinThemeParity` 全槽位对齐**：强制 4 套内置主题 × 明暗 8 份调色板填满全部 Tier 1 开放槽位（含 15 项新增 `surfaces.*`、8 项 `controls.*`、3 项 `shadows.*`、7 项 `markdown.*`、`dock.surfaceDeep`、`studio.{swThumbBg,topbarBg,elevatedHover}`、`HasScene` 主题的 `artChrome.{chromeSecondary,chromeMuted}` 以及 `borders.menu == "transparent"`）。
+   - **严格 CIE ΔL\* 阶梯与对比度**：强制画布、弹窗、侧栏、Dock、`segTrack -> segActiveBg` 与浮层的单调明度阶梯；要求 `ink.muted >= 4.5:1`、`brand.iconAccent >= 4.5:1`、Studio 提示栏 `>= 4.5:1`、遥测系列 `>= 3.0:1`，以及清单色块一致性（`swatches[mode][3] == accent[mode] == brand.accent`）。
+   - **1:1 Schema ↔ Go 结构体反射校验**：双向核对 `schemas/palette.schema.json`、`schemas/theme.schema.json` 与 `internal/bundle/` Go 结构体字段，防止契约漂移。
+   - **无边框静态 CSS 守卫与宿主 Token 覆盖测试**：验证编译后的 Host / Dock / Studio CSS 不含用于选中/聚焦态的 `border-left`、`0 0 0 1px`、`outline: 2px solid` 及 `shadows.send*` 的 `inset 0 0 0` 描边环，并验证全部 53 项宿主变量、37 项 `--color-*` 镜像与暗色选择器完整输出。
 
 ---
 
@@ -205,10 +234,10 @@ go run ./cmd/agytheme daemon --once --core-dir ./core
 ### 路线 A：独立发布或安装外置主题包（零源码修改、零编译）
 
 1. 新建文件夹 `<id>/`，放入 `theme.json`、`palette.json`（参考 `schemas/*.schema.json` 或复制 `core/themes/classic/` 起步），按需添加 `base.css`、`icons.css`、`telemetry.css`、`hook.js`。
-2. 将整个 `<id>/` 文件夹复制到 `<data>/user/themes/<id>/`（可在 **AgyTheme Studio → 设置 → 主题目录** 直接打开该目录）。
+2. 将整个 `<id>/` 文件夹复制到 `<data>/user/themes/<id>/`（首次安装会自动创建该目录，也可在 **AgyTheme Studio → 设置 → 主题目录** 一键打开）。
 3. 后台原生 FS Watcher 会即时加载：
-   - 打开 **AgyTheme Studio → 主题** 即可看到带「自定义」标签的新主题卡片并一键切换；
-   - 若校验未通过，在 **Studio → 设置 → 配置与主题目录** 或运行 `AGY doctor` 查看 `themes.errors` 中的具体报错原因（如对比度、缺失图标槽位或非法 CSS 语法）。
+   - 切回 **AgyTheme Studio → 主题** 或窗口重新聚焦时，Studio 自动按服务端 `themeHashes` 比对变化并刷新带「自定义」标签的新主题卡片、预览 Token 与 WebGL2 场景，无需重启；
+   - 若校验未通过，在 **Studio → 主题** 顶部内联报错横幅（`#ag-st-theme-errors`，附「打开主题目录」按钮）、**Studio → 设置 → 配置与主题目录** 或 `AGY doctor` 的 `themes.errors` 中查看具体原因（如明暗极性反转、表面塌陷、对比度不足、缺失图标槽位或外链拦截）。
 
 ### 路线 B：修改或新增官方内置主题源码（`core/themes/<id>/`）
 

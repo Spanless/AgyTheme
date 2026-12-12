@@ -131,9 +131,11 @@ func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (f
 		watchedNames = append(watchedNames, name)
 	}
 
-	// Watch known config files and user/themes/<id>/ folders directly too, because kqueue directory vnodes do not fire on in-place file writes.
+	// Watch requested directories (including user/ created after startup), known config files,
+	// and user/themes/<id>/ folders directly, because kqueue directory vnodes do not fire on in-place file writes.
 	syncFileWatches := func() {
 		for _, dir := range dirs {
+			watchDir(dir)
 			if filepath.Base(filepath.Clean(dir)) == "user" {
 				themesRoot := filepath.Join(dir, "themes")
 				if watchDir(themesRoot) {
