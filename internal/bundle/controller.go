@@ -22,6 +22,7 @@ type Options struct {
 }
 
 type bootPayloadWire struct {
+	DockRevisions      json.RawMessage `json:"dockRevisions,omitempty"`
 	Version            string          `json:"version"`
 	Platform           string          `json:"platform"`
 	Enabled            bool            `json:"enabled"`
@@ -54,6 +55,7 @@ type lazyScriptPlan struct {
 }
 
 type stageBuildState struct {
+	swarmPlan      *lazyScriptPlan
 	baseTemplate   string
 	baseBoot       bootPayloadWire
 	installedTheme bool
@@ -91,7 +93,9 @@ func assembleScript(plan *lazyScriptPlan) string {
 }
 
 type Controller struct {
-	opts Options
+	dockUpdateJS string
+	rebuildMu    sync.Mutex
+	opts         Options
 
 	mu               sync.RWMutex
 	sig              string
@@ -108,10 +112,11 @@ type Controller struct {
 	cachedCoreKey    string
 	cachedBaseCSS    string
 	cachedBaseTpl    string
-	effectiveSrc     Source
+	activeThemes     map[string]ThemePack
 	script           string
 	patchVersion     string
 	activeConfig     ActiveConfig
+	explicitPreset   string
 }
 
 const (
@@ -161,28 +166,60 @@ func defaultModules() map[string]any {
 
 func (c *Controller) UserDir() string { return filepath.Join(c.opts.RootDir, "user") }
 
-func (c *Controller) State() (ActiveConfig, string, string) {
-	c.mu.RLock()
-	if c.scriptBuilt || c.scriptPlan == nil {
-		cfg, script, ver := c.activeConfig, c.script, c.patchVersion
-		c.mu.RUnlock()
-		return cfg, script, ver
-	}
-	c.mu.RUnlock()
-
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if !c.scriptBuilt && c.scriptPlan != nil {
-		c.script = assembleScript(c.scriptPlan)
-		c.scriptBuilt = true
-		c.scriptPlan = nil
-	}
-	return c.activeConfig, c.script, c.patchVersion
+// HostInjection binds the rendered script to its own version and Dock lookup.
+// A rebuild during CDP evaluation must not acknowledge a newer Dock update.
+type HostInjection struct {
+	Config                        ActiveConfig
+	Script, Version, DockUpdateJS string
 }
 
-func (c *Controller) ConfigAndVersion() (ActiveConfig, string) {
+// hostInjectionLocked reads all fields of one publication under c.mu.
+func (c *Controller) hostInjectionLocked(full bool) HostInjection {
+	script := c.activeHostScript
+	if full {
+		script = c.script
+	}
+	return HostInjection{Config: c.activeConfig, Script: script, Version: c.patchVersion, DockUpdateJS: c.dockUpdateJS}
+}
+
+func (c *Controller) HostInjection(full bool) HostInjection {
+	c.mu.RLock()
+	built := c.hasBuilt
+	if (full && c.scriptBuilt) || (!full && c.activeHostBuilt) {
+		host := c.hostInjectionLocked(full)
+		c.mu.RUnlock()
+		return host
+	}
+	c.mu.RUnlock()
+	if !built {
+		c.RebuildIfNeeded()
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if full {
+		if !c.scriptBuilt && c.scriptPlan != nil {
+			c.script = assembleScript(c.scriptPlan)
+			c.scriptBuilt = true
+			c.scriptPlan = nil
+		}
+	} else if !c.activeHostBuilt {
+		c.activeHostScript = buildActiveHostScript(c.activeConfig, c.stage)
+		c.activeHostBuilt = true
+	}
+	return c.hostInjectionLocked(full)
+}
+
+func (c *Controller) State() (ActiveConfig, string, string) {
+	host := c.HostInjection(true)
+	return host.Config, host.Script, host.Version
+}
+
+func (c *Controller) ConfigAndVersion(swarm bool) (ActiveConfig, string) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
+	if swarm && c.stage != nil {
+		return c.activeConfig, c.stage.swarmPlan.boot.Version
+	}
 	return c.activeConfig, c.patchVersion
 }
 
@@ -224,26 +261,7 @@ func (c *Controller) NewDocShim() string {
 
 // ActiveHostScript returns the full host runtime carrying ONLY the active theme's CSS and hook.
 func (c *Controller) ActiveHostScript() string {
-	c.mu.RLock()
-	built := c.hasBuilt
-	if built && c.activeHostBuilt {
-		s := c.activeHostScript
-		c.mu.RUnlock()
-		return s
-	}
-	c.mu.RUnlock()
-	if !built {
-		c.RebuildIfNeeded()
-	}
-
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.activeHostBuilt {
-		return c.activeHostScript
-	}
-	c.activeHostScript = buildActiveHostScript(c.activeConfig, c.stage)
-	c.activeHostBuilt = true
-	return c.activeHostScript
+	return c.HostInjection(false).Script
 }
 
 // SwarmScript returns the Swarm Lite bundle (00-head + 20-theme-sync + 90-tail + 00-base.css + active TokenCSS).
@@ -265,7 +283,7 @@ func (c *Controller) SwarmScript() string {
 	if c.swarmBuilt {
 		return c.swarmScript
 	}
-	c.swarmScript = buildSwarmScript(c.opts.Source, c.activeConfig, c.stage)
+	c.swarmScript = assembleScript(c.stage.swarmPlan)
 	c.swarmBuilt = true
 	return c.swarmScript
 }
@@ -292,39 +310,72 @@ func (c *Controller) TeardownScript() string {
 
 func (c *Controller) UserThemesDir() string { return filepath.Join(c.UserDir(), "themes") }
 
-func (c *Controller) activeSource() Source {
+// DockUpdateJS is small and deterministic, so unchanged notifications can be skipped.
+func (c *Controller) DockUpdateJS() string {
 	c.mu.RLock()
-	eff := c.effectiveSrc
+	defer c.mu.RUnlock()
+	return c.dockUpdateJS
+}
+
+// PublishedTheme serves Dock from the same snapshot as the two lazy chunk APIs.
+func (c *Controller) PublishedTheme(id string) (ThemePack, string, bool) {
+	c.mu.RLock()
+	built := c.hasBuilt
 	c.mu.RUnlock()
-	if eff.FS != nil {
-		return eff
+	if !built {
+		c.RebuildIfNeeded()
 	}
-	return c.opts.Source
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if !c.activeConfig.Enabled {
+		return ThemePack{}, "", false
+	}
+	if id == "" {
+		id = c.activeConfig.Theme
+	}
+	pack, ok := c.activeThemes[id]
+	if !ok {
+		// A Dock request can outlive its theme. Resolve the fallback and its
+		// revision under the same publication lock, before the host rebinds.
+		pack, ok = c.activeThemes[FallbackTheme]
+		if !ok {
+			pack, ok = c.activeThemes[c.activeConfig.Theme]
+		}
+	}
+	return pack, c.explicitPreset, ok
+}
+
+// Lazy chunks must belong to the manifest published with the active patch.
+// Never reopen a theme folder here: a save may be in progress.
+func (c *Controller) activeTheme(id string) (ThemePack, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	p, ok := c.activeThemes[id]
+	return p, ok
 }
 
 // ThemeChunkJS builds a lazy theme-push snippet calling window.__ag_load_theme_chunk for host windows.
 func (c *Controller) ThemeChunkJS(themeID string) (string, bool) {
-	pack, ok := c.activeSource().FindExactThemePack(themeID)
+	pack, ok := c.activeTheme(themeID)
 	if !ok {
 		return "", false
 	}
 	idJSON, _ := shared.MarshalNoEscape(pack.Manifest.ID)
-	tokJSON, _ := shared.MarshalNoEscape(pack.TokenCSS())
+	tokJSON, _ := shared.MarshalNoEscape(pack.HostTokenCSS())
 	craftJSON, _ := shared.MarshalNoEscape(pack.CraftCSS())
 	var b strings.Builder
 	b.WriteString("(function(){if(typeof window.__ag_load_theme_chunk!=='function')return false;return !!window.__ag_load_theme_chunk(")
 	b.Write(idJSON)
-	b.WriteString(",{tokensCss:")
+	b.WriteString(",{revision:")
+	revJSON, _ := json.Marshal(pack.HostRevision)
+	b.Write(revJSON)
+	b.WriteString(",tokensCss:")
 	b.Write(tokJSON)
 	b.WriteString(",craftCss:")
 	b.Write(craftJSON)
 	if body := strings.TrimSpace(pack.HookJS); body != "" {
-		b.WriteString(",hookFn:function(ctx){\n")
-		b.WriteString(pack.HookJS)
-		if !strings.HasSuffix(pack.HookJS, "\n") {
-			b.WriteByte('\n')
-		}
-		b.WriteString("}")
+		b.WriteString(",hookFn:")
+		b.WriteString(themeHookFactory(pack.HookJS))
 	} else {
 		b.WriteString(",hookFn:null")
 	}
@@ -334,16 +385,19 @@ func (c *Controller) ThemeChunkJS(themeID string) (string, bool) {
 
 // ThemeTokenChunkJS builds a token-only lazy theme-push snippet for Swarm Lite iframes.
 func (c *Controller) ThemeTokenChunkJS(themeID string) (string, bool) {
-	pack, ok := c.activeSource().FindExactThemePack(themeID)
+	pack, ok := c.activeTheme(themeID)
 	if !ok {
 		return "", false
 	}
 	idJSON, _ := shared.MarshalNoEscape(pack.Manifest.ID)
-	tokJSON, _ := shared.MarshalNoEscape(pack.TokenCSS())
+	tokJSON, _ := shared.MarshalNoEscape(pack.SwarmCSS())
 	var b strings.Builder
 	b.WriteString("(function(){if(typeof window.__ag_load_theme_chunk!=='function')return false;return !!window.__ag_load_theme_chunk(")
 	b.Write(idJSON)
-	b.WriteString(",{tokensCss:")
+	b.WriteString(",{revision:")
+	revJSON, _ := json.Marshal(pack.SwarmRevision)
+	b.Write(revJSON)
+	b.WriteString(",tokensCss:")
 	b.Write(tokJSON)
 	b.WriteString("});})();")
 	return b.String(), true
@@ -391,7 +445,7 @@ func buildNewDocShim(cfg ActiveConfig, st *stageBuildState) string {
 	qualJSON, _ := shared.MarshalNoEscape(ResolveSceneQuality(cfg.SceneQuality))
 	tokenCSS := ""
 	if themeOn && st != nil && st.activePack != nil {
-		tokenCSS = st.activePack.TokenCSS()
+		tokenCSS = st.activePack.HostTokenCSS()
 	}
 	tokJSON, _ := shared.MarshalNoEscape(tokenCSS)
 
@@ -442,7 +496,7 @@ func buildActiveHostScript(cfg ActiveConfig, st *stageBuildState) string {
 	boot := st.baseBoot
 	hooksCode := ""
 	if cfg.ModuleOn("theme") && st.activePack != nil {
-		tokRaw, _ := shared.MarshalNoEscape(map[string]string{st.activePack.Manifest.ID: st.activePack.TokenCSS()})
+		tokRaw, _ := shared.MarshalNoEscape(map[string]string{st.activePack.Manifest.ID: st.activePack.HostTokenCSS()})
 		craftRaw, _ := shared.MarshalNoEscape(map[string]string{st.activePack.Manifest.ID: st.activePack.CraftCSS()})
 		boot.ThemeTokensCSS = json.RawMessage(tokRaw)
 		boot.ThemeCraftCSS = json.RawMessage(craftRaw)
@@ -458,10 +512,9 @@ func buildActiveHostScript(cfg ActiveConfig, st *stageBuildState) string {
 	})
 }
 
-func buildSwarmScript(src Source, cfg ActiveConfig, st *stageBuildState) string {
-	if st == nil {
-		return ""
-	}
+// Freeze the Swarm template alongside the host snapshot. Its patch version
+// excludes host-only CSS, artwork, hook source and live preferences.
+func buildSwarmPlan(src Source, cfg ActiveConfig, st *stageBuildState, manifests json.RawMessage) *lazyScriptPlan {
 	parts := make([]string, 0, 3)
 	for _, f := range []string{"runtime/00-head.js", "runtime/20-theme-sync.js", "runtime/90-tail.js"} {
 		if f == "runtime/20-theme-sync.js" && !st.installedTheme {
@@ -478,7 +531,7 @@ func buildSwarmScript(src Source, cfg ActiveConfig, st *stageBuildState) string 
 	if cfg.ModuleOn("theme") && st.installedTheme {
 		baseCSS = joinCSS(src.read("styles/00-base.css"), swarmLiteBaseCSS)
 		if st.activePack != nil {
-			raw, _ := shared.MarshalNoEscape(map[string]string{st.activePack.Manifest.ID: st.activePack.TokenCSS()})
+			raw, _ := shared.MarshalNoEscape(map[string]string{st.activePack.Manifest.ID: st.activePack.SwarmCSS()})
 			tokensRaw = json.RawMessage(raw)
 		}
 	}
@@ -497,11 +550,10 @@ func buildSwarmScript(src Source, cfg ActiveConfig, st *stageBuildState) string 
 
 	sceneRes := ResolveSceneResolution(cfg.SceneResolution)
 	boot := bootPayloadWire{
-		Version:            st.baseBoot.Version,
 		Platform:           st.baseBoot.Platform,
 		Enabled:            cfg.Enabled,
 		Theme:              cfg.Theme,
-		Themes:             st.baseBoot.Themes,
+		Themes:             manifests,
 		ThemeTokensCSS:     tokensRaw,
 		Preset:             cfg.Preset,
 		TelemetryLayout:    cfg.TelemetryLayout,
@@ -524,11 +576,9 @@ func buildSwarmScript(src Source, cfg ActiveConfig, st *stageBuildState) string 
 		},
 		SidePane: false,
 	}
-	return assembleScript(&lazyScriptPlan{
-		baseTemplate: tpl,
-		hooksCode:    "",
-		boot:         boot,
-	})
+	structural, _ := json.Marshal([]any{cfg.Enabled, cfg.Channel, cfg.Preset, swarmMods, cfg.ThemeVars})
+	boot.Version = agytheme.Version + "-swarm-" + contentRevision(tpl, baseCSS, boot.CustomCSS, string(manifests), string(structural))
+	return &lazyScriptPlan{baseTemplate: tpl, boot: boot}
 }
 
 type bootPayload struct {
@@ -577,12 +627,19 @@ const (
 	hooksPlaceholder = "/*__AG_THEME_HOOKS__*/"
 )
 
-func (c *Controller) RebuildIfNeeded() bool {
-	structural, prefs := c.RebuildDiff()
-	return structural || prefs
+// RuntimeChanges describes one atomic publication. Dock updates and live
+// preferences can be delivered without replacing either runtime.
+type RuntimeChanges struct {
+	Host, Swarm, Dock, Preferences bool
 }
 
-func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
+func (c *Controller) RebuildIfNeeded() bool {
+	return c.RebuildDiff() != (RuntimeChanges{})
+}
+
+func (c *Controller) RebuildDiff() RuntimeChanges {
+	c.rebuildMu.Lock()
+	defer c.rebuildMu.Unlock()
 	src := c.opts.Source
 	safe := c.opts.Cli.SafeMode
 	userDir := c.UserDir()
@@ -628,7 +685,7 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	prevBaseTpl := c.cachedBaseTpl
 	c.mu.RUnlock()
 	if unchanged {
-		return false, false
+		return RuntimeChanges{}
 	}
 
 	userCfg := map[string]any{}
@@ -656,10 +713,7 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 
 	effectiveSrc := src.WithUserThemes(userThemesDir, safe || !Truthy(modules["customJs"]))
 	embedded := effectiveSrc.isEmbedded()
-	embeddedThemesOnly := effectiveSrc.isEmbeddedThemesOnly()
 	var hasBaseCSSFile, hasI18nFiles, hasMetricsFile, hasGuardsFile bool
-	var themePacks []ThemePack
-	var embeddedList []ThemeManifest
 	if embedded {
 		styleFiles, runtimeFiles, hasBaseCSSFile, hasI18nFiles, hasMetricsFile, hasGuardsFile = loadEmbeddedFileMeta(effectiveSrc)
 	} else {
@@ -672,12 +726,7 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		hasMetricsFile = effectiveSrc.exists("runtime/50-telemetry-ui.js")
 		hasGuardsFile = effectiveSrc.exists("runtime/10-guards.js")
 	}
-	if embeddedThemesOnly {
-		embeddedList = loadEmbeddedManifests(effectiveSrc)
-	} else {
-		themePacks = effectiveSrc.DiscoverThemes()
-	}
-
+	themePacks := effectiveSrc.DiscoverThemes()
 	enabled := true
 	if c.opts.Cli.Disable {
 		enabled = false
@@ -693,13 +742,12 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	if channel == "" {
 		channel = "auto"
 	}
-	var themeID string
-	if embeddedThemesOnly {
-		themeID = ResolveThemeIDFromManifests(strOf(userCfg["theme"]), embeddedList)
-	} else {
-		themeID = ResolveThemeID(strOf(userCfg["theme"]), themePacks)
+	themeID := ResolveThemeID(strOf(userCfg["theme"]), themePacks)
+	explicitPreset := ""
+	if rawPreset := strings.TrimSpace(strings.ToLower(strOf(userCfg["preset"]))); rawPreset == PresetDark || rawPreset == PresetLight {
+		explicitPreset = rawPreset
 	}
-	preset := NormalizePreset(strOf(userCfg["preset"]))
+	preset := NormalizePreset(explicitPreset)
 	telemetryLayout := "compact"
 	if strOf(userCfg["telemetryLayout"]) == "detailed" {
 		telemetryLayout = "detailed"
@@ -740,7 +788,7 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		v, ok := state.Features[feature]
 		return !ok || v
 	}
-	hasTheme := installed("theme") && (hasBaseCSSFile || len(themePacks) > 0 || len(embeddedList) > 0)
+	hasTheme := installed("theme") && (hasBaseCSSFile || len(themePacks) > 0)
 	hasI18n := installed("i18n") && hasI18nFiles
 	hasMetrics := installed("metrics") && hasMetricsFile
 	hasGuards := installed("fixes") && hasGuardsFile
@@ -910,43 +958,34 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	}
 	cfg.HasCustomJS = strings.TrimSpace(customJS) != ""
 
-	var themesJSON []byte
-	var themesRaw json.RawMessage
-	var themeTokensCSSJSON []byte
-	var themeCraftCSSJSON []byte
-	var themeTokensRaw json.RawMessage
-	var themeCraftRaw json.RawMessage
+	// Project manifests before hashing. Dock and Studio changes must not
+	// replace the host runtime, including running WebGL scenes.
+	var themesRaw, themeTokensRaw, themeCraftRaw, swarmRaw, dockRaw json.RawMessage
 	hooksCode := ""
-	if cfg.ModuleOn("theme") && (len(themePacks) > 0 || len(embeddedList) > 0) {
-		if embeddedThemesOnly {
-			themesRaw, themeTokensRaw, themeCraftRaw, hooksCode = loadEmbeddedAllThemes(effectiveSrc)
-			themesJSON = themesRaw
-			themeTokensCSSJSON = themeTokensRaw
-			themeCraftCSSJSON = themeCraftRaw
-		} else {
-			themeManifests := make([]ThemeManifest, 0, len(themePacks))
-			tokensMap := make(map[string]string, len(themePacks))
-			craftMap := make(map[string]string, len(themePacks))
-			for i := range themePacks {
-				themeManifests = append(themeManifests, themePacks[i].Manifest)
-				tokensMap[themePacks[i].Manifest.ID] = themePacks[i].TokenCSS()
-				craftMap[themePacks[i].Manifest.ID] = themePacks[i].CraftCSS()
+	activeThemes := make(map[string]ThemePack, len(themePacks))
+	var activePack *ThemePack
+	if cfg.ModuleOn("theme") && len(themePacks) > 0 {
+		manifests := make([]ThemeManifest, 0, len(themePacks))
+		swarm := make([]ThemeManifest, 0, len(themePacks))
+		tokens, craft, dock := map[string]string{}, map[string]string{}, map[string]string{}
+		for i := range themePacks {
+			pack := &themePacks[i]
+			m := pack.Manifest
+			activeThemes[m.ID] = *pack
+			if m.ID == themeID {
+				activePack = pack
 			}
-			rawManifests, _ := shared.MarshalNoEscape(themeManifests)
-			rawTokens, _ := shared.MarshalNoEscape(tokensMap)
-			rawCraft, _ := shared.MarshalNoEscape(craftMap)
-			themesJSON = rawManifests
-			themesRaw = json.RawMessage(rawManifests)
-			themeTokensCSSJSON = rawTokens
-			themeTokensRaw = json.RawMessage(rawTokens)
-			themeCraftCSSJSON = rawCraft
-			themeCraftRaw = json.RawMessage(rawCraft)
-			hooksCode = compileThemeHooks(themePacks)
+			m.Revision = pack.HostRevision
+			manifests = append(manifests, m)
+			swarm = append(swarm, ThemeManifest{ManifestSpec: ManifestSpec{ID: m.ID, Name: m.Name, Order: m.Order}, Source: m.Source, Revision: pack.SwarmRevision})
+			tokens[m.ID], craft[m.ID], dock[m.ID] = pack.HostTokenCSS(), pack.CraftCSS(), pack.DockRevision
 		}
-	} else {
-		themesJSON = []byte("null")
-		themeTokensCSSJSON = []byte("null")
-		themeCraftCSSJSON = []byte("null")
+		themesRaw, _ = shared.MarshalNoEscape(manifests)
+		swarmRaw, _ = shared.MarshalNoEscape(swarm)
+		dockRaw, _ = shared.MarshalNoEscape(dock)
+		themeTokensRaw, _ = shared.MarshalNoEscape(tokens)
+		themeCraftRaw, _ = shared.MarshalNoEscape(craft)
+		hooksCode = compileThemeHooks(themePacks)
 	}
 
 	// Exclude theme/telemetryLayout/telemetryCacheMode/dynamicBackground from patchVersion so switching them
@@ -961,15 +1000,15 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	fmt.Fprint(h, ephemeralLease)
 	h.Write([]byte(baseTemplate))
 	h.Write([]byte(baseCSS))
-	h.Write(themesJSON)
+	h.Write(themesRaw)
 	h.Write([]byte(hooksCode))
-	h.Write(themeTokensCSSJSON)
-	h.Write(themeCraftCSSJSON)
+	h.Write(themeTokensRaw)
+	h.Write(themeCraftRaw)
 	h.Write([]byte(customCSS))
 	h.Write(dictHash)
 	h.Write([]byte(customJS))
 	h.Write(structuralCfgJSON)
-	hash := hex.EncodeToString(h.Sum(nil))[:8]
+	hash := hex.EncodeToString(h.Sum(nil))[:32]
 
 	channelTag := "stable"
 	if channel == "insiders" {
@@ -977,25 +1016,8 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	}
 	patchVersion := fmt.Sprintf("%s-%s-%s", agytheme.Version, channelTag, hash)
 
-	var activePack *ThemePack
-	if cfg.ModuleOn("theme") && themeID != "" {
-		if embeddedThemesOnly {
-			if p, ok := loadEmbeddedThemePack(effectiveSrc, themeID); ok {
-				cp := p
-				activePack = &cp
-			}
-		} else {
-			for i := range themePacks {
-				if themePacks[i].Manifest.ID == themeID {
-					cp := themePacks[i]
-					activePack = &cp
-					break
-				}
-			}
-		}
-	}
-
 	bootWire := bootPayloadWire{
+		DockRevisions:      dockRaw,
 		Version:            patchVersion,
 		Platform:           shared.Platform(),
 		Enabled:            enabled,
@@ -1042,16 +1064,18 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 		activePack:     activePack,
 	}
 
+	stage.swarmPlan = buildSwarmPlan(src, cfg, stage, swarmRaw)
 	c.mu.Lock()
-	hadScript := c.hasBuilt
-	prevPatch := c.patchVersion
-	prevTheme := c.activeConfig.Theme
-	prevLayout := c.activeConfig.TelemetryLayout
-	prevCache := c.activeConfig.TelemetryCacheMode
-	prevDynamic := c.activeConfig.DynamicBackground
-	prevSceneRes := c.activeConfig.SceneResolution
-	prevSceneQuality := c.activeConfig.SceneQuality
+	prev := c.activeConfig
+	changes := RuntimeChanges{
+		Host:  !c.hasBuilt || c.patchVersion != patchVersion,
+		Swarm: c.stage == nil || c.stage.swarmPlan.boot.Version != stage.swarmPlan.boot.Version,
+		Preferences: c.hasBuilt && (prev.Theme != themeID || prev.TelemetryLayout != telemetryLayout ||
+			prev.TelemetryCacheMode != telemetryCacheMode || prev.DynamicBackground != dynamicBackground ||
+			prev.SceneResolution != sceneResolution || prev.SceneQuality != sceneQuality),
+	}
 	c.activeConfig = cfg
+	c.explicitPreset = explicitPreset
 	c.hasBuilt = true
 	c.scriptBuilt = false
 	c.script = ""
@@ -1066,13 +1090,17 @@ func (c *Controller) RebuildDiff() (structuralChanged, prefsChanged bool) {
 	c.cachedCoreKey = coreKey
 	c.cachedBaseCSS = baseCSS
 	c.cachedBaseTpl = baseTemplate
-	c.effectiveSrc = effectiveSrc
+	c.activeThemes = activeThemes
+	prevDock := c.dockUpdateJS
+	c.dockUpdateJS = ""
+	if len(dockRaw) > 0 {
+		c.dockUpdateJS = "window.__ag_update_dock && window.__ag_update_dock(" + string(dockRaw) + ")"
+	}
 	c.patchVersion = patchVersion
 	c.sig = sig
+	changes.Dock = prevDock != c.dockUpdateJS
 	c.mu.Unlock()
-	structuralChanged = !hadScript || prevPatch != patchVersion
-	prefsChanged = hadScript && !structuralChanged && (prevTheme != themeID || prevLayout != telemetryLayout || prevCache != telemetryCacheMode || prevDynamic != dynamicBackground || prevSceneRes != sceneResolution || prevSceneQuality != sceneQuality)
-	return structuralChanged, prefsChanged
+	return changes
 }
 
 func rawModsBool(userCfg map[string]any, key string) (bool, bool) {

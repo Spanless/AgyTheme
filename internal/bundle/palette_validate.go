@@ -3,6 +3,7 @@ package bundle
 import (
 	"fmt"
 	"math"
+	"reflect"
 	"strconv"
 	"strings"
 )
@@ -21,6 +22,11 @@ func validateEnum(id, scope, field, val string, allowed ...string) error {
 }
 
 func ValidatePalette(id string, p ThemePalette) error {
+	_, err := ResolveTheme(id, p)
+	return err
+}
+
+func validateResolved(id string, p ThemePalette) error {
 	if !isValidThemeID(id) {
 		return fmt.Errorf("invalid theme id %q", id)
 	}
@@ -30,70 +36,8 @@ func ValidatePalette(id string, p ThemePalette) error {
 	if err := validateEnum(id, "shared", "traits.borderStyle", p.Traits.BorderStyle, "hairline", "borderless"); err != nil {
 		return err
 	}
-	ds := p.DockStyle
-	sharedStrings := []struct {
-		name string
-		val  string
-	}{
-		{"typography.display", p.Typography.Display},
-		{"typography.numFont", p.Typography.NumFont},
-		{"radius.base", p.Radius.Base},
-		{"radius.card", p.Radius.Card},
-		{"radius.menu", p.Radius.Menu},
-		{"radius.btn", p.Radius.Btn},
-		{"radius.row", p.Radius.Row},
-		{"radius.composer", p.Radius.Composer},
-		{"radius.send", p.Radius.Send},
-		{"radius.bar", p.Radius.Bar},
-		{"radius.pill", p.Radius.Pill},
-		{"radius.studioGallery", p.Radius.StudioGallery},
-		{"radius.studioSeg", p.Radius.StudioSeg},
-		{"radius.studioPill", p.Radius.StudioPill},
-		{"dockStyle.titleFont", ds.TitleFont},
-		{"dockStyle.titleSize", ds.TitleSize},
-		{"dockStyle.titleWeight", ds.TitleWeight},
-		{"dockStyle.titleTracking", ds.TitleTracking},
-		{"dockStyle.titleTransform", ds.TitleTransform},
-		{"dockStyle.titleColor", ds.TitleColor},
-		{"dockStyle.titleDotSize", ds.TitleDotSize},
-		{"dockStyle.titleDotRadius", ds.TitleDotRadius},
-		{"dockStyle.titleDotColor", ds.TitleDotColor},
-		{"dockStyle.titleDotOpacity", ds.TitleDotOpacity},
-		{"dockStyle.numWeight", ds.NumWeight},
-		{"dockStyle.cpctSize", ds.CpctSize},
-		{"dockStyle.cpctTracking", ds.CpctTracking},
-		{"dockStyle.dtotTracking", ds.DtotTracking},
-		{"dockStyle.barHeight", ds.BarHeight},
-		{"dockStyle.barRadius", ds.BarRadius},
-		{"dockStyle.barSegRadius", ds.BarSegRadius},
-		{"dockStyle.barCapRadius", ds.BarCapRadius},
-		{"dockStyle.tlbarRadius", ds.TlbarRadius},
-		{"dockStyle.tlthumbColor", ds.TlthumbColor},
-		{"dockStyle.tlthumbOpacity", ds.TlthumbOpacity},
-		{"dockStyle.legendRadius", ds.LegendRadius},
-		{"dockStyle.fdotSize", ds.FdotSize},
-		{"dockStyle.hcDotRadius", ds.HcDotRadius},
-		{"dockStyle.pillsRadius", ds.PillsRadius},
-		{"dockStyle.pillBtnRadius", ds.PillBtnRadius},
-		{"dockStyle.pillActiveWeight", ds.PillActiveWeight},
-		{"dockStyle.badgeRadius", ds.BadgeRadius},
-		{"dockStyle.rowRadius", ds.RowRadius},
-		{"dockStyle.curveWidth", ds.CurveWidth},
-		{"dockStyle.curveOpacity", ds.CurveOpacity},
-		{"dockStyle.curveFillOpacity", ds.CurveFillOpacity},
-		{"dockStyle.hoverBorder", ds.HoverBorder},
-		{"dockStyle.hoverRadius", ds.HoverRadius},
-		{"dockStyle.hoverTitleFont", ds.HoverTitleFont},
-		{"dockStyle.hoverTitleTracking", ds.HoverTitleTracking},
-		{"dockStyle.wfRadius", ds.WfRadius},
-	}
-	for _, f := range sharedStrings {
-		if err := validateCSSSyntax(id, "shared", f.name, f.val); err != nil {
-			return err
-		}
-		if hasDisallowedExternalURL(f.val) {
-			return fmt.Errorf("theme %q (shared) %s must not reference external http(s) URLs", id, f.name)
-		}
+	if err := validateCSSFields(id, "shared", "", reflect.ValueOf(p)); err != nil {
+		return err
 	}
 	if err := validateModePalette(id, "light", p.Light); err != nil {
 		return err
@@ -104,32 +48,47 @@ func ValidatePalette(id string, p ThemePalette) error {
 	return nil
 }
 
-func validateCSSSyntax(id, scope, field, val string) error {
-	if strings.ContainsAny(val, "{};\n\r") {
-		return fmt.Errorf("theme %q (%s) %s contains disallowed CSS syntax", id, scope, field)
+// Walk every resolved string field, including embedded surface overrides.
+// Extension maps have their own namespace and value checks in validateModePalette.
+func validateCSSFields(id, scope, prefix string, obj reflect.Value) error {
+	typ := obj.Type()
+	for i := 0; i < obj.NumField(); i++ {
+		field := typ.Field(i)
+		val := obj.Field(i)
+		key, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if field.Anonymous {
+			if err := validateCSSFields(id, scope, prefix, val); err != nil {
+				return err
+			}
+			continue
+		}
+		switch val.Kind() {
+		case reflect.Struct:
+			childScope, childPrefix := scope, prefix+key+"."
+			if scope == "shared" && (key == "light" || key == "dark") {
+				childScope, childPrefix = key, ""
+			}
+			if err := validateCSSFields(id, childScope, childPrefix, val); err != nil {
+				return err
+			}
+		case reflect.String:
+			if val.Len() == 0 {
+				continue
+			}
+			name := prefix + key
+			if err := validateCSSSyntax(id, scope, name, val.String()); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
 
-func defaultModeErrColor(isDark bool) string {
-	if isDark {
-		return "#F47B7B"
+func validateCSSSyntax(id, scope, field, val string) error {
+	if err := scanThemeCSS(val, true, nil); err != nil {
+		return fmt.Errorf("theme %q (%s) %s contains disallowed CSS syntax: %w", id, scope, field, err)
 	}
-	return "#B81B1B"
-}
-
-func defaultModeWarnColor(isDark bool) string {
-	if isDark {
-		return "#FBBF24"
-	}
-	return "#934D03"
-}
-
-func defaultModeSuccessColor(isDark bool) string {
-	if isDark {
-		return "#34D399"
-	}
-	return "#046C4E"
+	return nil
 }
 
 const (
@@ -207,229 +166,12 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		return err
 	}
 
-	freeFormFields := []struct {
-		name string
-		val  string
-	}{
-		{"surfaces.sidebarHover", m.Surfaces.SidebarHover},
-		{"surfaces.sidebarSelected", m.Surfaces.SidebarSelected},
-		{"surfaces.sidebarRaised", m.Surfaces.SidebarRaised},
-		{"surfaces.sidebarRaisedHover", m.Surfaces.SidebarRaisedHover},
-		{"surfaces.menuBg", m.Surfaces.MenuBg},
-		{"surfaces.menuHover", m.Surfaces.MenuHover},
-		{"surfaces.menuSelected", m.Surfaces.MenuSelected},
-		{"surfaces.tooltipBg", m.Surfaces.TooltipBg},
-		{"surfaces.dialogBg", m.Surfaces.DialogBg},
-		{"surfaces.dialogSidebar", m.Surfaces.DialogSidebar},
-		{"surfaces.dialogCard", m.Surfaces.DialogCard},
-		{"surfaces.controlBg", m.Surfaces.ControlBg},
-		{"surfaces.controlHoverBg", m.Surfaces.ControlHoverBg},
-		{"surfaces.segTrack", m.Surfaces.SegTrack},
-		{"surfaces.segActiveBg", m.Surfaces.SegActiveBg},
-		{"surfaces.choiceBg", m.Surfaces.ChoiceBg},
-		{"surfaces.choiceHoverBg", m.Surfaces.ChoiceHoverBg},
-		{"surfaces.choiceSelectedBg", m.Surfaces.ChoiceSelectedBg},
-		{"surfaces.composer", m.Surfaces.Composer},
-		{"surfaces.composerTop", m.Surfaces.ComposerTop},
-		{"surfaces.composerCtrlHover", m.Surfaces.ComposerCtrlHover},
-		{"surfaces.codeBlock", m.Surfaces.CodeBlock},
-		{"surfaces.codeBlockHeader", m.Surfaces.CodeBlockHeader},
-		{"surfaces.userBubble", m.Surfaces.UserBubble},
-		{"surfaces.inlineCodeBg", m.Surfaces.InlineCodeBg},
-		{"surfaces.blockquoteBg", m.Surfaces.BlockquoteBg},
-		{"surfaces.tableHeadBg", m.Surfaces.TableHeadBg},
-		{"surfaces.scrim", m.Surfaces.Scrim},
-		{"brand.accentHover", m.Brand.AccentHover},
-		{"brand.iconAccent", m.Brand.IconAccent},
-		{"brand.link", m.Brand.Link},
-		{"brand.linkHover", m.Brand.LinkHover},
-		{"brand.error", m.Brand.Error},
-		{"brand.warning", m.Brand.Warning},
-		{"brand.success", m.Brand.Success},
-		{"brand.selection", m.Brand.Selection},
-		{"brand.commentSelection", m.Brand.CommentSelection},
-		{"borders.border", m.Borders.Border},
-		{"borders.menu", m.Borders.Menu},
-		{"borders.focus", m.Borders.Focus},
-		{"borders.hairline", m.Borders.Hairline},
-		{"borders.hairlineStrong", m.Borders.HairlineStrong},
-		{"shadows.composer", m.Shadows.Composer},
-		{"shadows.composerFocus", m.Shadows.ComposerFocus},
-		{"shadows.menu", m.Shadows.Menu},
-		{"shadows.tooltip", m.Shadows.Tooltip},
-		{"shadows.segActive", m.Shadows.SegActive},
-		{"shadows.choiceSelected", m.Shadows.ChoiceSelected},
-		{"shadows.send", m.Shadows.Send},
-		{"shadows.sendHover", m.Shadows.SendHover},
-		{"shadows.sendActive", m.Shadows.SendActive},
-		{"controls.sendBg", m.Controls.SendBg},
-		{"controls.sendBgSolid", m.Controls.SendBgSolid},
-		{"controls.sendBgImage", m.Controls.SendBgImage},
-		{"controls.sendFg", m.Controls.SendFg},
-		{"controls.sendHoverBg", m.Controls.SendHoverBg},
-		{"controls.sendHoverBgImage", m.Controls.SendHoverBgImage},
-		{"controls.sendActiveBgImage", m.Controls.SendActiveBgImage},
-		{"controls.sendHoverTransform", m.Controls.SendHoverTransform},
-		{"controls.sendActiveTransform", m.Controls.SendActiveTransform},
-		{"controls.sendDisabledBg", m.Controls.SendDisabledBg},
-		{"controls.sendDisabledFg", m.Controls.SendDisabledFg},
-		{"controls.voicePillRadius", m.Controls.VoicePillRadius},
-		{"controls.voicePillShadow", m.Controls.VoicePillShadow},
-		{"controls.cancelBg", m.Controls.CancelBg},
-		{"controls.cancelFg", m.Controls.CancelFg},
-		{"controls.cancelHoverBg", m.Controls.CancelHoverBg},
-		{"controls.cancelHoverFg", m.Controls.CancelHoverFg},
-		{"controls.cancelRadius", m.Controls.CancelRadius},
-		{"controls.cancelActiveTransform", m.Controls.CancelActiveTransform},
-		{"controls.scrollbarSize", m.Controls.ScrollbarSize},
-		{"controls.scrollbarRadius", m.Controls.ScrollbarRadius},
-		{"controls.scrollbarThumb", m.Controls.ScrollbarThumb},
-		{"controls.scrollbarHover", m.Controls.ScrollbarHover},
-		{"controls.scrollbarActive", m.Controls.ScrollbarActive},
-		{"controls.menuBackdrop", m.Controls.MenuBackdrop},
-		{"controls.menuCheckColor", m.Controls.MenuCheckColor},
-		{"controls.segActiveFg", m.Controls.SegActiveFg},
-		{"controls.choiceSelectedFg", m.Controls.ChoiceSelectedFg},
-		{"controls.switchTrackBg", m.Controls.SwitchTrackBg},
-		{"controls.switchThumbBg", m.Controls.SwitchThumbBg},
-		{"controls.switchCheckedBg", m.Controls.SwitchCheckedBg},
-		{"controls.sliderTrackBg", m.Controls.SliderTrackBg},
-		{"controls.sliderFillBg", m.Controls.SliderFillBg},
-		{"controls.focusBg", m.Controls.FocusBg},
-		{"markdown.lineHeight", m.Markdown.LineHeight},
-		{"markdown.tracking", m.Markdown.Tracking},
-		{"markdown.headingFont", m.Markdown.HeadingFont},
-		{"markdown.h1Tracking", m.Markdown.H1Tracking},
-		{"markdown.h2Tracking", m.Markdown.H2Tracking},
-		{"markdown.h3Tracking", m.Markdown.H3Tracking},
-		{"markdown.headingRule", m.Markdown.HeadingRule},
-		{"markdown.hrLine", m.Markdown.HrLine},
-		{"markdown.hrBg", m.Markdown.HrBg},
-		{"markdown.linkUnderline", m.Markdown.LinkUnderline},
-		{"markdown.linkOffset", m.Markdown.LinkOffset},
-		{"markdown.linkDecorationStyle", m.Markdown.LinkDecorationStyle},
-		{"markdown.markerColor", m.Markdown.MarkerColor},
-		{"markdown.quoteRadius", m.Markdown.QuoteRadius},
-		{"markdown.quotePadding", m.Markdown.QuotePadding},
-		{"markdown.quoteFont", m.Markdown.QuoteFont},
-		{"markdown.quoteStyle", m.Markdown.QuoteStyle},
-		{"markdown.preRadius", m.Markdown.PreRadius},
-		{"markdown.codeRadius", m.Markdown.CodeRadius},
-		{"markdown.tableRadius", m.Markdown.TableRadius},
-		{"markdown.tableStripe", m.Markdown.TableStripe},
-		{"markdown.tableRowHover", m.Markdown.TableRowHover},
-		{"markdown.tableRuleStrong", m.Markdown.TableRuleStrong},
-		{"markdown.tableHeadWeight", m.Markdown.TableHeadWeight},
-		{"markdown.tableCellPadding", m.Markdown.TableCellPadding},
-		{"markdown.tableHeadTransform", m.Markdown.TableHeadTransform},
-		{"markdown.tableHeadTracking", m.Markdown.TableHeadTracking},
-		{"markdown.preShadow", m.Markdown.PreShadow},
-		{"markdown.greetingFont", m.Markdown.GreetingFont},
-		{"markdown.greetingWeight", m.Markdown.GreetingWeight},
-		{"markdown.greetingTracking", m.Markdown.GreetingTracking},
-		{"markdown.greetingLineHeight", m.Markdown.GreetingLineHeight},
-		{"markdown.greetingShadow", m.Markdown.GreetingShadow},
-		{"telemetry.cache", m.Telemetry.Cache},
-		{"telemetry.good", m.Telemetry.Good},
-		{"telemetry.fresh", m.Telemetry.Fresh},
-		{"telemetry.think", m.Telemetry.Think},
-		{"telemetry.resp", m.Telemetry.Resp},
-		{"telemetry.mcp", m.Telemetry.MCP},
-		{"telemetry.wait", m.Telemetry.Wait},
-		{"telemetry.cp", m.Telemetry.CP},
-		{"telemetry.curve", m.Telemetry.Curve},
-		{"telemetry.bars.cache", m.Telemetry.Bars.Cache},
-		{"telemetry.bars.fresh", m.Telemetry.Bars.Fresh},
-		{"telemetry.bars.think", m.Telemetry.Bars.Think},
-		{"telemetry.bars.resp", m.Telemetry.Bars.Resp},
-		{"telemetry.bars.mcp", m.Telemetry.Bars.MCP},
-		{"dock.bg", m.Dock.Bg},
-		{"dock.cardBg", m.Dock.CardBg},
-		{"dock.surfaceDeep", m.Dock.SurfaceDeep},
-		{"dock.segTrack", m.Dock.SegTrack},
-		{"dock.trackBg", m.Dock.TrackBg},
-		{"dock.rowHoverBg", m.Dock.RowHoverBg},
-		{"dock.rowActiveBg", m.Dock.RowActiveBg},
-		{"dock.frowBg", m.Dock.FrowBg},
-		{"dock.frowActiveBg", m.Dock.FrowActiveBg},
-		{"dock.pillHoverBg", m.Dock.PillHoverBg},
-		{"dock.pillActiveBg", m.Dock.PillActiveBg},
-		{"dock.pillActiveFg", m.Dock.PillActiveFg},
-		{"dock.pillActiveShadow", m.Dock.PillActiveShadow},
-		{"dock.ttBg", m.Dock.TtBg},
-		{"dock.ttSurface", m.Dock.TtSurface},
-		{"dock.ttSurfaceHover", m.Dock.TtSurfaceHover},
-		{"dock.ttSurfaceActive", m.Dock.TtSurfaceActive},
-		{"dock.ttTrack", m.Dock.TtTrack},
-		{"veil.shell", m.Veil.Shell},
-		{"veil.shellEnd", m.Veil.ShellEnd},
-		{"veil.rail", m.Veil.Rail},
-		{"artChrome.chromeSecondary", m.ArtChrome.ChromeSecondary},
-		{"artChrome.chromeMuted", m.ArtChrome.ChromeMuted},
-		{"artChrome.sbHover", m.ArtChrome.SbHover},
-		{"artChrome.sbSelected", m.ArtChrome.SbSelected},
-		{"artChrome.sbRaised", m.ArtChrome.SbRaised},
-		{"artChrome.sbRaisedHover", m.ArtChrome.SbRaisedHover},
-		{"artChrome.sbFade", m.ArtChrome.SbFade},
-		{"artChrome.sbFadeSelected", m.ArtChrome.SbFadeSelected},
-		{"artChrome.sbStuck", m.ArtChrome.SbStuck},
-		{"artChrome.veilGradient", m.ArtChrome.VeilGradient},
-		{"canvasWash.main", m.CanvasWash.Main},
-		{"canvasWash.side", m.CanvasWash.Side},
-		{"canvasWash.sticky", m.CanvasWash.Sticky},
-		{"canvasWash.stickyHover", m.CanvasWash.StickyHover},
-		{"canvasWash.stickyStuck", m.CanvasWash.StickyStuck},
-		{"canvasWash.card", m.CanvasWash.Card},
-		{"canvasWash.cardHover", m.CanvasWash.CardHover},
-		{"canvasWash.cardSubtle", m.CanvasWash.CardSubtle},
-		{"canvasWash.cardReview", m.CanvasWash.CardReview},
-		{"canvasWash.cardReviewHover", m.CanvasWash.CardReviewHover},
-		{"canvasWash.cardPlan", m.CanvasWash.CardPlan},
-		{"canvasWash.sideScrim", m.CanvasWash.SideScrim},
-		{"crest.bg", m.Crest.Bg},
-		{"crest.image", m.Crest.Image},
-		{"studio.appBg", m.Studio.AppBg},
-		{"studio.topbarBg", m.Studio.TopbarBg},
-		{"studio.surface", m.Studio.Surface},
-		{"studio.elevated", m.Studio.Elevated},
-		{"studio.elevatedHover", m.Studio.ElevatedHover},
-		{"studio.recessed", m.Studio.Recessed},
-		{"studio.segTrack", m.Studio.SegTrack},
-		{"studio.pillBg", m.Studio.PillBg},
-		{"studio.pillShadow", m.Studio.PillShadow},
-		{"studio.hover", m.Studio.Hover},
-		{"studio.hoverBlock", m.Studio.HoverBlock},
-		{"studio.track", m.Studio.Track},
-		{"studio.swThumbBg", m.Studio.SwThumbBg},
-		{"studio.btnBg", m.Studio.BtnBg},
-		{"studio.btnHoverBg", m.Studio.BtnHoverBg},
-		{"studio.groupShadow", m.Studio.GroupShadow},
-		{"studio.cardBg", m.Studio.CardBg},
-		{"studio.cardActiveBody", m.Studio.CardActiveBody},
-		{"studio.cardShadow", m.Studio.CardShadow},
-		{"studio.cardHoverShadow", m.Studio.CardHoverShadow},
-		{"studio.cardActiveShadow", m.Studio.CardActiveShadow},
-		{"studio.toastBg", m.Studio.ToastBg},
-		{"studio.toastErrBg", m.Studio.ToastErrBg},
-	}
-	for _, f := range freeFormFields {
-		if err := validateCSSSyntax(id, mode, f.name, f.val); err != nil {
+	for k, v := range m.Extensions {
+		if !strings.HasPrefix(k, "--theme-") || len(k) <= 8 || !isSafeCSSVarName(k) {
+			return fmt.Errorf("theme %q (%s) extensions key %q is not a valid CSS custom property", id, mode, k)
+		}
+		if err := validateCSSSyntax(id, mode, "extensions "+k, v); err != nil {
 			return err
-		}
-		if hasDisallowedExternalURL(f.val) {
-			return fmt.Errorf("theme %q (%s) %s must not reference external http(s) URLs", id, mode, f.name)
-		}
-	}
-
-	for k, v := range m.Extra {
-		if !isSafeCSSVarName(k) {
-			return fmt.Errorf("theme %q (%s) extra key %q is not a valid CSS custom property", id, mode, k)
-		}
-		if err := validateCSSSyntax(id, mode, "extra "+k, v); err != nil {
-			return err
-		}
-		if hasDisallowedExternalURL(v) {
-			return fmt.Errorf("theme %q (%s) extra %s must not reference external http(s) URLs", id, mode, k)
 		}
 	}
 
@@ -493,19 +235,20 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		}
 	}
 
-	// Non-identical Dock interactive states when both hover and active are declared.
-	dkBaseR, dkBaseG, dkBaseB := bgR, bgG, bgB
-	if dr, dg, db, ok := resolveRGBOver(m.Dock.CardBg, bgR, bgG, bgB); ok {
-		dkBaseR, dkBaseG, dkBaseB = dr, dg, db
-	}
-	dockStatePairs := []struct {
+	// Check both ordinary and painted surfaces after state inheritance.
+	statePairs := []struct {
 		nameA, valA string
 		nameB, valB string
+		backdrop    string
 	}{
-		{"dock.rowHoverBg", m.Dock.RowHoverBg, "dock.rowActiveBg", m.Dock.RowActiveBg},
-		{"dock.pillHoverBg", m.Dock.PillHoverBg, "dock.pillActiveBg", m.Dock.PillActiveBg},
+		{"state.hover", m.State.Hover, "state.selected", m.State.Selected, m.Surfaces.Background},
+		{"surfaces.menuHover", m.Surfaces.MenuHover, "surfaces.menuSelected", m.Surfaces.MenuSelected, m.Surfaces.MenuBg},
+		{"surfaces.sidebarHover", m.Surfaces.SidebarHover, "surfaces.sidebarSelected", m.Surfaces.SidebarSelected, m.Surfaces.Shell},
+		{"art.artChrome.sbHover", m.ArtChrome.SbHover, "art.artChrome.sbSelected", m.ArtChrome.SbSelected, m.Surfaces.Shell},
+		{"dock.rowHoverBg", m.Dock.RowHoverBg, "dock.rowActiveBg", m.Dock.RowActiveBg, m.Dock.CardBg},
+		{"dock.pillHoverBg", m.Dock.PillHoverBg, "dock.pillActiveBg", m.Dock.PillActiveBg, m.Dock.SegTrack},
 	}
-	for _, pair := range dockStatePairs {
+	for _, pair := range statePairs {
 		a := strings.TrimSpace(pair.valA)
 		b := strings.TrimSpace(pair.valB)
 		if a == "" || b == "" {
@@ -514,8 +257,12 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		if strings.EqualFold(a, b) {
 			return fmt.Errorf("theme %q (%s) %s and %s must not be identical (%q)", id, mode, pair.nameA, pair.nameB, a)
 		}
-		r1, g1, b1, ok1 := resolveRGBOver(a, dkBaseR, dkBaseG, dkBaseB)
-		r2, g2, b2, ok2 := resolveRGBOver(b, dkBaseR, dkBaseG, dkBaseB)
+		r, g, bg, ok := resolveRGBOver(pair.backdrop, bgR, bgG, bgB)
+		if !ok {
+			continue
+		}
+		r1, g1, b1, ok1 := resolveRGBOver(a, r, g, bg)
+		r2, g2, b2, ok2 := resolveRGBOver(b, r, g, bg)
 		if ok1 && ok2 && r1 == r2 && g1 == g2 && b1 == b2 {
 			return fmt.Errorf("theme %q (%s) %s and %s resolve to identical color (%s vs %s)", id, mode, pair.nameA, pair.nameB, a, b)
 		}
@@ -530,6 +277,9 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		return nil
 	}
 	checkContrastOn := func(label, fg, bg string, baseR, baseG, baseB uint8, minRatio float64) error {
+		if strings.TrimSpace(fg) != "" && strings.TrimSpace(fg) == strings.TrimSpace(bg) {
+			return fmt.Errorf("theme %q (%s) %s contrast is 1:1 (same color %s)", id, mode, label, fg)
+		}
 		br, bgC, bb, okBg := resolveRGBOver(bg, baseR, baseG, baseB)
 		if !okBg {
 			return nil
@@ -650,8 +400,25 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		}
 	}
 
+	// Resolve the actual surfaces beneath translucent control backgrounds.
+	cr, cg, cb, knownComposer := resolveRGBOver(m.Surfaces.Composer, bgR, bgG, bgB)
+	for _, state := range []struct{ name, background string }{
+		{"sendBg", m.Controls.SendBg}, {"sendHoverBg", m.Controls.SendHoverBg}, {"sendActiveBg", m.Controls.SendActiveBg},
+	} {
+		for _, color := range controlBackgroundColors(state.background, cr, cg, cb, knownComposer) {
+			if err := checkContrastOn("controls.sendFg vs controls."+state.name, m.Controls.SendFg, color, cr, cg, cb, MinWCAGContrast); err != nil {
+				return err
+			}
+		}
+	}
+	tr, tg, tb, knownTrack := resolveRGBOver(m.Dock.SegTrack, bgR, bgG, bgB)
+	for _, color := range controlBackgroundColors(m.Dock.PillActiveBg, tr, tg, tb, knownTrack) {
+		if err := checkContrastOn("dock.pillActiveFg vs dock.pillActiveBg", m.Dock.PillActiveFg, color, tr, tg, tb, MinWCAGContrast); err != nil {
+			return err
+		}
+	}
 	// Markdown link and inline code readability on card surfaces.
-	linkCol := pickStr(m.Brand.Link, m.Brand.Accent)
+	linkCol := m.Brand.Link
 	if _, _, _, ok := parseOpaqueHex(linkCol); ok {
 		if err := checkOpaque("brand.link vs surfaces.card", linkCol, m.Surfaces.Card); err != nil {
 			return err
@@ -660,7 +427,7 @@ func validateModePalette(id, mode string, m ModePalette) error {
 			return err
 		}
 	}
-	inlineCodeFg := pickStr(m.Ink.InlineCode, m.Ink.Code, m.Ink.Foreground)
+	inlineCodeFg := m.Ink.InlineCode
 	if err := checkOpaque("ink.inlineCode vs surfaces.card", inlineCodeFg, m.Surfaces.Card); err != nil {
 		return err
 	}
@@ -677,9 +444,9 @@ func validateModePalette(id, mode string, m ModePalette) error {
 	}
 
 	// Telemetry series readability vs dock card & dock root background (>= 3.0).
-	dkBg := pickStr(m.Dock.Bg, m.Extra["--ag-dk-bg"], m.Surfaces.Shell)
-	dkCardBg := pickStr(m.Dock.CardBg, m.Extra["--ag-dk-card-bg"], m.Surfaces.Background)
-	dkFrowBg := pickStr(m.Dock.FrowBg, m.Extra["--ag-dk-frow-bg"], m.Surfaces.Card)
+	dkBg := m.Dock.Bg
+	dkCardBg := m.Dock.CardBg
+	dkFrowBg := m.Dock.FrowBg
 	telemetrySeries := []struct {
 		name string
 		val  string
@@ -706,15 +473,9 @@ func validateModePalette(id, mode string, m ModePalette) error {
 	}
 
 	// Telemetry live chip, wait/error note, and good badge contrast over tinted surfaces.
-	ttBgRaw := pickStr(m.Dock.TtBg, m.Extra["--ag-tt-bg"], m.Surfaces.Popover)
-	ttCheckBg := m.Surfaces.Popover
-	if _, _, _, _, ok := parseRGBAColor(ttBgRaw); ok {
-		ttCheckBg = ttBgRaw
-		if strings.TrimSpace(m.Dock.TtBg) != "" {
-			if err := checkContrastOn("ink.foreground vs dock.ttBg", m.Ink.Foreground, ttCheckBg, bgR, bgG, bgB, MinWCAGContrast); err != nil {
-				return err
-			}
-		}
+	ttCheckBg := m.Dock.TtBg
+	if err := checkContrastOn("ink.foreground vs dock.ttBg", m.Ink.Foreground, ttCheckBg, bgR, bgG, bgB, MinWCAGContrast); err != nil {
+		return err
 	}
 	accentTint := 0.11
 	if isDark {
@@ -723,19 +484,18 @@ func validateModePalette(id, mode string, m ModePalette) error {
 	if err := checkTinted("telemetry live-chip (brand.accent)", m.Brand.Accent, ttCheckBg, accentTint); err != nil {
 		return err
 	}
-	errCol := pickStr(m.Brand.Error, defaultModeErrColor(isDark))
+	errCol := m.Brand.Error
 	if err := checkTinted("telemetry error note (brand.error)", errCol, ttCheckBg, 0.14); err != nil {
 		return err
 	}
-	warnCol := pickStr(m.Brand.Warning, defaultModeWarnColor(isDark))
+	warnCol := m.Brand.Warning
 	if err := checkTinted("telemetry warn note (brand.warning)", warnCol, ttCheckBg, 0.14); err != nil {
 		return err
 	}
 	if err := checkTinted("telemetry warn badge (brand.warning)", warnCol, dkCardBg, 0.14); err != nil {
 		return err
 	}
-	okCol := pickStr(m.Brand.Success, defaultModeSuccessColor(isDark))
-	goodFg := pickStr(m.Telemetry.Good, m.Extra["--ag-c-good"], m.Telemetry.Cache, okCol)
+	goodFg := m.Telemetry.Good
 	if _, _, _, _, ok := parseRGBAColor(goodFg); ok {
 		if err := checkContrastOn("telemetry good text vs tooltip surface", goodFg, ttCheckBg, bgR, bgG, bgB, MinWCAGContrast); err != nil {
 			return err
@@ -879,13 +639,4 @@ func isSafeCSSVarName(k string) bool {
 		}
 	}
 	return true
-}
-
-func pickStr(vals ...string) string {
-	for _, v := range vals {
-		if s := strings.TrimSpace(v); s != "" {
-			return s
-		}
-	}
-	return ""
 }

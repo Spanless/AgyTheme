@@ -124,8 +124,15 @@
         const css = res && typeof res.css === 'string' ? res.css : typeof res === 'string' ? res : '';
         const resolved = res && typeof res.theme === 'string' && res.theme.trim() ? res.theme.trim() : id;
         if (typeof css === 'string' && css.trim() && !isHostCraftCss(css)) {
-          st.themeCssCache[resolved] = css;
           if (seq !== st.themeCssReqSeq || st.activeTheme !== id) return;
+          const target = st.themes.find((t) => t.id === resolved);
+          if (!target || res.revision !== target.revision) {
+            if (typeof studioSync === 'object' && studioSync && typeof studioSync.refresh === 'function') {
+              studioSync.refresh();
+            }
+            return;
+          }
+          st.themeCssCache[resolved] = css;
           if (resolved !== id) {
             st.activeTheme = resolved;
             st.committedTheme = resolved;
@@ -222,7 +229,7 @@
         StudioSceneEngine.resumeQueue();
       }
       if (!skipRefresh) {
-        scheduleSettingsRefresh(1500);
+        studioSync.refresh();
       }
     }
     if (onSettings) {

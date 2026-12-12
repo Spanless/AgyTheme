@@ -12,13 +12,5 @@
   },
   "description": "保留 Antigravity 纯净中性语言，修正深色亮度层级与中文排版节奏，将双层输入框收束为单层悬浮岛。",
   "order": 4,
-  "version": "1.0.0",
-  "accent": {
-    "dark": "#6EA4FF",
-    "light": "#165BC9"
-  },
-  "swatches": {
-    "dark": ["#0E0F12", "#15161A", "#1E2026", "#6EA4FF"],
-    "light": ["#EBECEF", "#F9FAFB", "#FFFFFF", "#165BC9"]
-  }
+  "version": "1.0.0"
 }

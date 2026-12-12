@@ -861,6 +861,7 @@
     window.__ag_apply_theme = null;
     window.__ag_apply_scene_prefs = null;
     window.__ag_load_theme_chunk = null;
+    window.__ag_update_dock = null;
     window.__ag_get_themes = null;
     window.__ag_get_theme_payload = null;
     window.__ag_theme_css = null;

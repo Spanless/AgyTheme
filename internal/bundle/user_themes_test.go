@@ -45,6 +45,16 @@ func TestSharedLayersHaveNoHardcodedThemeIDs(t *testing.T) {
 		"core/runtime/22-icon-tagger.js",
 		"internal/bundle/pane.go",
 		"internal/bundle/traits.go",
+		"internal/bundle/host_adapter.go",
+		"internal/bundle/dock_adapter.go",
+		"internal/bundle/studio_adapter.go",
+		"internal/bundle/swarm_adapter.go",
+		"internal/bundle/native_tokens.go",
+		"internal/bundle/resolve.go",
+		"internal/bundle/spec.go",
+		"internal/bundle/css_validation.go",
+		"internal/bundle/control_contrast.go",
+		"internal/bundle/user_themes.go",
 		"internal/bundle/palette_compile.go",
 		"internal/bundle/palette_validate.go",
 	}
@@ -107,11 +117,6 @@ func sampleValidThemeFiles(id, name string) map[string]string {
   "description": "Drop-in celadon theme fixture for contract verification.",
   "order": 50,
   "version": "1.0.0",
-  "accent": { "light": "#1E6B61", "dark": "#6CC9BC" },
-  "swatches": {
-    "light": ["#E7F0ED", "#F5FAF8", "#EDF5F2", "#1E6B61"],
-    "dark": ["#0E1716", "#142120", "#1B2C2A", "#6CC9BC"]
-  },
   "preview": {
     "greetingSlot": {
       "width": "6px",
@@ -131,7 +136,7 @@ func sampleValidThemeFiles(id, name string) map[string]string {
 }`, id, name)
 
 	paletteJSON := `{
-  "version": 1,
+  "version": 2,
   "typography": {
     "display": "\"Georgia\", serif",
     "numFont": "\"Inter\", sans-serif"
@@ -161,143 +166,154 @@ func sampleValidThemeFiles(id, name string) map[string]string {
     "curveWidth": "1.9"
   },
   "light": {
+    "base": {
+      "surfaces": {
+        "shell": "#E7F0ED",
+        "background": "#F5FAF8",
+        "card": "#EDF5F2",
+        "popover": "#F9FCFB",
+        "secondary": "#E2ECE8",
+        "muted": "#EAF2EF",
+        "sidebarSecondary": "#DCE9E4",
+        "sidebarMuted": "#E2EEE9"
+      },
+      "ink": {
+        "foreground": "#162A27",
+        "secondary": "#334E4A",
+        "muted": "#4A6560",
+        "placeholder": "#607B76"
+      },
+      "brand": {
+        "primary": "#1E6B61",
+        "primaryForeground": "#FFFFFF",
+        "accent": "#1E6B61",
+        "accentForeground": "#FFFFFF",
+        "link": "#185C53",
+        "error": "#A62B38",
+        "warning": "#8A5000",
+        "success": "#1B6652"
+      }
+    },
     "traits": {
       "surfaceMode": "canvas-wash",
       "sceneChrome": "frosted-feather",
       "sidebarActionStyle": "truncate"
     },
-    "surfaces": {
-      "shell": "#E7F0ED",
-      "background": "#F5FAF8",
-      "card": "#EDF5F2",
-      "popover": "#F9FCFB",
-      "secondary": "#E2ECE8",
-      "muted": "#EAF2EF",
-      "sidebarSecondary": "#DCE9E4",
-      "sidebarMuted": "#E2EEE9"
-    },
-    "ink": {
-      "foreground": "#162A27",
-      "secondary": "#334E4A",
-      "muted": "#4A6560",
-      "placeholder": "#607B76"
-    },
-    "brand": {
-      "primary": "#1E6B61",
-      "primaryForeground": "#FFFFFF",
-      "accent": "#1E6B61",
-      "accentForeground": "#FFFFFF",
-      "link": "#185C53",
-      "error": "#A62B38",
-      "warning": "#8A5000",
-      "success": "#1B6652"
-    },
-    "borders": {
-      "border": "rgba(22, 42, 39, 0.08)"
-    },
-    "shadows": {
-      "composer": "0 8px 24px rgba(22, 42, 39, 0.08)"
-    },
-    "controls": {
-      "sendBg": "linear-gradient(135deg, #277E73 0%, #195E55 100%)",
-      "sendFg": "#FFFFFF",
-      "sendDisabledBg": "rgba(22, 42, 39, 0.08)",
-      "sendDisabledFg": "#4A6560"
-    },
-    "markdown": {
-      "lineHeight": "1.75",
-      "greetingWeight": "500"
-    },
-    "telemetry": {
-      "cache": "#1B6652",
-      "fresh": "#1E5F7A",
-      "think": "#5D4B8A",
-      "resp": "#9E4D24",
-      "mcp": "#236863",
-      "bars": {
-        "cache": "linear-gradient(180deg, #2E8A72 0%, #1B6652 100%)",
-        "fresh": "linear-gradient(180deg, #327B99 0%, #1E5F7A 100%)",
-        "think": "linear-gradient(180deg, #7763A8 0%, #5D4B8A 100%)",
-        "resp": "linear-gradient(180deg, #BD6438 0%, #9E4D24 100%)",
-        "mcp": "linear-gradient(180deg, #358781 0%, #236863 100%)"
+    "components": {
+      "borders": {
+        "border": "rgba(22, 42, 39, 0.08)"
+      },
+      "shadows": {
+        "composer": "0 8px 24px rgba(22, 42, 39, 0.08)"
+      },
+      "controls": {
+        "sendBg": "linear-gradient(135deg, #277E73 0%, #195E55 100%)",
+        "sendDisabledBg": "rgba(22, 42, 39, 0.08)",
+        "sendDisabledFg": "#4A6560"
+      },
+      "markdown": {
+        "lineHeight": "1.75",
+        "greetingWeight": "500"
+      },
+      "telemetry": {
+        "cache": "#1B6652",
+        "fresh": "#1E5F7A",
+        "think": "#5D4B8A",
+        "resp": "#9E4D24",
+        "mcp": "#236863",
+        "bars": {
+          "cache": "linear-gradient(180deg, #2E8A72 0%, #1B6652 100%)",
+          "fresh": "linear-gradient(180deg, #327B99 0%, #1E5F7A 100%)",
+          "think": "linear-gradient(180deg, #7763A8 0%, #5D4B8A 100%)",
+          "resp": "linear-gradient(180deg, #BD6438 0%, #9E4D24 100%)",
+          "mcp": "linear-gradient(180deg, #358781 0%, #236863 100%)"
+        }
+      },
+      "dock": {
+        "bg": "#E7F0ED",
+        "cardBg": "#F5FAF8",
+        "frowBg": "#EDF5F2"
+      },
+      "studio": {
+        "appBg": "linear-gradient(180deg, #EDF6F3 0%, #F5FAF8 100%)",
+        "topbarBg": "rgba(237, 246, 243, 0.82)",
+        "cardActiveBody": "#E8F3EF"
       }
     },
-    "dock": {
-      "bg": "#E7F0ED",
-      "cardBg": "#F5FAF8",
-      "frowBg": "#EDF5F2"
-    },
-    "artChrome": {
-      "veilGradient": "linear-gradient(180deg, rgba(231, 240, 237, 0.85) 0%, rgba(231, 240, 237, 0.30) 100%)"
-    },
-    "canvasWash": {
-      "main": "linear-gradient(180deg, #EDF6F3 0%, #F5FAF8 100%)"
-    },
-    "crest": {
-      "bg": "linear-gradient(90deg, #1E6B61 0%, #4BA397 100%)"
-    },
-    "studio": {
-      "appBg": "linear-gradient(180deg, #EDF6F3 0%, #F5FAF8 100%)",
-      "topbarBg": "rgba(237, 246, 243, 0.82)",
-      "cardActiveBody": "#E8F3EF"
+    "art": {
+      "artChrome": {
+        "veilGradient": "linear-gradient(180deg, rgba(231, 240, 237, 0.85) 0%, rgba(231, 240, 237, 0.30) 100%)"
+      },
+      "canvasWash": {
+        "main": "linear-gradient(180deg, #EDF6F3 0%, #F5FAF8 100%)"
+      },
+      "crest": {
+        "bg": "linear-gradient(90deg, #1E6B61 0%, #4BA397 100%)"
+      }
     }
   },
   "dark": {
+    "base": {
+      "surfaces": {
+        "shell": "#0E1716",
+        "background": "#142120",
+        "card": "#1A2B29",
+        "popover": "#1F3330",
+        "secondary": "#213633",
+        "muted": "#182826",
+        "sidebarSecondary": "#1E3230",
+        "sidebarMuted": "#162624"
+      },
+      "ink": {
+        "foreground": "#E5F2EF",
+        "secondary": "#B9D1CC",
+        "muted": "#93B0AA",
+        "placeholder": "#76938D"
+      },
+      "brand": {
+        "primary": "#6CC9BC",
+        "primaryForeground": "#0C1817",
+        "accent": "#6CC9BC",
+        "accentForeground": "#0C1817",
+        "link": "#7AD4C8",
+        "error": "#FF9BA5",
+        "warning": "#F2C063",
+        "success": "#6CC9BC"
+      }
+    },
     "traits": {
       "surfaceMode": "opaque",
       "sceneChrome": "feather",
       "sidebarActionStyle": "fade"
     },
-    "surfaces": {
-      "shell": "#0E1716",
-      "background": "#142120",
-      "card": "#1A2B29",
-      "popover": "#1F3330",
-      "secondary": "#213633",
-      "muted": "#182826",
-      "sidebarSecondary": "#1E3230",
-      "sidebarMuted": "#162624"
+    "components": {
+      "borders": {
+        "border": "rgba(229, 242, 239, 0.08)"
+      },
+      "shadows": {
+        "composer": "0 12px 32px rgba(0, 0, 0, 0.55)"
+      },
+      "telemetry": {
+        "cache": "#6CC9BC",
+        "fresh": "#7BC4E6",
+        "think": "#B7A6EB",
+        "resp": "#EDAA77",
+        "mcp": "#7AD4C8"
+      },
+      "dock": {
+        "bg": "#0E1716",
+        "cardBg": "#142120",
+        "frowBg": "#1A2B29"
+      },
+      "studio": {
+        "appBg": "#142120",
+        "cardActiveBody": "#1F3330"
+      }
     },
-    "ink": {
-      "foreground": "#E5F2EF",
-      "secondary": "#B9D1CC",
-      "muted": "#93B0AA",
-      "placeholder": "#76938D"
-    },
-    "brand": {
-      "primary": "#6CC9BC",
-      "primaryForeground": "#0C1817",
-      "accent": "#6CC9BC",
-      "accentForeground": "#0C1817",
-      "link": "#7AD4C8",
-      "error": "#FF9BA5",
-      "warning": "#F2C063",
-      "success": "#6CC9BC"
-    },
-    "borders": {
-      "border": "rgba(229, 242, 239, 0.08)"
-    },
-    "shadows": {
-      "composer": "0 12px 32px rgba(0, 0, 0, 0.55)"
-    },
-    "telemetry": {
-      "cache": "#6CC9BC",
-      "fresh": "#7BC4E6",
-      "think": "#B7A6EB",
-      "resp": "#EDAA77",
-      "mcp": "#7AD4C8"
-    },
-    "dock": {
-      "bg": "#0E1716",
-      "cardBg": "#142120",
-      "frowBg": "#1A2B29"
-    },
-    "crest": {
-      "bg": "linear-gradient(90deg, #6CC9BC 0%, #3E8E83 100%)"
-    },
-    "studio": {
-      "appBg": "#142120",
-      "cardActiveBody": "#1F3330"
+    "art": {
+      "crest": {
+        "bg": "linear-gradient(90deg, #6CC9BC 0%, #3E8E83 100%)"
+      }
     }
   }
 }`
@@ -376,7 +392,7 @@ func TestDropInUserThemeEndToEnd(t *testing.T) {
 	hostCSS := celadon.HostCSS()
 	for _, want := range []string{
 		`html[data-ag-theme="celadon"]`,
-		`--ag-send-btn-bg-image:`,
+		`--ag-send-btn-bg:`,
 		`backdrop-filter: blur(18px) saturate(1.22);`,
 		`--ag-art-chrome-secondary`,
 		`padding-right: 42px !important;`,
@@ -432,8 +448,8 @@ func TestDropInUserThemeEndToEnd(t *testing.T) {
 	if !strings.Contains(htmlBytes, `.ag-st-stage[data-scene-theme="celadon"]`) {
 		t.Errorf("StudioPage.MCPBytesWithSource missing celadon preview CSS")
 	}
-	if !strings.Contains(htmlBytes, `THEME_HOOKS["celadon"]`) {
-		t.Errorf("StudioPage.MCPBytesWithSource missing celadon scene hook")
+	if strings.Contains(htmlBytes, `THEME_HOOKS["celadon"]`) {
+		t.Errorf("user scene must not be embedded in cached Studio HTML")
 	}
 
 	ctrl := NewController(Options{RootDir: tmp, Source: EmbeddedSource()})
@@ -445,7 +461,7 @@ func TestDropInUserThemeEndToEnd(t *testing.T) {
 	if chunk, ok := ctrl.ThemeChunkJS("celadon"); !ok || !strings.Contains(chunk, ".celadon-craft-marker") {
 		t.Errorf("Controller.ThemeChunkJS(celadon) missing craft CSS (ok=%v)", ok)
 	}
-	if tokChunk, ok := ctrl.ThemeTokenChunkJS("celadon"); !ok || !strings.Contains(tokChunk, "--ag-send-btn-bg-image") {
+	if tokChunk, ok := ctrl.ThemeTokenChunkJS("celadon"); !ok || !strings.Contains(tokChunk, "--primary:") || strings.Contains(tokChunk, "--ag-send-btn") {
 		t.Errorf("Controller.ThemeTokenChunkJS(celadon) missing palette tokens (ok=%v)", ok)
 	}
 }
@@ -543,9 +559,8 @@ func TestUserThemeSecurityBoundariesAndHotReload(t *testing.T) {
 		[]byte(`html[data-ag-theme="celadon"] .celadon-v2-marker { opacity: 0.98; }`), 0o644); err != nil {
 		t.Fatalf("update base.css: %v", err)
 	}
-	structural, _ := ctrlNoJS.RebuildDiff()
-	if !structural {
-		t.Errorf("expected RebuildDiff to detect user theme edit (structural=%v)", structural)
+	if changes := ctrlNoJS.RebuildDiff(); !changes.Host {
+		t.Errorf("expected RebuildDiff to detect user theme edit (%+v)", changes)
 	}
 	if ctrlNoJS.PatchVersion() == ver1 {
 		t.Errorf("expected PatchVersion to change after user theme edit")
@@ -574,7 +589,7 @@ func minimalDropInPalette() ThemePalette {
 	return ThemePalette{
 		Version: PaletteVersion,
 		Light: ModePalette{
-			Surfaces: PaletteSurfaces{
+			Surfaces: PaletteSurfaces{BaseSurfaces: BaseSurfaces{
 				Shell:            "#E7EFEA",
 				Background:       "#F6FAF7",
 				Card:             "#EDF4EF",
@@ -583,7 +598,7 @@ func minimalDropInPalette() ThemePalette {
 				Muted:            "#E9F1EC",
 				SidebarSecondary: "#DCE7E0",
 				SidebarMuted:     "#E4EEE8",
-			},
+			}},
 			Ink: PaletteInk{
 				Foreground:  "#15261F",
 				Secondary:   "#344C42",
@@ -598,7 +613,7 @@ func minimalDropInPalette() ThemePalette {
 			},
 		},
 		Dark: ModePalette{
-			Surfaces: PaletteSurfaces{
+			Surfaces: PaletteSurfaces{BaseSurfaces: BaseSurfaces{
 				Shell:            "#0A100D",
 				Background:       "#101915",
 				Card:             "#18251F",
@@ -607,7 +622,7 @@ func minimalDropInPalette() ThemePalette {
 				Muted:            "#14201B",
 				SidebarSecondary: "#1E2C26",
 				SidebarMuted:     "#131E19",
-			},
+			}},
 			Ink: PaletteInk{
 				Foreground:  "#E8F3EE",
 				Secondary:   "#BDD1C8",
@@ -636,29 +651,61 @@ func TestMinimalUserDropInAndValidationSafetyRails(t *testing.T) {
 	writeThemeFolder(t, userThemesDir, "moss-min", map[string]string{
 		"theme.json": `{
   "id": "moss-min",
-  "name": "Minimal Moss",
-  "swatches": {
-    "light": ["#E7EFEA", "#F6FAF7", "#FBFDFC", "#1B6B50"],
-    "dark": ["#0A100D", "#101915", "#1D2A25", "#67C7A3"]
-  }
+  "name": "Minimal Moss"
 }`,
 		"palette.json": `{
-  "version": 1,
+  "version": 2,
   "light": {
-    "surfaces": {
-      "shell": "#E7EFEA", "background": "#F6FAF7", "card": "#EDF4EF", "popover": "#FBFDFC",
-      "secondary": "#E2EBE5", "muted": "#E9F1EC", "sidebarSecondary": "#DCE7E0", "sidebarMuted": "#E4EEE8"
-    },
-    "ink": { "foreground": "#15261F", "secondary": "#344C42", "muted": "#536B60", "placeholder": "#6B8278" },
-    "brand": { "primary": "#1B6B50", "primaryForeground": "#FFFFFF", "accent": "#1B6B50", "accentForeground": "#FFFFFF" }
+    "base": {
+      "surfaces": {
+        "shell": "#E7EFEA",
+        "background": "#F6FAF7",
+        "card": "#EDF4EF",
+        "popover": "#FBFDFC",
+        "secondary": "#E2EBE5",
+        "muted": "#E9F1EC",
+        "sidebarSecondary": "#DCE7E0",
+        "sidebarMuted": "#E4EEE8"
+      },
+      "ink": {
+        "foreground": "#15261F",
+        "secondary": "#344C42",
+        "muted": "#536B60",
+        "placeholder": "#6B8278"
+      },
+      "brand": {
+        "primary": "#1B6B50",
+        "primaryForeground": "#FFFFFF",
+        "accent": "#1B6B50",
+        "accentForeground": "#FFFFFF"
+      }
+    }
   },
   "dark": {
-    "surfaces": {
-      "shell": "#0A100D", "background": "#101915", "card": "#18251F", "popover": "#1D2A25",
-      "secondary": "#22312B", "muted": "#14201B", "sidebarSecondary": "#1E2C26", "sidebarMuted": "#131E19"
-    },
-    "ink": { "foreground": "#E8F3EE", "secondary": "#BDD1C8", "muted": "#8EA89D", "placeholder": "#718B80" },
-    "brand": { "primary": "#67C7A3", "primaryForeground": "#0B1612", "accent": "#67C7A3", "accentForeground": "#0B1612" }
+    "base": {
+      "surfaces": {
+        "shell": "#0A100D",
+        "background": "#101915",
+        "card": "#18251F",
+        "popover": "#1D2A25",
+        "secondary": "#22312B",
+        "muted": "#14201B",
+        "sidebarSecondary": "#1E2C26",
+        "sidebarMuted": "#131E19"
+      },
+      "ink": {
+        "foreground": "#E8F3EE",
+        "secondary": "#BDD1C8",
+        "muted": "#8EA89D",
+        "placeholder": "#718B80"
+      },
+      "brand": {
+        "primary": "#67C7A3",
+        "primaryForeground": "#0B1612",
+        "accent": "#67C7A3",
+        "accentForeground": "#0B1612"
+      }
+    }
   }
 }`,
 	})
@@ -686,7 +733,11 @@ func TestMinimalUserDropInAndValidationSafetyRails(t *testing.T) {
 		"--ag-tooltip-bg:",
 		"--ag-studio-sw-thumb-bg:",
 	} {
-		if !strings.Contains(moss.HostCSS(), want) {
+		target := moss.HostCSS()
+		if strings.HasPrefix(want, "--ag-studio-") {
+			target = moss.StudioCSS()
+		}
+		if !strings.Contains(target, want) {
 			t.Errorf("minimal user theme HostCSS missing derived default %q", want)
 		}
 	}
@@ -735,7 +786,11 @@ func TestMinimalUserDropInAndValidationSafetyRails(t *testing.T) {
 	if err := ValidatePalette("moss-rich", richPal); err != nil {
 		t.Fatalf("rich drop-in palette with Dialog/Control slots should pass, got: %v", err)
 	}
-	richCSS := CompilePaletteCSS("moss-rich", richPal)
+	rich, resolveErr := ResolveTheme("moss-rich", richPal)
+	if resolveErr != nil {
+		t.Fatal(resolveErr)
+	}
+	richCSS := rich.HostTokenCSS()
 	for _, want := range []string{
 		"--ag-dialog-bg: #F5F9F6;",
 		"--ag-dialog-sidebar-bg: #E5EEE8;",
@@ -756,8 +811,12 @@ func TestMinimalUserDropInAndValidationSafetyRails(t *testing.T) {
 		"--ag-md-quote-style: italic;",
 		"--ag-studio-sw-thumb-bg: #FCFEFD;",
 	} {
-		if !strings.Contains(richCSS, want) {
-			t.Errorf("rich drop-in CompilePaletteCSS missing %q", want)
+		target := richCSS
+		if strings.HasPrefix(want, "--ag-studio-") {
+			target = rich.StudioTokenCSS()
+		}
+		if !strings.Contains(target, want) {
+			t.Errorf("rich drop-in compiled CSS missing %q", want)
 		}
 	}
 

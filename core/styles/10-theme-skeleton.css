@@ -230,25 +230,23 @@ html[data-ag-theme] {
 
   & :is(:where(button)[data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"]) {
     border-radius: var(--ag-send-radius, var(--ag-radius-btn, 8px)) !important;
-    transition: background 160ms ease, box-shadow 180ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: background-color 160ms ease, box-shadow 180ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 
     &:not(:disabled, [aria-disabled="true"]) {
-      background-color: var(--ag-send-btn-bg-solid, var(--ag-send-btn-bg, var(--primary))) !important;
-      background-image: var(--ag-send-btn-bg-image, none) !important;
+      background: var(--ag-send-btn-bg, var(--primary)) !important;
       color: var(--ag-send-btn-fg, var(--primary-foreground)) !important;
       border: none !important;
       box-shadow: var(--ag-send-btn-shadow, none) !important;
 
       &:hover {
-        background-color: var(--ag-send-btn-hover-bg, var(--ag-send-btn-bg-solid, var(--primary))) !important;
-        background-image: var(--ag-send-btn-hover-bg-image, var(--ag-send-btn-bg-image, none)) !important;
+        background: var(--ag-send-btn-hover-bg, var(--ag-send-btn-bg)) !important;
         box-shadow: var(--ag-send-btn-hover-shadow, var(--ag-send-btn-shadow, none)) !important;
         transform: var(--ag-send-btn-hover-transform, none);
         opacity: 1 !important;
       }
 
       &:active {
-        background-image: var(--ag-send-btn-active-bg-image, var(--ag-send-btn-bg-image, none)) !important;
+        background: var(--ag-send-btn-active-bg, var(--ag-send-btn-bg)) !important;
         box-shadow: var(--ag-send-btn-active-shadow, var(--ag-send-btn-shadow, none)) !important;
         transform: var(--ag-send-btn-active-transform, none);
       }
@@ -941,7 +939,7 @@ html[data-ag-theme] {
   }
 
   /* Floating menus, popovers, model selector, fastpick & portal overlays (borderless tonal + clean ambient shadow) */
-  & :is(
+  & :where(
     [role="menu"],
     [role="listbox"],
     [data-testid="model-selector-panel"],
@@ -951,15 +949,15 @@ html[data-ag-theme] {
     [data-hover-card-popup],
     [data-radix-menu-content],
     [data-radix-popover-content],
-    [data-radix-popper-content-wrapper] > :is(div, section):not([role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
-    [data-base-ui-portal] > [data-side] > :is(div, section):not([role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
-    [data-base-ui-portal] [data-side] > :is(div, section)[data-side]:not([role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
-    [data-floating-ui-portal] > div:is([class*="bg-"], [class*="shadow"], [class*="rounded"], [style*="background"], [data-side], [data-placement]):not([role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"], [data-floating-ui-focus-guard]),
+    [data-radix-popper-content-wrapper] > :is(div, section):not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
+    [data-base-ui-portal] > [data-side] > :is(div, section):not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
+    [data-base-ui-portal] [data-side] > :is(div, section)[data-side]:not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
+    [data-floating-ui-portal] > div:is([class*="bg-"], [class*="shadow"], [class*="rounded"], [style*="background"], [data-side], [data-placement]):not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"], [data-floating-ui-focus-guard]),
     .bg-popover,
     .agy-overlay,
     .agy-fastpick,
     .quick-input-widget
-  ):not(:empty, .opacity-0, [aria-hidden="true"], [hidden]) {
+  ):where(:not(:empty, .opacity-0, [aria-hidden="true"], [hidden])) {
     background-color: var(--ag-menu-bg, var(--popover)) !important;
     background-image: none !important;
     border: none !important;
@@ -970,25 +968,6 @@ html[data-ag-theme] {
     color: var(--ag-menu-item-fg, var(--popover-foreground));
     font-variant-numeric: tabular-nums;
     isolation: isolate;
-
-    & :is(
-      [role="listbox"],
-      [role="menu"],
-      [data-testid="model-selector-panel"],
-      [data-select-popup],
-      [data-menu-popup],
-      [data-popover-popup],
-      [data-radix-menu-content],
-      [data-radix-popover-content],
-      .bg-popover,
-      .agy-overlay
-    ):not(.absolute, .fixed, [style*="position: fixed"], [style*="position:fixed"], [style*="position: absolute"], [style*="position:absolute"]) {
-      background-color: transparent !important;
-      border: none !important;
-      box-shadow: none !important;
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
-    }
   }
 
   /* Compact tooltips decoupled from large floating menus */
@@ -1061,4 +1040,64 @@ html[data-ag-theme] {
     -webkit-backdrop-filter: none !important;
   }
   & .bg-border { background-color: var(--ag-hairline, var(--border)) !important; }
+}
+
+/* Strip duplicate inner popup shadows/backdrops within the same floating surface while stopping at portal/positioner boundaries so submenus keep their own card surface and shadow. */
+@scope (
+  html[data-ag-theme] :where(
+    [role="menu"],
+    [role="listbox"],
+    [data-testid="model-selector-panel"],
+    [data-select-popup],
+    [data-menu-popup],
+    [data-popover-popup],
+    [data-hover-card-popup],
+    [data-radix-menu-content],
+    [data-radix-popover-content],
+    [data-radix-popper-content-wrapper] > :is(div, section):not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
+    [data-base-ui-portal] > [data-side] > :is(div, section):not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
+    [data-base-ui-portal] [data-side] > :is(div, section)[data-side]:not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
+    [data-floating-ui-portal] > div:is([class*="bg-"], [class*="shadow"], [class*="rounded"], [style*="background"], [data-side], [data-placement]):not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"], [data-floating-ui-focus-guard]),
+    .bg-popover,
+    .agy-overlay,
+    .agy-fastpick,
+    .quick-input-widget
+  ):where(:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]))
+) to (
+  [data-base-ui-portal],
+  [data-floating-ui-portal],
+  [data-radix-popper-content-wrapper],
+  [role="presentation"][data-side],
+  [data-placement],
+  [popover],
+  [data-slot*="sub-content"],
+  [data-submenu],
+  [role="tooltip"],
+  [data-tooltip-popup],
+  [data-slot="tooltip-content"],
+  .compact-tooltip,
+  .fixed,
+  .absolute,
+  [style*="position: fixed"],
+  [style*="position:fixed"],
+  [style*="position: absolute"],
+  [style*="position:absolute"]
+) {
+  :scope :is(
+    [role="listbox"],
+    [role="menu"],
+    [data-testid="model-selector-panel"],
+    [data-select-popup],
+    [data-menu-popup],
+    [data-popover-popup],
+    [data-radix-menu-content],
+    [data-radix-popover-content],
+    .bg-popover,
+    .agy-overlay
+  ) {
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
 }

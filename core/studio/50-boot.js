@@ -407,10 +407,11 @@
   }
 
   function onWindowFocus() {
-    scheduleSettingsRefresh(1500);
+    studioSync.refresh();
   }
 
   function onDocumentVisibilityChange() {
+    if (!document.hidden) studioSync.refresh();
     if (document.hidden) {
       StudioSceneEngine.stopHover();
     } else {
@@ -418,7 +419,6 @@
         st.galleryDirty = false;
         try { renderGallery(); } catch (e) {}
       }
-      scheduleSettingsRefresh(1500);
     }
   }
 
@@ -494,10 +494,6 @@
       clearTimeout(st.bootWaitTimer);
       st.bootWaitTimer = 0;
     }
-    if (st.focusRefreshTimer) {
-      clearTimeout(st.focusRefreshTimer);
-      st.focusRefreshTimer = 0;
-    }
     if (st.initialDoctorTimer) {
       clearTimeout(st.initialDoctorTimer);
       st.initialDoctorTimer = 0;
@@ -515,6 +511,7 @@
       try { window.removeEventListener('resize', onWindowResize); } catch (e) {}
       try { window.removeEventListener('focus', onWindowFocus); } catch (e) {}
     }
+    studioSync.stop();
     StudioSceneEngine.dispose();
   }
   window.addEventListener('resize', onWindowResize);
@@ -577,6 +574,7 @@
     const connectTask = (async () => {
       await app.connect();
       mcpConnected = true;
+      studioSync.start();
       const ctx = typeof app.getHostContext === 'function' ? app.getHostContext() : null;
       applyMcpHostContext(ctx);
     })();

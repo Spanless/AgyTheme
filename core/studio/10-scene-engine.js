@@ -279,6 +279,7 @@
           }
         });
       } catch (e) {
+        showToast(themeId + ' · 场景初始化失败', true);
         captured = null;
       }
       specs[themeId] = captured;
@@ -1199,6 +1200,23 @@
       }
     }
 
+    // Programs are shared by shader source. Release only when the last key goes away.
+    function releasePrograms(entries, bySource, prefix) {
+      const removed = new Set();
+      for (const k of Object.keys(entries)) {
+        if (!k.startsWith(prefix)) continue;
+        removed.add(entries[k]);
+        delete entries[k];
+      }
+      for (const entry of Object.values(entries)) removed.delete(entry);
+      for (const src of Object.keys(bySource)) {
+        if (removed.has(bySource[src])) delete bySource[src];
+      }
+      if (gl) for (const entry of removed) {
+        if (entry) glCore.deleteEntry(gl, entry);
+      }
+    }
+
     function invalidate(themeId) {
       if (!themeId) {
         stopHover();
@@ -1221,8 +1239,8 @@
           delete specLastMode[id];
         }
         for (const did in hookDisposers) runThemeDisposers(did);
-        for (const pk in programs) delete programs[pk];
-        for (const spk in staticPrograms) delete staticPrograms[spk];
+        releasePrograms(programs, programBySrc, '');
+        releasePrograms(staticPrograms, staticProgramBySrc, '');
         return;
       }
       if (hover && hover.themeId === themeId) stopHover();
@@ -1247,12 +1265,8 @@
       delete specLastMode[themeId];
       runThemeDisposers(themeId);
       const prefix = themeId + ':';
-      for (const pk in programs) {
-        if (pk.indexOf(prefix) === 0) delete programs[pk];
-      }
-      for (const spk in staticPrograms) {
-        if (spk.indexOf(prefix) === 0) delete staticPrograms[spk];
-      }
+      releasePrograms(programs, programBySrc, prefix);
+      releasePrograms(staticPrograms, staticProgramBySrc, prefix);
     }
 
     function setCustomJsEnabled(enabled) {

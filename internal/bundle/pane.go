@@ -1,6 +1,7 @@
 package bundle
 
 import (
+	"encoding/json"
 	"html"
 	"regexp"
 	"strings"
@@ -19,12 +20,13 @@ var (
 		"runtime/23-live-scene-gl.js",
 		"studio/00-state.js",
 		"studio/10-scene-engine.js",
+		"studio/15-theme-sync.js",
 		"studio/20-dom.js",
 		"studio/30-gallery.js",
 		"studio/40-settings.js",
 		"studio/50-boot.js",
 	}
-	studioMCPAssets  = append(append([]string{}, studioStyles...), studioMCPScripts...)
+	studioMCPAssets = append(append([]string{}, studioStyles...), studioMCPScripts...)
 )
 
 type PanePage struct {
@@ -131,114 +133,20 @@ func stripInsetShadows(raw string) string {
 	return strings.Join(kept, ", ")
 }
 
-func CompileStudioPreviewTokens(src Source) string {
-	return CompileStudioPreviewTokensFromPacks(src.DiscoverThemes())
-}
-
-func CompileStudioPreviewTokensFromPacks(packs []ThemePack) string {
-	if len(packs) == 0 {
-		return ""
+// Only immutable built-in factories can be embedded in the cached bootstrap.
+// User factories arrive over the app-only connection after checking permissions.
+func compileStudioSceneHooksFromPacks(packs []ThemePack) string {
+	var builtin []ThemePack
+	versions := map[string]string{}
+	for _, p := range packs {
+		m := p.Manifest
+		if m.Source == "builtin" && m.HasScene {
+			builtin = append(builtin, p)
+			versions[m.ID] = m.Source + ":" + m.HookRevision
+		}
 	}
-	var b strings.Builder
-	writeMode := func(id, mode string, p ThemePalette, m ModePalette) {
-		composer := strings.TrimSpace(m.Surfaces.Composer)
-		if composer == "" {
-			composer = m.Surfaces.Popover
-		}
-		if composer == "" {
-			composer = m.Surfaces.Card
-		}
-		veil := strings.TrimSpace(m.Veil.Shell)
-		if veil == "" {
-			veil = "100%"
-		}
-		veilEnd := strings.TrimSpace(m.Veil.ShellEnd)
-		if veilEnd == "" {
-			veilEnd = veil
-		}
-		sbSel := pickStr(m.ArtChrome.SbSelected, m.Extra["--ag-art-sb-selected"], m.Surfaces.SidebarSelected, m.Extra["--ag-sidebar-selected-bg"], m.Surfaces.SidebarSecondary)
-		sbRaised := pickStr(m.ArtChrome.SbRaised, m.Extra["--ag-art-sb-raised"], m.Surfaces.SidebarRaised, composer)
-		sendBg := pickStr(m.Controls.SendBg, m.Extra["--ag-send-btn-bg"], m.Brand.Primary)
-		sendFg := pickStr(m.Controls.SendFg, m.Extra["--ag-send-btn-fg"], m.Brand.PrimaryForeground, m.Brand.AccentForeground)
-		border := strings.TrimSpace(m.Borders.Border)
-		if strings.TrimSpace(p.Traits.BorderStyle) == "borderless" {
-			border = "transparent"
-		} else if border == "" {
-			border = "rgba(128, 128, 128, 0.14)"
-		}
-		hairline := strings.TrimSpace(m.Borders.Hairline)
-		if hairline == "" {
-			hairline = border
-		}
-		crestBg := pickStr(m.Crest.Bg, m.Extra["--ag-composer-crest-bg"])
-		crestImg := pickStr(m.Crest.Image, m.Extra["--ag-composer-crest-image"])
-		b.WriteString(".ag-st-stage[data-scene-theme=\"")
-		b.WriteString(id)
-		b.WriteString("\"][data-scene-mode=\"")
-		b.WriteString(mode)
-		b.WriteString("\"] {\n")
-		b.WriteString("  --sk-shell: " + m.Surfaces.Shell + ";\n")
-		b.WriteString("  --sk-bg: " + m.Surfaces.Background + ";\n")
-		b.WriteString("  --sk-card: " + m.Surfaces.Card + ";\n")
-		b.WriteString("  --sk-composer: " + composer + ";\n")
-		b.WriteString("  --sk-ink: " + m.Ink.Foreground + ";\n")
-		b.WriteString("  --sk-muted: " + m.Ink.Muted + ";\n")
-		b.WriteString("  --sk-border: " + border + ";\n")
-		b.WriteString("  --sk-hairline: " + hairline + ";\n")
-		b.WriteString("  --sk-accent: " + m.Brand.Accent + ";\n")
-		b.WriteString("  --sk-send-bg: " + sendBg + ";\n")
-		b.WriteString("  --sk-send-fg: " + sendFg + ";\n")
-		b.WriteString("  --sk-veil: " + veil + ";\n")
-		b.WriteString("  --sk-veil-end: " + veilEnd + ";\n")
-		if v := strings.TrimSpace(m.ArtChrome.VeilGradient); v != "" {
-			b.WriteString("  --sk-veil-bg: " + v + ";\n")
-		}
-		b.WriteString("  --sk-sb-sel: " + sbSel + ";\n")
-		b.WriteString("  --sk-sb-raised: " + sbRaised + ";\n")
-		if v := strings.TrimSpace(m.Shadows.Composer); v != "" {
-			b.WriteString("  --sk-composer-shadow: " + v + ";\n")
-		}
-		if v := stripInsetShadows(m.Shadows.Send); v != "" {
-			b.WriteString("  --sk-send-shadow: " + v + ";\n")
-		}
-		if v := strings.TrimSpace(p.Radius.Composer); v != "" {
-			b.WriteString("  --sk-composer-rad: " + v + ";\n")
-		}
-		if v := strings.TrimSpace(p.Radius.Send); v != "" {
-			b.WriteString("  --sk-send-rad: " + v + ";\n")
-		}
-		if v := normalizePreviewFontDisplay(p.Typography.Display); v != "" {
-			b.WriteString("  --sk-font-display: " + v + ";\n")
-		}
-		if crestBg != "" {
-			b.WriteString("  --sk-crest-bg: " + crestBg + ";\n")
-		}
-		if crestImg != "" {
-			b.WriteString("  --sk-crest-image: " + crestImg + ";\n")
-		}
-		b.WriteString("}\n")
-	}
-	for _, pack := range packs {
-		if pack.Palette == nil {
-			continue
-		}
-		writeMode(pack.Manifest.ID, "light", *pack.Palette, pack.Palette.Light)
-		writeMode(pack.Manifest.ID, "dark", *pack.Palette, pack.Palette.Dark)
-	}
-	return b.String()
-}
-
-func compileStudioSceneHooksFromPacks(src Source, packs []ThemePack) string {
-	var hooksCode string
-	if src.isEmbeddedThemesOnly() {
-		_, _, _, hooksCode = loadEmbeddedAllThemes(src)
-	} else {
-		hooksCode = compileThemeHooks(packs)
-	}
-	if strings.TrimSpace(hooksCode) == "" {
-		return ""
-	}
-	return "var THEME_HOOKS = Object.create(null);\n" + hooksCode + "window.__AG_STUDIO_SCENE_HOOKS__ = THEME_HOOKS;\n"
+	raw, _ := json.Marshal(versions)
+	return "var THEME_HOOKS=Object.create(null);\n" + compileThemeHooks(builtin) + "window.__AG_STUDIO_SCENE_HOOKS__=THEME_HOOKS;\nconst studioHookKeys=Object.assign(Object.create(null)," + string(raw) + ");\n"
 }
 
 func (p *StudioPage) MCPBytes() []byte {
@@ -282,7 +190,7 @@ func (p *StudioPage) MCPBytesWithSnapshot(src Source, packs []ThemePack, preview
 			extraMeta,
 			"ag-studio-preview-tokens",
 			previewCSS,
-			compileStudioSceneHooksFromPacks(src, packs),
+			compileStudioSceneHooksFromPacks(packs),
 			studioStyles,
 			studioMCPScripts,
 		)

@@ -119,7 +119,7 @@
 
 ### 3.3 规范高频 CSS 变量清单
 
-AgyTheme 采用 **三层开放契约（3-Tier Open Contract）** 与 **无边框色块层级**：`palette.json` 统一输出 **53 项原生宿主变量**（其中 37 项颜色变量自动镜像为 Tailwind v4 `--color-*` 别名）及弹窗/控件/浮层/Markdown/遥测/Studio 开放槽位：
+主题 v2 使用 `base` 定义明暗基础色，`state` 统一交互状态，`components` 调整局部组件，`art` 承载场景装饰。跨界面的改动请参阅[主题编写和迁移指南](theme-authoring.md)。
 
 | 分组 | 规范变量名 | 用途 |
 | :--- | :--- | :--- |
@@ -159,7 +159,7 @@ AgyTheme 采用 **三层开放契约（3-Tier Open Contract）** 与 **无边框
 ### 4.2 作用边界（必读）
 
 - **主工作台窗口**：加载完整 5 层样式槽位与 `user/custom.js`。
-- **Swarm 插件子窗口（`plugin://swarm--*`）**：采用轻量 Swarm Lite 注入，仅加载 `00-base.css` + 当前主题 `TokenCSS()` + 极简滚动条/`::selection` 规则 + `themeVars` + `user/custom.css`（**不执行** `user/custom.js`）。
+- **Swarm 插件子窗口（`plugin://swarm--*`）**：采用轻量 Swarm Lite 注入，仅加载 `00-base.css` + 当前主题的原生语义颜色与 Tailwind 颜色别名（同时声明在 `html` 和 `body` 上） + 极简滚动条/`::selection` 规则 + `themeVars` + `user/custom.css`（**不执行** `user/custom.js`）。
 - **不生效范围**：**AgyTheme Studio** 运行在独立的 MCP App 沙箱（`ui://agytheme/studio.html`），右侧原生 **「用量统计」** 运行在独立的 Sidecar `AUX_PANE` iframe（`/`），**均不会加载** `user/custom.css` 或 `user/custom.js`（但关闭总开关 `enabled: false` 或 `modules.theme: false` 时，`/api/themes/css` 会同步停止输出主题 CSS 使 Dock 恢复默认；关闭 `modules.customJs: false` 时，Studio 也会同步停用外置主题 `hook.js` 预览）。如需定制用量统计面板或 Studio 配色，请按 [theme-authoring.md](theme-authoring.md) 编写外置主题包的 `palette.json` / `telemetry.css`。
 
 ### 4.3 实战模板（直接复制到 `<data>/user/custom.css`）
@@ -326,10 +326,11 @@ html[data-ag-theme] #ag-live-metrics-pill {
 ## 7. 热重载生效分级与冷安装外置主题监听速查
 
 - **冷安装目录自动就绪与实时监听**：`agytheme install` 在首次安装时自动创建 `<data>/user/` 与 `<data>/user/themes/`（权限 `0700`）；侧车/守护进程启动时亦会在启动监听前确保 `<data>/user/` 存在。三平台原生 FS Watcher（Windows 对 `user/` 与 `themes/` 启用子树 `FindFirstChangeNotification`、macOS `kqueue` 与 Linux `inotify` 动态注册新建或重建的 `user/`、`user/themes/` 与 `user/themes/<id>/`，~30 ms 防抖）自动监听外置主题包增删改，并配定时轮询兜底（未附着 2.5 s / 已附着 12.5 s）。
-- **Studio `themeHashes` 展廊即时刷新**：切回 **AgyTheme Studio → 主题** 或窗口重新聚焦/恢复可见时，Studio 自动防抖拉取最新设置并比对服务端随 `SettingsView` 返回的 `themeHashes`（对清单、编译后 Token/Traits、CSS 与 `hook.js` 计算的内容哈希），一旦检测到外置主题新增、删除或任意文件改动，立即失效对应 `StudioSceneEngine` 与主题 CSS 缓存并无重启重绘展廊卡片（右侧「用量统计」Dock 收到 `agytheme:theme` 热重载消息时也会同步清除 `themeCssCache` 并重拉样式）。
+- **Studio 自动同步** 可见时每 1.5 秒通过 `studio_sync_themes` 检查变化，按来源与内容版本更新 CSS 和动态脚本。隐藏时暂停轮询，恢复可见时立即检查。宿主、Swarm 和 Dock 使用同一批次发布的产物，各自按内容判断是否更新。解析失败时，各进程独立保留最近一次通过校验的主题，修复后自动恢复。
 
 | 变更级别 | 涵盖项 | 生效方式与体感 |
 | :--- | :--- | :--- |
 | **轻量实时热补**（零重注入） | `theme`、`telemetryLayout`、`telemetryCacheMode`、`dynamicBackground`、`sceneResolution`、`sceneQuality` | 仅向已附着窗口发送轻量增量补丁（若目标主题未加载则先持有当前界面并通过 `pendingThemeId` 拉取 `ThemeChunkJS` / `ThemeTokenChunkJS` 后原子切换，零 FOUC 闪烁），不重建 bundle、不中断 `custom.js` |
 | **下一轮后端生效**（无前端重注入） | `channel`、`contextLimit`、`fallbackContextLimit`、`portFile`、`fallbackPort`、`allowedOrigins`、`autoUpdate` | 守护循环下一轮立即生效；无需重注页面脚本 |
-| **结构性全量重注入** | `enabled`、`preset`、`modules.*`、`themeVars`、`selectors`、`user/custom.css`、`user/custom.js`、`user/i18n.override.json`、`user/themes/<id>/*`、`state.json` | 触发旧 `onCleanup` 与按主题归属追踪的 `hook` disposer 回调并重新编译注入 runtime bundle，毫秒～亚秒级完成（`enabled: false` 同时关闭 Dock `/api/themes/css` 主题输出） |
+| **按主题产物更新** | `user/themes/<id>/*` | 单改 `telemetry.css` 只刷新 Dock，单改 `base.css` 只重载宿主。共享配色会更新使用这些颜色的各端。场景脚本更新影响宿主与 Studio。 |
+| **结构性重注入** | `enabled`、`preset`、`modules.*`、`themeVars`、`selectors`、`user/custom.css`、`user/custom.js`、`user/i18n.override.json`、`state.json` | 触发旧 `onCleanup` 与按主题归属追踪的 `hook` disposer 回调并重新编译注入 runtime bundle，毫秒～亚秒级完成（`enabled: false` 同时关闭 Dock `/api/themes/css` 主题输出） |

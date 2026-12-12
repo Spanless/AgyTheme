@@ -551,7 +551,7 @@
   transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 
-#ag-telemetry-dock .ag-dk-pills button:hover:not(.is-active) {
+#ag-telemetry-dock .ag-dk-pills button:hover:not(.is-active, :disabled, :focus-visible) {
   color: var(--ag-tt-ink);
   background-color: var(--ag-dk-pill-hover-bg, var(--ag-tt-surface-hover));
 }
@@ -572,6 +572,13 @@
 #ag-telemetry-dock .ag-dk-pills button.is-active:focus-visible {
   background: color-mix(in srgb, var(--ag-tt-accent) 14%, var(--ag-dk-pill-active-bg, var(--ag-tt-bg)));
   box-shadow: var(--ag-dk-pill-active-shadow, var(--ag-tt-pill-shadow));
+}
+
+#ag-telemetry-dock .ag-dk-pills button:disabled {
+  color: var(--ag-disabled-fg, var(--ag-tt-ink-3));
+  background: var(--ag-disabled-bg, var(--ag-tt-surface));
+  box-shadow: none;
+  cursor: default;
 }
 
 #ag-telemetry-dock .ag-dk-tlwrap {

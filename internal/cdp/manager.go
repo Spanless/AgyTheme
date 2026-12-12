@@ -338,7 +338,8 @@ type target struct {
 	isSwarm bool
 	conn    *Conn
 
-	opMu sync.Mutex
+	opMu           sync.Mutex
+	lastDockUpdate string // guarded by opMu, advance only on renderer acknowledgement
 
 	mu            sync.Mutex
 	endpoint      bundle.Endpoint
@@ -460,17 +461,6 @@ func (t *target) buildNewDocScript() string {
 	return t.m.bundle.NewDocShim()
 }
 
-func (t *target) buildInjectScript() string {
-	if t.isSwarm {
-		return t.buildSwarmScript()
-	}
-	if t.m.runOnce {
-		_, script, _ := t.m.bundle.State()
-		return script
-	}
-	return t.m.bundle.ActiveHostScript()
-}
-
 func (t *target) pushThemeChunk(themeID string) bool {
 	if themeID == "" || !t.confirmed() {
 		return false
@@ -563,8 +553,16 @@ func (t *target) inject() bool {
 	if !t.confirmed() {
 		return false
 	}
-	cfg, patchVersion := t.m.bundle.ConfigAndVersion()
-	res := t.send("Runtime.evaluate", map[string]any{"expression": t.buildInjectScript(), "returnByValue": true})
+	var cfg bundle.ActiveConfig
+	var script, patchVersion, dockUpdate string
+	if t.isSwarm {
+		cfg, patchVersion = t.m.bundle.ConfigAndVersion(true)
+		script = t.buildSwarmScript()
+	} else {
+		host := t.m.bundle.HostInjection(t.m.runOnce)
+		cfg, patchVersion, script, dockUpdate = host.Config, host.Version, host.Script, host.DockUpdateJS
+	}
+	res := t.send("Runtime.evaluate", map[string]any{"expression": script, "returnByValue": true})
 	if res == nil {
 		return false
 	}
@@ -576,6 +574,7 @@ func (t *target) inject() bool {
 		fmt.Fprintf(os.Stderr, "[Daemon] Injection failed on %s: %s\n", t.id, text)
 		return false
 	}
+	t.lastDockUpdate = dockUpdate
 	if cfg.Enabled && cfg.ModuleOn("theme") {
 		t.setLoadedThemes(cfg.Theme)
 	} else {
@@ -588,6 +587,18 @@ func (t *target) inject() bool {
 	fmt.Printf("[Daemon] Injected (%s) into %s %s [%s]\n", patchVersion, kind, t.id, t.ep().Channel)
 	t.lastActivity = time.Now()
 	return true
+}
+
+// Update the revision lookup even for inactive themes. The renderer only
+// notifies visible Dock frames when their selected theme actually changed.
+func (t *target) updateDock(script string) {
+	if script == "" || t.isSwarm || t.lastDockUpdate == script {
+		return
+	}
+	res := t.send("Runtime.evaluate", map[string]any{"expression": script, "returnByValue": true})
+	if res != nil && res.Error == nil && res.EvalValue() == true {
+		t.lastDockUpdate = script
+	}
 }
 
 func (t *target) applyPrefs(cfg bundle.ActiveConfig) {
@@ -614,7 +625,6 @@ func (t *target) applyPrefs(cfg bundle.ActiveConfig) {
 		"expression":    expr,
 		"returnByValue": false,
 	})
-	t.updateNewDocScript()
 	t.lastActivity = time.Now()
 }
 
@@ -726,7 +736,7 @@ func (t *target) checkAndInject() bool {
 	if !t.confirmed() {
 		return false
 	}
-	cfg, patchVersion := t.m.bundle.ConfigAndVersion()
+	cfg, patchVersion := t.m.bundle.ConfigAndVersion(t.isSwarm)
 	expr := `((() => { const _now = Date.now(), _stale = !window.__ag_last_daemon_hb || _now - window.__ag_last_daemon_hb > 30000; window.__ag_last_daemon_hb = _now; if (_stale && !document.hidden && window.__ag_refresh_wait_ui) window.__ag_refresh_wait_ui(); return window.__ag_patch_version === ` +
 		jsonStr(patchVersion) + " && (" + jsonStr(!cfg.Enabled) +
 		` || (window.__ag_body_ready === true && (window.__ag_style_ready === true || !!document.getElementById("agytheme-style")))); })())`
@@ -736,7 +746,9 @@ func (t *target) checkAndInject() bool {
 	}
 	t.lastActivity = time.Now()
 	if v, _ := res.EvalValue().(bool); !v {
-		t.inject()
+		if !t.inject() {
+			return false
+		}
 		t.syncMetrics(true)
 		return true
 	}
@@ -938,13 +950,13 @@ func (m *Manager) attach(ct shared.CdpTarget, ep bundle.Endpoint) bool {
 		return false
 	}
 	t := &target{
-		m:           m,
-		id:          ct.ID,
-		title:       ct.Title,
-		isSwarm:     ct.Type == "iframe" && strings.HasPrefix(ct.URL, "plugin://swarm--"),
-		endpoint:    ep,
-		parentID:    ct.ParentID,
-		currentURL:  ct.URL,
+		m:            m,
+		id:           ct.ID,
+		title:        ct.Title,
+		isSwarm:      ct.Type == "iframe" && strings.HasPrefix(ct.URL, "plugin://swarm--"),
+		endpoint:     ep,
+		parentID:     ct.ParentID,
+		currentURL:   ct.URL,
 		pushed:       map[string]pushedSession{},
 		loadedThemes: map[string]bool{},
 		metricsWake:  make(chan struct{}, 1),
@@ -1061,8 +1073,13 @@ func (m *Manager) Sync() {
 	if m.tick%24 == 1 && m.LogTrim != nil {
 		m.LogTrim()
 	}
-	structuralChanged, prefsChanged := m.bundle.RebuildDiff()
+	changes := m.bundle.RebuildDiff()
+	structuralChanged := changes.Host || changes.Swarm
+	dockUpdate := m.bundle.DockUpdateJS()
 	cfg := m.bundle.Config()
+	if !cfg.Enabled || !cfg.ModuleOn("theme") {
+		dockUpdate = ""
+	}
 	metricsCfgChanged := m.hasLastMetricsCfg && (m.lastCacheMode != cfg.TelemetryCacheMode ||
 		m.lastManualCtxLim != cfg.ManualContextLimit ||
 		m.lastFallbackCtxLim != cfg.FallbackContextLimit)
@@ -1092,8 +1109,10 @@ func (m *Manager) Sync() {
 			go func(t *target) {
 				defer wg.Done()
 				t.opMu.Lock()
-				if prefsChanged {
+				t.updateDock(dockUpdate)
+				if changes.Preferences {
 					t.applyPrefs(cfg)
+					t.updateNewDocScript()
 				}
 				t.syncMetricsOpts(false, metricsCfgChanged)
 				t.pingHeartbeatIfQuiet(now)
@@ -1195,19 +1214,16 @@ func (m *Manager) Sync() {
 				go func(t *target) {
 					defer wg.Done()
 					t.opMu.Lock()
-					if structuralChanged {
+					if changes.Preferences || (t.isSwarm && changes.Swarm) || (!t.isSwarm && changes.Host) {
 						t.updateNewDocScript()
 					}
 					// Verify patch version every discovery tick so the live sidecar self-heals if another process or reload overwrote the page.
 					injected := t.checkAndInject()
-					if !structuralChanged && prefsChanged {
-						if injected {
-							t.updateNewDocScript()
-						} else {
+					if !injected {
+						t.updateDock(dockUpdate)
+						if changes.Preferences {
 							t.applyPrefs(cfg)
 						}
-					}
-					if !injected {
 						t.syncMetricsOpts(false, metricsCfgChanged)
 					}
 					t.pingHeartbeatIfQuiet(now)

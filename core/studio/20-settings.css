@@ -254,7 +254,7 @@
   transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.ag-st-seg button:hover:not(.is-on) {
+.ag-st-seg button:hover:not(.is-on, :disabled, :focus-visible) {
   color: var(--st-ink);
   background-color: var(--st-hover);
 }
@@ -270,8 +270,14 @@
   background: color-mix(in srgb, var(--st-accent) 16%, var(--st-pill-bg));
 }
 
+.ag-st-seg button:not(.is-on):focus-visible {
+  background: var(--st-focus-bg);
+  color: var(--st-ink);
+}
+
 .ag-st-seg button:disabled {
-  opacity: 0.45;
+  color: var(--ag-disabled-fg, var(--st-ink-3));
+  opacity: 0.72;
   cursor: default;
 }
 
@@ -787,7 +793,9 @@
 }
 
 .ag-st-btn:disabled {
-  opacity: 0.45;
+  color: var(--ag-disabled-fg, var(--st-ink-3));
+  background: var(--ag-disabled-bg, var(--st-recessed));
+  box-shadow: none;
   cursor: default;
 }
 

@@ -27,29 +27,64 @@ func TestAPIReadsDropInUserThemesAndErrors(t *testing.T) {
   "id": "jade",
   "name": "翠玉",
   "subtitle": "Jade",
-  "order": 80,
-  "accent": { "light": "#1E6B55", "dark": "#6BC9AF" },
-  "swatches": { "light": ["#E7F0EC", "#F5FAF8", "#EDF5F2", "#1E6B55"], "dark": ["#0E1715", "#14211E", "#1A2B27", "#6BC9AF"] }
+  "order": 80
 }`), 0o644); err != nil {
 		t.Fatalf("write theme.json: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(validDir, "palette.json"), []byte(`{
-  "version": 1,
+  "version": 2,
   "light": {
-    "surfaces": {
-      "shell": "#E7F0EC", "background": "#F5FAF8", "card": "#EDF5F2", "popover": "#F9FCFB",
-      "secondary": "#E2ECE8", "muted": "#EAF2EF", "sidebarSecondary": "#DCE9E4", "sidebarMuted": "#E2EEE9"
-    },
-    "ink": { "foreground": "#162A24", "secondary": "#334E47", "muted": "#4A655D", "placeholder": "#607B73" },
-    "brand": { "primary": "#1E6B55", "primaryForeground": "#FFFFFF", "accent": "#1E6B55", "accentForeground": "#FFFFFF" }
+    "base": {
+      "surfaces": {
+        "shell": "#E7F0EC",
+        "background": "#F5FAF8",
+        "card": "#EDF5F2",
+        "popover": "#F9FCFB",
+        "secondary": "#E2ECE8",
+        "muted": "#EAF2EF",
+        "sidebarSecondary": "#DCE9E4",
+        "sidebarMuted": "#E2EEE9"
+      },
+      "ink": {
+        "foreground": "#162A24",
+        "secondary": "#334E47",
+        "muted": "#4A655D",
+        "placeholder": "#607B73"
+      },
+      "brand": {
+        "primary": "#1E6B55",
+        "primaryForeground": "#FFFFFF",
+        "accent": "#1E6B55",
+        "accentForeground": "#FFFFFF"
+      }
+    }
   },
   "dark": {
-    "surfaces": {
-      "shell": "#0E1715", "background": "#14211E", "card": "#1A2B27", "popover": "#1F332E",
-      "secondary": "#213631", "muted": "#182824", "sidebarSecondary": "#1E322D", "sidebarMuted": "#162622"
-    },
-    "ink": { "foreground": "#E5F2EE", "secondary": "#B9D1CA", "muted": "#93B0A8", "placeholder": "#76938B" },
-    "brand": { "primary": "#6BC9AF", "primaryForeground": "#0C1815", "accent": "#6BC9AF", "accentForeground": "#0C1815", "error": "#FF9BA5" }
+    "base": {
+      "surfaces": {
+        "shell": "#0E1715",
+        "background": "#14211E",
+        "card": "#1A2B27",
+        "popover": "#1F332E",
+        "secondary": "#213631",
+        "muted": "#182824",
+        "sidebarSecondary": "#1E322D",
+        "sidebarMuted": "#162622"
+      },
+      "ink": {
+        "foreground": "#E5F2EE",
+        "secondary": "#B9D1CA",
+        "muted": "#93B0A8",
+        "placeholder": "#76938B"
+      },
+      "brand": {
+        "primary": "#6BC9AF",
+        "primaryForeground": "#0C1815",
+        "accent": "#6BC9AF",
+        "accentForeground": "#0C1815",
+        "error": "#FF9BA5"
+      }
+    }
   }
 }`), 0o644); err != nil {
 		t.Fatalf("write palette.json: %v", err)
@@ -101,27 +136,62 @@ func writeSampleJadeTheme(t *testing.T, userThemesDir string) string {
   "id": "jade",
   "name": "翠玉",
   "subtitle": "Jade",
-  "order": 80,
-  "accent": { "light": "#1E6B55", "dark": "#6BC9AF" },
-  "swatches": { "light": ["#E7F0EC", "#F5FAF8", "#F9FCFB", "#1E6B55"], "dark": ["#0E1715", "#14211E", "#1F332E", "#6BC9AF"] }
+  "order": 80
 }`,
 		"palette.json": `{
-  "version": 1,
+  "version": 2,
   "light": {
-    "surfaces": {
-      "shell": "#E7F0EC", "background": "#F5FAF8", "card": "#EDF5F2", "popover": "#F9FCFB",
-      "secondary": "#E2ECE8", "muted": "#EAF2EF", "sidebarSecondary": "#DCE9E4", "sidebarMuted": "#E2EEE9"
-    },
-    "ink": { "foreground": "#162A24", "secondary": "#334E47", "muted": "#4A655D", "placeholder": "#607B73" },
-    "brand": { "primary": "#1E6B55", "primaryForeground": "#FFFFFF", "accent": "#1E6B55", "accentForeground": "#FFFFFF" }
+    "base": {
+      "surfaces": {
+        "shell": "#E7F0EC",
+        "background": "#F5FAF8",
+        "card": "#EDF5F2",
+        "popover": "#F9FCFB",
+        "secondary": "#E2ECE8",
+        "muted": "#EAF2EF",
+        "sidebarSecondary": "#DCE9E4",
+        "sidebarMuted": "#E2EEE9"
+      },
+      "ink": {
+        "foreground": "#162A24",
+        "secondary": "#334E47",
+        "muted": "#4A655D",
+        "placeholder": "#607B73"
+      },
+      "brand": {
+        "primary": "#1E6B55",
+        "primaryForeground": "#FFFFFF",
+        "accent": "#1E6B55",
+        "accentForeground": "#FFFFFF"
+      }
+    }
   },
   "dark": {
-    "surfaces": {
-      "shell": "#0E1715", "background": "#14211E", "card": "#1A2B27", "popover": "#1F332E",
-      "secondary": "#213631", "muted": "#182824", "sidebarSecondary": "#1E322D", "sidebarMuted": "#162622"
-    },
-    "ink": { "foreground": "#E5F2EE", "secondary": "#B9D1CA", "muted": "#93B0A8", "placeholder": "#76938B" },
-    "brand": { "primary": "#6BC9AF", "primaryForeground": "#0C1815", "accent": "#6BC9AF", "accentForeground": "#0C1815", "error": "#FF9BA5" }
+    "base": {
+      "surfaces": {
+        "shell": "#0E1715",
+        "background": "#14211E",
+        "card": "#1A2B27",
+        "popover": "#1F332E",
+        "secondary": "#213631",
+        "muted": "#182824",
+        "sidebarSecondary": "#1E322D",
+        "sidebarMuted": "#162622"
+      },
+      "ink": {
+        "foreground": "#E5F2EE",
+        "secondary": "#B9D1CA",
+        "muted": "#93B0A8",
+        "placeholder": "#76938B"
+      },
+      "brand": {
+        "primary": "#6BC9AF",
+        "primaryForeground": "#0C1815",
+        "accent": "#6BC9AF",
+        "accentForeground": "#0C1815",
+        "error": "#FF9BA5"
+      }
+    }
   }
 }`,
 		"base.css": `html[data-ag-theme="jade"] .jade-v1 { opacity: 0.99; }`,
@@ -222,7 +292,7 @@ func TestAPIMasterKillSwitchOnThemesCSS(t *testing.T) {
 	}
 }
 
-func TestAPIThemeHashesReflectUserThemeChanges(t *testing.T) {
+func TestAPIThemeHashesMatchStudioRevisions(t *testing.T) {
 	tmp := t.TempDir()
 	jadeDir := writeSampleJadeTheme(t, filepath.Join(tmp, "user", "themes"))
 	api := &API{RootDir: tmp, Source: bundle.EmbeddedSource()}
@@ -231,30 +301,38 @@ func TestAPIThemeHashesReflectUserThemeChanges(t *testing.T) {
 	snap1 := api.ReadStudioSnapshot()
 	h1 := s1.ThemeHashes["jade"]
 	classic1 := s1.ThemeHashes["classic"]
-	if len(h1) != 12 {
-		t.Fatalf("expected 12-char theme hash for jade, got %q", h1)
+	if len(h1) != 32 {
+		t.Fatalf("expected 32-char theme hash for jade, got %q", h1)
 	}
 	if snap1.Settings.ThemeHashes["jade"] != h1 {
 		t.Errorf("ReadStudioSnapshot hash mismatch: snapshot=%q vs ReadSettings=%q", snap1.Settings.ThemeHashes["jade"], h1)
 	}
-	if len(classic1) != 12 {
-		t.Fatalf("expected 12-char theme hash for builtin classic, got %q", classic1)
+	if len(classic1) != 32 {
+		t.Fatalf("expected 32-char theme hash for builtin classic, got %q", classic1)
 	}
 
-	// 1. Editing base.css updates jade hash without altering built-in theme hashes.
-	if err := os.WriteFile(filepath.Join(jadeDir, "base.css"), []byte(`html[data-ag-theme="jade"] .jade-v2 { opacity: 0.95; }`), 0o644); err != nil {
-		t.Fatalf("update jade/base.css: %v", err)
+	// Changes outside Studio still advance discovery, but not its assets.
+	if snap1.Cursor == "" {
+		t.Fatal("missing initial cursor")
 	}
-	s2 := api.ReadSettings()
-	h2 := s2.ThemeHashes["jade"]
-	if h2 == "" || h2 == h1 {
-		t.Errorf("expected jade ThemeHash to change after base.css edit (before=%q after=%q)", h1, h2)
-	}
-	if s2.ThemeHashes["classic"] != classic1 {
-		t.Errorf("expected classic ThemeHash unchanged after user theme edit (%q != %q)", s2.ThemeHashes["classic"], classic1)
+	cursor := snap1.Cursor
+	for _, file := range []string{"base.css", "telemetry.css"} {
+		if err := os.WriteFile(filepath.Join(jadeDir, file), []byte(`html[data-ag-theme="jade"] .jade-v2 { opacity: 0.95; }`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		snap, changed := api.ReadStudioSnapshotSince(cursor)
+		if !changed || snap.Cursor == cursor || len(snap.Settings.ThemeErrors) != 0 {
+			t.Fatalf("missed %s edit or invalid fixture", file)
+		}
+		cursor = snap.Cursor
+		for _, theme := range snap.Settings.Themes {
+			if snap.Settings.ThemeHashes[theme.ID] != theme.Revision || theme.Revision != s1.ThemeHashes[theme.ID] {
+				t.Errorf("%s edit leaked to %s Studio revision", file, theme.ID)
+			}
+		}
 	}
 
-	// 2. Editing palette.json updates jade hash again.
+	// A shared palette edit must change the Studio revision.
 	palPath := filepath.Join(jadeDir, "palette.json")
 	rawPal, err := os.ReadFile(palPath)
 	if err != nil {
@@ -266,11 +344,11 @@ func TestAPIThemeHashesReflectUserThemeChanges(t *testing.T) {
 	}
 	s3 := api.ReadSettings()
 	h3 := s3.ThemeHashes["jade"]
-	if h3 == "" || h3 == h2 {
-		t.Errorf("expected jade ThemeHash to change after palette.json edit (before=%q after=%q)", h2, h3)
+	if h3 == "" || h3 == h1 {
+		t.Errorf("expected jade ThemeHash to change after palette.json edit (before=%q after=%q)", h1, h3)
 	}
 
-	// 3. Disabling modules.customJs strips user hook.js and updates jade hash.
+	// Disabling modules.customJs strips user hook.js and updates jade hash.
 	s4, err := api.SaveSettings(SettingsPatch{Modules: map[string]bool{"customJs": false}})
 	if err != nil {
 		t.Fatalf("SaveSettings(customJs=false): %v", err)
@@ -329,5 +407,138 @@ func TestStudioPreviewTokensSingleStyleTagEmission(t *testing.T) {
 				t.Errorf("%s: expected %q once inside #ag-studio-preview-tokens, got %d", label, wantRule, got)
 			}
 		}
+	}
+}
+
+func TestColdPublishedCSSMatchesScopeRevision(t *testing.T) {
+	src := bundle.EmbeddedSource()
+	root := t.TempDir()
+	c := bundle.NewController(bundle.Options{RootDir: root, Source: src, SidePane: true})
+	api := &API{RootDir: root, Source: src, PublishedTheme: c.PublishedTheme}
+	handler := NewHandlerWithAPI(bundle.NewPanePage(src), "test", api)
+	// The first request intentionally precedes any explicit build.
+	for _, scope := range []string{"pane", "studio", "swarm", "host"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/themes/css?scope="+scope, nil)
+		req.Header.Set("x-sidecar-token", "test")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		p, _, ok := c.PublishedTheme("")
+		if !ok || rec.Code != http.StatusOK || rec.Header().Get("X-AgyTheme-Theme") != p.Manifest.ID {
+			t.Fatalf("%s: missing active theme", scope)
+		}
+		asset := map[string]struct{ css, revision string }{
+			"pane":   {p.PaneCSS(), p.DockRevision},
+			"studio": {p.StudioCSS(), p.StudioRevision},
+			"swarm":  {p.SwarmCSS(), p.SwarmRevision},
+			"host":   {p.HostCSS(), p.HostRevision},
+		}[scope]
+		if asset.css == "" || rec.Body.String() != asset.css || asset.revision == "" || rec.Header().Get("X-AgyTheme-Revision") != asset.revision {
+			t.Errorf("%s: wrong published body or revision", scope)
+		}
+	}
+}
+
+func TestStudioCursorUsesSnapshotConfigBytes(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "user", "config.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(theme string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(`{"theme":"`+theme+`"}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("classic")
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := &API{RootDir: root, Source: bundle.EmbeddedSource()}
+	first := api.ReadStudioSnapshot()
+	write("eclipse")
+	if err := os.Chtimes(path, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	second, changed := api.ReadStudioSnapshotSince(first.Cursor)
+	if !changed || second.Settings.Config.Theme != "eclipse" || first.Cursor == second.Cursor {
+		t.Fatal("same-size config edit with a preserved timestamp went undetected")
+	}
+	if _, changed := api.ReadStudioSnapshotSince(second.Cursor); changed {
+		t.Fatal("unchanged snapshot resent")
+	}
+}
+
+func TestFailedSaveDoesNotRevokeRollbackFactory(t *testing.T) {
+	root := t.TempDir()
+	dir := writeSampleJadeTheme(t, filepath.Join(root, "user", "themes"))
+	api := &API{RootDir: root, Source: bundle.EmbeddedSource()}
+	active := func() bundle.ThemePack {
+		t.Helper()
+		p, ok := api.ThemeSource().FindExactThemePack("jade")
+		if !ok || p.HookJS == "" {
+			t.Fatal("lost user scene")
+		}
+		return p
+	}
+	first := active()
+	if err := os.WriteFile(filepath.Join(dir, "palette.json"), []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"missing", "jade"} {
+		if name == "jade" {
+			// A directory in place of config.json forces the atomic write to fail.
+			if err := os.Mkdir(filepath.Join(root, "user", "config.json"), 0700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, err := api.SaveSettingsSnapshot(SettingsPatch{Theme: &name, Modules: map[string]bool{"customJs": false}})
+		if err == nil {
+			t.Fatalf("unexpected successful save for %s", name)
+		}
+		if active().Manifest.Revision != first.Manifest.Revision {
+			t.Fatal("failed save changed previous published pack")
+		}
+	}
+}
+
+func TestPublishedDockRequestOutlivesTheme(t *testing.T) {
+	root := t.TempDir()
+	dir := writeSampleJadeTheme(t, filepath.Join(root, "user", "themes"))
+	src := bundle.EmbeddedSource()
+	c := bundle.NewController(bundle.Options{RootDir: root, Source: src, SidePane: true})
+	api := &API{RootDir: root, Source: src, PublishedTheme: c.PublishedTheme}
+	handler := NewHandlerWithAPI(bundle.NewPanePage(src), "test", api)
+	check := func(want string) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/api/themes/css?theme=jade&scope=pane", nil)
+		req.Header.Set("x-sidecar-token", "test")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		p, _, ok := c.PublishedTheme(want)
+		if !ok || rec.Code != 200 || rec.Header().Get("X-AgyTheme-Theme") != want || rec.Header().Get("X-AgyTheme-Revision") != p.DockRevision || rec.Body.Len() == 0 || rec.Body.String() != p.PaneCSS() {
+			t.Fatalf("expected published %s", want)
+		}
+		if got := rec.Header().Get("X-AgyTheme-Preset"); got != "" {
+			t.Fatalf("unset preset leaked header %q", got)
+		}
+	}
+	check("jade")
+	if err := os.Rename(dir, filepath.Join(root, "hidden")); err != nil {
+		t.Fatal(err)
+	}
+	c.RebuildIfNeeded()
+	check(bundle.FallbackTheme)
+	if err := os.WriteFile(filepath.Join(root, "user", "config.json"), []byte(`{"preset":"dark"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c.RebuildIfNeeded()
+	req := httptest.NewRequest(http.MethodGet, "/api/themes/css?scope=pane", nil)
+	req.Header.Set("x-sidecar-token", "test")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if got := rec.Header().Get("X-AgyTheme-Preset"); got != "dark" {
+		t.Fatalf("explicit preset header = %q, want dark", got)
 	}
 }

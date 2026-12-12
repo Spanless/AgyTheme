@@ -138,8 +138,9 @@ type callToolResult struct {
 }
 
 type studioSettingsResult struct {
+	Cursor string `json:"cursor,omitempty"`
 	pane.SettingsView
-	ThemeCSS   string `json:"themeCss"`
+	ThemeCSS   string `json:"themeCss,omitempty"`
 	PreviewCSS string `json:"previewCss,omitempty"`
 }
 
@@ -338,7 +339,7 @@ func (s *Server) studioHTMLWithBoot() string {
 	// Preview tokens are already embedded once inside <style id="ag-studio-preview-tokens">;
 	// omit previewCss from boot payload to avoid duplicate parsing/stale override layers.
 	boot := map[string]any{
-		"settings": snap.Settings,
+		"settings": studioSettingsResult{SettingsView: snap.Settings, Cursor: snap.Cursor},
 		"themeCss": snap.ThemeCSS,
 	}
 	// Standard json.Marshal escapes <, >, & and line separators so inline script injection stays safe.
@@ -435,6 +436,15 @@ func (s *Server) handleToolsList() map[string]any {
 					"modules":            map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "boolean"}},
 				},
 			},
+			"_meta": appOnlyMeta,
+		},
+		{
+			"name":        "studio_sync_themes",
+			"description": "Check the theme catalog and return changed scene factories to Studio.",
+			"inputSchema": map[string]any{"type": "object", "properties": map[string]any{
+				"cursor": map[string]any{"type": "string"},
+				"known":  map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}},
+			}, "additionalProperties": false},
 			"_meta": appOnlyMeta,
 		},
 		{
@@ -553,7 +563,7 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		snap := api.ReadStudioSnapshot()
 		payload := map[string]any{
 			"tab":        tab,
-			"settings":   snap.Settings,
+			"settings":   studioSettingsResult{SettingsView: snap.Settings, Cursor: snap.Cursor},
 			"themeCss":   snap.ThemeCSS,
 			"previewCss": snap.PreviewCSS,
 		}
@@ -567,6 +577,7 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 	case "studio_get_settings":
 		snap := api.ReadStudioSnapshot()
 		res := studioSettingsResult{
+			Cursor:       snap.Cursor,
 			SettingsView: snap.Settings,
 			ThemeCSS:     snap.ThemeCSS,
 			PreviewCSS:   snap.PreviewCSS,
@@ -585,12 +596,40 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 			return structuredToolResult(map[string]any{"error": err.Error()}, true, ""), nil, nil
 		}
 		res := studioSettingsResult{
+			Cursor:       snap.Cursor,
 			SettingsView: snap.Settings,
 			ThemeCSS:     snap.ThemeCSS,
 			PreviewCSS:   snap.PreviewCSS,
 		}
 		return structuredToolResult(res, false, ""), nil, nil
 
+	case "studio_sync_themes":
+		var args struct {
+			Cursor string            `json:"cursor"`
+			Known  map[string]string `json:"known"`
+		}
+		if len(p.Arguments) > 0 && json.Unmarshal(p.Arguments, &args) != nil {
+			return structuredToolResult(map[string]string{"error": "无效的请求格式"}, true, ""), nil, nil
+		}
+		snap, changed := api.ReadStudioSnapshotSince(args.Cursor)
+		if !changed {
+			return structuredToolResult(map[string]string{"cursor": snap.Cursor}, false, "unchanged"), nil, nil
+		}
+		hooks := map[string]string{}
+		for _, pack := range snap.Packs {
+			m := pack.Manifest
+			if !m.HasScene || m.HookRevision == "" || args.Known[m.ID] == m.Source+":"+m.HookRevision {
+				continue
+			}
+			if m.Source == "user" && !snap.Settings.Config.Modules["customJs"] {
+				continue
+			}
+			hooks[m.ID] = pack.HookJS
+		}
+		// No script source in tool text or in the generic settings endpoint.
+		return structuredToolResult(map[string]any{
+			"cursor": snap.Cursor, "hooks": hooks, "settings": snap.Settings, "themeCss": snap.ThemeCSS, "previewCss": snap.PreviewCSS,
+		}, false, "Studio theme update"), nil, nil
 	case "studio_get_theme_css":
 		var args struct {
 			Theme string `json:"theme"`
@@ -598,8 +637,8 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		if len(p.Arguments) > 0 {
 			_ = json.Unmarshal(p.Arguments, &args)
 		}
-		resolved, css := api.ReadThemeCSSResolved(args.Theme, "studio")
-		return structuredToolResult(map[string]any{"theme": resolved, "css": css}, false, ""), nil, nil
+		resolved, css, revision := api.ReadThemeAsset(args.Theme, "studio")
+		return structuredToolResult(map[string]any{"theme": resolved, "css": css, "revision": revision}, false, ""), nil, nil
 
 	case "studio_doctor":
 		return structuredToolResult(api.DoctorStatus(), false, ""), nil, nil

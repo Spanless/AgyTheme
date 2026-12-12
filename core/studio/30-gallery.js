@@ -60,39 +60,14 @@
         el.style[prop] = '';
       }
     }
-    const modeImg =
-      modeOverride && typeof modeOverride.image === 'string' && modeOverride.image.trim()
-        ? modeOverride.image.trim()
-        : '';
-    const baseImg = typeof slot.image === 'string' && slot.image.trim() ? slot.image.trim() : '';
-    if (isComposerSlot) {
-      if (modeImg) {
-        if (typeof el.style.removeProperty === 'function') el.style.removeProperty('--sk-slot-image');
-        el.style.backgroundImage = modeImg;
-        applied = true;
-      } else if (baseImg) {
-        el.style.backgroundImage = '';
-        if (baseImg.indexOf('--sk-crest-image') >= 0) {
-          if (typeof el.style.removeProperty === 'function') el.style.removeProperty('--sk-slot-image');
-          el.style.backgroundImage = baseImg;
-        } else if (typeof el.style.setProperty === 'function') {
-          el.style.setProperty('--sk-slot-image', baseImg);
-        } else {
-          el.style.backgroundImage = baseImg;
-        }
-        applied = true;
-      } else {
-        el.style.backgroundImage = '';
-        if (typeof el.style.removeProperty === 'function') el.style.removeProperty('--sk-slot-image');
-      }
-    } else {
-      const imgVal = modeImg || baseImg;
-      if (imgVal) {
-        el.style.backgroundImage = imgVal;
-        applied = true;
-      } else {
-        el.style.backgroundImage = '';
-      }
+    const image = (modeOverride && modeOverride.image) || slot.image;
+    // Clearing backgroundImage after setting the shorthand also erases a
+    // gradient supplied via the slot background (notably the paint ridge).
+    if (typeof image === 'string' && image.trim()) {
+      el.style.backgroundImage = image.trim();
+      applied = true;
+    } else if (isComposerSlot && !el.style.background) {
+      el.style.backgroundImage = 'var(--sk-crest-image, none)';
     }
     return applied;
   }
@@ -489,6 +464,10 @@
   function renderGallery() {
     const grid = dom.grid || byId('ag-st-grid');
     if (!grid) return;
+    const focused = document.activeElement;
+    const oldCard = focused && focused.closest && focused.closest('[data-theme-id]');
+    const focusId = oldCard && oldCard.getAttribute('data-theme-id');
+    const focusMode = oldCard && focused.getAttribute('data-thumb-mode');
     StudioSceneEngine.stopHover();
     StudioSceneEngine.resetSubscribers();
     st.galleryLoading = false;
@@ -512,6 +491,11 @@
       for (let i = 0; i < sorted.length; i++) {
         grid.appendChild(renderThemeCard(sorted[i], i));
       }
+    }
+    if (focusId) {
+      const card = Array.from(grid.children).find((el) => el.getAttribute('data-theme-id') === focusId);
+      const target = card && focusMode ? card.querySelector('[data-thumb-mode="' + focusMode + '"]') : card;
+      if (target) target.focus({ preventScroll: true });
     }
     syncThemeNotice();
   }
@@ -570,12 +554,14 @@
       syncGalleryActiveState();
     }
 
+    st.themeSaving = true;
     const seq = ++st.themeReqSeq;
     const saveSeq = ++st.settingsSaveSeq;
     const run = () => {
       if (seq !== st.themeReqSeq) return;
       return callBackend('studio_save_settings', { theme: id })
         .then((data) => {
+          if (seq !== st.themeReqSeq) return;
           const resolvedTheme =
             (data && data.config && typeof data.config.theme === 'string' && data.config.theme.trim()) || id;
           st.committedTheme = resolvedTheme;
@@ -585,7 +571,6 @@
               st.themeCssCache[resolvedTheme] = data.themeCss;
             }
           }
-          if (seq !== st.themeReqSeq) return;
           const enabledNow = isStudioThemeEnabled(data);
           if (enabledNow) {
             st.activeTheme = resolvedTheme;
@@ -648,5 +633,7 @@
           showToast((err && err.message) || '保存失败', true);
         });
     };
-    st.settingsSaveQueue = st.settingsSaveQueue.then(run, run);
+    st.settingsSaveQueue = st.settingsSaveQueue.then(run, run).finally(() => {
+      if (seq === st.themeReqSeq) st.themeSaving = false;
+    });
   }

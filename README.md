@@ -19,9 +19,9 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（`palette.json` �
 
 核心架构特性：
 
-- **三层可主题化作用域边界与 `palette.json` 单真相源（SSOT）**：共享层零硬编码主题 ID，按 **Tier 1 通用开放契约槽位**（`palette.json` + 共享骨架/Dock/Studio CSS）、**Tier 2 按需引擎开关（4 项 `traits` + 21 枚双色掩码图标）** 与 **Tier 3 纯美学工艺（`base.css` / `hook.js`）** 清晰分层；每套主题自动编译 **53 项宿主原生 CSS 变量**（含 37 项 Tailwind v4 `--color-*` 自动镜像别名，根治 `body.dark` 根作用域冻结）以及独立的 `@scope` 设置弹窗、表单控件、分段切换、布局选择卡、浮层/Tooltip、Markdown 与 Dock/Studio 开放槽位。
+- **统一主题引擎 v2** 提供基础色、交互状态、组件覆写和独立艺术层。宿主、Swarm、Studio 和用量统计共用同一份解析结果。旧格式需按[迁移指南](references/theme-authoring.md)转换。
 - **全端无边框色块层级（Borderless Tonal Hierarchy）**：跨全部四套主题的 Host 工作台、原生设置弹窗、浮层菜单/Tooltip、Telemetry Dock 与 Studio 全面摒弃 `1px` 轮廓边框、左侧竖线与实线聚焦框，统一通过经校准的 CIE `ΔL*` 色块阶梯、柔焦色块（`--ag-focus-bg`）与柔和阴影建立清晰层次；配合两级校验模型（通用安全护栏保证外置主题轻量易写 + 严格 CI 守卫保障内置主题 `ΔL*`/WCAG/1:1 Schema 对齐）。
-- **零源码外置主题热插拔（`<data>/user/themes/<id>/`）**：安装时自动创建 `<data>/user/themes/`，内置与外置主题共享同一目录契约与 JSON Schema（`schemas/theme.schema.json`、`schemas/palette.schema.json`）；三平台原生 FS Watcher 动态监听外置主题增删改，Studio 展廊通过服务端 `themeHashes` 自动刷新预览与 WebGL2 场景，校验失败的外置主题自动隔离并在展廊顶部以 `#ag-st-theme-errors` 内联横幅报错，绝不影响内置主题。
+- **外置主题热更新** 支持将主题放进 `<data>/user/themes/<id>/`。已打开的 Studio 与宿主会自动更新样式和动态场景。保存出错时，各进程保留本次运行中最近的有效主题，修复后自动恢复。删除覆盖包会恢复同名内置主题。
 - **双色 CSS `mask-image` 图标与 Antigravity 2.39.0 适配**：任意提供完整 21 枚 `--ag-ico-*` 掩码 `icons.css` 的主题自动激活双色着墨引擎，并实时响应按钮属性变化（置顶、本地/远程、权限护盾、插件导航、发送/停止）且跳过加载旋转图标；内置中文词典同步覆盖 Antigravity 2.39.0 新文案（节日点缀、动态倒计时、`Paid Pro`、上下文「推理强度」子菜单与紧凑分段按钮精简译文）。
 - **Worker `OffscreenCanvas` WebGL2**：内置 WebGL2 引擎在独立 Worker 中通过 `OffscreenCanvas` 实时程序化渲染（无外部图片请求，环境受限时自动无感回退主线程 WebGL2），并烘焙一帧静态场景画透入侧边栏与底壳；关闭 `dynamicBackground` 仅停用主页实时动画，静画透层仍会保留。
 - **分阶段 CDP 与 `adoptedStyleSheets`**：通过首帧防闪烁短脚本 + 零闪烁懒加载主题块 + 5 槽位 `document.adoptedStyleSheets`（含自动拆分 `custom.css` 顶层 `@import`）管理样式，Swarm 插件子窗口仅加载轻量 Token 包。
@@ -31,7 +31,7 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（`palette.json` �
 ## 交互与统计
 
 - **AgyTheme Studio（官方 MCP App）**：通过 `mcp_config.json` 注册为 Antigravity 左侧边栏官方 `global` 入口「AgyTheme」（由 `agytheme mcp` 承载，不依赖 CDP 注入，未连调试端口或关闭 `modules.theme` 时同样可用），分为两栏：
-  - **主题**：宽幅展廊实时渲染内置及 `<data>/user/themes/` 外置主题包的 WebGL2 场景、模式感知预览饰纹（`var(--sk-crest-image)`）与浅 / 深色缩略图（外置主题标注「自定义」），切回展廊或聚焦窗口时按 `themeHashes` 自动热刷新，校验失败的外置主题直接在展廊顶部显示 `#ag-st-theme-errors` 内联报错横幅（附一键「打开主题目录」），支持无刷新热切换（总开关关闭时选中会标记「已选 · 待启用」）。
+  - **主题** 支持预览内置和外置主题的 WebGL2 场景，单独切换每张卡片的浅色和深色。展廊顶部显示加载错误，支持直接打开主题目录。
   - **设置**：集中管理顶部统一「启动与开关」控制（总开关同步控制宿主与用量统计 Dock 主题样式、自动重启与带参数快捷方式）、**显示**（状态栏精简 / 详细、缓存口径单步 / 整场、动态背景开关、场景分辨率与画质）、**功能**（全部 6 个已安装模块热启停：`theme`、`i18n`、`metrics`、`zoomShortcuts`、`customCss`、`customJs`——其中 `customJs` 同时门控 Host 与 Studio 的外置 `hook.js`）与**系统**（静默更新开关、在线检查与一键更新、版本回滚、CDP 连接检测、配置与主题目录一键打开及外置主题校验错误提示）。
 
 ![AgyTheme Studio 主题展廊与控制设置](assets/studio.png)

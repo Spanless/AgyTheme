@@ -158,31 +158,39 @@
     return merged;
   }
 
-  function getThemePayload(overrideId, overrideMode, omitCss) {
+  let dockRevisions = boot.dockRevisions || Object.create(null);
+
+  window.__ag_update_dock = function (revisions) {
+    if (IS_SWARM_PLUGIN_FRAME || !revisions) return;
+    const previous = dockRevisions[activeThemeId];
+    dockRevisions = revisions;
+    if (previous !== revisions[activeThemeId]) {
+      broadcastThemeToFrames(null, activeThemeId, detectThemeMode());
+    }
+    return true;
+  };
+
+  function getThemePayload(overrideId, overrideMode) {
     const mode = overrideMode === 'dark' || overrideMode === 'light' ? overrideMode : detectThemeMode();
     if (MODULES.theme === false) {
-      const payload = {
+      return {
         type: 'agytheme:theme',
         theme: '',
         mode,
-        nativeYield: false
+        nativeYield: false,
+        css: ''
       };
-      if (!omitCss) payload.css = '';
-      return payload;
     }
     const id = resolveThemeId(overrideId || activeThemeId);
     const nativeYield = isNativeThemeYieldActive();
-    const payload = {
+    // Dock loads its own scoped CSS from the published snapshot.
+    return {
       type: 'agytheme:theme',
       theme: id,
+      revision: dockRevisions[id] || '',
       mode,
       nativeYield
     };
-    if (!omitCss) {
-      // Broadcast TokenCSS only so Telemetry iframes are never polluted by host CraftCSS.
-      payload.css = nativeYield ? '' : getThemeTokensCss(id);
-    }
-    return payload;
   }
 
   function findThemeFrames() {
@@ -199,17 +207,17 @@
     return wins;
   }
 
-  function broadcastThemeToFrames(targetWin, overrideId, overrideMode, omitCss) {
+  function broadcastThemeToFrames(targetWin, overrideId, overrideMode) {
     if (IS_SWARM_PLUGIN_FRAME) return;
     if (targetWin && typeof targetWin.postMessage === 'function') {
       try {
-        targetWin.postMessage(getThemePayload(overrideId, overrideMode, omitCss), '*');
+        targetWin.postMessage(getThemePayload(overrideId, overrideMode), '*');
       } catch (e) {}
       return;
     }
     const frames = findThemeFrames();
     if (frames.length === 0) return;
-    const payload = getThemePayload(overrideId, overrideMode, omitCss);
+    const payload = getThemePayload(overrideId, overrideMode);
     for (let i = 0; i < frames.length; i++) {
       try {
         frames[i].postMessage(payload, '*');
@@ -475,7 +483,7 @@
         } catch (e) {}
       }
       if (!IS_SWARM_PLUGIN_FRAME && (!themeOffSynced || modeChanged || forceBroadcast)) {
-        broadcastThemeToFrames(null, '', mode, false);
+        broadcastThemeToFrames(null, '', mode);
       }
       if (document.body) {
         themeOffSynced = true;
@@ -609,9 +617,7 @@
       if (themeChanged || modeChanged || nativeYieldChanged || cssUpdated) {
         syncTitleBarOverlay(mode === 'dark');
         if (!IS_SWARM_PLUGIN_FRAME) {
-          // Omit ~40-60KB CSS on mode-only switches; panes cache per-theme CSS locally.
-          const omitCss = !themeChanged && !nativeYieldChanged && !cssUpdated && !forceBroadcast;
-          broadcastThemeToFrames(null, id, mode, omitCss);
+          broadcastThemeToFrames(null, id, mode);
           try {
             const manifest = THEMES.find((t) => t && t.id === id) || null;
             const ev =
@@ -626,7 +632,7 @@
           syncTitleBarOverlay(mode === 'dark');
         }
         if (forceBroadcast && !IS_SWARM_PLUGIN_FRAME) {
-          broadcastThemeToFrames(null, id, mode, false);
+          broadcastThemeToFrames(null, id, mode);
         }
       }
       return id;
@@ -684,6 +690,9 @@
   window.__ag_load_theme_chunk = function (id, chunk) {
     const themeId = typeof id === 'string' ? id.trim() : '';
     if (!themeId || !chunk || typeof chunk !== 'object') return false;
+    const target = THEMES.find((t) => t.id === themeId);
+    if (!target || target.revision !== chunk.revision) return false;
+    if (target.source === 'user' && MODULES.customJs === false && typeof chunk.hookFn === 'function') return false;
     const hadLoadedBefore = hasLoadedThemeCss(themeId) || typeof THEME_HOOKS[themeId] === 'function';
     if (typeof chunk.tokensCss === 'string') {
       THEME_TOKENS_CSS[themeId] = chunk.tokensCss;
@@ -977,6 +986,7 @@
       window.__ag_get_themes = null;
       window.__ag_theme_css = null;
       window.__ag_get_theme_payload = null;
+      window.__ag_update_dock = null;
     });
   }
 

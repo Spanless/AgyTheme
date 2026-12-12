@@ -3,6 +3,6 @@ module github.com/Spanless/AgyTheme
 go 1.26.0
 
 require (
-	github.com/coder/websocket v1.8.15
+	github.com/tdewolff/parse/v2 v2.8.16
 	golang.org/x/sys v0.50.0
 )

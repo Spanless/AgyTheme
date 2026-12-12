@@ -1,15 +1,7 @@
 package bundle
 
-import (
-	"encoding/json"
-	"fmt"
-	"strings"
-
-	"github.com/Spanless/AgyTheme/internal/shared"
-)
-
 const (
-	PaletteVersion  = 1
+	PaletteVersion  = 2
 	MinWCAGContrast = 4.5
 )
 
@@ -98,6 +90,7 @@ type PaletteRadius struct {
 }
 
 type ModePalette struct {
+	State      StateTokens       `json:"state"`
 	Traits     ModeTraits        `json:"traits,omitempty"`
 	Surfaces   PaletteSurfaces   `json:"surfaces"`
 	Ink        PaletteInk        `json:"ink"`
@@ -113,56 +106,19 @@ type ModePalette struct {
 	CanvasWash PaletteCanvasWash `json:"canvasWash,omitempty"`
 	Crest      PaletteCrest      `json:"crest,omitempty"`
 	Studio     PaletteStudio     `json:"studio,omitempty"`
-	Extra      map[string]string `json:"extra,omitempty"`
+	Extensions map[string]string `json:"extensions,omitempty"`
 }
 
 type PaletteSurfaces struct {
-	Shell              string `json:"shell"`
-	Background         string `json:"background"`
-	Card               string `json:"card"`
-	Popover            string `json:"popover"`
-	Secondary          string `json:"secondary"`
-	Muted              string `json:"muted"`
-	SidebarSecondary   string `json:"sidebarSecondary"`
-	SidebarMuted       string `json:"sidebarMuted"`
-	SidebarHover       string `json:"sidebarHover,omitempty"`
-	SidebarSelected    string `json:"sidebarSelected,omitempty"`
-	SidebarRaised      string `json:"sidebarRaised,omitempty"`
-	SidebarRaisedHover string `json:"sidebarRaisedHover,omitempty"`
-	MenuBg             string `json:"menuBg,omitempty"`
-	MenuHover          string `json:"menuHover,omitempty"`
-	MenuSelected       string `json:"menuSelected,omitempty"`
-	TooltipBg          string `json:"tooltipBg,omitempty"`
-	DialogBg           string `json:"dialogBg,omitempty"`
-	DialogSidebar      string `json:"dialogSidebar,omitempty"`
-	DialogCard         string `json:"dialogCard,omitempty"`
-	ControlBg          string `json:"controlBg,omitempty"`
-	ControlHoverBg     string `json:"controlHoverBg,omitempty"`
-	SegTrack           string `json:"segTrack,omitempty"`
-	SegActiveBg        string `json:"segActiveBg,omitempty"`
-	ChoiceBg           string `json:"choiceBg,omitempty"`
-	ChoiceHoverBg      string `json:"choiceHoverBg,omitempty"`
-	ChoiceSelectedBg   string `json:"choiceSelectedBg,omitempty"`
-	Composer           string `json:"composer,omitempty"`
-	ComposerTop        string `json:"composerTop,omitempty"`
-	ComposerCtrlHover  string `json:"composerCtrlHover,omitempty"`
-	CodeBlock          string `json:"codeBlock,omitempty"`
-	CodeBlockHeader    string `json:"codeBlockHeader,omitempty"`
-	UserBubble         string `json:"userBubble,omitempty"`
-	InlineCodeBg       string `json:"inlineCodeBg,omitempty"`
-	BlockquoteBg       string `json:"blockquoteBg,omitempty"`
-	TableHeadBg        string `json:"tableHeadBg,omitempty"`
-	Scrim              string `json:"scrim,omitempty"`
+	BaseSurfaces
+	SurfaceOverrides
 }
 
 type PaletteControls struct {
 	SendBg                string `json:"sendBg,omitempty"`
-	SendBgSolid           string `json:"sendBgSolid,omitempty"`
-	SendBgImage           string `json:"sendBgImage,omitempty"`
 	SendFg                string `json:"sendFg,omitempty"`
 	SendHoverBg           string `json:"sendHoverBg,omitempty"`
-	SendHoverBgImage      string `json:"sendHoverBgImage,omitempty"`
-	SendActiveBgImage     string `json:"sendActiveBgImage,omitempty"`
+	SendActiveBg          string `json:"sendActiveBg,omitempty"`
 	SendHoverTransform    string `json:"sendHoverTransform,omitempty"`
 	SendActiveTransform   string `json:"sendActiveTransform,omitempty"`
 	SendDisabledBg        string `json:"sendDisabledBg,omitempty"`
@@ -380,16 +336,4 @@ type PaletteVeil struct {
 	Shell    string `json:"shell,omitempty"`
 	ShellEnd string `json:"shellEnd,omitempty"`
 	Rail     string `json:"rail,omitempty"`
-}
-
-func ParsePalette(raw string) (ThemePalette, error) {
-	clean := strings.TrimSpace(shared.StripUtf8Bom(raw))
-	if clean == "" {
-		return ThemePalette{}, fmt.Errorf("empty palette.json")
-	}
-	var p ThemePalette
-	if err := json.Unmarshal([]byte(clean), &p); err != nil {
-		return ThemePalette{}, fmt.Errorf("invalid palette.json: %w", err)
-	}
-	return p, nil
 }

@@ -33,9 +33,11 @@
     themeFromHost: false,
     themeTokens: null,
     themeCssCache: Object.create(null),
-    themeCssFallbackSig: Object.create(null),
+    revisions: Object.create(null),
     themeCssReqSeq: 0,
     themeCssPendingId: '',
+    themeCssPendingRevision: '',
+    themeCssRetry: 0,
     metricsEs: null,
     metricsStreamCid: '',
     metricsReconnectTimer: 0,
@@ -125,16 +127,6 @@
   }
 
   const byId = (id) => document.getElementById(id);
-
-  function hashCssText(s) {
-    if (typeof s !== 'string' || !s) return '';
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) {
-      h ^= s.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return s.length.toString(36) + ':' + (h >>> 0).toString(16);
-  }
 
   function resolveFlowSvgWidth() {
     const dock = byId('ag-telemetry-dock');
@@ -253,96 +245,69 @@
     }
   }
 
-  function fetchThemeCss(themeId, fallbackCss, forceReload) {
-    const id = typeof themeId === 'string' ? themeId.trim() : '';
-    const safeFallback = typeof fallbackCss === 'string' && !isHostCraftCss(fallbackCss) ? fallbackCss : '';
-    if (!id) {
-      st.themeCssReqSeq++;
-      st.themeCssPendingId = '';
-      applyResolvedThemeAttr('');
-      setThemePackStyle(safeFallback);
-      repaintChartsForTheme();
-      return;
-    }
-    if (forceReload) {
-      delete st.themeCssCache[id];
-    }
-    if (!forceReload && Object.prototype.hasOwnProperty.call(st.themeCssCache, id)) {
-      st.themeCssReqSeq++;
-      st.themeCssPendingId = '';
+  function cancelThemeFetch() {
+    ++st.themeCssReqSeq;
+    if (st.themeCssRetry) clearTimeout(st.themeCssRetry);
+    st.themeCssRetry = 0;
+    st.themeCssPendingId = '';
+    st.themeCssPendingRevision = '';
+  }
+
+  function fetchThemeCss(id, fallbackCss, expectedRevision = '', forceReload = false) {
+    const current = st.revisions[id] || '';
+    if (!forceReload && (!expectedRevision || current === expectedRevision) && st.themeCssCache[id]) {
+      cancelThemeFetch();
       setThemePackStyle(st.themeCssCache[id]);
       applyResolvedThemeAttr(id);
       repaintChartsForTheme();
       return;
     }
-    // Apply safe TokenCSS fallback BEFORE flipping data-ag-theme so uncached switches never flash unstyled.
-    if (safeFallback) {
-      setThemePackStyle(safeFallback);
+    if (!forceReload && st.themeCssPendingId === id && st.themeCssPendingRevision === expectedRevision) return;
+    cancelThemeFetch();
+    if (fallbackCss && !st.themeCssCache[id]) {
+      setThemePackStyle(fallbackCss);
       applyResolvedThemeAttr(id);
       repaintChartsForTheme();
     }
-    if (!forceReload && st.themeCssPendingId === id) {
-      return;
-    }
-    if (typeof fetch !== 'function') {
-      st.themeCssReqSeq++;
-      st.themeCssPendingId = '';
-      if (safeFallback) {
-        setThemePackStyle(safeFallback);
-        applyResolvedThemeAttr(id);
-      }
-      repaintChartsForTheme();
-      return;
-    }
-    const seq = ++st.themeCssReqSeq;
+    if (typeof fetch !== 'function') return;
+    const seq = st.themeCssReqSeq;
+    const isCurrent = () => seq === st.themeCssReqSeq && st.activeTheme === id;
     st.themeCssPendingId = id;
+    st.themeCssPendingRevision = expectedRevision;
     const headers = { 'X-AgyTheme-UI': '1' };
-    if (urlToken) {
-      headers['x-sidecar-token'] = urlToken;
-    }
-    const q = 'theme=' + encodeURIComponent(id) + '&scope=pane';
-    fetch('/api/themes/css?' + q, { method: 'GET', credentials: 'same-origin', headers })
-      .then(async (res) => {
+    if (urlToken) headers['x-sidecar-token'] = urlToken;
+    const url = '/api/themes/css?theme=' + encodeURIComponent(id) + '&scope=pane';
+
+    async function request(delay) {
+      if (!isCurrent()) return;
+      st.themeCssRetry = 0;
+      try {
+        const res = await fetch(url, { method: 'GET', credentials: 'same-origin', headers });
         if (!res.ok) throw new Error('HTTP ' + res.status);
-        const headerTheme = ((res.headers && res.headers.get && res.headers.get('X-AgyTheme-Theme')) || '').trim();
+        const resolved = (res.headers.get('X-AgyTheme-Theme') || id).trim();
+        const revision = res.headers.get('X-AgyTheme-Revision') || '';
         const css = await res.text();
-        return { headerTheme, css };
-      })
-      .then(({ headerTheme, css }) => {
-        const hasCss = typeof css === 'string' && css.trim() !== '';
-        if (hasCss) {
-          const resolved = headerTheme || id;
-          st.themeCssCache[resolved] = css;
-          if (seq !== st.themeCssReqSeq || st.activeTheme !== id) return;
-          if (resolved !== id) {
-            st.activeTheme = resolved;
-          }
-          setThemePackStyle(css);
-          applyResolvedThemeAttr(resolved);
-          repaintChartsForTheme();
-        } else if (seq === st.themeCssReqSeq && st.activeTheme === id) {
-          if (!headerTheme && !safeFallback) {
-            st.activeTheme = '';
-            applyResolvedThemeAttr('');
-            setThemePackStyle('');
-          } else if (safeFallback) {
-            setThemePackStyle(safeFallback);
-            applyResolvedThemeAttr(headerTheme || id);
-          }
-          repaintChartsForTheme();
+        if (!isCurrent()) return;
+        // A removed theme can resolve to a different published pack. Its
+        // revision belongs to that pack and cannot match the requested ID.
+        if (!css.trim() || !resolved || (expectedRevision && (!revision || (resolved === id && revision !== expectedRevision)))) {
+          throw new Error('Theme snapshot unavailable');
         }
-      })
-      .catch(() => {
-        if (seq !== st.themeCssReqSeq || st.activeTheme !== id) return;
-        if (safeFallback) {
-          setThemePackStyle(safeFallback);
-          applyResolvedThemeAttr(id);
-        }
+        st.themeCssCache[resolved] = css;
+        st.revisions[resolved] = revision;
+        st.activeTheme = resolved;
+        st.themeCssPendingId = '';
+        st.themeCssPendingRevision = '';
+        setThemePackStyle(css);
+        applyResolvedThemeAttr(resolved);
         repaintChartsForTheme();
-      })
-      .finally(() => {
-        if (seq === st.themeCssReqSeq && st.themeCssPendingId === id) st.themeCssPendingId = '';
-      });
+      } catch (e) {
+        if (!isCurrent()) return;
+        // Keep the last committed style and revision together until success.
+        st.themeCssRetry = setTimeout(() => request(Math.min(delay * 2, 10000)), delay);
+      }
+    }
+    request(250);
   }
 
   function bootInitialTheme() {
@@ -373,6 +338,7 @@
         if (!st.activeTheme && cfgTheme) {
           st.activeTheme = cfgTheme;
           if (typeof css === 'string' && css.trim()) {
+            st.revisions[cfgTheme] = res.headers.get('X-AgyTheme-Revision') || '';
             st.themeCssCache[cfgTheme] = css;
             setThemePackStyle(css);
           }
@@ -405,39 +371,28 @@
     if (d.nativeYield) {
       st.activeTheme = '';
       applyResolvedThemeAttr('');
-      st.themeCssReqSeq++;
-      st.themeCssPendingId = '';
+      cancelThemeFetch();
       setThemePackStyle('');
       repaintChartsForTheme();
       return;
     }
-    const prevTheme = st.activeTheme;
     let nextTheme = st.activeTheme;
     if (typeof d.theme === 'string') {
       nextTheme = d.theme.trim();
       st.activeTheme = nextTheme;
       if (!nextTheme) {
         applyResolvedThemeAttr('');
-        st.themeCssReqSeq++;
-        st.themeCssPendingId = '';
+        cancelThemeFetch();
         if (typeof d.css !== 'string') setThemePackStyle('');
       }
     }
     const hasIncomingCss = typeof d.css === 'string' && d.css.trim() !== '';
     const fallbackCss = hasIncomingCss && !isHostCraftCss(d.css) ? d.css : '';
-    const incomingSig = hasIncomingCss ? hashCssText(d.css) : '';
     if (nextTheme) {
-      const prevSig = st.themeCssFallbackSig[nextTheme] || '';
-      const sameThemeReload = nextTheme === prevTheme && hasIncomingCss;
-      const hashChanged = Boolean(incomingSig && prevSig && prevSig !== incomingSig);
-      const forceReload = Boolean(d.reload || d.force || sameThemeReload || hashChanged);
-      if (incomingSig) {
-        st.themeCssFallbackSig[nextTheme] = incomingSig;
-      }
-      fetchThemeCss(nextTheme, fallbackCss, forceReload);
+      const forceReload = Boolean(d.reload || d.force || (!d.revision && hasIncomingCss));
+      fetchThemeCss(nextTheme, fallbackCss, d.revision || '', forceReload);
     } else if (typeof d.css === 'string') {
-      st.themeCssReqSeq++;
-      st.themeCssPendingId = '';
+      cancelThemeFetch();
       setThemePackStyle(fallbackCss);
       repaintChartsForTheme();
     } else {
@@ -1723,6 +1678,7 @@
     if (!st.themeFromHost && (!st.activeTheme || !st.modeFromHost)) bootInitialTheme();
   }, 150);
   function cleanupPane() {
+    cancelThemeFetch();
     closeMetricsStream();
     cancelBootInitialTheme();
     if (st.flashTimer) {

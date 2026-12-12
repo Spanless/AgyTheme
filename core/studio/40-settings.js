@@ -437,51 +437,12 @@
     syncThemeNotice();
   }
 
-  function themeItemSignature(t, themeHashes) {
-    if (!t || typeof t !== 'object') return '';
-    let previewSig = '';
-    try {
-      previewSig = t.preview ? JSON.stringify(t.preview) : '';
-    } catch (e) {}
-    const subL = t.sceneSubtitle && t.sceneSubtitle.light ? t.sceneSubtitle.light : '';
-    const subD = t.sceneSubtitle && t.sceneSubtitle.dark ? t.sceneSubtitle.dark : '';
-    const fbL = t.stageFallback && t.stageFallback.light ? t.stageFallback.light : '';
-    const fbD = t.stageFallback && t.stageFallback.dark ? t.stageFallback.dark : '';
-    const accL = t.accent && t.accent.light ? t.accent.light : '';
-    const accD = t.accent && t.accent.dark ? t.accent.dark : '';
-    const swL = t.swatches && Array.isArray(t.swatches.light) ? t.swatches.light.join(',') : '';
-    const swD = t.swatches && Array.isArray(t.swatches.dark) ? t.swatches.dark.join(',') : '';
-    const serverHash =
-      (themeHashes && typeof themeHashes[t.id] === 'string' && themeHashes[t.id]) ||
-      t.paletteHash ||
-      t.hash ||
-      t.contentHash ||
-      '';
-    return [
-      t.id,
-      t.name,
-      t.subtitle || '',
-      t.description || '',
-      subL,
-      subD,
-      fbL,
-      fbD,
-      accL,
-      accD,
-      swL,
-      swD,
-      t.order,
-      t.source || '',
-      t.hasScene ? '1' : '0',
-      t.borderless ? '1' : '0',
-      serverHash,
-      previewSig
-    ].join(':');
+  function themeItemSignature(t) {
+    return t ? t.id + ':' + t.revision : '';
   }
 
   function themesSignature(list) {
     if (!Array.isArray(list) || list.length === 0) return '';
-    const hashes = st.settings && st.settings.themeHashes && typeof st.settings.themeHashes === 'object' ? st.settings.themeHashes : null;
     const customJsOn = !(st.settings && st.settings.config && st.settings.config.modules && st.settings.config.modules.customJs === false);
     return (
       st.mode +
@@ -490,13 +451,12 @@
       '|' +
       st.previewCssSig +
       '|' +
-      list.map((t) => themeItemSignature(t, hashes)).join(';')
+      list.map((t) => themeItemSignature(t)).join(';')
     );
   }
 
   function applySettingsData(data, keepActiveTheme, extraThemeCss, extraPreviewCss) {
     if (!data || typeof data !== 'object') return;
-    const prevPreviewSig = st.previewCssSig;
     st.settings = data;
     st.settingsLoaded = true;
     const hasExtraPreview = typeof extraPreviewCss === 'string' && extraPreviewCss.trim() !== '';
@@ -506,18 +466,19 @@
     } else if (hasDataPreview) {
       setPreviewTokensStyle(data.previewCss);
     }
-    const hashes = data.themeHashes && typeof data.themeHashes === 'object' ? data.themeHashes : null;
     let themeContentChanged = false;
     if (Array.isArray(data.themes)) {
+      studioSync.reconcile(data);
       st.themes = data.themes;
       const nextMap = Object.create(null);
       for (let i = 0; i < data.themes.length; i++) {
         const t = data.themes[i];
         if (!t || !t.id) continue;
-        const sig = themeItemSignature(t, hashes);
+        const sig = themeItemSignature(t);
         nextMap[t.id] = sig;
         if (Object.prototype.hasOwnProperty.call(st.themeSigsById, t.id) && st.themeSigsById[t.id] !== sig) {
-          StudioSceneEngine.invalidate(t.id);
+          // studioSync owns factory replacement and disposal. A CSS revision
+          // alone must not dispose a working scene.
           delete st.themeCssCache[t.id];
           themeContentChanged = true;
         }
@@ -531,15 +492,9 @@
       }
       st.themeSigsById = nextMap;
     }
-    if (!hashes && prevPreviewSig && st.previewCssSig && prevPreviewSig !== st.previewCssSig) {
-      for (let i = 0; i < st.themes.length; i++) {
-        const t = st.themes[i];
-        if (t && t.id && t.source === 'user') {
-          StudioSceneEngine.invalidate(t.id);
-          delete st.themeCssCache[t.id];
-          themeContentChanged = true;
-        }
-      }
+    if (themeContentChanged) {
+      ++st.themeCssReqSeq;
+      st.themeCssPendingId = '';
     }
     const customJsOn = !(data.config && data.config.modules && data.config.modules.customJs === false);
     const customJsChanged = StudioSceneEngine.setCustomJsEnabled(customJsOn);
@@ -682,21 +637,8 @@
     }
   }
 
-  function scheduleSettingsRefresh(minAgeMs) {
-    if (!mcpConnected || document.hidden || st.settingsInFlight || st.pendingSaveCount > 0) return;
-    const age = typeof minAgeMs === 'number' && minAgeMs >= 0 ? minAgeMs : 1500;
-    if (st.settingsLoaded && Date.now() - st.lastSettingsAt < age) return;
-    if (st.focusRefreshTimer) clearTimeout(st.focusRefreshTimer);
-    st.focusRefreshTimer = setTimeout(() => {
-      st.focusRefreshTimer = 0;
-      if (!mcpConnected || document.hidden || st.settingsInFlight || st.pendingSaveCount > 0) return;
-      if (st.settingsLoaded && Date.now() - st.lastSettingsAt < age) return;
-      loadSettings();
-    }, 200);
-  }
-
   function loadSettings() {
-    if (st.settingsInFlight) return Promise.resolve();
+    if (st.settingsInFlight || st.themeSaving || st.pendingSaveCount) return Promise.resolve();
     st.settingsInFlight = true;
     if (st.themes.length === 0 && !st.galleryLoading) {
       renderGalleryLoading();

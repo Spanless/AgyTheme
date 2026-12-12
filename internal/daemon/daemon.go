@@ -324,9 +324,10 @@ func waitForPidLock(pidFile string, stop <-chan os.Signal, backoffs []time.Durat
 
 func Run(opts Options) {
 	paneNote := ""
-	sidePane := false
+
 	syncNow := make(chan struct{}, 1)
 	var mgrPtr atomic.Pointer[cdp.Manager]
+	var paneAPI *pane.API
 	var upd *updater.Updater
 	pluginDir := ""
 	if opts.Sidecar && !opts.Cli.RunOnce {
@@ -349,7 +350,7 @@ func Run(opts Options) {
 				}
 			},
 		})
-		api := &pane.API{
+		paneAPI = &pane.API{
 			RootDir: opts.RootDir,
 			Source:  opts.Source,
 			Metrics: func(cid string) (*metrics.Payload, bool) {
@@ -377,15 +378,20 @@ func Run(opts Options) {
 				return m.SubscribeMetrics()
 			},
 		}
-		if addr, stop, err := pane.ListenFromEnvWithAPI(bundle.NewPanePage(opts.Source), api); err == nil {
+	}
+	// Install the snapshot provider before opening the HTTP listener. A cold
+	// request may arrive before the daemon acquires its PID lock.
+	ctrl := bundle.NewController(bundle.Options{RootDir: opts.RootDir, Source: opts.Source, Cli: opts.Cli, SidePane: paneAPI != nil})
+	if paneAPI != nil {
+		paneAPI.PublishedTheme = ctrl.PublishedTheme
+		if addr, stop, err := pane.ListenFromEnvWithAPI(bundle.NewPanePage(opts.Source), paneAPI); err == nil {
 			defer stop()
-			sidePane = true
 			paneNote = "Side-pane panel on " + addr
 		} else {
 			paneNote = "Side-pane panel unavailable: " + err.Error()
+			ctrl = bundle.NewController(bundle.Options{RootDir: opts.RootDir, Source: opts.Source, Cli: opts.Cli})
 		}
 	}
-	ctrl := bundle.NewController(bundle.Options{RootDir: opts.RootDir, Source: opts.Source, Cli: opts.Cli, SidePane: sidePane})
 	ls := metrics.NewLSClientFromEnv()
 	mgr := cdp.NewManager(ctrl, ls, opts.Cli.RunOnce, opts.Cli.SafeMode)
 	if !opts.Cli.RunOnce && opts.SpawnRelaunch != nil {

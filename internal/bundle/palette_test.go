@@ -97,11 +97,11 @@ func TestEmbeddedThemesI18nAndDefaultConfig(t *testing.T) {
 		if err := ValidateIconsCSS(mf.ID, src.read("themes/"+mf.ID+"/icons.css")); err != nil {
 			t.Fatalf("theme %s icons.css: %v", mf.ID, err)
 		}
-		assertNoDuplicateDeclsPerBlock(t, mf.ID+"/palette", CompilePaletteCSS(mf.ID, pal))
+		assertNoDuplicateDeclsPerBlock(t, mf.ID+"/palette", pack.HostTokenCSS())
 		assertNoDuplicateDeclsPerBlock(t, mf.ID+"/host", pack.HostCSS())
 		assertNoDuplicateDeclsPerBlock(t, mf.ID+"/pane", pack.PaneCSS())
 		assertNoDuplicateDeclsPerBlock(t, mf.ID+"/studio", pack.StudioCSS())
-		assertBuiltinThemeParity(t, mf, pal)
+		assertBuiltinThemeParity(t, mf, *pack.Palette)
 	}
 	if !hasClassic {
 		t.Fatal("classic fallback theme is required")
@@ -228,7 +228,6 @@ func assertBuiltinThemeParity(t *testing.T, mf ThemeManifest, pal ThemePalette) 
 		// Core and dialog/form control slots.
 		for _, f := range []struct{ name, val string }{
 			{"controls.sendBg", m.Controls.SendBg},
-			{"controls.sendBgSolid", m.Controls.SendBgSolid},
 			{"controls.sendFg", m.Controls.SendFg},
 			{"controls.sendHoverBg", m.Controls.SendHoverBg},
 			{"controls.cancelBg", m.Controls.CancelBg},
@@ -491,7 +490,11 @@ func TestFloatingSurfaceOpenSlotsCompileAndValidate(t *testing.T) {
 	if err := ValidatePalette("custom-float", pal); err != nil {
 		t.Fatalf("expected valid floating surface slots, got: %v", err)
 	}
-	css := CompilePaletteCSS("custom-float", pal)
+	resolved, err := ResolveTheme("custom-float", pal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := resolved.HostTokenCSS()
 	for _, want := range []string{
 		"--ag-radius-menu: 14px;",
 		"--ag-menu-bg: rgba(248, 234, 239, 0.92) !important;",
@@ -717,7 +720,7 @@ func TestSchemasMatchGoStructs1To1(t *testing.T) {
 		"palette.schema.json",
 		palDoc,
 		palDoc,
-		reflect.TypeOf(ThemePalette{}),
+		reflect.TypeOf(PaletteSpec{}),
 		map[string]bool{"$schema": true},
 		nil,
 	)
@@ -728,10 +731,9 @@ func TestSchemasMatchGoStructs1To1(t *testing.T) {
 		"theme.schema.json",
 		themeDoc,
 		themeDoc,
-		reflect.TypeOf(ThemeManifest{}),
+		reflect.TypeOf(ManifestSpec{}),
 		map[string]bool{"$schema": true},
-		// Runtime-derived manifest fields populated by populateManifestDerived(), not author-written in theme.json.
-		map[string]bool{"source": true, "hasIconPack": true, "hasScene": true, "borderless": true},
+		nil,
 	)
 
 	// Verify built-in theme.json and palette.json files contain zero unknown keys.
@@ -748,7 +750,7 @@ func TestSchemasMatchGoStructs1To1(t *testing.T) {
 		rawPal := src.read("themes/" + mf.ID + "/palette.json")
 		decP := json.NewDecoder(bytes.NewBufferString(rawPal))
 		decP.DisallowUnknownFields()
-		var checkPal ThemePalette
+		var checkPal PaletteSpec
 		if err := decP.Decode(&checkPal); err != nil {
 			t.Errorf("builtin %s/palette.json contains unknown or invalid field: %v", mf.ID, err)
 		}
@@ -810,7 +812,7 @@ func TestStaticBorderlessCSSGuard(t *testing.T) {
 	}
 }
 
-func TestHostTokenAndTailwindV4Emission(t *testing.T) {
+func TestNativeTokenAndTailwindV4Emission(t *testing.T) {
 	src := EmbeddedSource()
 	packs := src.DiscoverThemes()
 	if len(packs) == 0 {
@@ -911,7 +913,7 @@ func TestHostTokenAndTailwindV4Emission(t *testing.T) {
 			t.Fatalf("theme %s missing compiled palette", pack.Manifest.ID)
 		}
 		id := pack.Manifest.ID
-		css := CompilePaletteCSS(id, *pack.Palette)
+		css := pack.HostTokenCSS()
 
 		// Verify dark/light selector parity for html.dark, html[data-theme="dark"], body.dark-theme.
 		for _, wantSel := range []string{
@@ -920,29 +922,45 @@ func TestHostTokenAndTailwindV4Emission(t *testing.T) {
 			`html[data-ag-theme="` + id + `"]:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark, .theme-dark, .dark-theme)`,
 		} {
 			if !strings.Contains(css, wantSel) {
-				t.Errorf("theme %s CompilePaletteCSS missing selector parity %q", id, wantSel)
+				t.Errorf("theme %s adapter missing selector parity %q", id, wantSel)
 			}
 		}
 
-		// Verify all host vars + Tailwind v4 --color-* mirrors.
-		for _, name := range allMirroredHostVars {
-			if !strings.Contains(css, name+":") {
-				t.Errorf("theme %s CompilePaletteCSS missing host var %s", id, name)
-			}
-			alias := "--color-" + strings.TrimPrefix(name, "--")
-			wantAlias := alias + ": var(" + name + ")"
-			if !strings.Contains(css, wantAlias) {
-				t.Errorf("theme %s CompilePaletteCSS missing Tailwind v4 alias %q", id, wantAlias)
+		// Native declarations and aliases must win in both modes at body scope.
+		for target, tokens := range map[string]string{"host": css, "swarm": pack.SwarmCSS()} {
+			for _, mode := range []string{"light", "dark"} {
+				body := `html[data-ag-theme="` + id + `"][data-ag-theme-mode="` + mode + `"] body`
+				_, rest, ok := strings.Cut(tokens, body+",")
+				_, block, opened := strings.Cut(rest, "{")
+				block, _, closed := strings.Cut(block, "}")
+				if !ok || !opened || !closed {
+					t.Fatalf("%s %s missing %s body scope", id, target, mode)
+				}
+				for _, name := range allMirroredHostVars {
+					_, value, found := strings.Cut(block, "  "+name+": ")
+					value, _, _ = strings.Cut(value, ";")
+					alias := "--color-" + strings.TrimPrefix(name, "--") + ": var(" + name + ") !important;"
+					if !found || !strings.HasSuffix(value, " !important") || !strings.Contains(block, alias) {
+						t.Errorf("%s %s %s missing important native color or alias for %s", id, target, mode, name)
+					}
+				}
 			}
 		}
 		if !strings.Contains(css, "--ring: transparent !important;") {
-			t.Errorf("theme %s CompilePaletteCSS must set --ring: transparent !important;", id)
+			t.Errorf("theme %s HostTokenCSS must set --ring: transparent !important;", id)
 		}
 
 		// Verify all newly wired Dialog / Control / Tooltip / Markdown / Studio / Dock vars.
 		for _, wantVar := range newOpenSlotVars {
-			if !strings.Contains(css, wantVar) {
-				t.Errorf("theme %s CompilePaletteCSS missing open-slot var %q", id, wantVar)
+			target := css
+			if strings.HasPrefix(wantVar, "--ag-studio-") {
+				target = pack.StudioCSS()
+			}
+			if strings.HasPrefix(wantVar, "--ag-dk-") {
+				target = pack.PaneCSS()
+			}
+			if !strings.Contains(target, wantVar) {
+				t.Errorf("theme %s adapter missing open-slot var %q", id, wantVar)
 			}
 		}
 	}

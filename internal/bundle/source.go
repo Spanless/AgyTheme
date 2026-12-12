@@ -15,7 +15,15 @@ import (
 	"github.com/Spanless/AgyTheme/internal/shared"
 )
 
+// Copies of a Source share successful snapshots for this process only.
+type themeSession struct {
+	mu   sync.Mutex
+	dir  string
+	good map[string]ThemePack
+}
+
 type Source struct {
+	session       *themeSession
 	FS            fs.FS
 	Dir           string
 	UserThemesDir string
@@ -38,17 +46,12 @@ func (s Source) isEmbeddedThemesOnly() bool {
 }
 
 var (
-	embeddedCoreOnce       sync.Once
-	embeddedCoreSub        fs.FS
-	embeddedManifestsOnce  sync.Once
-	embeddedManifests      []ThemeManifest
-	embeddedManifestDirs   map[string]string
-	embeddedManifestsRaw   json.RawMessage
-	embeddedAllThemesOnce  sync.Once
-	embeddedAllTokensRaw   json.RawMessage
-	embeddedAllCraftRaw    json.RawMessage
-	embeddedAllHooksCode   string
-	embeddedPackMu         sync.Mutex
+	embeddedCoreOnce      sync.Once
+	embeddedCoreSub       fs.FS
+	embeddedManifestsOnce sync.Once
+	embeddedManifests     []ThemeManifest
+	embeddedErrors        []ThemeLoadError
+
 	embeddedPackCache      map[string]*ThemePack
 	embeddedI18nOnce       sync.Once
 	embeddedI18n           map[string]string
@@ -71,7 +74,7 @@ func EmbeddedSource() Source {
 		}
 		embeddedCoreSub = sub
 	})
-	return Source{FS: embeddedCoreSub}
+	return Source{session: &themeSession{}, FS: embeddedCoreSub}
 }
 
 func (s Source) isEmbedded() bool {
@@ -113,7 +116,7 @@ func loadEmbeddedFileMeta(src Source) (styleFiles, runtimeFiles []string, hasBas
 }
 
 func DirSource(dir string) Source {
-	return Source{FS: os.DirFS(dir), Dir: dir}
+	return Source{session: &themeSession{}, FS: os.DirFS(dir), Dir: dir}
 }
 
 func (s Source) list(dir, ext string) []string {
@@ -164,27 +167,46 @@ func (s Source) userThemesSig() string {
 	if dir == "" {
 		return ""
 	}
-	entries, err := os.ReadDir(dir)
+	root, entries, err := openThemeRoot(dir)
 	if err != nil {
-		return "missing"
+		if os.IsNotExist(err) {
+			return "missing"
+		}
+		return "unavailable:" + err.Error()
 	}
-	var names []string
+	defer root.Close()
+	// ReadDir is ordered. Include invalid entries so fixing or introducing a
+	// diagnostic also advances Studio's cursor. Never stat a symlink target.
+	h := sha256.New()
+	fmt.Fprintf(h, "js:%t;", !s.DisableUserJS)
 	for _, e := range entries {
-		if e.IsDir() && isValidThemeID(e.Name()) {
-			names = append(names, e.Name())
+		name := e.Name()
+		if ignoredThemeEntry(name) {
+			continue
 		}
-	}
-	sort.Strings(names)
-	parts := make([]string, 0, len(names)*(len(themePackFiles)+1)+1)
-	parts = append(parts, fmt.Sprintf("js:%v", !s.DisableUserJS))
-	for _, name := range names {
-		sub := filepath.Join(dir, name)
-		parts = append(parts, name+"="+fileSig(sub))
+		sig, isDir := themeEntrySig(root, name)
+		fmt.Fprintf(h, "%q=%s;", name, sig)
+		if !isDir || !isValidThemeID(name) {
+			continue
+		}
 		for _, f := range themePackFiles {
-			parts = append(parts, name+"/"+f+"="+fileSig(filepath.Join(sub, f)))
+			sig, _ := themeEntrySig(root, filepath.Join(name, f))
+			fmt.Fprintf(h, "%s=%s;", f, sig)
 		}
 	}
-	return strings.Join(parts, ",")
+	return fmt.Sprintf("%x", h.Sum(nil))
+}
+
+func ignoredThemeEntry(name string) bool {
+	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")
+}
+
+func themeEntrySig(root *os.Root, path string) (string, bool) {
+	fi, err := root.Lstat(path)
+	if err != nil {
+		return "-", false
+	}
+	return fmt.Sprintf("%d:%d:%d", fi.Mode(), fi.ModTime().UnixNano(), fi.Size()), fi.IsDir() && fi.Mode()&os.ModeSymlink == 0
 }
 
 func fileSig(path string) string {
@@ -192,5 +214,20 @@ func fileSig(path string) string {
 	if err != nil {
 		return "0:0"
 	}
-	return fmt.Sprintf("%s:%d", shared.FormatJSNumber(shared.MtimeMs(fi)), fi.Size())
+	return fmt.Sprintf("%d:%d", fi.ModTime().UnixNano(), fi.Size())
+}
+
+// ThemeCursor avoids reading and recompiling user scripts on an idle Studio poll.
+// Hash the exact configuration bytes read or saved with the snapshot. A later
+// stat could pair an earlier configuration with a newer file's timestamp.
+func (s Source) ThemeCursor(config []byte) string {
+	var files []string
+	if s.Dir != "" {
+		files = s.listThemeFiles()
+	}
+	h := sha256.New()
+	h.Write([]byte(s.sig(files)))
+	h.Write([]byte{0})
+	h.Write(config)
+	return fmt.Sprintf("%x", h.Sum(nil))
 }

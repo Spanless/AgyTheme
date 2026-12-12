@@ -13,14 +13,6 @@
   "description": "浅色日光花园与深色浓郁宝石调七彩夜画独立厚涂引擎，配逐像素颜料脊受光浮雕、日光暖亚麻与精修托斯卡纳橄榄墨四阶画布及矿彩遥测仪表。",
   "order": 3,
   "version": "11.2.0",
-  "accent": {
-    "dark": "#68C294",
-    "light": "#AC2E4F"
-  },
-  "swatches": {
-    "dark": ["#0B0F0C", "#121713", "#1B221C", "#68C294"],
-    "light": ["#EDEAE0", "#F8F5EE", "#FDFBF3", "#AC2E4F"]
-  },
   "preview": {
     "composerSlot": {
       "top": "0",

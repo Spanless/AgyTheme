@@ -789,7 +789,7 @@
   box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.14);
   overflow: hidden;
   cursor: pointer;
-  opacity: 0.62;
+  opacity: 0.94;
   transition:
     opacity 0.18s ease,
     box-shadow 0.18s ease,
@@ -799,13 +799,25 @@
 .ag-st-thumb:hover,
 .ag-st-thumb:focus-visible {
   outline: none;
-  opacity: 0.96;
+  opacity: 1;
   transform: translateY(-1px);
+}
+
+.ag-st-thumb:focus-visible .ag-st-thumb-tag {
+  background: var(--st-ink);
+  color: var(--st-bg);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .ag-st-thumb.is-selected {
   opacity: 1;
   box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.26);
+}
+
+.ag-st-thumb.is-selected .ag-st-thumb-tag::before {
+  content: '✓';
+  margin-right: 3px;
 }
 
 .ag-st-thumb.is-selected .ag-st-thumb-tag {
@@ -847,7 +859,7 @@
   z-index: 2;
   padding: 1px 6px;
   border-radius: 4px;
-  background: rgba(14, 15, 19, 0.56);
+  background: rgba(14, 15, 19, 0.73);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   color: rgba(255, 255, 255, 0.92);
