@@ -96,10 +96,10 @@
 | `base.surfaces`、`base.ink`、`base.brand` | 提供表面、文字、品牌颜色。发送按钮默认继承 `primary` 和 `primaryForeground`。 |
 | `state` | 统一 `hover`、`selected`、`focus`、`disabledBg`、`disabledFg`。默认悬停和选中分别来自 `sidebarMuted` 和 `sidebarSecondary`。 |
 | `components` | 局部调整 `surfaces`、`controls`、`borders`、`shadows`、`markdown`、`telemetry`、`dock`、`studio`。示例中的发送按钮覆写只影响浅色宿主和对应预览。 |
-| `art` | 在 `veil`、`artChrome`、`canvasWash`、`crest` 中配置场景遮罩、侧栏材质、画布和输入框顶缘。 |
+| `art` | 在 `wallpaper`（可选静态壁纸：CSS 渐变或 `url("data:image/...")`）、`backdrop`（浮层遮罩与方案 B 双层景深默认参数）与 `crest`（输入框顶缘装饰）中配置背景。有 WebGL2 `hook.js` 的主题自动接入同一套底层画布与四浮层引擎，无需写额外耦合 CSS。 |
 | `extensions` | 自定义 CSS 变量只使用 `--theme-*` 命名空间。引擎变量保留给适配器。 |
 
-例如 `components.surfaces.sidebarSelected` 可以独立改变侧栏选中底色，菜单仍沿用 `state.selected`。顶层 `traits.borderStyle` 支持 `hairline` 和 `borderless`。选择 `borderless` 时，`components.borders` 中的五个边线颜色统一解析为透明。绘制场景时，`art.artChrome` 的侧栏状态优先于普通侧栏表面，未指定的状态继承普通表面。各模式的 `traits` 可选 `surfaceMode`、`sceneChrome` 和 `sidebarActionStyle`。具体取值及其枚举见 Schema。
+例如 `components.surfaces.sidebarSelected` 可以独立改变侧栏选中底色，菜单仍沿用 `state.selected`。顶层 `traits.borderStyle` 支持 `hairline` 和 `borderless`。选择 `borderless` 时，`components.borders` 中的五个边线颜色统一解析为透明。每个带壁纸或动态场景的主题均自动获得整窗统一底层画布、1/4 分辨率 GPU 实时模糊、对话正文区保护与两侧留白渐变透出（支持全区模糊 / 边缘渐透 / 通透沉浸），以及 Studio 设置页的「当前主题」独立参数配置（存放在 `user/config.json` 的 `themeSettings` 中）。各模式的 `traits` 可选 `sidebarActionStyle`（`fade` 或 `truncate`）。具体取值及其枚举见 Schema。
 
 解析器在派生默认值和应用覆写后验证 `ResolvedTheme`。检查项包括明暗极性、核心表面层次、悬停与选中是否相同、正文、发送按钮及 Dock 激活分段按钮（`components.dock.pillActiveFg` / `pillActiveBg`）对比度，以及遥测数据色在 `components.dock.cardBg` 和 `bg` 上的对比度。可计算的控件前景与背景需达到 4.5∶1，图表数据色需达到 3∶1。发送按钮的默认、悬停、按下三种背景及 Dock 激活分段按钮都会按自底向上的多层背景合成校验，支持线性/径向/锥形/重复渐变色标及 `color-mix(in srgb, ...)`，半透明色标会先与对应底层表面合成。渐变中间过渡色、CSS 变量、非 sRGB 混色、动态画布和自定义样式仍需分别检查明暗两种模式下的实际显示。
 
@@ -113,7 +113,7 @@
 | `ink`、`brand` | 移至 `base`。 |
 | `controls`、`shadows`、`borders`、`markdown`、`telemetry`、`studio`、`dock` | 移至 `components`。删除与继承值相同的字段。 |
 | `sendBgSolid`、`sendBgImage`、`sendHoverBgImage`、`sendActiveBgImage` | 在 `components.controls` 中直接设置 `sendBg`、`sendHoverBg`、`sendActiveBg`，各字段均支持纯色或渐变。 |
-| `veil`、`artChrome`、`canvasWash`、`crest` | 移至 `art`。 |
+| `veil`、`artChrome`、`canvasWash`、`sceneChrome`、`surfaceMode` | 已废除并统一收编为 `art.wallpaper`（可选静态壁纸）与 `art.backdrop`（含 `dynamic`、`interactive`、`style`、`chrome`、`chromeEnd`、`chromeBlur`、`chatCore`、`chatEdge`、`chatFeather`、`ambientBlur`、`edgeReveal`、`sidePanel`、`cleanChat`），由共享 3 阶段 GPU 合成器自动驱动，无需主题编写耦合 CSS。 |
 | `extra` | 用对应组件字段替代框架变量覆写。装饰变量改名后放入 `extensions`，同步修改引用。 |
 | `theme.json` 中的 `accent` 和 `swatches` | 删除。框架从最终品牌色、外壳、背景和输入框派生。 |
 
@@ -162,7 +162,7 @@ Studio 可见时每 1.5 秒通过应用专用 `studio_sync_themes` 检查变化�
 | 成员 | 说明 |
 | :--- | :--- |
 | `ctx.id` / `ctx.mode` / `ctx.root` / `ctx.body` / `ctx.isPluginFrame` | 当前主题 ID、明暗模式、DOM 根节点与是否为插件子帧。Studio 预览也设置 isPluginFrame，仍需注册场景，避免在该分支访问宿主 DOM |
-| `ctx.createLiveScene(ctx, spec)` | 内置 Worker `OffscreenCanvas` WebGL2 渲染管线（支持主线程透明回退、弹窗/失焦自动休眠、静画烘焙 `--ag-scene-art`） |
+| `ctx.createLiveScene(ctx, spec)` | 内置统一 3 阶段 GPU Worker `OffscreenCanvas` 管线（全窗常驻底层画布、1/4 分辨率 GPU 模糊、圆角 SDF 分区与自适应正文遮罩/两侧留白渐变、窗口拖拽冻结 0.15ms 重投影、按主题独立的动态渲染/交互开关） |
 | `ctx.setVar(name, val)` / `ctx.removeVar(name)` | **推荐**：安全设置/移除挂在 `<html>` 上的动态 CSS 变量（如动态生成的纹理条带），切换主题或卸载时由运行时自动清理，无需在 `00-head.js` 硬编码变量名 |
 | `ctx.registerDisposer(key, fn)` | **推荐**：注册离屏缓存/Canvas/定时器等清理回调，切换主题或热重载时由运行时统一执行，彻底避免全局变量硬编码清理 |
 | `ctx.blobUrl(dataUrl, win)` | 将 `data:` URI 转为受管 Blob URL |
@@ -172,10 +172,13 @@ Studio 可见时每 1.5 秒通过应用专用 `studio_sync_themes` 检查变化�
 ### 6.2 `createLiveScene` 常用 `spec` 选项
 
 - `id`（必需）：与主题 `id` 一致。
-- `fragment(mode)`（必需）：GLSL ES 300 片元着色器主体（引擎自动注入 `vUv`, `o`, `uRes`, `uTime`, `uDpr`, `uMouse`, `uAct`, `uDark` 及 `h12`/`h22`/`vn`/`fbm`/`dith`/`tm`/`outTm`/`outLin`）。
-- `staticFragment(mode)` / `liveFragment(mode)` / `staticScale`：动静分离烘焙。
+- `fragment(mode, quality)`（必需）：GLSL ES 300 片元着色器主体（引擎自动注入 `vUv`, `o`, `uRes`, `uTime`, `uDpr`, `uMouse`, `uAct`, `uDark`, `uQuality` 及常用噪声/色调映射工具）。
+- `staticFragment(mode, quality)` / `liveFragment(mode, quality)` / `staticScale`：动静分离烘焙。
+- `canonicalSize` / `framing`：`{ w, h }` 标准构建分辨率（`build()` 仅按 `(theme, mode, quality)` 执行 1 次，拉伸窗口 0 重建）与 `{ minAspect, maxAspect, focalX, focalY }` 安全画幅范围（Stage 3 自动等比 `cover` 投影，兼顾竖屏与超宽屏）。
 - `build(w, h, dpr, mode, kit)`：程序化纹理与额外 uniform（`kit` 提供 `rng`/`hashi`/`noise2`/`canvas`/`hex`/`cl`/`gray`/`poly`/`resample`）。
-- `prepass(gl, frame)` / `release(gl)` / `warmup(gl, mode)`、`idleMs` / `artTime` / `onSync` / `onMode` / `onUnmount`。
+- `gpuBakes(mode, quality)`：声明式一次性 GPU 纹理烘焙（在 Worker 线程内完成，无需回退主线程）。
+- `workerPrepass`：可选自包含 Worker prepass 工厂函数（配合 `api.postAux(key, item)` 从主线程传递一次性资产如字形图集）。
+- `prepass(gl, frame)` / `release(gl)` / `warmup(gl, mode)`、`idleMs` / `artTime` / `staticIdle` / `onSync` / `onMode` / `onUnmount`。
 
 ---
 

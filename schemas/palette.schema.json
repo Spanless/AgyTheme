@@ -989,99 +989,85 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "veil": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "shell": {
-                  "type": "string"
-                },
-                "shellEnd": {
-                  "type": "string"
-                },
-                "rail": {
-                  "type": "string"
-                }
-              }
+            "wallpaper": {
+              "type": "string",
+              "description": "Optional static full-window wallpaper (CSS gradient or inline url(\"data:image/...\")). Themes with a WebGL2 hook.js leave this omitted."
             },
-            "artChrome": {
+            "backdrop": {
               "type": "object",
-              "description": "Translucent chrome tokens applied over live WebGL2 artwork.",
+              "description": "Per-mode default floating surface veil & dual-depth chat sanctuary parameters over the unified wallpaper canvas.",
               "additionalProperties": false,
               "properties": {
-                "chromeSecondary": {
-                  "type": "string"
+                "dynamic": {
+                  "type": "boolean",
+                  "description": "Default live animated rendering toggle for WebGL2 scenes (default true)."
                 },
-                "chromeMuted": {
-                  "type": "string"
+                "interactive": {
+                  "type": "boolean",
+                  "description": "Default pointer interaction toggle for WebGL2 scenes (default true)."
                 },
-                "sbHover": {
-                  "type": "string"
-                },
-                "sbSelected": {
-                  "type": "string"
-                },
-                "sbRaised": {
-                  "type": "string"
-                },
-                "sbRaisedHover": {
-                  "type": "string"
-                },
-                "sbFade": {
-                  "type": "string"
-                },
-                "sbFadeSelected": {
-                  "type": "string"
-                },
-                "sbStuck": {
-                  "type": "string"
-                },
-                "veilGradient": {
+                "style": {
                   "type": "string",
-                  "description": "Optional custom shell veil gradient over scene art (also projected to Studio preview --sk-veil-bg)."
-                }
-              }
-            },
-            "canvasWash": {
-              "type": "object",
-              "description": "Tonal surface tokens used when traits.surfaceMode is \"canvas-wash\".",
-              "additionalProperties": false,
-              "properties": {
-                "main": {
-                  "type": "string"
+                  "enum": ["off", "soft", "scenic", "immersive"],
+                  "description": "Default chat backdrop reveal style (off = solid, soft = Plan A ambient blur, scenic = Plan B dual-depth sanctuary, immersive = higher reveal)."
                 },
-                "side": {
-                  "type": "string"
+                "chrome": {
+                  "type": "integer",
+                  "minimum": 20,
+                  "maximum": 98,
+                  "description": "Topbar & upper sidebar veil opacity percentage."
                 },
-                "sticky": {
-                  "type": "string"
+                "chromeEnd": {
+                  "type": "integer",
+                  "minimum": 15,
+                  "maximum": 98,
+                  "description": "Lower sidebar veil opacity percentage."
                 },
-                "stickyHover": {
-                  "type": "string"
+                "chromeBlur": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 24,
+                  "description": "Sidebar frost backdrop blur radius in px (default 6; set 0 to disable sidebar frost blur and hide the slider in Studio)."
                 },
-                "stickyStuck": {
-                  "type": "string"
+                "chatCore": {
+                  "type": "integer",
+                  "minimum": 80,
+                  "maximum": 100,
+                  "description": "Central chat reading sanctuary veil opacity percentage."
                 },
-                "card": {
-                  "type": "string"
+                "chatEdge": {
+                  "type": "integer",
+                  "minimum": 20,
+                  "maximum": 98,
+                  "description": "Outer wide-margin chat veil opacity percentage."
                 },
-                "cardHover": {
-                  "type": "string"
+                "chatFeather": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Horizontal gradient feather width as a percentage (0-100) of the side margin outside the central chat column."
                 },
-                "cardSubtle": {
-                  "type": "string"
+                "ambientBlur": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 40,
+                  "description": "Offscreen ambient wallpaper blur radius in px."
                 },
-                "cardReview": {
-                  "type": "string"
+                "edgeReveal": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Plan B crisp/figurative outer reveal strength percentage."
                 },
-                "cardReviewHover": {
-                  "type": "string"
+                "sidePanel": {
+                  "type": "integer",
+                  "minimum": 65,
+                  "maximum": 100,
+                  "description": "Right auxiliary side panel veil opacity percentage."
                 },
-                "cardPlan": {
-                  "type": "string"
-                },
-                "sideScrim": {
-                  "type": "string"
+                "cleanChat": {
+                  "type": "boolean",
+                  "description": "Optional clean-ambient layer default (presence exposes the per-theme clean chat canvas toggle in Studio)."
                 }
               }
             },
@@ -1105,23 +1091,6 @@
           "description": "Universal per-mode Host engine switches.",
           "additionalProperties": false,
           "properties": {
-            "surfaceMode": {
-              "type": "string",
-              "enum": [
-                "opaque",
-                "canvas-wash"
-              ],
-              "description": "\"canvas-wash\" activates translucent tonal card/sticky/scroll-mask rules over a canvas gradient."
-            },
-            "sceneChrome": {
-              "type": "string",
-              "enum": [
-                "veil",
-                "feather",
-                "frosted-feather"
-              ],
-              "description": "How sidebar/shell blends over live WebGL2 artwork when [data-ag-scene-art] is active."
-            },
             "sidebarActionStyle": {
               "type": "string",
               "enum": [

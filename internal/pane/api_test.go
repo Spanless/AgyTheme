@@ -542,3 +542,74 @@ func TestPublishedDockRequestOutlivesTheme(t *testing.T) {
 		t.Fatalf("explicit preset header = %q, want dark", got)
 	}
 }
+
+func TestPerThemeBackdropSettingsPersistenceAndReset(t *testing.T) {
+	root := t.TempDir()
+	api := &API{RootDir: root, Source: bundle.EmbeddedSource()}
+
+	intPtr := func(v int) *int { return &v }
+	boolPtr := func(v bool) *bool { return &v }
+
+	// 1. Save independent settings for eclipse and washi.
+	v1, err := api.SaveSettings(SettingsPatch{
+		ThemeSettings: map[string]*bundle.ThemeBackdropOverride{
+			"eclipse": {Style: "immersive", ChatEdge: intPtr(38), ChatFeather: intPtr(0), ChromeBlur: intPtr(12)},
+			"washi":   {CleanChat: boolPtr(false)},
+		},
+	})
+	if err != nil {
+		t.Fatalf("SaveSettings(themeSettings): %v", err)
+	}
+	if v1.Config.ThemeSettings["eclipse"].Style != "immersive" ||
+		v1.Config.ThemeSettings["eclipse"].ChatEdge == nil || *v1.Config.ThemeSettings["eclipse"].ChatEdge != 38 ||
+		v1.Config.ThemeSettings["eclipse"].ChatFeather == nil || *v1.Config.ThemeSettings["eclipse"].ChatFeather != 0 ||
+		v1.Config.ThemeSettings["washi"].CleanChat == nil || *v1.Config.ThemeSettings["washi"].CleanChat {
+		t.Fatalf("unexpected saved themeSettings: %+v", v1.Config.ThemeSettings)
+	}
+
+	// 2. Partial merge preserves untouched fields on the same theme and leaves other themes isolated.
+	v2, err := api.SaveSettings(SettingsPatch{
+		ThemeSettings: map[string]*bundle.ThemeBackdropOverride{
+			"eclipse": {AmbientBlur: intPtr(24)},
+		},
+	})
+	if err != nil {
+		t.Fatalf("SaveSettings(partial merge): %v", err)
+	}
+	ec := v2.Config.ThemeSettings["eclipse"]
+	if ec.Style != "immersive" || ec.ChatEdge == nil || *ec.ChatEdge != 38 || ec.ChatFeather == nil || *ec.ChatFeather != 0 || ec.AmbientBlur == nil || *ec.AmbientBlur != 24 {
+		t.Fatalf("partial merge lost sibling fields: %+v", ec)
+	}
+
+	// 3. Invalid out-of-range value is rejected cleanly.
+	if _, err := api.SaveSettings(SettingsPatch{
+		ThemeSettings: map[string]*bundle.ThemeBackdropOverride{
+			"eclipse": {ChatCore: intPtr(40)},
+		},
+	}); err == nil {
+		t.Fatal("expected out-of-range chatCore to fail validation")
+	}
+	if _, err := api.SaveSettings(SettingsPatch{
+		ThemeSettings: map[string]*bundle.ThemeBackdropOverride{
+			"eclipse": {ChatFeather: intPtr(101)},
+		},
+	}); err == nil {
+		t.Fatal("expected out-of-range chatFeather to fail validation")
+	}
+
+	// 4. Null patch resets only the target theme while keeping other themes intact.
+	v3, err := api.SaveSettings(SettingsPatch{
+		ThemeSettings: map[string]*bundle.ThemeBackdropOverride{
+			"eclipse": nil,
+		},
+	})
+	if err != nil {
+		t.Fatalf("SaveSettings(reset eclipse): %v", err)
+	}
+	if _, exists := v3.Config.ThemeSettings["eclipse"]; exists {
+		t.Fatalf("reset theme still present: %+v", v3.Config.ThemeSettings)
+	}
+	if _, exists := v3.Config.ThemeSettings["washi"]; !exists {
+		t.Fatalf("resetting eclipse wiped sibling washi settings: %+v", v3.Config.ThemeSettings)
+	}
+}

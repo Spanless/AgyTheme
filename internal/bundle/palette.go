@@ -20,8 +20,6 @@ type ThemeTraits struct {
 }
 
 type ModeTraits struct {
-	SurfaceMode        string `json:"surfaceMode,omitempty"`        // "opaque" | "canvas-wash"
-	SceneChrome        string `json:"sceneChrome,omitempty"`        // "veil" | "feather" | "frosted-feather"
 	SidebarActionStyle string `json:"sidebarActionStyle,omitempty"` // "fade" | "truncate"
 }
 
@@ -101,9 +99,8 @@ type ModePalette struct {
 	Markdown   PaletteMarkdown   `json:"markdown,omitempty"`
 	Telemetry  PaletteTelemetry  `json:"telemetry"`
 	Dock       PaletteDock       `json:"dock,omitempty"`
-	Veil       PaletteVeil       `json:"veil,omitempty"`
-	ArtChrome  PaletteArtChrome  `json:"artChrome,omitempty"`
-	CanvasWash PaletteCanvasWash `json:"canvasWash,omitempty"`
+	Wallpaper  string            `json:"wallpaper,omitempty"`
+	Backdrop   PaletteBackdrop   `json:"backdrop,omitempty"`
 	Crest      PaletteCrest      `json:"crest,omitempty"`
 	Studio     PaletteStudio     `json:"studio,omitempty"`
 	Extensions map[string]string `json:"extensions,omitempty"`
@@ -213,32 +210,44 @@ type PaletteDock struct {
 	TtTrack          string `json:"ttTrack,omitempty"`
 }
 
-type PaletteArtChrome struct {
-	ChromeSecondary string `json:"chromeSecondary,omitempty"`
-	ChromeMuted     string `json:"chromeMuted,omitempty"`
-	SbHover         string `json:"sbHover,omitempty"`
-	SbSelected      string `json:"sbSelected,omitempty"`
-	SbRaised        string `json:"sbRaised,omitempty"`
-	SbRaisedHover   string `json:"sbRaisedHover,omitempty"`
-	SbFade          string `json:"sbFade,omitempty"`
-	SbFadeSelected  string `json:"sbFadeSelected,omitempty"`
-	SbStuck         string `json:"sbStuck,omitempty"`
-	VeilGradient    string `json:"veilGradient,omitempty"`
+// PaletteBackdropSpec is the sparse disk representation in palette.json under art.backdrop.
+// Pointer fields distinguish omitted keys (filled by ResolveTheme) from explicit zeroes (e.g. ambientBlur: 0).
+type PaletteBackdropSpec struct {
+	Dynamic     *bool  `json:"dynamic,omitempty"`     // Live animated scene rendering toggle (default true for live themes)
+	Interactive *bool  `json:"interactive,omitempty"` // Pointer parallax / spotlight interaction toggle (default true for live themes)
+	Style       string `json:"style,omitempty"`       // "off" | "soft" | "scenic" | "immersive"
+	Chrome      *int   `json:"chrome,omitempty"`      // Topbar + sidebar top veil opacity % [20..98]
+	ChromeEnd   *int   `json:"chromeEnd,omitempty"`   // Sidebar bottom veil opacity % [15..98]
+	ChromeBlur  *int   `json:"chromeBlur,omitempty"`  // Optional sidebar frost blur px [0..24]
+	ChatCore    *int   `json:"chatCore,omitempty"`    // Central chat sanctuary veil opacity % [80..100]
+	ChatEdge    *int   `json:"chatEdge,omitempty"`    // Wide-margin outer veil opacity % [20..98]
+	ChatFeather *int   `json:"chatFeather,omitempty"` // Horizontal feather width ratio % of side margin [0..100]
+	AmbientBlur *int   `json:"ambientBlur,omitempty"` // GPU dual-depth ambient blur radius px [0..40]
+	EdgeReveal  *int   `json:"edgeReveal,omitempty"`  // Plan B crisp/figurative outer reveal % [0..100]
+	SidePanel   *int   `json:"sidePanel,omitempty"`   // Right auxiliary side panel veil opacity % [65..100]
+	CleanChat   *bool  `json:"cleanChat,omitempty"`   // Optional clean-ambient layer toggle (e.g. hide drifting poetry in chat)
 }
 
-type PaletteCanvasWash struct {
-	Main            string `json:"main,omitempty"`
-	Side            string `json:"side,omitempty"`
-	Sticky          string `json:"sticky,omitempty"`
-	StickyHover     string `json:"stickyHover,omitempty"`
-	StickyStuck     string `json:"stickyStuck,omitempty"`
-	Card            string `json:"card,omitempty"`
-	CardHover       string `json:"cardHover,omitempty"`
-	CardSubtle      string `json:"cardSubtle,omitempty"`
-	CardReview      string `json:"cardReview,omitempty"`
-	CardReviewHover string `json:"cardReviewHover,omitempty"`
-	CardPlan        string `json:"cardPlan,omitempty"`
-	SideScrim       string `json:"sideScrim,omitempty"`
+// PaletteBackdrop is the fully resolved per-mode floating surface veil specification.
+type PaletteBackdrop struct {
+	Dynamic     bool   `json:"dynamic"`
+	Interactive bool   `json:"interactive"`
+	Style       string `json:"style"`
+	Chrome      int    `json:"chrome"`
+	ChromeEnd   int    `json:"chromeEnd"`
+	ChromeBlur  int    `json:"chromeBlur"`
+	ChatCore    int    `json:"chatCore"`
+	ChatEdge    int    `json:"chatEdge"`
+	ChatFeather int    `json:"chatFeather"`
+	AmbientBlur int    `json:"ambientBlur"`
+	EdgeReveal  int    `json:"edgeReveal"`
+	SidePanel   int    `json:"sidePanel"`
+	CleanChat   bool   `json:"cleanChat,omitempty"`
+	// Track whether the theme explicitly opts into per-theme optional controls.
+	HasChromeBlurOpt bool `json:"-"`
+	HasCleanChatOpt  bool `json:"-"`
+	resolved         bool
+	rawSpec          *PaletteBackdropSpec
 }
 
 type PaletteCrest struct {
@@ -330,10 +339,4 @@ type PaletteTelemetry struct {
 	CP    string               `json:"cp,omitempty"`
 	Curve string               `json:"curve,omitempty"`
 	Bars  PaletteTelemetryBars `json:"bars,omitempty"`
-}
-
-type PaletteVeil struct {
-	Shell    string `json:"shell,omitempty"`
-	ShellEnd string `json:"shellEnd,omitempty"`
-	Rail     string `json:"rail,omitempty"`
 }

@@ -53,8 +53,12 @@
       }
     }
 
+    function hasPendingBackdropTimers() {
+      return Boolean(st.backdropSaveTimers && Object.keys(st.backdropSaveTimers).length > 0);
+    }
+
     async function refresh() {
-      if (stopped || document.hidden || !mcpConnected || inFlight || st.themeSaving || st.pendingSaveCount || st.settingsInFlight) return;
+      if (stopped || document.hidden || !mcpConnected || inFlight || st.themeSaving || st.pendingSaveCount || st.settingsInFlight || hasPendingBackdropTimers()) return;
       inFlight = true;
       const seq = epoch;
       const save = st.settingsSaveSeq;
@@ -63,7 +67,7 @@
           name: 'studio_sync_themes',
           arguments: { cursor, known: Object.assign({}, studioHookKeys) }
         });
-        if (stopped || seq !== epoch || save !== st.settingsSaveSeq || st.themeSaving || st.pendingSaveCount || st.settingsInFlight) return;
+        if (stopped || seq !== epoch || save !== st.settingsSaveSeq || st.themeSaving || st.pendingSaveCount || st.settingsInFlight || hasPendingBackdropTimers()) return;
         const update = reply && reply.structuredContent;
         if (!update || reply.isError || !update.cursor) throw new Error('主题同步失败');
         if (!update.settings) {

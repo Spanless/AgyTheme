@@ -45,6 +45,10 @@
       "type": "string",
       "description": "Theme pack version string (e.g. \"1.0.0\")."
     },
+    "cleanChatLabel": {
+      "type": "string",
+      "description": "Optional label shown in Studio for this theme's clean-chat-layer toggle (e.g. hiding drifting foreground motifs in chat)."
+    },
     "preview": {
       "type": "object",
       "description": "Optional open declarative ornament slots rendered inside the Studio preview skeleton without modifying studio.js.",

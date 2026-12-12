@@ -82,7 +82,7 @@ function buildAgedXuanPaper(W, H, dpr, seed, kit) {
   const rng = kit.rng, mk = kit.canvas, cl = kit.cl;
   const rnd = rng(seed || 1122), u = H / 100;
   const c = mk(W, H);
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: true });
   g.fillStyle = 'rgb(128,128,0)';
   g.fillRect(0, 0, W, H);
   g.lineCap = 'round';
@@ -905,6 +905,7 @@ function xuanLoadFont() {
     xuanFontTimer = 0;
     if (xuanFont !== 1) return;
     xuanFont = 2;
+    pushXuanAtlasToWorker();
     if (isMounted()) sceneApi.requestSync();
   }
   try {
@@ -934,7 +935,7 @@ function xuanBuildAtlas() {
   const c = doc.createElement('canvas');
   c.width = ATL;
   c.height = ATL;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: true });
   if (!g) return null;
   const rng = (function (seed) {
     let s = seed;
@@ -1145,6 +1146,9 @@ function xuanSyncQuiet(main) {
       (r.width / 2 + 24) / 0.79 / vw,
       (r.height / 2 + 25) / 0.79 / vh
     ];
+    if (sceneApi && typeof sceneApi.postAux === 'function') {
+      sceneApi.postAux('xuanQuiet', { payload: { kind: 'quiet', quiet: xuanQuiet.slice() } });
+    }
   } catch (e) {}
 }
 
@@ -1433,6 +1437,16 @@ function xuanPrepass(gl, frame) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return false;
   }
+  // Clean chat fade-out: skips drifting foreground poetry when poetryAlpha reaches 0 so ink mountains frame chat cleanly.
+  const pAlpha = typeof frame.poetryAlpha === 'number' ? frame.poetryAlpha : (frame.ambient ? 0 : 1);
+  if (pAlpha <= 0.005) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, R.floatFbo);
+    gl.viewport(0, 0, R.fw, R.fh);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindVertexArray(null);
+    return { uLand: R.landTex, uFloat: R.floatTex };
+  }
   xuanLoadFont();
   // Hold still-art capture until AgWashiXing resolves (or hits its 2.5s timeout) so side-art never caches poem-less.
   if (frame.still && xuanFont === 1) {
@@ -1450,7 +1464,7 @@ function xuanPrepass(gl, frame) {
   let n = 0;
   if (R.atlasOf) {
     if (frame.time < R.textT0) R.textT0 = frame.time;
-    const fade = frame.still ? 1 : xuanSm(0, 1.6, frame.time - R.textT0);
+    const fade = (frame.still ? 1 : xuanSm(0, 1.6, frame.time - R.textT0)) * pAlpha;
     const mx = frame.mouse ? Math.max(-0.5, Math.min(0.5, frame.mouse.x - 0.5)) : 0;
     const my = frame.mouse ? Math.max(-0.5, Math.min(0.5, 0.5 - frame.mouse.y)) : 0;
     n = xuanColumns(R.quads, R.atlasOf, frame.time, w / safeDpr, h / safeDpr, [mx, my], fade);
@@ -1990,12 +2004,434 @@ if (typeof createLiveScene !== 'function') {
   throw new Error('[agytheme] live scene engine missing in washi theme hook ctx');
 }
 
+// Self-contained Worker prepass for Washi Light ("穿云"): renders mountain FBO (uLand) and drifting poetry (uFloat)
+// completely off the main thread so conversation switching, scrolling, and resizing incur zero main-thread GL work.
+function xuanWorkerPrepass() {
+  var cfg = null;
+  var atlasMeta = null;
+  var quiet = [0.5, 0.36, 0.31, 0.065];
+  var R = null;
+  var itemsScratch = [];
+  var occScratch = [];
+  var LAND_BUDGET = [1.6e6, 3.2e6, 6.4e6, 10.0e6];
+  var LAND_SCALE = [0.72, 0.86, 1.0, 1.0];
+  var FLOAT_SCALE = [0.65, 0.85, 1.0, 1.0];
+  var LAND_STRIPS = 4;
+  var MAXQ = 2048;
+
+  function sm(a, b, x) {
+    var t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  }
+  function hash(a, b) {
+    var v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  }
+  function compile(gl, vs, fs) {
+    function sh(type, src) {
+      var s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      return s;
+    }
+    var p = gl.createProgram(), a = sh(gl.VERTEX_SHADER, vs), b = sh(gl.FRAGMENT_SHADER, fs);
+    gl.attachShader(p, a);
+    gl.attachShader(p, b);
+    gl.linkProgram(p);
+    return { p: p, a: a, b: b };
+  }
+  function linked(gl, job, ext) {
+    if (job.failed) throw new Error(job.failLog || 'washi prepass link failed');
+    if (!job.a) return true;
+    if (ext && !gl.getProgramParameter(job.p, ext.COMPLETION_STATUS_KHR)) return false;
+    var ok = gl.getProgramParameter(job.p, gl.LINK_STATUS);
+    var log = ok ? '' : gl.getShaderInfoLog(job.b) || gl.getShaderInfoLog(job.a) || gl.getProgramInfoLog(job.p);
+    gl.deleteShader(job.a);
+    gl.deleteShader(job.b);
+    job.a = job.b = null;
+    if (!ok) {
+      job.failed = true;
+      job.failLog = log || 'washi prepass link failed';
+      throw new Error(job.failLog);
+    }
+    return true;
+  }
+  function makeTex(gl, t, w, h, src) {
+    var tex = t || gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    if (src) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    } else {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    }
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+  function bindTarget(gl, fbo, tex) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  }
+  function ensureGpu(gl) {
+    if (!cfg) return false;
+    if (!R) {
+      var ext = null;
+      try { ext = gl.getExtension('KHR_parallel_shader_compile'); } catch (e) {}
+      var floatOk = false;
+      if (gl.RGBA16F && gl.HALF_FLOAT && typeof gl.getExtension === 'function') {
+        try { floatOk = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); } catch (e) {}
+      }
+      R = {
+        ready: false, ext: ext, useLut: floatOk, w: 0, h: 0, q: -1, lw: 0, lh: 0, fw: 0, fh: 0, landRow: 0, landEver: false,
+        ridgeJob: floatOk ? compile(gl, cfg.landVs, cfg.ridgeFs) : null,
+        landJob: compile(gl, cfg.landVs, floatOk ? cfg.landLutFs : cfg.landFs),
+        spriteJob: compile(gl, cfg.spriteVs, cfg.spriteFs),
+        ridge: null, land: null, sprite: null, ridgeTex: null, landTex: null, floatTex: null, atlasTex: null, textT0: -1
+      };
+      R.ridge = R.ridgeJob ? R.ridgeJob.p : null;
+      R.land = R.landJob.p;
+      R.sprite = R.spriteJob.p;
+    }
+    if (R.ready) return R;
+    var rOk = !R.ridgeJob || linked(gl, R.ridgeJob, R.ext);
+    var lOk = linked(gl, R.landJob, R.ext);
+    var sOk = linked(gl, R.spriteJob, R.ext);
+    if (!rOk || !lOk || !sOk) return false;
+    R.ready = true;
+    if (R.ridge) {
+      R.ridgeU = { size: gl.getUniformLocation(R.ridge, 'uSize'), asp: gl.getUniformLocation(R.ridge, 'uAsp'), seed: gl.getUniformLocation(R.ridge, 'uSeed') };
+      R.ridgeFbo = gl.createFramebuffer();
+    }
+    R.landU = {
+      size: gl.getUniformLocation(R.land, 'uSize'), asp: gl.getUniformLocation(R.land, 'uAsp'), hy: gl.getUniformLocation(R.land, 'uHy'),
+      seed: gl.getUniformLocation(R.land, 'uSeed'), layers: gl.getUniformLocation(R.land, 'uLayers'), ridge: gl.getUniformLocation(R.land, 'uRidge')
+    };
+    R.spriteU = {
+      size: gl.getUniformLocation(R.sprite, 'uSize'), fbo: gl.getUniformLocation(R.sprite, 'uFbo'),
+      atlas: gl.getUniformLocation(R.sprite, 'uAtlas'), land: gl.getUniformLocation(R.sprite, 'uLand')
+    };
+    R.emptyVao = gl.createVertexArray();
+    R.quads = new Float32Array(MAXQ * 54);
+    R.vao = gl.createVertexArray();
+    R.buf = gl.createBuffer();
+    gl.bindVertexArray(R.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, R.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, R.quads.byteLength, gl.DYNAMIC_DRAW);
+    var attrs = [['aPos', 2, 0], ['aUv', 2, 8], ['aP', 4, 16], ['aY', 1, 32]];
+    for (var i = 0; i < attrs.length; i++) {
+      var loc = gl.getAttribLocation(R.sprite, attrs[i][0]);
+      if (loc >= 0) {
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, attrs[i][1], gl.FLOAT, false, 36, attrs[i][2]);
+      }
+    }
+    gl.bindVertexArray(null);
+    R.landFbo = gl.createFramebuffer();
+    R.floatFbo = gl.createFramebuffer();
+    return R;
+  }
+  function paintLand(gl, R, all) {
+    var hzn = cfg.hzn;
+    var y0 = Math.max(0, Math.floor((1 - (hzn + 0.16)) * R.lh));
+    var y1 = Math.min(R.lh, Math.ceil((1 - (hzn - 0.31)) * R.lh));
+    var step = Math.ceil((y1 - y0) / LAND_STRIPS);
+    if (R.landRow === 0 && R.useLut && R.ridge && R.ridgeTex) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, R.ridgeFbo);
+      gl.viewport(0, 0, R.lw, 4);
+      gl.useProgram(R.ridge);
+      gl.uniform2f(R.ridgeU.size, R.lw, 4);
+      gl.uniform1f(R.ridgeU.asp, R.lw / R.lh);
+      gl.uniform1f(R.ridgeU.seed, 3);
+      gl.bindVertexArray(R.emptyVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, R.landFbo);
+    gl.viewport(0, 0, R.lw, R.lh);
+    if (R.landRow === 0) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+    gl.useProgram(R.land);
+    gl.uniform2f(R.landU.size, R.lw, R.lh);
+    gl.uniform1f(R.landU.asp, R.lw / R.lh);
+    gl.uniform1f(R.landU.hy, hzn);
+    gl.uniform1f(R.landU.seed, 3);
+    gl.uniform1i(R.landU.layers, 4);
+    if (R.useLut && R.ridgeTex && R.landU.ridge !== null) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, R.ridgeTex);
+      gl.uniform1i(R.landU.ridge, 0);
+    }
+    gl.bindVertexArray(R.emptyVao);
+    gl.enable(gl.SCISSOR_TEST);
+    do {
+      var top = y1 - R.landRow * step, bottom = Math.max(y0, top - step);
+      if (top > bottom) {
+        gl.scissor(0, bottom, R.lw, top - bottom);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      R.landRow++;
+    } while (all && R.landRow < LAND_STRIPS);
+    gl.disable(gl.SCISSOR_TEST);
+    if (R.landRow >= LAND_STRIPS) { R.landRow = -1; R.landEver = true; }
+  }
+  function layoutColumns(buf, meta, t, W, H, par, fade) {
+    var f = 0.95 * Math.min(H, W * 0.78), hy = H * cfg.hzn;
+    var Zf = 13, Zn = 1.12, K = 0.05, X0 = 0.5, YT = -0.9, TOP = H * 0.19;
+    var Q = quiet;
+    var VX = Math.min(Math.max(0.6, Q[0] + Q[2] * 0.94 - X0 * f / (3.2 * W)), (W - 50 - X0 * f / 1.45) / W);
+    var span = Math.log(Zf / Zn) / K;
+    var q = cfg.queue;
+    var tt = t + q.starts[cfg.day % q.starts.length] + Math.log(Zf / 1.7) / K;
+    var period = q.period, slots = q.slots;
+    itemsScratch.length = 0;
+    for (var c = Math.floor((tt - span) / period) - 1; c <= Math.floor(tt / period); c++) {
+      for (var i = 0; i < slots.length; i++) {
+        var a = tt - (c * period + slots[i].t);
+        if (a >= 0 && a <= span) itemsScratch.push([Zf * Math.exp(-K * a), slots[i]]);
+      }
+    }
+    itemsScratch.sort(function (A, B) { return A[0] - B[0]; });
+    occScratch.length = 0;
+    var nq = 0;
+    var CX = [-1, 1, 1, -1, 1, -1], CY = [-1, -1, 1, -1, 1, 1];
+    function push(x, y, s, gi, dens, lod, seal, halo, rot, asp, yld) {
+      var sy = s * asp;
+      if (nq >= MAXQ || gi < 0 || dens < 0.004 || s < 0.45) return;
+      if (x < -s * 1.5 || x > W + s * 1.5 || y < -Math.abs(sy) * 1.5 || y > H + Math.abs(sy) * 1.5) return;
+      var G = meta.uv[gi];
+      if (!G) return;
+      var co = Math.cos(rot), si = Math.sin(rot);
+      var o = nq * 54;
+      for (var k = 0; k < 6; k++) {
+        var a = CX[k] * s, b = CY[k] * sy;
+        buf[o++] = x + a * co - b * si;
+        buf[o++] = y + a * si + b * co;
+        buf[o++] = G[0] + (CX[k] + 1) * 0.5 * G[2];
+        buf[o++] = G[1] + (CY[k] + 1) * 0.5 * G[2];
+        buf[o++] = dens; buf[o++] = lod; buf[o++] = seal; buf[o++] = halo; buf[o++] = yld;
+      }
+      nq++;
+    }
+    function glyph(ch) {
+      var g = meta.ix[ch];
+      return g === undefined ? -1 : g;
+    }
+    function shadow(x, y) {
+      var v = 1;
+      for (var i = 0; i < occScratch.length; i++) {
+        var o = occScratch[i], d = Math.min(x - o[0], o[2] - x, y - o[1], o[3] - y);
+        if (d > -o[4]) v *= 1 - 0.92 * Math.min(1, Math.max(0, (d + o[4]) / (o[4] * 2)));
+      }
+      return v;
+    }
+    for (var n = 0; n < itemsScratch.length; n++) {
+      var Z = itemsScratch[n][0], s = itemsScratch[n][1], ln = s.l || s.sig;
+      var S = s.cu * f / Z, x = W * VX + (X0 - par[0] * 0.08) * f / Z;
+      var top = Math.max(TOP, hy + YT * f / Z) + (Math.sin(t * 0.2 + s.pi * 1.7) * 0.008 - par[1] * 0.04) * f / Z;
+      var dens0 = 0.5 * Math.exp(-(Z - 1) / 3.4) * sm(Zn, 1.45, Z) * (1 - sm(Zf - 4, Zf, Z)) * fade;
+      var lod = sm(4, Zf, Z) * 1.1, yl = sm(2, 4.5, Z);
+      var cs = s.sig ? S * 0.72 : S, y0 = s.sig ? top + S * 1.14 * 1.1 : top;
+      var oc = 1;
+      if (occScratch.length) {
+        var m = 0;
+        for (var j = 0; j < ln.length; j++) m += shadow(x, y0 + (j + 0.5) * cs * 1.14);
+        oc = Math.pow(m / ln.length, 2.5);
+      }
+      var y1 = y0 + ln.length * cs * 1.14, qy = Q[1] * H;
+      var qd = Math.hypot((x - Q[0] * W) / (Q[2] * W), (Math.min(y1, Math.max(y0, qy)) - qy) / (Q[3] * H));
+      var dens = dens0 * oc * (0.12 + 0.88 * sm(0.79, 0.94, qd)) * (s.sig ? 0.85 : 1);
+      if (dens < 0.004) continue;
+      for (var ji = 0; ji < ln.length; ji++) {
+        push(x + (hash(ji, s.pi) - 0.5) * cs * 0.08, y0 + (ji + 0.5) * cs * 1.14, cs * 0.56, glyph(ln[ji]), dens, lod, 0,
+          s.sig ? 0.1 : Z < 2 ? 0.3 : 0.12, (hash(ji + 1, s.pi) - 0.5) * (s.sig ? 0.03 : 0.07), 1, yl);
+      }
+      if (s.sig) {
+        push(x, y1 + cs * 0.75, cs * 0.5, meta.seals[s.pi & 3], Math.min(1, dens * 2.6), lod, 1, 0, 0, 1, yl);
+      } else {
+        var wl = hy + 0.07 * f / Z;
+        for (var ri = 0; ri < ln.length; ri++) {
+          var ry = 2 * wl - (y0 + (ri + 0.5) * S * 1.14);
+          if (ry < wl) continue;
+          push(x + Math.sin(ry * 0.045 - t * 1.3) * S * 0.06, ry, S * 0.56, glyph(ln[ri]),
+            dens * 0.17 * (1 - sm(0, H * 0.22, ry - wl)) * (0.65 + 0.35 * Math.sin(ry * 0.21 - t * 0.9)), lod + 1.5, 0, 0,
+            (hash(ri + 1, s.pi) - 0.5) * 0.07, -1.06, yl);
+        }
+      }
+      occScratch.push([x - cs * 0.7, y0 - cs * 0.6, x + cs * 0.7, y0 + (ln.length + (s.sig ? 1.6 : 0.4)) * cs * 1.14, cs * 0.4]);
+    }
+    return nq;
+  }
+
+  return {
+    onAux: function (gl, data) {
+      if (!data || typeof data !== 'object') return;
+      if (data.kind === 'config') {
+        cfg = data;
+      } else if (data.kind === 'quiet' && Array.isArray(data.quiet) && data.quiet.length === 4) {
+        quiet = data.quiet;
+      } else if (data.kind === 'atlas' && data.bitmap) {
+        var ixMap = Object.create(null);
+        if (Array.isArray(data.ix)) {
+          for (var i = 0; i < data.ix.length; i++) ixMap[data.ix[i][0]] = data.ix[i][1];
+        }
+        atlasMeta = { uv: data.uv || [], ix: ixMap, seals: data.seals || [] };
+        if (gl) {
+          var t = makeTex(gl, R ? R.atlasTex : null, 0, 0, data.bitmap);
+          if (R) { R.atlasTex = t; R.textT0 = -1; }
+          else { atlasMeta.pendingTex = t; }
+        }
+      }
+    },
+    warmup: function (gl, mode) {
+      if (mode === 'light') ensureGpu(gl);
+    },
+    run: function (gl, frame) {
+      if (frame.mode !== 'light') return null;
+      var g = ensureGpu(gl);
+      if (g === false || !g) return false;
+      if (atlasMeta && atlasMeta.pendingTex && !g.atlasTex) {
+        g.atlasTex = atlasMeta.pendingTex;
+        atlasMeta.pendingTex = null;
+        g.textT0 = frame.time;
+      }
+      var w = frame.w, h = frame.h;
+      var q = typeof frame.quality === 'number' ? Math.max(0, Math.min(3, Math.round(frame.quality))) : 2;
+      if (g.w !== w || g.h !== h || g.q !== q || !g.landTex || !g.floatTex) {
+        var budget = LAND_BUDGET[q], lScale = LAND_SCALE[q], fScale = FLOAT_SCALE[q];
+        var edgeCap = 4096 / Math.max(1, w, h);
+        var k = Math.min(1, lScale, edgeCap, Math.sqrt(budget / Math.max(1, w * h)));
+        g.w = w; g.h = h; g.q = q;
+        g.lw = Math.max(1, Math.round(w * k));
+        g.lh = Math.max(1, Math.round(h * k));
+        g.fw = Math.max(1, Math.round(g.lw * fScale));
+        g.fh = Math.max(1, Math.round(g.lh * fScale));
+        if (g.useLut) {
+          if (!g.ridgeTex) g.ridgeTex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, g.ridgeTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, g.lw, 4, 0, gl.RGBA, gl.HALF_FLOAT, null);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          bindTarget(gl, g.ridgeFbo, g.ridgeTex);
+        }
+        g.landTex = makeTex(gl, g.landTex, g.lw, g.lh, null);
+        bindTarget(gl, g.landFbo, g.landTex);
+        g.floatTex = makeTex(gl, g.floatTex, g.fw, g.fh, null);
+        bindTarget(gl, g.floatFbo, g.floatTex);
+        g.landRow = 0;
+      }
+      if (g.landRow >= 0) paintLand(gl, g, frame.still || g.landEver);
+      if (g.landRow >= 0) {
+        gl.bindVertexArray(null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return false;
+      }
+      var pAlpha = typeof frame.poetryAlpha === 'number' ? frame.poetryAlpha : 1;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, g.floatFbo);
+      gl.viewport(0, 0, g.fw, g.fh);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (pAlpha > 0.005 && atlasMeta && g.atlasTex) {
+        if (g.textT0 < 0 || frame.time < g.textT0) g.textT0 = frame.time;
+        var safeDpr = Math.max(0.25, frame.dpr || 1);
+        var fade = (frame.still ? 1 : sm(0, 1.6, frame.time - g.textT0)) * pAlpha;
+        var mx = frame.mouse ? Math.max(-0.5, Math.min(0.5, frame.mouse.x - 0.5)) : 0;
+        var my = frame.mouse ? Math.max(-0.5, Math.min(0.5, 0.5 - frame.mouse.y)) : 0;
+        var n = layoutColumns(g.quads, atlasMeta, frame.time, w / safeDpr, h / safeDpr, [mx, my], fade);
+        if (n) {
+          gl.useProgram(g.sprite);
+          gl.bindVertexArray(g.vao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, g.buf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.quads, 0, n * 54);
+          gl.uniform2f(g.spriteU.size, w / safeDpr, h / safeDpr);
+          gl.uniform2f(g.spriteU.fbo, g.fw, g.fh);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, g.atlasTex);
+          gl.uniform1i(g.spriteU.atlas, 0);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, g.landTex);
+          gl.uniform1i(g.spriteU.land, 1);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE);
+          gl.drawArrays(gl.TRIANGLES, 0, n * 6);
+          gl.disable(gl.BLEND);
+        }
+      }
+      gl.bindVertexArray(null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { uLand: g.landTex, uFloat: g.floatTex };
+    },
+    release: function (gl) {
+      if (!R || !gl) return;
+      try {
+        var ts = [R.ridgeTex, R.landTex, R.floatTex, R.atlasTex];
+        for (var i = 0; i < ts.length; i++) if (ts[i]) gl.deleteTexture(ts[i]);
+        var fs = [R.ridgeFbo, R.landFbo, R.floatFbo];
+        for (var j = 0; j < fs.length; j++) if (fs[j]) gl.deleteFramebuffer(fs[j]);
+        if (R.vao) gl.deleteVertexArray(R.vao);
+        if (R.emptyVao) gl.deleteVertexArray(R.emptyVao);
+        if (R.buf) gl.deleteBuffer(R.buf);
+        if (R.ridge) gl.deleteProgram(R.ridge);
+        if (R.land) gl.deleteProgram(R.land);
+        if (R.sprite) gl.deleteProgram(R.sprite);
+      } catch (e) {}
+      R = null;
+    }
+  };
+}
+
+let xuanConfigPushed = false;
+let xuanAtlasPushed = false;
+
+function pushXuanConfigToWorker() {
+  if (xuanConfigPushed || !sceneApi || typeof sceneApi.postAux !== 'function') return;
+  xuanConfigPushed = true;
+  sceneApi.postAux('xuanConfig', {
+    payload: {
+      kind: 'config',
+      landVs: XUAN_LAND_VERTEX,
+      ridgeFs: XUAN_RIDGE_FRAGMENT,
+      landLutFs: XUAN_LAND_LUT_FRAGMENT,
+      landFs: XUAN_LAND_FRAGMENT,
+      spriteVs: XUAN_SPRITE_VERTEX,
+      spriteFs: XUAN_SPRITE_FRAGMENT,
+      hzn: XUAN_HZN,
+      day: XUAN_DAY,
+      queue: XUAN_QUEUE
+    }
+  });
+}
+
+function pushXuanAtlasToWorker() {
+  if (xuanAtlasPushed || xuanFont !== 2 || !sceneApi || typeof sceneApi.postAux !== 'function') return;
+  if (!xuanAtlas) xuanAtlas = (win && win.__agXuanAtlas) || xuanBuildAtlas();
+  if (!xuanAtlas || !xuanAtlas.canvas) return;
+  xuanAtlasPushed = true;
+  sceneApi.postAux('xuanAtlas', {
+    source: xuanAtlas.canvas,
+    bitmapOpts: { imageOrientation: 'none', premultiplyAlpha: 'none' },
+    payload: {
+      kind: 'atlas',
+      uv: xuanAtlas.uv,
+      ix: Array.from(xuanAtlas.ix.entries()),
+      seals: xuanAtlas.seals
+    }
+  });
+}
+
 return createLiveScene(ctx, {
   id: 'washi',
   artTime: 524,
   idleMs: function (mode, q) { return mode === 'dark' && q > 0 ? 66 : 100; },
-  reuseOnResize: true,
   staticScale: 1.0,
+  canonicalSize: { w: 1920, h: 1080 },
+  framing: { minAspect: 1.25, maxAspect: 2.1, focalX: 0.5, focalY: 0.5 },
+  workerPrepass: xuanWorkerPrepass,
   warmup: function (gl, mode) { if (mode === 'light') xuanGpuFor(gl); },
   fragment: function (mode) { return mode === 'light' ? XUAN_FRAGMENT : SCROLL_FRAGMENT; },
   staticFragment: function (mode, q) {
@@ -2014,13 +2450,25 @@ return createLiveScene(ctx, {
   onSync: function (info, api) {
     sceneApi = api;
     if (info.plugin) return;
-    if (info.mode === 'light' && info.home) xuanSyncQuiet(info.main);
+    if (info.mode === 'light') {
+      pushXuanConfigToWorker();
+      xuanLoadFont();
+      pushXuanAtlasToWorker();
+      if (info.home) xuanSyncQuiet(info.main);
+    }
     syncHeroSeal();
   },
-  onMode: function (_mode, api) {
+  onMode: function (nextMode, api) {
     sceneApi = api;
+    if (nextMode === 'light') {
+      pushXuanConfigToWorker();
+      xuanLoadFont();
+      pushXuanAtlasToWorker();
+    }
   },
   onUnmount: function () {
+    xuanConfigPushed = false;
+    xuanAtlasPushed = false;
     clearExtras();
   }
 });

@@ -68,14 +68,25 @@ func CompileStudioPreviewTokensFromPacks(packs []ThemePack) string {
 		return ""
 	}
 	var b strings.Builder
-	writeMode := func(id, mode string, p ThemePalette, m ModePalette) {
+	writeMode := func(id, mode string, hasScene bool, p ThemePalette, m ModePalette) {
 		composer := m.Surfaces.Composer
-		veil, veilEnd := m.Veil.Shell, m.Veil.ShellEnd
-		sbSel, sbRaised := m.ArtChrome.SbSelected, m.ArtChrome.SbRaised
+		hasModeBackdrop := hasScene || strings.TrimSpace(m.Wallpaper) != ""
+		veil := "100%"
+		veilEnd := "100%"
+		if hasModeBackdrop {
+			veil = fmt.Sprintf("%d%%", m.Backdrop.Chrome)
+			veilEnd = fmt.Sprintf("%d%%", m.Backdrop.ChromeEnd)
+		}
+		sbSel := fmt.Sprintf("color-mix(in srgb, %s %s, transparent)", m.Ink.Foreground, map[string]string{"light": "11%", "dark": "14%"}[mode])
+		sbRaised := fmt.Sprintf("color-mix(in srgb, %s %s, transparent)", m.Ink.Foreground, map[string]string{"light": "8%", "dark": "10%"}[mode])
 		sendBg, sendFg := m.Controls.SendBg, m.Controls.SendFg
 		border, hairline := m.Borders.Border, m.Borders.Hairline
 		crestBg, crestImg := m.Crest.Bg, m.Crest.Image
 		b.WriteString(".ag-st-stage[data-scene-theme=\"")
+		b.WriteString(id)
+		b.WriteString("\"][data-scene-mode=\"")
+		b.WriteString(mode)
+		b.WriteString("\"],\n.ag-st-pv-stage[data-scene-theme=\"")
 		b.WriteString(id)
 		b.WriteString("\"][data-scene-mode=\"")
 		b.WriteString(mode)
@@ -93,8 +104,8 @@ func CompileStudioPreviewTokensFromPacks(packs []ThemePack) string {
 		b.WriteString("  --sk-send-fg: " + sendFg + ";\n")
 		b.WriteString("  --sk-veil: " + veil + ";\n")
 		b.WriteString("  --sk-veil-end: " + veilEnd + ";\n")
-		if v := strings.TrimSpace(m.ArtChrome.VeilGradient); v != "" {
-			b.WriteString("  --sk-veil-bg: " + v + ";\n")
+		if v := strings.TrimSpace(m.Wallpaper); v != "" {
+			b.WriteString("  --sk-wallpaper: " + v + ";\n")
 		}
 		b.WriteString("  --sk-sb-sel: " + sbSel + ";\n")
 		b.WriteString("  --sk-sb-raised: " + sbRaised + ";\n")
@@ -125,8 +136,8 @@ func CompileStudioPreviewTokensFromPacks(packs []ThemePack) string {
 		if pack.Palette == nil {
 			continue
 		}
-		writeMode(pack.Manifest.ID, "light", *pack.Palette, pack.Palette.Light)
-		writeMode(pack.Manifest.ID, "dark", *pack.Palette, pack.Palette.Dark)
+		writeMode(pack.Manifest.ID, "light", pack.Manifest.HasScene, *pack.Palette, pack.Palette.Light)
+		writeMode(pack.Manifest.ID, "dark", pack.Manifest.HasScene, *pack.Palette, pack.Palette.Dark)
 	}
 	return b.String()
 }

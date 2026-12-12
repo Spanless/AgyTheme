@@ -1,237 +1,336 @@
-/* Scene-art surfaces: theme hooks bake one full-window still into --ag-scene-art and flag
-   html[data-ag-scene-art]. The live home canvas renders its sub-rect via uView in the same 100vw x 100vh
-   coordinate space; scroll attachment + --ag-sidebar-art-pos keep chrome aligned while keeping compositor scrolling. */
+/* Unified Single-Canvas Backdrop (Layer 0) & Pure Transparent Floating Surfaces (Layer 1)
+   - Layer 0: ONE persistent full-window <canvas data-ag-scene-bg="1"> in .agy-inset-shell (z-index: -2).
+     The off-thread 3-stage GPU compositor renders the wallpaper/live scene, 1/4-res GPU Gaussian blur,
+     topbar/sidebar chrome veil, rounded SDF main/side panes, adaptive Plan A/B reading sanctuary,
+     and exact premultiplied alpha=0 punch-outs for any visible native Electron WebContentsView browser hole.
+   - Layer 1: Chrome (.bg-sidebar, topbar) and content panes ([data-main-content-body], [data-side-panel-body])
+     simply stay transparent once data-ag-canvas-stage="ready" — zero duplicate images, zero backdrop-filter, zero JS art-pos.
+   - Layer 2: Dialogs, popovers, menus, Monaco, and Xterm always restore 100% opaque palette surfaces. */
 
-html[data-ag-scene-art] {
-  --ag-art-veil-shell: 84%;
-  --ag-art-veil-shell-end: 72%;
-}
-
-html[data-ag-scene-art][data-ag-theme-mode="dark"] {
-  --ag-art-veil-shell: 54%;
-  --ag-art-veil-shell-end: 30%;
-}
-
-/* Paint scene art once on .agy-inset-shell (or standalone .bg-sidebar); nested sidebars stay clear to avoid a (0,0) seam. */
-html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) body:not([data-has-browser-hole="true"]) :is(.agy-inset-shell, .bg-sidebar):not([data-has-browser-hole="true"], .agy-inset-shell .bg-sidebar, .bg-sidebar .bg-sidebar, [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
+/* ---- Layer 1: Transparent Floating Chrome & Content Panes over Single Live Canvas ---- */
+html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) .agy-inset-shell:not([data-has-browser-hole="true"]) {
   background-color: var(--shell, var(--sidebar)) !important;
-  background-image:
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--shell, var(--sidebar)) var(--ag-art-veil-shell), transparent) 0%,
-      color-mix(in srgb, var(--shell, var(--sidebar)) var(--ag-art-veil-shell), transparent) 38%,
-      color-mix(in srgb, var(--shell, var(--sidebar)) var(--ag-art-veil-shell-end), transparent) 100%),
-    var(--ag-scene-art) !important;
-  background-size: 100vw 100vh, 100vw 100vh !important;
-  background-position: 0 0, 0 0 !important;
-  background-repeat: no-repeat !important;
-  background-attachment: scroll, scroll !important;
+  background-image: none !important;
 }
 
-html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) body:not([data-has-browser-hole="true"]) .bg-sidebar:not([data-has-browser-hole="true"], .agy-inset-shell .bg-sidebar, .bg-sidebar .bg-sidebar, [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
-  background-position: 0 0, var(--ag-sidebar-art-pos, 0 0) !important;
-}
-
-html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) body:not([data-has-browser-hole="true"]) .agy-inset-shell:not([data-has-browser-hole="true"]) .bg-sidebar:not([data-has-browser-hole="true"], [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar, button, a, [data-selected="true"], [data-active="true"], .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"]) {
+/* Browser-hole safe: always keep body and shell transparent over native Electron WebContentsView,
+   even under prefers-reduced-transparency, while Layer 0 punches alpha=0 inside visible holes. */
+html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) body[data-has-browser-hole="true"],
+html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) body[data-has-browser-hole="true"] :is(.agy-shell, .agy-inset-shell) {
   background-color: transparent !important;
   background-image: none !important;
 }
 
-/* Clear nested shell-canvas titlebar action and window-control reserve wrappers so .agy-inset-shell scene art extends seamlessly to the top-right edge. */
-html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) body:not([data-has-browser-hole="true"]) .agy-inset-shell:not([data-has-browser-hole="true"]) :is(.bg-\[var\(--shell-canvas\)\], [data-testid="window-controls-reserve"]):not([data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-main-content-body] *, [data-side-panel-body] *, .bg-popover *, [role="menu"] *) {
-  background-color: transparent !important;
-  background-image: none !important;
-}
-
-/* Harmonize top titlebar & sidebar secondary/muted interactive chips over painted scene art (all scene-art themes),
-   mirroring Tailwind v4 --color-* aliases and restoring solid palette tokens on opaque content/overlay scopes. */
-html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) body:not([data-has-browser-hole="true"]) .agy-inset-shell:not([data-has-browser-hole="true"]) {
-  --secondary: var(--ag-art-chrome-secondary, color-mix(in srgb, var(--foreground) 8.5%, transparent));
-  --color-secondary: var(--ag-art-chrome-secondary, color-mix(in srgb, var(--foreground) 8.5%, transparent));
-  --muted: var(--ag-art-chrome-muted, color-mix(in srgb, var(--foreground) 5.5%, transparent));
-  --color-muted: var(--ag-art-chrome-muted, color-mix(in srgb, var(--foreground) 5.5%, transparent));
-}
-
-html[data-ag-scene-art][data-ag-theme-mode="dark"]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) body:not([data-has-browser-hole="true"]) .agy-inset-shell:not([data-has-browser-hole="true"]),
-html[data-ag-scene-art]:not([data-ag-theme-mode="light"], [data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) :is(body.dark, body.theme-dark):not([data-has-browser-hole="true"]) .agy-inset-shell:not([data-has-browser-hole="true"]) {
-  --secondary: var(--ag-art-chrome-secondary, color-mix(in srgb, var(--foreground) 9.5%, transparent));
-  --color-secondary: var(--ag-art-chrome-secondary, color-mix(in srgb, var(--foreground) 9.5%, transparent));
-  --muted: var(--ag-art-chrome-muted, color-mix(in srgb, var(--foreground) 6%, transparent));
-  --color-muted: var(--ag-art-chrome-muted, color-mix(in srgb, var(--foreground) 6%, transparent));
-}
-
-/* Canonical portal/overlay solid-token restore (non-cyclic fallbacks prevent IACVT if tokens briefly unmount). */
-html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) :is(.agy-inset-shell, .bg-sidebar) :is(
-  [data-main-content-body], [data-side-panel-body],
-  [role="dialog"], [role="alertdialog"],
-  [data-base-ui-portal], [data-floating-ui-portal], [data-radix-popper-content-wrapper],
-  [data-testid="model-selector-panel"],
-  [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-tooltip-popup],
-  [data-radix-menu-content], [data-radix-popover-content],
-  [role="menu"], [role="listbox"], [role="tooltip"], .compact-tooltip,
-  .bg-popover, .agy-overlay, .surface-opaque, .agy-fastpick, .quick-input-widget,
-  .toast-viewport, [role="status"], [role="alert"],
-  .monaco-editor, .xterm
-) {
-  --secondary: var(--ag-solid-secondary, color-mix(in srgb, var(--foreground) 8%, var(--background)));
-  --color-secondary: var(--ag-solid-secondary, color-mix(in srgb, var(--foreground) 8%, var(--background)));
-  --muted: var(--ag-solid-muted, color-mix(in srgb, var(--foreground) 5%, var(--background)));
-  --color-muted: var(--ag-solid-muted, color-mix(in srgb, var(--foreground) 5%, var(--background)));
-}
-
-/* Host already fades .agy-aux-tab-title via mask-image; clearing .agy-hover-actions prevents double-alpha banding on translucent tabs. */
-html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) .agy-inset-shell .agy-aux-tab > .agy-hover-actions {
-  background: transparent !important;
-}
-
-html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) .bg-sidebar .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar, button, a, [data-selected="true"], [data-active="true"], .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"]),
-html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) [data-testid="conversation-list-sidebar"] .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar, button, a, [data-selected="true"], [data-active="true"], .sticky, [style*="position: sticky"], [style*="position:sticky"]) {
-  background-color: transparent !important;
-  background-image: none !important;
-}
-
-/* Chromium 133+ scroll-state query: sticky sidebar headers stay transparent at rest and take a frosted veil only when stuck. */
-html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) :is(.agy-inset-shell, .bg-sidebar) .bg-sidebar:is(.sticky, [style*="position: sticky"], [style*="position:sticky"]):not(button, a, [data-selected="true"], [data-active="true"], [data-has-browser-hole="true"], [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
-  container-type: scroll-state;
-  isolation: isolate;
-  background-color: transparent !important;
-  background-image: none !important;
-}
-
-@container scroll-state(stuck: top) {
-  html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) :is(.agy-inset-shell, .bg-sidebar) .bg-sidebar:is(.sticky, [style*="position: sticky"], [style*="position:sticky"]):not(button, a, [data-selected="true"], [data-active="true"], [data-has-browser-hole="true"], [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
-    & > :only-child {
-      background-color: var(--ag-art-sb-stuck, color-mix(in srgb, var(--sidebar) 76%, transparent)) !important;
-      backdrop-filter: blur(8px) saturate(1.08);
-      -webkit-backdrop-filter: blur(8px) saturate(1.08);
-      border-radius: 6px;
-    }
-
-    & > :not(:only-child) {
-      background-color: var(--ag-art-sb-stuck, color-mix(in srgb, var(--sidebar) 88%, transparent)) !important;
-      border-radius: 6px;
-    }
-  }
-}
-
-html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) .bg-sidebar .bg-sidebar:is(.fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"]):not(button, a, [data-selected="true"], [data-active="true"], [data-has-browser-hole="true"], [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar, [data-testid="conversation-list-sidebar"] *, [style*="translateY"]) {
-  background-color: var(--sidebar) !important;
-  background-image: none !important;
-}
-
-/* Harmonize interactive sidebar controls over painted scene-art with borderless per-theme tonal blocks.
-   Mirror Tailwind v4 --color-* aliases because :root binds them before descendant overrides take effect. */
-html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
-  --sidebar-muted: var(--ag-art-sb-hover, color-mix(in srgb, var(--foreground) 5.5%, transparent));
-  --color-sidebar-muted: var(--ag-art-sb-hover, color-mix(in srgb, var(--foreground) 5.5%, transparent));
-  --sidebar-secondary: var(--ag-art-sb-selected, color-mix(in srgb, var(--foreground) 11%, transparent));
-  --color-sidebar-secondary: var(--ag-art-sb-selected, color-mix(in srgb, var(--foreground) 11%, transparent));
-  --ag-sidebar-hover-bg: var(--ag-art-sb-hover, color-mix(in srgb, var(--foreground) 5.5%, transparent));
-  --ag-sidebar-selected-bg: var(--ag-art-sb-selected, color-mix(in srgb, var(--foreground) 11%, transparent));
-
-  & :is(
-    [data-testid="conversation-row-sidebar"][data-selected="true"],
-    .agy-sidebar-row[data-selected="true"],
-    .agy-sidebar-raised:not([data-testid="new-conversation-button"]),
-    [data-testid="sidebar-navigation-items"] :is([data-active="true"], [data-selected="true"], [aria-current="page"]):not([data-testid="new-conversation-button"])
-  ) {
-    background-color: var(--ag-art-sb-selected, color-mix(in srgb, var(--foreground) 11%, transparent)) !important;
-    border-color: transparent !important;
+@media not (prefers-reduced-transparency: reduce) {
+  /* Split browser-hole transparency selectors individually (avoid shared :is() specificity inflation)
+     and exclude all Layer-2 portals, dialogs, popups, editors, terminals, and composer islands. */
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) body[data-has-browser-hole="true"] .browser-hole-opaque:not([data-has-browser-hole="true"], [data-browser-hole]:not([data-browser-hole="false"]), [data-main-content-body] *, [data-side-panel-body] *, [role="dialog"], [role="dialog"] *, [role="alertdialog"], [role="alertdialog"] *, [data-base-ui-portal], [data-base-ui-portal] *, [data-floating-ui-portal], [data-floating-ui-portal] *, [data-radix-popper-content-wrapper], [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"], [data-testid="model-selector-panel"] *, [data-select-popup], [data-select-popup] *, [data-menu-popup], [data-menu-popup] *, [data-popover-popup], [data-popover-popup] *, [data-hover-card-popup], [data-hover-card-popup] *, [data-tooltip-popup], [data-tooltip-popup] *, [data-radix-menu-content], [data-radix-menu-content] *, [data-radix-popover-content], [data-radix-popover-content] *, [role="menu"], [role="menu"] *, [role="listbox"], [role="listbox"] *, [role="tooltip"], [role="tooltip"] *, .compact-tooltip, .compact-tooltip *, .bg-popover, .bg-popover *, .agy-overlay, .agy-overlay *, .surface-opaque, .surface-opaque *, .agy-fastpick, .agy-fastpick *, .quick-input-widget, .quick-input-widget *, .toast-viewport, .toast-viewport *, .metrics-tooltip, .metrics-tooltip *, .monaco-editor, .monaco-editor *, .xterm, .xterm *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *, .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"], .sticky, [style*="position: sticky"], [style*="position:sticky"]),
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) body[data-has-browser-hole="true"] .agy-inset-shell .agy-sheet[data-sheet-inset] .browser-hole-opaque:not([data-has-browser-hole="true"], [data-browser-hole]:not([data-browser-hole="false"]), [data-main-content-body] *, [data-side-panel-body] *, [role="dialog"], [role="dialog"] *, [role="alertdialog"], [role="alertdialog"] *, [data-base-ui-portal], [data-base-ui-portal] *, [data-floating-ui-portal], [data-floating-ui-portal] *, [data-radix-popper-content-wrapper], [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"], [data-testid="model-selector-panel"] *, [data-select-popup], [data-select-popup] *, [data-menu-popup], [data-menu-popup] *, [data-popover-popup], [data-popover-popup] *, [data-hover-card-popup], [data-hover-card-popup] *, [data-tooltip-popup], [data-tooltip-popup] *, [data-radix-menu-content], [data-radix-menu-content] *, [data-radix-popover-content], [data-radix-popover-content] *, [role="menu"], [role="menu"] *, [role="listbox"], [role="listbox"] *, [role="tooltip"], [role="tooltip"] *, .compact-tooltip, .compact-tooltip *, .bg-popover, .bg-popover *, .agy-overlay, .agy-overlay *, .surface-opaque, .surface-opaque *, .agy-fastpick, .agy-fastpick *, .quick-input-widget, .quick-input-widget *, .toast-viewport, .toast-viewport *, .metrics-tooltip, .metrics-tooltip *, .monaco-editor, .monaco-editor *, .xterm, .xterm *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *, .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"], .sticky, [style*="position: sticky"], [style*="position:sticky"]),
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) body[data-has-browser-hole="true"] .agy-inset-shell .agy-sheet[data-sheet-inset] [data-side-panel-strip]:not([data-has-browser-hole="true"]),
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) body[data-has-browser-hole="true"] .agy-inset-shell .agy-sheet[data-sheet-inset] [data-main-content-header]:not([data-has-browser-hole="true"]),
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) body[data-has-browser-hole="true"] .agy-inset-shell > [data-split-root] > [data-split-sash],
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) body[data-has-browser-hole="true"] [data-split-sash],
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) body[data-has-browser-hole="true"] [data-pane-id]:not([data-has-browser-hole="true"]),
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) body[data-has-browser-hole="true"] [data-split-panes] .agy-sheet[data-sheet-inset] :is([data-tiling-pane], [data-tiling-pane] > [data-pane-id]):not([data-has-browser-hole="true"]),
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) body[data-has-browser-hole="true"] [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane] > [data-pane-id] > :first-child:not([data-has-browser-hole="true"], [data-browser-hole]:not([data-browser-hole="false"]), [role="dialog"], [role="alertdialog"], [data-base-ui-portal], [data-floating-ui-portal], [data-radix-popper-content-wrapper], [data-testid="model-selector-panel"], [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-tooltip-popup], [data-radix-menu-content], [data-radix-popover-content], [role="menu"], [role="listbox"], [role="tooltip"], .compact-tooltip, .bg-popover, .agy-overlay, .surface-opaque, .agy-fastpick, .quick-input-widget, .toast-viewport, .metrics-tooltip, .monaco-editor, .xterm, .surface-composer, [id="antigravity.agentSidePanelInputBox"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"], .sticky, [style*="position: sticky"], [style*="position:sticky"]),
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) body[data-has-browser-hole="true"] .browser-hole-ancestor[data-has-browser-hole="true"] > :not([data-has-browser-hole="true"], [data-browser-hole]:not([data-browser-hole="false"]), [role="dialog"], [role="alertdialog"], [data-base-ui-portal], [data-floating-ui-portal], [data-radix-popper-content-wrapper], [data-testid="model-selector-panel"], [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-tooltip-popup], [data-radix-menu-content], [data-radix-popover-content], [role="menu"], [role="listbox"], [role="tooltip"], .compact-tooltip, .bg-popover, .agy-overlay, .surface-opaque, .agy-fastpick, .quick-input-widget, .toast-viewport, .metrics-tooltip, .monaco-editor, .xterm, .surface-composer, [id="antigravity.agentSidePanelInputBox"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"], .sticky, [style*="position: sticky"], [style*="position:sticky"]) {
+    background-color: transparent !important;
+    background-image: none !important;
     box-shadow: none !important;
   }
 
-  & [data-testid="new-conversation-button"] {
-    background-color: var(--ag-art-sb-raised, color-mix(in srgb, var(--foreground) 8.5%, transparent)) !important;
-    border-color: transparent !important;
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) body[data-has-browser-hole="true"] .agy-sheet[data-sheet-inset] :is([data-main-content-body], [data-side-panel-body]) {
+    background-color: transparent !important;
+    background-image: none !important;
     box-shadow: none !important;
+    clip-path: none !important;
+  }
+
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) .agy-inset-shell .bg-sidebar:not([data-has-browser-hole="true"], [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar, button, a, [data-selected="true"], [data-active="true"], .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"]) {
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) .agy-inset-shell :is(.bg-\[var\(--shell-canvas\)\], [data-testid="window-controls-reserve"]):not([data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-main-content-body] *, [data-side-panel-body] *, .bg-popover *, [role="menu"] *) {
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is([data-main-content-body], [data-side-panel-body]) {
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+
+  /* ---- Universal Translucent Sub-Containers & Borderless Tonal Cards over Wallpaper ---- */
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-backdrop-style="off"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.bg-background, .bg-content, [class*="bg-background/"]):not([data-has-browser-hole="true"], [role="dialog"], [role="dialog"] *, [role="alertdialog"], [role="alertdialog"] *, [data-base-ui-portal], [data-base-ui-portal] *, [data-floating-ui-portal], [data-floating-ui-portal] *, [data-radix-popper-content-wrapper], [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"], [data-testid="model-selector-panel"] *, [data-select-popup], [data-select-popup] *, [data-menu-popup], [data-menu-popup] *, [data-popover-popup], [data-popover-popup] *, [data-hover-card-popup], [data-hover-card-popup] *, [data-tooltip-popup], [data-tooltip-popup] *, [data-radix-menu-content], [data-radix-menu-content] *, [data-radix-popover-content], [data-radix-popover-content] *, [role="menu"], [role="menu"] *, [role="listbox"], [role="listbox"] *, [role="tooltip"], [role="tooltip"] *, .compact-tooltip, .compact-tooltip *, .bg-popover, .bg-popover *, .agy-overlay, .agy-overlay *, .surface-opaque, .surface-opaque *, .agy-fastpick, .agy-fastpick *, .quick-input-widget, .quick-input-widget *, .toast-viewport, .toast-viewport *, .metrics-tooltip, .metrics-tooltip *, .monaco-editor, .monaco-editor *, .xterm, .xterm *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *, .sticky.top-0.bg-background *, button, a, .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"]) {
+    background-color: transparent !important;
+  }
+
+  /* Replace host opaque bottom scrim with smooth mask-image feathering so scrolled text melts into Layer 0. */
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-backdrop-style="off"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) [data-main-content-body]:not([data-has-browser-hole="true"]) [style*="linear-gradient(to top, var(--background)"] {
+    background: none !important;
+  }
+
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-backdrop-style="off"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) [data-main-content-body]:not([data-has-browser-hole="true"]) [data-testid="autoscroll-viewport"]:not([style*="mask-image: linear-gradient"]) {
+    mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 48px), transparent 100%) !important;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 48px), transparent 100%) !important;
+  }
+
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-backdrop-style="off"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) [data-main-content-body]:not([data-has-browser-hole="true"]) [data-testid="autoscroll-viewport"][style*="mask-image: linear-gradient"] {
+    mask-image: linear-gradient(to bottom, transparent 0px, #000 28px, #000 calc(100% - 48px), transparent 100%) !important;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 28px, #000 calc(100% - 48px), transparent 100%) !important;
+  }
+
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-backdrop-style="off"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) [data-main-content-body]:not([data-has-browser-hole="true"]) [data-testid="conversation-row-history"] .agy-row-actions::before {
+    content: none !important;
+    display: none !important;
+    background: transparent !important;
+  }
+
+  /* Sticky headers inside main & side panes: borderless tonal rest, solid translucent surface only when stuck. */
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-backdrop-style="off"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) .sticky.top-0.bg-background:not([role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, [data-select-popup] *, [data-menu-popup] *, [data-popover-popup] *, [data-hover-card-popup] *, [data-radix-menu-content] *, [data-radix-popover-content] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .surface-opaque *, .agy-fastpick *, .quick-input-widget *, .monaco-editor *, .xterm *) {
+    container-type: scroll-state;
+    isolation: isolate;
+    background-color: color-mix(in srgb, var(--foreground) 4.2%, transparent) !important;
+    border-bottom-color: transparent !important;
 
     &:hover {
-      background-color: var(--ag-art-sb-raised-hover, color-mix(in srgb, var(--foreground) 13.5%, transparent)) !important;
+      background-color: color-mix(in srgb, var(--foreground) 8%, transparent) !important;
+    }
+
+    & > * {
+      background-color: transparent !important;
+      border-bottom-color: transparent !important;
+    }
+  }
+
+  @container scroll-state(stuck: top) {
+    html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-backdrop-style="off"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) .sticky.top-0.bg-background:not([role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, [data-select-popup] *, [data-menu-popup] *, [data-popover-popup] *, [data-hover-card-popup] *, [data-radix-menu-content] *, [data-radix-popover-content] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .surface-opaque *, .agy-fastpick *, .quick-input-widget *, .monaco-editor *, .xterm *) {
+      & > :only-child,
+      & > :not(:only-child) {
+        background-color: color-mix(in srgb, var(--background) 90%, transparent) !important;
+      }
+    }
+  }
+
+  /* Translucent borderless tonal cards over Layer 0 canvas. */
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-backdrop-style="off"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.bg-card, [class*="bg-card/"]):not(.agy-user-bubble, [data-has-browser-hole="true"], [role="dialog"], [role="dialog"] *, [role="alertdialog"], [role="alertdialog"] *, [data-base-ui-portal], [data-base-ui-portal] *, [data-floating-ui-portal], [data-floating-ui-portal] *, [data-radix-popper-content-wrapper], [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"], [data-testid="model-selector-panel"] *, [data-select-popup], [data-select-popup] *, [data-menu-popup], [data-menu-popup] *, [data-popover-popup], [data-popover-popup] *, [data-hover-card-popup], [data-hover-card-popup] *, [data-tooltip-popup], [data-tooltip-popup] *, [data-radix-menu-content], [data-radix-menu-content] *, [data-radix-popover-content], [data-radix-popover-content] *, [role="menu"], [role="menu"] *, [role="listbox"], [role="listbox"] *, [role="tooltip"], [role="tooltip"] *, .compact-tooltip, .compact-tooltip *, .bg-popover, .bg-popover *, .agy-overlay, .agy-overlay *, .surface-opaque, .surface-opaque *, .agy-fastpick, .agy-fastpick *, .quick-input-widget, .quick-input-widget *, .toast-viewport, .toast-viewport *, .metrics-tooltip, .metrics-tooltip *, .monaco-editor, .monaco-editor *, .xterm, .xterm *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *, .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"]) {
+    background-color: color-mix(in srgb, var(--foreground) 5%, transparent) !important;
+    border-color: transparent !important;
+    --tw-ring-color: transparent !important;
+  }
+
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-backdrop-style="off"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) [data-main-content-body]:not([data-has-browser-hole="true"]) {
+    & [data-testid="changed-files-card-header"] {
+      background-color: color-mix(in srgb, var(--foreground) 5%, transparent) !important;
       border-color: transparent !important;
+
+      &:hover,
+      &.hover\:bg-muted:hover {
+        background-color: color-mix(in srgb, var(--foreground) 8.5%, transparent) !important;
+      }
+    }
+
+    & [data-testid="changed-files-card"] > div:not([data-testid="changed-files-card-header"]) > div {
+      background-color: color-mix(in srgb, var(--foreground) 3%, transparent) !important;
+      border-color: transparent !important;
+    }
+
+    & [data-testid="changed-files-card-review"] {
+      background-color: color-mix(in srgb, var(--foreground) 7.5%, transparent) !important;
+      border-color: transparent !important;
+
+      &:hover {
+        background-color: color-mix(in srgb, var(--foreground) 12.5%, transparent) !important;
+      }
+    }
+
+    & [data-testid="step-plan"] {
+      background-color: color-mix(in srgb, var(--foreground) 4.5%, transparent) !important;
+      border-color: transparent !important;
+    }
+  }
+
+  /* ---- Harmonized Translucent Chrome & Sidebar Interactive Tokens ---- */
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is(.agy-inset-shell, [data-main-content-body], [data-side-panel-body]) {
+    --secondary: color-mix(in srgb, var(--foreground) 8.5%, transparent);
+    --color-secondary: color-mix(in srgb, var(--foreground) 8.5%, transparent);
+    --muted: color-mix(in srgb, var(--foreground) 5.5%, transparent);
+    --color-muted: color-mix(in srgb, var(--foreground) 5.5%, transparent);
+  }
+
+  html[data-ag-theme][data-ag-canvas-stage="ready"][data-ag-theme-mode="dark"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is(.agy-inset-shell, [data-main-content-body], [data-side-panel-body]),
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-theme-mode="light"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :where(body):is(.dark, .theme-dark) :is(.agy-inset-shell, [data-main-content-body], [data-side-panel-body]) {
+    --secondary: color-mix(in srgb, var(--foreground) 9.5%, transparent);
+    --color-secondary: color-mix(in srgb, var(--foreground) 9.5%, transparent);
+    --muted: color-mix(in srgb, var(--foreground) 6%, transparent);
+    --color-muted: color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
+
+  /* Layer 2: Restore 100% solid palette tokens on all floating portals, dialogs, menus, editors, and terminals. */
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is(.agy-inset-shell, .bg-sidebar, [data-main-content-body], [data-side-panel-body]) :is(
+    [role="dialog"], [role="alertdialog"],
+    [data-base-ui-portal], [data-floating-ui-portal], [data-radix-popper-content-wrapper],
+    [data-testid="model-selector-panel"],
+    [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-tooltip-popup],
+    [data-radix-menu-content], [data-radix-popover-content],
+    [role="menu"], [role="listbox"], [role="tooltip"], .compact-tooltip, .metrics-tooltip,
+    .bg-popover, .agy-overlay, .surface-opaque, .agy-fastpick, .quick-input-widget,
+    .toast-viewport, [role="status"], [role="alert"],
+    .monaco-editor, .xterm
+  ) {
+    --secondary: var(--ag-solid-secondary, color-mix(in srgb, var(--foreground) 8%, var(--background)));
+    --color-secondary: var(--ag-solid-secondary, color-mix(in srgb, var(--foreground) 8%, var(--background)));
+    --muted: var(--ag-solid-muted, color-mix(in srgb, var(--foreground) 5%, var(--background)));
+    --color-muted: var(--ag-solid-muted, color-mix(in srgb, var(--foreground) 5%, var(--background)));
+  }
+
+  /* When backdrop style = "off", restore solid tokens inside main/side panes as well. */
+  html[data-ag-theme][data-ag-canvas-stage="ready"][data-ag-backdrop-style="off"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is([data-main-content-body], [data-side-panel-body]) {
+    --secondary: var(--ag-solid-secondary, color-mix(in srgb, var(--foreground) 8%, var(--background)));
+    --color-secondary: var(--ag-solid-secondary, color-mix(in srgb, var(--foreground) 8%, var(--background)));
+    --muted: var(--ag-solid-muted, color-mix(in srgb, var(--foreground) 5%, var(--background)));
+    --color-muted: var(--ag-solid-muted, color-mix(in srgb, var(--foreground) 5%, var(--background)));
+  }
+
+  /* Clear hover action backing on aux tabs over translucent shell. */
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) .agy-inset-shell .agy-aux-tab > .agy-hover-actions {
+    background: transparent !important;
+  }
+
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) .bg-sidebar .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar, button, a, [data-selected="true"], [data-active="true"], .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"]),
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) [data-testid="conversation-list-sidebar"] .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar, button, a, [data-selected="true"], [data-active="true"], .sticky, [style*="position: sticky"], [style*="position:sticky"]) {
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+
+  /* Sticky sidebar headers stay transparent at rest and take a quiet tonal surface only when stuck. */
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is(.agy-inset-shell, .bg-sidebar) .bg-sidebar:is(.sticky, [style*="position: sticky"], [style*="position:sticky"]):not(button, a, [data-selected="true"], [data-active="true"], [data-has-browser-hole="true"], [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
+    container-type: scroll-state;
+    isolation: isolate;
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+
+  @container scroll-state(stuck: top) {
+    html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is(.agy-inset-shell, .bg-sidebar) .bg-sidebar:is(.sticky, [style*="position: sticky"], [style*="position:sticky"]):not(button, a, [data-selected="true"], [data-active="true"], [data-has-browser-hole="true"], [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
+      & > :only-child,
+      & > :not(:only-child) {
+        background-color: color-mix(in srgb, var(--sidebar) 86%, transparent) !important;
+        border-radius: 6px;
+      }
+    }
+  }
+
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) .bg-sidebar .bg-sidebar:is(.fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"]):not(button, a, [data-selected="true"], [data-active="true"], [data-has-browser-hole="true"], [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar, [data-testid="conversation-list-sidebar"] *, [style*="translateY"]) {
+    background-color: var(--sidebar) !important;
+    background-image: none !important;
+  }
+
+  /* Harmonized borderless tonal sidebar rows over Layer 0 canvas. */
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
+    --sidebar-muted: color-mix(in srgb, var(--foreground) 5.5%, transparent);
+    --color-sidebar-muted: color-mix(in srgb, var(--foreground) 5.5%, transparent);
+    --sidebar-secondary: color-mix(in srgb, var(--foreground) 11%, transparent);
+    --color-sidebar-secondary: color-mix(in srgb, var(--foreground) 11%, transparent);
+    --ag-sidebar-hover-bg: color-mix(in srgb, var(--foreground) 5.5%, transparent);
+    --ag-sidebar-selected-bg: color-mix(in srgb, var(--foreground) 11%, transparent);
+
+    & :is(
+      [data-testid="conversation-row-sidebar"][data-selected="true"],
+      .agy-sidebar-row[data-selected="true"],
+      .agy-sidebar-raised:not([data-testid="new-conversation-button"]),
+      [data-testid="sidebar-navigation-items"] :is([data-active="true"], [data-selected="true"], [aria-current="page"]):not([data-testid="new-conversation-button"])
+    ) {
+      background-color: color-mix(in srgb, var(--foreground) 11%, transparent) !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+    }
+
+    & [data-testid="new-conversation-button"] {
+      background-color: color-mix(in srgb, var(--foreground) 8%, transparent) !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+
+      &:hover {
+        background-color: color-mix(in srgb, var(--foreground) 13%, transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+    }
+
+    & .agy-sidebar-row :is(.agy-row-actions:not([data-flow-actions="true"]), .agy-row-shortcut-badge)::before {
+      background: color-mix(in srgb, var(--sidebar) 78%, transparent) !important;
+    }
+
+    & .agy-sidebar-row[data-selected="true"] :is(.agy-row-actions:not([data-flow-actions="true"]), .agy-row-shortcut-badge)::before {
+      background: color-mix(in srgb, var(--sidebar) 84%, transparent) !important;
+    }
+
+    [data-sidebar-modifier-held="true"] & .agy-sidebar-row:is(*, [data-selected="true"]) .agy-row-shortcut-badge::before,
+    &[data-sidebar-modifier-held="true"] .agy-sidebar-row:is(*, [data-selected="true"]) .agy-row-shortcut-badge::before,
+    & [data-sidebar-modifier-held="true"] .agy-sidebar-row:is(*, [data-selected="true"]) .agy-row-shortcut-badge::before {
+      background: color-mix(in srgb, var(--sidebar) 92%, transparent) !important;
+    }
+
+    & .agy-status-overflow {
+      background: var(--ag-sidebar-hover-bg) !important;
       box-shadow: none !important;
     }
   }
 
-  & .agy-sidebar-row :is(.agy-row-actions:not([data-flow-actions="true"]), .agy-row-shortcut-badge)::before {
-    background: var(--ag-art-sb-fade, color-mix(in srgb, var(--sidebar) 78%, transparent)) !important;
-  }
+  html[data-ag-theme][data-ag-canvas-stage="ready"][data-ag-theme-mode="dark"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar),
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-theme-mode="light"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :where(body):is(.dark, .theme-dark) .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
+    --sidebar-muted: color-mix(in srgb, var(--foreground) 6.5%, transparent);
+    --color-sidebar-muted: color-mix(in srgb, var(--foreground) 6.5%, transparent);
+    --sidebar-secondary: color-mix(in srgb, var(--foreground) 13.5%, transparent);
+    --color-sidebar-secondary: color-mix(in srgb, var(--foreground) 13.5%, transparent);
+    --ag-sidebar-hover-bg: color-mix(in srgb, var(--foreground) 6.5%, transparent);
+    --ag-sidebar-selected-bg: color-mix(in srgb, var(--foreground) 13.5%, transparent);
 
-  & .agy-sidebar-row[data-selected="true"] :is(.agy-row-actions:not([data-flow-actions="true"]), .agy-row-shortcut-badge)::before {
-    background: var(--ag-art-sb-fade-selected, var(--ag-art-sb-fade, color-mix(in srgb, var(--sidebar) 84%, transparent))) !important;
-  }
+    & :is(
+      [data-testid="conversation-row-sidebar"][data-selected="true"],
+      .agy-sidebar-row[data-selected="true"],
+      .agy-sidebar-raised:not([data-testid="new-conversation-button"]),
+      [data-testid="sidebar-navigation-items"] :is([data-active="true"], [data-selected="true"], [aria-current="page"]):not([data-testid="new-conversation-button"])
+    ) {
+      background-color: color-mix(in srgb, var(--foreground) 13.5%, transparent) !important;
+    }
 
-  & .agy-sidebar-row:hover .agy-row-actions:not([data-flow-actions="true"])::before {
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-  }
+    & [data-testid="new-conversation-button"] {
+      background-color: color-mix(in srgb, var(--foreground) 10%, transparent) !important;
 
-  & .agy-status-overflow {
-    background: var(--ag-sidebar-hover-bg) !important;
-    box-shadow: none !important;
-  }
-}
-
-/* Use higher-opacity tonal scrim on modifier-hold instead of blurring every sidebar row simultaneously. */
-html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) [data-sidebar-modifier-held="true"] .agy-sidebar-row .agy-row-shortcut-badge::before {
-  background: var(--ag-art-sb-fade-selected, color-mix(in srgb, var(--sidebar) 92%, transparent)) !important;
-}
-
-html[data-ag-scene-art][data-ag-theme-mode="dark"]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar),
-html[data-ag-scene-art]:not([data-ag-theme-mode="light"], [data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) :is(body.dark, body.theme-dark) .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
-  --sidebar-muted: var(--ag-art-sb-hover, color-mix(in srgb, var(--foreground) 6.5%, transparent));
-  --color-sidebar-muted: var(--ag-art-sb-hover, color-mix(in srgb, var(--foreground) 6.5%, transparent));
-  --sidebar-secondary: var(--ag-art-sb-selected, color-mix(in srgb, var(--foreground) 13%, transparent));
-  --color-sidebar-secondary: var(--ag-art-sb-selected, color-mix(in srgb, var(--foreground) 13%, transparent));
-  --ag-sidebar-hover-bg: var(--ag-art-sb-hover, color-mix(in srgb, var(--foreground) 6.5%, transparent));
-  --ag-sidebar-selected-bg: var(--ag-art-sb-selected, color-mix(in srgb, var(--foreground) 13%, transparent));
-
-  & :is(
-    [data-testid="conversation-row-sidebar"][data-selected="true"],
-    .agy-sidebar-row[data-selected="true"],
-    .agy-sidebar-raised:not([data-testid="new-conversation-button"]),
-    [data-testid="sidebar-navigation-items"] :is([data-active="true"], [data-selected="true"], [aria-current="page"]):not([data-testid="new-conversation-button"])
-  ) {
-    background-color: var(--ag-art-sb-selected, color-mix(in srgb, var(--foreground) 13%, transparent)) !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
-  }
-
-  & [data-testid="new-conversation-button"] {
-    background-color: var(--ag-art-sb-raised, color-mix(in srgb, var(--foreground) 10%, transparent)) !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
-
-    &:hover {
-      background-color: var(--ag-art-sb-raised-hover, color-mix(in srgb, var(--foreground) 15.5%, transparent)) !important;
-      border-color: transparent !important;
-      box-shadow: none !important;
+      &:hover {
+        background-color: color-mix(in srgb, var(--foreground) 15.5%, transparent) !important;
+      }
     }
   }
 
-  & .agy-sidebar-row :is(.agy-row-actions:not([data-flow-actions="true"]), .agy-row-shortcut-badge)::before {
-    background: var(--ag-art-sb-fade, color-mix(in srgb, var(--sidebar) 82%, transparent)) !important;
-  }
-
-  & .agy-sidebar-row[data-selected="true"] :is(.agy-row-actions:not([data-flow-actions="true"]), .agy-row-shortcut-badge)::before {
-    background: var(--ag-art-sb-fade-selected, var(--ag-art-sb-fade, color-mix(in srgb, var(--sidebar) 86%, transparent))) !important;
+  /* Restore solid sidebar tokens inside popups/dialogs/overlays mounted within .bg-sidebar. */
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) .bg-sidebar :is(
+    [role="dialog"], [role="alertdialog"],
+    [data-base-ui-portal], [data-floating-ui-portal], [data-radix-popper-content-wrapper],
+    [data-testid="model-selector-panel"],
+    [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-tooltip-popup],
+    [data-radix-menu-content], [data-radix-popover-content],
+    [role="menu"], [role="listbox"], [role="tooltip"], .compact-tooltip, .metrics-tooltip,
+    .bg-popover, .agy-overlay, .surface-opaque, .agy-fastpick, .quick-input-widget,
+    .toast-viewport, [role="status"], [role="alert"],
+    .monaco-editor, .xterm
+  ) {
+    --sidebar-muted: var(--ag-solid-muted, color-mix(in srgb, var(--foreground) 5%, var(--background)));
+    --color-sidebar-muted: var(--ag-solid-muted, color-mix(in srgb, var(--foreground) 5%, var(--background)));
+    --sidebar-secondary: var(--ag-solid-secondary, color-mix(in srgb, var(--foreground) 8%, var(--background)));
+    --color-sidebar-secondary: var(--ag-solid-secondary, color-mix(in srgb, var(--foreground) 8%, var(--background)));
+    --ag-sidebar-hover-bg: var(--ag-solid-muted, color-mix(in srgb, var(--foreground) 5%, var(--background)));
+    --ag-sidebar-selected-bg: var(--ag-solid-secondary, color-mix(in srgb, var(--foreground) 8%, var(--background)));
   }
 }
 
-/* Restore solid sidebar tokens inside nested popups/dialogs/overlays mounted within .bg-sidebar. */
-html[data-ag-scene-art]:not([data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]) .bg-sidebar :is(
-  [role="dialog"], [role="alertdialog"],
-  [data-base-ui-portal], [data-floating-ui-portal], [data-radix-popper-content-wrapper],
-  [data-testid="model-selector-panel"],
-  [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-tooltip-popup],
-  [data-radix-menu-content], [data-radix-popover-content],
-  [role="menu"], [role="listbox"], [role="tooltip"], .compact-tooltip,
-  .bg-popover, .agy-overlay, .surface-opaque, .agy-fastpick, .quick-input-widget,
-  .toast-viewport, [role="alert"],
-  .monaco-editor, .xterm
-) {
-  --sidebar-muted: var(--ag-solid-muted, color-mix(in srgb, var(--foreground) 5%, var(--background)));
-  --color-sidebar-muted: var(--ag-solid-muted, color-mix(in srgb, var(--foreground) 5%, var(--background)));
-  --sidebar-secondary: var(--ag-solid-secondary, color-mix(in srgb, var(--foreground) 8%, var(--background)));
-  --color-sidebar-secondary: var(--ag-solid-secondary, color-mix(in srgb, var(--foreground) 8%, var(--background)));
-  --ag-sidebar-hover-bg: var(--ag-solid-muted, color-mix(in srgb, var(--foreground) 5%, var(--background)));
-  --ag-sidebar-selected-bg: var(--ag-solid-secondary, color-mix(in srgb, var(--foreground) 8%, var(--background)));
+/* Accessibility: honor prefers-reduced-transparency with solid surfaces (sidebar is already solid via 10-theme-skeleton.css). */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"], [data-browser-hole]:not([data-browser-hole="false"])) {
+    background-color: var(--background) !important;
+    background-image: none !important;
+  }
 }

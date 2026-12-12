@@ -278,17 +278,23 @@
     card.setAttribute('aria-label', displayName);
 
     // Left: 16:10 live WebGL2 artwork canvas + authentic Antigravity Home UI skeleton
+    // Static-wallpaper-only user themes render via CSS --sk-wallpaper on .ag-st-stage;
+    // skipping the opaque 2D fallback canvas prevents burying the wallpaper image.
+    const isStaticWallpaperOnly = !(t && t.hasScene) && !!(t && t.backdrop && t.backdrop.hasStaticWallpaper);
     const stage = createEl('div', 'ag-st-stage');
     stage.setAttribute('data-scene-theme', id);
     stage.setAttribute('data-scene-mode', cardMode);
     stage.style.setProperty('--st-stage-fallback', resolveStageBackdrop(t, cardMode));
     applyCustomStageFallbackVars(stage, t, cardMode);
 
-    const mainCanvas = createEl('canvas', 'ag-st-stage-canvas');
-    mainCanvas.width = StudioSceneEngine.RENDER_W;
-    mainCanvas.height = StudioSceneEngine.RENDER_H;
-    mainCanvas.setAttribute('aria-hidden', 'true');
-    stage.appendChild(mainCanvas);
+    let mainCanvas = null;
+    if (!isStaticWallpaperOnly) {
+      mainCanvas = createEl('canvas', 'ag-st-stage-canvas');
+      mainCanvas.width = StudioSceneEngine.RENDER_W;
+      mainCanvas.height = StudioSceneEngine.RENDER_H;
+      mainCanvas.setAttribute('aria-hidden', 'true');
+      stage.appendChild(mainCanvas);
+    }
     const skel = buildStageSkeleton(t, cardMode);
     stage.appendChild(skel);
 
@@ -342,7 +348,9 @@
         thumbBtns[k].classList.toggle('is-selected', on);
         thumbBtns[k].setAttribute('aria-pressed', on ? 'true' : 'false');
       }
-      StudioSceneEngine.attach(mainCanvas, id, m, true, true, true, true);
+      if (mainCanvas) {
+        StudioSceneEngine.attach(mainCanvas, id, m, true, true, true, true);
+      }
     }
 
     const modeSpecs = [
@@ -381,8 +389,10 @@
     card.appendChild(body);
 
     // Mount real canvas artwork onto main stage (bgOnly=true avoids duplicate 2D chrome on Classic)
-    StudioSceneEngine.attach(mainCanvas, id, cardMode, true, true, true, false);
-    StudioSceneEngine.bindStageHover(stage, mainCanvas, id, () => st.cardModes[id] || st.mode);
+    if (mainCanvas) {
+      StudioSceneEngine.attach(mainCanvas, id, cardMode, true, true, true, false);
+      StudioSceneEngine.bindStageHover(stage, mainCanvas, id, () => st.cardModes[id] || st.mode);
+    }
 
     card.addEventListener('click', () => selectTheme(id));
     card.addEventListener('keydown', (e) => {

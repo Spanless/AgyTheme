@@ -100,8 +100,6 @@
       "disabledFg": "#7B7490"
     },
     "traits": {
-      "surfaceMode": "canvas-wash",
-      "sceneChrome": "frosted-feather",
       "sidebarActionStyle": "truncate"
     },
     "components": {
@@ -255,35 +253,17 @@
       }
     },
     "art": {
-      "veil": {
-        "shell": "64%",
-        "shellEnd": "46%"
-      },
-      "artChrome": {
-        "chromeMuted": "rgba(68, 62, 92, 0.055)",
-        "chromeSecondary": "rgba(68, 62, 92, 0.085)",
-        "sbFade": "rgba(238, 232, 245, 0.40)",
-        "sbFadeSelected": "rgba(218, 210, 232, 0.46)",
-        "sbHover": "rgba(68, 62, 92, 0.06)",
-        "sbRaised": "rgba(68, 62, 92, 0.08)",
-        "sbRaisedHover": "rgba(68, 62, 92, 0.13)",
-        "sbSelected": "rgba(68, 62, 92, 0.125)",
-        "sbStuck": "rgba(234, 228, 241, 0.86)",
-        "veilGradient": "linear-gradient(180deg, color-mix(in srgb, var(--shell, var(--sidebar)) 86%, transparent) 0%, color-mix(in srgb, var(--shell, var(--sidebar)) 56%, transparent) 6%, color-mix(in srgb, var(--shell, var(--sidebar)) 34%, transparent) 16%, rgba(252, 238, 224, 0.28) 50%, rgba(244, 225, 232, 0.36) 100%)"
-      },
-      "canvasWash": {
-        "main": "radial-gradient(ellipse 64% 42% at 0% 44%, rgba(255, 240, 214, 0.84) 0%, rgba(255, 240, 214, 0) 74%), linear-gradient(180deg, #EFE6F3 0%, #FCEEE0 44%, #F7E3EA 75%, #F7E3EA 100%)",
-        "side": "linear-gradient(180deg, #F1EAF5 0%, #F9EFE8 46%, #F7E3EA 78%, #F7E3EA 100%)",
-        "sticky": "rgba(76, 68, 98, 0.045)",
-        "stickyHover": "rgba(76, 68, 98, 0.085)",
-        "stickyStuck": "rgba(241, 234, 245, 0.88)",
-        "card": "rgba(76, 68, 98, 0.055)",
-        "cardHover": "rgba(76, 68, 98, 0.09)",
-        "cardSubtle": "rgba(76, 68, 98, 0.032)",
-        "cardReview": "rgba(76, 68, 98, 0.075)",
-        "cardReviewHover": "rgba(76, 68, 98, 0.13)",
-        "cardPlan": "rgba(76, 68, 98, 0.048)",
-        "sideScrim": "linear-gradient(to right, transparent 0%, rgba(246, 236, 242, 0.90) 28%)"
+      "backdrop": {
+        "style": "scenic",
+        "chrome": 20,
+        "chromeEnd": 15,
+        "chromeBlur": 6,
+        "chatCore": 80,
+        "chatEdge": 20,
+        "chatFeather": 40,
+        "ambientBlur": 0,
+        "edgeReveal": 100,
+        "sidePanel": 85
       }
     }
   },
@@ -332,8 +312,6 @@
       "disabledFg": "#727580"
     },
     "traits": {
-      "surfaceMode": "opaque",
-      "sceneChrome": "feather",
       "sidebarActionStyle": "truncate"
     },
     "components": {
@@ -485,21 +463,17 @@
       }
     },
     "art": {
-      "veil": {
-        "shell": "34%",
-        "shellEnd": "16%"
-      },
-      "artChrome": {
-        "chromeMuted": "rgba(235, 230, 218, 0.06)",
-        "chromeSecondary": "rgba(235, 230, 218, 0.095)",
-        "sbFade": "rgba(9, 11, 16, 0.56)",
-        "sbFadeSelected": "rgba(24, 26, 34, 0.64)",
-        "sbHover": "rgba(235, 230, 218, 0.07)",
-        "sbRaised": "rgba(235, 230, 218, 0.095)",
-        "sbRaisedHover": "rgba(238, 228, 206, 0.165)",
-        "sbSelected": "rgba(238, 224, 196, 0.135)",
-        "sbStuck": "rgba(8, 10, 16, 0.84)",
-        "veilGradient": "linear-gradient(180deg, color-mix(in srgb, var(--shell, var(--sidebar)) 68%, transparent) 0%, color-mix(in srgb, var(--shell, var(--sidebar)) 34%, transparent) 8%, color-mix(in srgb, var(--shell, var(--sidebar)) 28%, transparent) 42%, color-mix(in srgb, var(--shell, var(--sidebar)) 16%, transparent) 100%)"
+      "backdrop": {
+        "style": "scenic",
+        "chrome": 20,
+        "chromeEnd": 15,
+        "chromeBlur": 6,
+        "chatCore": 80,
+        "chatEdge": 20,
+        "chatFeather": 40,
+        "ambientBlur": 0,
+        "edgeReveal": 100,
+        "sidePanel": 88
       }
     }
   }

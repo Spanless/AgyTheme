@@ -117,6 +117,12 @@ func withoutHook(p ThemePack) ThemePack {
 		p.HookJS = ""
 		p.Manifest.HookRevision = ""
 		p.Manifest.HasScene = false
+		if p.Palette != nil {
+			populateManifestDerived(&p.Manifest, p.Palette, p.IconsCSS, "", p.Manifest.Source)
+		} else {
+			p.Manifest.HasBackdrop = false
+			p.Manifest.Backdrop = nil
+		}
 		p.setRevision()
 	}
 	return p

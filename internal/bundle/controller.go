@@ -22,30 +22,31 @@ type Options struct {
 }
 
 type bootPayloadWire struct {
-	DockRevisions      json.RawMessage `json:"dockRevisions,omitempty"`
-	Version            string          `json:"version"`
-	Platform           string          `json:"platform"`
-	Enabled            bool            `json:"enabled"`
-	Theme              string          `json:"theme"`
-	Themes             json.RawMessage `json:"themes,omitempty"`
-	ThemeTokensCSS     json.RawMessage `json:"themeTokensCss,omitempty"`
-	ThemeCraftCSS      json.RawMessage `json:"themeCraftCss,omitempty"`
-	Preset             string          `json:"preset"`
-	TelemetryLayout    string          `json:"telemetryLayout"`
-	TelemetryCacheMode string          `json:"telemetryCacheMode"`
-	DynamicBackground  bool            `json:"dynamicBackground"`
-	SceneResolution    string          `json:"sceneResolution"`
-	SceneQuality       string          `json:"sceneQuality"`
-	CSSText            string          `json:"cssText"`
-	CustomCSS          string          `json:"customCss"`
-	ThemeVars          map[string]any  `json:"themeVars"`
-	I18nDict           json.RawMessage `json:"i18nDict"`
-	Modules            map[string]any  `json:"modules"`
-	Selectors          map[string]any  `json:"selectors"`
-	UserConfig         bootUserConfig  `json:"userConfig"`
-	CustomJS           string          `json:"customJs"`
-	SidePane           bool            `json:"sidePane"`
-	EphemeralLease     bool            `json:"ephemeralLease,omitempty"`
+	DockRevisions      json.RawMessage                  `json:"dockRevisions,omitempty"`
+	Version            string                           `json:"version"`
+	Platform           string                           `json:"platform"`
+	Enabled            bool                             `json:"enabled"`
+	Theme              string                           `json:"theme"`
+	Themes             json.RawMessage                  `json:"themes,omitempty"`
+	ThemeTokensCSS     json.RawMessage                  `json:"themeTokensCss,omitempty"`
+	ThemeCraftCSS      json.RawMessage                  `json:"themeCraftCss,omitempty"`
+	Preset             string                           `json:"preset"`
+	TelemetryLayout    string                           `json:"telemetryLayout"`
+	TelemetryCacheMode string                           `json:"telemetryCacheMode"`
+	DynamicBackground  bool                             `json:"dynamicBackground"`
+	SceneResolution    string                           `json:"sceneResolution"`
+	SceneQuality       string                           `json:"sceneQuality"`
+	ThemeSettings      map[string]ThemeBackdropOverride `json:"themeSettings,omitempty"`
+	CSSText            string                           `json:"cssText"`
+	CustomCSS          string                           `json:"customCss"`
+	ThemeVars          map[string]any                   `json:"themeVars"`
+	I18nDict           json.RawMessage                  `json:"i18nDict"`
+	Modules            map[string]any                   `json:"modules"`
+	Selectors          map[string]any                   `json:"selectors"`
+	UserConfig         bootUserConfig                   `json:"userConfig"`
+	CustomJS           string                           `json:"customJs"`
+	SidePane           bool                             `json:"sidePane"`
+	EphemeralLease     bool                             `json:"ephemeralLease,omitempty"`
 }
 
 type lazyScriptPlan struct {
@@ -145,6 +146,7 @@ func NewController(opts Options) *Controller {
 		DynamicBackground:    true,
 		SceneResolution:      DefaultSceneResolution,
 		SceneQuality:         DefaultSceneQuality,
+		ThemeSettings:        map[string]ThemeBackdropOverride{},
 		AutoRelaunch:         DefaultAutoRelaunch,
 		ContextLimit:         "auto",
 		FallbackContextLimit: 256000,
@@ -582,44 +584,46 @@ func buildSwarmPlan(src Source, cfg ActiveConfig, st *stageBuildState, manifests
 }
 
 type bootPayload struct {
-	Version            string            `json:"version"`
-	Platform           string            `json:"platform"`
-	Enabled            bool              `json:"enabled"`
-	Theme              string            `json:"theme"`
-	Themes             []ThemeManifest   `json:"themes,omitempty"`
-	ThemeTokensCSS     map[string]string `json:"themeTokensCss,omitempty"`
-	ThemeCraftCSS      map[string]string `json:"themeCraftCss,omitempty"`
-	Preset             string            `json:"preset"`
-	TelemetryLayout    string            `json:"telemetryLayout"`
-	TelemetryCacheMode string            `json:"telemetryCacheMode"`
-	DynamicBackground  bool              `json:"dynamicBackground"`
-	SceneResolution    string            `json:"sceneResolution"`
-	SceneQuality       string            `json:"sceneQuality"`
-	CSSText            string            `json:"cssText"`
-	CustomCSS          string            `json:"customCss"`
-	ThemeVars          map[string]any    `json:"themeVars"`
-	I18nDict           map[string]string `json:"i18nDict"`
-	Modules            map[string]any    `json:"modules"`
-	Selectors          map[string]any    `json:"selectors"`
-	UserConfig         bootUserConfig    `json:"userConfig"`
-	CustomJS           string            `json:"customJs"`
-	SidePane           bool              `json:"sidePane"`
-	EphemeralLease     bool              `json:"ephemeralLease,omitempty"`
+	Version            string                           `json:"version"`
+	Platform           string                           `json:"platform"`
+	Enabled            bool                             `json:"enabled"`
+	Theme              string                           `json:"theme"`
+	Themes             []ThemeManifest                  `json:"themes,omitempty"`
+	ThemeTokensCSS     map[string]string                `json:"themeTokensCss,omitempty"`
+	ThemeCraftCSS      map[string]string                `json:"themeCraftCss,omitempty"`
+	Preset             string                           `json:"preset"`
+	TelemetryLayout    string                           `json:"telemetryLayout"`
+	TelemetryCacheMode string                           `json:"telemetryCacheMode"`
+	DynamicBackground  bool                             `json:"dynamicBackground"`
+	SceneResolution    string                           `json:"sceneResolution"`
+	SceneQuality       string                           `json:"sceneQuality"`
+	ThemeSettings      map[string]ThemeBackdropOverride `json:"themeSettings,omitempty"`
+	CSSText            string                           `json:"cssText"`
+	CustomCSS          string                           `json:"customCss"`
+	ThemeVars          map[string]any                   `json:"themeVars"`
+	I18nDict           map[string]string                `json:"i18nDict"`
+	Modules            map[string]any                   `json:"modules"`
+	Selectors          map[string]any                   `json:"selectors"`
+	UserConfig         bootUserConfig                   `json:"userConfig"`
+	CustomJS           string                           `json:"customJs"`
+	SidePane           bool                             `json:"sidePane"`
+	EphemeralLease     bool                             `json:"ephemeralLease,omitempty"`
 }
 
 type bootUserConfig struct {
-	Enabled            bool           `json:"enabled"`
-	Channel            string         `json:"channel"`
-	Theme              string         `json:"theme"`
-	Preset             string         `json:"preset"`
-	TelemetryLayout    string         `json:"telemetryLayout"`
-	TelemetryCacheMode string         `json:"telemetryCacheMode"`
-	DynamicBackground  bool           `json:"dynamicBackground"`
-	SceneResolution    string         `json:"sceneResolution"`
-	SceneQuality       string         `json:"sceneQuality"`
-	ContextLimit       any            `json:"contextLimit"`
-	Modules            map[string]any `json:"modules"`
-	ThemeVars          map[string]any `json:"themeVars"`
+	Enabled            bool                             `json:"enabled"`
+	Channel            string                           `json:"channel"`
+	Theme              string                           `json:"theme"`
+	Preset             string                           `json:"preset"`
+	TelemetryLayout    string                           `json:"telemetryLayout"`
+	TelemetryCacheMode string                           `json:"telemetryCacheMode"`
+	DynamicBackground  bool                             `json:"dynamicBackground"`
+	SceneResolution    string                           `json:"sceneResolution"`
+	SceneQuality       string                           `json:"sceneQuality"`
+	ThemeSettings      map[string]ThemeBackdropOverride `json:"themeSettings,omitempty"`
+	ContextLimit       any                              `json:"contextLimit"`
+	Modules            map[string]any                   `json:"modules"`
+	ThemeVars          map[string]any                   `json:"themeVars"`
 }
 
 const (
@@ -762,6 +766,10 @@ func (c *Controller) RebuildDiff() RuntimeChanges {
 	}
 	sceneResolution := ResolveSceneResolution(strOf(userCfg["sceneResolution"]))
 	sceneQuality := ResolveSceneQuality(strOf(userCfg["sceneQuality"]))
+	themeSettings := map[string]ThemeBackdropOverride{}
+	if !safe {
+		themeSettings = ParseThemeSettingsMap(userCfg["themeSettings"])
+	}
 
 	rawLimit, hasLimit := userCfg["contextLimit"]
 	limitStr := strings.TrimSpace(strOf(rawLimit))
@@ -848,6 +856,7 @@ func (c *Controller) RebuildDiff() RuntimeChanges {
 		DynamicBackground:    dynamicBackground,
 		SceneResolution:      sceneResolution,
 		SceneQuality:         sceneQuality,
+		ThemeSettings:        themeSettings,
 		AutoRelaunch:         ResolveAutoRelaunch(rawAutoRelaunch, hasAutoRelaunch, strOf(userCfg["launchMode"]), modules),
 		ContextLimit:         contextLimit,
 		ManualContextLimit:   manual,
@@ -1031,6 +1040,7 @@ func (c *Controller) RebuildDiff() RuntimeChanges {
 		DynamicBackground:  dynamicBackground,
 		SceneResolution:    sceneResolution,
 		SceneQuality:       sceneQuality,
+		ThemeSettings:      themeSettings,
 		CSSText:            baseCSS,
 		CustomCSS:          customCSS,
 		ThemeVars:          themeVars,
@@ -1040,7 +1050,7 @@ func (c *Controller) RebuildDiff() RuntimeChanges {
 		UserConfig: bootUserConfig{
 			Enabled: enabled, Channel: channel, Theme: themeID, Preset: preset,
 			TelemetryLayout: telemetryLayout, TelemetryCacheMode: telemetryCacheMode, DynamicBackground: dynamicBackground,
-			SceneResolution: sceneResolution, SceneQuality: sceneQuality,
+			SceneResolution: sceneResolution, SceneQuality: sceneQuality, ThemeSettings: themeSettings,
 			ContextLimit: contextLimit, Modules: modules, ThemeVars: themeVars,
 		},
 		CustomJS:       customJS,
@@ -1072,7 +1082,8 @@ func (c *Controller) RebuildDiff() RuntimeChanges {
 		Swarm: c.stage == nil || c.stage.swarmPlan.boot.Version != stage.swarmPlan.boot.Version,
 		Preferences: c.hasBuilt && (prev.Theme != themeID || prev.TelemetryLayout != telemetryLayout ||
 			prev.TelemetryCacheMode != telemetryCacheMode || prev.DynamicBackground != dynamicBackground ||
-			prev.SceneResolution != sceneResolution || prev.SceneQuality != sceneQuality),
+			prev.SceneResolution != sceneResolution || prev.SceneQuality != sceneQuality ||
+			!ThemeSettingsEqual(prev.ThemeSettings, themeSettings)),
 	}
 	c.activeConfig = cfg
 	c.explicitPreset = explicitPreset

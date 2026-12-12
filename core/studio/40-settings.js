@@ -252,6 +252,495 @@
     }
   }
 
+  function getCurrentThemeManifest() {
+    const id =
+      st.activeTheme ||
+      st.committedTheme ||
+      (st.settings && st.settings.config && st.settings.config.theme) ||
+      '';
+    if (!id || !Array.isArray(st.themes)) return null;
+    for (let i = 0; i < st.themes.length; i++) {
+      if (st.themes[i] && st.themes[i].id === id) return st.themes[i];
+    }
+    return null;
+  }
+
+  function resolveEffectiveBackdrop(manifest, cfg) {
+    const bd = manifest && manifest.backdrop;
+    if (!bd || !bd.enabled) return null;
+    const isDark = st.mode === 'dark';
+    const defs = (isDark ? bd.dark : bd.light) || {};
+    const allOv = (cfg && cfg.themeSettings && typeof cfg.themeSettings === 'object') ? cfg.themeSettings : {};
+    const ov = (allOv[manifest.id] && typeof allOv[manifest.id] === 'object') ? allOv[manifest.id] : {};
+    const rawStyle = typeof ov.style === 'string' && ov.style.trim() ? ov.style.trim().toLowerCase() : (defs.style || 'scenic');
+    const style = rawStyle === 'off' || rawStyle === 'soft' || rawStyle === 'scenic' || rawStyle === 'immersive' ? rawStyle : 'scenic';
+    const imm = style === 'immersive';
+    const soft = style === 'soft';
+    const clamp = (v, lo, hi, fb) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : fb;
+    };
+    const defChrome = clamp(defs.chrome, 20, 98, 20);
+    const defChromeEnd = clamp(defs.chromeEnd, 15, 98, Math.max(15, defChrome - 5));
+    const chromeDelta = Math.max(0, defChrome - defChromeEnd);
+    const defChatCore = clamp(defs.chatCore, 80, 100, 80);
+    const defChatEdge = clamp(defs.chatEdge, 20, 98, 20);
+    const defFeather = clamp(defs.chatFeather, 0, 100, 40);
+    const defBlur = clamp(defs.ambientBlur, 0, 40, 0);
+    const defReveal = clamp(defs.edgeReveal, 0, 100, 100);
+    const defChromeBlur = clamp(defs.chromeBlur, 0, 24, 6);
+    const defSide = clamp(defs.sidePanel, 65, 100, isDark ? 88 : 86);
+
+    const baseChrome = imm ? clamp(defChrome - 10, 20, 98, defChrome) : defChrome;
+    const baseChatCore = imm ? clamp(defChatCore - 3, 80, 100, defChatCore) : defChatCore;
+    const baseChatEdge = soft
+      ? clamp(defChatEdge + 14, 48, 88, defChatEdge)
+      : imm
+        ? clamp(defChatEdge - 10, 20, 98, defChatEdge)
+        : defChatEdge;
+    const baseBlur = soft ? clamp(defBlur + 14, 28, 40, defBlur) : defBlur;
+    const baseReveal = soft ? 0 : imm ? clamp(defReveal + 18, 0, 100, defReveal) : defReveal;
+    const baseSide = imm ? clamp(defSide - 5, 65, 100, defSide) : defSide;
+
+    const chrome = ov.chrome != null ? clamp(ov.chrome, 20, 98, baseChrome) : baseChrome;
+    const supportsDyn = Boolean(bd.supportsDynamic);
+    const supportsInt = Boolean(bd.supportsInteractive);
+    const globalDyn = cfg.dynamicBackground !== false;
+    const values = {
+      dynamic: supportsDyn && (typeof ov.dynamic === 'boolean' ? ov.dynamic : (globalDyn && defs.dynamic !== false)),
+      interactive: supportsInt && (typeof ov.interactive === 'boolean' ? ov.interactive : (defs.interactive !== false)),
+      style,
+      chrome,
+      chromeEnd: clamp(chrome - chromeDelta, 15, 98, defChromeEnd),
+      chromeBlur: ov.chromeBlur != null ? clamp(ov.chromeBlur, 0, 24, defChromeBlur) : defChromeBlur,
+      chatCore: ov.chatCore != null ? clamp(ov.chatCore, 80, 100, baseChatCore) : baseChatCore,
+      chatEdge: ov.chatEdge != null ? clamp(ov.chatEdge, 20, 98, baseChatEdge) : baseChatEdge,
+      chatFeather: ov.chatFeather != null ? clamp(ov.chatFeather, 0, 100, defFeather) : defFeather,
+      ambientBlur: ov.ambientBlur != null ? clamp(ov.ambientBlur, 0, 40, baseBlur) : baseBlur,
+      edgeReveal: soft ? 0 : (ov.edgeReveal != null ? clamp(ov.edgeReveal, 0, 100, baseReveal) : baseReveal),
+      sidePanel: ov.sidePanel != null ? clamp(ov.sidePanel, 65, 100, baseSide) : baseSide,
+      cleanChat: typeof ov.cleanChat === 'boolean' ? ov.cleanChat : Boolean(defs.cleanChat)
+    };
+    const hasCustom = Object.keys(ov).length > 0;
+    return { bd, values, hasCustom, themeId: manifest.id, chromeDelta };
+  }
+
+  const BACKDROP_FIELD_LABELS = {
+    chrome: { label: '顶栏与侧栏透明度', unit: '%', zone: 'chrome', invert: true },
+    chromeBlur: { label: '侧栏模糊度', unit: 'px', zone: 'chrome' },
+    chatCore: { label: '正文区透明度', unit: '%', zone: 'core', invert: true },
+    chatEdge: { label: '两侧留白透明度', unit: '%', zone: 'wing', invert: true },
+    chatFeather: { label: '渐变过渡宽度', unit: '%', zone: 'wing' },
+    ambientBlur: { label: '背景模糊度', unit: 'px', zone: 'wing' },
+    edgeReveal: { label: '两侧清晰度', unit: '%', zone: 'wing' },
+    style: { label: '背景透出方式', unit: '', zone: '' },
+    cleanChat: { label: '对话区隐藏前景装饰', unit: '', zone: '' }
+  };
+
+  function clearPreviewHideTimer() {
+    if (st.previewHideTimer) {
+      clearTimeout(st.previewHideTimer);
+      st.previewHideTimer = 0;
+    }
+    if (st.previewFadeTimer) {
+      clearTimeout(st.previewFadeTimer);
+      st.previewFadeTimer = 0;
+    }
+  }
+
+  function clearBackdropSaveTimers() {
+    if (!st.backdropSaveTimers) return;
+    for (const k in st.backdropSaveTimers) {
+      if (Object.prototype.hasOwnProperty.call(st.backdropSaveTimers, k)) {
+        try { clearTimeout(st.backdropSaveTimers[k]); } catch (e) {}
+        delete st.backdropSaveTimers[k];
+      }
+    }
+  }
+
+  function closeBackdropPreview(force) {
+    if (!force && st.previewPinned) return;
+    clearPreviewHideTimer();
+    if (st.previewRaf && typeof cancelAnimationFrame === 'function') {
+      try { cancelAnimationFrame(st.previewRaf); } catch (e) {}
+      st.previewRaf = 0;
+    }
+    st.previewOpen = false;
+    st.previewPinned = false;
+    st.previewDragging = false;
+    st.previewHover = false;
+    st.previewActiveField = '';
+    if (dom.previewCard) {
+      dom.previewCard.classList.remove('is-show', 'is-dragging');
+      dom.previewCard.hidden = true;
+    }
+    if (dom.themePreviewBtn) {
+      dom.themePreviewBtn.classList.remove('is-on');
+      dom.themePreviewBtn.setAttribute('aria-pressed', 'false');
+    }
+    if (dom.previewPinBtn) {
+      dom.previewPinBtn.classList.remove('is-on');
+      dom.previewPinBtn.setAttribute('aria-pressed', 'false');
+      dom.previewPinBtn.textContent = '固定';
+    }
+  }
+
+  function scheduleHideBackdropPreview(delayMs) {
+    clearPreviewHideTimer();
+    if (st.previewPinned || st.previewDragging || st.previewHover) return;
+    st.previewHideTimer = setTimeout(() => {
+      st.previewHideTimer = 0;
+      if (st.previewPinned || st.previewDragging || st.previewHover) return;
+      if (!dom.previewCard) return;
+      dom.previewCard.classList.remove('is-show', 'is-dragging');
+      st.previewOpen = false;
+      st.previewActiveField = '';
+      st.previewFadeTimer = setTimeout(() => {
+        st.previewFadeTimer = 0;
+        if (!st.previewOpen && dom.previewCard) dom.previewCard.hidden = true;
+      }, 200);
+    }, delayMs || 1500);
+  }
+
+  function setBackdropPreviewPin(nextPinned) {
+    st.previewPinned = Boolean(nextPinned);
+    if (st.previewPinned) clearPreviewHideTimer();
+    if (dom.themePreviewBtn) {
+      dom.themePreviewBtn.classList.toggle('is-on', st.previewPinned);
+      dom.themePreviewBtn.setAttribute('aria-pressed', st.previewPinned ? 'true' : 'false');
+    }
+    if (dom.previewPinBtn) {
+      dom.previewPinBtn.classList.toggle('is-on', st.previewPinned);
+      dom.previewPinBtn.setAttribute('aria-pressed', st.previewPinned ? 'true' : 'false');
+      dom.previewPinBtn.textContent = st.previewPinned ? '已固定' : '固定';
+    }
+  }
+
+  function positionBackdropPreview(anchorEl) {
+    const card = dom.previewCard;
+    if (!card) return;
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    const pad = 16;
+    const topPad = vh >= 360 ? 60 : pad;
+    const maxWByH = Math.floor(Math.max(120, vh - topPad - pad - 56) * 16 / 10) + 24;
+    const cardW = Math.max(240, Math.min(680, vw - pad * 2, maxWByH));
+    card.style.width = cardW + 'px';
+    const stageH = Math.round((cardW - 24) * 10 / 16);
+    const cardH = stageH + 56;
+    const target = anchorEl && typeof anchorEl.getBoundingClientRect === 'function'
+      ? anchorEl
+      : (dom.secTheme && typeof dom.secTheme.getBoundingClientRect === 'function' ? dom.secTheme : null);
+    let left = Math.round((vw - cardW) * 0.5);
+    let top = Math.max(topPad, Math.round(topPad + (vh - topPad - pad - cardH) * 0.5));
+    if (target) {
+      const r = target.getBoundingClientRect();
+      const gap = 14;
+      const roomAbove = r.top - topPad;
+      const roomBelow = vh - r.bottom - pad;
+      if (roomAbove >= cardH + gap) {
+        top = Math.round(r.top - cardH - gap);
+      } else if (roomBelow >= cardH + gap) {
+        top = Math.round(r.bottom + gap);
+      } else if (roomAbove >= roomBelow) {
+        top = topPad;
+      } else {
+        top = Math.max(topPad, vh - cardH - pad);
+      }
+      // On very short viewports where vertical placement overlaps the active slider row, nudge horizontally away from the thumb.
+      const overlapsY = top < r.bottom + 4 && top + cardH > r.top - 4;
+      if (overlapsY && vw >= cardW + 300) {
+        const anchorCenterX = r.left + r.width * 0.5;
+        if (anchorCenterX < vw * 0.5) left = Math.round(vw - cardW - pad);
+        else left = pad;
+      } else {
+        left = Math.max(pad, Math.min(vw - cardW - pad, Math.round(r.left + r.width * 0.5 - cardW * 0.5)));
+      }
+    }
+    card.style.left = Math.max(pad, Math.min(Math.max(pad, vw - cardW - pad), left)) + 'px';
+    card.style.top = Math.max(topPad, Math.min(Math.max(topPad, vh - cardH - pad), top)) + 'px';
+  }
+
+  function readPreviewStageVars(stageEl, manifest, isDark) {
+    const fbBg = isDark ? [0.07, 0.08, 0.11] : [0.97, 0.96, 0.95];
+    const fbShell = isDark ? [0.05, 0.06, 0.08] : [0.93, 0.92, 0.91];
+    let bgRgb = null;
+    let shellRgb = null;
+    let wallpaperCss = '';
+    try {
+      if (stageEl && typeof window.getComputedStyle === 'function') {
+        const cs = window.getComputedStyle(stageEl);
+        bgRgb = parseColorRgb(cs.getPropertyValue('--sk-bg'));
+        shellRgb = parseColorRgb(cs.getPropertyValue('--sk-shell'));
+        wallpaperCss = (cs.getPropertyValue('--sk-wallpaper') || '').trim();
+      }
+    } catch (e) {}
+    const sw = manifest && manifest.swatches && Array.isArray(manifest.swatches[isDark ? 'dark' : 'light'])
+      ? manifest.swatches[isDark ? 'dark' : 'light']
+      : [];
+    if (!shellRgb && sw[0]) shellRgb = parseColorRgb(sw[0]);
+    if (!bgRgb && sw[1]) bgRgb = parseColorRgb(sw[1]);
+    return {
+      bgColor: bgRgb ? [bgRgb[0] / 255, bgRgb[1] / 255, bgRgb[2] / 255] : fbBg,
+      shellColor: shellRgb ? [shellRgb[0] / 255, shellRgb[1] / 255, shellRgb[2] / 255] : fbShell,
+      wallpaperCss
+    };
+  }
+
+  function collectLiveBackdropValues(resolved) {
+    const v = Object.assign({}, resolved.values);
+    if (dom.bdSliders) {
+      for (let i = 0; i < dom.bdSliders.length; i++) {
+        const item = dom.bdSliders[i];
+        if (!item || !item.input || item.input.disabled) continue;
+        const activeOrPending = Boolean((st.previewDragging && st.previewActiveField === item.field) || st.backdropSaveTimers[item.field]);
+        if (!activeOrPending) continue;
+        const rawN = Math.round(Number(item.input.value));
+        if (Number.isFinite(rawN)) v[item.field] = item.invert ? (100 - rawN) : rawN;
+      }
+    }
+    const delta = typeof resolved.chromeDelta === 'number' ? resolved.chromeDelta : 5;
+    v.chromeEnd = Math.max(15, Math.min(98, v.chrome - delta));
+    if (v.style === 'soft') v.edgeReveal = 0;
+    return v;
+  }
+
+  function renderBackdropPreviewCard() {
+    st.previewRaf = 0;
+    if (!st.previewOpen || !dom.previewCard || !dom.previewStage || !dom.previewCanvas) return;
+    const manifest = getCurrentThemeManifest();
+    const cfg = (st.settings && st.settings.config) || {};
+    const resolved = st.settingsLoaded && manifest ? resolveEffectiveBackdrop(manifest, cfg) : null;
+    if (!resolved) {
+      closeBackdropPreview(true);
+      return;
+    }
+    const modeKey = st.mode === 'dark' ? 'dark' : 'light';
+    const isDark = modeKey === 'dark';
+    const v = collectLiveBackdropValues(resolved);
+
+    dom.previewStage.setAttribute('data-scene-theme', manifest.id);
+    dom.previewStage.setAttribute('data-scene-mode', modeKey);
+    dom.previewStage.classList.toggle('is-dark', isDark);
+    if (typeof applyCustomStageFallbackVars === 'function') {
+      applyCustomStageFallbackVars(dom.previewStage, manifest, modeKey);
+    }
+
+    if (dom.previewTitle) {
+      dom.previewTitle.textContent = (manifest.name || manifest.id) + ' · ' + (isDark ? '深色' : '浅色');
+    }
+    if (dom.previewStyleBadge) {
+      let badge = v.style;
+      for (let i = 0; i < BACKDROP_STYLE_ITEMS.length; i++) {
+        if (BACKDROP_STYLE_ITEMS[i].val === v.style) {
+          badge = BACKDROP_STYLE_ITEMS[i].badge || BACKDROP_STYLE_ITEMS[i].label;
+          break;
+        }
+      }
+      dom.previewStyleBadge.textContent = badge;
+    }
+
+    const fieldMeta = st.previewActiveField ? BACKDROP_FIELD_LABELS[st.previewActiveField] : null;
+    if (dom.previewParamPill) {
+      if (fieldMeta && st.previewActiveField !== 'style' && st.previewActiveField !== 'cleanChat') {
+        const dispVal = fieldMeta.invert ? (100 - v[st.previewActiveField]) : v[st.previewActiveField];
+        dom.previewParamPill.textContent = fieldMeta.label + ' · ' + String(dispVal) + fieldMeta.unit;
+        dom.previewParamPill.hidden = false;
+      } else if (st.previewActiveField === 'cleanChat') {
+        dom.previewParamPill.textContent = (resolved.bd.cleanChatLabel || '对话区隐藏前景装饰') + ' · ' + (v.cleanChat ? '开' : '关');
+        dom.previewParamPill.hidden = false;
+      } else {
+        dom.previewParamPill.hidden = true;
+      }
+    }
+
+    const activeZone = fieldMeta && st.previewDragging ? fieldMeta.zone : '';
+    if (dom.previewZones) {
+      dom.previewZones.chrome.classList.toggle('is-hi', activeZone === 'chrome');
+      dom.previewZones.core.classList.toggle('is-hi', activeZone === 'core');
+      dom.previewZones.wingL.classList.toggle('is-hi', activeZone === 'wing');
+      dom.previewZones.wingR.classList.toggle('is-hi', activeZone === 'wing');
+    }
+
+    const stageVars = readPreviewStageVars(dom.previewStage, manifest, isDark);
+    StudioSceneEngine.renderBackdropPreview(
+      dom.previewCanvas,
+      manifest,
+      modeKey,
+      {
+        winW: 1280,
+        winH: 800,
+        dpr: 2,
+        mainRect: [244, 52, 1018, 732],
+        mainRadius: 18,
+        chatCol: [753, 245],
+        style: v.style,
+        chrome: v.chrome / 100,
+        chromeEnd: v.chromeEnd / 100,
+        chromeBlur: v.chromeBlur,
+        chatCore: v.chatCore / 100,
+        chatEdge: v.chatEdge / 100,
+        chatFeather: v.chatFeather / 100,
+        ambientBlur: v.ambientBlur,
+        edgeReveal: v.edgeReveal / 100,
+        sidePanel: v.sidePanel / 100,
+        cleanChat: Boolean(v.cleanChat),
+        bgColor: stageVars.bgColor,
+        shellColor: stageVars.shellColor,
+        wallpaperCss: stageVars.wallpaperCss
+      },
+      scheduleBackdropPreviewRender
+    );
+  }
+
+  function scheduleBackdropPreviewRender() {
+    if (!st.previewOpen || st.previewRaf) return;
+    if (typeof requestAnimationFrame === 'function') {
+      st.previewRaf = requestAnimationFrame(renderBackdropPreviewCard);
+    } else {
+      renderBackdropPreviewCard();
+    }
+  }
+
+  function openBackdropPreview(anchorEl, field, opts) {
+    if (!dom.previewCard || st.tab !== 'settings') return;
+    const manifest = getCurrentThemeManifest();
+    const cfg = (st.settings && st.settings.config) || {};
+    if (!st.settingsLoaded || !manifest || !resolveEffectiveBackdrop(manifest, cfg)) return;
+
+    clearPreviewHideTimer();
+    const o = opts || {};
+    st.previewOpen = true;
+    if (typeof o.pinned === 'boolean') setBackdropPreviewPin(o.pinned);
+    if (typeof o.dragging === 'boolean') st.previewDragging = o.dragging;
+    if (field !== undefined) st.previewActiveField = field;
+    if (anchorEl) st.previewAnchorEl = anchorEl;
+
+    dom.previewCard.hidden = false;
+    dom.previewCard.classList.toggle('is-dragging', Boolean(st.previewDragging));
+    positionBackdropPreview(st.previewAnchorEl);
+    requestAnimationFrame(() => {
+      if (st.previewOpen && dom.previewCard) dom.previewCard.classList.add('is-show');
+    });
+    scheduleBackdropPreviewRender();
+    if (o.autoHideMs && !st.previewPinned && !st.previewDragging) {
+      scheduleHideBackdropPreview(o.autoHideMs);
+    }
+  }
+
+  function renderThemeBackdropSection() {
+    const sec = dom.secTheme || byId('ag-st-sec-theme');
+    if (!sec) return;
+    const s = st.settings;
+    const cfg = (s && s.config) || {};
+    const manifest = getCurrentThemeManifest();
+    const resolved = st.settingsLoaded && manifest ? resolveEffectiveBackdrop(manifest, cfg) : null;
+    if (!resolved) {
+      sec.hidden = true;
+      closeBackdropPreview(true);
+      return;
+    }
+    sec.hidden = false;
+    const masterEnabled = cfg.enabled !== false && !(cfg.modules && cfg.modules.theme === false);
+    sec.classList.toggle('is-master-off', !masterEnabled);
+
+    if (dom.themeSecTitle) {
+      const modeTag = st.mode === 'dark' ? '深色' : '浅色';
+      dom.themeSecTitle.textContent = '当前主题 · ' + (manifest.name || manifest.id) + '（' + modeTag + '）';
+    }
+    if (dom.themePreviewBtn) {
+      dom.themePreviewBtn.disabled = !masterEnabled;
+    }
+    if (dom.themeResetBtn) {
+      dom.themeResetBtn.hidden = !resolved.hasCustom;
+      dom.themeResetBtn.disabled = !masterEnabled;
+    }
+
+    const v = resolved.values;
+    const isOff = v.style === 'off';
+    const isSoft = v.style === 'soft';
+
+    if (dom.bdDynRow && dom.bdDynSw) {
+      const showDyn = Boolean(resolved.bd.supportsDynamic);
+      dom.bdDynRow.hidden = !showDyn;
+      if (showDyn) {
+        dom.bdDynRow.classList.toggle('is-muted', !masterEnabled);
+        dom.bdDynSw.disabled = !masterEnabled;
+        dom.bdDynSw.classList.toggle('is-on', Boolean(v.dynamic));
+        dom.bdDynSw.setAttribute('aria-checked', v.dynamic ? 'true' : 'false');
+      }
+    }
+    if (dom.bdIntRow && dom.bdIntSw) {
+      const showInt = Boolean(resolved.bd.supportsInteractive);
+      dom.bdIntRow.hidden = !showInt;
+      if (showInt) {
+        dom.bdIntRow.classList.toggle('is-muted', !masterEnabled);
+        dom.bdIntSw.disabled = !masterEnabled;
+        dom.bdIntSw.classList.toggle('is-on', Boolean(v.interactive));
+        dom.bdIntSw.setAttribute('aria-checked', v.interactive ? 'true' : 'false');
+      }
+    }
+
+    if (dom.bdStyleBtns) {
+      for (let i = 0; i < dom.bdStyleBtns.length; i++) {
+        const b = dom.bdStyleBtns[i];
+        const on = b.getAttribute('data-bd-style') === v.style;
+        b.disabled = !masterEnabled;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+    if (dom.bdStyleNote) {
+      let note = '';
+      for (let i = 0; i < BACKDROP_STYLE_ITEMS.length; i++) {
+        if (BACKDROP_STYLE_ITEMS[i].val === v.style) {
+          note = BACKDROP_STYLE_ITEMS[i].note;
+          break;
+        }
+      }
+      setInlineNote(dom.bdStyleNote, note, '');
+    }
+
+    if (dom.bdSliders) {
+      for (let i = 0; i < dom.bdSliders.length; i++) {
+        const item = dom.bdSliders[i];
+        if (item.field === 'chromeBlur') {
+          item.row.hidden = !resolved.bd.supportsChromeBlur;
+        }
+        const num = v[item.field];
+        const muted =
+          !masterEnabled ||
+          (isOff && item.field !== 'chrome' && item.field !== 'chromeBlur') ||
+          (isSoft && item.field === 'edgeReveal');
+        item.row.classList.toggle('is-muted', muted);
+        item.input.disabled = muted;
+        const isActivelyDragging = Boolean((st.previewDragging && st.previewActiveField === item.field) || st.backdropSaveTimers[item.field]);
+        if (!isActivelyDragging) {
+          const disp = item.invert ? (100 - num) : num;
+          item.input.value = String(disp);
+          item.valSpan.textContent = String(disp) + item.unit;
+        }
+      }
+    }
+
+    if (dom.bdCleanRow && dom.bdCleanSw) {
+      const showClean = Boolean(resolved.bd.supportsCleanChat);
+      dom.bdCleanRow.hidden = !showClean;
+      if (showClean) {
+        const lbl = resolved.bd.cleanChatLabel || '对话区隐藏前景装饰';
+        if (dom.bdCleanTitle) dom.bdCleanTitle.textContent = lbl;
+        dom.bdCleanSw.setAttribute('aria-label', lbl);
+        dom.bdCleanRow.classList.toggle('is-muted', !masterEnabled || isOff);
+        dom.bdCleanSw.disabled = !masterEnabled || isOff;
+        dom.bdCleanSw.classList.toggle('is-on', Boolean(v.cleanChat));
+        dom.bdCleanSw.setAttribute('aria-checked', v.cleanChat ? 'true' : 'false');
+      }
+    }
+    if (st.previewOpen) {
+      scheduleBackdropPreviewRender();
+    }
+  }
+
   function renderSettings() {
     renderUpdateSection();
     const s = st.settings;
@@ -303,14 +792,7 @@
         if (tag) tag.style.display = installed ? 'none' : 'inline';
       }
 
-      const dynOn = cfg.dynamicBackground !== false;
-      const dynSw = dom.dynSw || byId('ag-st-dynbg-sw');
-      if (dynSw) {
-        dynSw.disabled = false;
-        dynSw.classList.toggle('is-on', dynOn);
-        dynSw.setAttribute('aria-checked', dynOn ? 'true' : 'false');
-      }
-      syncSceneRowsMuted(dynOn);
+      syncSceneRowsMuted(masterEnabled);
 
       const autoSw = dom.autoSw || byId('ag-st-autoupd-sw');
       if (autoSw) {
@@ -383,8 +865,6 @@
         const sw = dom.modSwByKey[MODULE_ITEMS[i].key];
         if (sw) sw.disabled = true;
       }
-      const dynSw = dom.dynSw || byId('ag-st-dynbg-sw');
-      if (dynSw) dynSw.disabled = true;
       const autoSw = dom.autoSw || byId('ag-st-autoupd-sw');
       if (autoSw) autoSw.disabled = true;
       const masterSw = dom.masterSw || byId('ag-st-master-sw');
@@ -433,6 +913,7 @@
         setInlineNote(dirNote, '', '');
       }
     }
+    renderThemeBackdropSection();
     renderLauncherGuide();
     syncThemeNotice();
   }
@@ -710,6 +1191,17 @@
             next.modules[mk] = Boolean(patch.modules[mk]);
           }
         }
+      } else if (k === 'themeSettings' && patch.themeSettings && typeof patch.themeSettings === 'object') {
+        if (!next.themeSettings || typeof next.themeSettings !== 'object') next.themeSettings = Object.create(null);
+        for (const tid in patch.themeSettings) {
+          if (!Object.prototype.hasOwnProperty.call(patch.themeSettings, tid)) continue;
+          const ov = patch.themeSettings[tid];
+          if (ov === null) {
+            delete next.themeSettings[tid];
+          } else if (ov && typeof ov === 'object') {
+            next.themeSettings[tid] = Object.assign({}, next.themeSettings[tid] || {}, ov);
+          }
+        }
       } else {
         next[k] = patch[k];
       }
@@ -747,7 +1239,7 @@
               st.settings = Object.assign({}, data, { config: keepCfg });
             }
           }
-          if (seq !== st.settingsSaveSeq) return;
+          if (seq !== st.settingsSaveSeq) return true;
           if (patch && typeof patch.enabled === 'boolean') {
             showToast(patch.enabled ? '已启用 AgyTheme' : '已关闭，保留侧边栏入口', false);
           } else if (patch && typeof patch.autoRelaunch === 'boolean') {
@@ -756,11 +1248,12 @@
               false
             );
           }
+          return true;
         })
         .catch((err) => {
           st.pendingSaveCount = Math.max(0, st.pendingSaveCount - 1);
           showToast((err && err.message) || '保存失败', true);
-          if (seq !== st.settingsSaveSeq) return;
+          if (seq !== st.settingsSaveSeq) return false;
           const rollbackCfg = cloneConfig(st.optimisticBaseConfig || prevConfig);
           st.optimisticBaseConfig = null;
           if (st.settings && typeof st.settings === 'object') {
@@ -773,6 +1266,7 @@
           }
           renderSettings();
           syncGalleryActiveState();
+          return false;
         });
     st.settingsSaveQueue = st.settingsSaveQueue.then(run, run);
     return st.settingsSaveQueue;

@@ -20,45 +20,17 @@ func telemetryScopeSelectors(themeID, mode string) string {
 	}, ",\n")
 }
 
-func veilSelectors(themeID, mode string) string {
-	if mode == "dark" {
-		return strings.Join([]string{
-			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art][data-ag-theme-mode="dark"]`, themeID),
-			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art][data-ag-theme-mode="dark"] body`, themeID),
-			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="light"]):is(.dark, .theme-dark, .dark-theme, [data-theme="dark"])`, themeID),
-			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="light"]):is(.dark, .theme-dark, .dark-theme, [data-theme="dark"]) body`, themeID),
-			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="light"]) :is(body.dark, body.theme-dark, body.dark-theme)`, themeID),
-			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="light"]) body[data-agy-theme]:is(.dark, .theme-dark, .dark-theme)`, themeID),
-		}, ",\n")
-	}
-	return strings.Join([]string{
-		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art][data-ag-theme-mode="light"]`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art][data-ag-theme-mode="light"] body`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark, .theme-dark, .dark-theme)`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark, .theme-dark, .dark-theme) body:not(.dark, .theme-dark, .dark-theme)`, themeID),
-		fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-scene-art]:not([data-ag-theme-mode="dark"]) :is(body.light, body.theme-light)`, themeID),
-	}, ",\n")
-}
-
-// canonicalPortalRestoreList enumerates every overlay/portal/editor scope where solid
-// surface tokens must be restored over canvas-wash translucent washes.
-const canonicalPortalRestoreList = `:is([role="dialog"], [role="alertdialog"], [data-base-ui-portal], [data-floating-ui-portal], [data-radix-popper-content-wrapper], [data-radix-menu-content], [data-radix-popover-content], [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-tooltip-popup], [data-testid="model-selector-panel"], .bg-popover, [role="menu"], [role="listbox"], [role="tooltip"], .compact-tooltip, .agy-overlay, .toast-viewport, [role="status"], [role="alert"], .surface-opaque, .agy-fastpick, .quick-input-widget, .monaco-editor, .xterm)`
-
-func hostModePrefixes(themeID, mode string, requireSceneArt bool) []string {
-	artAttr := ""
-	if requireSceneArt {
-		artAttr = "[data-ag-scene-art]"
-	}
-	const safeGuards = `[data-ag-page-type="plugin"], [data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-native-theme="active"]`
+func hostModePrefixes(themeID, mode string) []string {
+	const safeGuards = `[data-ag-page-type="plugin"], [data-ag-native-theme="active"]`
 	if mode == "dark" {
 		return []string{
-			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-theme-mode="dark"]%s:not(%s) body:not([data-has-browser-hole="true"])`, themeID, artAttr, safeGuards),
-			fmt.Sprintf(`html[data-ag-theme="%s"]%s:not([data-ag-theme-mode="light"], %s):is(.dark, .theme-dark, .dark-theme, [data-theme="dark"]) body:not([data-has-browser-hole="true"])`, themeID, artAttr, safeGuards),
-			fmt.Sprintf(`html[data-ag-theme="%s"]%s:not([data-ag-theme-mode="light"], %s) :is(body.dark, body.theme-dark, body.dark-theme):not([data-has-browser-hole="true"])`, themeID, artAttr, safeGuards),
+			fmt.Sprintf(`html[data-ag-theme="%s"][data-ag-theme-mode="dark"]:not(%s) body`, themeID, safeGuards),
+			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"], %s):is(.dark, .theme-dark, .dark-theme, [data-theme="dark"]) body`, themeID, safeGuards),
+			fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="light"], %s) :is(body.dark, body.theme-dark, body.dark-theme)`, themeID, safeGuards),
 		}
 	}
 	return []string{
-		fmt.Sprintf(`html[data-ag-theme="%s"]%s:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark, .theme-dark, .dark-theme, %s) body:not(.dark, .theme-dark, .dark-theme, [data-has-browser-hole="true"])`, themeID, artAttr, safeGuards),
+		fmt.Sprintf(`html[data-ag-theme="%s"]:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark, .theme-dark, .dark-theme, %s) body:not(.dark, .theme-dark, .dark-theme)`, themeID, safeGuards),
 	}
 }
 
@@ -70,9 +42,8 @@ func joinPrefixed(prefixes []string, suffix string) string {
 	return strings.Join(out, ",\n")
 }
 
-// CompileHostTraitsCSS compiles only the generic Host engine capabilities (surfaceMode, sceneChrome,
-// sidebarActionStyle, borderStyle). Theme-specific artistic styling stays open in each theme's
-// open token slots and base.css/craft.css.
+// CompileHostTraitsCSS compiles only the generic Host engine capabilities (sidebarActionStyle, borderStyle).
+// Unified wallpaper & layered surface veils live in core/styles/20-scene-art.css and consume per-theme backdrop tokens.
 func CompileHostTraitsCSS(themeID string, p ThemePalette) string {
 	if !isValidThemeID(themeID) {
 		return ""
@@ -90,15 +61,10 @@ func CompileHostTraitsCSS(themeID string, p ThemePalette) string {
 		mode := entry.name
 		m := entry.m
 
-		if sc := strings.TrimSpace(m.Traits.SceneChrome); sc == "feather" || sc == "frosted-feather" {
-			parts = append(parts, compileSceneChromeTrait(themeID, mode, sc, m.ArtChrome))
-		}
 		if strings.TrimSpace(m.Traits.SidebarActionStyle) == "truncate" {
 			parts = append(parts, compileSidebarTruncateTrait(themeID, mode))
 		}
-		if strings.TrimSpace(m.Traits.SurfaceMode) == "canvas-wash" {
-			parts = append(parts, compileCanvasWashTrait(themeID, mode, m.CanvasWash, m.Surfaces))
-		} else if strings.TrimSpace(p.Traits.BorderStyle) == "borderless" {
+		if strings.TrimSpace(p.Traits.BorderStyle) == "borderless" {
 			parts = append(parts, compileOpaqueBorderlessCardsTrait(themeID, mode))
 		}
 	}
@@ -126,36 +92,8 @@ html[data-ag-theme="%s"] :is([data-testid="voice-live-pill"], button[data-testid
 	return joinCSS(parts...)
 }
 
-func compileSceneChromeTrait(themeID, mode, style string, ac PaletteArtChrome) string {
-	prefixes := hostModePrefixes(themeID, mode, true)
-	const shellTarget = `:is(.agy-inset-shell, .bg-sidebar):not([data-has-browser-hole="true"], .agy-inset-shell .bg-sidebar, .bg-sidebar .bg-sidebar, [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar)`
-	var parts []string
-	if grad := strings.TrimSpace(ac.VeilGradient); grad != "" {
-		parts = append(parts, fmt.Sprintf("%s {\n  background-image:\n    %s,\n    var(--ag-scene-art) !important;\n}", joinPrefixed(prefixes, shellTarget), grad))
-	}
-	if style == "frosted-feather" {
-		const sbTarget = `.agy-inset-shell:not([data-has-browser-hole="true"]) .bg-sidebar:not([data-has-browser-hole="true"], .bg-sidebar .bg-sidebar, [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar, button, a, [data-selected="true"], [data-active="true"], .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"])`
-		parts = append(parts, fmt.Sprintf("%s {\n  backdrop-filter: blur(18px) saturate(1.22);\n  -webkit-backdrop-filter: blur(18px) saturate(1.22);\n}", joinPrefixed(prefixes, sbTarget)))
-		modeFilter := `:not([data-ag-theme-mode="dark"])`
-		if mode == "dark" {
-			modeFilter = `[data-ag-theme-mode="dark"]`
-		}
-		parts = append(parts, fmt.Sprintf(`@media (prefers-reduced-transparency: reduce) {
-  html[data-ag-theme="%s"][data-ag-scene-art]%s .agy-inset-shell .bg-sidebar {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-  }
-
-  html[data-ag-theme="%s"][data-ag-scene-art]%s :is(.agy-inset-shell, .bg-sidebar) {
-    background-image: none !important;
-  }
-}`, themeID, modeFilter, themeID, modeFilter))
-	}
-	return joinCSS(parts...)
-}
-
 func compileSidebarTruncateTrait(themeID, mode string) string {
-	prefixes := hostModePrefixes(themeID, mode, false)
+	prefixes := hostModePrefixes(themeID, mode)
 	const sbClean = `.bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar)`
 	var parts []string
 	sel1 := joinPrefixed(prefixes, sbClean+` :is(.agy-sidebar-row, .agy-sidebar-row[data-selected="true"], .agy-sidebar-row:hover) :is(.agy-row-actions:not([data-flow-actions="true"]), .agy-row-shortcut-badge)::before`)
@@ -183,158 +121,8 @@ func compileSidebarTruncateTrait(themeID, mode string) string {
 	return joinCSS(parts...)
 }
 
-func compileCanvasWashTrait(themeID, mode string, cw PaletteCanvasWash, s PaletteSurfaces) string {
-	prefixes := hostModePrefixes(themeID, mode, false)
-	var parts []string
-
-	secPct, mutPct := "8.5%", "5.5%"
-	if mode == "dark" {
-		secPct, mutPct = "9.5%", "6%"
-	}
-	solidSecFallback := pickStr(s.Secondary, "color-mix(in srgb, var(--foreground) 8%, var(--background))")
-	solidMutFallback := pickStr(s.Muted, "color-mix(in srgb, var(--foreground) 5%, var(--background))")
-
-	parts = append(parts, fmt.Sprintf(`%s {
-  --secondary: var(--ag-art-chrome-secondary, color-mix(in srgb, var(--foreground) %s, transparent));
-  --color-secondary: var(--ag-art-chrome-secondary, color-mix(in srgb, var(--foreground) %s, transparent));
-  --muted: var(--ag-art-chrome-muted, color-mix(in srgb, var(--foreground) %s, transparent));
-  --color-muted: var(--ag-art-chrome-muted, color-mix(in srgb, var(--foreground) %s, transparent));
-}`, joinPrefixed(prefixes, `:is(.agy-inset-shell, .bg-sidebar, [data-main-content-body], [data-side-panel-body]):not([role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, .bg-popover *, [role="menu"] *, .agy-overlay *)`), secPct, secPct, mutPct, mutPct))
-
-	parts = append(parts, fmt.Sprintf(`%s {
-  --secondary: var(--ag-solid-secondary, %s);
-  --color-secondary: var(--ag-solid-secondary, %s);
-  --muted: var(--ag-solid-muted, %s);
-  --color-muted: var(--ag-solid-muted, %s);
-}`, joinPrefixed(prefixes, canonicalPortalRestoreList), solidSecFallback, solidSecFallback, solidMutFallback, solidMutFallback))
-
-	if v := strings.TrimSpace(cw.Main); v != "" {
-		parts = append(parts, fmt.Sprintf(`%s {
-  background-color: var(--background) !important;
-  background-image: %s !important;
-}`, joinPrefixed(prefixes, `[data-main-content-body]:not([data-has-browser-hole="true"])`), v))
-	}
-	if v := strings.TrimSpace(cw.Side); v != "" {
-		parts = append(parts, fmt.Sprintf(`%s {
-  background-color: var(--background) !important;
-  background-image: %s !important;
-}`, joinPrefixed(prefixes, `[data-side-panel-body]:not([data-has-browser-hole="true"])`), v))
-	}
-
-	parts = append(parts, fmt.Sprintf(`%s {
-  background-color: transparent !important;
-}`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.bg-background, .bg-content, [class*="bg-background/"]):not([data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, .bg-popover *, [role="menu"] *, .agy-overlay *, .monaco-editor *, .xterm *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *, .sticky.top-0.bg-background *, button, a, .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"])`)))
-
-	parts = append(parts, fmt.Sprintf(`%s {
-  background: none !important;
-}`, joinPrefixed(prefixes, `[data-main-content-body]:not([data-has-browser-hole="true"]) [style*="linear-gradient(to top, var(--background)"]`)))
-
-	parts = append(parts, fmt.Sprintf(`%s {
-  mask-image: linear-gradient(to bottom, #000 0%%, #000 calc(100%% - 48px), transparent 100%%) !important;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%%, #000 calc(100%% - 48px), transparent 100%%) !important;
-}`, joinPrefixed(prefixes, `[data-main-content-body]:not([data-has-browser-hole="true"]) [data-testid="autoscroll-viewport"]:not([style*="mask-image: linear-gradient"])`)))
-
-	parts = append(parts, fmt.Sprintf(`%s {
-  mask-image: linear-gradient(to bottom, transparent 0px, #000 28px, #000 calc(100%% - 48px), transparent 100%%) !important;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 28px, #000 calc(100%% - 48px), transparent 100%%) !important;
-}`, joinPrefixed(prefixes, `[data-main-content-body]:not([data-has-browser-hole="true"]) [data-testid="autoscroll-viewport"][style*="mask-image: linear-gradient"]`)))
-
-	if v := strings.TrimSpace(cw.SideScrim); v != "" {
-		parts = append(parts, fmt.Sprintf(`%s {
-  background: %s !important;
-}`, joinPrefixed(prefixes, `[data-side-panel-body]:not([data-has-browser-hole="true"]) [style*="linear-gradient(to right, transparent 0%, var(--background)"]`), v))
-	}
-
-	parts = append(parts, fmt.Sprintf(`%s {
-  content: none !important;
-  display: none !important;
-  background: transparent !important;
-}`, joinPrefixed(prefixes, `[data-main-content-body]:not([data-has-browser-hole="true"]) [data-testid="conversation-row-history"] .agy-row-actions::before`)))
-
-	stickyBg := pickStr(cw.Sticky, "color-mix(in srgb, var(--foreground) 4.5%, transparent)")
-	stickyHover := pickStr(cw.StickyHover, "color-mix(in srgb, var(--foreground) 8.5%, transparent)")
-	stickyStuck := pickStr(cw.StickyStuck, "color-mix(in srgb, var(--background) 88%, transparent)")
-	const stickySel = `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) .sticky.top-0.bg-background:not([role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, .bg-popover *, [role="menu"] *, .monaco-editor *, .xterm *)`
-	parts = append(parts, fmt.Sprintf(`%s {
-  container-type: scroll-state;
-  isolation: isolate;
-  background-color: %s !important;
-  border-bottom-color: transparent !important;
-
-  &:hover {
-    background-color: %s !important;
-  }
-
-  & > * {
-    background-color: transparent !important;
-    border-bottom-color: transparent !important;
-  }
-}
-
-@container scroll-state(stuck: top) {
-  %s {
-    & > :only-child,
-    & > :not(:only-child) {
-      background-color: %s !important;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-    }
-  }
-}`, joinPrefixed(prefixes, stickySel), stickyBg, stickyHover, joinPrefixed(prefixes, stickySel), stickyStuck))
-
-	cardBg := pickStr(cw.Card, "color-mix(in srgb, var(--foreground) 5.5%, transparent)")
-	cardHover := pickStr(cw.CardHover, "color-mix(in srgb, var(--foreground) 9%, transparent)")
-	cardSubtle := pickStr(cw.CardSubtle, "color-mix(in srgb, var(--foreground) 3.2%, transparent)")
-	cardReview := pickStr(cw.CardReview, "color-mix(in srgb, var(--foreground) 7.5%, transparent)")
-	cardReviewHover := pickStr(cw.CardReviewHover, "color-mix(in srgb, var(--foreground) 13%, transparent)")
-	cardPlan := pickStr(cw.CardPlan, "color-mix(in srgb, var(--foreground) 4.8%, transparent)")
-
-	parts = append(parts, fmt.Sprintf(`%s {
-  background-color: %s !important;
-  border-color: transparent !important;
-  --tw-ring-color: transparent !important;
-}`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.bg-card, [class*="bg-card/"]):not(.agy-user-bubble, [data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .monaco-editor *, .xterm *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *, .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"])`), cardBg))
-
-	parts = append(parts, fmt.Sprintf(`%s {
-  border-color: transparent !important;
-  --tw-ring-color: transparent !important;
-}`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.ring-1, [class*="ring-1"]):not([data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .monaco-editor *, .xterm *)`)))
-
-	parts = append(parts, fmt.Sprintf(`%s {
-  & [data-testid="changed-files-card-header"] {
-    background-color: %s !important;
-    border-color: transparent !important;
-
-    &.hover\:bg-muted:hover {
-      background-color: %s !important;
-    }
-  }
-
-  & [data-testid="changed-files-card"] > div:not([data-testid="changed-files-card-header"]) > div {
-    background-color: %s !important;
-    border-color: transparent !important;
-  }
-
-  & [data-testid="changed-files-card-review"] {
-    background-color: %s !important;
-    border-color: transparent !important;
-
-    &:hover {
-      background-color: %s !important;
-    }
-  }
-
-  & [data-testid="step-plan"] {
-    background-color: %s !important;
-    border-color: transparent !important;
-  }
-}`, joinPrefixed(prefixes, `[data-main-content-body]:not([data-has-browser-hole="true"])`), cardBg, cardHover, cardSubtle, cardReview, cardReviewHover, cardPlan))
-
-	return joinCSS(parts...)
-}
-
 func compileOpaqueBorderlessCardsTrait(themeID, mode string) string {
-	prefixes := hostModePrefixes(themeID, mode, false)
+	prefixes := hostModePrefixes(themeID, mode)
 	subtle := "color-mix(in srgb, var(--foreground) 3%, transparent)"
 	if mode == "dark" {
 		subtle = "color-mix(in srgb, var(--foreground) 3.5%, transparent)"
@@ -343,7 +131,7 @@ func compileOpaqueBorderlessCardsTrait(themeID, mode string) string {
 	parts = append(parts, fmt.Sprintf(`%s {
   border-color: transparent !important;
   --tw-ring-color: transparent !important;
-}`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.bg-card, [class*="bg-card/"], .ring-1, [class*="ring-1"]):not([data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .monaco-editor *, .xterm *, .surface-composer, .surface-composer *, #antigravity\.agentSidePanelInputBox, #antigravity\.agentSidePanelInputBox *)`)))
+}`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.bg-card, [class*="bg-card/"], .ring-1, [class*="ring-1"]):not([data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .monaco-editor *, .xterm *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *)`)))
 
 	parts = append(parts, fmt.Sprintf(`%s {
   & [data-testid="changed-files-card"] > div:not([data-testid="changed-files-card-header"]) > div {
@@ -641,34 +429,15 @@ func hostModeBlocks(themeID, mode string, m ModePalette) string {
 		decls.set("--ag-scrollbar-thumb-active", v)
 	}
 
-	// Scene-art chrome tokens (consumed by 20-scene-art.css).
-	ac := m.ArtChrome
-	if v := strings.TrimSpace(ac.ChromeSecondary); v != "" {
-		decls.set("--ag-art-chrome-secondary", v)
+	// RGB triplets and static wallpaper URL consumed by Layer-0 GPU compositor (24-live-scene.js).
+	if r, g, b, ok := parseOpaqueHex(s.Background); ok {
+		decls.set("--ag-bg-rgb", fmt.Sprintf("%d, %d, %d", r, g, b))
 	}
-	if v := strings.TrimSpace(ac.ChromeMuted); v != "" {
-		decls.set("--ag-art-chrome-muted", v)
+	if r, g, b, ok := parseOpaqueHex(s.Shell); ok {
+		decls.set("--ag-shell-rgb", fmt.Sprintf("%d, %d, %d", r, g, b))
 	}
-	if v := strings.TrimSpace(ac.SbHover); v != "" {
-		decls.set("--ag-art-sb-hover", v)
-	}
-	if v := strings.TrimSpace(ac.SbSelected); v != "" {
-		decls.set("--ag-art-sb-selected", v)
-	}
-	if v := strings.TrimSpace(ac.SbRaised); v != "" {
-		decls.set("--ag-art-sb-raised", v)
-	}
-	if v := strings.TrimSpace(ac.SbRaisedHover); v != "" {
-		decls.set("--ag-art-sb-raised-hover", v)
-	}
-	if v := strings.TrimSpace(ac.SbFade); v != "" {
-		decls.set("--ag-art-sb-fade", v)
-	}
-	if v := strings.TrimSpace(ac.SbFadeSelected); v != "" {
-		decls.set("--ag-art-sb-fade-selected", v)
-	}
-	if v := strings.TrimSpace(ac.SbStuck); v != "" {
-		decls.set("--ag-art-sb-stuck", v)
+	if v := strings.TrimSpace(m.Wallpaper); v != "" {
+		decls.set("--ag-static-wallpaper", v)
 	}
 
 	// Composer decorative crest slot tokens.
@@ -691,18 +460,6 @@ func hostModeBlocks(themeID, mode string, m ModePalette) string {
 
 	// Mirror telemetry tokens onto telemetry element scopes so they override 30-telemetry.css element-level defaults.
 	blocks = append(blocks, fmt.Sprintf("%s {\n%s\n}", telemetryScopeSelectors(themeID, mode), telDecls.join()))
-
-	// Optional scene-art veil tokens.
-	var veilDecls []string
-	if v := strings.TrimSpace(m.Veil.Shell); v != "" {
-		veilDecls = append(veilDecls, fmt.Sprintf("  --ag-art-veil-shell: %s;", v))
-	}
-	if v := strings.TrimSpace(m.Veil.ShellEnd); v != "" {
-		veilDecls = append(veilDecls, fmt.Sprintf("  --ag-art-veil-shell-end: %s;", v))
-	}
-	if len(veilDecls) > 0 {
-		blocks = append(blocks, fmt.Sprintf("%s {\n%s\n}", veilSelectors(themeID, mode), strings.Join(veilDecls, "\n")))
-	}
 
 	return strings.Join(blocks, "\n\n")
 }

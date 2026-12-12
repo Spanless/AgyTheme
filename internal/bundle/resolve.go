@@ -50,8 +50,6 @@ func resolveMode(m ModePalette, dark bool, traits ThemeTraits) ModePalette {
 		}
 		return light
 	}
-	def(&m.Traits.SurfaceMode, "opaque")
-	def(&m.Traits.SceneChrome, "veil")
 	def(&m.Traits.SidebarActionStyle, "fade")
 	def(&i.Heading, i.Foreground)
 	def(&i.Strong, i.Foreground)
@@ -71,12 +69,6 @@ func resolveMode(m ModePalette, dark bool, traits ThemeTraits) ModePalette {
 	def(&s.SidebarSelected, m.State.Selected)
 	def(&s.SidebarRaised, s.Card)
 	def(&s.SidebarRaisedHover, s.Popover)
-	// Normal surfaces and painted scenes are distinct contexts. Both the
-	// scene stylesheet and the Studio skeleton consume these resolved values.
-	def(&m.ArtChrome.SbSelected, s.SidebarSelected)
-	def(&m.ArtChrome.SbRaised, s.SidebarRaised)
-	def(&m.ArtChrome.SbRaisedHover, s.SidebarRaisedHover)
-	def(&m.ArtChrome.SbHover, s.SidebarHover)
 	def(&s.MenuBg, s.Popover)
 	def(&s.MenuHover, m.State.Hover)
 	def(&s.MenuSelected, m.State.Selected)
@@ -141,8 +133,7 @@ func resolveMode(m ModePalette, dark bool, traits ThemeTraits) ModePalette {
 	def(&t.Wait, fmt.Sprintf("color-mix(in srgb, %s 34%%, transparent)", i.Muted))
 	def(&t.CP, b.Link)
 	def(&t.Curve, b.Accent)
-	def(&m.Veil.Shell, "100%")
-	def(&m.Veil.ShellEnd, m.Veil.Shell)
+	m.Backdrop = resolveBackdrop(m.Backdrop, dark)
 	if traits.BorderStyle == "borderless" {
 		m.Borders = PaletteBorders{Border: "transparent", Menu: "transparent", Focus: "transparent", Hairline: "transparent", HairlineStrong: "transparent"}
 	} else {
@@ -193,6 +184,125 @@ func resolveMode(m ModePalette, dark bool, traits ThemeTraits) ModePalette {
 	def(&c.ScrollbarThumb, fmt.Sprintf("color-mix(in srgb, %s 16%%, transparent)", i.Foreground))
 	def(&c.ScrollbarHover, fmt.Sprintf("color-mix(in srgb, %s 44%%, transparent)", b.Accent))
 	return m
+}
+
+func resolveBackdrop(in PaletteBackdrop, dark bool) PaletteBackdrop {
+	if in.resolved {
+		return in
+	}
+	out := PaletteBackdrop{
+		Dynamic:          true,
+		Interactive:      true,
+		Style:            "scenic",
+		Chrome:           20,
+		ChromeEnd:        15,
+		ChromeBlur:       6,
+		ChatCore:         80,
+		ChatEdge:         20,
+		ChatFeather:      40,
+		AmbientBlur:      0,
+		EdgeReveal:       100,
+		SidePanel:        86,
+		CleanChat:        false,
+		HasChromeBlurOpt: true,
+		resolved:         true,
+	}
+	if dark {
+		out.SidePanel = 88
+	}
+
+	if in.rawSpec != nil {
+		raw := in.rawSpec
+		if raw.Dynamic != nil {
+			out.Dynamic = *raw.Dynamic
+		}
+		if raw.Interactive != nil {
+			out.Interactive = *raw.Interactive
+		}
+		if s := strings.TrimSpace(raw.Style); s != "" {
+			out.Style = s
+		}
+		if raw.Chrome != nil {
+			out.Chrome = *raw.Chrome
+			if raw.ChromeEnd == nil {
+				out.ChromeEnd = max(15, out.Chrome-5)
+			}
+		}
+		if raw.ChromeEnd != nil {
+			out.ChromeEnd = *raw.ChromeEnd
+		}
+		if raw.ChromeBlur != nil {
+			out.ChromeBlur = *raw.ChromeBlur
+			out.HasChromeBlurOpt = *raw.ChromeBlur > 0
+		}
+		if raw.ChatCore != nil {
+			out.ChatCore = *raw.ChatCore
+		}
+		if raw.ChatEdge != nil {
+			out.ChatEdge = *raw.ChatEdge
+		}
+		if raw.ChatFeather != nil {
+			out.ChatFeather = *raw.ChatFeather
+		}
+		if raw.AmbientBlur != nil {
+			out.AmbientBlur = *raw.AmbientBlur
+		}
+		if raw.EdgeReveal != nil {
+			out.EdgeReveal = *raw.EdgeReveal
+		}
+		if raw.SidePanel != nil {
+			out.SidePanel = *raw.SidePanel
+		}
+		if raw.CleanChat != nil {
+			out.CleanChat = *raw.CleanChat
+			out.HasCleanChatOpt = true
+		}
+		return out
+	}
+
+	// Direct Go struct initialization path (used in tests).
+	if s := strings.TrimSpace(in.Style); s != "" {
+		out.Style = s
+	}
+	if in.Chrome != 0 {
+		out.Chrome = in.Chrome
+		if in.ChromeEnd == 0 {
+			out.ChromeEnd = max(15, out.Chrome-5)
+		}
+	}
+	if in.ChromeEnd != 0 {
+		out.ChromeEnd = in.ChromeEnd
+	}
+	if in.ChromeBlur != 0 {
+		out.ChromeBlur = in.ChromeBlur
+		out.HasChromeBlurOpt = in.ChromeBlur > 0
+	}
+	if in.ChatCore != 0 {
+		out.ChatCore = in.ChatCore
+	}
+	if in.ChatEdge != 0 {
+		out.ChatEdge = in.ChatEdge
+	}
+	if in.ChatFeather != 0 {
+		out.ChatFeather = in.ChatFeather
+	}
+	if in.AmbientBlur != 0 {
+		out.AmbientBlur = in.AmbientBlur
+	}
+	if in.EdgeReveal != 0 {
+		out.EdgeReveal = in.EdgeReveal
+	}
+	if in.SidePanel != 0 {
+		out.SidePanel = in.SidePanel
+	}
+	if in.CleanChat {
+		out.CleanChat = true
+		out.HasCleanChatOpt = true
+	}
+	if in.HasCleanChatOpt {
+		out.HasCleanChatOpt = true
+	}
+	return out
 }
 
 func defaultModeErrColor(isDark bool) string {

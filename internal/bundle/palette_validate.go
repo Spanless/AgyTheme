@@ -8,6 +8,32 @@ import (
 	"strings"
 )
 
+func validateBackdrop(id, mode string, b PaletteBackdrop) error {
+	if err := validateEnum(id, mode, "art.backdrop.style", b.Style, "off", "soft", "scenic", "immersive"); err != nil {
+		return err
+	}
+	ranges := []struct {
+		name        string
+		val, lo, hi int
+	}{
+		{"art.backdrop.chrome", b.Chrome, 20, 98},
+		{"art.backdrop.chromeEnd", b.ChromeEnd, 15, 98},
+		{"art.backdrop.chromeBlur", b.ChromeBlur, 0, 24},
+		{"art.backdrop.chatCore", b.ChatCore, 80, 100},
+		{"art.backdrop.chatEdge", b.ChatEdge, 20, 98},
+		{"art.backdrop.chatFeather", b.ChatFeather, 0, 100},
+		{"art.backdrop.ambientBlur", b.AmbientBlur, 0, 40},
+		{"art.backdrop.edgeReveal", b.EdgeReveal, 0, 100},
+		{"art.backdrop.sidePanel", b.SidePanel, 65, 100},
+	}
+	for _, r := range ranges {
+		if r.val < r.lo || r.val > r.hi {
+			return fmt.Errorf("theme %q (%s) %s must be in [%d, %d], got %d", id, mode, r.name, r.lo, r.hi, r.val)
+		}
+	}
+	return nil
+}
+
 func validateEnum(id, scope, field, val string, allowed ...string) error {
 	v := strings.TrimSpace(val)
 	if v == "" {
@@ -156,13 +182,10 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		}
 	}
 
-	if err := validateEnum(id, mode, "traits.surfaceMode", m.Traits.SurfaceMode, "opaque", "canvas-wash"); err != nil {
-		return err
-	}
-	if err := validateEnum(id, mode, "traits.sceneChrome", m.Traits.SceneChrome, "veil", "feather", "frosted-feather"); err != nil {
-		return err
-	}
 	if err := validateEnum(id, mode, "traits.sidebarActionStyle", m.Traits.SidebarActionStyle, "fade", "truncate"); err != nil {
+		return err
+	}
+	if err := validateBackdrop(id, mode, m.Backdrop); err != nil {
 		return err
 	}
 
@@ -244,7 +267,6 @@ func validateModePalette(id, mode string, m ModePalette) error {
 		{"state.hover", m.State.Hover, "state.selected", m.State.Selected, m.Surfaces.Background},
 		{"surfaces.menuHover", m.Surfaces.MenuHover, "surfaces.menuSelected", m.Surfaces.MenuSelected, m.Surfaces.MenuBg},
 		{"surfaces.sidebarHover", m.Surfaces.SidebarHover, "surfaces.sidebarSelected", m.Surfaces.SidebarSelected, m.Surfaces.Shell},
-		{"art.artChrome.sbHover", m.ArtChrome.SbHover, "art.artChrome.sbSelected", m.ArtChrome.SbSelected, m.Surfaces.Shell},
 		{"dock.rowHoverBg", m.Dock.RowHoverBg, "dock.rowActiveBg", m.Dock.RowActiveBg, m.Dock.CardBg},
 		{"dock.pillHoverBg", m.Dock.PillHoverBg, "dock.pillActiveBg", m.Dock.PillActiveBg, m.Dock.SegTrack},
 	}

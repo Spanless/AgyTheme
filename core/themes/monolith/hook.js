@@ -1,5 +1,5 @@
 // 印象厚涂 (Monolith) runtime hook — compiled into THEME_HOOKS["monolith"] = function(ctx) { ... }
-// Light: sunlit Impressionist garden impasto around a warm ivory clearing with per-pixel oil ridge lighting.
+// Light: sunlit Impressionist garden impasto around a crisp gallery-white clearing with per-pixel oil ridge lighting.
 // Dark: jewel-toned 7-pigment nocturnal impasto around a deep Tuscan olive-ink clearing.
 // Composer: mode-aware impasto rim strip exposed via ctx.setVar('--ag-composer-crest-strip', ...) across home and chat views.
 
@@ -403,11 +403,11 @@ function buildPainting(rawW, rawH, dpr, mode, kit) {
   var i, nx, ny, c, pg, ang, len, wid;
 
   if (!isDark) {
-    // Light: vibrant sunlit Impressionist garden clearing
+    // Light: vibrant sunlit Impressionist garden framing a crisp gallery-white clearing
     var bgL = cg.createRadialGradient(W * CLEAR_CX, H * CLEAR_CY, W * 0.06, W * CLEAR_CX, H * CLEAR_CY, W * 0.72);
-    bgL.addColorStop(0, '#FDFBF4');
-    bgL.addColorStop(0.45, '#F8F2E4');
-    bgL.addColorStop(1, '#DCEAE4');
+    bgL.addColorStop(0, '#FFFFFF');
+    bgL.addColorStop(0.45, '#F6F9F8');
+    bgL.addColorStop(1, '#D8ECE6');
     cg.fillStyle = bgL; cg.fillRect(-M, -M, CW, CH);
     hg.fillStyle = '#181818'; hg.fillRect(-M, -M, CW, CH);
 
@@ -416,7 +416,7 @@ function buildPainting(rawW, rawH, dpr, mode, kit) {
       if (calmVal > 0.34 && r() < clamp((calmVal - 0.22) / 0.52, 0, 1)) {
         var k = clamp((calmVal - 0.22) / 0.68, 0, 1);
         var tintH = px > CLEAR_CX ? 42 : 168;
-        return { h: 42 * k + tintH * (1 - k), s: 0.24 + 0.14 * (1 - k), l: 0.90 + 0.065 * k, thick: 0.45 };
+        return { h: 160 * k + tintH * (1 - k), s: 0.06 + 0.14 * (1 - k), l: 0.93 + 0.055 * k, thick: 0.45 };
       }
       var zone = (px * 0.62 - py * 0.38 + (n - 0.5) * 0.72);
       if (zone < -0.14) return { h: 158 + (r() - 0.5) * 18, s: 0.56, l: 0.54, thick: 0.85 };
@@ -605,8 +605,9 @@ if (typeof createLiveScene !== 'function') {
 
 var scene = createLiveScene(ctx, {
   id: 'monolith',
-  reuseOnResize: true,
   staticIdle: true,
+  canonicalSize: { w: 1920, h: 1080 },
+  framing: { minAspect: 1.45, maxAspect: 2.1, focalX: CLEAR_CX, focalY: CLEAR_CY },
   fragment: function () { return PAINTING_FRAGMENT; },
   build: buildPainting,
   onSync: function (info) {

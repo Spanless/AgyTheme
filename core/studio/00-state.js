@@ -54,8 +54,25 @@
     launcherJustCreated: false,
     launcherError: '',
     flagCopied: false,
-    copyFlagTimer: 0
+    copyFlagTimer: 0,
+    backdropSaveTimers: Object.create(null),
+    previewOpen: false,
+    previewPinned: false,
+    previewDragging: false,
+    previewHover: false,
+    previewActiveField: '',
+    previewAnchorEl: null,
+    previewHideTimer: 0,
+    previewFadeTimer: 0,
+    previewRaf: 0
   };
+
+  const BACKDROP_STYLE_ITEMS = [
+    { val: 'off', label: '关闭', badge: '纯色底', note: '对话区使用纯色背景，仅首页与侧边栏透出背景' },
+    { val: 'soft', label: '全区模糊', badge: '全区模糊', note: '整个对话区背景均匀模糊，只保留柔和色彩氛围' },
+    { val: 'scenic', label: '边缘渐透', badge: '边缘渐透', note: '中间正文透明度较低确保清晰，两侧留白渐变提高透明度' },
+    { val: 'immersive', label: '通透沉浸', badge: '通透沉浸', note: '整体更高透明度，让两侧背景更清晰通透' }
+  ];
 
   const CDP_LAUNCH_FLAG = '--remote-debugging-port=0';
 
@@ -293,6 +310,15 @@
     const src = cfg && typeof cfg === 'object' ? cfg : {};
     const out = Object.assign({}, src);
     out.modules = src.modules && typeof src.modules === 'object' ? Object.assign({}, src.modules) : {};
+    const ts = Object.create(null);
+    if (src.themeSettings && typeof src.themeSettings === 'object') {
+      for (const tid in src.themeSettings) {
+        if (Object.prototype.hasOwnProperty.call(src.themeSettings, tid) && src.themeSettings[tid] && typeof src.themeSettings[tid] === 'object') {
+          ts[tid] = Object.assign({}, src.themeSettings[tid]);
+        }
+      }
+    }
+    out.themeSettings = ts;
     return out;
   }
 
@@ -349,7 +375,20 @@
     segRows: [],
     modSwByKey: Object.create(null),
     modTagByKey: Object.create(null),
-    dynSw: null,
+    bdDynRow: null,
+    bdDynSw: null,
+    bdIntRow: null,
+    bdIntSw: null,
+    themePreviewBtn: null,
+    previewCard: null,
+    previewStage: null,
+    previewCanvas: null,
+    previewTitle: null,
+    previewStyleBadge: null,
+    previewParamPill: null,
+    previewPinBtn: null,
+    previewCloseBtn: null,
+    previewZones: null,
     resRow: null,
     resSeg: null,
     resNote: null,

@@ -94,8 +94,6 @@
       "disabledFg": "#666C78"
     },
     "traits": {
-      "surfaceMode": "opaque",
-      "sceneChrome": "veil",
       "sidebarActionStyle": "fade"
     },
     "components": {
@@ -284,8 +282,6 @@
       "disabledFg": "#848996"
     },
     "traits": {
-      "surfaceMode": "opaque",
-      "sceneChrome": "veil",
       "sidebarActionStyle": "fade"
     },
     "components": {

@@ -98,10 +98,9 @@ type ComponentSpec struct {
 }
 
 type ArtSpec struct {
-	Veil       PaletteVeil       `json:"veil,omitempty"`
-	ArtChrome  PaletteArtChrome  `json:"artChrome,omitempty"`
-	CanvasWash PaletteCanvasWash `json:"canvasWash,omitempty"`
-	Crest      PaletteCrest      `json:"crest,omitempty"`
+	Wallpaper string              `json:"wallpaper,omitempty"`
+	Backdrop  PaletteBackdropSpec `json:"backdrop,omitempty"`
+	Crest     PaletteCrest        `json:"crest,omitempty"`
 }
 
 var errUnsupportedPalette = errors.New("unsupported palette.json version")
@@ -130,9 +129,17 @@ func ParsePalette(raw string) (ThemePalette, error) {
 
 func (m ModeSpec) palette() ModePalette {
 	c, a := m.Components, m.Art
-	return ModePalette{State: m.State, Traits: m.Traits, Extensions: m.Extensions, Ink: m.Base.Ink, Brand: m.Base.Brand,
+	specCopy := a.Backdrop
+	return ModePalette{
+		State: m.State, Traits: m.Traits, Extensions: m.Extensions, Ink: m.Base.Ink, Brand: m.Base.Brand,
 		Controls: c.Controls, Markdown: c.Markdown, Telemetry: c.Telemetry, Dock: c.Dock, Studio: c.Studio, Borders: c.Borders, Shadows: c.Shadows,
-		Veil: a.Veil, ArtChrome: a.ArtChrome, CanvasWash: a.CanvasWash, Crest: a.Crest,
+		Wallpaper: a.Wallpaper,
+		Backdrop: PaletteBackdrop{
+			Style:           a.Backdrop.Style,
+			HasCleanChatOpt: a.Backdrop.CleanChat != nil,
+			rawSpec:         &specCopy,
+		},
+		Crest:    a.Crest,
 		Surfaces: PaletteSurfaces{BaseSurfaces: m.Base.Surfaces, SurfaceOverrides: c.Surfaces},
 	}
 }

@@ -45,6 +45,169 @@
       'uniform sampler2D u0, u1, u2, u3;\n' +
       'void main(){ o=vec4(texture(u0,vUv).r,texture(u1,vUv).r,texture(u2,vUv).r,texture(u3,vUv).r); }';
 
+    // 1/4-resolution separable 9-tap Gaussian blur (5 bilinear fetches per pass).
+    const BLUR_FS = [
+      '#version 300 es',
+      'precision mediump float;',
+      'in vec2 vUv; out vec4 o;',
+      'uniform sampler2D uSrc;',
+      'uniform vec2 uStep;',
+      'void main(){',
+      '  vec3 c = texture(uSrc, vUv).rgb * 0.22702703;',
+      '  vec2 o1 = uStep * 1.38461538;',
+      '  vec2 o2 = uStep * 3.23076923;',
+      '  c += (texture(uSrc, clamp(vUv + o1, 0.001, 0.999)).rgb + texture(uSrc, clamp(vUv - o1, 0.001, 0.999)).rgb) * 0.31621622;',
+      '  c += (texture(uSrc, clamp(vUv + o2, 0.001, 0.999)).rgb + texture(uSrc, clamp(vUv - o2, 0.001, 0.999)).rgb) * 0.07027027;',
+      '  o = vec4(c, 1.0);',
+      '}'
+    ].join('\n');
+
+    // Static image/gradient wallpaper pass for themes supplying art.wallpaper without a custom hook.js.
+    const STATIC_IMAGE_FS = [
+      'uniform sampler2D uWallpaper;',
+      'void main(){ o = vec4(texture(uWallpaper, vUv).rgb, 1.0); }'
+    ].join('\n');
+
+    // Stage 3 Unified Full-Window Compositor:
+    // - Aspect-preserving cover UV projection from sceneFbo/blurTex onto the real window (zero stretch during resize or portrait mode)
+    // - Exact anti-aliased rounded-rect SDF partitioning for main pane, right side panel, and outer topbar/sidebar chrome
+    // - Content-aware Plan B dual-depth reading sanctuary measured from the real chat column, with C2 quintic feathering
+    //   and smooth narrow-pane graceful tightening (eliminates vertical bars & narrow collapse)
+    const PRESENT_FS = [
+      '#version 300 es',
+      'precision highp float;',
+      'in vec2 vUv; out vec4 o;',
+      'uniform sampler2D uScene;',
+      'uniform sampler2D uBlur;',
+      'uniform vec2 uWinSize;',
+      'uniform float uDpr;',
+      'uniform float uSceneAspect;',
+      'uniform vec2 uFocal;',
+      'uniform vec4 uMainRect;',
+      'uniform float uMainRadius;',
+      'uniform vec4 uSideRect;',
+      'uniform float uSideRadius;',
+      'uniform vec4 uChatCol;',
+      'uniform vec4 uViewMix;',
+      'uniform vec4 uVeilAlpha;',
+      'uniform float uSideAlpha;',
+      'uniform float uPaneBlurMix;',
+      'uniform vec3 uBgColor;',
+      'uniform vec3 uShellColor;',
+      'uniform vec4 uHole0;',
+      'uniform vec4 uHole0Rad;',
+      'uniform vec4 uHole1;',
+      'uniform vec4 uHole1Rad;',
+      'float sdRoundedBox(vec2 p, vec2 c, vec2 b, float r){',
+      '  vec2 q = abs(p - c) - b + vec2(r);',
+      '  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;',
+      '}',
+      'float sdRoundedBox4(vec2 p, vec2 c, vec2 b, vec4 r){',
+      '  vec2 rel = p - c;',
+      '  float rad = rel.x > 0.0 ? (rel.y > 0.0 ? r.z : r.y) : (rel.y > 0.0 ? r.w : r.x);',
+      '  rad = min(rad, min(b.x, b.y));',
+      '  vec2 q = abs(rel) - b + vec2(rad);',
+      '  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;',
+      '}',
+      'float smoother5(float x){',
+      '  float t = clamp(x, 0.0, 1.0);',
+      '  return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);',
+      '}',
+      'vec2 coverUv(vec2 uv, float winAsp, float srcAsp, vec2 focal){',
+      '  vec2 sc = vec2(1.0);',
+      '  if(winAsp > srcAsp){ sc.y = srcAsp / winAsp; }',
+      '  else { sc.x = winAsp / srcAsp; }',
+      '  vec2 start = clamp(focal * (vec2(1.0) - sc), vec2(0.0), vec2(1.0) - sc);',
+      '  return clamp(start + uv * sc, vec2(0.0005), vec2(0.9995));',
+      '}',
+      'void main(){',
+      '  float winAsp = uWinSize.x / max(uWinSize.y, 1.0);',
+      '  vec2 sUv = coverUv(vUv, winAsp, max(uSceneAspect, 0.1), uFocal);',
+      '  vec3 sharpCol = texture(uScene, sUv).rgb;',
+      '  vec3 blurCol = texture(uBlur, sUv).rgb;',
+      '  vec2 px = vec2(vUv.x * uWinSize.x, (1.0 - vUv.y) * uWinSize.y);',
+      '  float aa = 0.65 / max(uDpr, 1.0);',
+      '  float chromeT = smoothstep(0.32, 1.0, px.y / max(uWinSize.y, 1.0));',
+      '  float chromeA = mix(uVeilAlpha.x, uVeilAlpha.y, chromeT);',
+      '  vec3 chromeOut = mix(mix(sharpCol, blurCol, uViewMix.w), uShellColor, chromeA);',
+      '  vec3 finalCol = chromeOut;',
+      '  if(uMainRect.z > 4.0 && uMainRect.w > 4.0){',
+      '    vec2 mc = uMainRect.xy + uMainRect.zw * 0.5;',
+      '    vec2 mb = uMainRect.zw * 0.5;',
+      '    float mr = min(uMainRadius, min(mb.x, mb.y));',
+      '    float sdM = sdRoundedBox(px, mc, mb, mr);',
+      '    float inMain = 1.0 - smoothstep(-aa, aa, sdM);',
+      '    if(inMain > 0.001){',
+      '      vec3 mainOut = sharpCol;',
+      '      if(uViewMix.x > 0.001){',
+      '        vec3 chatOut;',
+      '        if(uViewMix.z > 0.5){',
+      '          chatOut = uBgColor;',
+      '        } else {',
+      '          float mLeft = uMainRect.x;',
+      '          float mRight = uMainRect.x + uMainRect.z;',
+      '          float availL = max(0.0, (uChatCol.x - uChatCol.y) - mLeft);',
+      '          float availR = max(0.0, mRight - (uChatCol.x + uChatCol.y));',
+      '          float availMin = min(availL, availR);',
+      '          float marginFactor = smoothstep(28.0, 210.0, availMin);',
+      '          float dx = px.x - uChatCol.x;',
+      '          float dOut = max(0.0, abs(dx) - uChatCol.y);',
+      '          float sideAvail = dx < 0.0 ? availL : availR;',
+      '          float featherRatio = clamp(uChatCol.z, 0.0, 1.0);',
+      '          float feather = max(1.0, sideAvail * featherRatio);',
+      '          float wing = smoother5(dOut / feather);',
+      '          float effEdge = mix(uVeilAlpha.z, uVeilAlpha.w, marginFactor);',
+      '          float chatVeil = mix(uVeilAlpha.z, effEdge, wing);',
+      '          float wingBlur = smoother5((dOut - feather * 0.10) / max(1.0, feather * 0.92));',
+      '          float effReveal = uChatCol.w * marginFactor;',
+      '          float blurMix = clamp(1.0 - wingBlur * effReveal, 0.0, 1.0) * uPaneBlurMix;',
+      '          chatOut = mix(mix(sharpCol, blurCol, blurMix), uBgColor, chatVeil);',
+      '        }',
+      '        mainOut = mix(mainOut, chatOut, uViewMix.x);',
+      '      }',
+      '      if(uViewMix.y > 0.001){',
+      '        vec3 otherOut = uViewMix.z > 0.5 ? uBgColor : mix(mix(sharpCol, blurCol, uPaneBlurMix), uBgColor, uVeilAlpha.z);',
+      '        mainOut = mix(mainOut, otherOut, uViewMix.y);',
+      '      }',
+      '      finalCol = mix(finalCol, mainOut, inMain);',
+      '    }',
+      '  }',
+      '  if(uSideRect.z > 4.0 && uSideRect.w > 4.0){',
+      '    vec2 sc = uSideRect.xy + uSideRect.zw * 0.5;',
+      '    vec2 sb = uSideRect.zw * 0.5;',
+      '    float sr = min(uSideRadius, min(sb.x, sb.y));',
+      '    float sdS = sdRoundedBox(px, sc, sb, sr);',
+      '    float inSide = 1.0 - smoothstep(-aa, aa, sdS);',
+      '    if(inSide > 0.001){',
+      '      vec3 sideOut = uViewMix.z > 0.5 ? uBgColor : mix(mix(sharpCol, blurCol, uPaneBlurMix), uBgColor, uSideAlpha);',
+      '      finalCol = mix(finalCol, sideOut, inSide);',
+      '    }',
+      '  }',
+      '  float alpha = 1.0;',
+      '  if(uHole0.z > 4.0 && uHole0.w > 4.0){',
+      '    float sdH0 = sdRoundedBox4(px, uHole0.xy + uHole0.zw * 0.5, uHole0.zw * 0.5, uHole0Rad);',
+      '    float inH0 = 1.0 - smoothstep(-aa, aa, sdH0);',
+      '    alpha = min(alpha, 1.0 - inH0);',
+      '  }',
+      '  if(uHole1.z > 4.0 && uHole1.w > 4.0){',
+      '    float sdH1 = sdRoundedBox4(px, uHole1.xy + uHole1.zw * 0.5, uHole1.zw * 0.5, uHole1Rad);',
+      '    float inH1 = 1.0 - smoothstep(-aa, aa, sdH1);',
+      '    alpha = min(alpha, 1.0 - inH1);',
+      '  }',
+      '  o = vec4(finalCol * alpha, alpha);',
+      '}'
+    ].join('\n');
+
+    function computeCoverUv(u, v, winAsp, srcAsp, fx, fy) {
+      let sx = 1;
+      let sy = 1;
+      if (winAsp > srcAsp) sy = srcAsp / winAsp;
+      else sx = winAsp / srcAsp;
+      const ox = Math.max(0, Math.min(1 - sx, fx * (1 - sx)));
+      const oy = Math.max(0, Math.min(1 - sy, fy * (1 - sy)));
+      return [ox + u * sx, oy + v * sy];
+    }
+
     function createKit(doc) {
       const kit = {
         rng(seed) {
@@ -313,7 +476,8 @@
         artMaxPx: 1200000,
         artWebpQ: 0.76,
         texScale: 0.72,
-        texMaxPx: 1600000
+        texMaxPx: 1600000,
+        sceneMaxPx: 2200000
       },
       medium: {
         level: 1,
@@ -324,7 +488,8 @@
         artMaxPx: 2800000,
         artWebpQ: 0.84,
         texScale: 0.86,
-        texMaxPx: 3200000
+        texMaxPx: 3200000,
+        sceneMaxPx: 4500000
       },
       high: {
         level: 2,
@@ -335,7 +500,8 @@
         artMaxPx: 5000000,
         artWebpQ: 0.9,
         texScale: 1.0,
-        texMaxPx: 6400000
+        texMaxPx: 6400000,
+        sceneMaxPx: 8000000
       },
       ultra: {
         level: 3,
@@ -346,7 +512,8 @@
         artMaxPx: 9000000,
         artWebpQ: 0.95,
         texScale: 1.0,
-        texMaxPx: 10000000
+        texMaxPx: 10000000,
+        sceneMaxPx: 12000000
       }
     };
 
@@ -355,8 +522,12 @@
       VS,
       HEAD,
       PACK_FS,
+      BLUR_FS,
+      STATIC_IMAGE_FS,
+      PRESENT_FS,
       SCENE_RES_SCALES,
       SCENE_QUALITY_PROFILES,
+      computeCoverUv,
       createKit,
       supportsFbo,
       supportsStaticFloat,

@@ -2047,9 +2047,15 @@ var LIGHT_LIVE_FRAGMENT = [
 return createLiveScene(ctx, {
   id: 'eclipse',
   premultiplyAlpha: true,
-  reuseOnResize: true,
   idleMs: 100,
   staticScale: 1.0,
+  canonicalSize: { w: 1920, h: 1080 },
+  framing: { minAspect: 1.25, maxAspect: 2.15, focalX: 0.52, focalY: 0.44 },
+  gpuBakes: function (mode, q) {
+    if (mode !== 'light') return null;
+    var dims = eclipseCloudDims(q);
+    return [{ name: 'uCloud', frag: CLOUD_BAKE_FS, w: dims[0], h: dims[1], repeatX: true, repeatY: false }];
+  },
   warmup: function (gl, mode) {
     if (mode === 'light') eclipseWarmup(gl);
   },

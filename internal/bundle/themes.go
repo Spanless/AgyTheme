@@ -77,29 +77,45 @@ func validatePreviewSlot(id, slotName string, s *PreviewSlotSpec) error {
 }
 
 type ManifestSpec struct {
-	Schema        string            `json:"$schema,omitempty"`
-	ID            string            `json:"id"`
-	Name          string            `json:"name"`
-	Subtitle      string            `json:"subtitle"`
-	SceneSubtitle *ThemeModeStrings `json:"sceneSubtitle,omitempty"`
-	StageFallback *ThemeModeStrings `json:"stageFallback,omitempty"`
-	Description   string            `json:"description"`
-	Order         int               `json:"order"`
-	Version       string            `json:"version"`
-	Preview       *ThemePreviewSpec `json:"preview,omitempty"`
+	Schema         string            `json:"$schema,omitempty"`
+	ID             string            `json:"id"`
+	Name           string            `json:"name"`
+	Subtitle       string            `json:"subtitle"`
+	SceneSubtitle  *ThemeModeStrings `json:"sceneSubtitle,omitempty"`
+	StageFallback  *ThemeModeStrings `json:"stageFallback,omitempty"`
+	Description    string            `json:"description"`
+	Order          int               `json:"order"`
+	Version        string            `json:"version"`
+	CleanChatLabel string            `json:"cleanChatLabel,omitempty"`
+	Preview        *ThemePreviewSpec `json:"preview,omitempty"`
+}
+
+// ThemeBackdropManifest projects a theme's unified wallpaper & floating-surface capabilities and per-mode defaults to Studio & Host.
+type ThemeBackdropManifest struct {
+	Enabled             bool            `json:"enabled"`
+	HasStaticWallpaper  bool            `json:"hasStaticWallpaper,omitempty"`
+	SupportsDynamic     bool            `json:"supportsDynamic,omitempty"`
+	SupportsInteractive bool            `json:"supportsInteractive,omitempty"`
+	SupportsChromeBlur  bool            `json:"supportsChromeBlur,omitempty"`
+	SupportsCleanChat   bool            `json:"supportsCleanChat,omitempty"`
+	CleanChatLabel      string          `json:"cleanChatLabel,omitempty"`
+	Light               PaletteBackdrop `json:"light"`
+	Dark                PaletteBackdrop `json:"dark"`
 }
 
 // ThemeManifest is the public projection of an accepted theme.
 type ThemeManifest struct {
 	ManifestSpec
-	Revision     string        `json:"revision,omitempty"`
-	HookRevision string        `json:"hookRevision,omitempty"`
-	Accent       ThemeAccent   `json:"accent"`
-	Swatches     ThemeSwatches `json:"swatches"`
-	Source       string        `json:"source,omitempty"`      // "builtin" | "user"
-	HasIconPack  bool          `json:"hasIconPack,omitempty"` // true when icons.css defines --ag-ico-*
-	HasScene     bool          `json:"hasScene,omitempty"`    // true when hook.js provides a live scene
-	Borderless   bool          `json:"borderless,omitempty"`  // true when traits.borderStyle == "borderless"
+	Revision     string                 `json:"revision,omitempty"`
+	HookRevision string                 `json:"hookRevision,omitempty"`
+	Accent       ThemeAccent            `json:"accent"`
+	Swatches     ThemeSwatches          `json:"swatches"`
+	Source       string                 `json:"source,omitempty"`      // "builtin" | "user"
+	HasIconPack  bool                   `json:"hasIconPack,omitempty"` // true when icons.css defines --ag-ico-*
+	HasScene     bool                   `json:"hasScene,omitempty"`    // true when hook.js provides a live scene
+	HasBackdrop  bool                   `json:"hasBackdrop,omitempty"` // true when theme provides a live scene or static wallpaper
+	Backdrop     *ThemeBackdropManifest `json:"backdrop,omitempty"`
+	Borderless   bool                   `json:"borderless,omitempty"` // true when traits.borderStyle == "borderless"
 }
 
 type ThemeLoadError struct {
@@ -135,6 +151,10 @@ func (p ThemePack) HostCSS() string      { return joinCSS(p.hostTokens, p.craftC
 func (p ThemePack) PaneCSS() string      { return p.paneCSS }
 func (p ThemePack) StudioCSS() string    { return p.studioCSS }
 func (p ThemePack) SwarmCSS() string     { return p.swarmCSS }
+
+func IsValidThemeID(id string) bool {
+	return isValidThemeID(id)
+}
 
 func isValidThemeID(id string) bool {
 	if id == "" || len(id) > 64 {
@@ -175,6 +195,37 @@ func populateManifestDerived(m *ThemeManifest, pal *ThemePalette, iconsCSS, hook
 	m.HasIconPack = strings.Contains(iconsCSS, "--ag-ico-")
 	trimmedHook := strings.TrimSpace(hookJS)
 	m.HasScene = trimmedHook != "" && strings.Contains(trimmedHook, "createLiveScene")
+	hasStaticWallpaper := pal != nil && (strings.TrimSpace(pal.Light.Wallpaper) != "" || strings.TrimSpace(pal.Dark.Wallpaper) != "")
+	m.HasBackdrop = m.HasScene || hasStaticWallpaper
+	if m.HasBackdrop && pal != nil {
+		supportsBlur := pal.Light.Backdrop.HasChromeBlurOpt || pal.Dark.Backdrop.HasChromeBlurOpt
+		supportsClean := pal.Light.Backdrop.HasCleanChatOpt || pal.Dark.Backdrop.HasCleanChatOpt || strings.TrimSpace(m.CleanChatLabel) != ""
+		cleanLabel := strings.TrimSpace(m.CleanChatLabel)
+		if supportsClean && cleanLabel == "" {
+			cleanLabel = "对话区纯净画布"
+		}
+		lightBd := pal.Light.Backdrop
+		darkBd := pal.Dark.Backdrop
+		if !m.HasScene {
+			lightBd.Dynamic = false
+			lightBd.Interactive = false
+			darkBd.Dynamic = false
+			darkBd.Interactive = false
+		}
+		m.Backdrop = &ThemeBackdropManifest{
+			Enabled:             true,
+			HasStaticWallpaper:  hasStaticWallpaper,
+			SupportsDynamic:     m.HasScene,
+			SupportsInteractive: m.HasScene,
+			SupportsChromeBlur:  supportsBlur,
+			SupportsCleanChat:   supportsClean,
+			CleanChatLabel:      cleanLabel,
+			Light:               lightBd,
+			Dark:                darkBd,
+		}
+	} else {
+		m.Backdrop = nil
+	}
 	m.Borderless = pal != nil && strings.TrimSpace(pal.Traits.BorderStyle) == "borderless"
 }
 

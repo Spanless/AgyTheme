@@ -54,7 +54,8 @@ func TestRejectThemeConflicts(t *testing.T) {
 		{"reserved", "--ag-send-btn-fg", func(m *ModePalette) { m.Extensions = map[string]string{"--ag-send-btn-fg": "#ABCDEF"} }},
 		{"explicit", "telemetry.cache vs dock.cardBg", func(m *ModePalette) { m.Dock.CardBg = "#F7F9F7"; m.Telemetry.Cache = m.Dock.CardBg }},
 		{"inherited", "telemetry.cache vs dock.cardBg", func(m *ModePalette) { m.Brand.Success = m.Surfaces.Background }},
-		{"scene state", "art.artChrome.sbHover", func(m *ModePalette) { m.ArtChrome.SbHover = "#888888"; m.ArtChrome.SbSelected = "#888888" }},
+		{"backdrop range", "art.backdrop.chatCore", func(m *ModePalette) { m.Backdrop.ChatCore = 40 }},
+		{"backdrop style", "art.backdrop.style", func(m *ModePalette) { m.Backdrop.Style = "neon" }},
 		{"state", "state.hover", func(m *ModePalette) { m.State.Hover = m.Surfaces.SidebarSecondary }},
 		{"syntax", "state.disabledFg", func(m *ModePalette) { m.State.DisabledFg = "red; color:white" }},
 	} {
@@ -321,13 +322,15 @@ func TestScopedThemeOutputs(t *testing.T) {
 	}
 }
 
-func TestResolvedBorderAndSceneOverrides(t *testing.T) {
+func TestResolvedBorderAndBackdropOverrides(t *testing.T) {
 	p := minimalDropInPalette()
 	p.Traits.BorderStyle = "borderless"
 	p.Light.Borders = PaletteBorders{Menu: "red", Border: "pink", Focus: "black", Hairline: "blue"}
-	p.Light.ArtChrome.SbSelected = "#889988"
 	p.Light.Surfaces.SidebarRaised = "#ddeeff"
-	p.Light.ArtChrome.SbRaised = "#aaaabb"
+	p.Light.Wallpaper = "linear-gradient(135deg, #DDEEF4 0%, #F8E8EE 100%)"
+	p.Light.Backdrop.Chrome = 60
+	p.Light.Backdrop.ChromeBlur = 14
+	p.Light.Backdrop.ChatEdge = 42
 	r, err := ResolveTheme("mint", p)
 	if err != nil {
 		t.Fatal(err)
@@ -336,8 +339,16 @@ func TestResolvedBorderAndSceneOverrides(t *testing.T) {
 	if b.Menu != "transparent" || b.Border != "transparent" || b.HairlineStrong != "transparent" || b.Focus != "transparent" || b.Hairline != "transparent" {
 		t.Fatalf("borderless leaked %+v", b)
 	}
-	if r.Palette.Light.Surfaces.SidebarRaised != "#ddeeff" || r.Palette.Light.ArtChrome.SbSelected != "#889988" || r.Palette.Light.ArtChrome.SbRaised != "#aaaabb" || r.Palette.Light.Surfaces.SidebarSelected != r.Palette.Light.State.Selected {
+	if r.Palette.Light.Surfaces.SidebarRaised != "#ddeeff" || r.Palette.Light.Surfaces.SidebarSelected != r.Palette.Light.State.Selected {
 		t.Fatal("unexpected sidebar precedence")
+	}
+	bd := r.Palette.Light.Backdrop
+	if bd.Chrome != 60 || bd.ChromeEnd != 55 || bd.ChromeBlur != 14 || bd.ChatEdge != 42 || bd.ChatFeather != 40 || !bd.HasChromeBlurOpt {
+		t.Fatalf("unexpected resolved backdrop: %+v", bd)
+	}
+	tok := r.HostTokenCSS()
+	if !strings.Contains(tok, "--ag-static-wallpaper:") {
+		t.Fatalf("HostTokenCSS missing --ag-static-wallpaper:")
 	}
 }
 
@@ -444,5 +455,32 @@ func TestHookFactoryUsesStrictModeEverywhere(t *testing.T) {
 		if !strings.Contains(script, "function(ctx) {\n\"use strict\";\n"+p.HookJS) {
 			t.Fatal("inconsistent strict hook context")
 		}
+	}
+}
+
+func TestThemeSettingsChangeUsesLivePatchOnly(t *testing.T) {
+	root := t.TempDir()
+	userDir := filepath.Join(root, "user")
+	if err := os.MkdirAll(userDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := filepath.Join(userDir, "config.json")
+	if err := os.WriteFile(cfgPath, []byte(`{"enabled":true,"theme":"eclipse"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c := NewController(Options{RootDir: root, Source: EmbeddedSource()})
+	c.RebuildIfNeeded()
+	verBefore := c.PatchVersion()
+
+	if err := os.WriteFile(cfgPath, []byte(`{"enabled":true,"theme":"eclipse","themeSettings":{"eclipse":{"dynamic":false,"interactive":true,"style":"immersive","chatEdge":36}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	changes := c.RebuildDiff()
+	if changes != (RuntimeChanges{Preferences: true}) || c.PatchVersion() != verBefore {
+		t.Fatalf("themeSettings edit should only trigger live preference patch without bundle re-injection: changes=%+v verChanged=%v", changes, c.PatchVersion() != verBefore)
+	}
+	ov := c.Config().ThemeSettings["eclipse"]
+	if ov.Dynamic == nil || *ov.Dynamic != false || ov.Interactive == nil || *ov.Interactive != true {
+		t.Fatalf("expected per-theme dynamic=false and interactive=true overrides, got %+v", ov)
 	}
 }

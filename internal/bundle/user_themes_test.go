@@ -195,8 +195,6 @@ func sampleValidThemeFiles(id, name string) map[string]string {
       }
     },
     "traits": {
-      "surfaceMode": "canvas-wash",
-      "sceneChrome": "frosted-feather",
       "sidebarActionStyle": "truncate"
     },
     "components": {
@@ -241,11 +239,16 @@ func sampleValidThemeFiles(id, name string) map[string]string {
       }
     },
     "art": {
-      "artChrome": {
-        "veilGradient": "linear-gradient(180deg, rgba(231, 240, 237, 0.85) 0%, rgba(231, 240, 237, 0.30) 100%)"
-      },
-      "canvasWash": {
-        "main": "linear-gradient(180deg, #EDF6F3 0%, #F5FAF8 100%)"
+      "wallpaper": "linear-gradient(180deg, #DCEEE9 0%, #F5FAF8 100%)",
+      "backdrop": {
+        "style": "scenic",
+        "chrome": 66,
+        "chromeEnd": 48,
+        "chromeBlur": 14,
+        "chatCore": 92,
+        "chatEdge": 46,
+        "ambientBlur": 16,
+        "edgeReveal": 60
       },
       "crest": {
         "bg": "linear-gradient(90deg, #1E6B61 0%, #4BA397 100%)"
@@ -282,8 +285,6 @@ func sampleValidThemeFiles(id, name string) map[string]string {
       }
     },
     "traits": {
-      "surfaceMode": "opaque",
-      "sceneChrome": "feather",
       "sidebarActionStyle": "fade"
     },
     "components": {
@@ -389,12 +390,14 @@ func TestDropInUserThemeEndToEnd(t *testing.T) {
 			celadon.Manifest.HasIconPack, celadon.Manifest.HasScene, celadon.Manifest.Borderless)
 	}
 
+	if celadon.Manifest.Backdrop == nil || celadon.Manifest.Backdrop.Light.Chrome != 66 || celadon.Manifest.Backdrop.Light.ChromeBlur != 14 {
+		t.Errorf("unexpected celadon backdrop manifest: %+v", celadon.Manifest.Backdrop)
+	}
 	hostCSS := celadon.HostCSS()
 	for _, want := range []string{
 		`html[data-ag-theme="celadon"]`,
 		`--ag-send-btn-bg:`,
-		`backdrop-filter: blur(18px) saturate(1.22);`,
-		`--ag-art-chrome-secondary`,
+		`--ag-static-wallpaper:`,
 		`padding-right: 42px !important;`,
 		`.celadon-craft-marker`,
 		`--ag-ico-send:`,

@@ -220,7 +220,7 @@
         }
       }
       const keepPrefix =
-        ENABLED && MODULES.theme !== false ? 'v2:' + PATCH_VERSION + ':' + (window.__ag_hook_chunk_rev || 0) + ':' : '';
+        ENABLED && MODULES.theme !== false ? 'v3:' + PATCH_VERSION + ':' + (window.__ag_hook_chunk_rev || 0) + ':' : '';
       invalidateThemeMediaCaches('', keepPrefix);
     }
   }
@@ -628,7 +628,7 @@
       const selectors = [
         ':root',
         'html[data-ag-os]',
-        'html[data-ag-os]:is([data-ag-os], [data-ag-theme][data-ag-scene-art][data-ag-page-type][data-ag-theme-mode])',
+        'html[data-ag-os]:is([data-ag-os], [data-ag-theme][data-ag-wallpaper][data-ag-page-type][data-ag-theme-mode])',
         'html[data-ag-os]:is([data-ag-os], [data-ag-theme][data-ag-theme-mode]) body:is(body, [data-agy-theme][data-newux-theme="onyx"]:not(.dark):not(.theme-dark))',
         'html[data-ag-os][data-ag-theme] body[data-agy-theme][data-newux-theme="onyx"]:not(.dark):not(.theme-dark)',
         'html[data-ag-os][data-ag-theme][data-ag-theme-mode="light"] body[data-agy-theme][data-newux-theme="onyx"]:not(.dark):not(.theme-dark)',
@@ -876,6 +876,7 @@
     window.__ag_last_metrics = null;
     window.__ag_metrics_by_cid = null;
     window.__ag_native_theme_active = false;
+    window.__ag_backdrop_prefs = null;
     window.__ag_style_ready = false;
     window.__ag_body_ready = false;
     applyThemeVars({});
@@ -891,12 +892,28 @@
       'data-ag-dynamic-bg',
       'data-ag-scene-res',
       'data-ag-scene-quality',
-      'data-ag-scene-art',
+      'data-ag-wallpaper',
+      'data-ag-canvas-stage',
+      'data-ag-view',
+      'data-ag-backdrop-style',
+      'data-ag-clean-chat',
+      'data-ag-chrome-blur',
       'data-ag-has-hole'
     ]) {
       document.documentElement.removeAttribute(attr);
     }
-    document.documentElement.style.removeProperty('--ag-scene-art');
+    for (const v of [
+      '--ag-wallpaper', '--ag-wallpaper-chat', '--ag-wallpaper-ambient',
+      '--ag-main-art-pos', '--ag-side-art-pos', '--ag-sidebar-art-pos',
+      '--ag-veil-chrome', '--ag-veil-chrome-end', '--ag-veil-chrome-blur',
+      '--ag-veil-chat-core', '--ag-veil-chat-edge', '--ag-veil-chat-m1', '--ag-veil-chat-m2',
+      '--ag-veil-chat-feather', '--ag-veil-edge-reveal', '--ag-veil-side-panel', '--ag-veil-ambient-blur'
+    ]) {
+      document.documentElement.style.removeProperty(v);
+    }
+    try {
+      document.querySelectorAll('[data-ag-chrome-veil="1"], [data-ag-main-backdrop="1"], [data-ag-side-backdrop="1"], canvas[data-ag-scene-bg="1"]').forEach((el) => el.remove());
+    } catch (e) {}
     clearHookManagedVars();
     restoreAllTranslations(document.body);
     window.__ag_patch_version = PATCH_VERSION + '-disabled';
@@ -978,11 +995,23 @@
     clearStyleSlot('ag-theme-tokens');
     clearStyleSlot('ag-theme-pack');
     window.__ag_native_theme_active = false;
+    window.__ag_backdrop_prefs = null;
     applyThemeVars({});
-    for (const attr of ['data-ag-theme', 'data-ag-preset', 'data-ag-theme-mode', 'data-ag-native-theme', 'data-ag-icon-pack', 'data-ag-custom-font-size', 'data-ag-dynamic-bg', 'data-ag-scene-res', 'data-ag-scene-quality', 'data-ag-scene-art', 'data-ag-has-hole']) {
+    for (const attr of ['data-ag-theme', 'data-ag-preset', 'data-ag-theme-mode', 'data-ag-native-theme', 'data-ag-icon-pack', 'data-ag-custom-font-size', 'data-ag-dynamic-bg', 'data-ag-scene-res', 'data-ag-scene-quality', 'data-ag-wallpaper', 'data-ag-canvas-stage', 'data-ag-view', 'data-ag-backdrop-style', 'data-ag-clean-chat', 'data-ag-chrome-blur', 'data-ag-has-hole']) {
       document.documentElement.removeAttribute(attr);
     }
-    document.documentElement.style.removeProperty('--ag-scene-art');
+    for (const v of [
+      '--ag-wallpaper', '--ag-wallpaper-chat', '--ag-wallpaper-ambient',
+      '--ag-main-art-pos', '--ag-side-art-pos', '--ag-sidebar-art-pos',
+      '--ag-veil-chrome', '--ag-veil-chrome-end', '--ag-veil-chrome-blur',
+      '--ag-veil-chat-core', '--ag-veil-chat-edge', '--ag-veil-chat-m1', '--ag-veil-chat-m2',
+      '--ag-veil-chat-feather', '--ag-veil-edge-reveal', '--ag-veil-side-panel', '--ag-veil-ambient-blur'
+    ]) {
+      document.documentElement.style.removeProperty(v);
+    }
+    try {
+      document.querySelectorAll('[data-ag-chrome-veil="1"], [data-ag-main-backdrop="1"], [data-ag-side-backdrop="1"], canvas[data-ag-scene-bg="1"]').forEach((el) => el.remove());
+    } catch (e) {}
   }
 
   if (MODULES.customCss && CUSTOM_CSS_TEXT.trim()) {

@@ -68,6 +68,24 @@
     let hoverTexturesKey = '';
     let hoverTextures = [];
 
+    // Live Settings backdrop floating preview compositor (reuses shared gl + BLUR_FS + PRESENT_FS)
+    let previewBlurProg = null;
+    let previewPresentProg = null;
+    let previewSrcTex = null;
+    let previewSrcRef = null;
+    let previewBlurFboA = null;
+    let previewBlurTexA = null;
+    let previewBlurFboB = null;
+    let previewBlurTexB = null;
+    let previewBlurW = 0;
+    let previewBlurH = 0;
+    let previewBlurKey = '';
+    let previewRetryTimer = 0;
+    let gpuBakeCache = Object.create(null);
+    let gpuBakePrograms = Object.create(null);
+    const staticWallpaperCache = Object.create(null);
+    const previewWaiters = Object.create(null);
+
     function reducedMotion() {
       try {
         return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -87,9 +105,49 @@
       }
     }
 
+    function resetPreviewGpuState(releaseGl) {
+      if (previewRetryTimer) {
+        try { clearTimeout(previewRetryTimer); } catch (e) {}
+        previewRetryTimer = 0;
+      }
+      if (releaseGl && gl) {
+        if (previewSrcTex) { try { gl.deleteTexture(previewSrcTex); } catch (e) {} }
+        if (previewBlurTexA) { try { gl.deleteTexture(previewBlurTexA); } catch (e) {} }
+        if (previewBlurFboA) { try { gl.deleteFramebuffer(previewBlurFboA); } catch (e) {} }
+        if (previewBlurTexB) { try { gl.deleteTexture(previewBlurTexB); } catch (e) {} }
+        if (previewBlurFboB) { try { gl.deleteFramebuffer(previewBlurFboB); } catch (e) {} }
+        if (previewBlurProg) glCore.deleteEntry(gl, previewBlurProg);
+        if (previewPresentProg) glCore.deleteEntry(gl, previewPresentProg);
+        for (const k in gpuBakeCache) {
+          if (gpuBakeCache[k] && gpuBakeCache[k].tex) {
+            try { gl.deleteTexture(gpuBakeCache[k].tex); } catch (e) {}
+          }
+        }
+        for (const pk in gpuBakePrograms) {
+          if (gpuBakePrograms[pk]) glCore.deleteEntry(gl, gpuBakePrograms[pk]);
+        }
+      }
+      previewSrcTex = null;
+      previewSrcRef = null;
+      previewBlurFboA = null;
+      previewBlurTexA = null;
+      previewBlurFboB = null;
+      previewBlurTexB = null;
+      previewBlurW = 0;
+      previewBlurH = 0;
+      previewBlurKey = '';
+      gpuBakeCache = Object.create(null);
+      gpuBakePrograms = Object.create(null);
+      if (releaseGl || !gl) {
+        previewBlurProg = null;
+        previewPresentProg = null;
+      }
+    }
+
     function handleContextLost() {
       glFailed = true;
       stopHover();
+      resetPreviewGpuState(false);
       for (const pk in programs) delete programs[pk];
       for (const srcK in programBySrc) delete programBySrc[srcK];
       for (const sk in staticPrograms) delete staticPrograms[sk];
@@ -679,7 +737,56 @@
       }
     }
 
-    function renderWebGLOnce(g, themeId, mode, spec, timeVal, mouseX, mouseY, actVal, stillFlag, reusableTex, targetW, targetH) {
+    function ensureStudioGpuBakes(g, themeId, mode, spec) {
+      if (!spec || typeof spec.gpuBakes !== 'function') return null;
+      const list = spec.gpuBakes(mode, qualityLevel);
+      if (!Array.isArray(list) || list.length === 0) return null;
+      const out = Object.create(null);
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        if (!b || !b.name || !b.frag) continue;
+        const bw = Math.max(1, b.w | 0);
+        const bh = Math.max(1, b.h | 0);
+        const cacheKey = themeId + ':' + b.name + ':' + bw + 'x' + bh + ':' + b.frag.length;
+        if (gpuBakeCache[cacheKey] && gpuBakeCache[cacheKey].tex) {
+          out[b.name] = gpuBakeCache[cacheKey].tex;
+          continue;
+        }
+        const progKey = themeId + ':' + b.name;
+        let pe = gpuBakePrograms[progKey];
+        if (!pe || pe.src !== b.frag) {
+          if (pe) glCore.deleteEntry(g, pe);
+          pe = linkRawPreviewProgram(g, glCore.PACK_VS, b.frag);
+          pe.src = b.frag;
+          gpuBakePrograms[progKey] = pe;
+        }
+        if (pe.failed) return null;
+        if (!programReady(g, pe)) return false;
+        const tex = g.createTexture();
+        g.bindTexture(g.TEXTURE_2D, tex);
+        g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, bw, bh, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, b.repeatX ? g.REPEAT : g.CLAMP_TO_EDGE);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, b.repeatY ? g.REPEAT : g.CLAMP_TO_EDGE);
+        const fbo = g.createFramebuffer();
+        g.bindFramebuffer(g.FRAMEBUFFER, fbo);
+        g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0);
+        if (typeof g.checkFramebufferStatus !== 'function' || g.checkFramebufferStatus(g.FRAMEBUFFER) === g.FRAMEBUFFER_COMPLETE) {
+          g.viewport(0, 0, bw, bh);
+          g.useProgram(pe.p);
+          g.bindVertexArray(vao);
+          g.drawArrays(g.TRIANGLES, 0, 3);
+        }
+        g.bindFramebuffer(g.FRAMEBUFFER, null);
+        try { g.deleteFramebuffer(fbo); } catch (e) {}
+        gpuBakeCache[cacheKey] = { tex };
+        out[b.name] = tex;
+      }
+      return out;
+    }
+
+    function renderWebGLOnce(g, themeId, mode, spec, timeVal, mouseX, mouseY, actVal, stillFlag, reusableTex, targetW, targetH, poetryAlphaVal) {
       syncSpecMode(themeId, mode, spec);
       const rw = targetW || RENDER_W;
       const rh = targetH || RENDER_H;
@@ -694,9 +801,12 @@
       }
       const entry = getProgram(g, themeId, mode, spec, split);
       if (!entry || entry.failed) return 'failed';
+      const hasGpuBakes = typeof spec.gpuBakes === 'function';
+      const bakedMap = hasGpuBakes ? ensureStudioGpuBakes(g, themeId, mode, spec) : null;
+      if (bakedMap === false) return 'pending';
       const cachedRec = buildCache[themeId + ':' + mode];
       const cachedBuilt = cachedRec && cachedRec.w === rw && cachedRec.h === rh && cachedRec.q === qualityLevel ? cachedRec.data : null;
-      if (typeof spec.warmup === 'function' && programUsesPrepass(spec, mode, split, entry, cachedBuilt)) {
+      if (!hasGpuBakes && typeof spec.warmup === 'function' && programUsesPrepass(spec, mode, split, entry, cachedBuilt)) {
         try { spec.warmup(g, mode, qualityLevel); } catch (e) {}
       }
       if (split && !programReady(g, staticEntry)) return 'pending';
@@ -704,7 +814,7 @@
 
       const built = getBuilt(themeId, mode, spec, rw, rh);
       let extra = null;
-      if (programUsesPrepass(spec, mode, split, entry, built)) {
+      if (!hasGpuBakes && programUsesPrepass(spec, mode, split, entry, built)) {
         extra = spec.prepass(g, {
           mode,
           w: rw,
@@ -715,7 +825,8 @@
           act: actVal,
           still: Boolean(stillFlag),
           offscreen: split ? false : stillFlag,
-          quality: qualityLevel
+          quality: qualityLevel,
+          poetryAlpha: typeof poetryAlphaVal === 'number' ? poetryAlphaVal : 1
         });
         if (extra === false) return 'pending';
         if (extra) g.bindFramebuffer(g.FRAMEBUFFER, null);
@@ -783,6 +894,16 @@
         g.uniform1i(uniformLoc(g, entry, boundTex[i][0]), unit);
         unit++;
       }
+      if (bakedMap) {
+        for (const bk in bakedMap) {
+          if (Object.prototype.hasOwnProperty.call(bakedMap, bk)) {
+            g.activeTexture(g.TEXTURE0 + unit);
+            g.bindTexture(g.TEXTURE_2D, bakedMap[bk]);
+            g.uniform1i(uniformLoc(g, entry, bk), unit);
+            unit++;
+          }
+        }
+      }
       if (extra) {
         for (const ek in extra) {
           if (Object.prototype.hasOwnProperty.call(extra, ek)) {
@@ -832,26 +953,40 @@
       return { id: themeId };
     }
 
+    function notifyPreviewWaiters(cacheKey) {
+      const list = previewWaiters[cacheKey];
+      if (!list || list.length === 0) return;
+      delete previewWaiters[cacheKey];
+      for (let i = 0; i < list.length; i++) {
+        try { list[i](); } catch (e) {}
+      }
+    }
+
     function runFallback2d(job, key) {
       const themeObj = findThemeObj(job.themeId);
       const bmp = renderArchitecturalCanvas(themeObj, job.mode, false);
       const surf = renderArchitecturalCanvas(themeObj, job.mode, true);
-      if (bmp) bitmapCache[key] = bmp;
-      if (surf) surfaceCache[key] = surf;
+      const cacheKey = job.cleanChat ? key + ':clean' : key;
+      if (bmp) bitmapCache[cacheKey] = bmp;
+      if (!job.cleanChat && surf) surfaceCache[key] = surf;
       if (bmp || surf) {
-        bitmapTier[key] = job.fullRes ? 'stage' : 'thumb';
-        notifySubscribers(key);
+        bitmapTier[cacheKey] = job.fullRes ? 'stage' : 'thumb';
+        if (!job.cleanChat) notifySubscribers(key);
+        notifyPreviewWaiters(cacheKey);
       } else {
-        clearPendingArt(key);
+        if (!job.cleanChat) clearPendingArt(key);
+        notifyPreviewWaiters(cacheKey);
       }
     }
 
-    function tryRunQueue(list) {
+    function tryRunQueue(list, previewOnly) {
       let sawPending = false;
       let prewarmed = false;
       for (let i = 0; i < list.length; i++) {
         const job = list[i];
-        const key = job.themeId + ':' + job.mode;
+        if (previewOnly && !job.forPreview) continue;
+        const baseKey = job.themeId + ':' + job.mode;
+        const cacheKey = job.cleanChat ? baseKey + ':clean' : baseKey;
         const spec = getSpec(job.themeId, job.mode);
         const g = spec ? ensureGl() : null;
         if (g && !prewarmed) {
@@ -861,8 +996,8 @@
 
         if (!spec || !g) {
           list.splice(i, 1);
-          delete queuedJobs[key];
-          runFallback2d(job, key);
+          delete queuedJobs[cacheKey];
+          runFallback2d(job, baseKey);
           return 'done';
         }
 
@@ -870,7 +1005,8 @@
         const rh = job.fullRes ? RENDER_H : THUMB_H;
         try {
           const artT = typeof spec.artTime === 'number' ? spec.artTime : 24 + (spec.timeOffset || 0);
-          const res = renderWebGLOnce(g, job.themeId, job.mode, spec, artT, 0.5, 0.5, 0, true, null, rw, rh);
+          const pAlpha = job.cleanChat ? 0 : 1;
+          const res = renderWebGLOnce(g, job.themeId, job.mode, spec, artT, 0.5, 0.5, 0, true, null, rw, rh, pAlpha);
           if (res === 'pending') {
             job.retries = (job.retries || 0) + 1;
             if (job.retries < 420) {
@@ -879,7 +1015,7 @@
             }
           }
           list.splice(i, 1);
-          delete queuedJobs[key];
+          delete queuedJobs[cacheKey];
           if (res === 'done') {
             const snap = document.createElement('canvas');
             snap.width = rw;
@@ -887,38 +1023,50 @@
             const sctx = snap.getContext('2d');
             if (sctx) {
               sctx.drawImage(glCanvas, 0, 0, rw, rh);
-              bitmapCache[key] = snap;
-              surfaceCache[key] = snap;
-              bitmapTier[key] = job.fullRes ? 'stage' : 'thumb';
-              notifySubscribers(key);
+              bitmapCache[cacheKey] = snap;
+              if (!job.cleanChat) surfaceCache[baseKey] = snap;
+              bitmapTier[cacheKey] = job.fullRes ? 'stage' : 'thumb';
+              if (!job.cleanChat) notifySubscribers(baseKey);
+              notifyPreviewWaiters(cacheKey);
             } else {
-              clearPendingArt(key);
+              if (!job.cleanChat) clearPendingArt(baseKey);
+              notifyPreviewWaiters(cacheKey);
             }
           } else {
-            runFallback2d(job, key);
+            runFallback2d(job, baseKey);
           }
           return 'done';
         } catch (e) {
           list.splice(i, 1);
-          delete queuedJobs[key];
-          runFallback2d(job, key);
+          delete queuedJobs[cacheKey];
+          runFallback2d(job, baseKey);
           return 'done';
         }
       }
       return sawPending ? 'pending' : 'empty';
     }
 
+    function hasPendingPreviewJob() {
+      for (let i = 0; i < highQueue.length; i++) {
+        if (highQueue[i] && highQueue[i].forPreview) return true;
+      }
+      return false;
+    }
+
     function processQueue() {
-      if (disposed || st.tab !== 'gallery') return;
+      if (disposed) return;
+      const onGallery = st.tab === 'gallery';
+      const hasPreview = hasPendingPreviewJob();
+      if (!onGallery && !hasPreview) return;
       if (highQueue.length === 0 && lowQueue.length === 0) return;
 
       // Prewarm visible high-priority stages before opposite-mode thumbnails so GPU shader threads are not starved.
-      let status = highQueue.length > 0 ? tryRunQueue(highQueue) : 'empty';
-      if (status === 'empty' && lowQueue.length > 0) {
-        status = tryRunQueue(lowQueue);
+      let status = highQueue.length > 0 ? tryRunQueue(highQueue, !onGallery) : 'empty';
+      if (onGallery && status === 'empty' && lowQueue.length > 0) {
+        status = tryRunQueue(lowQueue, false);
       }
 
-      if (highQueue.length > 0 || lowQueue.length > 0) {
+      if ((onGallery && (highQueue.length > 0 || lowQueue.length > 0)) || hasPendingPreviewJob()) {
         scheduleNextJob(status === 'pending' ? 24 : 0);
       }
     }
@@ -1134,6 +1282,361 @@
       hoverRaf = requestAnimationFrame(tickHover);
     }
 
+    function linkRawPreviewProgram(g, vsSrc, fsSrc) {
+      const p = g.createProgram();
+      const vs = glCore.compile(g, g.VERTEX_SHADER, vsSrc);
+      const fs = glCore.compile(g, g.FRAGMENT_SHADER, fsSrc);
+      g.attachShader(p, vs);
+      g.attachShader(p, fs);
+      g.bindAttribLocation(p, 0, 'p');
+      g.linkProgram(p);
+      return { p, loc: Object.create(null), vs, fs };
+    }
+
+    function createPreviewRgbaTarget(g, w, h) {
+      const tex = g.createTexture();
+      g.bindTexture(g.TEXTURE_2D, tex);
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+      const fbo = g.createFramebuffer();
+      g.bindFramebuffer(g.FRAMEBUFFER, fbo);
+      g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0);
+      if (typeof g.checkFramebufferStatus === 'function' && g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE) {
+        g.bindFramebuffer(g.FRAMEBUFFER, null);
+        try { g.deleteFramebuffer(fbo); g.deleteTexture(tex); } catch (e) {}
+        return null;
+      }
+      g.bindFramebuffer(g.FRAMEBUFFER, null);
+      return { fbo, tex };
+    }
+
+    function enqueuePreviewArt(themeId, mode, cleanChat, onReady) {
+      const m = mode === 'dark' ? 'dark' : 'light';
+      const baseKey = themeId + ':' + m;
+      const cacheKey = cleanChat ? baseKey + ':clean' : baseKey;
+      if (typeof onReady === 'function') {
+        if (!previewWaiters[cacheKey]) previewWaiters[cacheKey] = [];
+        if (previewWaiters[cacheKey].indexOf(onReady) < 0) previewWaiters[cacheKey].push(onReady);
+      }
+      const existing = queuedJobs[cacheKey];
+      if (existing) {
+        existing.forPreview = true;
+        existing.fullRes = true;
+        existing.highPriority = true;
+        const lowIdx = lowQueue.indexOf(existing);
+        if (lowIdx >= 0) {
+          lowQueue.splice(lowIdx, 1);
+          highQueue.unshift(existing);
+        }
+        scheduleNextJob(0);
+        return;
+      }
+      const item = {
+        themeId,
+        mode: m,
+        retries: 0,
+        fullRes: true,
+        highPriority: true,
+        forPreview: true,
+        cleanChat: Boolean(cleanChat)
+      };
+      queuedJobs[cacheKey] = item;
+      highQueue.unshift(item);
+      scheduleNextJob(0);
+    }
+
+    function paintPreviewFallback2d(targetCanvas, themeObj, mode, opts, sourceBmp) {
+      if (!targetCanvas || typeof targetCanvas.getContext !== 'function') return;
+      const ctx = targetCanvas.getContext('2d');
+      if (!ctx) return;
+      const w = targetCanvas.width;
+      const h = targetCanvas.height;
+      ctx.save();
+      if (sourceBmp) {
+        ctx.drawImage(sourceBmp, 0, 0, w, h);
+      } else {
+        const sw = themeObj && themeObj.swatches && Array.isArray(themeObj.swatches[mode]) ? themeObj.swatches[mode] : [];
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, sw[0] || (mode === 'dark' ? '#1a1e2e' : '#f0e6ec'));
+        grad.addColorStop(0.55, sw[3] || sw[2] || (mode === 'dark' ? '#2c3554' : '#d8c8de'));
+        grad.addColorStop(1, sw[1] || (mode === 'dark' ? '#121520' : '#f7eff3'));
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      }
+      const bg = opts.bgColor || [0.96, 0.95, 0.94];
+      const sh = opts.shellColor || [0.93, 0.92, 0.91];
+      const shRgb = Math.round(sh[0] * 255) + ',' + Math.round(sh[1] * 255) + ',' + Math.round(sh[2] * 255);
+      const bgRgb = Math.round(bg[0] * 255) + ',' + Math.round(bg[1] * 255) + ',' + Math.round(bg[2] * 255);
+      ctx.fillStyle = 'rgba(' + shRgb + ',' + (opts.chrome || 0.7) + ')';
+      ctx.fillRect(0, 0, w, h);
+      const sx = w / Math.max(1, opts.winW || 1280);
+      const sy = h / Math.max(1, opts.winH || 800);
+      const mr = opts.mainRect || [250, 64, 1006, 720];
+      const mx = mr[0] * sx;
+      const my = mr[1] * sy;
+      const mw = mr[2] * sx;
+      const mh = mr[3] * sy;
+      drawRoundedRect(ctx, mx, my, mw, mh, (opts.mainRadius || 12) * sx);
+      ctx.fillStyle = 'rgba(' + bgRgb + ',' + (opts.style === 'off' ? 1 : (opts.chatCore || 0.9)) + ')';
+      ctx.fill();
+      ctx.restore();
+      targetCanvas.classList.add('is-ready');
+    }
+
+    function resolveStaticWallpaperBitmap(cacheKey, cssRaw, onReady) {
+      const raw = typeof cssRaw === 'string' ? cssRaw.trim() : '';
+      if (!raw) return null;
+      const existing = staticWallpaperCache[cacheKey];
+      if (existing && existing.raw === raw) {
+        if (existing.canvas) return existing.canvas;
+        if (existing.loading && typeof onReady === 'function' && existing.waiters.indexOf(onReady) < 0) {
+          existing.waiters.push(onReady);
+        }
+        return null;
+      }
+      const m = raw.match(/^url\(\s*['"]?([^'")]+)['"]?\s*\)$/i);
+      if (m && m[1]) {
+        const rec = { raw, canvas: null, loading: true, waiters: typeof onReady === 'function' ? [onReady] : [] };
+        staticWallpaperCache[cacheKey] = rec;
+        const ImgCtor = typeof Image === 'function' ? Image : null;
+        if (!ImgCtor) { rec.loading = false; return null; }
+        const img = new ImgCtor();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          if (disposed || staticWallpaperCache[cacheKey] !== rec) return;
+          const nw = Math.max(1, img.naturalWidth || img.width || 1280);
+          const nh = Math.max(1, img.naturalHeight || img.height || 800);
+          const sc = Math.min(1, 1280 / Math.max(nw, nh));
+          const cv = document.createElement('canvas');
+          cv.width = Math.max(64, Math.round(nw * sc));
+          cv.height = Math.max(64, Math.round(nh * sc));
+          const c2 = cv.getContext('2d', { willReadFrequently: true });
+          if (c2) {
+            c2.drawImage(img, 0, 0, cv.width, cv.height);
+            rec.canvas = cv;
+          }
+          rec.loading = false;
+          const ws = rec.waiters.slice();
+          rec.waiters.length = 0;
+          for (let i = 0; i < ws.length; i++) {
+            try { ws[i](); } catch (e) {}
+          }
+        };
+        img.onerror = () => {
+          if (staticWallpaperCache[cacheKey] === rec) {
+            rec.loading = false;
+            delete staticWallpaperCache[cacheKey];
+          }
+        };
+        img.src = m[1];
+        return null;
+      }
+      const cv = document.createElement('canvas');
+      cv.width = RENDER_W;
+      cv.height = RENDER_H;
+      const c2 = cv.getContext('2d', { willReadFrequently: true });
+      if (!c2) return null;
+      const stops = raw.match(/#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)/g) || ['#20242c', '#12151a'];
+      const grad = c2.createLinearGradient(0, 0, cv.width, cv.height);
+      for (let i = 0; i < stops.length; i++) {
+        grad.addColorStop(stops.length > 1 ? i / (stops.length - 1) : 0, stops[i]);
+      }
+      c2.fillStyle = grad;
+      c2.fillRect(0, 0, cv.width, cv.height);
+      staticWallpaperCache[cacheKey] = { raw, canvas: cv, loading: false, waiters: [] };
+      return cv;
+    }
+
+    // Renders a 1:1 GPU-composited Settings preview using the exact same BLUR_FS + PRESENT_FS shaders as the live host window.
+    function renderBackdropPreview(targetCanvas, themeObj, mode, opts, onReady) {
+      if (disposed || !targetCanvas || !themeObj || !themeObj.id) return false;
+      const themeId = themeObj.id;
+      const m = mode === 'dark' ? 'dark' : 'light';
+      const baseKey = themeId + ':' + m;
+      const spec = getSpec(themeId, m);
+      const supportsCleanRender = Boolean(opts && opts.cleanChat && spec && typeof spec.prepass === 'function');
+      const cacheKey = supportsCleanRender ? baseKey + ':clean' : baseKey;
+      let sourceBmp = null;
+      if (!spec && opts && opts.wallpaperCss) {
+        sourceBmp = resolveStaticWallpaperBitmap(baseKey, opts.wallpaperCss, onReady);
+      } else {
+        sourceBmp = spec ? (bitmapCache[cacheKey] || null) : (surfaceCache[baseKey] || null);
+        const needUpgrade = spec ? (!sourceBmp || bitmapTier[cacheKey] !== 'stage') : !sourceBmp;
+        if (needUpgrade) {
+          enqueuePreviewArt(themeId, m, supportsCleanRender, onReady);
+        }
+        if (!sourceBmp && supportsCleanRender && bitmapCache[baseKey]) {
+          sourceBmp = bitmapCache[baseKey];
+        }
+      }
+      const g = glCore && glCore.PRESENT_FS && glCore.BLUR_FS ? ensureGl() : null;
+      if (!sourceBmp || !g) {
+        paintPreviewFallback2d(targetCanvas, themeObj, m, opts || {}, sourceBmp);
+        return false;
+      }
+
+      if (!previewBlurProg) previewBlurProg = linkRawPreviewProgram(g, glCore.PACK_VS, glCore.BLUR_FS);
+      if (!previewPresentProg) previewPresentProg = linkRawPreviewProgram(g, glCore.PACK_VS, glCore.PRESENT_FS);
+      if (previewBlurProg.failed || previewPresentProg.failed) {
+        paintPreviewFallback2d(targetCanvas, themeObj, m, opts || {}, sourceBmp);
+        return false;
+      }
+      if (!programReady(g, previewBlurProg) || !programReady(g, previewPresentProg)) {
+        paintPreviewFallback2d(targetCanvas, themeObj, m, opts || {}, sourceBmp);
+        if (!previewBlurProg.failed && !previewPresentProg.failed && typeof onReady === 'function' && !previewRetryTimer) {
+          previewRetryTimer = setTimeout(() => {
+            previewRetryTimer = 0;
+            if (!disposed) onReady();
+          }, 24);
+        }
+        return false;
+      }
+
+      // Upload source artwork once per bitmap instance (0ms during slider drag).
+      if (previewSrcRef !== sourceBmp || !previewSrcTex) {
+        if (previewSrcTex) { try { g.deleteTexture(previewSrcTex); } catch (e) {} }
+        previewSrcTex = g.createTexture();
+        g.bindTexture(g.TEXTURE_2D, previewSrcTex);
+        g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true);
+        g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, sourceBmp);
+        g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+        previewSrcRef = sourceBmp;
+        previewBlurKey = '';
+      }
+
+      const w = Math.max(64, targetCanvas.width | 0);
+      const h = Math.max(64, targetCanvas.height | 0);
+      const winW = opts.winW || 1280;
+      const winH = opts.winH || 800;
+      const styleOff = opts.style === 'off' ? 1 : 0;
+      const paneBlur = styleOff ? 0 : (opts.ambientBlur || 0);
+      const chromeBlur = opts.chromeBlur || 0;
+      const effPx = Math.max(paneBlur, chromeBlur);
+      const wantBlur = effPx > 0.5;
+
+      let useBlur = false;
+      if (wantBlur) {
+        const bw = Math.max(64, Math.round(sourceBmp.width * 0.25));
+        const bh = Math.max(64, Math.round(sourceBmp.height * 0.25));
+        if (!previewBlurTexA || !previewBlurTexB || previewBlurW !== bw || previewBlurH !== bh) {
+          if (previewBlurTexA) { try { g.deleteTexture(previewBlurTexA); } catch (e) {} }
+          if (previewBlurFboA) { try { g.deleteFramebuffer(previewBlurFboA); } catch (e) {} }
+          if (previewBlurTexB) { try { g.deleteTexture(previewBlurTexB); } catch (e) {} }
+          if (previewBlurFboB) { try { g.deleteFramebuffer(previewBlurFboB); } catch (e) {} }
+          previewBlurTexA = previewBlurFboA = previewBlurTexB = previewBlurFboB = null;
+          previewBlurW = previewBlurH = 0;
+          previewBlurKey = '';
+          const a = createPreviewRgbaTarget(g, bw, bh);
+          const b = a ? createPreviewRgbaTarget(g, bw, bh) : null;
+          if (a && b) {
+            previewBlurFboA = a.fbo; previewBlurTexA = a.tex;
+            previewBlurFboB = b.fbo; previewBlurTexB = b.tex;
+            previewBlurW = bw; previewBlurH = bh;
+          } else if (a) {
+            try { g.deleteFramebuffer(a.fbo); g.deleteTexture(a.tex); } catch (e) {}
+          }
+        }
+        if (previewBlurTexA && previewBlurTexB) {
+          const bKey = cacheKey + ':' + effPx + ':' + bw + 'x' + bh;
+          if (previewBlurKey !== bKey) {
+            const iters = effPx > 26 ? 3 : effPx > 14 ? 2 : 1;
+            const baseStep = Math.max(0.55, Math.min(3.8, (effPx * 0.28) * (bw / Math.max(320, winW))));
+            g.useProgram(previewBlurProg.p);
+            g.bindVertexArray(vao);
+            const locSrc = uniformLoc(g, previewBlurProg, 'uSrc');
+            const locStep = uniformLoc(g, previewBlurProg, 'uStep');
+            let srcTex = previewSrcTex;
+            for (let it = 0; it < iters; it++) {
+              const rMul = it === 0 ? 1.0 : it === 1 ? 1.42 : 1.95;
+              g.bindFramebuffer(g.FRAMEBUFFER, previewBlurFboA);
+              g.viewport(0, 0, bw, bh);
+              g.activeTexture(g.TEXTURE0);
+              g.bindTexture(g.TEXTURE_2D, srcTex);
+              g.uniform1i(locSrc, 0);
+              g.uniform2f(locStep, (baseStep * rMul) / bw, 0);
+              g.drawArrays(g.TRIANGLES, 0, 3);
+
+              g.bindFramebuffer(g.FRAMEBUFFER, previewBlurFboB);
+              g.viewport(0, 0, bw, bh);
+              g.activeTexture(g.TEXTURE0);
+              g.bindTexture(g.TEXTURE_2D, previewBlurTexA);
+              g.uniform1i(locSrc, 0);
+              g.uniform2f(locStep, 0, (baseStep * rMul) / bh);
+              g.drawArrays(g.TRIANGLES, 0, 3);
+              srcTex = previewBlurTexB;
+            }
+            g.bindFramebuffer(g.FRAMEBUFFER, null);
+            previewBlurKey = bKey;
+          }
+          useBlur = true;
+        }
+      }
+
+      if (glCanvas.width !== w || glCanvas.height !== h) {
+        glCanvas.width = w;
+        glCanvas.height = h;
+      }
+      const framing = spec && spec.framing ? spec.framing : null;
+      const focalX = framing && typeof framing.focalX === 'number' ? framing.focalX : 0.5;
+      const focalY = framing && typeof framing.focalY === 'number' ? framing.focalY : 0.5;
+      const chromeBlurMix = useBlur && chromeBlur > 0.5 ? Math.max(0, Math.min(1, chromeBlur / Math.max(1, effPx))) : 0;
+      const paneBlurMix = useBlur && paneBlur > 0.5 ? Math.max(0, Math.min(1, paneBlur / Math.max(1, effPx))) : 0;
+      const mr = opts.mainRect || [250, 64, 1006, 720];
+      const cc = opts.chatCol || [753, 240];
+      const bg = opts.bgColor || [0.96, 0.95, 0.94];
+      const sh = opts.shellColor || [0.93, 0.92, 0.91];
+
+      g.bindFramebuffer(g.FRAMEBUFFER, null);
+      g.viewport(0, 0, w, h);
+      g.useProgram(previewPresentProg.p);
+      g.bindVertexArray(vao);
+      g.activeTexture(g.TEXTURE0);
+      g.bindTexture(g.TEXTURE_2D, previewSrcTex);
+      g.uniform1i(uniformLoc(g, previewPresentProg, 'uScene'), 0);
+      g.activeTexture(g.TEXTURE1);
+      g.bindTexture(g.TEXTURE_2D, useBlur ? previewBlurTexB : previewSrcTex);
+      g.uniform1i(uniformLoc(g, previewPresentProg, 'uBlur'), 1);
+
+      g.uniform2f(uniformLoc(g, previewPresentProg, 'uWinSize'), winW, winH);
+      g.uniform1f(uniformLoc(g, previewPresentProg, 'uDpr'), opts.dpr || 2);
+      g.uniform1f(uniformLoc(g, previewPresentProg, 'uSceneAspect'), sourceBmp.width / Math.max(1, sourceBmp.height));
+      g.uniform2f(uniformLoc(g, previewPresentProg, 'uFocal'), focalX, focalY);
+      g.uniform4f(uniformLoc(g, previewPresentProg, 'uMainRect'), mr[0], mr[1], mr[2], mr[3]);
+      g.uniform1f(uniformLoc(g, previewPresentProg, 'uMainRadius'), opts.mainRadius || 12);
+      g.uniform4f(uniformLoc(g, previewPresentProg, 'uSideRect'), 0, 0, 0, 0);
+      g.uniform1f(uniformLoc(g, previewPresentProg, 'uSideRadius'), 0);
+      g.uniform4f(
+        uniformLoc(g, previewPresentProg, 'uChatCol'),
+        cc[0],
+        cc[1],
+        typeof opts.chatFeather === 'number' ? opts.chatFeather : 0.4,
+        typeof opts.edgeReveal === 'number' ? opts.edgeReveal : 0
+      );
+      g.uniform4f(uniformLoc(g, previewPresentProg, 'uViewMix'), 1, 0, styleOff, chromeBlurMix);
+      g.uniform4f(uniformLoc(g, previewPresentProg, 'uVeilAlpha'), opts.chrome || 0.72, opts.chromeEnd || 0.56, opts.chatCore || 0.9, opts.chatEdge || 0.48);
+      g.uniform1f(uniformLoc(g, previewPresentProg, 'uSideAlpha'), opts.sidePanel || 0.88);
+      g.uniform1f(uniformLoc(g, previewPresentProg, 'uPaneBlurMix'), paneBlurMix);
+      g.uniform3f(uniformLoc(g, previewPresentProg, 'uBgColor'), bg[0], bg[1], bg[2]);
+      g.uniform3f(uniformLoc(g, previewPresentProg, 'uShellColor'), sh[0], sh[1], sh[2]);
+      g.uniform4f(uniformLoc(g, previewPresentProg, 'uHole0'), 0, 0, 0, 0);
+      g.uniform4f(uniformLoc(g, previewPresentProg, 'uHole0Rad'), 0, 0, 0, 0);
+      g.uniform4f(uniformLoc(g, previewPresentProg, 'uHole1'), 0, 0, 0, 0);
+      g.uniform4f(uniformLoc(g, previewPresentProg, 'uHole1Rad'), 0, 0, 0, 0);
+
+      g.drawArrays(g.TRIANGLES, 0, 3);
+      g.activeTexture(g.TEXTURE0);
+      blitToCanvas(targetCanvas, glCanvas);
+      return true;
+    }
+
     function bindStageHover(stageEl, canvasEl, themeId, getMode) {
       if (!stageEl || !canvasEl || typeof requestAnimationFrame !== 'function') return;
       stageEl.addEventListener('pointerenter', () => {
@@ -1182,6 +1685,7 @@
       syncKitQuality();
       if (!qualityChanged) return false;
       stopHover();
+      resetPreviewGpuState(true);
       cancelScheduledJob();
       highQueue.length = 0;
       lowQueue.length = 0;
@@ -1191,6 +1695,14 @@
       for (const tk in bitmapTier) delete bitmapTier[tk];
       for (const ck in buildCache) delete buildCache[ck];
       for (const sck in staticCache) freeStaticKey(gl, sck);
+      for (const gk in gpuBakeCache) {
+        if (gl && gpuBakeCache[gk] && gpuBakeCache[gk].tex) {
+          try { gl.deleteTexture(gpuBakeCache[gk].tex); } catch (e) {}
+        }
+        delete gpuBakeCache[gk];
+      }
+      previewSrcRef = null;
+      previewBlurKey = '';
       return true;
     }
 
@@ -1221,6 +1733,19 @@
       if (!themeId) {
         stopHover();
         cancelScheduledJob();
+        for (const swk in staticWallpaperCache) delete staticWallpaperCache[swk];
+        for (const gk in gpuBakeCache) {
+          if (gl && gpuBakeCache[gk] && gpuBakeCache[gk].tex) {
+            try { gl.deleteTexture(gpuBakeCache[gk].tex); } catch (e) {}
+          }
+          delete gpuBakeCache[gk];
+        }
+        for (const pk in gpuBakePrograms) {
+          if (gl && gpuBakePrograms[pk]) glCore.deleteEntry(gl, gpuBakePrograms[pk]);
+          delete gpuBakePrograms[pk];
+        }
+        previewSrcRef = null;
+        previewBlurKey = '';
         highQueue.length = 0;
         lowQueue.length = 0;
         for (const qk in queuedJobs) delete queuedJobs[qk];
@@ -1250,12 +1775,33 @@
       for (let i = 0; i < modes.length; i++) {
         const k = themeId + ':' + modes[i];
         delete queuedJobs[k];
+        delete queuedJobs[k + ':clean'];
         delete bitmapCache[k];
+        delete bitmapCache[k + ':clean'];
         delete surfaceCache[k];
+        delete staticWallpaperCache[k];
         delete bitmapTier[k];
+        delete bitmapTier[k + ':clean'];
         delete buildCache[k];
         freeStaticKey(gl, k);
       }
+      const bakePrefix = themeId + ':';
+      for (const gk in gpuBakeCache) {
+        if (gk.startsWith(bakePrefix)) {
+          if (gl && gpuBakeCache[gk] && gpuBakeCache[gk].tex) {
+            try { gl.deleteTexture(gpuBakeCache[gk].tex); } catch (e) {}
+          }
+          delete gpuBakeCache[gk];
+        }
+      }
+      for (const pk in gpuBakePrograms) {
+        if (pk.startsWith(bakePrefix)) {
+          if (gl && gpuBakePrograms[pk]) glCore.deleteEntry(gl, gpuBakePrograms[pk]);
+          delete gpuBakePrograms[pk];
+        }
+      }
+      previewSrcRef = null;
+      previewBlurKey = '';
       const sp = specs[themeId];
       if (gl && sp && typeof sp.release === 'function') {
         try { sp.release(gl); } catch (e) {}
@@ -1287,6 +1833,7 @@
     function dispose() {
       disposed = true;
       stopHover();
+      resetPreviewGpuState(true);
       cancelScheduledJob();
       resetSubscribers();
       for (const bk in bitmapCache) delete bitmapCache[bk];
@@ -1350,6 +1897,7 @@
       RENDER_W,
       RENDER_H,
       attach,
+      renderBackdropPreview,
       bindStageHover,
       stopHover,
       resetSubscribers,

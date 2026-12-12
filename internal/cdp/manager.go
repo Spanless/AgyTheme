@@ -615,6 +615,7 @@ func (t *target) applyPrefs(cfg bundle.ActiveConfig) {
 		prefs["dynamicBackground"] = cfg.DynamicBackground
 		prefs["sceneResolution"] = cfg.SceneResolution
 		prefs["sceneQuality"] = cfg.SceneQuality
+		prefs["themeSettings"] = cfg.ThemeSettings
 	}
 	b, _ := shared.MarshalNoEscape(prefs)
 	expr := "((p)=>{window.__ag_apply_scene_prefs&&window.__ag_apply_scene_prefs(p);})(" + string(b) + ")"

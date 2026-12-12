@@ -11,6 +11,123 @@
   let themeCssRev = window.__ag_theme_rev;
   let themeHooksReady = false;
 
+  let themeSettingsMap =
+    boot.themeSettings && typeof boot.themeSettings === 'object' ? Object.assign(Object.create(null), boot.themeSettings) : Object.create(null);
+  let globalDynamicBg = boot.dynamicBackground !== false;
+
+  function clampInt(v, lo, hi, fallback) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(lo, Math.min(hi, Math.round(n)));
+  }
+
+  function findThemeManifest(id) {
+    for (let i = 0; i < THEMES.length; i++) {
+      if (THEMES[i] && THEMES[i].id === id) return THEMES[i];
+    }
+    return null;
+  }
+
+  function clearBackdropPrefs() {
+    window.__ag_backdrop_prefs = null;
+    try {
+      const root = document.documentElement;
+      if (!root) return;
+      root.removeAttribute('data-ag-backdrop-style');
+      root.removeAttribute('data-ag-clean-chat');
+      root.removeAttribute('data-ag-chrome-blur');
+      root.removeAttribute('data-ag-canvas-stage');
+    } catch (e) {}
+  }
+
+  function applyThemeBackdropPrefs(id, mode, emitEvent) {
+    const root = document.documentElement;
+    if (!root || MODULES.theme === false) return;
+    const manifest = findThemeManifest(id);
+    const bd = manifest && manifest.backdrop;
+    if (!bd || !bd.enabled) {
+      clearBackdropPrefs();
+      return;
+    }
+    const isDark = mode === PRESETS.DARK;
+    const defs = (isDark ? bd.dark : bd.light) || {};
+    const ov = (themeSettingsMap && themeSettingsMap[id]) || {};
+    const rawStyle = typeof ov.style === 'string' && ov.style.trim() ? ov.style.trim().toLowerCase() : (defs.style || 'scenic');
+    const style = rawStyle === 'off' || rawStyle === 'soft' || rawStyle === 'scenic' || rawStyle === 'immersive' ? rawStyle : 'scenic';
+
+    const supportsDyn = Boolean(bd.supportsDynamic);
+    const supportsInt = Boolean(bd.supportsInteractive);
+    const dynamic = supportsDyn && (typeof ov.dynamic === 'boolean' ? ov.dynamic : (globalDynamicBg && defs.dynamic !== false));
+    const interactive = supportsInt && (typeof ov.interactive === 'boolean' ? ov.interactive : (defs.interactive !== false));
+
+    const defChrome = clampInt(defs.chrome, 20, 98, 20);
+    const defChromeEnd = clampInt(defs.chromeEnd, 15, 98, Math.max(15, defChrome - 5));
+    const chromeDelta = Math.max(0, defChrome - defChromeEnd);
+    const defChromeBlur = clampInt(defs.chromeBlur, 0, 24, 6);
+    const defChatCore = clampInt(defs.chatCore, 80, 100, 80);
+    const defChatEdge = clampInt(defs.chatEdge, 20, 98, 20);
+    const defFeather = clampInt(defs.chatFeather, 0, 100, 40);
+    const defBlur = clampInt(defs.ambientBlur, 0, 40, 0);
+    const defEdgeReveal = clampInt(defs.edgeReveal, 0, 100, 100);
+    const defSide = clampInt(defs.sidePanel, 65, 100, isDark ? 88 : 86);
+
+    const imm = style === 'immersive';
+    const soft = style === 'soft';
+    const baseChrome = imm ? clampInt(defChrome - 10, 20, 98, defChrome) : defChrome;
+    const baseChatCore = imm ? clampInt(defChatCore - 3, 80, 100, defChatCore) : defChatCore;
+    const baseChatEdge = soft
+      ? clampInt(defChatEdge + 14, 48, 88, defChatEdge)
+      : imm
+        ? clampInt(defChatEdge - 10, 20, 98, defChatEdge)
+        : defChatEdge;
+    const baseBlur = soft ? clampInt(defBlur + 14, 28, 40, defBlur) : defBlur;
+    const baseEdgeReveal = soft ? 0 : imm ? clampInt(defEdgeReveal + 18, 0, 100, defEdgeReveal) : defEdgeReveal;
+    const baseSide = imm ? clampInt(defSide - 5, 65, 100, defSide) : defSide;
+
+    const chrome = ov.chrome != null ? clampInt(ov.chrome, 20, 98, baseChrome) : baseChrome;
+    const chromeEnd = clampInt(chrome - chromeDelta, 15, 98, defChromeEnd);
+    const chromeBlur = ov.chromeBlur != null ? clampInt(ov.chromeBlur, 0, 24, defChromeBlur) : defChromeBlur;
+    const chatCore = ov.chatCore != null ? clampInt(ov.chatCore, 80, 100, baseChatCore) : baseChatCore;
+    const chatEdge = ov.chatEdge != null ? clampInt(ov.chatEdge, 20, 98, baseChatEdge) : baseChatEdge;
+    const chatFeather = ov.chatFeather != null ? clampInt(ov.chatFeather, 0, 100, defFeather) : defFeather;
+    const ambientBlur = ov.ambientBlur != null ? clampInt(ov.ambientBlur, 0, 40, baseBlur) : baseBlur;
+    const edgeReveal = soft ? 0 : ov.edgeReveal != null ? clampInt(ov.edgeReveal, 0, 100, baseEdgeReveal) : baseEdgeReveal;
+    const sidePanel = ov.sidePanel != null ? clampInt(ov.sidePanel, 65, 100, baseSide) : baseSide;
+    const cleanChat = typeof ov.cleanChat === 'boolean' ? ov.cleanChat : Boolean(defs.cleanChat);
+
+    const detail = {
+      theme: id,
+      mode,
+      dynamic,
+      interactive,
+      style,
+      cleanChat,
+      chrome: chrome / 100,
+      chromeEnd: chromeEnd / 100,
+      chromeBlur,
+      chatCore: chatCore / 100,
+      chatEdge: chatEdge / 100,
+      chatFeather: chatFeather / 100,
+      ambientBlur,
+      edgeReveal: edgeReveal / 100,
+      sidePanel: sidePanel / 100
+    };
+    window.__ag_backdrop_prefs = detail;
+
+    try {
+      root.setAttribute('data-ag-backdrop-style', style);
+      root.setAttribute('data-ag-clean-chat', cleanChat ? 'on' : 'off');
+      root.setAttribute('data-ag-dynamic-bg', dynamic ? 'on' : 'off');
+      root.removeAttribute('data-ag-chrome-blur');
+    } catch (e) {}
+
+    if (emitEvent && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('agytheme:backdrop-prefs', { detail }));
+      } catch (e) {}
+    }
+  }
+
   // Live scene backgrounds read these attributes. They must be set before the first hook mounts, and theme /
   // scene prefs travel as lightweight live patches so switching them never re-injects the bundle.
   function applyDynamicBackgroundPref(on) {
@@ -37,8 +154,11 @@
   }
   window.__ag_apply_scene_prefs = function (prefs) {
     if (!prefs || typeof prefs !== 'object') return;
+    let backdropUpdated = false;
     if (typeof prefs.dynamicBackground === 'boolean' && MODULES.theme !== false) {
+      globalDynamicBg = prefs.dynamicBackground;
       applyDynamicBackgroundPref(prefs.dynamicBackground);
+      backdropUpdated = true;
     }
     if (typeof prefs.sceneResolution === 'string' && MODULES.theme !== false) {
       applySceneResolutionPref(prefs.sceneResolution);
@@ -46,10 +166,20 @@
     if (typeof prefs.sceneQuality === 'string' && MODULES.theme !== false) {
       applySceneQualityPref(prefs.sceneQuality);
     }
+    if (Object.prototype.hasOwnProperty.call(prefs, 'themeSettings')) {
+      themeSettingsMap =
+        prefs.themeSettings && typeof prefs.themeSettings === 'object'
+          ? Object.assign(Object.create(null), prefs.themeSettings)
+          : Object.create(null);
+      backdropUpdated = true;
+    }
     if (typeof prefs.theme === 'string' && prefs.theme.trim() && MODULES.theme !== false) {
       pendingThemeId = '';
       pendingForceBroadcast = false;
       applyThemePack(resolveThemeId(prefs.theme.trim()), false);
+    }
+    if (backdropUpdated && MODULES.theme !== false && !isNativeThemeYieldActive()) {
+      applyThemeBackdropPrefs(activeThemeId, detectThemeMode(), true);
     }
   };
 
@@ -352,7 +482,14 @@
   function syncThemeHook(id, mode) {
     if (!themeHooksReady || !document.body) return;
     const prev = window.__ag_active_theme_state;
-    const factory = THEME_HOOKS[id];
+    const manifest = findThemeManifest(id);
+    const sdk = typeof AG_THEME_SDK === 'object' && AG_THEME_SDK ? AG_THEME_SDK : null;
+    const rawFactory = THEME_HOOKS[id];
+    const usesStaticBackdrop =
+      typeof rawFactory !== 'function' &&
+      Boolean(manifest && manifest.backdrop && manifest.backdrop.hasStaticWallpaper) &&
+      Boolean(sdk && typeof sdk.createStaticBackdrop === 'function');
+    const factory = typeof rawFactory === 'function' ? rawFactory : usesStaticBackdrop ? sdk.createStaticBackdrop : null;
     const hasFactory = typeof factory === 'function';
     const sameVersion = Boolean(prev && prev.patchVersion === PATCH_VERSION);
     const curHookChunkRev = themeHookRevs[id] || 0;
@@ -385,7 +522,6 @@
     if (prevId) {
       runHookDisposers(prevId);
     }
-    const sdk = typeof AG_THEME_SDK === 'object' && AG_THEME_SDK ? AG_THEME_SDK : null;
     const nextState = {
       id,
       mode,
@@ -442,9 +578,23 @@
 
   function clearSceneArtResidue() {
     try {
-      document.documentElement.removeAttribute('data-ag-scene-art');
-      if (document.documentElement.style) {
-        document.documentElement.style.removeProperty('--ag-scene-art');
+      const root = document.documentElement;
+      if (root) {
+        root.removeAttribute('data-ag-wallpaper');
+        root.removeAttribute('data-ag-canvas-stage');
+        root.removeAttribute('data-ag-view');
+        if (root.style) {
+          root.style.removeProperty('--ag-wallpaper');
+          root.style.removeProperty('--ag-wallpaper-chat');
+          root.style.removeProperty('--ag-wallpaper-ambient');
+          root.style.removeProperty('--ag-main-art-pos');
+          root.style.removeProperty('--ag-side-art-pos');
+          root.style.removeProperty('--ag-sidebar-art-pos');
+        }
+      }
+      clearBackdropPrefs();
+      if (typeof document.querySelectorAll === 'function') {
+        document.querySelectorAll('[data-ag-chrome-veil="1"], [data-ag-main-backdrop="1"], [data-ag-side-backdrop="1"]').forEach((el) => el.remove());
       }
     } catch (e) {}
   }
@@ -594,6 +744,7 @@
         unmountActiveThemeHook();
         clearSceneArtResidue();
       } else {
+        applyThemeBackdropPrefs(id, mode, false);
         syncThemeHook(id, mode);
       }
 
@@ -712,7 +863,8 @@
     delete pendingThemeRequests[themeId];
     window.__ag_theme_rev = (window.__ag_theme_rev || 0) + 1;
     themeCssRev = window.__ag_theme_rev;
-    if (hookUpdated || hadLoadedBefore) {
+    const staticWallpaperChunk = Boolean(typeof chunk.tokensCss === 'string' && target.backdrop && target.backdrop.hasStaticWallpaper);
+    if (hookUpdated || hadLoadedBefore || staticWallpaperChunk) {
       window.__ag_hook_chunk_rev = (window.__ag_hook_chunk_rev || 0) + 1;
       themeHookRevs[themeId] = window.__ag_hook_chunk_rev;
       if (hadLoadedBefore) {
@@ -778,7 +930,7 @@
                 break;
               }
               if (r.type !== 'childList') {
-                // Ignore custom-property or non-colorScheme inline style writes (e.g. --ag-scene-art, Radix pointerEvents).
+                // Ignore custom-property or non-colorScheme inline style writes (e.g. --ag-wallpaper, Radix pointerEvents).
                 if (r.type === 'attributes' && r.attributeName === 'style') {
                   if (r.target === document.documentElement) {
                     const curCs = (document.documentElement.style && document.documentElement.style.colorScheme) || '';

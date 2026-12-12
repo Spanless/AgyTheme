@@ -66,16 +66,17 @@ type API struct {
 var ErrInvalidSettings = errors.New("invalid settings patch")
 
 type SettingsPatch struct {
-	Enabled            *bool           `json:"enabled"`
-	Theme              *string         `json:"theme"`
-	TelemetryLayout    *string         `json:"telemetryLayout"`
-	TelemetryCacheMode *string         `json:"telemetryCacheMode"`
-	DynamicBackground  *bool           `json:"dynamicBackground"`
-	SceneResolution    *string         `json:"sceneResolution"`
-	SceneQuality       *string         `json:"sceneQuality"`
-	AutoUpdate         *bool           `json:"autoUpdate"`
-	AutoRelaunch       *bool           `json:"autoRelaunch"`
-	Modules            map[string]bool `json:"modules"`
+	Enabled            *bool                                    `json:"enabled"`
+	Theme              *string                                  `json:"theme"`
+	TelemetryLayout    *string                                  `json:"telemetryLayout"`
+	TelemetryCacheMode *string                                  `json:"telemetryCacheMode"`
+	DynamicBackground  *bool                                    `json:"dynamicBackground"`
+	SceneResolution    *string                                  `json:"sceneResolution"`
+	SceneQuality       *string                                  `json:"sceneQuality"`
+	ThemeSettings      map[string]*bundle.ThemeBackdropOverride `json:"themeSettings"`
+	AutoUpdate         *bool                                    `json:"autoUpdate"`
+	AutoRelaunch       *bool                                    `json:"autoRelaunch"`
+	Modules            map[string]bool                          `json:"modules"`
 }
 
 type SettingsView struct {
@@ -105,17 +106,18 @@ type StudioSnapshot struct {
 }
 
 type SettingsValues struct {
-	Enabled            bool            `json:"enabled"`
-	Theme              string          `json:"theme"`
-	Preset             string          `json:"preset,omitempty"`
-	TelemetryLayout    string          `json:"telemetryLayout"`
-	TelemetryCacheMode string          `json:"telemetryCacheMode"`
-	DynamicBackground  bool            `json:"dynamicBackground"`
-	SceneResolution    string          `json:"sceneResolution"`
-	SceneQuality       string          `json:"sceneQuality"`
-	AutoUpdate         bool            `json:"autoUpdate"`
-	AutoRelaunch       bool            `json:"autoRelaunch"`
-	Modules            map[string]bool `json:"modules"`
+	Enabled            bool                                    `json:"enabled"`
+	Theme              string                                  `json:"theme"`
+	Preset             string                                  `json:"preset,omitempty"`
+	TelemetryLayout    string                                  `json:"telemetryLayout"`
+	TelemetryCacheMode string                                  `json:"telemetryCacheMode"`
+	DynamicBackground  bool                                    `json:"dynamicBackground"`
+	SceneResolution    string                                  `json:"sceneResolution"`
+	SceneQuality       string                                  `json:"sceneQuality"`
+	ThemeSettings      map[string]bundle.ThemeBackdropOverride `json:"themeSettings"`
+	AutoUpdate         bool                                    `json:"autoUpdate"`
+	AutoRelaunch       bool                                    `json:"autoRelaunch"`
+	Modules            map[string]bool                         `json:"modules"`
 }
 
 type ThemesView struct {
@@ -578,6 +580,11 @@ func (a *API) buildSettingsViewWithPacks(get func(string) (any, bool), packs []b
 		rawSceneQuality, _ = v.(string)
 	}
 	sceneQuality := bundle.ResolveSceneQuality(rawSceneQuality)
+	var rawThemeSettings any
+	if v, ok := get("themeSettings"); ok {
+		rawThemeSettings = v
+	}
+	themeSettings := bundle.ParseThemeSettingsMap(rawThemeSettings)
 	enabled := true
 	if v, ok := get("enabled"); ok {
 		enabled = bundle.Truthy(v)
@@ -672,6 +679,7 @@ func (a *API) buildSettingsViewWithPacks(get func(string) (any, bool), packs []b
 			DynamicBackground:  dynamicBackground,
 			SceneResolution:    sceneResolution,
 			SceneQuality:       sceneQuality,
+			ThemeSettings:      themeSettings,
 			AutoUpdate:         autoUpdate,
 			AutoRelaunch:       autoRelaunch,
 			Modules:            mods,
@@ -723,6 +731,23 @@ func (a *API) saveSettingsInternal(patch SettingsPatch, includePreview bool) (St
 		}
 		*patch.SceneQuality = norm
 	}
+	if len(patch.ThemeSettings) > 0 {
+		for tid, ov := range patch.ThemeSettings {
+			cleanID := strings.TrimSpace(tid)
+			if !bundle.IsValidThemeID(cleanID) {
+				return StudioSnapshot{}, settingsValidationError{"无效的 themeSettings 主题 ID"}
+			}
+			if ov == nil {
+				continue
+			}
+			valid, err := bundle.ValidateThemeBackdropOverride(*ov)
+			if err != nil {
+				return StudioSnapshot{}, settingsValidationError{"无效的主题背景参数：" + err.Error()}
+			}
+			v := valid
+			patch.ThemeSettings[tid] = &v
+		}
+	}
 
 	if patch.Theme != nil {
 		want := strings.TrimSpace(*patch.Theme)
@@ -763,6 +788,28 @@ func (a *API) saveSettingsInternal(patch SettingsPatch, includePreview bool) (St
 	}
 	if patch.SceneQuality != nil {
 		doc.Set("sceneQuality", *patch.SceneQuality)
+	}
+	if len(patch.ThemeSettings) > 0 {
+		existingRaw, _ := doc.Get("themeSettings")
+		currentMap := bundle.ParseThemeSettingsMap(existingRaw)
+		for tid, ov := range patch.ThemeSettings {
+			cleanID := strings.TrimSpace(tid)
+			if ov == nil {
+				delete(currentMap, cleanID)
+				continue
+			}
+			merged := bundle.MergeThemeBackdropOverride(currentMap[cleanID], *ov)
+			if merged.IsEmpty() {
+				delete(currentMap, cleanID)
+			} else {
+				currentMap[cleanID] = merged
+			}
+		}
+		if len(currentMap) == 0 {
+			doc.Delete("themeSettings")
+		} else {
+			doc.Set("themeSettings", currentMap)
+		}
 	}
 	if patch.AutoUpdate != nil {
 		doc.Set("autoUpdate", *patch.AutoUpdate)

@@ -90,18 +90,6 @@
       });
     });
 
-    const dynSw = byId('ag-st-dynbg-sw');
-    if (dynSw) {
-      dynSw.addEventListener('click', () => {
-        if (!st.settingsLoaded || dynSw.disabled) return;
-        const next = !dynSw.classList.contains('is-on');
-        dynSw.classList.toggle('is-on', next);
-        dynSw.setAttribute('aria-checked', next ? 'true' : 'false');
-        syncSceneRowsMuted(next);
-        saveSettingsPatch({ dynamicBackground: next });
-      });
-    }
-
     const autoSw = byId('ag-st-autoupd-sw');
     if (autoSw) {
       autoSw.addEventListener('click', () => {
@@ -111,6 +99,179 @@
         autoSw.setAttribute('aria-checked', next ? 'true' : 'false');
         saveSettingsPatch({ autoUpdate: next });
       });
+    }
+
+    // Per-theme backdrop settings bindings (scoped strictly to the currently active theme)
+    function saveCurrentThemeBackdrop(partial, debounceKey) {
+      const m = getCurrentThemeManifest();
+      if (!m || !m.id || !st.settingsLoaded) return;
+      const tid = m.id;
+      const dispatch = () => {
+        const ts = {};
+        ts[tid] = partial;
+        saveSettingsPatch({ themeSettings: ts });
+      };
+      if (!debounceKey) {
+        dispatch();
+        return;
+      }
+      if (st.backdropSaveTimers[debounceKey]) {
+        clearTimeout(st.backdropSaveTimers[debounceKey]);
+      }
+      st.backdropSaveTimers[debounceKey] = setTimeout(() => {
+        delete st.backdropSaveTimers[debounceKey];
+        dispatch();
+      }, 90);
+    }
+
+    if (dom.bdDynSw) {
+      dom.bdDynSw.addEventListener('click', () => {
+        if (!st.settingsLoaded || dom.bdDynSw.disabled) return;
+        const next = !dom.bdDynSw.classList.contains('is-on');
+        saveCurrentThemeBackdrop({ dynamic: next }, '');
+      });
+    }
+
+    if (dom.bdIntSw) {
+      dom.bdIntSw.addEventListener('click', () => {
+        if (!st.settingsLoaded || dom.bdIntSw.disabled) return;
+        const next = !dom.bdIntSw.classList.contains('is-on');
+        saveCurrentThemeBackdrop({ interactive: next }, '');
+      });
+    }
+
+    if (dom.themePreviewBtn) {
+      dom.themePreviewBtn.addEventListener('click', () => {
+        if (!st.settingsLoaded || dom.themePreviewBtn.disabled) return;
+        if (st.previewOpen && st.previewPinned) {
+          closeBackdropPreview(true);
+        } else {
+          openBackdropPreview(dom.secTheme, '', { pinned: true, dragging: false });
+        }
+      });
+    }
+
+    if (dom.previewPinBtn) {
+      dom.previewPinBtn.addEventListener('click', () => {
+        setBackdropPreviewPin(!st.previewPinned);
+        if (!st.previewPinned && !st.previewHover && !st.previewDragging) {
+          scheduleHideBackdropPreview(1200);
+        }
+      });
+    }
+
+    if (dom.previewCloseBtn) {
+      dom.previewCloseBtn.addEventListener('click', () => {
+        closeBackdropPreview(true);
+      });
+    }
+
+    if (dom.previewCard) {
+      dom.previewCard.addEventListener('mouseenter', () => {
+        st.previewHover = true;
+        clearPreviewHideTimer();
+      });
+      dom.previewCard.addEventListener('mouseleave', () => {
+        st.previewHover = false;
+        if (st.previewOpen && !st.previewPinned && !st.previewDragging) {
+          scheduleHideBackdropPreview(900);
+        }
+      });
+    }
+
+    if (dom.bdStyleSeg) {
+      dom.bdStyleSeg.addEventListener('click', (e) => {
+        if (!st.settingsLoaded) return;
+        const b = e.target && e.target.closest ? e.target.closest('button[data-bd-style]') : null;
+        if (!b || b.disabled) return;
+        clearBackdropSaveTimers();
+        const val = b.getAttribute('data-bd-style');
+        saveCurrentThemeBackdrop({ style: val }, '');
+        openBackdropPreview(dom.bdStyleSeg.closest('.ag-st-row') || dom.secTheme, 'style', { dragging: false, autoHideMs: 2200 });
+      });
+    }
+
+    function finishSliderDrag() {
+      if (!st.previewDragging) return;
+      st.previewDragging = false;
+      if (dom.previewCard) dom.previewCard.classList.remove('is-dragging');
+      scheduleBackdropPreviewRender();
+      scheduleHideBackdropPreview(1500);
+    }
+
+    if (dom.bdSliders) {
+      for (let i = 0; i < dom.bdSliders.length; i++) {
+        const item = dom.bdSliders[i];
+        const startDrag = () => {
+          if (item.input.disabled) return;
+          openBackdropPreview(item.row, item.field, { dragging: true });
+        };
+        item.input.addEventListener('pointerdown', startDrag);
+        item.input.addEventListener('focus', () => {
+          if (!item.input.disabled && !st.previewDragging) {
+            openBackdropPreview(item.row, item.field, { dragging: false, autoHideMs: 2000 });
+          }
+        });
+        item.input.addEventListener('input', () => {
+          const disp = Math.round(Number(item.input.value));
+          if (!Number.isFinite(disp)) return;
+          item.valSpan.textContent = String(disp) + item.unit;
+          if (!st.previewOpen) {
+            openBackdropPreview(item.row, item.field, { dragging: true });
+          } else {
+            st.previewActiveField = item.field;
+            st.previewAnchorEl = item.row;
+            scheduleBackdropPreviewRender();
+          }
+          const stored = item.invert ? (100 - disp) : disp;
+          const partial = {};
+          partial[item.field] = stored;
+          saveCurrentThemeBackdrop(partial, item.field);
+        });
+        item.input.addEventListener('pointerup', finishSliderDrag);
+        item.input.addEventListener('pointercancel', finishSliderDrag);
+        item.input.addEventListener('change', finishSliderDrag);
+        item.input.addEventListener('blur', () => {
+          if (st.previewOpen && !st.previewPinned && !st.previewHover) {
+            st.previewDragging = false;
+            if (dom.previewCard) dom.previewCard.classList.remove('is-dragging');
+            scheduleHideBackdropPreview(1000);
+          }
+        });
+      }
+    }
+
+    if (dom.bdCleanSw) {
+      dom.bdCleanSw.addEventListener('click', () => {
+        if (!st.settingsLoaded || dom.bdCleanSw.disabled) return;
+        const next = !dom.bdCleanSw.classList.contains('is-on');
+        saveCurrentThemeBackdrop({ cleanChat: next }, '');
+        openBackdropPreview(dom.bdCleanRow || dom.secTheme, 'cleanChat', { dragging: false, autoHideMs: 2200 });
+      });
+    }
+
+    if (dom.themeResetBtn) {
+      dom.themeResetBtn.addEventListener('click', () => {
+        if (!st.settingsLoaded || dom.themeResetBtn.disabled) return;
+        const m = getCurrentThemeManifest();
+        if (!m || !m.id) return;
+        clearBackdropSaveTimers();
+        const ts = {};
+        ts[m.id] = null;
+        saveSettingsPatch({ themeSettings: ts }).then((ok) => {
+          if (!ok) return;
+          showToast('已恢复「' + (m.name || m.id) + '」默认背景参数', false);
+          if (st.previewOpen) scheduleBackdropPreviewRender();
+        });
+      });
+    }
+
+    if (dom.scroller && typeof dom.scroller.addEventListener === 'function') {
+      dom.scroller.addEventListener('scroll', () => {
+        if (st.previewOpen && !st.previewPinned) {
+          positionBackdropPreview(st.previewAnchorEl);
+        }
+      }, { passive: true });
     }
 
     const updBtn = byId('ag-st-upd-btn');
@@ -460,8 +621,28 @@
     scheduleInitialDoctor();
   }
 
+  function onPreviewKeyDown(e) {
+    if (e && e.key === 'Escape' && st.previewOpen) {
+      closeBackdropPreview(true);
+    }
+  }
+
+  function onPreviewPointerEnd() {
+    if (!st.previewDragging) return;
+    st.previewDragging = false;
+    if (dom.previewCard) dom.previewCard.classList.remove('is-dragging');
+    scheduleBackdropPreviewRender();
+    scheduleHideBackdropPreview(1500);
+  }
+
+  function onPreviewWindowResize() {
+    if (st.previewOpen) positionBackdropPreview(st.previewAnchorEl);
+  }
+
   function cleanupStudio() {
     stopUpdatePoll();
+    clearBackdropSaveTimers();
+    closeBackdropPreview(true);
     if (st.accentRaf && typeof cancelAnimationFrame === 'function') {
       try { cancelAnimationFrame(st.accentRaf); } catch (e) {}
       st.accentRaf = 0;
@@ -509,12 +690,20 @@
     }
     if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
       try { window.removeEventListener('resize', onWindowResize); } catch (e) {}
+      try { window.removeEventListener('resize', onPreviewWindowResize); } catch (e) {}
+      try { window.removeEventListener('keydown', onPreviewKeyDown); } catch (e) {}
+      try { window.removeEventListener('pointerup', onPreviewPointerEnd); } catch (e) {}
+      try { window.removeEventListener('pointercancel', onPreviewPointerEnd); } catch (e) {}
       try { window.removeEventListener('focus', onWindowFocus); } catch (e) {}
     }
     studioSync.stop();
     StudioSceneEngine.dispose();
   }
   window.addEventListener('resize', onWindowResize);
+  window.addEventListener('resize', onPreviewWindowResize, { passive: true });
+  window.addEventListener('keydown', onPreviewKeyDown);
+  window.addEventListener('pointerup', onPreviewPointerEnd, { passive: true });
+  window.addEventListener('pointercancel', onPreviewPointerEnd, { passive: true });
   window.addEventListener('focus', onWindowFocus);
   window.addEventListener('pagehide', cleanupStudio);
   window.addEventListener('beforeunload', cleanupStudio);

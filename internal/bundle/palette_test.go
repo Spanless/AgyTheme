@@ -195,9 +195,8 @@ func assertBuiltinThemeParity(t *testing.T, mf ThemeManifest, pal ThemePalette) 
 			}
 		}
 
-		reqNonEmpty("traits.surfaceMode", m.Traits.SurfaceMode)
-		reqNonEmpty("traits.sceneChrome", m.Traits.SceneChrome)
 		reqNonEmpty("traits.sidebarActionStyle", m.Traits.SidebarActionStyle)
+		reqNonEmpty("art.backdrop.style", m.Backdrop.Style)
 
 		// Interactive, dialog, control, tooltip, and sidebar open surface slots.
 		for _, f := range []struct{ name, val string }{
@@ -318,10 +317,14 @@ func assertBuiltinThemeParity(t *testing.T, mf ThemeManifest, pal ThemePalette) 
 			reqNonEmpty(f.name, f.val)
 		}
 
-		// Art chrome parity for live-scene themes.
-		if mf.HasScene {
-			reqNonEmpty("artChrome.chromeSecondary", m.ArtChrome.ChromeSecondary)
-			reqNonEmpty("artChrome.chromeMuted", m.ArtChrome.ChromeMuted)
+		// Unified backdrop defaults parity for scene/wallpaper themes.
+		if mf.HasBackdrop {
+			if mf.Backdrop == nil || !mf.Backdrop.Enabled {
+				t.Errorf("builtin theme %s (%s) HasBackdrop=true must project enabled Backdrop manifest", id, mode)
+			}
+			if m.Backdrop.ChatCore < 80 || m.Backdrop.ChatEdge < 20 {
+				t.Errorf("builtin theme %s (%s) invalid resolved backdrop defaults: %+v", id, mode, m.Backdrop)
+			}
 		}
 
 		// Borderless floating menus & tonal studio selection.
@@ -392,7 +395,9 @@ func assertBuiltinThemeParity(t *testing.T, mf ThemeManifest, pal ThemePalette) 
 			checkStep("dialogSidebar->dialogBg", lDlgSb, lDlgBg, 1.5)
 			checkStep("dialogCard->dialogBg", lDlgCard, lDlgBg, 1.5)
 			checkStep("segTrack->segActiveBg", lSegT, lSegA, 4.0)
-			checkStep("choiceSelectedBg->choiceBg", lChS, lCh, 1.5)
+			if lChS < 85.0 {
+				t.Errorf("builtin theme %s (%s) surfaces.choiceSelectedBg L*=%.2f is too dark for light mode", id, mode, lChS)
+			}
 			checkStep("sidebarHover->shell", lSbH, lShell, 1.5)
 			checkStep("sidebarSelected->sidebarHover", lSbSel, lSbH, 1.5)
 			checkStep("sidebarSecondary->sidebarMuted", lSbS, lSbM, 1.5)

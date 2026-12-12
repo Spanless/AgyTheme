@@ -22,6 +22,9 @@
           renderGallery();
         }
       }
+      if (typeof renderThemeBackdropSection === 'function') {
+        renderThemeBackdropSection();
+      }
     }
   }
 
@@ -188,6 +191,9 @@
     const tab = nextTab === 'settings' ? 'settings' : 'gallery';
     st.tab = tab;
     if (tab !== 'gallery') StudioSceneEngine.stopHover();
+    if (tab !== 'settings' && typeof closeBackdropPreview === 'function') {
+      closeBackdropPreview(true);
+    }
 
     const tabBtns = dom.tabBtns.length ? dom.tabBtns : document.querySelectorAll('.ag-st-tab[data-tab]');
     for (let i = 0; i < tabBtns.length; i++) {
@@ -822,6 +828,168 @@
 
     setGrid.appendChild(secMaster);
 
+    // Dynamic per-theme section: renders controls solely for the currently active theme (hidden for non-backdrop themes).
+    const secTheme = createEl('section', 'ag-st-sec ag-st-sec-theme');
+    secTheme.id = 'ag-st-sec-theme';
+    secTheme.hidden = true;
+
+    const themeSecHead = createEl('div', 'ag-st-sec-head');
+    const themeSecTitle = createEl('h2', 'ag-st-sec-title', '当前主题');
+    themeSecTitle.id = 'ag-st-theme-sec-title';
+    const themeSecActions = createEl('div', 'ag-st-sec-actions');
+    const themePreviewBtn = createEl('button', 'ag-st-text-btn ag-st-pv-trigger', '实时预览');
+    themePreviewBtn.id = 'ag-st-theme-preview-btn';
+    themePreviewBtn.type = 'button';
+    themePreviewBtn.setAttribute('aria-pressed', 'false');
+    const themeResetBtn = createEl('button', 'ag-st-text-btn', '恢复默认');
+    themeResetBtn.id = 'ag-st-theme-reset-btn';
+    themeResetBtn.type = 'button';
+    themeResetBtn.hidden = true;
+    themeSecActions.appendChild(themePreviewBtn);
+    themeSecActions.appendChild(themeResetBtn);
+    themeSecHead.appendChild(themeSecTitle);
+    themeSecHead.appendChild(themeSecActions);
+    secTheme.appendChild(themeSecHead);
+
+    // Per-theme live rendering & pointer interaction switches (shown only for live WebGL2 themes)
+    function buildThemeToggleRow(idPrefix, label, hintText) {
+      const row = createEl('div', 'ag-st-row');
+      row.id = idPrefix + '-row';
+      row.hidden = true;
+      const info = createEl('div', 'ag-st-row-info');
+      const lbl = createEl('div', 'ag-st-row-label');
+      lbl.appendChild(createEl('span', '', label));
+      if (hintText) {
+        lbl.appendChild(
+          buildHintControl({
+            btnId: idPrefix + '-hint-btn',
+            tipId: idPrefix + '-hint-tip',
+            ariaLabel: label + '说明',
+            text: hintText,
+            row,
+            sec: secTheme
+          })
+        );
+      }
+      info.appendChild(lbl);
+      const ctrl = createEl('div', 'ag-st-row-ctrl');
+      const sw = createSwitch(label, idPrefix + '-sw', '');
+      ctrl.appendChild(sw);
+      row.appendChild(info);
+      row.appendChild(ctrl);
+      return { row, sw };
+    }
+
+    const bdDynToggle = buildThemeToggleRow(
+      'ag-st-bd-dyn',
+      '动态渲染',
+      '开启后首页与对话页背景持续动态播放；关闭后定格为静态画面，静置时不占 GPU。'
+    );
+    const bdIntToggle = buildThemeToggleRow(
+      'ag-st-bd-int',
+      '鼠标交互',
+      '开启后背景跟随鼠标移动产生视差与光影反馈，停动后自动休眠；关闭后固定视角。'
+    );
+    secTheme.appendChild(bdDynToggle.row);
+    secTheme.appendChild(bdIntToggle.row);
+
+    // Row: 背景透出方式 (关闭 / 全区模糊 / 边缘渐透 / 通透沉浸)
+    const bdStyleRow = createEl('div', 'ag-st-row is-scene-row is-style-row');
+    bdStyleRow.id = 'ag-st-bd-style-row';
+    const bdStyleInfo = createEl('div', 'ag-st-row-info');
+    const bdStyleLabel = createEl('div', 'ag-st-row-label');
+    bdStyleLabel.appendChild(createEl('span', '', '背景透出方式'));
+    const bdStyleNote = createEl('div', 'ag-st-inline-note ag-st-bd-style-note');
+    bdStyleNote.id = 'ag-st-bd-style-note';
+    bdStyleInfo.appendChild(bdStyleLabel);
+    bdStyleInfo.appendChild(bdStyleNote);
+    const bdStyleCtrl = createEl('div', 'ag-st-row-ctrl');
+    const bdStyleSeg = createEl('div', 'ag-st-seg is-bd-style');
+    bdStyleSeg.id = 'ag-st-bd-style-seg';
+    for (let i = 0; i < BACKDROP_STYLE_ITEMS.length; i++) {
+      const item = BACKDROP_STYLE_ITEMS[i];
+      const b = createEl('button', '', item.label);
+      b.type = 'button';
+      b.setAttribute('data-bd-style', item.val);
+      b.title = item.label + ' · ' + item.note;
+      bdStyleSeg.appendChild(b);
+    }
+    bdStyleCtrl.appendChild(bdStyleSeg);
+    bdStyleRow.appendChild(bdStyleInfo);
+    bdStyleRow.appendChild(bdStyleCtrl);
+    secTheme.appendChild(bdStyleRow);
+
+    function buildSliderRow(field, label, min, max, step, unit, hintText, invert) {
+      const row = createEl('div', 'ag-st-row is-slider-row');
+      row.setAttribute('data-bd-row', field);
+      const info = createEl('div', 'ag-st-row-info');
+      const lbl = createEl('div', 'ag-st-row-label');
+      lbl.appendChild(createEl('span', '', label));
+      if (hintText) {
+        lbl.appendChild(
+          buildHintControl({
+            btnId: 'ag-st-bd-' + field + '-hint-btn',
+            tipId: 'ag-st-bd-' + field + '-hint-tip',
+            ariaLabel: label + '说明',
+            text: hintText,
+            row,
+            sec: secTheme
+          })
+        );
+      }
+      info.appendChild(lbl);
+      const ctrl = createEl('div', 'ag-st-row-ctrl is-slider-ctrl');
+      const input = createEl('input', 'ag-st-slider');
+      input.type = 'range';
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.setAttribute('data-bd-slider', field);
+      input.setAttribute('aria-label', label);
+      const valSpan = createEl('span', 'ag-st-slider-val', '--');
+      valSpan.setAttribute('data-bd-val', field);
+      valSpan.setAttribute('data-unit', unit);
+      ctrl.appendChild(input);
+      ctrl.appendChild(valSpan);
+      row.appendChild(info);
+      row.appendChild(ctrl);
+      return { row, input, valSpan, field, unit, invert: Boolean(invert) };
+    }
+
+    const bdSlidersGrid = createEl('div', 'ag-st-bd-grid');
+    const bdSliders = [
+      buildSliderRow('chrome', '顶栏与侧栏透明度', 2, 80, 1, '%', '顶栏与左侧边栏的背景透明度，数值越高背景越清晰。', true),
+      buildSliderRow('chromeBlur', '侧栏模糊度', 0, 24, 2, 'px', '顶栏与左侧边栏的背景模糊程度，0px 为清晰无模糊。'),
+      buildSliderRow('chatCore', '正文区透明度', 0, 20, 1, '%', '中间对话文字区域的背景透明度，0% 为纯实底（最高 20% 以保证阅读清晰）。', true),
+      buildSliderRow('chatEdge', '两侧留白透明度', 2, 80, 1, '%', '对话文字左右两侧空白区域的背景透明度，数值越高越通透。', true),
+      buildSliderRow('chatFeather', '渐变过渡宽度', 0, 100, 1, '%', '正文区到两侧留白之间的透明度渐变宽度占留白比例（0% 直接切换，100% 铺满留白）。'),
+      buildSliderRow('ambientBlur', '背景模糊度', 0, 40, 2, 'px', '对话区底层背景的模糊程度，0px 为清晰原图。'),
+      buildSliderRow('edgeReveal', '两侧清晰度', 0, 100, 5, '%', '开启背景模糊时，左右两侧留白还原为清晰原图的比例。')
+    ];
+    for (let i = 0; i < bdSliders.length; i++) {
+      bdSlidersGrid.appendChild(bdSliders[i].row);
+    }
+    secTheme.appendChild(bdSlidersGrid);
+
+    // Optional per-theme clean chat toggle (e.g., Washi light "对话区隐藏诗词")
+    const bdCleanRow = createEl('div', 'ag-st-row');
+    bdCleanRow.id = 'ag-st-bd-clean-row';
+    bdCleanRow.hidden = true;
+    const bdCleanInfo = createEl('div', 'ag-st-row-info');
+    const bdCleanLabel = createEl('div', 'ag-st-row-label');
+    const bdCleanTitle = createEl('span', '', '对话区隐藏前景装饰');
+    bdCleanTitle.id = 'ag-st-bd-clean-title';
+    bdCleanLabel.appendChild(bdCleanTitle);
+    bdCleanInfo.appendChild(bdCleanLabel);
+    const bdCleanCtrl = createEl('div', 'ag-st-row-ctrl');
+    const bdCleanSw = createSwitch('对话区隐藏前景装饰', 'ag-st-bd-clean-sw', '');
+    bdCleanCtrl.appendChild(bdCleanSw);
+    bdCleanRow.appendChild(bdCleanInfo);
+    bdCleanRow.appendChild(bdCleanCtrl);
+    secTheme.appendChild(bdCleanRow);
+
+    setGrid.appendChild(secTheme);
+
     // Section: 显示
     const secDisplay = createEl('section', 'ag-st-sec ag-st-sec-display');
     secDisplay.appendChild(createEl('h2', 'ag-st-sec-title', '显示'));
@@ -837,14 +1005,6 @@
         { val: 'session', label: '整场' }
       ])
     );
-    const dynRow = createEl('div', 'ag-st-row');
-    const dynInfo = createEl('div', 'ag-st-row-info');
-    dynInfo.appendChild(createEl('div', 'ag-st-row-label', '动态背景'));
-    const dynCtrl = createEl('div', 'ag-st-row-ctrl');
-    dynCtrl.appendChild(createSwitch('动态背景', 'ag-st-dynbg-sw', ''));
-    dynRow.appendChild(dynInfo);
-    dynRow.appendChild(dynCtrl);
-    secDisplay.appendChild(dynRow);
 
     const resRow = createEl('div', 'ag-st-row is-scene-row');
     resRow.id = 'ag-st-res-row';
@@ -1057,6 +1217,123 @@
     main.appendChild(settingsPanel);
     scroller.appendChild(main);
 
+    // Floating Large Real-Time Backdrop Preview Card (GPU-identical PRESENT_FS compositor + mini Chat UI)
+    const previewCard = createEl('aside', 'ag-st-pv-card');
+    previewCard.id = 'ag-st-bd-preview';
+    previewCard.setAttribute('role', 'region');
+    previewCard.setAttribute('aria-label', '对话背景实时预览');
+    previewCard.hidden = true;
+
+    const previewHead = createEl('div', 'ag-st-pv-head');
+    const previewLead = createEl('div', 'ag-st-pv-lead');
+    const previewTitle = createEl('span', 'ag-st-pv-title', '实时预览');
+    const previewStyleBadge = createEl('span', 'ag-st-pv-badge', '边缘渐透');
+    previewLead.appendChild(previewTitle);
+    previewLead.appendChild(previewStyleBadge);
+
+    const previewMeta = createEl('div', 'ag-st-pv-meta');
+    const previewParamPill = createEl('span', 'ag-st-pv-param', '');
+    previewParamPill.hidden = true;
+    const previewPinBtn = createEl('button', 'ag-st-pv-act', '固定');
+    previewPinBtn.type = 'button';
+    previewPinBtn.setAttribute('aria-pressed', 'false');
+    const previewCloseBtn = createEl('button', 'ag-st-pv-act is-close', '×');
+    previewCloseBtn.type = 'button';
+    previewCloseBtn.setAttribute('aria-label', '关闭预览');
+    previewMeta.appendChild(previewParamPill);
+    previewMeta.appendChild(previewPinBtn);
+    previewMeta.appendChild(previewCloseBtn);
+    previewHead.appendChild(previewLead);
+    previewHead.appendChild(previewMeta);
+
+    const previewStage = createEl('div', 'ag-st-pv-stage');
+    const previewCanvas = createEl('canvas', 'ag-st-pv-canvas');
+    previewCanvas.width = 1280;
+    previewCanvas.height = 800;
+    previewStage.appendChild(previewCanvas);
+
+    const previewUi = createEl('div', 'ag-st-pv-ui');
+    previewUi.setAttribute('aria-hidden', 'true');
+
+    // Miniature Top Chrome Bar
+    const pvTop = createEl('div', 'ag-st-pv-top');
+    const pvBrand = createEl('div', 'ag-st-pv-top-left');
+    pvBrand.appendChild(createEl('i', 'ag-st-pv-brand-dot'));
+    pvBrand.appendChild(createEl('span', 'ag-st-pv-crumb', 'AgyTheme / 对话界面实时预览'));
+    const pvWinDots = createEl('div', 'ag-st-pv-win-dots');
+    pvWinDots.appendChild(createEl('i'));
+    pvWinDots.appendChild(createEl('i'));
+    pvWinDots.appendChild(createEl('i'));
+    pvTop.appendChild(pvBrand);
+    pvTop.appendChild(pvWinDots);
+    previewUi.appendChild(pvTop);
+
+    // Miniature Left Sidebar
+    const pvSb = createEl('div', 'ag-st-pv-sb');
+    const pvSbNew = createEl('div', 'ag-st-pv-sb-new');
+    pvSbNew.appendChild(createEl('i', 'ag-st-pv-plus'));
+    pvSbNew.appendChild(createEl('span', '', '新建对话'));
+    pvSb.appendChild(pvSbNew);
+
+    const pvSbRows = [
+      { text: '对话背景设置', on: true },
+      { text: '主题透明度调整', on: false },
+      { text: '浅色对比度检查', on: false },
+      { text: '自定义壁纸接入指南', on: false }
+    ];
+    for (let i = 0; i < pvSbRows.length; i++) {
+      const r = createEl('div', 'ag-st-pv-sb-row' + (pvSbRows[i].on ? ' is-on' : ''));
+      r.appendChild(createEl('span', '', pvSbRows[i].text));
+      pvSb.appendChild(r);
+    }
+    const pvZoneChrome = createEl('span', 'ag-st-pv-zone-tag is-chrome', '顶栏与侧栏');
+    pvSb.appendChild(pvZoneChrome);
+    const pvSbFoot = createEl('div', 'ag-st-pv-sb-foot', '系统设置');
+    pvSb.appendChild(pvSbFoot);
+    previewUi.appendChild(pvSb);
+
+    // Miniature Main Rounded Inset Chat Pane
+    const pvMain = createEl('div', 'ag-st-pv-main');
+    const pvZoneWingL = createEl('span', 'ag-st-pv-zone-tag is-wing-l', '两侧留白');
+    const pvZoneCore = createEl('span', 'ag-st-pv-zone-tag is-core', '正文区');
+    const pvZoneWingR = createEl('span', 'ag-st-pv-zone-tag is-wing-r', '两侧留白');
+    pvMain.appendChild(pvZoneWingL);
+    pvMain.appendChild(pvZoneCore);
+    pvMain.appendChild(pvZoneWingR);
+
+    const pvCol = createEl('div', 'ag-st-pv-col');
+    const pvMessages = createEl('div', 'ag-st-pv-msgs');
+
+    const pvUserWrap = createEl('div', 'ag-st-pv-user-wrap');
+    pvUserWrap.appendChild(createEl('div', 'ag-st-pv-user', '中间文字保持清晰，左右空白自然透出背景'));
+    pvMessages.appendChild(pvUserWrap);
+
+    const pvAssist = createEl('div', 'ag-st-pv-assist');
+    pvAssist.appendChild(createEl('div', 'ag-st-pv-h', '实时预览当前背景参数'));
+    pvAssist.appendChild(createEl('p', 'ag-st-pv-p', '中间正文区保持较低透明度确保阅读清晰，左右两侧留白随窗口宽度平滑渐变透出背景。'));
+
+    const pvCode = createEl('div', 'ag-st-pv-code');
+    pvCode.appendChild(createEl('div', 'ag-st-pv-code-line', 'chatVeil = mix(chatCore, chatEdge, wing);'));
+    pvCode.appendChild(createEl('div', 'ag-st-pv-code-line is-dim', 'blurMix  = clamp(1.0 - wingBlur * edgeReveal);'));
+    pvAssist.appendChild(pvCode);
+    pvMessages.appendChild(pvAssist);
+
+    const pvComposer = createEl('div', 'ag-st-pv-composer');
+    pvComposer.appendChild(createEl('div', 'ag-st-pv-comp-input', '向智能体提问，键入 @ 引用上下文…'));
+    const pvCompFoot = createEl('div', 'ag-st-pv-comp-foot');
+    pvCompFoot.appendChild(createEl('span', 'ag-st-pv-comp-chip', 'Gemini · 自动'));
+    pvCompFoot.appendChild(createEl('i', 'ag-st-pv-send'));
+    pvComposer.appendChild(pvCompFoot);
+
+    pvCol.appendChild(pvMessages);
+    pvCol.appendChild(pvComposer);
+    pvMain.appendChild(pvCol);
+    previewUi.appendChild(pvMain);
+
+    previewStage.appendChild(previewUi);
+    previewCard.appendChild(previewHead);
+    previewCard.appendChild(previewStage);
+
     const toast = createEl('div', 'ag-st-toast');
     toast.id = 'ag-st-toast';
     toast.setAttribute('role', 'status');
@@ -1064,6 +1341,7 @@
 
     app.appendChild(topbar);
     app.appendChild(scroller);
+    app.appendChild(previewCard);
     app.appendChild(toast);
     document.body.appendChild(app);
 
@@ -1076,6 +1354,30 @@
     dom.themeErrorsDirBtn = themeErrorsDirBtn;
     dom.galleryPanel = galleryPanel;
     dom.settingsPanel = settingsPanel;
+    dom.secTheme = secTheme;
+    dom.themeSecTitle = themeSecTitle;
+    dom.themePreviewBtn = themePreviewBtn;
+    dom.themeResetBtn = themeResetBtn;
+    dom.previewCard = previewCard;
+    dom.previewStage = previewStage;
+    dom.previewCanvas = previewCanvas;
+    dom.previewTitle = previewTitle;
+    dom.previewStyleBadge = previewStyleBadge;
+    dom.previewParamPill = previewParamPill;
+    dom.previewPinBtn = previewPinBtn;
+    dom.previewCloseBtn = previewCloseBtn;
+    dom.previewZones = { chrome: pvZoneChrome, core: pvZoneCore, wingL: pvZoneWingL, wingR: pvZoneWingR };
+    dom.bdStyleSeg = bdStyleSeg;
+    dom.bdStyleBtns = Array.prototype.slice.call(bdStyleSeg.querySelectorAll('button[data-bd-style]'));
+    dom.bdStyleNote = bdStyleNote;
+    dom.bdSliders = bdSliders;
+    dom.bdCleanRow = bdCleanRow;
+    dom.bdCleanTitle = bdCleanTitle;
+    dom.bdCleanSw = bdCleanSw;
+    dom.bdDynRow = bdDynToggle.row;
+    dom.bdDynSw = bdDynToggle.sw;
+    dom.bdIntRow = bdIntToggle.row;
+    dom.bdIntSw = bdIntToggle.sw;
     dom.secDisplay = secDisplay;
     dom.secMods = secMods;
     dom.scroller = scroller;
@@ -1093,7 +1395,6 @@
       dom.modSwByKey[k] = document.querySelector('[data-set-mod="' + k + '"]');
       dom.modTagByKey[k] = document.querySelector('[data-mod-tag="' + k + '"]');
     }
-    dom.dynSw = byId('ag-st-dynbg-sw');
     dom.resRow = resRow;
     dom.resSeg = resSeg;
     dom.resNote = resNote;

@@ -1,10 +1,6 @@
 /* Token-First Theme Structural Skeleton (Chromium 133+ @scope + CSS Nesting, zero :has(), universal borderless tonal hierarchy) */
 
 /* (a) Ground, Canvas, WebGL2 Scene Layer, Browser-Hole Safe, Sidebar, Aux Tabs & Inset Shell */
-html[data-ag-dynamic-bg="off"] canvas[data-ag-scene-bg="1"] {
-  display: none !important;
-}
-
 html[data-ag-theme] {
   & body:not([data-has-browser-hole="true"]) {
     background-color: var(--background) !important;
@@ -12,23 +8,26 @@ html[data-ag-theme] {
     color: var(--foreground) !important;
   }
 
-  &:not([data-ag-page-type="plugin"]) [data-main-content-body]:not([data-has-browser-hole="true"]) {
+  &:not([data-ag-page-type="plugin"]) .agy-inset-shell,
+  &:not([data-ag-page-type="plugin"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) {
     position: relative !important;
     isolation: isolate !important;
+  }
+
+  &:not([data-ag-page-type="plugin"], [data-ag-canvas-stage="ready"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) {
     background-color: var(--background) !important;
     background-image: none !important;
   }
 
-  & [data-main-content-body] > canvas[data-ag-scene-bg="1"] {
+  & :is(.agy-inset-shell, [data-main-content-body]) > canvas[data-ag-scene-bg="1"] {
     position: absolute !important;
     inset: 0 !important;
     width: 100% !important;
     height: 100% !important;
-    transform: translate3d(var(--ag-scene-scroll-x, 0px), var(--ag-scene-scroll-y, 0px), 0) !important;
     display: block;
     pointer-events: none !important;
     user-select: none !important;
-    z-index: -1 !important;
+    z-index: -2 !important;
     border: none !important;
     outline: none !important;
     margin: 0 !important;
@@ -36,20 +35,13 @@ html[data-ag-theme] {
     background: transparent !important;
   }
 
-  &:is([data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-page-type="plugin"]) [data-ag-scene-bg="1"],
-  & [data-has-browser-hole="true"] [data-ag-scene-bg="1"] {
+  &[data-ag-page-type="plugin"] [data-ag-scene-bg="1"] {
     display: none !important;
   }
 
-  &:is([data-has-browser-hole="true"], [data-ag-has-hole="true"]):not([data-ag-page-type="plugin"]) [data-main-content-body],
-  &:not([data-ag-page-type="plugin"]) :is(body[data-has-browser-hole="true"] [data-main-content-body], [data-main-content-body][data-has-browser-hole="true"]),
-  & [data-has-browser-hole="true"] {
-    background-image: none !important;
-  }
-
-  &[data-has-browser-hole="true"]:not([data-ag-page-type="plugin"]) [data-main-content-body],
-  &:not([data-ag-page-type="plugin"]) body[data-has-browser-hole="true"] [data-main-content-body] {
+  &:not([data-ag-page-type="plugin"]) :is([data-main-content-body][data-has-browser-hole="true"], [data-side-panel-body][data-has-browser-hole="true"], [data-browser-hole]:not([data-browser-hole="false"])) {
     background-color: transparent !important;
+    background-image: none !important;
   }
 
   & :is([data-testid="home-greeting"], [data-testid="home-splash-content"]) {
@@ -597,9 +589,9 @@ html[data-ag-theme] {
     [role="tablist"] *, aside *, nav *, .bg-sidebar *
   )) {
     background-color: var(--ag-choice-bg, var(--ag-dialog-card-bg, var(--card))) !important;
-    border-color: transparent !important;
+    border: 1px solid transparent !important;
     box-shadow: none !important;
-    transition: background-color 150ms ease, box-shadow 180ms ease, color 150ms ease;
+    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 180ms ease, color 150ms ease;
   }
 
   :where(
@@ -626,9 +618,9 @@ html[data-ag-theme] {
     input[type="checkbox"], input[type="radio"],
     [role="tablist"] *, aside *, nav *, .bg-sidebar *
   )) {
-    background-color: var(--ag-choice-selected-bg, color-mix(in srgb, var(--ag-accent, var(--primary)) 13%, var(--ag-dialog-card-bg, var(--card)))) !important;
+    background-color: var(--ag-choice-selected-bg, color-mix(in srgb, var(--ag-accent, var(--primary)) 6%, var(--ag-dialog-bg, var(--background)))) !important;
     color: var(--ag-choice-selected-fg, var(--foreground)) !important;
-    border-color: transparent !important;
+    border: 1px solid var(--ag-choice-selected-border, color-mix(in srgb, var(--ag-accent, var(--primary)) 56%, transparent)) !important;
     outline: none !important;
     box-shadow: var(--ag-choice-selected-shadow, none) !important;
     --tw-ring-color: transparent !important;
@@ -885,7 +877,7 @@ html[data-ag-theme] {
     }
   }
 
-  /* Universal borderless host cards, changed-files-card, step-plan & side-panel buttons (canvas-wash overrides translucently in traits.go) */
+  /* Universal borderless host cards, changed-files-card, step-plan & side-panel buttons (wallpaper themes layer translucently in 20-scene-art.css) */
   & :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) {
     & :is(.bg-card, [class*="bg-card/"]):not(
       .agy-user-bubble, [data-has-browser-hole="true"],

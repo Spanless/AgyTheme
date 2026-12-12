@@ -2,6 +2,7 @@ package bundle
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -59,6 +60,176 @@ func ResolveSceneQuality(raw string) string {
 	return DefaultSceneQuality
 }
 
+// ThemeBackdropOverride stores per-theme user overrides under config.json "themeSettings"[themeId].
+// Omitted fields inherit the active theme's palette.json art.backdrop defaults for the current light/dark mode.
+type ThemeBackdropOverride struct {
+	Dynamic     *bool  `json:"dynamic,omitempty"`
+	Interactive *bool  `json:"interactive,omitempty"`
+	Style       string `json:"style,omitempty"`       // "off" | "soft" | "scenic" | "immersive"
+	Chrome      *int   `json:"chrome,omitempty"`      // [20..98]
+	ChromeBlur  *int   `json:"chromeBlur,omitempty"`  // [0..24]
+	ChatCore    *int   `json:"chatCore,omitempty"`    // [80..100]
+	ChatEdge    *int   `json:"chatEdge,omitempty"`    // [20..98]
+	ChatFeather *int   `json:"chatFeather,omitempty"` // [0..100] % of side margin
+	AmbientBlur *int   `json:"ambientBlur,omitempty"` // [0..40]
+	EdgeReveal  *int   `json:"edgeReveal,omitempty"`  // [0..100]
+	SidePanel   *int   `json:"sidePanel,omitempty"`   // [65..100]
+	CleanChat   *bool  `json:"cleanChat,omitempty"`   // optional clean chat layer toggle
+}
+
+func (o ThemeBackdropOverride) IsEmpty() bool {
+	return o.Dynamic == nil && o.Interactive == nil &&
+		strings.TrimSpace(o.Style) == "" &&
+		o.Chrome == nil && o.ChromeBlur == nil &&
+		o.ChatCore == nil && o.ChatEdge == nil &&
+		o.ChatFeather == nil &&
+		o.AmbientBlur == nil && o.EdgeReveal == nil &&
+		o.SidePanel == nil && o.CleanChat == nil
+}
+
+func ValidateThemeBackdropOverride(o ThemeBackdropOverride) (ThemeBackdropOverride, error) {
+	o.Style = strings.TrimSpace(strings.ToLower(o.Style))
+	if o.Style != "" {
+		switch o.Style {
+		case "off", "soft", "scenic", "immersive":
+		default:
+			return ThemeBackdropOverride{}, fmt.Errorf("invalid backdrop style %q", o.Style)
+		}
+	}
+	checkInt := func(name string, p *int, lo, hi int) error {
+		if p == nil {
+			return nil
+		}
+		if *p < lo || *p > hi {
+			return fmt.Errorf("invalid backdrop %s %d (expected %d..%d)", name, *p, lo, hi)
+		}
+		return nil
+	}
+	if err := checkInt("chrome", o.Chrome, 20, 98); err != nil {
+		return ThemeBackdropOverride{}, err
+	}
+	if err := checkInt("chromeBlur", o.ChromeBlur, 0, 24); err != nil {
+		return ThemeBackdropOverride{}, err
+	}
+	if err := checkInt("chatCore", o.ChatCore, 80, 100); err != nil {
+		return ThemeBackdropOverride{}, err
+	}
+	if err := checkInt("chatEdge", o.ChatEdge, 20, 98); err != nil {
+		return ThemeBackdropOverride{}, err
+	}
+	if err := checkInt("chatFeather", o.ChatFeather, 0, 100); err != nil {
+		return ThemeBackdropOverride{}, err
+	}
+	if err := checkInt("ambientBlur", o.AmbientBlur, 0, 40); err != nil {
+		return ThemeBackdropOverride{}, err
+	}
+	if err := checkInt("edgeReveal", o.EdgeReveal, 0, 100); err != nil {
+		return ThemeBackdropOverride{}, err
+	}
+	if err := checkInt("sidePanel", o.SidePanel, 65, 100); err != nil {
+		return ThemeBackdropOverride{}, err
+	}
+	return o, nil
+}
+
+func MergeThemeBackdropOverride(base, patch ThemeBackdropOverride) ThemeBackdropOverride {
+	out := base
+	copyBool := func(dst **bool, src *bool) {
+		if src != nil {
+			v := *src
+			*dst = &v
+		}
+	}
+	copyBool(&out.Dynamic, patch.Dynamic)
+	copyBool(&out.Interactive, patch.Interactive)
+	if s := strings.TrimSpace(patch.Style); s != "" {
+		out.Style = s
+	}
+	copyInt := func(dst **int, src *int) {
+		if src != nil {
+			v := *src
+			*dst = &v
+		}
+	}
+	copyInt(&out.Chrome, patch.Chrome)
+	copyInt(&out.ChromeBlur, patch.ChromeBlur)
+	copyInt(&out.ChatCore, patch.ChatCore)
+	copyInt(&out.ChatEdge, patch.ChatEdge)
+	copyInt(&out.ChatFeather, patch.ChatFeather)
+	copyInt(&out.AmbientBlur, patch.AmbientBlur)
+	copyInt(&out.EdgeReveal, patch.EdgeReveal)
+	copyInt(&out.SidePanel, patch.SidePanel)
+	copyBool(&out.CleanChat, patch.CleanChat)
+	return out
+}
+
+func ParseThemeSettingsMap(raw any) map[string]ThemeBackdropOverride {
+	out := map[string]ThemeBackdropOverride{}
+	if raw == nil {
+		return out
+	}
+	rawJSON, err := json.Marshal(raw)
+	if err != nil {
+		return out
+	}
+	rawEntries := map[string]json.RawMessage{}
+	if err := json.Unmarshal(rawJSON, &rawEntries); err != nil {
+		return out
+	}
+	for id, entryJSON := range rawEntries {
+		cleanID := strings.TrimSpace(id)
+		if !isValidThemeID(cleanID) {
+			continue
+		}
+		var ov ThemeBackdropOverride
+		if err := json.Unmarshal(entryJSON, &ov); err != nil {
+			continue
+		}
+		valid, err := ValidateThemeBackdropOverride(ov)
+		if err != nil || valid.IsEmpty() {
+			continue
+		}
+		out[cleanID] = valid
+	}
+	return out
+}
+
+func ThemeSettingsEqual(a, b map[string]ThemeBackdropOverride) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	if len(a) == 0 {
+		return true
+	}
+	eqInt := func(x, y *int) bool {
+		if x == nil || y == nil {
+			return x == y
+		}
+		return *x == *y
+	}
+	eqBool := func(x, y *bool) bool {
+		if x == nil || y == nil {
+			return x == y
+		}
+		return *x == *y
+	}
+	for k, va := range a {
+		vb, ok := b[k]
+		if !ok {
+			return false
+		}
+		if !eqBool(va.Dynamic, vb.Dynamic) || !eqBool(va.Interactive, vb.Interactive) ||
+			va.Style != vb.Style ||
+			!eqInt(va.Chrome, vb.Chrome) || !eqInt(va.ChromeBlur, vb.ChromeBlur) ||
+			!eqInt(va.ChatCore, vb.ChatCore) || !eqInt(va.ChatEdge, vb.ChatEdge) ||
+			!eqInt(va.AmbientBlur, vb.AmbientBlur) || !eqInt(va.EdgeReveal, vb.EdgeReveal) ||
+			!eqInt(va.SidePanel, vb.SidePanel) || !eqBool(va.CleanChat, vb.CleanChat) {
+			return false
+		}
+	}
+	return true
+}
+
 func NormalizeLaunchMode(raw string) (string, bool) {
 	switch strings.TrimSpace(strings.ToLower(raw)) {
 	case LaunchModeAutoRelaunch:
@@ -112,6 +283,7 @@ type ActiveConfig struct {
 	DynamicBackground    bool
 	SceneResolution      string
 	SceneQuality         string
+	ThemeSettings        map[string]ThemeBackdropOverride
 	AutoRelaunch         bool
 	ContextLimit         any
 	ManualContextLimit   float64
