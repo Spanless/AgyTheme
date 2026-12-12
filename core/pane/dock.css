@@ -546,9 +546,14 @@
   font-size: 10px;
   font-weight: 500;
   line-height: 1.35;
+  white-space: nowrap;
   color: var(--ag-tt-ink-3);
   cursor: pointer;
   transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+#ag-telemetry-dock .ag-dk-pills[data-ag-barmode] button {
+  padding: 3px 7px;
 }
 
 #ag-telemetry-dock .ag-dk-pills button:hover:not(.is-active, :disabled, :focus-visible) {
@@ -597,24 +602,6 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-}
-
-#ag-telemetry-dock .ag-dk-warn-lbl {
-  position: absolute;
-  left: 2px;
-  top: 0;
-  transform: translateY(-100%);
-  padding-bottom: 2px;
-  font-size: 9px;
-  line-height: 1;
-  color: var(--ag-tt-ink-4);
-  pointer-events: none;
-  user-select: none;
-  z-index: 2;
-}
-
-#ag-telemetry-dock .ag-dk-warn-lbl[hidden] {
-  display: none;
 }
 
 #ag-telemetry-dock .ag-dk-tlbar {
@@ -689,16 +676,19 @@
   cursor: crosshair;
 }
 
-#ag-telemetry-dock .ag-u-svg[data-level="warn"] { --ag-ctx-col: var(--ag-c-warn); }
-#ag-telemetry-dock .ag-u-svg[data-level="crit"] { --ag-ctx-col: var(--ag-c-crit); }
-#ag-telemetry-dock .ag-u-svg[data-level="compacted"] { --ag-ctx-col: var(--ag-c-cp); }
+#ag-telemetry-dock .ag-u-svg[data-mode="ctx"][data-level="warn"] { --ag-ctx-col: var(--ag-c-warn); }
+#ag-telemetry-dock .ag-u-svg[data-mode="ctx"][data-level="crit"] { --ag-ctx-col: var(--ag-c-crit); }
+#ag-telemetry-dock .ag-u-svg[data-mode="ctx"][data-level="compacted"] { --ag-ctx-col: var(--ag-c-cp); }
+#ag-telemetry-dock .ag-u-svg[data-mode="hit"] { --ag-ctx-col: var(--ag-c-cache); }
 
 #ag-telemetry-dock .ag-u-grid { stroke: var(--ag-tt-hairline); stroke-width: 1; }
-#ag-telemetry-dock .ag-u-warn { stroke: var(--ag-c-warn); stroke-opacity: 0.35; stroke-width: 1; stroke-dasharray: 2 3; }
+#ag-telemetry-dock .ag-u-warn { stroke: var(--ag-c-warn); stroke-opacity: 0.62; stroke-width: 1; stroke-dasharray: 4 3; }
 #ag-telemetry-dock .ag-u-tsep { stroke: var(--ag-tt-border-strong); stroke-width: 1; stroke-dasharray: 2 2; }
 #ag-telemetry-dock .ag-u-area { fill: var(--ag-ctx-col); fill-opacity: var(--ag-dk-curve-fill-opacity, 0.08); }
 #ag-telemetry-dock .ag-u-line { fill: none; stroke: var(--ag-ctx-col); stroke-width: var(--ag-dk-curve-w, 1.5); stroke-linecap: round; stroke-linejoin: round; opacity: var(--ag-dk-curve-opacity, 0.72); }
+#ag-telemetry-dock .ag-u-single { fill: var(--ag-ctx-col); opacity: var(--ag-dk-curve-opacity, 0.72); }
 #ag-telemetry-dock .ag-u-cp { fill: var(--ag-dk-card-bg, var(--card, var(--ag-dk-bg))); stroke: var(--ag-c-cp); stroke-width: 1.6; }
+#ag-telemetry-dock .ag-u-miss { fill: var(--ag-dk-card-bg, var(--card, var(--ag-dk-bg))); stroke: var(--ag-c-warn); stroke-width: 1.6; }
 #ag-telemetry-dock .ag-u-guide { stroke: var(--ag-tt-ink-2); stroke-opacity: 0.45; stroke-width: 1; visibility: hidden; }
 #ag-telemetry-dock .ag-u-dot { fill: var(--ag-dk-card-bg, var(--card, var(--ag-dk-bg))); stroke: var(--ag-ctx-col); stroke-width: 2; visibility: hidden; }
 #ag-telemetry-dock .ag-u-svg.is-active .ag-u-guide,
@@ -1072,6 +1062,7 @@
   #ag-telemetry-dock .ag-dk-hd,
   #ag-telemetry-dock .ag-dk-dist-hd { gap: 4px 6px; }
   #ag-telemetry-dock .ag-dk-pills button { padding: 3px 6.5px; font-size: 9.5px; }
+  #ag-telemetry-dock .ag-dk-pills[data-ag-barmode] button { padding: 3px 5.5px; }
   #ag-telemetry-dock .ag-dk-fstage { gap: 4px; }
   #ag-telemetry-dock .ag-dk-fsvg { flex: 0 0 46px; width: 46px; }
   #ag-telemetry-dock .ag-dk-frow { padding: 0 6px; gap: 4px; }

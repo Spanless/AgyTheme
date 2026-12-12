@@ -567,13 +567,17 @@
     }
   }
 
+  function normDockBarMode(val) {
+    return val === 'hit' || val === 'ctx' || val === 'dur' || val === 'out' ? val : 'hit';
+  }
+
   function dockStorageSet(key, val) {
     try {
       if (typeof localStorage !== 'undefined') localStorage.setItem(key, String(val));
     } catch (e) {}
     if (nativePane.prefsCache) {
       if (key === DOCK_KEY_MODE) {
-        nativePane.prefsCache.barMode = val === 'hit' || val === 'out' ? val : 'dur';
+        nativePane.prefsCache.barMode = normDockBarMode(val);
       } else if (key === DOCK_KEY_SCOPE) {
         nativePane.prefsCache.distScope = val === 'turn' ? 'turn' : 'session';
       }
@@ -586,7 +590,7 @@
     }
     const mode = dockStorageGet(DOCK_KEY_MODE);
     const prefs = {
-      barMode: mode === 'hit' || mode === 'out' ? mode : 'dur',
+      barMode: normDockBarMode(mode),
       distScope: dockStorageGet(DOCK_KEY_SCOPE) === 'turn' ? 'turn' : 'session'
     };
     nativePane.prefsCache = prefs;
@@ -670,7 +674,7 @@
     } else if (d.type === 'agytheme:hb') {
       window.__ag_last_daemon_hb = Date.now();
     } else if (d.type === 'agytheme:prefs') {
-      if (d.barMode === 'dur' || d.barMode === 'hit' || d.barMode === 'out') dockStorageSet(DOCK_KEY_MODE, d.barMode);
+      if (d.barMode === 'hit' || d.barMode === 'ctx' || d.barMode === 'dur' || d.barMode === 'out') dockStorageSet(DOCK_KEY_MODE, d.barMode);
       if (d.distScope === 'turn' || d.distScope === 'session') dockStorageSet(DOCK_KEY_SCOPE, d.distScope);
     }
   };

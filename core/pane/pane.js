@@ -11,7 +11,7 @@
     view: null,
     turns: null,
     snap: null,
-    barMode: 'dur',
+    barMode: 'hit',
     distScope: 'session',
     ctxExpanded: '',
     prefsSeen: false,
@@ -565,15 +565,6 @@
       box.__agRawSvg = res.html;
       box.innerHTML = res.html;
     }
-    const warnLbl = byId('ag-dock-warn-lbl');
-    if (warnLbl) {
-      const showWarn = n > 0 && height >= 72 && res.meta && isFinite(res.meta.warnY);
-      if (warnLbl.hidden === showWarn) warnLbl.hidden = !showWarn;
-      if (showWarn) {
-        const wy = Math.max(10, Math.round(res.meta.warnY)) + 'px';
-        if (warnLbl.style.top !== wy) warnLbl.style.top = wy;
-      }
-    }
     if (taxis) {
       const axisHtml = renderDockTurnAxis(view, res.meta);
       if (taxis.__agRawAxis !== axisHtml) {
@@ -763,16 +754,27 @@
       svg.__agHlBar = bar;
     }
     const cx = (meta.x0 + idx * meta.slot + meta.bw / 2).toFixed(1);
-    const cy = (meta.top + (meta.H - meta.top - 2) * (1 - tmClamp(tmNum(hist[idx].ctx) / meta.limit, 0, 1))).toFixed(1);
     const guide = svg.__agGuide || (svg.__agGuide = svg.querySelector('.ag-u-guide'));
-    const dot = svg.__agDot || (svg.__agDot = svg.querySelector('.ag-u-dot'));
+    if (svg.__agDot === undefined) svg.__agDot = svg.querySelector('.ag-u-dot');
+    const dot = svg.__agDot;
     if (guide) {
       guide.setAttribute('x1', cx);
       guide.setAttribute('x2', cx);
     }
     if (dot) {
-      dot.setAttribute('cx', cx);
-      dot.setAttribute('cy', cy);
+      const py =
+        meta.ptY && typeof meta.ptY[idx] === 'number'
+          ? meta.ptY[idx]
+          : meta.mode === 'ctx'
+            ? meta.top + (meta.H - meta.top - 5) * (1 - tmClamp(tmNum(hist[idx].ctx) / meta.limit, 0, 1))
+            : null;
+      if (py !== null) {
+        dot.setAttribute('cx', cx);
+        dot.setAttribute('cy', py.toFixed(1));
+        dot.style.display = '';
+      } else {
+        dot.style.display = 'none';
+      }
     }
   }
 
@@ -932,7 +934,7 @@
     const modeBtn = t.closest('[data-ag-barmode] button[data-mode]');
     if (modeBtn) {
       const next = modeBtn.getAttribute('data-mode');
-      if (next === 'dur' || next === 'hit' || next === 'out') {
+      if (next === 'hit' || next === 'ctx' || next === 'dur' || next === 'out') {
         if (st.barMode !== next) {
           st.barMode = next;
           savePrefs();
@@ -1569,7 +1571,7 @@
     let prefsChanged = false;
     if (!st.prefsSeen && d.prefs && typeof d.prefs === 'object') {
       st.prefsSeen = true;
-      if ((d.prefs.barMode === 'dur' || d.prefs.barMode === 'hit' || d.prefs.barMode === 'out') && d.prefs.barMode !== st.barMode) {
+      if ((d.prefs.barMode === 'hit' || d.prefs.barMode === 'ctx' || d.prefs.barMode === 'dur' || d.prefs.barMode === 'out') && d.prefs.barMode !== st.barMode) {
         st.barMode = d.prefs.barMode;
         prefsChanged = true;
       }
