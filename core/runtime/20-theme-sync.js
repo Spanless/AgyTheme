@@ -60,14 +60,14 @@
     const dynamic = supportsDyn && (typeof ov.dynamic === 'boolean' ? ov.dynamic : (globalDynamicBg && defs.dynamic !== false));
     const interactive = supportsInt && (typeof ov.interactive === 'boolean' ? ov.interactive : (defs.interactive !== false));
 
-    const defChrome = clampInt(defs.chrome, 20, 98, 20);
+    const defChrome = clampInt(defs.chrome, 20, 98, 80);
     const defChromeEnd = clampInt(defs.chromeEnd, 15, 98, Math.max(15, defChrome - 5));
     const chromeDelta = Math.max(0, defChrome - defChromeEnd);
-    const defChromeBlur = clampInt(defs.chromeBlur, 0, 24, 6);
-    const defChatCore = clampInt(defs.chatCore, 80, 100, 80);
-    const defChatEdge = clampInt(defs.chatEdge, 20, 98, 20);
-    const defFeather = clampInt(defs.chatFeather, 0, 100, 40);
-    const defBlur = clampInt(defs.ambientBlur, 0, 40, 0);
+    const defChromeBlur = clampInt(defs.chromeBlur, 0, 24, 12);
+    const defChatCore = clampInt(defs.chatCore, 80, 100, 90);
+    const defChatEdge = clampInt(defs.chatEdge, 20, 98, 50);
+    const defFeather = clampInt(defs.chatFeather, 0, 100, 80);
+    const defBlur = clampInt(defs.ambientBlur, 0, 40, 6);
     const defEdgeReveal = clampInt(defs.edgeReveal, 0, 100, 100);
     const defSide = clampInt(defs.sidePanel, 65, 100, isDark ? 88 : 86);
 

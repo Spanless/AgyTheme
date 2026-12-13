@@ -1027,7 +1027,7 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 24,
-                  "description": "Sidebar frost backdrop blur radius in px (default 6; set 0 to disable sidebar frost blur and hide the slider in Studio)."
+                  "description": "Sidebar frost backdrop blur radius in px (default 12; set 0 to disable sidebar frost blur and hide the slider in Studio)."
                 },
                 "chatCore": {
                   "type": "integer",

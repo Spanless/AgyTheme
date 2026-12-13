@@ -261,13 +261,13 @@
     "art": {
       "backdrop": {
         "style": "scenic",
-        "chrome": 20,
-        "chromeEnd": 15,
-        "chromeBlur": 6,
-        "chatCore": 80,
-        "chatEdge": 20,
-        "chatFeather": 40,
-        "ambientBlur": 0,
+        "chrome": 80,
+        "chromeEnd": 75,
+        "chromeBlur": 12,
+        "chatCore": 90,
+        "chatEdge": 50,
+        "chatFeather": 80,
+        "ambientBlur": 6,
         "edgeReveal": 100,
         "sidePanel": 86,
         "cleanChat": true
@@ -484,13 +484,13 @@
     "art": {
       "backdrop": {
         "style": "scenic",
-        "chrome": 20,
-        "chromeEnd": 15,
-        "chromeBlur": 6,
-        "chatCore": 80,
-        "chatEdge": 20,
-        "chatFeather": 40,
-        "ambientBlur": 0,
+        "chrome": 80,
+        "chromeEnd": 75,
+        "chromeBlur": 12,
+        "chatCore": 90,
+        "chatEdge": 50,
+        "chatFeather": 80,
+        "ambientBlur": 6,
         "edgeReveal": 100,
         "sidePanel": 90,
         "cleanChat": true

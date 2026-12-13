@@ -280,15 +280,15 @@
       const n = Number(v);
       return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : fb;
     };
-    const defChrome = clamp(defs.chrome, 20, 98, 20);
+    const defChrome = clamp(defs.chrome, 20, 98, 80);
     const defChromeEnd = clamp(defs.chromeEnd, 15, 98, Math.max(15, defChrome - 5));
     const chromeDelta = Math.max(0, defChrome - defChromeEnd);
-    const defChatCore = clamp(defs.chatCore, 80, 100, 80);
-    const defChatEdge = clamp(defs.chatEdge, 20, 98, 20);
-    const defFeather = clamp(defs.chatFeather, 0, 100, 40);
-    const defBlur = clamp(defs.ambientBlur, 0, 40, 0);
+    const defChatCore = clamp(defs.chatCore, 80, 100, 90);
+    const defChatEdge = clamp(defs.chatEdge, 20, 98, 50);
+    const defFeather = clamp(defs.chatFeather, 0, 100, 80);
+    const defBlur = clamp(defs.ambientBlur, 0, 40, 6);
     const defReveal = clamp(defs.edgeReveal, 0, 100, 100);
-    const defChromeBlur = clamp(defs.chromeBlur, 0, 24, 6);
+    const defChromeBlur = clamp(defs.chromeBlur, 0, 24, 12);
     const defSide = clamp(defs.sidePanel, 65, 100, isDark ? 88 : 86);
 
     const baseChrome = imm ? clamp(defChrome - 10, 20, 98, defChrome) : defChrome;

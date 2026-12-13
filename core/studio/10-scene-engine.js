@@ -1370,7 +1370,7 @@
       const sh = opts.shellColor || [0.93, 0.92, 0.91];
       const shRgb = Math.round(sh[0] * 255) + ',' + Math.round(sh[1] * 255) + ',' + Math.round(sh[2] * 255);
       const bgRgb = Math.round(bg[0] * 255) + ',' + Math.round(bg[1] * 255) + ',' + Math.round(bg[2] * 255);
-      ctx.fillStyle = 'rgba(' + shRgb + ',' + (opts.chrome || 0.7) + ')';
+      ctx.fillStyle = 'rgba(' + shRgb + ',' + (typeof opts.chrome === 'number' ? opts.chrome : 0.8) + ')';
       ctx.fillRect(0, 0, w, h);
       const sx = w / Math.max(1, opts.winW || 1280);
       const sy = h / Math.max(1, opts.winH || 800);
@@ -1380,7 +1380,7 @@
       const mw = mr[2] * sx;
       const mh = mr[3] * sy;
       drawRoundedRect(ctx, mx, my, mw, mh, (opts.mainRadius || 12) * sx);
-      ctx.fillStyle = 'rgba(' + bgRgb + ',' + (opts.style === 'off' ? 1 : (opts.chatCore || 0.9)) + ')';
+      ctx.fillStyle = 'rgba(' + bgRgb + ',' + (opts.style === 'off' ? 1 : (typeof opts.chatCore === 'number' ? opts.chatCore : 0.9)) + ')';
       ctx.fill();
       ctx.restore();
       targetCanvas.classList.add('is-ready');
@@ -1517,8 +1517,8 @@
       const winW = opts.winW || 1280;
       const winH = opts.winH || 800;
       const styleOff = opts.style === 'off' ? 1 : 0;
-      const paneBlur = styleOff ? 0 : (opts.ambientBlur || 0);
-      const chromeBlur = opts.chromeBlur || 0;
+      const paneBlur = styleOff ? 0 : (typeof opts.ambientBlur === 'number' ? opts.ambientBlur : 6);
+      const chromeBlur = typeof opts.chromeBlur === 'number' ? opts.chromeBlur : 12;
       const effPx = Math.max(paneBlur, chromeBlur);
       const wantBlur = effPx > 0.5;
 
@@ -1617,11 +1617,17 @@
         uniformLoc(g, previewPresentProg, 'uChatCol'),
         cc[0],
         cc[1],
-        typeof opts.chatFeather === 'number' ? opts.chatFeather : 0.4,
-        typeof opts.edgeReveal === 'number' ? opts.edgeReveal : 0
+        typeof opts.chatFeather === 'number' ? opts.chatFeather : 0.8,
+        typeof opts.edgeReveal === 'number' ? opts.edgeReveal : 1
       );
       g.uniform4f(uniformLoc(g, previewPresentProg, 'uViewMix'), 1, 0, styleOff, chromeBlurMix);
-      g.uniform4f(uniformLoc(g, previewPresentProg, 'uVeilAlpha'), opts.chrome || 0.72, opts.chromeEnd || 0.56, opts.chatCore || 0.9, opts.chatEdge || 0.48);
+      g.uniform4f(
+        uniformLoc(g, previewPresentProg, 'uVeilAlpha'),
+        typeof opts.chrome === 'number' ? opts.chrome : 0.8,
+        typeof opts.chromeEnd === 'number' ? opts.chromeEnd : 0.75,
+        typeof opts.chatCore === 'number' ? opts.chatCore : 0.9,
+        typeof opts.chatEdge === 'number' ? opts.chatEdge : 0.5
+      );
       g.uniform1f(uniformLoc(g, previewPresentProg, 'uSideAlpha'), opts.sidePanel || 0.88);
       g.uniform1f(uniformLoc(g, previewPresentProg, 'uPaneBlurMix'), paneBlurMix);
       g.uniform3f(uniformLoc(g, previewPresentProg, 'uBgColor'), bg[0], bg[1], bg[2]);

@@ -343,7 +343,7 @@ func TestResolvedBorderAndBackdropOverrides(t *testing.T) {
 		t.Fatal("unexpected sidebar precedence")
 	}
 	bd := r.Palette.Light.Backdrop
-	if bd.Chrome != 60 || bd.ChromeEnd != 55 || bd.ChromeBlur != 14 || bd.ChatEdge != 42 || bd.ChatFeather != 40 || !bd.HasChromeBlurOpt {
+	if bd.Chrome != 60 || bd.ChromeEnd != 55 || bd.ChromeBlur != 14 || bd.ChatCore != 90 || bd.ChatEdge != 42 || bd.ChatFeather != 80 || bd.AmbientBlur != 6 || bd.EdgeReveal != 100 || !bd.HasChromeBlurOpt {
 		t.Fatalf("unexpected resolved backdrop: %+v", bd)
 	}
 	tok := r.HostTokenCSS()
