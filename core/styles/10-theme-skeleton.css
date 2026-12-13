@@ -802,6 +802,7 @@ html[data-ag-theme] {
 
       &:hover {
         background-color: var(--ag-sidebar-hover-bg, var(--sidebar-muted)) !important;
+        --row-bg: var(--ag-sidebar-hover-bg, var(--sidebar-muted)) !important;
         border-color: transparent !important;
         border-radius: var(--ag-radius-row, var(--ag-radius, 8px)) !important;
         box-shadow: none !important;

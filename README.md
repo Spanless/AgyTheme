@@ -1,6 +1,6 @@
 # AgyTheme
 
-Google Antigravity 插件：四套独立浅 / 深色主题包（`palette.json` 单一真相源 + Worker `OffscreenCanvas` WebGL2 动态主页与场景画透层）、原生 MCP App 左侧边栏 **AgyTheme Studio**、双色 `mask-image` 定制图标、中文界面与实时会话用量统计。
+Google Antigravity 插件：四套独立浅 / 深色主题包（统一主题引擎 v2 + 统一 Layer-0 全窗口 WebGL2 画布合成器，涵盖动态主页、毛玻璃侧栏与边缘渐透对话阅读区）、原生 MCP App 左侧边栏 **AgyTheme Studio**、双色 `mask-image` 定制图标、中文界面与实时会话用量统计。
 
 单文件 Go 程序，随 Antigravity 插件生命周期启停：侧车（`sidecar.json`）通过本地调试端口（CDP）分阶段注入界面并订阅本地语言服务实时用量，MCP App 服务（`mcp_config.json`）独立承载 AgyTheme Studio。支持 macOS、Windows、Linux（x64 / arm64）。
 
@@ -12,9 +12,9 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（`palette.json` �
 
 | 主题 | ID | 浅色 / 深色艺术场景与设计细节 |
 | :--- | :--- | :--- |
-| **宣墨**（默认） | `washi` | 浅色「穿云」暖光宣纸水墨山水与迎面缓行的行书诗列；深色「古卷泼墨」熏烟古宣、松烟流金脉络、斑驳朱栏与雕印藏书印；配宋风器物双色图标、输入栏纯 CSS 水墨梅枝饰纹与宋瓷矿物遥测配色 |
-| **星空** | `eclipse` | 浅色「镜湖破晓」乌尤尼镜面盐湖破晓天幕、星轨银河与涟漪倒影；深色「暗蚀深空」零蓝偏纯黑星穹、银河尘带、背光环状行星与稀缺光谱日冕微晕；配无框单层极简输入舱与光谱双色图标 |
-| **印象厚涂** | `monolith` | 浅色「日光花园」天窗水洗日光画布、覆盆子玫红点睛与受光浮雕厚涂颜料脊；深色「七彩夜画」托斯卡纳橄榄墨与宝石调七色夜画厚涂；配输入栏顶缘厚涂颜料镶边、厚涂笔触双色图标与矿彩遥测仪表 |
+| **宣墨**（默认） | `washi` | 浅色「穿云」暖光宣纸水墨山水与迎面缓行的行书诗列（对话页默认隐藏前景诗词）；深色「古卷泼墨」熏烟古宣、松烟流金脉络、斑驳朱栏与雕印藏书印；配宋风器物双色图标、输入栏纯 CSS 水墨梅枝饰纹与宋瓷矿物遥测配色 |
+| **星空** | `eclipse` | 浅色「镜湖破晓」GPU 烘焙星云天幕、乌尤尼镜面盐湖与涟漪倒影；深色「暗蚀深空」零蓝偏纯黑星穹、银河尘带、背光环状行星与稀缺光谱日冕微晕；配无框单层极简输入舱与光谱双色图标 |
+| **印象厚涂** | `monolith` | 浅色「日光花园」天窗水洗日光画布、覆盆子玫红点睛与受光浮雕厚涂颜料脊；深色「七彩夜画」托斯卡纳橄榄墨与宝石调七色夜画（翠绿点睛）；配输入栏顶缘厚涂颜料镶边、厚涂笔触双色图标与矿彩遥测仪表 |
 | **原生纯净** | `classic` | 保留 Antigravity 原生中性视觉语言，修正深浅色亮度层级与中文排版节奏，将输入框收束为单层悬浮岛，无动态场景叠层 |
 
 核心架构特性：
@@ -23,16 +23,18 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（`palette.json` �
 - **全端无边框色块层级（Borderless Tonal Hierarchy）**：跨全部四套主题的 Host 工作台、原生设置弹窗、浮层菜单/Tooltip、Telemetry Dock 与 Studio 全面摒弃 `1px` 轮廓边框、左侧竖线与实线聚焦框，统一通过经校准的 CIE `ΔL*` 色块阶梯、柔焦色块（`--ag-focus-bg`）与柔和阴影建立清晰层次；配合两级校验模型（通用安全护栏保证外置主题轻量易写 + 严格 CI 守卫保障内置主题 `ΔL*`/WCAG/1:1 Schema 对齐）。
 - **外置主题热更新** 支持将主题放进 `<data>/user/themes/<id>/`。已打开的 Studio 与宿主会自动更新样式和动态场景。保存出错时，各进程保留本次运行中最近的有效主题，修复后自动恢复。删除覆盖包会恢复同名内置主题。
 - **双色 CSS `mask-image` 图标与 Antigravity 2.39.0 适配**：任意提供完整 21 枚 `--ag-ico-*` 掩码 `icons.css` 的主题自动激活双色着墨引擎，并实时响应按钮属性变化（置顶、本地/远程、权限护盾、插件导航、发送/停止）且跳过加载旋转图标；内置中文词典同步覆盖 Antigravity 2.39.0 新文案（节日点缀、动态倒计时、`Paid Pro`、上下文「推理强度」子菜单与紧凑分段按钮精简译文）。
-- **Worker `OffscreenCanvas` WebGL2**：内置 WebGL2 引擎在独立 Worker 中通过 `OffscreenCanvas` 实时程序化渲染（无外部图片请求，环境受限时自动无感回退主线程 WebGL2），并烘焙一帧静态场景画透入侧边栏与底壳；关闭 `dynamicBackground` 仅停用主页实时动画，静画透层仍会保留。
+- **统一 Layer-0 全窗口 WebGL2 合成器**：独立 Worker `OffscreenCanvas` 渲染单张持久化全窗口画布（环境受限时自动回退主线程 WebGL2），经三阶段 GPU 管线（实时场景 → 1/4 分辨率高斯模糊 → SDF 圆角分区合成）统一呈现主页实景、顶栏/侧栏毛玻璃、侧栏画透与**对话页边缘渐透阅读区**（`关闭 / 全区模糊 / 边缘渐透 / 通透沉浸`，全程零 CSS `backdrop-filter`）；支持按主题独立开关动态播放与鼠标交互，静置时零 GPU 占用。
 - **分阶段 CDP 与 `adoptedStyleSheets`**：通过首帧防闪烁短脚本 + 零闪烁懒加载主题块 + 5 槽位 `document.adoptedStyleSheets`（含自动拆分 `custom.css` 顶层 `@import`）管理样式，Swarm 插件子窗口仅加载轻量 Token 包。
 
 ![四套主题包与浅/深色外观](assets/light-dark-themes.png)
+
+![边缘渐透对话阅读区与实时用量面板](assets/active-chat.png)
 
 ## 交互与统计
 
 - **AgyTheme Studio（官方 MCP App）**：通过 `mcp_config.json` 注册为 Antigravity 左侧边栏官方 `global` 入口「AgyTheme」（由 `agytheme mcp` 承载，不依赖 CDP 注入，未连调试端口或关闭 `modules.theme` 时同样可用），分为两栏：
   - **主题** 支持预览内置和外置主题的 WebGL2 场景，单独切换每张卡片的浅色和深色。展廊顶部显示加载错误，支持直接打开主题目录。
-  - **设置**：集中管理顶部统一「启动与开关」控制（总开关同步控制宿主与用量统计 Dock 主题样式、自动重启与带参数快捷方式）、**显示**（状态栏精简 / 详细、缓存口径单步 / 整场、动态背景开关、场景分辨率与画质）、**功能**（全部 6 个已安装模块热启停：`theme`、`i18n`、`metrics`、`zoomShortcuts`、`customCss`、`customJs`——其中 `customJs` 同时门控 Host 与 Studio 的外置 `hook.js`）与**系统**（静默更新开关、在线检查与一键更新、版本回滚、CDP 连接检测、配置与主题目录一键打开及外置主题校验错误提示）。
+  - **设置**：集中管理顶部统一「启动与开关」控制（总开关同步控制宿主与用量统计 Dock 主题样式、自动重启与带参数快捷方式）、**当前主题**（按主题独立配置动态渲染与鼠标交互、对话背景透出方式 `关闭 / 全区模糊 / 边缘渐透 / 通透沉浸`、顶栏/正文/两侧留白透明度与模糊滑块、宣墨「对话区隐藏诗词」及悬浮实时 GPU 预览窗）、**显示**（状态栏精简 / 详细、缓存口径单步 / 整场、场景分辨率与画质）、**功能**（全部 6 个已安装模块热启停：`theme`、`i18n`、`metrics`、`zoomShortcuts`、`customCss`、`customJs`——其中 `customJs` 同时门控 Host 与 Studio 的外置 `hook.js`）与**系统**（静默更新开关、在线检查与一键更新、版本回滚、CDP 连接检测、配置与主题目录一键打开及外置主题校验错误提示）。
 
 ![AgyTheme Studio 主题展廊与控制设置](assets/studio.png)
 
@@ -40,7 +42,7 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（`palette.json` �
 
 ![输入框底部状态栏](assets/status-bar.png)
 
-- **侧边栏「用量统计」面板**：官方 Sidecar `AUX_PANE` 视图，在 Antigravity 原生侧边栏 `+` 或标签菜单中选择「用量统计」打开，展示上下文占比、压缩状态与分项构成明细（消息、MCP 工具、系统工具、系统提示词、技能与规则）、最近 64 次调用的步进时间线（耗时 / 缓存读 / 输出）及桑基流向分布（本轮 / 整场）。
+- **侧边栏「用量统计」面板**：官方 Sidecar `AUX_PANE` 视图，在 Antigravity 原生侧边栏 `+` 或标签菜单中选择「用量统计」打开，展示上下文占比、压缩状态与分项构成明细（消息、MCP 工具、系统工具、系统提示词、技能与规则）、最近 64 次调用的四视图步进时间线（**缓存**平滑命中率曲线与低命中落点 / **上下文**增长轨迹、75% 警戒线与压缩拐点 / **时间** / **输出**，配底部轮次轴）及桑基流向分布（本轮 / 整场）。
 
 <img src="assets/telemetry-dock.png" width="360" alt="用量统计面板">
 
@@ -50,7 +52,7 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（`palette.json` �
 
 | 模块 | 内容 |
 | :--- | :--- |
-| `theme` | 宣墨（默认）/ 星空 / 印象厚涂 / 原生纯净四套主题包、Worker `OffscreenCanvas` WebGL2 动态主页与场景画透层、双色 `mask-image` 定制图标 |
+| `theme` | 宣墨（默认）/ 星空 / 印象厚涂 / 原生纯净四套主题包、统一 Layer-0 全窗口 WebGL2 合成器（动态主页、毛玻璃侧栏与边缘渐透对话区）、双色 `mask-image` 定制图标 |
 | `i18n` | 中文界面（3,800+ 内置词条，适配 Antigravity 2.39.0 节日点缀与上下文推理强度子菜单；模型名保持英文） |
 | `metrics` | 输入框底部状态栏（悬停瀑布与点击展开明细）与原生侧边栏「用量统计」面板 |
 | `fixes` | `Cmd/Ctrl + - / = / 0` 缩放快捷键 |
@@ -62,7 +64,7 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（`palette.json` �
 **发送给 AI 安装（推荐）**：直接复制下方提示词发送到 Antigravity 对话即可，无需手动下载压缩包：
 
 ```text
-读取 https://raw.githubusercontent.com/Spanless/AgyTheme/main/SKILL.md ，按其中的步骤从 https://github.com/Spanless/AgyTheme/releases/latest 下载当前系统对应的安装包（校验 SHA256SUMS）并为我安装 AgyTheme。
+查看 https://github.com/Spanless/AgyTheme ，按照项目说明结合我的需求进行选择性安装。
 ```
 
 如只需部分功能可追加说明（例如「仅安装中文界面与用量统计」）；安装后可通过左侧边栏 AgyTheme Studio「设置」页、`agytheme update` 或开启 `autoUpdate` 在线升级，个人配置会自动保留。
@@ -112,15 +114,16 @@ agytheme\bin\agytheme-windows-amd64.exe install
 
 ### 配置速览
 
-配置目录：`~/.gemini/antigravity/plugin_data/agytheme/user/`（升级时自动无损迁移旧 `~/.gemini/antigravity/agytheme/user/`），外置主题包放入首次安装自动创建的 `themes/<id>/`。文件改动由三平台原生文件监听动态捕获并即时触发重载（配定时轮询兜底），在 Studio 内修改立即生效；其中 `theme`、`dynamicBackground`、`sceneResolution`、`sceneQuality`、`telemetryLayout`、`telemetryCacheMode` 走轻量热补，无需全量重注入。
+配置目录：`~/.gemini/antigravity/plugin_data/agytheme/user/`（升级时自动无损迁移旧 `~/.gemini/antigravity/agytheme/user/`），外置主题包放入首次安装自动创建的 `themes/<id>/`。文件改动由三平台原生文件监听动态捕获并即时触发重载（配定时轮询兜底），在 Studio 内修改立即生效；其中 `theme`、`themeSettings`、`dynamicBackground`、`sceneResolution`、`sceneQuality`、`telemetryLayout`、`telemetryCacheMode` 走轻量热补，无需全量重注入。
 
 高频字段（`user/config.json`，完整字段与 `themeVars` / `custom.css` / `custom.js` / `i18n.override.json` 见 [references/customization.md](references/customization.md)）：
 
 | 字段 | 默认值 | 说明 |
 | :--- | :--- | :--- |
 | `theme` | `"washi"` | 当前主题包：内置 `washi`（宣墨）/ `eclipse`（星空）/ `monolith`（印象厚涂）/ `classic`（原生纯净），或 `user/themes/<id>/` 中的外置自定义主题 ID |
+| `themeSettings` | `{}` | 按主题独立覆写动态/交互开关、对话背景透出方式、顶栏/正文/留白透明度、模糊强度与宣墨对话区隐藏诗词，热更新即时生效 |
 | `channel` | `"auto"` | 目标通道：`auto` / `stable` / `insiders` |
-| `dynamicBackground` | `true` | 主页实时 WebGL2 动画画布开关（关闭时仍保留侧边栏 / 底壳静态场景画透层） |
+| `dynamicBackground` | `true` | 全局动态背景总开关；关闭后定格为静态画面，静置时不占 GPU |
 | `sceneResolution` | `"native"` | 动态场景渲染分辨率档位：`low` / `medium` / `high` / `native` |
 | `sceneQuality` | `"high"` | 动态场景画质与帧率档位：`low` / `medium` / `high` / `ultra` |
 | `telemetryLayout` | `"compact"` | 状态栏布局：`compact`（精简）/ `detailed`（详细） |
@@ -148,10 +151,10 @@ agytheme\bin\agytheme-windows-amd64.exe install
 ```text
 cmd/agytheme/       模块化 CLI 命令（入口、daemon/sidecar/mcp、install/update/rollback/uninstall、doctor/verify）
 internal/           Bundle（开放槽位 palette 校验/编译器、traits 引擎、外置主题加载器与分阶段 CDP）、Daemon（三平台监听 user/ 与 user/themes/）、CDP、ConnectRPC、MCP App、Sidecar Pane、更新与安装器（Go）
-core/runtime/       页面注入脚本、adoptedStyleSheets 管理与模块化 Worker OffscreenCanvas WebGL2 场景引擎
+core/runtime/       页面注入脚本、adoptedStyleSheets 管理与 Worker OffscreenCanvas Layer-0 三阶段 GPU 合成/场景引擎
 core/pane/          侧边栏「用量统计」AUX_PANE 页面脚本与全变量化样式
 core/studio/        AgyTheme Studio MCP App 模块化样式与脚本（状态、WebGL2 预览、画廊、设置、启动）
-core/styles/        全端无边框色块骨架（含 @scope 弹窗/控件与 Portal 浮层）、场景画透层、双色掩码图标引擎与遥测样式
+core/styles/        全端无边框色块骨架（含 @scope 弹窗/控件与 Portal 浮层）、Layer-1 透明画透层、双色掩码图标引擎与遥测样式
 core/themes/        四套内置主题包（washi / eclipse / monolith / classic，与 user/themes/<id>/ 共享契约）
 core/i18n.json      内置中文词典
 schemas/            主题契约 JSON Schema（theme.schema.json / palette.schema.json）

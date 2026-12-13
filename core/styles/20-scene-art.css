@@ -21,6 +21,17 @@ html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin
   background-image: none !important;
 }
 
+@property --ag-sb-sticky-veil {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+@keyframes ag-sb-sticky-veil {
+  from { --ag-sb-sticky-veil: 0%; }
+  to { --ag-sb-sticky-veil: 86%; }
+}
+
 @media not (prefers-reduced-transparency: reduce) {
   /* Split browser-hole transparency selectors individually (avoid shared :is() specificity inflation)
      and exclude all Layer-2 portals, dialogs, popups, editors, terminals, and composer islands. */
@@ -87,29 +98,18 @@ html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin
     background: transparent !important;
   }
 
-  /* Sticky headers inside main & side panes: borderless tonal rest, solid translucent surface only when stuck. */
+  /* Sticky headers inside main & side panes: single-pass semi-opaque surface (avoid container-type: scroll-state, which triggers Blink multi-pass recalc storms on sash drag). */
   html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-backdrop-style="off"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) .sticky.top-0.bg-background:not([role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, [data-select-popup] *, [data-menu-popup] *, [data-popover-popup] *, [data-hover-card-popup] *, [data-radix-menu-content] *, [data-radix-popover-content] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .surface-opaque *, .agy-fastpick *, .quick-input-widget *, .monaco-editor *, .xterm *) {
-    container-type: scroll-state;
-    isolation: isolate;
-    background-color: color-mix(in srgb, var(--foreground) 4.2%, transparent) !important;
+    background-color: color-mix(in srgb, var(--background) 86%, transparent) !important;
     border-bottom-color: transparent !important;
 
     &:hover {
-      background-color: color-mix(in srgb, var(--foreground) 8%, transparent) !important;
+      background-color: color-mix(in srgb, var(--background) 92%, var(--foreground) 4%) !important;
     }
 
     & > * {
       background-color: transparent !important;
       border-bottom-color: transparent !important;
-    }
-  }
-
-  @container scroll-state(stuck: top) {
-    html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-backdrop-style="off"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) .sticky.top-0.bg-background:not([role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, [data-select-popup] *, [data-menu-popup] *, [data-popover-popup] *, [data-hover-card-popup] *, [data-radix-menu-content] *, [data-radix-popover-content] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .surface-opaque *, .agy-fastpick *, .quick-input-widget *, .monaco-editor *, .xterm *) {
-      & > :only-child,
-      & > :not(:only-child) {
-        background-color: color-mix(in srgb, var(--background) 90%, transparent) !important;
-      }
     }
   }
 
@@ -204,22 +204,17 @@ html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin
     background-image: none !important;
   }
 
-  /* Sticky sidebar headers stay transparent at rest and take a quiet tonal surface only when stuck. */
+  /* Sticky sidebar headers stay transparent at rest (matching lower section headers) and fade in a quiet tinted backing only when scrolled, using scroll() instead of container-type: scroll-state to avoid Blink multi-pass recalc storms on sash drag. */
   html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is(.agy-inset-shell, .bg-sidebar) .bg-sidebar:is(.sticky, [style*="position: sticky"], [style*="position:sticky"]):not(button, a, [data-selected="true"], [data-active="true"], [data-has-browser-hole="true"], [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
-    container-type: scroll-state;
-    isolation: isolate;
-    background-color: transparent !important;
+    background-color: color-mix(in srgb, var(--sidebar) var(--ag-sb-sticky-veil, 0%), transparent) !important;
     background-image: none !important;
-  }
-
-  @container scroll-state(stuck: top) {
-    html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is(.agy-inset-shell, .bg-sidebar) .bg-sidebar:is(.sticky, [style*="position: sticky"], [style*="position:sticky"]):not(button, a, [data-selected="true"], [data-active="true"], [data-has-browser-hole="true"], [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
-      & > :only-child,
-      & > :not(:only-child) {
-        background-color: color-mix(in srgb, var(--sidebar) 86%, transparent) !important;
-        border-radius: 6px;
-      }
-    }
+    border-radius: 6px;
+    animation-name: ag-sb-sticky-veil !important;
+    animation-duration: auto !important;
+    animation-timing-function: linear !important;
+    animation-fill-mode: both !important;
+    animation-timeline: scroll(nearest y) !important;
+    animation-range: 0px 10px !important;
   }
 
   html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) .bg-sidebar .bg-sidebar:is(.fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"]):not(button, a, [data-selected="true"], [data-active="true"], [data-has-browser-hole="true"], [role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar, [data-testid="conversation-list-sidebar"] *, [style*="translateY"]) {
@@ -259,18 +254,34 @@ html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin
       }
     }
 
-    & .agy-sidebar-row :is(.agy-row-actions:not([data-flow-actions="true"]), .agy-row-shortcut-badge)::before {
-      background: color-mix(in srgb, var(--sidebar) 78%, transparent) !important;
+    /* Over translucent Layer-0 canvas, solid-color ::before fade strips clash with artwork; clear them and reserve title padding instead. */
+    & :is(.agy-sidebar-row, [data-testid="conversation-row-sidebar"]) :is(.agy-row-actions:not([data-flow-actions="true"]), .agy-row-shortcut-badge)::before,
+    & :is(.agy-sidebar-row, [data-testid="conversation-row-sidebar"])[data-selected="true"] :is(.agy-row-actions:not([data-flow-actions="true"]), .agy-row-shortcut-badge)::before,
+    [data-sidebar-modifier-held="true"] & :is(.agy-sidebar-row, [data-testid="conversation-row-sidebar"]):is(*, [data-selected="true"]) .agy-row-shortcut-badge::before,
+    &[data-sidebar-modifier-held="true"] :is(.agy-sidebar-row, [data-testid="conversation-row-sidebar"]):is(*, [data-selected="true"]) .agy-row-shortcut-badge::before,
+    & [data-sidebar-modifier-held="true"] :is(.agy-sidebar-row, [data-testid="conversation-row-sidebar"]):is(*, [data-selected="true"]) .agy-row-shortcut-badge::before {
+      content: none !important;
+      display: none !important;
+      background: transparent !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
     }
 
-    & .agy-sidebar-row[data-selected="true"] :is(.agy-row-actions:not([data-flow-actions="true"]), .agy-row-shortcut-badge)::before {
-      background: color-mix(in srgb, var(--sidebar) 84%, transparent) !important;
+    & :is(.agy-sidebar-row, [data-testid="conversation-row-sidebar"]) .agy-row-actions:not([data-flow-actions="true"]) {
+      background: transparent !important;
+      box-shadow: none !important;
     }
 
-    [data-sidebar-modifier-held="true"] & .agy-sidebar-row:is(*, [data-selected="true"]) .agy-row-shortcut-badge::before,
-    &[data-sidebar-modifier-held="true"] .agy-sidebar-row:is(*, [data-selected="true"]) .agy-row-shortcut-badge::before,
-    & [data-sidebar-modifier-held="true"] .agy-sidebar-row:is(*, [data-selected="true"]) .agy-row-shortcut-badge::before {
-      background: color-mix(in srgb, var(--sidebar) 92%, transparent) !important;
+    & [data-testid="conversation-row-sidebar"]:is(:hover, :focus-within) span.truncate {
+      padding-right: 42px !important;
+      box-sizing: border-box !important;
+    }
+
+    [data-sidebar-modifier-held="true"] & [data-testid="conversation-row-sidebar"] span.truncate,
+    &[data-sidebar-modifier-held="true"] [data-testid="conversation-row-sidebar"] span.truncate,
+    & [data-sidebar-modifier-held="true"] [data-testid="conversation-row-sidebar"] span.truncate {
+      padding-right: 28px !important;
+      box-sizing: border-box !important;
     }
 
     & .agy-status-overflow {

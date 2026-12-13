@@ -101,7 +101,7 @@
       "disabledFg": "#6E665B"
     },
     "traits": {
-      "sidebarActionStyle": "fade"
+      "sidebarActionStyle": "truncate"
     },
     "components": {
       "borders": {
@@ -322,7 +322,7 @@
       "disabledFg": "#898279"
     },
     "traits": {
-      "sidebarActionStyle": "fade"
+      "sidebarActionStyle": "truncate"
     },
     "components": {
       "borders": {

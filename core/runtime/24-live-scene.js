@@ -195,6 +195,8 @@
     let routeHandler = null;
     let backdropPrefsHandler = null;
     let pointerHandler = null;
+    let pointerDownHandler = null;
+    let pointerUpHandler = null;
     let visibilityHandler = null;
     let focusHandler = null;
     let motionMql = null;
@@ -203,8 +205,11 @@
     let syncRafId = null;
     let resizeSettleTimer = 0;
     let isResizing = false;
+    let isSashDragging = false;
     let lastWinW = 0;
     let lastWinH = 0;
+    let lastPaneGeomSig = '';
+    let lastInfoSnap = null;
     let lastLayoutSig = '';
     let lastPointerPost = 0;
     let cachedMainEl = null;
@@ -225,6 +230,8 @@
     let workerSeq = 0;
     let workerModeSeq = 0;
     let workerModePending = false;
+    let workerPendingMode = '';
+    let workerPendingQuality = '';
     let workerPaused = false;
     let pendingAuxQueue = [];
     let latestAuxByKey = Object.create(null);
@@ -981,6 +988,8 @@
       workerSeq++;
       workerModeSeq++;
       workerModePending = false;
+      workerPendingMode = '';
+      workerPendingQuality = '';
       clearWorkerReadyTimer();
       const oldW = worker;
       const oldUrl = workerUrl;
@@ -1048,6 +1057,8 @@
       workerReady = false;
       workerModeSeq++;
       workerModePending = false;
+      workerPendingMode = '';
+      workerPendingQuality = '';
       workerPaused = Boolean(doc && doc.hidden);
       host = targetHost;
       shown = false;
@@ -1059,6 +1070,9 @@
       const initQuality = sceneQualityKey;
       const initQualityLevel = sceneQualityLevel;
       const initSceneMaxPx = sceneQualityProfile.sceneMaxPx || 8000000;
+      const initStaticScale = staticScaleFor(initMode);
+      const initIdleMs = idleMs(initMode);
+      const initActiveMs = activeMs();
       livePrefs = readBackdropPrefs(initMode);
 
       w.onmessage = function (ev) {
@@ -1118,8 +1132,18 @@
           return;
         }
         try {
-          const initPaused = Boolean(doc && doc.hidden);
+          const initPaused = Boolean((doc && doc.hidden) || lastBlockReason === 'too-small');
           workerPaused = initPaused;
+          const initPrefs = Object.assign(readBackdropPrefs(initMode), {
+            quality: initQualityLevel,
+            sceneMaxPx: initSceneMaxPx,
+            idleMs: initIdleMs,
+            activeMs: initActiveMs,
+            staticScale: initStaticScale
+          });
+          if (mode === initMode && sceneQualityKey === initQuality) {
+            livePrefs = initPrefs;
+          }
           w.postMessage(
             {
               type: 'init',
@@ -1127,11 +1151,11 @@
               mode: initMode,
               premultiplyAlpha: Boolean(spec.premultiplyAlpha),
               staticIdle: STATIC_IDLE,
-              staticScale: staticScaleFor(initMode),
+              staticScale: initStaticScale,
               quality: initQualityLevel,
               sceneMaxPx: initSceneMaxPx,
-              idleMs: idleMs(initMode),
-              activeMs: activeMs(),
+              idleMs: initIdleMs,
+              activeMs: initActiveMs,
               pointerLiveMs: POINTER_LIVE_MS,
               timeOffset: spec.timeOffset || 0,
               artTime: typeof spec.artTime === 'number' ? spec.artTime : null,
@@ -1146,7 +1170,7 @@
               uni: cache.uni,
               textures: texDescs,
               layout: curLayout,
-              prefs: readBackdropPrefs(initMode),
+              prefs: initPrefs,
               reducedMotion: isReducedMotion(),
               paused: initPaused
             },
@@ -1188,21 +1212,32 @@
       const gen = workerSeq;
       const modeGen = ++workerModeSeq;
       workerModePending = true;
+      workerPendingMode = nextMode;
+      workerPendingQuality = targetQuality;
       serializeTextures(cache.tex, function (texDescs, transfer) {
-        if (!mounted || worker !== wRef || gen !== workerSeq || modeGen !== workerModeSeq || !texDescs) {
-          if (worker === wRef && gen === workerSeq && modeGen === workerModeSeq) workerModePending = false;
+        const isCurrentReq = worker === wRef && gen === workerSeq && modeGen === workerModeSeq;
+        if (!mounted || !isCurrentReq || nextMode !== mode || targetQuality !== sceneQualityKey || !texDescs) {
+          if (isCurrentReq) {
+            workerModePending = false;
+            workerPendingMode = '';
+            workerPendingQuality = '';
+          }
           closeSerializedTextures(texDescs);
           return;
         }
         workerModePending = false;
-        const wantFrame = !(doc && doc.hidden);
+        workerPendingMode = '';
+        workerPendingQuality = '';
+        const freshPrefs = readBackdropPrefs(nextMode);
+        livePrefs = freshPrefs;
+        const wantFrame = !(doc && doc.hidden) && lastBlockReason !== 'too-small';
         try {
           worker.postMessage(
             {
               type: 'mode',
               mode: nextMode,
               layout: curLayout,
-              prefs: livePrefs,
+              prefs: freshPrefs,
               shaders: nextShaders,
               uni: cache.uni,
               textures: texDescs,
@@ -1693,26 +1728,31 @@
       let livePtr = false;
       let ptrSettled = true;
       if (useInt) {
-        livePtr = now - ptr.last < POINTER_LIVE_MS;
-        act += ((livePtr ? 1 : 0) - act) * (1 - Math.exp(-(livePtr ? 6.5 : 4.2) * dt));
-        if (!livePtr && act < 0.004) act = 0;
-        const pAlpha = 1 - Math.exp(-7.5 * dt);
-        ptr.x += (ptr.tx - ptr.x) * pAlpha;
-        ptr.y += (ptr.ty - ptr.y) * pAlpha;
-        ptrSettled = Math.abs(ptr.tx - ptr.x) < 0.0015 && Math.abs(ptr.ty - ptr.y) < 0.0015;
-        if (ptrSettled) { ptr.x = ptr.tx; ptr.y = ptr.ty; }
+        if (!curLayout.isResizing) {
+          livePtr = now - ptr.last < POINTER_LIVE_MS;
+          act += ((livePtr ? 1 : 0) - act) * (1 - Math.exp(-(livePtr ? 6.5 : 4.2) * dt));
+          if (!livePtr && act < 0.004) act = 0;
+          const pAlpha = 1 - Math.exp(-7.5 * dt);
+          ptr.x += (ptr.tx - ptr.x) * pAlpha;
+          ptr.y += (ptr.ty - ptr.y) * pAlpha;
+          ptrSettled = Math.abs(ptr.tx - ptr.x) < 0.0015 && Math.abs(ptr.ty - ptr.y) < 0.0015;
+          if (ptrSettled) { ptr.x = ptr.tx; ptr.y = ptr.ty; }
+        }
       } else {
         act = 0; ptr.x = ptr.tx = 0.5; ptr.y = ptr.ty = 0.5;
       }
-      const ptrActive = useInt && (livePtr || act > 0 || !ptrSettled);
+      const ptrActive = !curLayout.isResizing && useInt && (livePtr || act > 0 || !ptrSettled);
       const isDyn = Boolean(livePrefs.dynamic && !livePrefs.reducedMotion);
       const wantSceneTick = isDyn && !STATIC_IDLE && !curLayout.isResizing;
-      const budget = (transActive || ptrActive || curLayout.isResizing) ? activeMs() : idleMs(mode);
+      const budget = (transActive || ptrActive) ? activeMs() : idleMs(mode);
+      const mustDraw = curLayout.isResizing
+        ? (!shown || presentDirty || needsCanvasResize || !sceneReady)
+        : (!shown || sceneDirty || blurDirty || presentDirty || needsCanvasResize || ((wantSceneTick || ptrActive) && now - lastDraw >= budget - 2));
       let pending = false;
       try {
-        if (!shown || sceneDirty || blurDirty || presentDirty || needsCanvasResize || ((wantSceneTick || ptrActive) && now - lastDraw >= budget - 2)) {
+        if (mustDraw) {
           lastDraw = now;
-          pending = !mainDraw(now, sceneDirty || ptrActive || (wantSceneTick && !curLayout.isResizing));
+          pending = !mainDraw(now, !curLayout.isResizing && (sceneDirty || ptrActive || wantSceneTick));
         }
       } catch (e) {
         glFailed = true;
@@ -1722,8 +1762,13 @@
       }
       if (pending) { schedule(); return; }
       if (dialogPaused) { running = false; return; }
-      if (transActive || ptrActive || curLayout.isResizing || sceneDirty || blurDirty || presentDirty) {
-        if (transActive || curLayout.isResizing) schedule();
+      if (curLayout.isResizing) {
+        if (transActive || presentDirty || needsCanvasResize) schedule();
+        else running = false;
+        return;
+      }
+      if (transActive || ptrActive || sceneDirty || blurDirty || presentDirty) {
+        if (transActive) schedule();
         else scheduleIdle(Math.max(12, activeMs() - 12));
         return;
       }
@@ -1802,6 +1847,8 @@
       workerSeq++;
       workerModeSeq++;
       workerModePending = false;
+      workerPendingMode = '';
+      workerPendingQuality = '';
       setStageReady(false);
       if (gl) {
         if (typeof spec.release === 'function') { try { spec.release(gl); } catch (e) {} }
@@ -1864,6 +1911,11 @@
       let freshlyAttached = false;
       if (!canvas || canvas.parentNode !== targetHost) {
         teardown();
+        if (isSashDragging) {
+          isResizing = true;
+        } else if (nextLayout.isResizing) {
+          nextLayout = Object.assign({}, nextLayout, { isResizing: false });
+        }
         if (wantWorker && startWorkerCanvas(targetHost, nextLayout)) {
           lastLayoutSig = layoutSignature(nextLayout);
           return;
@@ -1910,13 +1962,23 @@
       if (worker) {
         if (!workerInitPosted) return;
         const modeOrQualityChanged = Boolean(built && (built.mode !== mode || built.quality !== sceneQualityKey));
+        let cancelledPendingMode = false;
         if (modeOrQualityChanged) {
-          sendWorkerMode(mode, nextLayout);
+          if (!workerModePending || workerPendingMode !== mode || workerPendingQuality !== sceneQualityKey) {
+            sendWorkerMode(mode, nextLayout);
+          }
         } else {
-          if (layoutChanged) {
+          if (workerModePending) {
+            workerModeSeq++;
+            workerModePending = false;
+            workerPendingMode = '';
+            workerPendingQuality = '';
+            cancelledPendingMode = true;
+          }
+          if (layoutChanged || cancelledPendingMode) {
             try { worker.postMessage({ type: 'layout', layout: nextLayout }); } catch (e) {}
           }
-          if (immediatePrefs) {
+          if (immediatePrefs || cancelledPendingMode) {
             try { worker.postMessage({ type: 'prefs', prefs: livePrefs }); } catch (e) {}
           }
         }
@@ -1926,9 +1988,9 @@
           // Wait for async mode texture transfer.
         } else if (dialogPaused && shown) {
           postWorkerPause();
-        } else if (immediatePrefs || layoutChanged || !shown) {
-          postWorkerResume(true, false);
-        } else {
+        } else if (immediatePrefs || cancelledPendingMode || !shown) {
+          postWorkerResume(true, !shown);
+        } else if (workerPaused) {
           postWorkerResume(false, false);
         }
         return;
@@ -2005,27 +2067,44 @@
         sceneQualityLevel = sceneQualityProfile.level;
         syncKitQuality();
       }
-      const info = readInfo();
-      dialogPaused = Boolean(info.dialog);
-      observeTarget(info.liveHost, observedHost, function (v) { observedHost = v; });
-      observeTarget(info.main !== info.liveHost ? info.main : null, observedMain, function (v) { observedMain = v; });
-      observeTarget(info.side, observedSide, function (v) { observedSide = v; });
-      const holeLeaves = info.holeLeaves || [];
-      observeTarget(holeLeaves[0] || null, observedHole0, function (v) { observedHole0 = v; });
-      observeTarget(holeLeaves[1] || null, observedHole1, function (v) { observedHole1 = v; });
+      const useFastSashPath = Boolean(
+        isSashDragging &&
+        !prefsChanged &&
+        lastInfoSnap &&
+        lastInfoSnap.liveHost &&
+        lastInfoSnap.liveHost.isConnected !== false &&
+        (!lastInfoSnap.main || lastInfoSnap.main.isConnected !== false)
+      );
+      let info = null;
+      if (useFastSashPath) {
+        info = lastInfoSnap;
+        if (info.side && info.side.isConnected === false) {
+          info.side = query('[data-side-panel-body]') || null;
+        }
+      } else {
+        info = readInfo();
+        lastInfoSnap = info;
+        dialogPaused = Boolean(info.dialog);
+        observeTarget(info.liveHost, observedHost, function (v) { observedHost = v; });
+        observeTarget(info.main !== info.liveHost ? info.main : null, observedMain, function (v) { observedMain = v; });
+        observeTarget(info.side, observedSide, function (v) { observedSide = v; });
+        const holeLeaves = info.holeLeaves || [];
+        observeTarget(holeLeaves[0] || null, observedHole0, function (v) { observedHole0 = v; });
+        observeTarget(holeLeaves[1] || null, observedHole1, function (v) { observedHole1 = v; });
 
-      if (rootEl) {
-        if (info.hole) {
-          if (attr(rootEl, 'data-ag-has-hole') !== 'true') rootEl.setAttribute('data-ag-has-hole', 'true');
-        } else if (attr(rootEl, 'data-ag-has-hole') !== null) {
-          rootEl.removeAttribute('data-ag-has-hole');
+        if (rootEl) {
+          if (info.hole) {
+            if (attr(rootEl, 'data-ag-has-hole') !== 'true') rootEl.setAttribute('data-ag-has-hole', 'true');
+          } else if (attr(rootEl, 'data-ag-has-hole') !== null) {
+            rootEl.removeAttribute('data-ag-has-hole');
+          }
+          if (!info.plugin && attr(rootEl, 'data-ag-view') !== info.view) {
+            try { rootEl.setAttribute('data-ag-view', info.view); } catch (e) {}
+          }
         }
-        if (!info.plugin && attr(rootEl, 'data-ag-view') !== info.view) {
-          try { rootEl.setAttribute('data-ag-view', info.view); } catch (e) {}
+        if (typeof spec.onSync === 'function') {
+          try { spec.onSync(info, api); } catch (e) {}
         }
-      }
-      if (typeof spec.onSync === 'function') {
-        try { spec.onSync(info, api); } catch (e) {}
       }
 
       // Persistent canvas: NEVER blocked by !info.home or browser-hole panes!
@@ -2037,25 +2116,35 @@
         return;
       }
 
-      // Detect active window dimension changes -> trigger zero-rebuild drag freeze!
+      // Detect active window or split-pane dimension changes -> freeze Stage 1 & Stage 2 for 0.15ms Stage 3 reprojection!
       const rawW = Math.round((win && win.innerWidth) || 0);
       const rawH = Math.round((win && win.innerHeight) || 0);
-      if (lastWinW > 0 && lastWinH > 0 && (rawW !== lastWinW || rawH !== lastWinH)) {
-        isResizing = true;
+      const winChanged = lastWinW > 0 && lastWinH > 0 && (rawW !== lastWinW || rawH !== lastWinH);
+      lastWinW = rawW;
+      lastWinH = rawH;
+
+      const nextLayout = measureLayout(info, isResizing || isSashDragging || winChanged);
+      const paneGeomSig =
+        Math.round(nextLayout.mainRect[0]) + ',' + Math.round(nextLayout.mainRect[2]) + '|' +
+        Math.round(nextLayout.sideRect[0]) + ',' + Math.round(nextLayout.sideRect[2]);
+      const paneChanged = Boolean(lastPaneGeomSig && paneGeomSig !== lastPaneGeomSig);
+      lastPaneGeomSig = paneGeomSig;
+
+      if (isSashDragging || winChanged || paneChanged) {
+        if (isSashDragging || (win && typeof win.setTimeout === 'function')) {
+          isResizing = true;
+          nextLayout.isResizing = true;
+        }
         clearResizeSettleTimer();
-        if (win && typeof win.setTimeout === 'function') {
+        if (!isSashDragging && win && typeof win.setTimeout === 'function') {
           resizeSettleTimer = win.setTimeout(function () {
             resizeSettleTimer = 0;
-            if (!mounted) return;
+            if (!mounted || isSashDragging) return;
             isResizing = false;
             sync(false);
           }, RESIZE_SETTLE_MS);
         }
       }
-      lastWinW = rawW;
-      lastWinH = rawH;
-
-      const nextLayout = measureLayout(info, isResizing);
       if (nextLayout.winW < MIN_W || nextLayout.winH < MIN_H) {
         lastBlockReason = 'too-small';
         curLayout.isResizing = false;
@@ -2119,7 +2208,8 @@
     }
 
     function onPointer(e) {
-      if ((!gl && !worker) || !shown || dialogPaused || (doc && doc.hidden)) return;
+      if ((!gl && !worker) || !shown || dialogPaused || isResizing || isSashDragging || (doc && doc.hidden)) return;
+      if (e && e.buttons) return;
       if (!livePrefs.interactive || livePrefs.reducedMotion) return;
       const now = clock();
       if (now - lastPointerPost < 14) return;
@@ -2144,7 +2234,7 @@
       paletteRgbCacheKey = '';
       livePrefs = readBackdropPrefs(mode);
       if (worker) {
-        if (!workerInitPosted) return;
+        if (!workerInitPosted || workerModePending) return;
         try { worker.postMessage({ type: 'prefs', prefs: livePrefs }); } catch (e) {}
         if (!(doc && doc.hidden) && !dialogPaused) postWorkerResume(true, false);
         return;
@@ -2205,6 +2295,35 @@
         routeHandler = requestSync;
         backdropPrefsHandler = onBackdropPrefsEvent;
         pointerHandler = onPointer;
+        pointerDownHandler = function (e) {
+          const tgt = e && e.target;
+          if (!tgt || typeof tgt.closest !== 'function') return;
+          if (!tgt.closest('[data-split-sash]')) return;
+          isSashDragging = true;
+          isResizing = true;
+          clearResizeSettleTimer();
+          curLayout = Object.assign({}, curLayout, { isResizing: true });
+          lastLayoutSig = layoutSignature(curLayout);
+          if (worker && workerInitPosted) {
+            try { worker.postMessage({ type: 'layout', layout: curLayout }); } catch (err) {}
+          }
+        };
+        pointerUpHandler = function () {
+          if (!isSashDragging) return;
+          isSashDragging = false;
+          clearResizeSettleTimer();
+          if (win && typeof win.setTimeout === 'function') {
+            resizeSettleTimer = win.setTimeout(function () {
+              resizeSettleTimer = 0;
+              if (!mounted || isSashDragging) return;
+              isResizing = false;
+              sync(false);
+            }, RESIZE_SETTLE_MS);
+          } else {
+            isResizing = false;
+            sync(false);
+          }
+        };
         focusHandler = function () {
           if (!(doc && doc.hidden) && !dialogPaused) {
             if (worker) postWorkerResume(false, false);
@@ -2216,6 +2335,10 @@
         win.addEventListener('agytheme:route-change', routeHandler, { passive: true });
         win.addEventListener('agytheme:backdrop-prefs', backdropPrefsHandler, { passive: true });
         win.addEventListener('pointermove', pointerHandler, { passive: true });
+        win.addEventListener('pointerdown', pointerDownHandler, { capture: true, passive: true });
+        win.addEventListener('pointerup', pointerUpHandler, { capture: true, passive: true });
+        win.addEventListener('pointercancel', pointerUpHandler, { capture: true, passive: true });
+        win.addEventListener('blur', pointerUpHandler, { passive: true });
         win.addEventListener('focus', focusHandler, { passive: true });
         if (typeof win.matchMedia === 'function') {
           try {
@@ -2251,6 +2374,10 @@
       domObserver = bodyAttrObserver = rootAttrObserver = resizeObserver = null;
       observedHost = observedMain = observedSide = observedHole0 = observedHole1 = null;
       cachedMainEl = cachedSideEl = null;
+      lastInfoSnap = null;
+      lastPaneGeomSig = '';
+      isSashDragging = false;
+      isResizing = false;
       if (quietCache) quietCache = new WeakMap();
       if (win && typeof win.removeEventListener === 'function') {
         try {
@@ -2261,11 +2388,17 @@
           }
           if (backdropPrefsHandler) win.removeEventListener('agytheme:backdrop-prefs', backdropPrefsHandler);
           if (pointerHandler) win.removeEventListener('pointermove', pointerHandler);
+          if (pointerDownHandler) win.removeEventListener('pointerdown', pointerDownHandler, { capture: true });
+          if (pointerUpHandler) {
+            win.removeEventListener('pointerup', pointerUpHandler, { capture: true });
+            win.removeEventListener('pointercancel', pointerUpHandler, { capture: true });
+            win.removeEventListener('blur', pointerUpHandler);
+          }
           if (focusHandler) win.removeEventListener('focus', focusHandler);
           if (dclHandler) win.removeEventListener('DOMContentLoaded', dclHandler);
         } catch (e) {}
       }
-      resizeHandler = routeHandler = backdropPrefsHandler = pointerHandler = focusHandler = dclHandler = null;
+      resizeHandler = routeHandler = backdropPrefsHandler = pointerHandler = pointerDownHandler = pointerUpHandler = focusHandler = dclHandler = null;
       if (motionMql && motionHandler && typeof motionMql.removeEventListener === 'function') {
         try { motionMql.removeEventListener('change', motionHandler); } catch (e) {}
       }
@@ -2285,8 +2418,11 @@
       drawCount = 0;
       lostAt = 0;
       isResizing = false;
+      isSashDragging = false;
       lastWinW = 0;
       lastWinH = 0;
+      lastPaneGeomSig = '';
+      lastInfoSnap = null;
       lastLayoutSig = '';
       paletteRgbCacheKey = '';
       clearLostRetryTimer();

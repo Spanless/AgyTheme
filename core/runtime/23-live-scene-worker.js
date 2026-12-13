@@ -955,15 +955,17 @@
       var livePtr = false;
       var ptrSettled = true;
       if (useInt) {
-        livePtr = now - ptr.last < cfg.pointerLiveMs;
-        var rate = livePtr ? 6.5 : 4.2;
-        act += ((livePtr ? 1 : 0) - act) * (1 - Math.exp(-rate * dt));
-        if (!livePtr && act < 0.004) act = 0;
-        var pAlpha = 1 - Math.exp(-7.5 * dt);
-        ptr.x += (ptr.tx - ptr.x) * pAlpha;
-        ptr.y += (ptr.ty - ptr.y) * pAlpha;
-        ptrSettled = Math.abs(ptr.tx - ptr.x) < 0.0015 && Math.abs(ptr.ty - ptr.y) < 0.0015;
-        if (ptrSettled) { ptr.x = ptr.tx; ptr.y = ptr.ty; }
+        if (!layout.isResizing) {
+          livePtr = now - ptr.last < cfg.pointerLiveMs;
+          var rate = livePtr ? 6.5 : 4.2;
+          act += ((livePtr ? 1 : 0) - act) * (1 - Math.exp(-rate * dt));
+          if (!livePtr && act < 0.004) act = 0;
+          var pAlpha = 1 - Math.exp(-7.5 * dt);
+          ptr.x += (ptr.tx - ptr.x) * pAlpha;
+          ptr.y += (ptr.ty - ptr.y) * pAlpha;
+          ptrSettled = Math.abs(ptr.tx - ptr.x) < 0.0015 && Math.abs(ptr.ty - ptr.y) < 0.0015;
+          if (ptrSettled) { ptr.x = ptr.tx; ptr.y = ptr.ty; }
+        }
       } else {
         if (act !== 0 || ptr.x !== 0.5 || ptr.y !== 0.5) {
           act = 0;
@@ -973,17 +975,19 @@
         }
       }
 
-      var ptrActive = useInt && (livePtr || act > 0 || !ptrSettled);
+      var ptrActive = !layout.isResizing && useInt && (livePtr || act > 0 || !ptrSettled);
       var isDyn = Boolean(prefs.dynamic && !reducedMotion);
-      var activeAnim = transActive || ptrActive || layout.isResizing;
+      var activeAnim = transActive || ptrActive;
       var budget = activeAnim ? cfg.activeMs : cfg.idleMs;
       var wantSceneTick = isDyn && !cfg.staticIdle && !layout.isResizing;
-      var mustDraw = !shown || sceneDirty || blurDirty || presentDirty || needsCanvasResize || (wantSceneTick && now - lastDraw >= budget - 2) || (ptrActive && now - lastDraw >= budget - 2);
+      var mustDraw = layout.isResizing
+        ? (!shown || presentDirty || needsCanvasResize || !sceneReady)
+        : (!shown || sceneDirty || blurDirty || presentDirty || needsCanvasResize || (wantSceneTick && now - lastDraw >= budget - 2) || (ptrActive && now - lastDraw >= budget - 2));
 
       var pending = false;
       try {
         if (mustDraw) {
-          var forceStage1 = sceneDirty || ptrActive || (wantSceneTick && !layout.isResizing);
+          var forceStage1 = !layout.isResizing && (sceneDirty || ptrActive || wantSceneTick);
           lastDraw = now;
           pending = !draw(now, forceStage1);
         }
@@ -1001,8 +1005,13 @@
         running = false;
         return;
       }
+      if (layout.isResizing) {
+        if (transActive || presentDirty || needsCanvasResize) schedule();
+        else running = false;
+        return;
+      }
       if (activeAnim || sceneDirty || blurDirty || presentDirty) {
-        if (transActive || layout.isResizing) schedule();
+        if (transActive) schedule();
         else scheduleIdle(Math.max(12, cfg.activeMs - 12));
         return;
       }
@@ -1084,6 +1093,7 @@
             sceneDirty = true;
           }
         }
+        if (prevResizing) lastDraw = 0;
       }
       presentDirty = true;
     }
@@ -1218,7 +1228,7 @@
         return;
       }
       if (msg.type === 'pointer') {
-        if (!prefs.interactive || reducedMotion) return;
+        if (!prefs.interactive || reducedMotion || layout.isResizing) return;
         ptr.tx = msg.tx;
         ptr.ty = msg.ty;
         ptr.last = clock();
