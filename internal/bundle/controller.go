@@ -692,30 +692,46 @@ func (c *Controller) RebuildDiff() RuntimeChanges {
 		return RuntimeChanges{}
 	}
 
-	userCfg := map[string]any{}
+	var userCfg map[string]any
+	cfgCorrupt := false
 	if !safe {
-		shared.ReadJSONFile(filepath.Join(userDir, "config.json"), &userCfg)
+		cfgPath := filepath.Join(userDir, "config.json")
+		exists, err := shared.ReadJSONFileStrict(cfgPath, &userCfg)
+		if exists && (err != nil || userCfg == nil) {
+			cfgCorrupt = true
+			if err == nil {
+				err = fmt.Errorf("root JSON value must be an object")
+			}
+			fmt.Fprintf(os.Stderr, "[AgyTheme] warning: failed to parse %s: %v; failing closed (enabled=false, customJs=false)\n", cfgPath, err)
+		}
+	}
+	if userCfg == nil {
+		userCfg = map[string]any{}
 	}
 	var state InstallState
 	shared.ReadJSONFile(statePath, &state)
 
 	modules := defaultModules()
-	if feats, ok := userCfg["features"].(map[string]any); ok {
-		for k, v := range feats {
+	if cfgCorrupt {
+		modules["customJs"] = false
+	} else {
+		if feats, ok := userCfg["features"].(map[string]any); ok {
+			for k, v := range feats {
+				modules[k] = v
+			}
+		}
+		rawMods, _ := userCfg["modules"].(map[string]any)
+		for k, v := range rawMods {
 			modules[k] = v
 		}
-	}
-	rawMods, _ := userCfg["modules"].(map[string]any)
-	for k, v := range rawMods {
-		modules[k] = v
-	}
-	if mc, ok := modules["metricsCapsule"].(bool); ok {
-		if _, isBool := rawModsBool(userCfg, "metrics"); !isBool {
-			modules["metrics"] = mc
+		if mc, ok := modules["metricsCapsule"].(bool); ok {
+			if _, isBool := rawModsBool(userCfg, "metrics"); !isBool {
+				modules["metrics"] = mc
+			}
 		}
 	}
 
-	effectiveSrc := src.WithUserThemes(userThemesDir, safe || !Truthy(modules["customJs"]))
+	effectiveSrc := src.WithUserThemes(userThemesDir, safe || cfgCorrupt || !Truthy(modules["customJs"]))
 	embedded := effectiveSrc.isEmbedded()
 	var hasBaseCSSFile, hasI18nFiles, hasMetricsFile, hasGuardsFile bool
 	if embedded {
@@ -732,7 +748,7 @@ func (c *Controller) RebuildDiff() RuntimeChanges {
 	}
 	themePacks := effectiveSrc.DiscoverThemes()
 	enabled := true
-	if c.opts.Cli.Disable {
+	if c.opts.Cli.Disable || cfgCorrupt {
 		enabled = false
 	} else if !safe {
 		if v, ok := userCfg["enabled"].(bool); ok && !v {

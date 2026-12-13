@@ -174,10 +174,13 @@ func runInstall(args cliArgs) {
 	presetArg := args.get("--preset", "")
 	onlyArg := args.get("--only", args.get("--features", ""))
 	withoutArg := args.get("--without", args.get("--skip", ""))
-	withLauncher := args.has("--with-launcher")
-	legacyArgv := args.has("--legacy-argv")
-	syncUser := args.has("--sync-user")
-	targetDir := targetDirArg(args)
+	withLauncher := args.mustBoolFlag("--with-launcher")
+	legacyArgv := args.mustBoolFlag("--legacy-argv")
+	syncUser := args.mustBoolFlag("--sync-user")
+	targetDir, explicitTargetDir, err := resolveTargetDirArg(args)
+	if err != nil {
+		fatalf("[ERROR] %v", err)
+	}
 
 	sel, err := bundle.ParseFeatureSelection(onlyArg, withoutArg)
 	if err != nil {
@@ -190,7 +193,7 @@ func runInstall(args cliArgs) {
 		fatalf("[ERROR] Cannot create %s: %v", targetDir, err)
 	}
 	migratedFromLegacy := false
-	if !args.has("--target-dir") {
+	if !explicitTargetDir {
 		migratedFromLegacy, _ = installer.MigrateLegacyDataDir(targetDir)
 	}
 	backupCreated, err := installBinary(bin, installer.PluginPrevBinary(plugin))
@@ -313,7 +316,9 @@ func runInstall(args cliArgs) {
 	}
 	if prevSidecarPid > 0 && prevSidecarPid != os.Getpid() {
 		if curPid, active := shared.ReadActiveLockPid(prevSidecarLock); active && curPid == prevSidecarPid {
-			_ = shared.TerminatePid(prevSidecarPid)
+			if err := shared.TerminateDaemonPid(prevSidecarPid); err != nil {
+				fmt.Fprintf(os.Stderr, "[agytheme] warning: failed to stop previous sidecar PID %d: %v\n", prevSidecarPid, err)
+			}
 		}
 	}
 	if !pluginState.Enabled || !preLive.Reachable {
@@ -330,7 +335,7 @@ func runInstall(args cliArgs) {
 	}
 	// On Windows, a previously running legacy sidecar can hold logs/run handles until it exits above;
 	// re-run idempotent cleanup now so empty legacy ~/.gemini/antigravity/agytheme is removed cleanly.
-	if !args.has("--target-dir") {
+	if !explicitTargetDir {
 		if m, _ := installer.MigrateLegacyDataDir(targetDir); m {
 			migratedFromLegacy = true
 		}
@@ -403,7 +408,7 @@ func runUpdate(args cliArgs) {
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	if args.has("--check") {
+	if args.mustBoolFlag("--check") {
 		res := u.Check(ctx)
 		printJSON(os.Stdout, res)
 		if res.Status == "error" {
@@ -423,66 +428,33 @@ func runUpdate(args cliArgs) {
 }
 
 func runRollback(args cliArgs) {
-	lock, err := updater.AcquireUpdateLock()
-	if err != nil {
-		fatalf("[ERROR] %v", err)
-	}
-	releasedLock := false
-	releaseLock := func() {
-		if !releasedLock {
-			releasedLock = true
-			lock.Release()
-		}
-	}
-	defer releaseLock()
-
 	targetDir := targetDirArg(args)
 	plugin := pluginDir()
-	bin := installer.PluginBinary(plugin)
 	prev := installer.PluginPrevBinary(plugin)
 	if !shared.FileExists(prev) {
 		fatalf("[ERROR] No backup found at %s", prev)
 	}
-	tmp := fmt.Sprintf("%s.%d.%d.rollback", bin, os.Getpid(), time.Now().UnixNano())
-	_ = os.Remove(tmp)
-	if shared.FileExists(bin) {
-		if err := os.Rename(bin, tmp); err != nil {
-			fatalf("[ERROR] Cannot move %s: %v", bin, err)
-		}
+	u := updater.New(updater.Config{
+		CurrentVersion: agytheme.Version,
+		PluginDir:      plugin,
+		RootDir:        targetDir,
+		PostSwap:       func(string, string) {},
+	})
+	res, err := u.Rollback()
+	if err != nil {
+		fatalf("[ERROR] %v", err)
 	}
-	if err := os.Rename(prev, bin); err != nil {
-		_ = os.Rename(tmp, bin)
-		fatalf("[ERROR] Cannot restore %s: %v", prev, err)
-	}
-	if shared.FileExists(tmp) {
-		if err := os.Rename(tmp, prev); err != nil {
-			_ = os.Remove(tmp)
-		}
-	}
-	curVer, prevVer := updater.SwapStateVersions(targetDir, agytheme.Version, bin)
-	metaErr := updater.SyncPluginMetadata(bin, plugin)
-	if metaErr != nil {
-		fmt.Fprintf(os.Stderr, "[agytheme] warning: failed to sync plugin metadata after rollback: %v\n", metaErr)
-	}
-	if _, err := installer.WriteSidecar(plugin, bin, targetDir); err != nil {
-		fatalf("[ERROR] Cannot rewrite the sidecar manifest: %v", err)
-	}
-	if _, err := installer.WriteMCPConfig(plugin, bin, targetDir); err != nil {
-		fatalf("[ERROR] Cannot rewrite the MCP config: %v", err)
-	}
-	installer.CleanupPluginBin(filepath.Dir(bin))
-	releaseLock()
 	_ = installer.RefreshMCPServer()
 	runDaemonOnce(targetDir, nil, true)
 	env := installer.DetectEnvironment("auto")
 	live := installer.InspectLiveWindow(&env, "", 0)
 	printJSON(os.Stdout, ordered(
 		"ok", true,
-		"version", curVer,
-		"prevVersion", prevVer,
+		"version", res.Version,
+		"prevVersion", res.PrevVersion,
 		"restoredFrom", prev,
-		"restoredTo", bin,
-		"metadataSynced", metaErr == nil,
+		"restoredTo", res.RestoredTo,
+		"metadataSynced", res.MetadataSynced,
 		"live", live,
 	))
 }
@@ -607,10 +579,37 @@ func cleanEphemeralDataDir(dir string) []string {
 	return locked
 }
 
+func evaluateUninstallUIRestore(live installer.Live) (uiRestored bool, status string) {
+	if !live.Reachable {
+		return false, "not_running"
+	}
+	if live.State == nil {
+		if live.Pages != nil && *live.Pages == 0 {
+			return false, "not_running"
+		}
+		return false, "pending_restart"
+	}
+	if live.StateBool("hasStyle") {
+		return false, "pending_restart"
+	}
+	return true, "restored"
+}
+
+func uninstallSummary(uiRestored bool, uiRestoreStatus string) string {
+	switch {
+	case uiRestored && uiRestoreStatus == "restored":
+		return "[agytheme] 已卸载：Antigravity 界面已恢复原样，AgyTheme 不会再运行。"
+	case uiRestoreStatus == "pending_restart":
+		return "[agytheme] 已卸载，但当前打开的 Antigravity 窗口仍保留部分样式；请重新加载或重启 Antigravity 以恢复原样，AgyTheme 不会再运行。"
+	default:
+		return "[agytheme] 已卸载：AgyTheme 不会再运行（未检测到已连接的 Antigravity 窗口；若窗口当前仍开着且带有样式，重启 Antigravity 后即恢复原样）。"
+	}
+}
+
 func runUninstall(args cliArgs) {
 	targetDir := targetDirArg(args)
 	plugin := pluginDir()
-	purge := args.has("--purge")
+	purge := args.mustBoolFlag("--purge")
 	prevState := readState(targetDir)
 	legacyDir := installer.LegacyTargetDir()
 	hadInstall := prevState.Version != "" || prevState.ArgvManaged != nil || shared.FileExists(plugin) || (legacyDir != "" && shared.FileExists(legacyDir))
@@ -626,8 +625,12 @@ func runUninstall(args cliArgs) {
 		argvStatus = installer.RemoveCdpArgv(prevState.ArgvManaged)
 	}
 
-	// Restore live UI in memory (--disable) without mutating or requiring a valid user/config.json.
-	uiRestored := runDaemonOnce(targetDir, []string{"--disable"}, false)
+	// Restore live UI in memory (--disable) without mutating or requiring a valid user/config.json,
+	// then verify actual live window state rather than trusting daemon --once exit code alone.
+	_ = runDaemonOnce(targetDir, []string{"--disable"}, false)
+	env := installer.DetectEnvironment("auto")
+	live := installer.InspectLiveWindow(&env, "", 0)
+	uiRestored, uiRestoreStatus := evaluateUninstallUIRestore(live)
 
 	pluginRemoved := removePluginDir(plugin)
 	deferredPaths := []string{}
@@ -644,16 +647,20 @@ func runUninstall(args cliArgs) {
 
 	dataKept := any(nil)
 	purgeFailed := false
+	var purgeFailedPaths []string
 	if purge {
 		if shared.FileExists(targetDir) {
 			if err := shared.MoveToTrash(targetDir); err != nil && shared.FileExists(targetDir) {
 				deferredPaths = append(deferredPaths, targetDir)
 				purgeFailed = true
+				purgeFailedPaths = append(purgeFailedPaths, targetDir)
 			}
 		}
 		if legacyDir != "" && !installer.PathsEqual(legacyDir, targetDir) && shared.FileExists(legacyDir) {
 			if err := shared.MoveToTrash(legacyDir); err != nil && shared.FileExists(legacyDir) {
 				deferredPaths = append(deferredPaths, legacyDir)
+				purgeFailed = true
+				purgeFailedPaths = append(purgeFailedPaths, legacyDir)
 			}
 		}
 	} else {
@@ -686,6 +693,7 @@ func runUninstall(args cliArgs) {
 		"pluginRemoved", pluginRemoved,
 		"sidecarStopped", sidecarStopped,
 		"uiRestored", uiRestored,
+		"uiRestoreStatus", uiRestoreStatus,
 		"launchersRemoved", removedLaunchers,
 		"argvStatus", argvStatus,
 		"runtimeCleaned", runtimeCleaned,
@@ -696,9 +704,9 @@ func runUninstall(args cliArgs) {
 			fmt.Fprintf(os.Stderr, "[agytheme] 插件文件夹没能删除，请关闭 Antigravity 后手动删除：%s\n", plugin)
 		}
 		if purgeFailed {
-			fmt.Fprintf(os.Stderr, "[agytheme] 数据目录没能完全删除，请关闭占用程序后手动删除：%s\n", targetDir)
+			fmt.Fprintf(os.Stderr, "[agytheme] 数据目录没能完全删除，请关闭占用程序后手动删除：%s\n", strings.Join(purgeFailedPaths, ", "))
 		}
 		os.Exit(1)
 	}
-	fmt.Fprintln(os.Stderr, "[agytheme] 已卸载：Antigravity 恢复原样，AgyTheme 不会再运行。")
+	fmt.Fprintln(os.Stderr, uninstallSummary(uiRestored, uiRestoreStatus))
 }

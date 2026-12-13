@@ -268,7 +268,7 @@ func runDoctor(args cliArgs) {
 }
 
 func runVerify(args cliArgs) {
-	safeMode := args.has("--safe-mode")
+	safeMode := args.mustBoolFlag("--safe-mode")
 	channel := args.get("--channel", "auto")
 	targetDir := targetDirArg(args)
 	var extra []string

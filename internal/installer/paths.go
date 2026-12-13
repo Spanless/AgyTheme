@@ -1,6 +1,7 @@
 package installer
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -67,53 +68,17 @@ func MigrateLegacyDataDir(targetDir string) (bool, error) {
 	migrated := false
 	dstUserDir := filepath.Join(targetDir, "user")
 	legacyUserDir := filepath.Join(legacy, "user")
-	if entries, err := os.ReadDir(legacyUserDir); err == nil && len(entries) > 0 {
-		if err := os.MkdirAll(dstUserDir, 0o700); err != nil {
-			return false, err
-		}
-		for _, e := range entries {
-			if e.IsDir() {
-				continue
-			}
-			srcPath := filepath.Join(legacyUserDir, e.Name())
-			dstPath := filepath.Join(dstUserDir, e.Name())
-			if !shared.FileExists(dstPath) {
-				perm := os.FileMode(0o644)
-				if e.Name() == "config.json" {
-					perm = 0o600
-				}
-				data, rErr := os.ReadFile(srcPath)
-				if rErr != nil {
-					return migrated, rErr
-				}
-				if wErr := WriteFileAtomic(dstPath, data, perm); wErr != nil {
-					return migrated, wErr
-				}
-				migrated = true
-			}
-			if !legacyBusy {
-				_ = shared.MoveToTrash(srcPath)
-			}
-		}
-		if !legacyBusy {
-			_ = os.Remove(legacyUserDir)
-		}
+	if userMigrated, err := migrateLegacyUserTree(legacyUserDir, dstUserDir, true, legacyBusy); err != nil {
+		return userMigrated, err
+	} else if userMigrated {
+		migrated = true
 	}
 
 	legacyState := filepath.Join(legacy, "state.json")
 	dstState := filepath.Join(targetDir, "state.json")
-	if shared.FileExists(legacyState) {
-		if !shared.FileExists(dstState) {
-			if err := os.MkdirAll(targetDir, 0o755); err == nil {
-				if data, err := os.ReadFile(legacyState); err == nil {
-					if WriteFileAtomic(dstState, data, 0o644) == nil {
-						migrated = true
-					}
-				}
-			}
-		}
-		if !legacyBusy {
-			_ = shared.MoveToTrash(legacyState)
+	if fi, err := os.Lstat(legacyState); err == nil && fi.Mode().IsRegular() {
+		if stateMigrated, err := migrateLegacyFile(legacyState, dstState, 0o755, 0o644, legacyBusy); err == nil && stateMigrated {
+			migrated = true
 		}
 	}
 	if legacyBusy {
@@ -122,8 +87,93 @@ func MigrateLegacyDataDir(targetDir string) (bool, error) {
 
 	_ = shared.MoveToTrash(filepath.Join(legacy, "logs"))
 	_ = shared.MoveToTrash(filepath.Join(legacy, "run"))
-	// Remove legacy root only when empty so unrelated user files are never deleted.
+	// Remove legacy root only when empty so unrelated or conflicting user files are never deleted.
 	_ = os.Remove(legacy)
+	return migrated, nil
+}
+
+func filesByteIdentical(a, b string) bool {
+	fiA, errA := os.Stat(a)
+	fiB, errB := os.Stat(b)
+	if errA != nil || errB != nil || !fiA.Mode().IsRegular() || !fiB.Mode().IsRegular() {
+		return false
+	}
+	if fiA.Size() != fiB.Size() {
+		return false
+	}
+	dataA, errA := os.ReadFile(a)
+	dataB, errB := os.ReadFile(b)
+	if errA != nil || errB != nil {
+		return false
+	}
+	return bytes.Equal(dataA, dataB)
+}
+
+func migrateLegacyFile(srcPath, dstPath string, dirPerm, filePerm os.FileMode, legacyBusy bool) (migrated bool, err error) {
+	if !shared.FileExists(dstPath) {
+		if err := os.MkdirAll(filepath.Dir(dstPath), dirPerm); err != nil {
+			return false, err
+		}
+		data, err := os.ReadFile(srcPath)
+		if err != nil {
+			return false, err
+		}
+		if err := WriteFileAtomic(dstPath, data, filePerm); err != nil {
+			return false, err
+		}
+		if !legacyBusy {
+			_ = shared.MoveToTrash(srcPath)
+		}
+		return true, nil
+	}
+	if !legacyBusy && filesByteIdentical(srcPath, dstPath) {
+		_ = shared.MoveToTrash(srcPath)
+	}
+	return false, nil
+}
+
+func migrateLegacyUserTree(srcDir, dstDir string, isUserRoot, legacyBusy bool) (bool, error) {
+	entries, err := os.ReadDir(srcDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	migrated := false
+	for _, e := range entries {
+		if e.Type()&os.ModeSymlink != 0 {
+			continue
+		}
+		srcPath := filepath.Join(srcDir, e.Name())
+		dstPath := filepath.Join(dstDir, e.Name())
+		if e.IsDir() {
+			subMigrated, subErr := migrateLegacyUserTree(srcPath, dstPath, false, legacyBusy)
+			if subMigrated {
+				migrated = true
+			}
+			if subErr != nil {
+				return migrated, subErr
+			}
+			continue
+		}
+		perm := os.FileMode(0o644)
+		if isUserRoot && e.Name() == "config.json" {
+			perm = 0o600
+		}
+		fileMigrated, fErr := migrateLegacyFile(srcPath, dstPath, 0o700, perm, legacyBusy)
+		if fileMigrated {
+			migrated = true
+		}
+		if fErr != nil {
+			return migrated, fErr
+		}
+	}
+	if !legacyBusy {
+		if remaining, rErr := os.ReadDir(srcDir); rErr == nil && len(remaining) == 0 {
+			_ = shared.MoveToTrash(srcDir)
+		}
+	}
 	return migrated, nil
 }
 
@@ -223,9 +273,12 @@ func StopRunningDaemonProcesses() []int {
 				continue
 			}
 			pidPath := filepath.Join(dir, name)
+			if !shared.IsLockFileOwnedByCurrentUser(pidPath) {
+				continue
+			}
 			pid, active := shared.ReadActiveLockPid(pidPath)
 			if active && pid > 0 && pid != os.Getpid() {
-				if shared.TerminatePid(pid) == nil {
+				if shared.TerminateDaemonPid(pid) == nil {
 					stopped = append(stopped, pid)
 					activePaths = append(activePaths, pidPath)
 				}

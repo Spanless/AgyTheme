@@ -546,6 +546,17 @@ type RelaunchController struct {
 	Logf             func(format string, args ...any)
 }
 
+func hasActiveCDPPort(ep *bundle.Endpoint) bool {
+	if ep == nil {
+		return false
+	}
+	port := shared.ReadPortFromFile(ep.PortFile)
+	if port <= 0 {
+		return false
+	}
+	return len(shared.FetchTargetsFromPort(port, 250*time.Millisecond)) > 0
+}
+
 func NewRelaunchController() *RelaunchController {
 	return &RelaunchController{
 		ignored:       map[int]bool{},
@@ -556,7 +567,7 @@ func NewRelaunchController() *RelaunchController {
 		},
 		Now:              time.Now,
 		Probe:            probeHostProcs,
-		HasActivePort:    func(ep *bundle.Endpoint) bool { return ep != nil && shared.ReadPortFromFile(ep.PortFile) > 0 },
+		HasActivePort:    hasActiveCDPPort,
 		ConversationsDir: defaultConversationsDir,
 		Logf:             func(format string, args ...any) { fmt.Printf(format+"\n", args...) },
 	}
@@ -634,8 +645,11 @@ func (r *RelaunchController) MaybeAutoRelaunch(cfg bundle.ActiveConfig, safeMode
 			r.relaunching = true
 			defer func() { r.relaunching = false }()
 			r.ignored[proc.Pid] = true
-			if err := RecordRelaunchGuard(r.GuardFile, guard, proc, d.Reason, nowMs); err != nil && r.Logf != nil {
-				r.Logf("[Daemon] Warning: failed to persist relaunch guard: %v", err)
+			if err := RecordRelaunchGuard(r.GuardFile, guard, proc, d.Reason, nowMs); err != nil {
+				if r.Logf != nil {
+					r.Logf("[Daemon] Aborting cold-start auto-relaunch for PID %d (%s): failed to persist relaunch guard: %v", proc.Pid, d.Reason, err)
+				}
+				return false
 			}
 			if err := r.Spawn(proc); err != nil {
 				if r.Logf != nil {

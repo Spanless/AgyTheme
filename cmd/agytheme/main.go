@@ -15,19 +15,97 @@ import (
 
 type cliArgs []string
 
-func (a cliArgs) has(flag string) bool {
+func parseBoolFlagValue(flag, raw string) (bool, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "true", "1", "yes":
+		return true, nil
+	case "false", "0", "no":
+		return false, nil
+	default:
+		return false, fmt.Errorf("invalid boolean value %q for %s (expected true/false, 1/0, or yes/no)", raw, flag)
+	}
+}
+
+func (a cliArgs) boolFlag(flag string) (bool, error) {
+	val := false
 	for _, x := range a {
-		if x == flag || strings.HasPrefix(x, flag+"=") {
-			return true
+		if x == "--" {
+			break
+		}
+		if x == flag {
+			val = true
+			continue
+		}
+		if strings.HasPrefix(x, flag+"=") {
+			b, err := parseBoolFlagValue(flag, x[len(flag)+1:])
+			if err != nil {
+				return false, err
+			}
+			val = b
 		}
 	}
-	return false
+	return val, nil
+}
+
+func (a cliArgs) mustBoolFlag(flag string) bool {
+	v, err := a.boolFlag(flag)
+	if err != nil {
+		fatalf("[ERROR] %v", err)
+	}
+	return v
+}
+
+func (a cliArgs) has(flag string) bool {
+	v, err := a.boolFlag(flag)
+	return err == nil && v
+}
+
+func (a cliArgs) dirFlag(flag string) (val string, present bool, err error) {
+	for i := 0; i < len(a); i++ {
+		x := a[i]
+		if x == "--" {
+			break
+		}
+		if x == flag {
+			present = true
+			if i+1 >= len(a) {
+				return "", true, fmt.Errorf("%s requires a directory path", flag)
+			}
+			next := a[i+1]
+			trimmed := strings.TrimSpace(next)
+			if trimmed == "" {
+				return "", true, fmt.Errorf("%s requires a non-empty directory path", flag)
+			}
+			if strings.HasPrefix(trimmed, "-") {
+				return "", true, fmt.Errorf("%s requires a directory path (got flag %q)", flag, next)
+			}
+			val = trimmed
+			i++
+			continue
+		}
+		if strings.HasPrefix(x, flag+"=") {
+			present = true
+			trimmed := strings.TrimSpace(x[len(flag)+1:])
+			if trimmed == "" {
+				return "", true, fmt.Errorf("%s requires a non-empty directory path", flag)
+			}
+			val = trimmed
+		}
+	}
+	return val, present, nil
 }
 
 func (a cliArgs) get(flag, fallback string) string {
-	for i, x := range a {
-		if x == flag && i+1 < len(a) {
-			return a[i+1]
+	for i := 0; i < len(a); i++ {
+		x := a[i]
+		if x == "--" {
+			break
+		}
+		if x == flag {
+			if i+1 < len(a) && !strings.HasPrefix(a[i+1], "-") {
+				return a[i+1]
+			}
+			return fallback
 		}
 		if strings.HasPrefix(x, flag+"=") {
 			return x[len(flag)+1:]
@@ -62,10 +140,26 @@ func resolveSubcommand(args cliArgs) (string, cliArgs) {
 	return "help", args
 }
 
+func validateGlobalDirFlags(args cliArgs) (pluginsDir string, hasPluginsDir bool, err error) {
+	pluginsDir, hasPluginsDir, err = args.dirFlag("--plugins-dir")
+	if err != nil {
+		return "", false, err
+	}
+	if _, _, err := args.dirFlag("--root"); err != nil {
+		return "", false, err
+	}
+	return pluginsDir, hasPluginsDir, nil
+}
+
 func main() {
 	args := cliArgs(os.Args[1:])
-	if d := args.get("--plugins-dir", ""); d != "" {
-		abs, _ := filepath.Abs(d)
+	if d, present, err := validateGlobalDirFlags(args); err != nil {
+		fatalf("[ERROR] %v", err)
+	} else if present {
+		abs, err := filepath.Abs(d)
+		if err != nil {
+			fatalf("[ERROR] invalid --plugins-dir %q: %v", d, err)
+		}
 		_ = os.Setenv("AGYTHEME_PLUGINS_DIR", abs)
 	}
 	sub, args := resolveSubcommand(args)
@@ -167,20 +261,37 @@ func resolveSource(coreDir string) bundle.Source {
 	return bundle.EmbeddedSource()
 }
 
-func targetDirArg(args cliArgs) string {
-	d := args.get("--target-dir", installer.DefaultTargetDir())
+func resolveTargetDirArg(args cliArgs) (dir string, explicit bool, err error) {
+	d, present, err := args.dirFlag("--target-dir")
+	if err != nil {
+		return "", true, err
+	}
+	if !present {
+		d = installer.DefaultTargetDir()
+		if strings.TrimSpace(d) == "" {
+			return "", false, fmt.Errorf("cannot determine default target directory")
+		}
+	}
 	abs, err := filepath.Abs(d)
 	if err != nil {
-		return d
+		return "", present, fmt.Errorf("invalid --target-dir %q: %w", d, err)
 	}
-	return abs
+	return abs, present, nil
+}
+
+func targetDirArg(args cliArgs) string {
+	dir, _, err := resolveTargetDirArg(args)
+	if err != nil {
+		fatalf("[ERROR] %v", err)
+	}
+	return dir
 }
 
 func daemonCli(args cliArgs) bundle.CliOpts {
 	return bundle.CliOpts{
-		SafeMode: args.has("--safe-mode"),
-		RunOnce:  args.has("--once"),
-		Disable:  args.has("--disable"),
+		SafeMode: args.mustBoolFlag("--safe-mode"),
+		RunOnce:  args.mustBoolFlag("--once"),
+		Disable:  args.mustBoolFlag("--disable"),
 		Channel:  args.get("--channel", ""),
 		PortFile: args.get("--port-file", ""),
 	}

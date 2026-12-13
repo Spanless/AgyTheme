@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -60,7 +61,12 @@ func acquirePidLock(pidFile string, maxAttempts int, retryWait time.Duration) (f
 			lastOwner = owner
 			if !terminated[owner] {
 				terminated[owner] = true
-				_ = shared.TerminatePid(owner)
+				if err := shared.TerminateDaemonPid(owner); err != nil {
+					fmt.Fprintf(os.Stderr, "[Daemon] failed to stop lock holder PID %d: %v\n", owner, err)
+					if errors.Is(err, shared.ErrProcessIdentityMismatch) {
+						return nil, fmt.Errorf("failed to acquire daemon lock %s (held by non-agytheme PID %d): %w", pidFile, owner, err)
+					}
+				}
 			}
 		}
 		if i+1 < maxAttempts && retryWait > 0 {

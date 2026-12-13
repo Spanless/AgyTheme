@@ -3,6 +3,7 @@ package pane
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -59,6 +60,7 @@ type API struct {
 	MaxStreams       int
 
 	cfgMu    sync.RWMutex
+	watchMu  sync.Mutex
 	streamMu sync.Mutex
 	streams  []*sseStream
 }
@@ -126,30 +128,83 @@ type ThemesView struct {
 	ThemeErrors []bundle.ThemeLoadError `json:"themeErrors,omitempty"`
 }
 
-func (a *API) readConfigBytes() []byte {
+type configLoadState int
+
+const (
+	configMissing configLoadState = iota
+	configValid
+	configCorrupt
+)
+
+type loadedConfig struct {
+	raw   map[string]any
+	bytes []byte
+	state configLoadState
+}
+
+func (c loadedConfig) get(k string) (any, bool) {
+	v, ok := c.raw[k]
+	return v, ok
+}
+
+func (c loadedConfig) corrupt() bool {
+	return c.state == configCorrupt
+}
+
+func (c loadedConfig) customJSEnabled() bool {
+	if c.corrupt() {
+		return false
+	}
+	return customJSEnabledFromGetter(c.get)
+}
+
+func (c loadedConfig) cursorBytes() []byte {
+	if c.corrupt() && len(c.bytes) == 0 {
+		return []byte("corrupt")
+	}
+	return c.bytes
+}
+
+func (a *API) readConfigBytes() ([]byte, bool, error) {
 	if strings.TrimSpace(a.RootDir) == "" {
-		return nil
+		return nil, false, nil
 	}
 	a.cfgMu.RLock()
 	defer a.cfgMu.RUnlock()
 	data, err := os.ReadFile(filepath.Join(a.RootDir, "user", "config.json"))
 	if err != nil {
-		return nil
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, false, nil
+		}
+		return nil, true, err
 	}
-	return data
+	return data, true, nil
 }
 
 func decodeConfig(data []byte) (map[string]any, bool) {
-	raw := map[string]any{}
 	if len(data) == 0 {
-		return raw, false
+		return map[string]any{}, false
 	}
-	err := json.Unmarshal([]byte(shared.StripUtf8Bom(string(data))), &raw)
-	return raw, err == nil
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(shared.StripUtf8Bom(string(data))), &raw); err != nil || raw == nil {
+		return map[string]any{}, false
+	}
+	return raw, true
 }
 
-func (a *API) readConfigJSON() (map[string]any, bool) {
-	return decodeConfig(a.readConfigBytes())
+func (a *API) loadConfig() loadedConfig {
+	data, exists, err := a.readConfigBytes()
+	if !exists {
+		return loadedConfig{raw: map[string]any{}, state: configMissing}
+	}
+	if err != nil {
+		return loadedConfig{raw: map[string]any{}, state: configCorrupt}
+	}
+	raw, ok := decodeConfig(data)
+	if !ok {
+		return loadedConfig{raw: map[string]any{}, bytes: data, state: configCorrupt}
+	}
+	return loadedConfig{raw: raw, bytes: data, state: configValid}
 }
 
 func customJSEnabledFromGetter(get func(string) (any, bool)) bool {
@@ -169,17 +224,7 @@ func customJSEnabledFromGetter(get func(string) (any, bool)) bool {
 }
 
 func (a *API) userCustomJSEnabled() bool {
-	if strings.TrimSpace(a.RootDir) == "" {
-		return true
-	}
-	raw, ok := a.readConfigJSON()
-	if !ok {
-		return true
-	}
-	return customJSEnabledFromGetter(func(k string) (any, bool) {
-		v, exists := raw[k]
-		return v, exists
-	})
+	return a.loadConfig().customJSEnabled()
 }
 
 func (a *API) themeSourceForCustomJS(customJSEnabled bool) bundle.Source {
@@ -254,19 +299,14 @@ func (a *API) ReadStudioSnapshot() StudioSnapshot {
 // ReadStudioSnapshotSince checks the cursor before discovery so edits made
 // during compilation remain visible to the next poll.
 func (a *API) ReadStudioSnapshotSince(known string) (StudioSnapshot, bool) {
-	config := a.readConfigBytes()
-	raw, _ := decodeConfig(config)
-	get := func(k string) (any, bool) {
-		v, ok := raw[k]
-		return v, ok
-	}
-	src := a.themeSourceForCustomJS(customJSEnabledFromGetter(get))
-	cursor := src.ThemeCursor(config)
+	cfg := a.loadConfig()
+	src := a.themeSourceForCustomJS(cfg.customJSEnabled())
+	cursor := src.ThemeCursor(cfg.cursorBytes())
 	if known == cursor {
 		return StudioSnapshot{Cursor: cursor}, false
 	}
 	packs, themeErrs := src.DiscoverThemesWithErrors()
-	settings := a.buildSettingsViewWithPacks(get, packs, themeErrs)
+	settings := a.buildSettingsViewWithPacks(cfg.get, cfg.corrupt(), packs, themeErrs)
 	_, activePack := resolvePackInSlice(settings.Config.Theme, packs)
 	return StudioSnapshot{
 		Cursor:     cursor,
@@ -307,14 +347,10 @@ func (a *API) handle(w http.ResponseWriter, r *http.Request) bool {
 				w.Header().Set("X-AgyTheme-Revision", revision)
 			}
 		} else if reqTheme == "" {
-			raw, _ := a.readConfigJSON()
-			get := func(k string) (any, bool) {
-				v, ok := raw[k]
-				return v, ok
-			}
-			src := a.themeSourceForCustomJS(customJSEnabledFromGetter(get))
+			cfg := a.loadConfig()
+			src := a.themeSourceForCustomJS(cfg.customJSEnabled())
 			packs, themeErrs := src.DiscoverThemesWithErrors()
-			s := a.buildSettingsViewWithPacks(get, packs, themeErrs)
+			s := a.buildSettingsViewWithPacks(cfg.get, cfg.corrupt(), packs, themeErrs)
 			themeEnabled := s.Config.Enabled && s.Config.Modules["theme"] && s.InstalledFeatures["theme"]
 			if themeEnabled {
 				if s.Config.Preset != "" {
@@ -345,8 +381,8 @@ func (a *API) handle(w http.ResponseWriter, r *http.Request) bool {
 			return true
 		}
 		cid := strings.TrimSpace(r.URL.Query().Get("cid"))
-		if cid != "" && a.WatchCid != nil {
-			a.WatchCid(cid)
+		if cid != "" {
+			a.syncPaneWatched(cid)
 		}
 		var payload *metrics.Payload
 		var ready bool
@@ -441,8 +477,8 @@ func (a *API) createLauncher(channel string) (string, error) {
 }
 
 func (a *API) readConfigChannel() string {
-	raw, _ := a.readConfigJSON()
-	if ch, ok := raw["channel"].(string); ok && strings.TrimSpace(ch) != "" {
+	cfg := a.loadConfig()
+	if ch, ok := cfg.raw["channel"].(string); ok && strings.TrimSpace(ch) != "" {
 		return strings.TrimSpace(ch)
 	}
 	return "auto"
@@ -465,22 +501,19 @@ func (a *API) RevealLauncher() (string, error) {
 }
 
 func (a *API) ReadAutoUpdate() bool {
-	raw, ok := a.readConfigJSON()
-	if !ok {
+	cfg := a.loadConfig()
+	if cfg.state != configValid {
 		return false
 	}
-	v, ok := raw["autoUpdate"]
+	v, ok := cfg.raw["autoUpdate"]
 	return ok && bundle.Truthy(v)
 }
 
 func (a *API) ReadThemes() ThemesView {
-	raw, _ := a.readConfigJSON()
-	src := a.themeSourceForCustomJS(customJSEnabledFromGetter(func(k string) (any, bool) {
-		v, exists := raw[k]
-		return v, exists
-	}))
+	cfg := a.loadConfig()
+	src := a.themeSourceForCustomJS(cfg.customJSEnabled())
 	manifests, errs := src.ThemeManifestsWithErrors()
-	rawTheme, _ := raw["theme"].(string)
+	rawTheme, _ := cfg.raw["theme"].(string)
 	return ThemesView{
 		Active:      bundle.ResolveThemeIDFromManifests(rawTheme, manifests),
 		Themes:      manifests,
@@ -493,15 +526,12 @@ func (a *API) ReadThemeCSSResolved(requested, scope string) (string, string) {
 	return id, css
 }
 func (a *API) ReadThemeAsset(requested, scope string) (string, string, string) {
-	raw, _ := a.readConfigJSON()
+	cfg := a.loadConfig()
 	want := strings.TrimSpace(requested)
 	if want == "" {
-		want, _ = raw["theme"].(string)
+		want, _ = cfg.raw["theme"].(string)
 	}
-	src := a.themeSourceForCustomJS(customJSEnabledFromGetter(func(k string) (any, bool) {
-		v, exists := raw[k]
-		return v, exists
-	}))
+	src := a.themeSourceForCustomJS(cfg.customJSEnabled())
 	packs := src.DiscoverThemes()
 	resolved, pack := resolvePackInSlice(want, packs)
 	if pack == nil {
@@ -517,17 +547,13 @@ func (a *API) ReadThemeCSS(requested, scope string) string {
 }
 
 func (a *API) ReadSettings() SettingsView {
-	raw, _ := a.readConfigJSON()
-	get := func(k string) (any, bool) {
-		v, ok := raw[k]
-		return v, ok
-	}
-	src := a.themeSourceForCustomJS(customJSEnabledFromGetter(get))
+	cfg := a.loadConfig()
+	src := a.themeSourceForCustomJS(cfg.customJSEnabled())
 	packs, themeErrs := src.DiscoverThemesWithErrors()
-	return a.buildSettingsViewWithPacks(get, packs, themeErrs)
+	return a.buildSettingsViewWithPacks(cfg.get, cfg.corrupt(), packs, themeErrs)
 }
 
-func (a *API) buildSettingsViewWithPacks(get func(string) (any, bool), packs []bundle.ThemePack, themeErrs []bundle.ThemeLoadError) SettingsView {
+func (a *API) buildSettingsViewWithPacks(get func(string) (any, bool), corrupt bool, packs []bundle.ThemePack, themeErrs []bundle.ThemeLoadError) SettingsView {
 	manifests := make([]bundle.ThemeManifest, 0, len(packs))
 	themeHashes := make(map[string]string, len(packs))
 	for i := range packs {
@@ -585,9 +611,11 @@ func (a *API) buildSettingsViewWithPacks(get func(string) (any, bool), packs []b
 		rawThemeSettings = v
 	}
 	themeSettings := bundle.ParseThemeSettingsMap(rawThemeSettings)
-	enabled := true
-	if v, ok := get("enabled"); ok {
-		enabled = bundle.Truthy(v)
+	enabled := !corrupt
+	if !corrupt {
+		if v, ok := get("enabled"); ok {
+			enabled = bundle.Truthy(v)
+		}
 	}
 	autoUpdate := false
 	if v, ok := get("autoUpdate"); ok {
@@ -603,6 +631,9 @@ func (a *API) buildSettingsViewWithPacks(get func(string) (any, bool), packs []b
 	mods := make(map[string]bool, len(bundle.ModuleKeys))
 	for _, k := range bundle.ModuleKeys {
 		mods[k] = true
+	}
+	if corrupt {
+		mods["customJs"] = false
 	}
 	rawModsMap := map[string]any{}
 	if rawMods, ok := get("modules"); ok {
@@ -768,8 +799,9 @@ func (a *API) saveSettingsInternal(patch SettingsPatch, includePreview bool) (St
 
 	a.cfgMu.Lock()
 	doc := shared.NewOrderedMap()
-	if raw, err := os.ReadFile(cfgPath); err == nil {
-		_ = json.Unmarshal([]byte(shared.StripUtf8Bom(string(raw))), doc)
+	if _, err := shared.ReadJSONFileStrict(cfgPath, doc); err != nil {
+		a.cfgMu.Unlock()
+		return StudioSnapshot{}, fmt.Errorf("无法读取或解析 user/config.json，已取消保存以防止配置丢失：%w", err)
 	}
 	if patch.Theme != nil {
 		doc.Set("theme", *patch.Theme)
@@ -867,7 +899,7 @@ func (a *API) saveSettingsInternal(patch SettingsPatch, includePreview bool) (St
 	}
 
 	packs, themeErrs := src.DiscoverThemesWithErrors()
-	settings := a.buildSettingsViewWithPacks(doc.Get, packs, themeErrs)
+	settings := a.buildSettingsViewWithPacks(doc.Get, false, packs, themeErrs)
 	snap := StudioSnapshot{
 		Cursor:   cursor,
 		Settings: settings,
@@ -905,6 +937,33 @@ func (a *API) activeStreamCidsLocked() []string {
 	return out
 }
 
+func (a *API) syncPaneWatched(extraCid string) {
+	a.watchMu.Lock()
+	defer a.watchMu.Unlock()
+	if a.SetPaneWatched != nil {
+		a.streamMu.Lock()
+		cids := a.activeStreamCidsLocked()
+		a.streamMu.Unlock()
+		if extraCid != "" {
+			dup := false
+			for _, existing := range cids {
+				if existing == extraCid {
+					dup = true
+					break
+				}
+			}
+			if !dup {
+				cids = append(cids, extraCid)
+			}
+		}
+		a.SetPaneWatched(cids)
+		return
+	}
+	if extraCid != "" && a.WatchCid != nil {
+		a.WatchCid(extraCid)
+	}
+}
+
 func (a *API) registerStream(cid string) (*sseStream, func()) {
 	limit := a.MaxStreams
 	if limit <= 0 {
@@ -918,28 +977,30 @@ func (a *API) registerStream(cid string) (*sseStream, func()) {
 		evicted = append(evicted, a.streams[0])
 		a.streams = a.streams[1:]
 	}
-	activeCids := a.activeStreamCidsLocked()
 	a.streamMu.Unlock()
 	for _, old := range evicted {
 		old.close()
 	}
 	if a.SetPaneWatched != nil {
-		a.SetPaneWatched(activeCids)
+		a.syncPaneWatched("")
 	} else if cid != "" && a.WatchCid != nil {
+		a.watchMu.Lock()
 		a.WatchCid(cid)
+		a.watchMu.Unlock()
 	}
 	release := func() {
 		a.streamMu.Lock()
+		removed := false
 		for i, s := range a.streams {
 			if s == cur {
 				a.streams = append(a.streams[:i], a.streams[i+1:]...)
+				removed = true
 				break
 			}
 		}
-		remaining := a.activeStreamCidsLocked()
 		a.streamMu.Unlock()
-		if a.SetPaneWatched != nil {
-			a.SetPaneWatched(remaining)
+		if removed && a.SetPaneWatched != nil {
+			a.syncPaneWatched("")
 		}
 	}
 	return cur, release

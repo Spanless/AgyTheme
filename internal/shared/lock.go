@@ -1,6 +1,7 @@
 package shared
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -34,9 +35,22 @@ func TryAcquireInstanceLock(path string) (lock *InstanceLock, holderPid int, acq
 		return nil, pid, false, nil
 	}
 	pid := os.Getpid()
-	s := strconv.Itoa(pid)
-	_, _ = f.WriteAt([]byte(s), 0)
-	_ = f.Truncate(int64(len(s)))
+	s := strconv.Itoa(pid) + "\n"
+	if err := f.Truncate(0); err != nil {
+		_ = unlockFile(f)
+		_ = f.Close()
+		return nil, 0, false, err
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		_ = unlockFile(f)
+		_ = f.Close()
+		return nil, 0, false, err
+	}
+	if _, err := f.Write([]byte(s)); err != nil {
+		_ = unlockFile(f)
+		_ = f.Close()
+		return nil, 0, false, err
+	}
 	return &InstanceLock{file: f}, pid, true, nil
 }
 

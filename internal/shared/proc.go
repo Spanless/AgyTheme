@@ -3,10 +3,15 @@ package shared
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 )
+
+// ErrProcessIdentityMismatch is returned when a PID's executable image does not belong to AgyTheme.
+var ErrProcessIdentityMismatch = errors.New("process image is not agytheme")
 
 type CmdResult struct {
 	Stdout string
@@ -52,4 +57,64 @@ func SelfExecutable() string {
 		return os.Args[0]
 	}
 	return p
+}
+
+func isAllDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// isAgyThemeExecutablePath reports whether imagePath refers to an AgyTheme binary
+// (including platform-suffixed release binaries and updater-renamed backups of a running binary).
+func isAgyThemeExecutablePath(imagePath string) bool {
+	s := strings.TrimSpace(imagePath)
+	s = strings.TrimSuffix(s, " (deleted)")
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return false
+	}
+	if idx := strings.LastIndexAny(s, `/\`); idx >= 0 {
+		s = s[idx+1:]
+	}
+	base := strings.ToLower(strings.TrimSpace(s))
+	if base == "" {
+		return false
+	}
+	for i := 0; i < 4; i++ {
+		trimmed := false
+		for _, suffix := range []string{".prev", ".old", ".failed", ".rollback"} {
+			if strings.HasSuffix(base, suffix) {
+				base = strings.TrimSuffix(base, suffix)
+				for {
+					dot := strings.LastIndexByte(base, '.')
+					if dot <= 0 {
+						break
+					}
+					if !isAllDigits(base[dot+1:]) {
+						break
+					}
+					base = base[:dot]
+				}
+				trimmed = true
+				break
+			}
+		}
+		if !trimmed {
+			break
+		}
+	}
+	if base == "agytheme" || base == "agytheme.exe" {
+		return true
+	}
+	if strings.HasPrefix(base, "agytheme-") && !strings.HasSuffix(base, ".test") && !strings.HasSuffix(base, ".test.exe") {
+		return true
+	}
+	return false
 }
