@@ -38,7 +38,6 @@ Load the relevant guide when the user's request goes beyond standard installatio
 | macOS | `arm64` / `amd64` | `AgyTheme-<ver>-darwin-universal.zip` | `bin/agytheme-darwin-<arch>` |
 | Windows | `amd64` / `arm64` | `AgyTheme-<ver>-windows-universal.zip` | `bin\agytheme-windows-<arch>.exe` |
 | Linux | `amd64` / `arm64` | `AgyTheme-<ver>-linux-universal.zip` | `bin/agytheme-linux-<arch>` |
-| All platforms | all above | `AgyTheme-<ver>-all-platforms.zip` | `bin/agytheme-<os>-<arch>[.exe]` |
 
 1. **Detect OS and arch**: resolve `<os>` (`darwin` / `windows` / `linux`) and `<arch>` (`arm64` on Apple Silicon / aarch64, `amd64` on x86_64 / x64).
 2. **Download and verify release zip** (skip to step 3 if the user supplied a local zip file; create a unique `$DIR` / `$dir` and set `ZIP_PATH` / `$zipPath` to that file):

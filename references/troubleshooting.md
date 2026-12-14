@@ -69,15 +69,16 @@
 | `APPDATA` / `LOCALAPPDATA` | Windows | 定位 Antigravity `DevToolsActivePort`、快捷方式与可执行文件安装位置 |
 | `ProgramFiles` / `ProgramData` | Windows | 定位系统级 Antigravity 安装路径与公共开始菜单快捷方式 |
 
-### 3.3 本地发版环境变量
+### 3.3 本地开发与发版环境变量（`dev.py` 可选覆盖）
 
 | 变量名 | 用途 |
 | :--- | :--- |
-| `WINDOWS_SIGN_PFX_BASE64` | `scripts/release.py` 可选 Windows Authenticode 签名 `.pfx` 证书（Base64） |
+| `WINDOWS_SIGN_PFX_BASE64` | `python dev.py package` / `release` 可选 Windows Authenticode 签名 `.pfx` 证书（Base64） |
 | `WINDOWS_SIGN_PFX_PASSWORD` | 上述 `.pfx` 证书私钥密码 |
 | `WINDOWS_SIGN_TIMESTAMP_URL` | Authenticode 时间戳服务器（默认 `http://timestamp.digicert.com`） |
-| `DEVELOP_CACHE_ROOT` | 发版脚本 Go 缓存根目录（默认 `~/develop/cache`，用于派生 `GOMODCACHE` 与 `GOCACHE`） |
-| `DEVELOP_ARTIFACT_ROOT` | 发版脚本构建产物输出根目录（默认 `~/develop/artifacts`） |
+| `DEVELOP_CACHE_ROOT` | 可选 Go 缓存与暂存根目录（留空使用 Go 默认缓存与工作区 `target/staging/`） |
+| `DEVELOP_ARTIFACT_ROOT` | 可选发版压缩包归档根目录（留空归档至工作区 `target/release/`） |
+| `AGYTHEME_TEST_CHROME` | 可选 Chrome/Chromium 可执行路径，启用 `TestSwarmBrowserCascade` 真实 CSS 级联测试 |
 | `GOMODCACHE` / `GOCACHE` | Go 标准模块缓存与编译缓存目录 |
 
 ---

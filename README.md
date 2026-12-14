@@ -79,7 +79,6 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（统一主题引�
 | macOS（arm64 / x64） | `AgyTheme-<版本>-darwin-universal.zip` |
 | Windows（x64 / arm64） | `AgyTheme-<版本>-windows-universal.zip` |
 | Linux（x64 / arm64） | `AgyTheme-<版本>-linux-universal.zip` |
-| 全平台 | `AgyTheme-<版本>-all-platforms.zip` |
 
 解压后运行对应平台的二进制文件（或将压缩包交给 AI 助手按包内 `SKILL.md` 安装）：
 
@@ -160,29 +159,31 @@ core/i18n.json      内置中文词典
 schemas/            主题契约 JSON Schema（theme.schema.json / palette.schema.json）
 user/               默认配置模板
 references/         运行时定制、外置主题热插拔与排障参考手册
-scripts/release.py  多平台构建、签名校验与 GitHub 发版脚本（Python 3 标准库）
+dev.py              纯 Python 3 标准库统一开发、CI、三端打包与发版入口（核心位于 `tools/devtool/`）
 ```
 
-本地预览、检查与构建（与 CI 及发版脚本保持一致）：
+本地预览、检查与构建（零配置开箱即用，与 GitHub Actions CI 对称）：
 
 ```bash
 # 从磁盘加载 core/ 预览主题或脚本改动（替代编译期内嵌资源）
 go run ./cmd/agytheme daemon --core-dir ./core
 
-# Go 静态检查、竞态测试与漏洞扫描
-go vet ./...
-go test -race ./...
-go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+# 静态检查、工具链单测、三端交叉 go vet、Go/Node 测试与本地打包演练
+python dev.py doctor
+python dev.py check
+python dev.py ci
+python dev.py package --no-sign
 
 # 构建二进制并安装本地构建（Windows 请输出 ./agytheme.exe）
 go build -o ./agytheme ./cmd/agytheme
 ./agytheme install
 ```
 
-发版流程：更新 `assets.go` 中的 `Version` 并推送到 `main`，确保已安装 Python 3 与 GitHub CLI（`gh auth login`）后执行 `python3 scripts/release.py vX.Y.Z`：
+分支治理与自动发版（详见 [CONTRIBUTING.md](CONTRIBUTING.md)）：
 
-- 常用选项：`--dry-run`（仅本地构建、校验与打包，不打 tag、不上传、不归档）；`--skip-tests` 与 `--allow-dirty` 仅可与 `--dry-run` 组合使用。
-- 可选本地环境变量（见 [.env.example](.env.example)）：通过 `.env` 或环境变量配置 `WINDOWS_SIGN_PFX_BASE64` / `WINDOWS_SIGN_PFX_PASSWORD` / `WINDOWS_SIGN_TIMESTAMP_URL` 启用 Windows `.exe` 签名（需 `osslsigncode` 与 `openssl`），或配置 `DEVELOP_CACHE_ROOT` / `DEVELOP_ARTIFACT_ROOT` 覆盖本地缓存与归档目录。
+- **`dev`（默认分支）**：日常开发与 PR 集成；从 `dev` 拉特性分支提 PR（squash 合并），自动运行 `ci` 检查。
+- **`master`（发版主分支）**：仅接受来自 `dev` 的 merge PR；发版前在 `dev` 更新 `assets.go` 中的 `Version` 并确认 `python dev.py check --version` 通过，合并到 `master` 后由 GitHub Actions 自动并行编译 6 端二进制、打包三端压缩包（`darwin-universal` / `windows-universal` / `linux-universal`）与 `SHA256SUMS` 并原子发布 GitHub Release `vX.Y.Z`。
+- 可选 Windows Authenticode 签名：在 GitHub `release` 环境或本地 `.env`（见 [.env.example](.env.example)）配置 `WINDOWS_SIGN_PFX_BASE64` / `WINDOWS_SIGN_PFX_PASSWORD` / `WINDOWS_SIGN_TIMESTAMP_URL`；未配置时自动以无签名发布，零强制外部依赖。
 - 修改现有主题或新增主题包的端到端流程见 [references/theme-authoring.md](references/theme-authoring.md)。
 
 ### 规范
