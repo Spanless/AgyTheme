@@ -11,7 +11,7 @@ from pathlib import Path
 from devtool.checks import RepoIndex
 from devtool.checks.repo import run_repo_check
 from devtool.checks.syntax import _extract_workflow_contexts
-from devtool.checks.version import parse_remote_vtags, run_version_check
+from devtool.checks.version import parse_remote_vtags, run_version_check, validate_master_pr_source
 from devtool.commands.ci import classify_run, is_docs_only, touches_packaging_paths
 from devtool.commands.package import expected_zip_names, pack_zip, validate_platform_zip
 from devtool.commands.release import verify_release_assets
@@ -174,6 +174,57 @@ class VersionAndPackageTests(unittest.TestCase):
         parsed = parse_remote_vtags(raw)
         self.assertEqual(parsed["v0.3.2"], "2222222222222222222222222222222222222222")
         self.assertEqual(parsed["v0.3.1"], "3333333333333333333333333333333333333333")
+
+    def test_master_pr_source_branch_gate(self) -> None:
+        self.assertEqual(
+            validate_master_pr_source(
+                {
+                    "GITHUB_EVENT_NAME": "pull_request",
+                    "GITHUB_BASE_REF": "master",
+                    "GITHUB_HEAD_REF": "dev",
+                    "GITHUB_REPOSITORY": "Spanless/AgyTheme",
+                    "PR_HEAD_REPO": "Spanless/AgyTheme",
+                }
+            ),
+            [],
+        )
+        wrong_branch = validate_master_pr_source(
+            {
+                "GITHUB_EVENT_NAME": "pull_request",
+                "GITHUB_BASE_REF": "master",
+                "GITHUB_HEAD_REF": "feat/shortcut",
+                "GITHUB_REPOSITORY": "Spanless/AgyTheme",
+                "PR_HEAD_REPO": "Spanless/AgyTheme",
+            }
+        )
+        self.assertEqual(len(wrong_branch), 1)
+        self.assertIn("must originate from `dev`", wrong_branch[0])
+
+        fork_pr = validate_master_pr_source(
+            {
+                "GITHUB_EVENT_NAME": "pull_request",
+                "GITHUB_BASE_REF": "master",
+                "GITHUB_HEAD_REF": "dev",
+                "GITHUB_REPOSITORY": "Spanless/AgyTheme",
+                "PR_HEAD_REPO": "other/AgyTheme",
+            }
+        )
+        self.assertEqual(len(fork_pr), 1)
+        self.assertIn("not fork", fork_pr[0])
+
+        # PRs targeting dev are unrestricted by the master source gate.
+        self.assertEqual(
+            validate_master_pr_source(
+                {
+                    "GITHUB_EVENT_NAME": "pull_request",
+                    "GITHUB_BASE_REF": "dev",
+                    "GITHUB_HEAD_REF": "feat/anything",
+                    "GITHUB_REPOSITORY": "Spanless/AgyTheme",
+                    "PR_HEAD_REPO": "other/AgyTheme",
+                }
+            ),
+            [],
+        )
 
     def test_expected_zips_have_only_three_platforms_no_all_platforms(self) -> None:
         names = expected_zip_names("0.4.0")

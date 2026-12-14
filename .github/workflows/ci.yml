@@ -92,8 +92,10 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Release version gate
+      - name: Release version & source-branch gate
         shell: bash
+        env:
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: python3 dev.py check --version
 
   # Official Release on merge to master: builds all 6 Go binaries in parallel,
