@@ -915,8 +915,8 @@
     }
 
     function stepSmooth(cur, target, rate, dt) {
-      if (Math.abs(target - cur) < 0.0025) return target;
-      return cur + (target - cur) * (1 - Math.exp(-rate * dt));
+      var next = cur + (target - cur) * (1 - Math.exp(-rate * dt));
+      return Math.abs(target - next) < 0.0025 ? target : next;
     }
 
     function frame(ts) {
