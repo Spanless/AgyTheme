@@ -727,7 +727,7 @@
       (versionMeta &&
         typeof versionMeta.getAttribute === 'function' &&
         String(versionMeta.getAttribute('content') || '').trim()) ||
-      '0.3.2';
+      '0.4.0';
     const app = new mcpSdk.App({ name: 'AgyTheme Studio', version: studioVersion }, {}, { autoResize: false });
     mcpApp = app;
 
