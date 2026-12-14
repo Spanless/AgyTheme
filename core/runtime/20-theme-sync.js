@@ -4,25 +4,182 @@
 
   const mergedThemeCssCache = Object.create(null);
   const pendingThemeRequests = Object.create(null);
+  const themeHookRevs = (window.__ag_theme_hook_revs = window.__ag_theme_hook_revs || Object.create(null));
+  let pendingThemeId = '';
+  let pendingForceBroadcast = false;
   window.__ag_theme_rev = (window.__ag_theme_rev || 0) + 1;
   let themeCssRev = window.__ag_theme_rev;
   let themeHooksReady = false;
 
-  // Live scene backgrounds read this attribute. It must be set before the first hook mounts, and both theme and
-  // dynamicBackground travel as lightweight prefs so switching them never re-injects the bundle.
+  let themeSettingsMap =
+    boot.themeSettings && typeof boot.themeSettings === 'object' ? Object.assign(Object.create(null), boot.themeSettings) : Object.create(null);
+  let globalDynamicBg = boot.dynamicBackground !== false;
+
+  function clampInt(v, lo, hi, fallback) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(lo, Math.min(hi, Math.round(n)));
+  }
+
+  function findThemeManifest(id) {
+    for (let i = 0; i < THEMES.length; i++) {
+      if (THEMES[i] && THEMES[i].id === id) return THEMES[i];
+    }
+    return null;
+  }
+
+  function clearBackdropPrefs() {
+    window.__ag_backdrop_prefs = null;
+    try {
+      const root = document.documentElement;
+      if (!root) return;
+      root.removeAttribute('data-ag-backdrop-style');
+      root.removeAttribute('data-ag-clean-chat');
+      root.removeAttribute('data-ag-chrome-blur');
+      root.removeAttribute('data-ag-canvas-stage');
+    } catch (e) {}
+  }
+
+  function applyThemeBackdropPrefs(id, mode, emitEvent) {
+    const root = document.documentElement;
+    if (!root || MODULES.theme === false) return;
+    const manifest = findThemeManifest(id);
+    const bd = manifest && manifest.backdrop;
+    if (!bd || !bd.enabled) {
+      clearBackdropPrefs();
+      return;
+    }
+    const isDark = mode === PRESETS.DARK;
+    const defs = (isDark ? bd.dark : bd.light) || {};
+    const ov = (themeSettingsMap && themeSettingsMap[id]) || {};
+    const rawStyle = typeof ov.style === 'string' && ov.style.trim() ? ov.style.trim().toLowerCase() : (defs.style || 'scenic');
+    const style = rawStyle === 'off' || rawStyle === 'soft' || rawStyle === 'scenic' || rawStyle === 'immersive' ? rawStyle : 'scenic';
+
+    const supportsDyn = Boolean(bd.supportsDynamic);
+    const supportsInt = Boolean(bd.supportsInteractive);
+    const dynamic = supportsDyn && (typeof ov.dynamic === 'boolean' ? ov.dynamic : (globalDynamicBg && defs.dynamic !== false));
+    const interactive = supportsInt && (typeof ov.interactive === 'boolean' ? ov.interactive : (defs.interactive !== false));
+
+    const defChrome = clampInt(defs.chrome, 20, 98, 80);
+    const defChromeEnd = clampInt(defs.chromeEnd, 15, 98, Math.max(15, defChrome - 5));
+    const chromeDelta = Math.max(0, defChrome - defChromeEnd);
+    const defChromeBlur = clampInt(defs.chromeBlur, 0, 24, 12);
+    const defChatCore = clampInt(defs.chatCore, 80, 100, 90);
+    const defChatEdge = clampInt(defs.chatEdge, 20, 98, 50);
+    const defFeather = clampInt(defs.chatFeather, 0, 100, 80);
+    const defBlur = clampInt(defs.ambientBlur, 0, 40, 6);
+    const defEdgeReveal = clampInt(defs.edgeReveal, 0, 100, 100);
+    const defSide = clampInt(defs.sidePanel, 65, 100, isDark ? 88 : 86);
+
+    const imm = style === 'immersive';
+    const soft = style === 'soft';
+    const baseChrome = imm ? clampInt(defChrome - 10, 20, 98, defChrome) : defChrome;
+    const baseChatCore = imm ? clampInt(defChatCore - 3, 80, 100, defChatCore) : defChatCore;
+    const baseChatEdge = soft
+      ? clampInt(defChatEdge + 14, 48, 88, defChatEdge)
+      : imm
+        ? clampInt(defChatEdge - 10, 20, 98, defChatEdge)
+        : defChatEdge;
+    const baseBlur = soft ? clampInt(defBlur + 14, 28, 40, defBlur) : defBlur;
+    const baseEdgeReveal = soft ? 0 : imm ? clampInt(defEdgeReveal + 18, 0, 100, defEdgeReveal) : defEdgeReveal;
+    const baseSide = imm ? clampInt(defSide - 5, 65, 100, defSide) : defSide;
+
+    const chrome = ov.chrome != null ? clampInt(ov.chrome, 20, 98, baseChrome) : baseChrome;
+    const chromeEnd = clampInt(chrome - chromeDelta, 15, 98, defChromeEnd);
+    const chromeBlur = ov.chromeBlur != null ? clampInt(ov.chromeBlur, 0, 24, defChromeBlur) : defChromeBlur;
+    const chatCore = ov.chatCore != null ? clampInt(ov.chatCore, 80, 100, baseChatCore) : baseChatCore;
+    const chatEdge = ov.chatEdge != null ? clampInt(ov.chatEdge, 20, 98, baseChatEdge) : baseChatEdge;
+    const chatFeather = ov.chatFeather != null ? clampInt(ov.chatFeather, 0, 100, defFeather) : defFeather;
+    const ambientBlur = ov.ambientBlur != null ? clampInt(ov.ambientBlur, 0, 40, baseBlur) : baseBlur;
+    const edgeReveal = soft ? 0 : ov.edgeReveal != null ? clampInt(ov.edgeReveal, 0, 100, baseEdgeReveal) : baseEdgeReveal;
+    const sidePanel = ov.sidePanel != null ? clampInt(ov.sidePanel, 65, 100, baseSide) : baseSide;
+    const cleanChat = typeof ov.cleanChat === 'boolean' ? ov.cleanChat : Boolean(defs.cleanChat);
+
+    const detail = {
+      theme: id,
+      mode,
+      dynamic,
+      interactive,
+      style,
+      cleanChat,
+      chrome: chrome / 100,
+      chromeEnd: chromeEnd / 100,
+      chromeBlur,
+      chatCore: chatCore / 100,
+      chatEdge: chatEdge / 100,
+      chatFeather: chatFeather / 100,
+      ambientBlur,
+      edgeReveal: edgeReveal / 100,
+      sidePanel: sidePanel / 100
+    };
+    window.__ag_backdrop_prefs = detail;
+
+    try {
+      root.setAttribute('data-ag-backdrop-style', style);
+      root.setAttribute('data-ag-clean-chat', cleanChat ? 'on' : 'off');
+      root.setAttribute('data-ag-dynamic-bg', dynamic ? 'on' : 'off');
+      root.removeAttribute('data-ag-chrome-blur');
+    } catch (e) {}
+
+    if (emitEvent && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('agytheme:backdrop-prefs', { detail }));
+      } catch (e) {}
+    }
+  }
+
+  // Live scene backgrounds read these attributes. They must be set before the first hook mounts, and theme /
+  // scene prefs travel as lightweight live patches so switching them never re-injects the bundle.
   function applyDynamicBackgroundPref(on) {
     try { document.documentElement.setAttribute('data-ag-dynamic-bg', on ? 'on' : 'off'); } catch (e) {}
   }
+  function normalizeSceneResolution(v) {
+    const s = typeof v === 'string' ? v.trim().toLowerCase() : '';
+    return s === 'low' || s === 'medium' || s === 'high' || s === 'native' ? s : 'native';
+  }
+  function normalizeSceneQuality(v) {
+    const s = typeof v === 'string' ? v.trim().toLowerCase() : '';
+    return s === 'low' || s === 'medium' || s === 'high' || s === 'ultra' ? s : 'high';
+  }
+  function applySceneResolutionPref(v) {
+    try { document.documentElement.setAttribute('data-ag-scene-res', normalizeSceneResolution(v)); } catch (e) {}
+  }
+  function applySceneQualityPref(v) {
+    try { document.documentElement.setAttribute('data-ag-scene-quality', normalizeSceneQuality(v)); } catch (e) {}
+  }
   if (MODULES.theme !== false) {
     applyDynamicBackgroundPref(boot.dynamicBackground !== false);
+    applySceneResolutionPref(boot.sceneResolution);
+    applySceneQualityPref(boot.sceneQuality);
   }
   window.__ag_apply_scene_prefs = function (prefs) {
     if (!prefs || typeof prefs !== 'object') return;
+    let backdropUpdated = false;
     if (typeof prefs.dynamicBackground === 'boolean' && MODULES.theme !== false) {
+      globalDynamicBg = prefs.dynamicBackground;
       applyDynamicBackgroundPref(prefs.dynamicBackground);
+      backdropUpdated = true;
+    }
+    if (typeof prefs.sceneResolution === 'string' && MODULES.theme !== false) {
+      applySceneResolutionPref(prefs.sceneResolution);
+    }
+    if (typeof prefs.sceneQuality === 'string' && MODULES.theme !== false) {
+      applySceneQualityPref(prefs.sceneQuality);
+    }
+    if (Object.prototype.hasOwnProperty.call(prefs, 'themeSettings')) {
+      themeSettingsMap =
+        prefs.themeSettings && typeof prefs.themeSettings === 'object'
+          ? Object.assign(Object.create(null), prefs.themeSettings)
+          : Object.create(null);
+      backdropUpdated = true;
     }
     if (typeof prefs.theme === 'string' && prefs.theme.trim() && MODULES.theme !== false) {
+      pendingThemeId = '';
+      pendingForceBroadcast = false;
       applyThemePack(resolveThemeId(prefs.theme.trim()), false);
+    }
+    if (backdropUpdated && MODULES.theme !== false && !isNativeThemeYieldActive()) {
+      applyThemeBackdropPrefs(activeThemeId, detectThemeMode(), true);
     }
   };
 
@@ -88,94 +245,11 @@
   }
 
   function detectExplicitThemeMode() {
-    const rootEl = document.documentElement;
-    const bodyEl = document.body;
-    const bodyExplicitDark = !!(
-      bodyEl &&
-      bodyEl.classList &&
-      (bodyEl.classList.contains('dark') ||
-        bodyEl.classList.contains('theme-dark') ||
-        bodyEl.classList.contains('dark-theme'))
-    );
-    if (!IS_SWARM_PLUGIN_FRAME) {
-      if (bodyExplicitDark) return PRESETS.DARK;
-      const bodyExplicitLight = !!(
-        bodyEl &&
-        bodyEl.classList &&
-        (bodyEl.classList.contains('theme-light') ||
-          bodyEl.classList.contains('light-theme') ||
-          bodyEl.classList.contains('light'))
-      );
-      if (bodyExplicitLight) return PRESETS.LIGHT;
-      const rootExplicitDark = !!(
-        rootEl &&
-        rootEl.classList &&
-        (rootEl.classList.contains('dark') ||
-          rootEl.classList.contains('theme-dark') ||
-          rootEl.classList.contains('dark-theme'))
-      );
-      if (rootExplicitDark) return PRESETS.DARK;
-      const rootExplicitLight = !!(
-        rootEl &&
-        rootEl.classList &&
-        (rootEl.classList.contains('theme-light') ||
-          rootEl.classList.contains('light-theme') ||
-          rootEl.classList.contains('light'))
-      );
-      if (rootExplicitLight) return PRESETS.LIGHT;
-      const docTheme =
-        rootEl && typeof rootEl.getAttribute === 'function' ? rootEl.getAttribute('data-theme') : '';
-      if (docTheme === 'dark') return PRESETS.DARK;
-      if (docTheme === 'light') return PRESETS.LIGHT;
-      const docCs = (rootEl && rootEl.style && rootEl.style.colorScheme) || '';
-      if (docCs === 'dark') return PRESETS.DARK;
-      if (docCs === 'light') return PRESETS.LIGHT;
-      let storedThemeMode = null;
-      try {
-        storedThemeMode = Storage.prototype.getItem.call(localStorage, 'theme-mode');
-      } catch (e) {}
-      if (storedThemeMode === 'light') return PRESETS.LIGHT;
-      if (storedThemeMode === 'dark') return PRESETS.DARK;
-      if (storedThemeMode === 'system' || storedThemeMode === 'auto') {
-        return typeof window.matchMedia === 'function' &&
-          Boolean(window.matchMedia('(prefers-color-scheme: dark)')?.matches)
-          ? PRESETS.DARK
-          : PRESETS.LIGHT;
-      }
-      if (
-        typeof window.matchMedia === 'function' &&
-        Boolean(window.matchMedia('(prefers-color-scheme: dark)')?.matches)
-      ) {
-        return PRESETS.DARK;
-      }
-      return null;
-    }
-    const hostMode = window.__ag_host_theme_mode;
-    if (hostMode === 'dark' || hostMode === 'light') {
-      return hostMode === 'dark' ? PRESETS.DARK : PRESETS.LIGHT;
-    }
-    const docTheme =
-      rootEl && typeof rootEl.getAttribute === 'function' ? rootEl.getAttribute('data-theme') : '';
-    const rootExplicitDark = !!(
-      rootEl &&
-      rootEl.classList &&
-      (rootEl.classList.contains('dark') ||
-        rootEl.classList.contains('theme-dark') ||
-        rootEl.classList.contains('dark-theme'))
-    );
-    const isDark =
-      docTheme === 'dark' ||
-      bodyExplicitDark ||
-      rootExplicitDark ||
-      Boolean(
-        typeof window.matchMedia === 'function' &&
-          window.matchMedia('(prefers-color-scheme: dark)')?.matches
-      );
-    return isDark ? PRESETS.DARK : PRESETS.LIGHT;
+    return detectExplicitHostThemeMode();
   }
 
   function detectThemeMode() {
-    return detectExplicitThemeMode() || PRESETS.LIGHT;
+    return detectExplicitHostThemeMode() || PRESETS.LIGHT;
   }
 
   let activeThemeId = resolveThemeId(
@@ -214,31 +288,39 @@
     return merged;
   }
 
-  function getThemePayload(overrideId, overrideMode, omitCss) {
+  let dockRevisions = boot.dockRevisions || Object.create(null);
+
+  window.__ag_update_dock = function (revisions) {
+    if (IS_SWARM_PLUGIN_FRAME || !revisions) return;
+    const previous = dockRevisions[activeThemeId];
+    dockRevisions = revisions;
+    if (previous !== revisions[activeThemeId]) {
+      broadcastThemeToFrames(null, activeThemeId, detectThemeMode());
+    }
+    return true;
+  };
+
+  function getThemePayload(overrideId, overrideMode) {
     const mode = overrideMode === 'dark' || overrideMode === 'light' ? overrideMode : detectThemeMode();
     if (MODULES.theme === false) {
-      const payload = {
+      return {
         type: 'agytheme:theme',
         theme: '',
         mode,
-        nativeYield: false
+        nativeYield: false,
+        css: ''
       };
-      if (!omitCss) payload.css = '';
-      return payload;
     }
     const id = resolveThemeId(overrideId || activeThemeId);
     const nativeYield = isNativeThemeYieldActive();
-    const payload = {
+    // Dock loads its own scoped CSS from the published snapshot.
+    return {
       type: 'agytheme:theme',
       theme: id,
+      revision: dockRevisions[id] || '',
       mode,
       nativeYield
     };
-    if (!omitCss) {
-      // Broadcast TokenCSS only so Telemetry iframes are never polluted by host CraftCSS.
-      payload.css = nativeYield ? '' : getThemeTokensCss(id);
-    }
-    return payload;
   }
 
   function findThemeFrames() {
@@ -255,17 +337,17 @@
     return wins;
   }
 
-  function broadcastThemeToFrames(targetWin, overrideId, overrideMode, omitCss) {
+  function broadcastThemeToFrames(targetWin, overrideId, overrideMode) {
     if (IS_SWARM_PLUGIN_FRAME) return;
     if (targetWin && typeof targetWin.postMessage === 'function') {
       try {
-        targetWin.postMessage(getThemePayload(overrideId, overrideMode, omitCss), '*');
+        targetWin.postMessage(getThemePayload(overrideId, overrideMode), '*');
       } catch (e) {}
       return;
     }
     const frames = findThemeFrames();
     if (frames.length === 0) return;
-    const payload = getThemePayload(overrideId, overrideMode, omitCss);
+    const payload = getThemePayload(overrideId, overrideMode);
     for (let i = 0; i < frames.length; i++) {
       try {
         frames[i].postMessage(payload, '*');
@@ -276,7 +358,9 @@
   // Reading computed colors forces a full style pass; doing it inside the switch made the page restyle twice in
   // one frame. Read them in the next frame, after the browser has applied the new theme on its own.
   let titleBarRaf = 0;
+  let titleBarSynced = false;
   function syncTitleBarOverlay(isDark) {
+    if (IS_SWARM_PLUGIN_FRAME) return;
     if (typeof window.requestAnimationFrame !== 'function') {
       applyTitleBarOverlay(isDark);
       return;
@@ -290,15 +374,52 @@
     });
   }
 
+  // Keep the theme's light/dark RGB luminance with alpha 0 so scene-art titlebars show seamlessly
+  // behind native Windows caption buttons without flipping Chromium's light/dark hover heuristic.
+  function toTransparentTitleBarColor(raw, isDark) {
+    const s = String(raw || '').trim();
+    if (s.charAt(0) === '#') {
+      const hex = s.slice(1);
+      if (hex.length === 3 || hex.length === 4) {
+        const r = parseInt(hex[0] + hex[0], 16);
+        const g = parseInt(hex[1] + hex[1], 16);
+        const b = parseInt(hex[2] + hex[2], 16);
+        if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+          return 'rgba(' + r + ', ' + g + ', ' + b + ', 0)';
+        }
+      } else if (hex.length === 6 || hex.length === 8) {
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+          return 'rgba(' + r + ', ' + g + ', ' + b + ', 0)';
+        }
+      }
+    }
+    const m = s.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)/i);
+    if (m) {
+      const r = Math.round(Number(m[1]));
+      const g = Math.round(Number(m[2]));
+      const b = Math.round(Number(m[3]));
+      if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+        return 'rgba(' + r + ', ' + g + ', ' + b + ', 0)';
+      }
+    }
+    return isDark ? 'rgba(0, 0, 0, 0)' : 'rgba(255, 255, 255, 0)';
+  }
+
   function applyTitleBarOverlay(isDark) {
+    if (IS_SWARM_PLUGIN_FRAME) return;
     try {
       const cs = getComputedStyle(document.body || document.documentElement);
       const sidebarBg = cs.getPropertyValue('--sidebar').trim() || (isDark ? '#141416' : '#F3F4F6');
       const fgColor = cs.getPropertyValue('--foreground').trim() || (isDark ? '#F2F3F5' : '#111214');
-      window.electronNative?.setTitleBarOverlay?.({
-        color: sidebarBg,
+      const res = window.electronNative?.setTitleBarOverlay?.({
+        color: toTransparentTitleBarColor(sidebarBg, isDark),
         symbolColor: fgColor
       });
+      if (res && typeof res.catch === 'function') res.catch(() => {});
+      if (document.body) titleBarSynced = true;
     } catch (e) {}
   }
 
@@ -329,13 +450,49 @@
     });
   }
 
+  const SAFE_HOOK_VAR_RE = /^--[a-zA-Z0-9_-]+$/;
+  function setHookVar(name, val) {
+    if (typeof name !== 'string' || !SAFE_HOOK_VAR_RE.test(name)) return;
+    const style = document && document.documentElement && document.documentElement.style;
+    if (!style || typeof style.setProperty !== 'function') return;
+    const store = window.__ag_hook_managed_vars || (window.__ag_hook_managed_vars = Object.create(null));
+    if (val === null || val === undefined || val === '') {
+      try { style.removeProperty(name); } catch (e) {}
+      delete store[name];
+      return;
+    }
+    try {
+      style.setProperty(name, String(val));
+      store[name] = true;
+    } catch (e) {}
+  }
+  function removeHookVar(name) {
+    setHookVar(name, null);
+  }
+  function registerHookDisposer(key, fn, ownerThemeId) {
+    if (typeof key !== 'string' || !key || typeof fn !== 'function') return;
+    const store = window.__ag_hook_disposers || (window.__ag_hook_disposers = Object.create(null));
+    store[key] = fn;
+    if (ownerThemeId) {
+      const owners = window.__ag_hook_disposer_owners || (window.__ag_hook_disposer_owners = Object.create(null));
+      owners[key] = ownerThemeId;
+    }
+  }
+
   function syncThemeHook(id, mode) {
     if (!themeHooksReady || !document.body) return;
     const prev = window.__ag_active_theme_state;
-    const factory = THEME_HOOKS[id];
+    const manifest = findThemeManifest(id);
+    const sdk = typeof AG_THEME_SDK === 'object' && AG_THEME_SDK ? AG_THEME_SDK : null;
+    const rawFactory = THEME_HOOKS[id];
+    const usesStaticBackdrop =
+      typeof rawFactory !== 'function' &&
+      Boolean(manifest && manifest.backdrop && manifest.backdrop.hasStaticWallpaper) &&
+      Boolean(sdk && typeof sdk.createStaticBackdrop === 'function');
+    const factory = typeof rawFactory === 'function' ? rawFactory : usesStaticBackdrop ? sdk.createStaticBackdrop : null;
     const hasFactory = typeof factory === 'function';
     const sameVersion = Boolean(prev && prev.patchVersion === PATCH_VERSION);
-    const curHookChunkRev = window.__ag_hook_chunk_rev || 0;
+    const curHookChunkRev = themeHookRevs[id] || 0;
     const sameChunk = Boolean(prev && (prev.chunkRev || 0) === curHookChunkRev);
     if (prev && prev.id === id && sameVersion && sameChunk && prev.status !== 'failed' && (prev.hook || !hasFactory)) {
       if (prev.mode !== mode) {
@@ -352,6 +509,7 @@
       }
       return;
     }
+    const prevId = prev && typeof prev.id === 'string' ? prev.id : '';
     if (prev && prev.hook && typeof prev.hook.unmount === 'function') {
       try {
         prev.hook.unmount();
@@ -359,8 +517,11 @@
         try { console.error('[agytheme] theme hook unmount failed:', e); } catch (err) {}
       }
     }
+    clearHookManagedVars();
     window.__ag_active_theme_state = null;
-    const sdk = typeof AG_THEME_SDK === 'object' && AG_THEME_SDK ? AG_THEME_SDK : null;
+    if (prevId) {
+      runHookDisposers(prevId);
+    }
     const nextState = {
       id,
       mode,
@@ -380,7 +541,10 @@
           body: document.body,
           isPluginFrame: IS_SWARM_PLUGIN_FRAME,
           createLiveScene: sdk && typeof sdk.createLiveScene === 'function' ? sdk.createLiveScene : null,
-          blobUrl: sdk && typeof sdk.blobUrl === 'function' ? sdk.blobUrl : null
+          blobUrl: sdk && typeof sdk.blobUrl === 'function' ? sdk.blobUrl : null,
+          setVar: setHookVar,
+          removeVar: removeHookVar,
+          registerDisposer: (key, fn) => registerHookDisposer(key, fn, id)
         });
         if (inst && typeof inst === 'object') {
           nextState.hook = inst;
@@ -400,6 +564,7 @@
             try { console.error('[agytheme] theme hook rollback unmount failed (' + id + '):', ue); } catch (err) {}
           }
         }
+        runHookDisposers(id);
         nextState.status = 'failed';
         nextState.error = e && e.message ? String(e.message) : String(e);
         nextState.hook = null;
@@ -413,9 +578,23 @@
 
   function clearSceneArtResidue() {
     try {
-      document.documentElement.removeAttribute('data-ag-scene-art');
-      if (document.documentElement.style) {
-        document.documentElement.style.removeProperty('--ag-scene-art');
+      const root = document.documentElement;
+      if (root) {
+        root.removeAttribute('data-ag-wallpaper');
+        root.removeAttribute('data-ag-canvas-stage');
+        root.removeAttribute('data-ag-view');
+        if (root.style) {
+          root.style.removeProperty('--ag-wallpaper');
+          root.style.removeProperty('--ag-wallpaper-chat');
+          root.style.removeProperty('--ag-wallpaper-ambient');
+          root.style.removeProperty('--ag-main-art-pos');
+          root.style.removeProperty('--ag-side-art-pos');
+          root.style.removeProperty('--ag-sidebar-art-pos');
+        }
+      }
+      clearBackdropPrefs();
+      if (typeof document.querySelectorAll === 'function') {
+        document.querySelectorAll('[data-ag-chrome-veil="1"], [data-ag-main-backdrop="1"], [data-ag-side-backdrop="1"]').forEach((el) => el.remove());
       }
     } catch (e) {}
   }
@@ -425,8 +604,12 @@
 
   function applyThemePack(themeId, forceBroadcast) {
     if (MODULES.theme === false) {
+      pendingThemeId = '';
+      pendingForceBroadcast = false;
       clearThemeSwitching();
       unmountActiveThemeHook();
+      runHookDisposers();
+      invalidateThemeMediaCaches();
       clearStyleSlot('ag-theme-tokens');
       clearStyleSlot('ag-theme-pack');
       window.__ag_native_theme_active = false;
@@ -437,6 +620,8 @@
         document.documentElement.removeAttribute('data-ag-native-theme');
         document.documentElement.removeAttribute('data-ag-icon-pack');
         document.documentElement.removeAttribute('data-ag-dynamic-bg');
+        document.documentElement.removeAttribute('data-ag-scene-res');
+        document.documentElement.removeAttribute('data-ag-scene-quality');
         document.documentElement.removeAttribute('data-ag-has-hole');
       } catch (e) {}
       clearSceneArtResidue();
@@ -448,7 +633,7 @@
         } catch (e) {}
       }
       if (!IS_SWARM_PLUGIN_FRAME && (!themeOffSynced || modeChanged || forceBroadcast)) {
-        broadcastThemeToFrames(null, '', mode, false);
+        broadcastThemeToFrames(null, '', mode);
       }
       if (document.body) {
         themeOffSynced = true;
@@ -462,13 +647,35 @@
       const mode = explicitMode || PRESETS.LIGHT;
       const shouldWriteModeAttrs = Boolean(document.body || explicitMode !== null);
       const nativeYield = isNativeThemeYieldActive();
-      activeThemeId = id;
 
       const prevTheme = document.documentElement.getAttribute('data-ag-theme');
       const prevPreset = document.documentElement.getAttribute('data-ag-preset');
       const prevMode = document.documentElement.getAttribute('data-ag-theme-mode');
       const prevNativeYield = document.documentElement.getAttribute('data-ag-native-theme') === 'active';
       const hasCss = hasLoadedThemeCss(id);
+      const canLazyLoad = !hasCss && !nativeYield && typeof window.__agRequestTheme === 'function';
+
+      if (canLazyLoad) {
+        pendingThemeId = id;
+        if (forceBroadcast) pendingForceBroadcast = true;
+        const now = Date.now();
+        if (!pendingThemeRequests[id] || now - pendingThemeRequests[id] > 1500) {
+          pendingThemeRequests[id] = now;
+          try {
+            window.__agRequestTheme(id);
+          } catch (e) {}
+        }
+        // Hold the active theme (data-ag-theme, style slots, icon pack, and live hook) until the requested
+        // lazy chunk arrives so switching never flashes native Antigravity colors during the CDP round-trip.
+        if (prevTheme && prevTheme !== id && hasLoadedThemeCss(prevTheme)) {
+          return id;
+        }
+      } else if (nativeYield || (id === pendingThemeId && hasCss)) {
+        pendingThemeId = '';
+        pendingForceBroadcast = false;
+      }
+
+      activeThemeId = id;
       const iconPackReady = !nativeYield && hasCss && hasThemeIconPack(id);
       const targetThemeAttr = nativeYield ? null : id;
 
@@ -510,16 +717,6 @@
         document.documentElement.removeAttribute('data-ag-native-theme');
       }
 
-      if (!hasCss && !nativeYield && typeof window.__agRequestTheme === 'function') {
-        const now = Date.now();
-        if (!pendingThemeRequests[id] || now - pendingThemeRequests[id] > 1500) {
-          pendingThemeRequests[id] = now;
-          try {
-            window.__agRequestTheme(id);
-          } catch (e) {}
-        }
-      }
-
       const cssVerTag = String(themeCssRev);
       const tokensKey = id + '|' + cssVerTag + '|' + (nativeYield ? '1' : '0');
       const craftKey = id + '|' + cssVerTag + '|' + (nativeYield ? '1' : '0');
@@ -547,6 +744,7 @@
         unmountActiveThemeHook();
         clearSceneArtResidue();
       } else {
+        applyThemeBackdropPrefs(id, mode, false);
         syncThemeHook(id, mode);
       }
 
@@ -566,12 +764,11 @@
           window.__agSyncHostThemeMode(mode);
         } catch (e) {}
       }
+      const needsTitleBarSync = !titleBarSynced && Boolean(document.body);
       if (themeChanged || modeChanged || nativeYieldChanged || cssUpdated) {
         syncTitleBarOverlay(mode === 'dark');
         if (!IS_SWARM_PLUGIN_FRAME) {
-          // Omit ~40-60KB CSS on mode-only switches; panes cache per-theme CSS locally.
-          const omitCss = !themeChanged && !nativeYieldChanged && !cssUpdated && !forceBroadcast;
-          broadcastThemeToFrames(null, id, mode, omitCss);
+          broadcastThemeToFrames(null, id, mode);
           try {
             const manifest = THEMES.find((t) => t && t.id === id) || null;
             const ev =
@@ -581,8 +778,13 @@
             if (ev && typeof window.dispatchEvent === 'function') window.dispatchEvent(ev);
           } catch (e) {}
         }
-      } else if (forceBroadcast && !IS_SWARM_PLUGIN_FRAME) {
-        broadcastThemeToFrames(null, id, mode, false);
+      } else {
+        if (needsTitleBarSync) {
+          syncTitleBarOverlay(mode === 'dark');
+        }
+        if (forceBroadcast && !IS_SWARM_PLUGIN_FRAME) {
+          broadcastThemeToFrames(null, id, mode);
+        }
       }
       return id;
     } catch (e) {
@@ -605,7 +807,7 @@
         try {
           window.__ag_theme_mode_observer.observe(document.body, {
             attributes: true,
-            attributeFilter: ['class']
+            attributeFilter: ['class', 'data-theme', 'data-agy-theme', 'style']
           });
         } catch (e) {}
       }
@@ -632,11 +834,17 @@
   };
   window.__ag_apply_theme = function (themeId) {
     if (MODULES.theme === false) return '';
+    pendingThemeId = '';
+    pendingForceBroadcast = false;
     return applyThemePack(themeId, true);
   };
   window.__ag_load_theme_chunk = function (id, chunk) {
     const themeId = typeof id === 'string' ? id.trim() : '';
     if (!themeId || !chunk || typeof chunk !== 'object') return false;
+    const target = THEMES.find((t) => t.id === themeId);
+    if (!target || target.revision !== chunk.revision) return false;
+    if (target.source === 'user' && MODULES.customJs === false && typeof chunk.hookFn === 'function') return false;
+    const hadLoadedBefore = hasLoadedThemeCss(themeId) || typeof THEME_HOOKS[themeId] === 'function';
     if (typeof chunk.tokensCss === 'string') {
       THEME_TOKENS_CSS[themeId] = chunk.tokensCss;
     }
@@ -655,11 +863,27 @@
     delete pendingThemeRequests[themeId];
     window.__ag_theme_rev = (window.__ag_theme_rev || 0) + 1;
     themeCssRev = window.__ag_theme_rev;
-    if (hookUpdated) {
+    const staticWallpaperChunk = Boolean(typeof chunk.tokensCss === 'string' && target.backdrop && target.backdrop.hasStaticWallpaper);
+    if (hookUpdated || hadLoadedBefore || staticWallpaperChunk) {
       window.__ag_hook_chunk_rev = (window.__ag_hook_chunk_rev || 0) + 1;
+      themeHookRevs[themeId] = window.__ag_hook_chunk_rev;
+      if (hadLoadedBefore) {
+        invalidateThemeMediaCaches(themeId);
+        const curActive = window.__ag_active_theme_state;
+        if (!curActive || curActive.id !== themeId) {
+          runHookDisposers(themeId);
+        }
+      }
     }
-    if (themeId === activeThemeId && MODULES.theme !== false) {
-      applyThemePack(themeId, false);
+    if (MODULES.theme !== false) {
+      if (themeId === pendingThemeId) {
+        const shouldBroadcast = pendingForceBroadcast;
+        pendingThemeId = '';
+        pendingForceBroadcast = false;
+        applyThemePack(themeId, shouldBroadcast);
+      } else if (themeId === activeThemeId) {
+        applyThemePack(themeId, false);
+      }
     }
     return true;
   };
@@ -675,6 +899,8 @@
 
   let lastDocColorScheme =
     (document.documentElement && document.documentElement.style && document.documentElement.style.colorScheme) || '';
+  let lastBodyColorScheme =
+    (document.body && document.body.style && document.body.style.colorScheme) || '';
 
   const themeEnabled = MODULES.theme !== false;
   if (themeEnabled && DEFAULT_PRESET && window.__ag_last_boot_preset !== DEFAULT_PRESET) {
@@ -704,11 +930,17 @@
                 break;
               }
               if (r.type !== 'childList') {
-                // Ignore custom-property style writes on <html> (--ag-scene-art, etc.).
-                if (r.type === 'attributes' && r.attributeName === 'style' && r.target === document.documentElement) {
-                  const curCs = (document.documentElement.style && document.documentElement.style.colorScheme) || '';
-                  if (curCs === lastDocColorScheme) continue;
-                  lastDocColorScheme = curCs;
+                // Ignore custom-property or non-colorScheme inline style writes (e.g. --ag-wallpaper, Radix pointerEvents).
+                if (r.type === 'attributes' && r.attributeName === 'style') {
+                  if (r.target === document.documentElement) {
+                    const curCs = (document.documentElement.style && document.documentElement.style.colorScheme) || '';
+                    if (curCs === lastDocColorScheme) continue;
+                    lastDocColorScheme = curCs;
+                  } else if (r.target === document.body) {
+                    const curBodyCs = (document.body && document.body.style && document.body.style.colorScheme) || '';
+                    if (curBodyCs === lastBodyColorScheme) continue;
+                    lastBodyColorScheme = curBodyCs;
+                  }
                 }
                 relevant = true;
                 break;
@@ -745,7 +977,16 @@
           modeObs.observe = function (target, opts) {
             if (target === document.body && opts && Array.isArray(opts.attributeFilter)) {
               const merged = Array.from(
-                new Set(opts.attributeFilter.concat(['class', 'data-plugin-theme', 'data-custom-theme']))
+                new Set(
+                  opts.attributeFilter.concat([
+                    'class',
+                    'data-theme',
+                    'data-agy-theme',
+                    'style',
+                    'data-plugin-theme',
+                    'data-custom-theme'
+                  ])
+                )
               );
               return rawObserve(target, Object.assign({}, opts, { attributeFilter: merged }));
             }
@@ -755,7 +996,9 @@
         if (document.body) {
           modeObs.observe(document.body, {
             attributes: true,
-            attributeFilter: themeEnabled ? ['class', 'data-plugin-theme', 'data-custom-theme'] : ['class']
+            attributeFilter: themeEnabled
+              ? ['class', 'data-theme', 'data-agy-theme', 'style', 'data-plugin-theme', 'data-custom-theme']
+              : ['class', 'data-theme', 'data-agy-theme', 'style']
           });
         }
         if (document.documentElement) {
@@ -822,7 +1065,7 @@
           try {
             window.__ag_theme_mode_observer.observe(document.body, {
               attributes: true,
-              attributeFilter: ['class']
+              attributeFilter: ['class', 'data-theme', 'data-agy-theme', 'style']
             });
           } catch (e) {}
         }
@@ -895,6 +1138,7 @@
       window.__ag_get_themes = null;
       window.__ag_theme_css = null;
       window.__ag_get_theme_payload = null;
+      window.__ag_update_dock = null;
     });
   }
 

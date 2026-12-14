@@ -1,16 +1,16 @@
 {
   "id": "eclipse",
   "name": "星空",
-  "subtitle": "纯黑深空 · 日冕微晕",
-  "description": "零蓝偏纯黑深空四阶色阶与光感雪花白基底，融合日全食星穹背景、稀缺光谱日冕微晕与无框单层极简输入舱。",
-  "order": 2,
-  "version": "11.0.0",
-  "accent": {
-    "dark": "#F5C451",
-    "light": "#8C52A8"
+  "subtitle": "墨曜深空 · 霞光暮韵",
+  "sceneSubtitle": {
+    "light": "镜湖破晓 · 乌尤尼观星",
+    "dark": "暗蚀深空 · 卡西尼日冕"
   },
-  "swatches": {
-    "dark": ["#000000", "#070709", "#111114", "#F5C451"],
-    "light": ["#ECECEF", "#F9F9FA", "#FFFFFF", "#8C52A8"]
-  }
+  "stageFallback": {
+    "light": "linear-gradient(180deg, #7E8DC6 0%, #D8CCE4 48%, #F8E2CE 74%, #9598C4 100%)",
+    "dark": "linear-gradient(145deg, #06070A 0%, #0E1018 58%, #07080C 100%)"
+  },
+  "description": "深色护眼墨曜黑四阶色阶配卡西尼熔金与通透星云侧栏；浅色以无边框纯色块层级承接光学磨砂镜湖侧栏与破晓霞光画布，点缀浅透海玻璃青。",
+  "order": 2,
+  "version": "12.3.0"
 }

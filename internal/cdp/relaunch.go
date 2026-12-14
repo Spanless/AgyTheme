@@ -26,17 +26,21 @@ const (
 	RelaunchMinGapMs       = 15_000.0
 	RelaunchWindowMs       = 120_000.0
 	MaxRelaunchesPerWindow = 2
-	GracefulExitTimeout    = 8 * time.Second
-	GracefulPollInterval   = 100 * time.Millisecond
-	PostExitSettleDelay    = 250 * time.Millisecond
-	defaultProbeCooldown   = 10 * time.Second
-	relaunchGuardFileName  = "agytheme-relaunch-guard.json"
+	// A relaunch the helper never confirmed means the window was closed but not reopened; do not repeat it.
+	UnconfirmedRelaunchBackoffMs = float64(time.Hour / time.Millisecond)
+	GracefulExitTimeout          = 8 * time.Second
+	GracefulPollInterval         = 100 * time.Millisecond
+	PostExitSettleDelay          = 250 * time.Millisecond
+	defaultProbeCooldown         = 10 * time.Second
+	relaunchGuardFileName        = "agytheme-relaunch-guard.json"
 )
 
 type HostProc struct {
 	Pid            int
 	Channel        string
 	AppPath        string
+	Args           []string
+	WorkDir        string
 	ElapsedSec     float64
 	Cmd            string
 	HasCdpFlag     bool
@@ -50,6 +54,9 @@ type RelaunchGuard struct {
 	Reason             string    `json:"reason,omitempty"`
 	HandledPids        []int     `json:"handledPids,omitempty"`
 	RecentRelaunchesMs []float64 `json:"recentRelaunchesMs,omitempty"`
+	// LastConfirmedAtMs is written by the relaunch helper once the new host is started; a value older than
+	// LastRelaunchAtMs means the last relaunch closed Antigravity without reopening it.
+	LastConfirmedAtMs float64 `json:"lastConfirmedAtMs,omitempty"`
 }
 
 type RelaunchDecision struct {
@@ -58,11 +65,17 @@ type RelaunchDecision struct {
 }
 
 var (
-	psLineRe      = regexp.MustCompile(`^(\d+)\s+(\S+)\s+(.+)$`)
-	darwinAppRe   = regexp.MustCompile(`^(/.*?/Antigravity(?:\s-\sInsiders)?\.app)/Contents/MacOS/(Antigravity(?:\s-\sInsiders)?)(?:\s|$)`)
-	nonHostCmdRe  = regexp.MustCompile(`(?i)(?:Helper(?:\s|\.|/)|--type=|language_server|agytheme|crashpad)`)
-	cdpFlagRe     = regexp.MustCompile(`--remote-debugging-port(?:=|\s|$)`)
-	updatedFlagRe = regexp.MustCompile(`--updated(?:\s|$)`)
+	psLineRe    = regexp.MustCompile(`^(\d+)\s+(\S+)\s+(.+)$`)
+	darwinAppRe = regexp.MustCompile(`^(/.*?/Antigravity(?:\s-\sInsiders)?\.app)/Contents/MacOS/(Antigravity(?:\s-\sInsiders)?)(?:\s|$)`)
+	// Applied only to the executable prefix of a macOS ps line: ps cannot split the executable from its
+	// arguments, so darwinAppRe's lazy prefix may swallow another program (e.g. agytheme relaunch-host).
+	nonHostExeRe = regexp.MustCompile(`(?i)(?:Helper(?:\s|\.|/)|--type=|--ms-enable-electron-run-as-node|bootstrap-fork|--utility-sub-type=|--node-ipc|--inspect(?:-brk)?=|language_server|agytheme|crashpad)`)
+	// Switches and entry scripts Electron only gives internal child processes; matching whole arguments
+	// avoids filtering out hosts opened on a workspace folder named AgyTheme.
+	nonHostSwitchRe = regexp.MustCompile(`(?i)^--(?:type=|ms-enable-electron-run-as-node|utility-sub-type=|node-ipc|inspect(?:-brk)?=)`)
+	nonHostScriptRe = regexp.MustCompile(`(?i)(?:^|[\\/])bootstrap-fork(?:\.js)?$`)
+	cdpFlagRe       = regexp.MustCompile(`--remote-debugging-port(?:=|\s|$)`)
+	updatedFlagRe   = regexp.MustCompile(`--updated(?:\s|$)`)
 )
 
 func DefaultRelaunchGuardFile() string {
@@ -113,11 +126,8 @@ func ParseDarwinHostProcs(stdout string, allowStable, allowInsiders bool) []Host
 			continue
 		}
 		cmd := m[3]
-		if nonHostCmdRe.MatchString(cmd) {
-			continue
-		}
 		am := darwinAppRe.FindStringSubmatch(cmd)
-		if am == nil {
+		if am == nil || nonHostExeRe.MatchString(am[0]) || hasInternalChildArgs(strings.Fields(cmd[len(am[0]):])) {
 			continue
 		}
 		ch := "stable"
@@ -138,6 +148,237 @@ func ParseDarwinHostProcs(stdout string, allowStable, allowInsiders bool) []Host
 		})
 	}
 	return found
+}
+
+func hasInternalChildArgs(args []string) bool {
+	for _, a := range args {
+		if strings.HasPrefix(a, "-") {
+			if nonHostSwitchRe.MatchString(a) {
+				return true
+			}
+			continue
+		}
+		if nonHostScriptRe.MatchString(a) {
+			return true
+		}
+	}
+	return false
+}
+
+// RelaunchArgs returns launch arguments with --remote-debugging-port=0 prepended
+// while preserving original user arguments and stripping any existing debug-port flags.
+func RelaunchArgs(origArgs []string) []string {
+	out := make([]string, 0, len(origArgs)+1)
+	out = append(out, "--remote-debugging-port=0")
+	for i := 0; i < len(origArgs); i++ {
+		a := origArgs[i]
+		if a == "" || strings.HasPrefix(a, "-psn_") {
+			continue
+		}
+		if a == "--remote-debugging-port" {
+			i++
+			continue
+		}
+		if strings.HasPrefix(a, "--remote-debugging-port=") {
+			continue
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+// SanitizeRelaunchEnv strips sidecar-private Antigravity/AgyTheme/Electron variables so a directly
+// spawned Antigravity host (Windows/Linux) does not inherit stale sidecar tokens, dead LS ports,
+// or PLUGIN_DATA into the new session and its integrated terminals.
+func SanitizeRelaunchEnv(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, entry := range env {
+		idx := strings.IndexByte(entry, '=')
+		if idx <= 0 {
+			out = append(out, entry)
+			continue
+		}
+		key := strings.ToUpper(entry[:idx])
+		if key == "ANTIGRAVITY_LS_ADDRESS" ||
+			key == "ANTIGRAVITY_CSRF_TOKEN" ||
+			key == "PLUGIN_DATA" ||
+			key == "ELECTRON_RUN_AS_NODE" ||
+			strings.HasPrefix(key, "ANTIGRAVITY_SIDECAR_") ||
+			strings.HasPrefix(key, "AGYTHEME_") {
+			continue
+		}
+		out = append(out, entry)
+	}
+	return out
+}
+
+// SplitWindowsCommandLine splits a Windows command line following Win32 CommandLineToArgvW quoting rules.
+func SplitWindowsCommandLine(cmd string) []string {
+	var args []string
+	n := len(cmd)
+	i := 0
+	for i < n {
+		for i < n && (cmd[i] == ' ' || cmd[i] == '\t') {
+			i++
+		}
+		if i >= n {
+			break
+		}
+		var sb strings.Builder
+		inQuotes := false
+		for i < n {
+			ch := cmd[i]
+			if !inQuotes && (ch == ' ' || ch == '\t') {
+				break
+			}
+			if ch == '\\' {
+				bs := 0
+				for i < n && cmd[i] == '\\' {
+					bs++
+					i++
+				}
+				if i < n && cmd[i] == '"' {
+					sb.WriteString(strings.Repeat(`\`, bs/2))
+					if bs%2 == 1 {
+						sb.WriteByte('"')
+						i++
+					} else {
+						inQuotes = !inQuotes
+						i++
+					}
+				} else {
+					sb.WriteString(strings.Repeat(`\`, bs))
+				}
+				continue
+			}
+			if ch == '"' {
+				if inQuotes && i+1 < n && cmd[i+1] == '"' {
+					sb.WriteByte('"')
+					i += 2
+				} else {
+					inQuotes = !inQuotes
+					i++
+				}
+				continue
+			}
+			sb.WriteByte(ch)
+			i++
+		}
+		args = append(args, sb.String())
+	}
+	return args
+}
+
+func isAntigravityHostExeName(base string) (channel string, ok bool) {
+	lower := strings.ToLower(strings.TrimSpace(base))
+	switch lower {
+	case "antigravity", "antigravity.exe":
+		return "stable", true
+	case "antigravity-insiders", "antigravity - insiders", "antigravity - insiders.exe", "antigravity-insiders.exe":
+		return "insiders", true
+	default:
+		return "", false
+	}
+}
+
+func ParseWindowsHostProc(pid int, exePath, cmdLine string, elapsedSec float64, allowStable, allowInsiders bool) (HostProc, bool) {
+	if pid <= 0 || strings.TrimSpace(exePath) == "" {
+		return HostProc{}, false
+	}
+	normExe := strings.ReplaceAll(strings.TrimSpace(exePath), `\`, "/")
+	base := normExe[strings.LastIndex(normExe, "/")+1:]
+	ch, ok := isAntigravityHostExeName(base)
+	if !ok {
+		return HostProc{}, false
+	}
+	if (ch == "stable" && !allowStable) || (ch == "insiders" && !allowInsiders) {
+		return HostProc{}, false
+	}
+	argv := SplitWindowsCommandLine(cmdLine)
+	var userArgs []string
+	if len(argv) > 1 {
+		userArgs = argv[1:]
+	}
+	if hasInternalChildArgs(userArgs) {
+		return HostProc{}, false
+	}
+	return HostProc{
+		Pid:            pid,
+		Channel:        ch,
+		AppPath:        strings.TrimSpace(exePath),
+		Args:           userArgs,
+		ElapsedSec:     elapsedSec,
+		Cmd:            cmdLine,
+		HasCdpFlag:     cdpFlagRe.MatchString(cmdLine),
+		HasUpdatedFlag: updatedFlagRe.MatchString(cmdLine),
+	}, true
+}
+
+// resolveLinuxHostExe validates a Linux /proc/<pid>/exe path (and optional APPIMAGE override)
+// and returns the Antigravity channel and relaunchable executable path.
+func resolveLinuxHostExe(exePath, appImagePath string) (channel, launchExe string, ok bool) {
+	exe := strings.TrimSuffix(strings.TrimSpace(exePath), " (deleted)")
+	if exe == "" || strings.HasPrefix(exe, "/snap/") {
+		return "", "", false
+	}
+	ch, matched := isAntigravityHostExeName(filepath.Base(exe))
+	if !matched {
+		return "", "", false
+	}
+	if strings.HasPrefix(exe, "/tmp/.mount_") {
+		appImg := strings.TrimSpace(appImagePath)
+		if appImg == "" || strings.HasPrefix(appImg, "/tmp/.mount_") || strings.HasPrefix(appImg, "/snap/") {
+			return "", "", false
+		}
+		return ch, appImg, true
+	}
+	return ch, exe, true
+}
+
+func ParseLinuxProcEntry(pid int, exePath, workDir string, cmdlineRaw []byte, elapsedSec float64, allowStable, allowInsiders bool) (HostProc, bool) {
+	return ParseLinuxProcEntryWithAppImage(pid, exePath, "", workDir, cmdlineRaw, elapsedSec, allowStable, allowInsiders)
+}
+
+func ParseLinuxProcEntryWithAppImage(pid int, exePath, appImagePath, workDir string, cmdlineRaw []byte, elapsedSec float64, allowStable, allowInsiders bool) (HostProc, bool) {
+	if pid <= 0 || strings.TrimSpace(exePath) == "" || len(cmdlineRaw) == 0 {
+		return HostProc{}, false
+	}
+	ch, launchExe, ok := resolveLinuxHostExe(exePath, appImagePath)
+	if !ok {
+		return HostProc{}, false
+	}
+	if (ch == "stable" && !allowStable) || (ch == "insiders" && !allowInsiders) {
+		return HostProc{}, false
+	}
+	parts := strings.Split(string(cmdlineRaw), "\x00")
+	argv := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p != "" {
+			argv = append(argv, p)
+		}
+	}
+	if len(argv) == 0 {
+		return HostProc{}, false
+	}
+	joined := strings.Join(argv, " ")
+	var userArgs []string
+	if len(argv) > 1 {
+		userArgs = argv[1:]
+	}
+	if hasInternalChildArgs(userArgs) {
+		return HostProc{}, false
+	}
+	return HostProc{
+		Pid:            pid,
+		Channel:        ch,
+		AppPath:        launchExe,
+		Args:           userArgs,
+		WorkDir:        strings.TrimSpace(workDir),
+		ElapsedSec:     elapsedSec,
+		Cmd:            joined,
+		HasCdpFlag:     cdpFlagRe.MatchString(joined),
+		HasUpdatedFlag: updatedFlagRe.MatchString(joined),
+	}, true
 }
 
 func HasActiveConversationWalWrite(conversationsDir string, window time.Duration, now time.Time) bool {
@@ -185,6 +426,10 @@ func EvaluateColdStartDecision(proc *HostProc, hasActivePort, hasActiveWal bool,
 		if p != 0 && p == proc.Pid {
 			return RelaunchDecision{Action: "exempt", Reason: "pid-already-handled"}
 		}
+	}
+	if guard.LastRelaunchAtMs > 0 && guard.LastConfirmedAtMs < guard.LastRelaunchAtMs &&
+		nowMs-guard.LastRelaunchAtMs >= 0 && nowMs-guard.LastRelaunchAtMs < UnconfirmedRelaunchBackoffMs {
+		return RelaunchDecision{Action: "exempt", Reason: "previous-relaunch-unconfirmed"}
 	}
 	if guard.LastRelaunchAtMs > 0 && nowMs-guard.LastRelaunchAtMs >= 0 && nowMs-guard.LastRelaunchAtMs < RelaunchMinGapMs {
 		return RelaunchDecision{Action: "exempt", Reason: "min-gap-cooldown"}
@@ -237,7 +482,24 @@ func RecordRelaunchGuard(path string, prev RelaunchGuard, proc HostProc, reason 
 		}
 	}
 	next.RecentRelaunchesMs = append(next.RecentRelaunchesMs, nowMs)
-	data, err := json.MarshalIndent(next, "", "  ")
+	return writeRelaunchGuard(path, next)
+}
+
+// ConfirmRelaunchGuard marks the relaunch of oldPid as completed so later cold starts are not held back.
+func ConfirmRelaunchGuard(path string, oldPid int, nowMs float64) error {
+	if path == "" {
+		return nil
+	}
+	g := ReadRelaunchGuard(path)
+	if g.LastOldPid != oldPid || g.LastRelaunchAtMs <= 0 {
+		return nil
+	}
+	g.LastConfirmedAtMs = nowMs
+	return writeRelaunchGuard(path, g)
+}
+
+func writeRelaunchGuard(path string, g RelaunchGuard) error {
+	data, err := json.MarshalIndent(g, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -284,15 +546,28 @@ type RelaunchController struct {
 	Logf             func(format string, args ...any)
 }
 
+func hasActiveCDPPort(ep *bundle.Endpoint) bool {
+	if ep == nil {
+		return false
+	}
+	port := shared.ReadPortFromFile(ep.PortFile)
+	if port <= 0 {
+		return false
+	}
+	return len(shared.FetchTargetsFromPort(port, 250*time.Millisecond)) > 0
+}
+
 func NewRelaunchController() *RelaunchController {
 	return &RelaunchController{
-		ignored:          map[int]bool{},
-		GuardFile:        DefaultRelaunchGuardFile(),
-		ProbeCooldown:    defaultProbeCooldown,
-		Supported:        func() bool { return runtime.GOOS == "darwin" },
+		ignored:       map[int]bool{},
+		GuardFile:     DefaultRelaunchGuardFile(),
+		ProbeCooldown: defaultProbeCooldown,
+		Supported: func() bool {
+			return runtime.GOOS == "darwin" || runtime.GOOS == "linux" || runtime.GOOS == "windows"
+		},
 		Now:              time.Now,
-		Probe:            probeDarwinHostProcs,
-		HasActivePort:    func(ep *bundle.Endpoint) bool { return ep != nil && shared.ReadPortFromFile(ep.PortFile) > 0 },
+		Probe:            probeHostProcs,
+		HasActivePort:    hasActiveCDPPort,
 		ConversationsDir: defaultConversationsDir,
 		Logf:             func(format string, args ...any) { fmt.Printf(format+"\n", args...) },
 	}
@@ -311,16 +586,10 @@ func findEndpointForChannel(eps []bundle.Endpoint, ch string) *bundle.Endpoint {
 }
 
 func (r *RelaunchController) MaybeAutoRelaunch(cfg bundle.ActiveConfig, safeMode, runOnce bool) bool {
-	if r == nil || safeMode || runOnce || !cfg.Enabled || r.Spawn == nil {
+	if r == nil || safeMode || runOnce || !cfg.Enabled || !cfg.AutoRelaunch || r.Spawn == nil {
 		return false
 	}
 	if r.Supported != nil && !r.Supported() {
-		return false
-	}
-	if mode, ok := bundle.NormalizeLaunchMode(cfg.LaunchMode); ok && mode != bundle.LaunchModeAutoRelaunch {
-		return false
-	}
-	if v, ok := cfg.Modules["cdpAutoRelaunch"]; ok && !bundle.Truthy(v) {
 		return false
 	}
 
@@ -369,19 +638,22 @@ func (r *RelaunchController) MaybeAutoRelaunch(cfg bundle.ActiveConfig, safeMode
 		case "exempt":
 			r.ignored[proc.Pid] = true
 			if r.Logf != nil {
-				r.Logf("[Daemon] Skipped macOS cold-start auto-relaunch for Antigravity (%s, PID %d, uptime %.0fs): %s",
+				r.Logf("[Daemon] Skipped cold-start auto-relaunch for Antigravity (%s, PID %d, uptime %.0fs): %s",
 					proc.Channel, proc.Pid, proc.ElapsedSec, d.Reason)
 			}
 		case "relaunch":
 			r.relaunching = true
 			defer func() { r.relaunching = false }()
 			r.ignored[proc.Pid] = true
-			if err := RecordRelaunchGuard(r.GuardFile, guard, proc, d.Reason, nowMs); err != nil && r.Logf != nil {
-				r.Logf("[Daemon] Warning: failed to persist relaunch guard: %v", err)
+			if err := RecordRelaunchGuard(r.GuardFile, guard, proc, d.Reason, nowMs); err != nil {
+				if r.Logf != nil {
+					r.Logf("[Daemon] Aborting cold-start auto-relaunch for PID %d (%s): failed to persist relaunch guard: %v", proc.Pid, d.Reason, err)
+				}
+				return false
 			}
 			if err := r.Spawn(proc); err != nil {
 				if r.Logf != nil {
-					r.Logf("[Daemon] Failed to spawn macOS cold-start relaunch helper for PID %d (%s): %v", proc.Pid, d.Reason, err)
+					r.Logf("[Daemon] Failed to spawn cold-start relaunch helper for PID %d (%s): %v", proc.Pid, d.Reason, err)
 				}
 				return false
 			}

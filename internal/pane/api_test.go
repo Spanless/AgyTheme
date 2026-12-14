@@ -1,557 +1,793 @@
 package pane
 
 import (
-	"bufio"
+	"bytes"
 	"context"
-	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
-	"time"
 
 	"github.com/Spanless/AgyTheme/internal/bundle"
-	"github.com/Spanless/AgyTheme/internal/metrics"
-	"github.com/Spanless/AgyTheme/internal/shared"
-	"github.com/Spanless/AgyTheme/internal/updater"
 )
 
-func strPtr(s string) *string { return &s }
-func boolPtr(b bool) *bool    { return &b }
-
-func TestSettingsMethodsPreserveUnknownKeysAndInstalledFeatures(t *testing.T) {
-	rootDir := t.TempDir()
-	pluginDir := t.TempDir()
-	userDir := filepath.Join(rootDir, "user")
-	if err := os.MkdirAll(userDir, 0o755); err != nil {
-		t.Fatal(err)
+func TestAPIReadsDropInUserThemesAndErrors(t *testing.T) {
+	tmp := t.TempDir()
+	userThemes := filepath.Join(tmp, "user", "themes")
+	validDir := filepath.Join(userThemes, "jade")
+	brokenDir := filepath.Join(userThemes, "broken")
+	if err := os.MkdirAll(validDir, 0o755); err != nil {
+		t.Fatalf("mkdir valid: %v", err)
 	}
-	initialCfg := `{"enabled":true,"preset":"light","contextLimit":256000,"modules":{"theme":true,"i18n":true,"metrics":true,"zoomShortcuts":true}}`
-	if err := os.WriteFile(filepath.Join(userDir, "config.json"), []byte(initialCfg), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	st := bundle.InstallState{Version: "0.4.0", Features: map[string]bool{"theme": true, "i18n": false, "metrics": true, "fixes": true}}
-	if err := os.WriteFile(filepath.Join(rootDir, "state.json"), shared.MarshalPretty(st, "  "), 0o644); err != nil {
-		t.Fatal(err)
+	if err := os.MkdirAll(brokenDir, 0o755); err != nil {
+		t.Fatalf("mkdir broken: %v", err)
 	}
 
-	changed := 0
-	openedDir := ""
-	api := &API{
-		RootDir: rootDir,
-		Updater: updater.New(updater.Config{CurrentVersion: "0.4.0", PluginDir: pluginDir, RootDir: rootDir}),
-		OnConfigChanged: func() {
-			changed++
-		},
-		Doctor: func() DoctorStatus {
-			return DoctorStatus{OK: true, Summary: "运行正常 · CDP 已连接", CdpReachable: true}
-		},
-		OpenDir: func(dir string) error {
-			openedDir = dir
-			return nil
-		},
+	if err := os.WriteFile(filepath.Join(validDir, "theme.json"), []byte(`{
+  "id": "jade",
+  "name": "翠玉",
+  "subtitle": "Jade",
+  "order": 80
+}`), 0o644); err != nil {
+		t.Fatalf("write theme.json: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(validDir, "palette.json"), []byte(`{
+  "version": 2,
+  "light": {
+    "base": {
+      "surfaces": {
+        "shell": "#E7F0EC",
+        "background": "#F5FAF8",
+        "card": "#EDF5F2",
+        "popover": "#F9FCFB",
+        "secondary": "#E2ECE8",
+        "muted": "#EAF2EF",
+        "sidebarSecondary": "#DCE9E4",
+        "sidebarMuted": "#E2EEE9"
+      },
+      "ink": {
+        "foreground": "#162A24",
+        "secondary": "#334E47",
+        "muted": "#4A655D",
+        "placeholder": "#607B73"
+      },
+      "brand": {
+        "primary": "#1E6B55",
+        "primaryForeground": "#FFFFFF",
+        "accent": "#1E6B55",
+        "accentForeground": "#FFFFFF"
+      }
+    }
+  },
+  "dark": {
+    "base": {
+      "surfaces": {
+        "shell": "#0E1715",
+        "background": "#14211E",
+        "card": "#1A2B27",
+        "popover": "#1F332E",
+        "secondary": "#213631",
+        "muted": "#182824",
+        "sidebarSecondary": "#1E322D",
+        "sidebarMuted": "#162622"
+      },
+      "ink": {
+        "foreground": "#E5F2EE",
+        "secondary": "#B9D1CA",
+        "muted": "#93B0A8",
+        "placeholder": "#76938B"
+      },
+      "brand": {
+        "primary": "#6BC9AF",
+        "primaryForeground": "#0C1815",
+        "accent": "#6BC9AF",
+        "accentForeground": "#0C1815",
+        "error": "#FF9BA5"
+      }
+    }
+  }
+}`), 0o644); err != nil {
+		t.Fatalf("write palette.json: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(brokenDir, "theme.json"), []byte(`{"id":"broken","name":"Broken"}`), 0o644); err != nil {
+		t.Fatalf("write broken theme.json: %v", err)
 	}
 
-	view, err := api.SaveSettings(SettingsPatch{
-		TelemetryLayout:    strPtr("detailed"),
-		TelemetryCacheMode: strPtr("step"),
-		DynamicBackground:  boolPtr(false),
-		Modules:            map[string]bool{"metrics": false},
-	})
-	if err != nil {
-		t.Fatalf("SaveSettings: %v", err)
-	}
-	if changed != 1 {
-		t.Fatalf("expected OnConfigChanged once, got %d", changed)
-	}
-	if view.InstalledFeatures["i18n"] != false || !view.InstalledFeatures["theme"] {
-		t.Fatalf("unexpected installedFeatures: %+v", view.InstalledFeatures)
-	}
-	if view.Config.DynamicBackground {
-		t.Fatalf("ReadSettings must report dynamicBackground=false after saving it")
-	}
+	api := &API{RootDir: tmp, Source: bundle.EmbeddedSource()}
 
-	var saved map[string]any
-	if !shared.ReadJSONFile(filepath.Join(userDir, "config.json"), &saved) {
-		t.Fatal("failed reading saved config.json")
+	settings := api.ReadSettings()
+	if settings.UserThemesDir != userThemes {
+		t.Errorf("expected UserThemesDir=%q, got %q", userThemes, settings.UserThemesDir)
 	}
-	if saved["preset"] != "light" || saved["telemetryLayout"] != "detailed" || saved["telemetryCacheMode"] != "step" {
-		t.Fatalf("unexpected saved fields: %+v", saved)
-	}
-	if saved["dynamicBackground"] != false {
-		t.Fatalf("dynamicBackground not persisted: %+v", saved)
-	}
-	if saved["contextLimit"] != float64(256000) {
-		t.Fatalf("contextLimit was lost: %+v", saved)
-	}
-	savedMods := saved["modules"].(map[string]any)
-	if savedMods["zoomShortcuts"] != true || savedMods["metrics"] != false {
-		t.Fatalf("unexpected modules: %+v", savedMods)
-	}
-
-	doc := api.DoctorStatus()
-	if !doc.OK || !doc.CdpReachable {
-		t.Fatalf("unexpected DoctorStatus: %+v", doc)
-	}
-	dir, err := api.OpenUserDir()
-	if err != nil || dir != userDir || openedDir != userDir {
-		t.Fatalf("OpenUserDir: dir=%q opened=%q err=%v", dir, openedDir, err)
-	}
-}
-
-func TestLegacyStudioHTTPRoutesAreNotExposedOnSidecarPane(t *testing.T) {
-	api := &API{RootDir: t.TempDir()}
-	h := NewHandlerWithAPI(bundle.NewPanePage(bundle.EmbeddedSource()), token, api)
-
-	for _, tc := range []struct{ method, path string }{
-		{http.MethodGet, "/api/settings"},
-		{http.MethodPost, "/api/settings"},
-		{http.MethodGet, "/api/themes"},
-		{http.MethodGet, "/api/doctor"},
-		{http.MethodPost, "/api/relaunch"},
-		{http.MethodPost, "/api/update/check"},
-		{http.MethodPost, "/api/update/apply"},
-		{http.MethodGet, "/api/update/status"},
-		{http.MethodPost, "/api/rollback"},
-		{http.MethodPost, "/api/open-dir"},
-		{http.MethodGet, "/studio"},
-	} {
-		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(tc.method, tc.path, nil)
-		req.Header.Set("x-sidecar-token", token)
-		h.ServeHTTP(rec, req)
-		if rec.Code != http.StatusNotFound {
-			t.Errorf("%s %s: got %d, want 404", tc.method, tc.path, rec.Code)
+	foundJade := false
+	for _, mf := range settings.Themes {
+		if mf.ID == "jade" && mf.Source == "user" {
+			foundJade = true
 		}
 	}
-}
-
-func TestDirectMetricsAndSSEEndpoints(t *testing.T) {
-	watched := ""
-	sample := &metrics.Payload{Cid: "cid-1", CascadeID: "cid-1", HasData: true, Sig: "sig-1"}
-	api := &API{
-		RootDir:  t.TempDir(),
-		WatchCid: func(cid string) { watched = cid },
-		Metrics: func(cid string) (*metrics.Payload, bool) {
-			if cid == "cid-1" {
-				return sample, true
-			}
-			return nil, false
-		},
-		Subscribe: func() (<-chan string, func()) {
-			ch := make(chan string, 1)
-			return ch, func() {}
-		},
+	if !foundJade {
+		t.Errorf("expected jade in SettingsView.Themes")
 	}
-	h := NewHandlerWithAPI(bundle.NewPanePage(bundle.EmbeddedSource()), token, api)
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/metrics?cid=cid-1", nil)
-	req.Header.Set("x-sidecar-token", token)
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || watched != "cid-1" || !strings.Contains(rec.Body.String(), `"sig-1"`) {
-		t.Fatalf("GET /api/metrics: %d watched=%q body=%s", rec.Code, watched, rec.Body.String())
+	if len(settings.ThemeErrors) != 1 || settings.ThemeErrors[0].ID != "broken" {
+		t.Errorf("expected 1 ThemeError for broken, got %+v", settings.ThemeErrors)
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "/api/metrics/stream?cid=cid-1&token="+token, nil).WithContext(ctx)
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "text/event-stream") ||
-		!strings.Contains(rec.Body.String(), "event: metrics") {
-		t.Fatalf("GET /api/metrics/stream: %d ct=%q body=%s", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
+	themesView := api.ReadThemes()
+	if len(themesView.ThemeErrors) != 1 || themesView.ThemeErrors[0].ID != "broken" {
+		t.Errorf("expected ThemesView.ThemeErrors to report broken, got %+v", themesView.ThemeErrors)
 	}
 
-	// Empty or whitespace-only cid must be rejected with 400 before consuming an SSE slot.
-	for _, path := range []string{"/api/metrics/stream?token=" + token, "/api/metrics/stream?cid=%20%20&token=" + token} {
-		rec = httptest.NewRecorder()
-		req = httptest.NewRequest(http.MethodGet, path, nil)
-		h.ServeHTTP(rec, req)
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("GET %s: got %d, want 400", path, rec.Code)
-		}
+	if css := api.ReadThemeCSS("jade", "studio"); !strings.Contains(css, `html[data-ag-theme="jade"]`) {
+		t.Errorf("ReadThemeCSS(jade, studio) missing compiled studio CSS")
+	}
+	if preview := api.ReadStudioPreviewCSS(); !strings.Contains(preview, `.ag-st-stage[data-scene-theme="jade"]`) {
+		t.Errorf("ReadStudioPreviewCSS missing jade preview tokens")
 	}
 }
 
-func openTestStream(t *testing.T, ctx context.Context, baseURL, cid string) (*http.Response, *bufio.Reader) {
+func writeSampleJadeTheme(t *testing.T, userThemesDir string) string {
 	t.Helper()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/api/metrics/stream?cid="+cid+"&token="+token, nil)
-	if err != nil {
-		t.Fatal(err)
+	jadeDir := filepath.Join(userThemesDir, "jade")
+	if err := os.MkdirAll(jadeDir, 0o755); err != nil {
+		t.Fatalf("mkdir jade: %v", err)
 	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
+	files := map[string]string{
+		"theme.json": `{
+  "id": "jade",
+  "name": "翠玉",
+  "subtitle": "Jade",
+  "order": 80
+}`,
+		"palette.json": `{
+  "version": 2,
+  "light": {
+    "base": {
+      "surfaces": {
+        "shell": "#E7F0EC",
+        "background": "#F5FAF8",
+        "card": "#EDF5F2",
+        "popover": "#F9FCFB",
+        "secondary": "#E2ECE8",
+        "muted": "#EAF2EF",
+        "sidebarSecondary": "#DCE9E4",
+        "sidebarMuted": "#E2EEE9"
+      },
+      "ink": {
+        "foreground": "#162A24",
+        "secondary": "#334E47",
+        "muted": "#4A655D",
+        "placeholder": "#607B73"
+      },
+      "brand": {
+        "primary": "#1E6B55",
+        "primaryForeground": "#FFFFFF",
+        "accent": "#1E6B55",
+        "accentForeground": "#FFFFFF"
+      }
+    }
+  },
+  "dark": {
+    "base": {
+      "surfaces": {
+        "shell": "#0E1715",
+        "background": "#14211E",
+        "card": "#1A2B27",
+        "popover": "#1F332E",
+        "secondary": "#213631",
+        "muted": "#182824",
+        "sidebarSecondary": "#1E322D",
+        "sidebarMuted": "#162622"
+      },
+      "ink": {
+        "foreground": "#E5F2EE",
+        "secondary": "#B9D1CA",
+        "muted": "#93B0A8",
+        "placeholder": "#76938B"
+      },
+      "brand": {
+        "primary": "#6BC9AF",
+        "primaryForeground": "#0C1815",
+        "accent": "#6BC9AF",
+        "accentForeground": "#0C1815",
+        "error": "#FF9BA5"
+      }
+    }
+  }
+}`,
+		"base.css": `html[data-ag-theme="jade"] .jade-v1 { opacity: 0.99; }`,
+		"hook.js":  `return { createLiveScene: function () { return { dispose: function () {} }; } };`,
 	}
-	br := bufio.NewReader(resp.Body)
-	line, err := br.ReadString('\n')
-	if err != nil || !strings.Contains(line, "event: ping") {
-		resp.Body.Close()
-		t.Fatalf("stream %s initial event: line=%q err=%v", cid, line, err)
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(jadeDir, name), []byte(content), 0o644); err != nil {
+			t.Fatalf("write jade/%s: %v", name, err)
+		}
 	}
-	return resp, br
+	return jadeDir
 }
 
-func TestMetricsStreamEvictsOldestBeyondCap(t *testing.T) {
-	api := &API{
-		RootDir:    t.TempDir(),
-		MaxStreams: 2,
-		Subscribe: func() (<-chan string, func()) {
-			ch := make(chan string, 1)
-			return ch, func() {}
-		},
-	}
-	srv := httptest.NewServer(NewHandlerWithAPI(bundle.NewPanePage(bundle.EmbeddedSource()), token, api))
-	defer srv.Close()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	r1, br1 := openTestStream(t, ctx, srv.URL, "cid-1")
-	defer r1.Body.Close()
-	r2, _ := openTestStream(t, ctx, srv.URL, "cid-2")
-	defer r2.Body.Close()
-
-	// An empty-cid request must return 400 and must NOT evict r1 or r2.
-	badReq, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/metrics/stream?token="+token, nil)
-	badResp, err := http.DefaultClient.Do(badReq)
-	if err != nil {
-		t.Fatal(err)
-	}
-	badResp.Body.Close()
-	if badResp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("empty cid stream: got %d, want 400", badResp.StatusCode)
-	}
-
-	r3, _ := openTestStream(t, ctx, srv.URL, "cid-3")
-	defer r3.Body.Close()
-
-	rest, err := io.ReadAll(br1)
-	if err != nil {
-		t.Fatalf("reading evicted stream: %v", err)
-	}
-	if !strings.Contains(string(rest), "event: replaced") {
-		t.Fatalf("expected replaced event on evicted stream, got %q", string(rest))
-	}
-}
-
-func TestSettingsAutoUpdateDefaultsFalseAndPersists(t *testing.T) {
-	rootDir := t.TempDir()
-	api := &API{RootDir: rootDir}
-
-	view := api.ReadSettings()
-	if view.Config.AutoUpdate {
-		t.Fatalf("expected autoUpdate default false, got true")
-	}
-
-	view, err := api.SaveSettings(SettingsPatch{AutoUpdate: boolPtr(true)})
-	if err != nil {
-		t.Fatalf("SaveSettings autoUpdate=true: %v", err)
-	}
-	if !view.Config.AutoUpdate {
-		t.Fatalf("expected autoUpdate true after save")
-	}
-
-	var saved map[string]any
-	if !shared.ReadJSONFile(filepath.Join(rootDir, "user", "config.json"), &saved) || saved["autoUpdate"] != true {
-		t.Fatalf("expected autoUpdate persisted in config.json, got %+v", saved)
-	}
-}
-
-func TestThemesAndSettingsThemeSelectionMethods(t *testing.T) {
-	coreDir := t.TempDir()
-	writeTheme := func(id, name string, order int) {
-		dir := filepath.Join(coreDir, "themes", id)
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		manifest := map[string]any{
-			"id": id, "name": name, "subtitle": "sub", "description": "desc",
-			"order": order, "version": "1.0.0",
-			"accent":   map[string]string{"dark": "#111", "light": "#222"},
-			"swatches": map[string][]string{"dark": {"#111"}, "light": {"#222"}},
-		}
-		if err := os.WriteFile(filepath.Join(dir, "theme.json"), shared.MarshalPretty(manifest, "  "), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	writeTheme("washi", "宣纸朱砂", 1)
-	writeTheme("classic", "原生纯净", 4)
-
-	rootDir := t.TempDir()
-	changed := 0
-	api := &API{
-		RootDir:         rootDir,
-		Source:          bundle.DirSource(coreDir),
-		OnConfigChanged: func() { changed++ },
-	}
-
-	tv := api.ReadThemes()
-	if tv.Active != "washi" || len(tv.Themes) != 2 || tv.Themes[0].ID != "washi" || tv.Themes[1].ID != "classic" {
-		t.Fatalf("unexpected ReadThemes: %+v", tv)
-	}
-
-	if _, err := api.SaveSettings(SettingsPatch{Theme: strPtr("nonexistent")}); !errors.Is(err, ErrInvalidSettings) {
-		t.Fatalf("expected ErrInvalidSettings for unknown theme, got %v", err)
-	}
-
-	view, err := api.SaveSettings(SettingsPatch{
-		Theme:   strPtr("classic"),
-		Modules: map[string]bool{"zoomShortcuts": false, "customCss": false},
-	})
-	if err != nil || changed != 1 {
-		t.Fatalf("SaveSettings theme=classic: err=%v changed=%d", err, changed)
-	}
-	if view.Config.Theme != "classic" || len(view.Themes) != 2 {
-		t.Fatalf("unexpected settingsView theme: %+v", view)
-	}
-	if view.Config.Modules["zoomShortcuts"] || view.Config.Modules["customCss"] {
-		t.Fatalf("expected module toggles persisted, got %+v", view.Config.Modules)
-	}
-}
-
-func TestThemesCSSAPI(t *testing.T) {
-	coreDir := t.TempDir()
-	writeFile := func(rel, content string) {
-		p := filepath.Join(coreDir, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	writeTheme := func(id, name string, order int) {
-		manifest := map[string]any{
-			"id": id, "name": name, "subtitle": "sub", "description": "desc",
-			"order": order, "version": "1.0.0",
-			"accent":   map[string]string{"dark": "#111", "light": "#222"},
-			"swatches": map[string][]string{"dark": {"#111"}, "light": {"#222"}},
-		}
-		writeFile("themes/"+id+"/theme.json", string(shared.MarshalPretty(manifest, "  ")))
-		palette := map[string]any{
-			"version": 1,
-			"light": map[string]any{
-				"surfaces": map[string]string{
-					"shell": "#ECE6DA", "background": "#FAF7F0", "card": "#F3EDE2", "popover": "#FFFFFF",
-					"secondary": "#E7DFD1", "muted": "#F0EADF", "sidebarSecondary": "#E4DAC6", "sidebarMuted": "#E3DBCD",
-				},
-				"ink":   map[string]string{"foreground": "#161412", "secondary": "#3E3831", "muted": "#665E54", "placeholder": "#6E665B"},
-				"brand": map[string]string{"primary": "#B03016", "primaryForeground": "#FFFFFF", "accent": "#B03016", "accentForeground": "#FFFFFF"},
-				"extra": map[string]string{"--tok-light": id},
-			},
-			"dark": map[string]any{
-				"surfaces": map[string]string{
-					"shell": "#0C0C0E", "background": "#141417", "card": "#1D1C21", "popover": "#222127",
-					"secondary": "#28262D", "muted": "#1A191E", "sidebarSecondary": "#292220", "sidebarMuted": "#17161B",
-				},
-				"ink":   map[string]string{"foreground": "#FAF8F5", "secondary": "#DDD8D0", "muted": "#A69F95", "placeholder": "#898279"},
-				"brand": map[string]string{"primary": "#F67D62", "primaryForeground": "#12100E", "accent": "#F67D62", "accentForeground": "#12100E"},
-				"extra": map[string]string{"--tok-dark": id},
-			},
-		}
-		writeFile("themes/"+id+"/palette.json", string(shared.MarshalPretty(palette, "  ")))
-		writeFile("themes/"+id+"/base.css", `html[data-ag-theme="`+id+`"] { --craft-base: `+id+`; }`)
-		writeFile("themes/"+id+"/icons.css", `html[data-ag-theme="`+id+`"] { --craft-icons: `+id+`; }`)
-		writeFile("themes/"+id+"/telemetry.css", `html[data-ag-theme="`+id+`"] { --pane-telemetry: `+id+`; }`)
-	}
-	writeTheme("washi", "宣纸朱砂", 1)
-	writeTheme("eclipse", "日蚀暗房", 2)
-	writeTheme("classic", "原生纯净", 4)
-
-	rootDir := t.TempDir()
-	userDir := filepath.Join(rootDir, "user")
+func TestAPIMasterKillSwitchOnThemesCSS(t *testing.T) {
+	tmp := t.TempDir()
+	userDir := filepath.Join(tmp, "user")
 	if err := os.MkdirAll(userDir, 0o755); err != nil {
-		t.Fatal(err)
+		t.Fatalf("mkdir user: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(userDir, "config.json"), []byte(`{"theme":"eclipse","preset":"dark"}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	api := &API{
-		RootDir: rootDir,
-		Source:  bundle.DirSource(coreDir),
-	}
-	h := NewHandlerWithAPI(bundle.NewPanePage(bundle.EmbeddedSource()), token, api)
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/themes/css?theme=washi&scope=pane", nil)
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("unauthenticated GET /api/themes/css: got %d, want 403", rec.Code)
+	if err := os.WriteFile(filepath.Join(userDir, "config.json"), []byte(`{
+  "enabled": true,
+  "theme": "washi",
+  "preset": "dark",
+  "modules": { "theme": true }
+}`), 0o600); err != nil {
+		t.Fatalf("write config.json: %v", err)
 	}
 
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/api/themes/css?theme=washi&scope=pane", nil)
-	req.Header.Set("x-sidecar-token", token)
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != "GET" {
-		t.Fatalf("POST /api/themes/css: got %d allow=%q", rec.Code, rec.Header().Get("Allow"))
-	}
+	const tok = "test-sidecar-token"
+	src := bundle.EmbeddedSource()
+	api := &API{RootDir: tmp, Source: src}
+	handler := NewHandlerWithAPI(bundle.NewPanePage(src), tok, api)
 
-	fetchCSS := func(query string) (string, http.Header) {
+	fetchCSS := func(target string) *httptest.ResponseRecorder {
 		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, target, nil)
+		req.Header.Set("x-sidecar-token", tok)
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodGet, "/api/themes/css"+query, nil)
-		req.Header.Set("x-sidecar-token", token)
-		h.ServeHTTP(rec, req)
+		handler.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
-			t.Fatalf("GET /api/themes/css%s: status %d body=%s", query, rec.Code, rec.Body.String())
+			t.Fatalf("GET %s expected 200, got %d (%s)", target, rec.Code, rec.Body.String())
 		}
-		if ct := rec.Header().Get("Content-Type"); ct != "text/css; charset=utf-8" {
-			t.Fatalf("Content-Type=%q, want text/css; charset=utf-8", ct)
-		}
-		if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
-			t.Fatalf("Cache-Control=%q, want no-store", cc)
-		}
-		return rec.Body.String(), rec.Header()
+		return rec
 	}
 
-	paneBody, _ := fetchCSS("?theme=washi&scope=pane")
-	if !strings.Contains(paneBody, "--tok-light: washi") || !strings.Contains(paneBody, "--tok-dark: washi") ||
-		!strings.Contains(paneBody, "--pane-telemetry: washi") ||
-		strings.Contains(paneBody, "--craft-base") || strings.Contains(paneBody, "--craft-icons") {
-		t.Fatalf("unexpected pane scope CSS:\n%s", paneBody)
+	// 1. Enabled: serves active theme CSS + X-AgyTheme-Theme & X-AgyTheme-Preset headers.
+	recOn := fetchCSS("/api/themes/css?scope=pane")
+	if got := recOn.Header().Get("X-AgyTheme-Theme"); got != "washi" {
+		t.Errorf("enabled: expected X-AgyTheme-Theme=washi, got %q", got)
+	}
+	if got := recOn.Header().Get("X-AgyTheme-Preset"); got != "dark" {
+		t.Errorf("enabled: expected X-AgyTheme-Preset=dark, got %q", got)
+	}
+	if !strings.Contains(recOn.Body.String(), `html[data-ag-theme="washi"]`) {
+		t.Errorf("enabled: expected washi CSS body")
 	}
 
-	for _, sc := range []string{"studio", "tokens"} {
-		body, _ := fetchCSS("?theme=washi&scope=" + sc)
-		if !strings.Contains(body, "--tok-light: washi") || !strings.Contains(body, "--tok-dark: washi") ||
-			strings.Contains(body, "--craft-base") || strings.Contains(body, "--craft-icons") || strings.Contains(body, "--pane-telemetry") {
-			t.Fatalf("unexpected %s scope CSS:\n%s", sc, body)
-		}
+	// 2. Master kill-switch OFF (Config.Enabled == false): empty CSS & cleared headers for active dock query.
+	off := false
+	saved, err := api.SaveSettings(SettingsPatch{Enabled: &off})
+	if err != nil {
+		t.Fatalf("SaveSettings(enabled=false): %v", err)
+	}
+	if saved.Config.Enabled {
+		t.Fatal("expected Config.Enabled == false after SaveSettings")
+	}
+	recOff := fetchCSS("/api/themes/css?scope=pane")
+	if recOff.Body.Len() != 0 {
+		t.Errorf("kill-switch OFF: expected empty CSS body, got %d bytes", recOff.Body.Len())
+	}
+	if got := recOff.Header().Get("X-AgyTheme-Theme"); got != "" {
+		t.Errorf("kill-switch OFF: expected empty X-AgyTheme-Theme, got %q", got)
+	}
+	if got := recOff.Header().Get("X-AgyTheme-Preset"); got != "" {
+		t.Errorf("kill-switch OFF: expected empty X-AgyTheme-Preset, got %q", got)
 	}
 
-	for _, q := range []string{"?theme=washi&scope=host", "?theme=washi"} {
-		body, _ := fetchCSS(q)
-		if !strings.Contains(body, "--tok-light: washi") || !strings.Contains(body, "--tok-dark: washi") ||
-			!strings.Contains(body, "--craft-base: washi") || !strings.Contains(body, "--craft-icons: washi") ||
-			strings.Contains(body, "--pane-telemetry: washi") {
-			t.Fatalf("unexpected host scope CSS for %s:\n%s", q, body)
-		}
+	// Explicit ?theme= query (e.g. Studio preview) still resolves requested theme CSS.
+	recExplicit := fetchCSS("/api/themes/css?theme=washi&scope=studio")
+	if got := recExplicit.Header().Get("X-AgyTheme-Theme"); got != "washi" {
+		t.Errorf("explicit theme fetch: expected X-AgyTheme-Theme=washi, got %q", got)
+	}
+	if !strings.Contains(recExplicit.Body.String(), `html[data-ag-theme="washi"]`) {
+		t.Errorf("explicit theme fetch: expected washi studio CSS")
 	}
 
-	// Missing theme resolves to active config theme (eclipse) and emits theme/preset headers.
-	activeBody, activeHdr := fetchCSS("?scope=pane")
-	if !strings.Contains(activeBody, "--pane-telemetry: eclipse") {
-		t.Fatalf("missing theme should resolve to active config theme eclipse, got:\n%s", activeBody)
+	// 3. Re-enable master switch but turn modules.theme OFF: active dock CSS stays empty.
+	on := true
+	if _, err := api.SaveSettings(SettingsPatch{Enabled: &on, Modules: map[string]bool{"theme": false}}); err != nil {
+		t.Fatalf("SaveSettings(modules.theme=false): %v", err)
 	}
-	if activeHdr.Get("X-AgyTheme-Theme") != "eclipse" || activeHdr.Get("X-AgyTheme-Preset") != "dark" {
-		t.Fatalf("unexpected theme bootstrap headers: theme=%q preset=%q", activeHdr.Get("X-AgyTheme-Theme"), activeHdr.Get("X-AgyTheme-Preset"))
+	recModOff := fetchCSS("/api/themes/css?scope=pane")
+	if recModOff.Body.Len() != 0 {
+		t.Errorf("modules.theme OFF: expected empty CSS body, got %d bytes", recModOff.Body.Len())
 	}
-
-	fallbackBody, fallbackHdr := fetchCSS("?theme=nonexistent&scope=pane")
-	if !strings.Contains(fallbackBody, "--pane-telemetry: classic") {
-		t.Fatalf("unknown theme should fall back to classic via ResolveThemeID, got:\n%s", fallbackBody)
-	}
-	if got := fallbackHdr.Get("X-AgyTheme-Theme"); got != "classic" {
-		t.Fatalf("unknown theme X-AgyTheme-Theme=%q, want %q", got, "classic")
+	if got := recModOff.Header().Get("X-AgyTheme-Theme"); got != "" {
+		t.Errorf("modules.theme OFF: expected empty X-AgyTheme-Theme, got %q", got)
 	}
 }
 
-func assertPaneEq[T comparable](t *testing.T, label string, got, want T) {
-	t.Helper()
-	if got != want {
-		t.Fatalf("%s: got %v, want %v", label, got, want)
+func TestAPIThemeHashesMatchStudioRevisions(t *testing.T) {
+	tmp := t.TempDir()
+	jadeDir := writeSampleJadeTheme(t, filepath.Join(tmp, "user", "themes"))
+	api := &API{RootDir: tmp, Source: bundle.EmbeddedSource()}
+
+	s1 := api.ReadSettings()
+	snap1 := api.ReadStudioSnapshot()
+	h1 := s1.ThemeHashes["jade"]
+	classic1 := s1.ThemeHashes["classic"]
+	if len(h1) != 32 {
+		t.Fatalf("expected 32-char theme hash for jade, got %q", h1)
+	}
+	if snap1.Settings.ThemeHashes["jade"] != h1 {
+		t.Errorf("ReadStudioSnapshot hash mismatch: snapshot=%q vs ReadSettings=%q", snap1.Settings.ThemeHashes["jade"], h1)
+	}
+	if len(classic1) != 32 {
+		t.Fatalf("expected 32-char theme hash for builtin classic, got %q", classic1)
+	}
+
+	// Changes outside Studio still advance discovery, but not its assets.
+	if snap1.Cursor == "" {
+		t.Fatal("missing initial cursor")
+	}
+	cursor := snap1.Cursor
+	for _, file := range []string{"base.css", "telemetry.css"} {
+		if err := os.WriteFile(filepath.Join(jadeDir, file), []byte(`html[data-ag-theme="jade"] .jade-v2 { opacity: 0.95; }`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		snap, changed := api.ReadStudioSnapshotSince(cursor)
+		if !changed || snap.Cursor == cursor || len(snap.Settings.ThemeErrors) != 0 {
+			t.Fatalf("missed %s edit or invalid fixture", file)
+		}
+		cursor = snap.Cursor
+		for _, theme := range snap.Settings.Themes {
+			if snap.Settings.ThemeHashes[theme.ID] != theme.Revision || theme.Revision != s1.ThemeHashes[theme.ID] {
+				t.Errorf("%s edit leaked to %s Studio revision", file, theme.ID)
+			}
+		}
+	}
+
+	// A shared palette edit must change the Studio revision.
+	palPath := filepath.Join(jadeDir, "palette.json")
+	rawPal, err := os.ReadFile(palPath)
+	if err != nil {
+		t.Fatalf("read jade/palette.json: %v", err)
+	}
+	updatedPal := strings.Replace(string(rawPal), `"#F5FAF8"`, `"#F4FAF7"`, 1)
+	if err := os.WriteFile(palPath, []byte(updatedPal), 0o644); err != nil {
+		t.Fatalf("write jade/palette.json: %v", err)
+	}
+	s3 := api.ReadSettings()
+	h3 := s3.ThemeHashes["jade"]
+	if h3 == "" || h3 == h1 {
+		t.Errorf("expected jade ThemeHash to change after palette.json edit (before=%q after=%q)", h1, h3)
+	}
+
+	// Disabling modules.customJs strips user hook.js and updates jade hash.
+	s4, err := api.SaveSettings(SettingsPatch{Modules: map[string]bool{"customJs": false}})
+	if err != nil {
+		t.Fatalf("SaveSettings(customJs=false): %v", err)
+	}
+	h4 := s4.ThemeHashes["jade"]
+	if h4 == "" || h4 == h3 {
+		t.Errorf("expected jade ThemeHash to change when modules.customJs disables hook.js (before=%q after=%q)", h3, h4)
 	}
 }
 
-func TestSettingsDefaultsTelemetryCacheModeToSession(t *testing.T) {
-	api := &API{RootDir: t.TempDir()}
-	view := api.ReadSettings()
-	assertPaneEq(t, "default telemetryCacheMode", view.Config.TelemetryCacheMode, "session")
-	assertPaneEq(t, "default dynamicBackground", view.Config.DynamicBackground, true)
-	assertPaneEq(t, "default autoUpdate", view.Config.AutoUpdate, false)
+func TestStudioPreviewTokensSingleStyleTagEmission(t *testing.T) {
+	tmp := t.TempDir()
+	writeSampleJadeTheme(t, filepath.Join(tmp, "user", "themes"))
+
+	api := &API{RootDir: tmp, Source: bundle.EmbeddedSource()}
+	snap := api.ReadStudioSnapshot()
+	studioPage := bundle.NewStudioPage(bundle.EmbeddedSource())
+
+	pages := map[string]string{
+		"MCPBytesWithSnapshot": string(studioPage.MCPBytesWithSnapshot(snap.Source, snap.Packs, snap.PreviewCSS)),
+		"MCPBytesWithSource":   string(studioPage.MCPBytesWithSource(snap.Source)),
+	}
+
+	const previewOpenTag = `<style id="ag-studio-preview-tokens">`
+	for label, htmlDoc := range pages {
+		if got := strings.Count(htmlDoc, previewOpenTag); got != 1 {
+			t.Errorf("%s: expected exactly 1 %s tag, got %d", label, previewOpenTag, got)
+		}
+
+		idx := strings.Index(htmlDoc, previewOpenTag)
+		if idx < 0 {
+			continue
+		}
+		beforePreview := htmlDoc[:idx]
+		afterOpen := htmlDoc[idx+len(previewOpenTag):]
+		endIdx := strings.Index(afterOpen, "</style>")
+		if endIdx < 0 {
+			t.Fatalf("%s: missing closing </style> for preview tokens", label)
+		}
+		previewBlock := afterOpen[:endIdx]
+		afterPreview := afterOpen[endIdx+len("</style>"):]
+
+		if strings.Contains(beforePreview, `.ag-st-stage[data-scene-theme=`) {
+			t.Errorf("%s: base <style> must not duplicate Studio preview tokens", label)
+		}
+		if strings.Contains(afterPreview, `.ag-st-stage[data-scene-theme=`) {
+			t.Errorf("%s: inline <script>/body must not duplicate Studio preview tokens", label)
+		}
+		for _, wantRule := range []string{
+			`.ag-st-stage[data-scene-theme="jade"][data-scene-mode="light"]`,
+			`.ag-st-stage[data-scene-theme="jade"][data-scene-mode="dark"]`,
+			`.ag-st-stage[data-scene-theme="classic"][data-scene-mode="light"]`,
+			`.ag-st-stage[data-scene-theme="classic"][data-scene-mode="dark"]`,
+		} {
+			if got := strings.Count(previewBlock, wantRule); got != 1 {
+				t.Errorf("%s: expected %q once inside #ag-studio-preview-tokens, got %d", label, wantRule, got)
+			}
+		}
+	}
 }
 
-func TestSettingsLaunchModeSyncValidationAndReveal(t *testing.T) {
-	rootDir := t.TempDir()
-	var syncedModes []string
-	var revealedPath string
-	fakeLauncher := filepath.Join(rootDir, "Antigravity (AgyTheme).app")
+func TestColdPublishedCSSMatchesScopeRevision(t *testing.T) {
+	src := bundle.EmbeddedSource()
+	root := t.TempDir()
+	c := bundle.NewController(bundle.Options{RootDir: root, Source: src, SidePane: true})
+	api := &API{RootDir: root, Source: src, PublishedTheme: c.PublishedTheme}
+	handler := NewHandlerWithAPI(bundle.NewPanePage(src), "test", api)
+	// The first request intentionally precedes any explicit build.
+	for _, scope := range []string{"pane", "studio", "swarm", "host"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/themes/css?scope="+scope, nil)
+		req.Header.Set("x-sidecar-token", "test")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		p, _, ok := c.PublishedTheme("")
+		if !ok || rec.Code != http.StatusOK || rec.Header().Get("X-AgyTheme-Theme") != p.Manifest.ID {
+			t.Fatalf("%s: missing active theme", scope)
+		}
+		asset := map[string]struct{ css, revision string }{
+			"pane":   {p.PaneCSS(), p.DockRevision},
+			"studio": {p.StudioCSS(), p.StudioRevision},
+			"swarm":  {p.SwarmCSS(), p.SwarmRevision},
+			"host":   {p.HostCSS(), p.HostRevision},
+		}[scope]
+		if asset.css == "" || rec.Body.String() != asset.css || asset.revision == "" || rec.Header().Get("X-AgyTheme-Revision") != asset.revision {
+			t.Errorf("%s: wrong published body or revision", scope)
+		}
+	}
+}
+
+func TestStudioCursorUsesSnapshotConfigBytes(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "user", "config.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(theme string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(`{"theme":"`+theme+`"}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("classic")
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := &API{RootDir: root, Source: bundle.EmbeddedSource()}
+	first := api.ReadStudioSnapshot()
+	write("eclipse")
+	if err := os.Chtimes(path, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	second, changed := api.ReadStudioSnapshotSince(first.Cursor)
+	if !changed || second.Settings.Config.Theme != "eclipse" || first.Cursor == second.Cursor {
+		t.Fatal("same-size config edit with a preserved timestamp went undetected")
+	}
+	if _, changed := api.ReadStudioSnapshotSince(second.Cursor); changed {
+		t.Fatal("unchanged snapshot resent")
+	}
+}
+
+func TestFailedSaveDoesNotRevokeRollbackFactory(t *testing.T) {
+	root := t.TempDir()
+	dir := writeSampleJadeTheme(t, filepath.Join(root, "user", "themes"))
+	api := &API{RootDir: root, Source: bundle.EmbeddedSource()}
+	active := func() bundle.ThemePack {
+		t.Helper()
+		p, ok := api.ThemeSource().FindExactThemePack("jade")
+		if !ok || p.HookJS == "" {
+			t.Fatal("lost user scene")
+		}
+		return p
+	}
+	first := active()
+	if err := os.WriteFile(filepath.Join(dir, "palette.json"), []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"missing", "jade"} {
+		if name == "jade" {
+			// A directory in place of config.json forces the atomic write to fail.
+			if err := os.Mkdir(filepath.Join(root, "user", "config.json"), 0700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, err := api.SaveSettingsSnapshot(SettingsPatch{Theme: &name, Modules: map[string]bool{"customJs": false}})
+		if err == nil {
+			t.Fatalf("unexpected successful save for %s", name)
+		}
+		if name == "jade" {
+			// Move the synthetic unreadable config.json directory aside so active() checks
+			// the rollback cache rather than fail-closed corrupt-config handling.
+			cfgDir := filepath.Join(root, "user", "config.json")
+			if err := os.Rename(cfgDir, cfgDir+".removed"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if active().Manifest.Revision != first.Manifest.Revision {
+			t.Fatal("failed save changed previous published pack")
+		}
+	}
+}
+
+func TestPublishedDockRequestOutlivesTheme(t *testing.T) {
+	root := t.TempDir()
+	dir := writeSampleJadeTheme(t, filepath.Join(root, "user", "themes"))
+	src := bundle.EmbeddedSource()
+	c := bundle.NewController(bundle.Options{RootDir: root, Source: src, SidePane: true})
+	api := &API{RootDir: root, Source: src, PublishedTheme: c.PublishedTheme}
+	handler := NewHandlerWithAPI(bundle.NewPanePage(src), "test", api)
+	check := func(want string) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/api/themes/css?theme=jade&scope=pane", nil)
+		req.Header.Set("x-sidecar-token", "test")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		p, _, ok := c.PublishedTheme(want)
+		if !ok || rec.Code != 200 || rec.Header().Get("X-AgyTheme-Theme") != want || rec.Header().Get("X-AgyTheme-Revision") != p.DockRevision || rec.Body.Len() == 0 || rec.Body.String() != p.PaneCSS() {
+			t.Fatalf("expected published %s", want)
+		}
+		if got := rec.Header().Get("X-AgyTheme-Preset"); got != "" {
+			t.Fatalf("unset preset leaked header %q", got)
+		}
+	}
+	check("jade")
+	if err := os.Rename(dir, filepath.Join(root, "hidden")); err != nil {
+		t.Fatal(err)
+	}
+	c.RebuildIfNeeded()
+	check(bundle.FallbackTheme)
+	if err := os.WriteFile(filepath.Join(root, "user", "config.json"), []byte(`{"preset":"dark"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c.RebuildIfNeeded()
+	req := httptest.NewRequest(http.MethodGet, "/api/themes/css?scope=pane", nil)
+	req.Header.Set("x-sidecar-token", "test")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if got := rec.Header().Get("X-AgyTheme-Preset"); got != "dark" {
+		t.Fatalf("explicit preset header = %q, want dark", got)
+	}
+}
+
+func TestPerThemeBackdropSettingsPersistenceAndReset(t *testing.T) {
+	root := t.TempDir()
+	api := &API{RootDir: root, Source: bundle.EmbeddedSource()}
+
+	intPtr := func(v int) *int { return &v }
+	boolPtr := func(v bool) *bool { return &v }
+
+	// 1. Save independent settings for eclipse and washi.
+	v1, err := api.SaveSettings(SettingsPatch{
+		ThemeSettings: map[string]*bundle.ThemeBackdropOverride{
+			"eclipse": {Style: "immersive", ChatEdge: intPtr(38), ChatFeather: intPtr(0), ChromeBlur: intPtr(12)},
+			"washi":   {CleanChat: boolPtr(false)},
+		},
+	})
+	if err != nil {
+		t.Fatalf("SaveSettings(themeSettings): %v", err)
+	}
+	if v1.Config.ThemeSettings["eclipse"].Style != "immersive" ||
+		v1.Config.ThemeSettings["eclipse"].ChatEdge == nil || *v1.Config.ThemeSettings["eclipse"].ChatEdge != 38 ||
+		v1.Config.ThemeSettings["eclipse"].ChatFeather == nil || *v1.Config.ThemeSettings["eclipse"].ChatFeather != 0 ||
+		v1.Config.ThemeSettings["washi"].CleanChat == nil || *v1.Config.ThemeSettings["washi"].CleanChat {
+		t.Fatalf("unexpected saved themeSettings: %+v", v1.Config.ThemeSettings)
+	}
+
+	// 2. Partial merge preserves untouched fields on the same theme and leaves other themes isolated.
+	v2, err := api.SaveSettings(SettingsPatch{
+		ThemeSettings: map[string]*bundle.ThemeBackdropOverride{
+			"eclipse": {AmbientBlur: intPtr(24)},
+		},
+	})
+	if err != nil {
+		t.Fatalf("SaveSettings(partial merge): %v", err)
+	}
+	ec := v2.Config.ThemeSettings["eclipse"]
+	if ec.Style != "immersive" || ec.ChatEdge == nil || *ec.ChatEdge != 38 || ec.ChatFeather == nil || *ec.ChatFeather != 0 || ec.AmbientBlur == nil || *ec.AmbientBlur != 24 {
+		t.Fatalf("partial merge lost sibling fields: %+v", ec)
+	}
+
+	// 3. Invalid out-of-range value is rejected cleanly.
+	if _, err := api.SaveSettings(SettingsPatch{
+		ThemeSettings: map[string]*bundle.ThemeBackdropOverride{
+			"eclipse": {ChatCore: intPtr(40)},
+		},
+	}); err == nil {
+		t.Fatal("expected out-of-range chatCore to fail validation")
+	}
+	if _, err := api.SaveSettings(SettingsPatch{
+		ThemeSettings: map[string]*bundle.ThemeBackdropOverride{
+			"eclipse": {ChatFeather: intPtr(101)},
+		},
+	}); err == nil {
+		t.Fatal("expected out-of-range chatFeather to fail validation")
+	}
+
+	// 4. Null patch resets only the target theme while keeping other themes intact.
+	v3, err := api.SaveSettings(SettingsPatch{
+		ThemeSettings: map[string]*bundle.ThemeBackdropOverride{
+			"eclipse": nil,
+		},
+	})
+	if err != nil {
+		t.Fatalf("SaveSettings(reset eclipse): %v", err)
+	}
+	if _, exists := v3.Config.ThemeSettings["eclipse"]; exists {
+		t.Fatalf("reset theme still present: %+v", v3.Config.ThemeSettings)
+	}
+	if _, exists := v3.Config.ThemeSettings["washi"]; !exists {
+		t.Fatalf("resetting eclipse wiped sibling washi settings: %+v", v3.Config.ThemeSettings)
+	}
+}
+
+func TestCorruptConfigRefusedOnSaveAndFailsClosed(t *testing.T) {
+	freshRoot := t.TempDir()
+	writeSampleJadeTheme(t, filepath.Join(freshRoot, "user", "themes"))
+	freshAPI := &API{RootDir: freshRoot, Source: bundle.EmbeddedSource()}
+	if s := freshAPI.ReadSettings(); !s.Config.Enabled || !s.Config.Modules["customJs"] {
+		t.Fatalf("missing config should preserve defaults: enabled=%v customJs=%v", s.Config.Enabled, s.Config.Modules["customJs"])
+	}
+
+	cases := []struct {
+		name string
+		raw  []byte
+	}{
+		{name: "trailing_comma", raw: []byte("{\"enabled\":false,\"theme\":\"eclipse\",\"modules\":{\"customJs\":false},}\n")},
+		{name: "null_root", raw: []byte("null\n")},
+		{name: "empty_file", raw: []byte("")},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeSampleJadeTheme(t, filepath.Join(root, "user", "themes"))
+			cfgPath := filepath.Join(root, "user", "config.json")
+			if err := os.WriteFile(cfgPath, tc.raw, 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			src := bundle.EmbeddedSource()
+			api := &API{RootDir: root, Source: src}
+
+			on := true
+			theme := "washi"
+			if _, err := api.SaveSettings(SettingsPatch{Enabled: &on, Theme: &theme}); err == nil {
+				t.Fatalf("expected SaveSettings to reject corrupt config.json")
+			}
+			after, err := os.ReadFile(cfgPath)
+			if err != nil || !bytes.Equal(after, tc.raw) {
+				t.Fatalf("SaveSettings altered corrupt config.json: err=%v got=%q want=%q", err, after, tc.raw)
+			}
+
+			snap := api.ReadStudioSnapshot()
+			if snap.Settings.Config.Enabled || snap.Settings.Config.Modules["customJs"] || !snap.Source.DisableUserJS {
+				t.Fatalf("ReadStudioSnapshot failed open: enabled=%v customJs=%v disableUserJS=%v",
+					snap.Settings.Config.Enabled, snap.Settings.Config.Modules["customJs"], snap.Source.DisableUserJS)
+			}
+			for _, p := range snap.Packs {
+				if p.Manifest.ID == "jade" && (p.HookJS != "" || p.Manifest.HasScene) {
+					t.Errorf("ReadStudioSnapshot leaked jade hook.js on corrupt config")
+				}
+			}
+			if s := api.ReadSettings(); s.Config.Enabled || s.Config.Modules["customJs"] {
+				t.Errorf("ReadSettings failed open: enabled=%v customJs=%v", s.Config.Enabled, s.Config.Modules["customJs"])
+			}
+			if p, ok := api.ThemeSource().FindExactThemePack("jade"); !ok || p.HookJS != "" {
+				t.Errorf("ThemeSource leaked jade hook.js on corrupt config")
+			}
+			for _, m := range api.ReadThemes().Themes {
+				if m.ID == "jade" && m.HasScene {
+					t.Errorf("ReadThemes leaked jade HasScene on corrupt config")
+				}
+			}
+
+			const tok = "test-corrupt-token"
+			handler := NewHandlerWithAPI(bundle.NewPanePage(src), tok, api)
+			req := httptest.NewRequest(http.MethodGet, "/api/themes/css?scope=pane", nil)
+			req.Header.Set("x-sidecar-token", tok)
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK || rec.Body.Len() != 0 || rec.Header().Get("X-AgyTheme-Theme") != "" {
+				t.Errorf("/api/themes/css failed open: code=%d body=%d theme=%q",
+					rec.Code, rec.Body.Len(), rec.Header().Get("X-AgyTheme-Theme"))
+			}
+		})
+	}
+}
+
+type sseFlushRecorder struct {
+	header  http.Header
+	flushed chan struct{}
+	once    sync.Once
+}
+
+func newSSEFlushRecorder() *sseFlushRecorder {
+	return &sseFlushRecorder{header: make(http.Header), flushed: make(chan struct{})}
+}
+
+func (r *sseFlushRecorder) Header() http.Header         { return r.header }
+func (r *sseFlushRecorder) WriteHeader(int)             {}
+func (r *sseFlushRecorder) Write(p []byte) (int, error) { return len(p), nil }
+func (r *sseFlushRecorder) Flush()                      { r.once.Do(func() { close(r.flushed) }) }
+
+func TestMetricsOneShotPreservesActiveStreams(t *testing.T) {
+	const tok = "test-metrics-token"
+	var mu sync.Mutex
+	var lastWatched []string
+	watchCidCalls := 0
 
 	api := &API{
-		RootDir:  rootDir,
-		Platform: "darwin",
-		SyncLauncher: func(channel, mode string) (string, error) {
-			syncedModes = append(syncedModes, mode)
-			if mode == bundle.LaunchModeLauncher {
-				return fakeLauncher, nil
-			}
-			return "", nil
+		RootDir: t.TempDir(),
+		Source:  bundle.EmbeddedSource(),
+		WatchCid: func(cid string) {
+			mu.Lock()
+			watchCidCalls++
+			mu.Unlock()
 		},
-		FindLauncher: func(channel string) string {
-			if len(syncedModes) > 0 && syncedModes[len(syncedModes)-1] == bundle.LaunchModeLauncher {
-				return fakeLauncher
-			}
-			return ""
-		},
-		RevealLauncherFn: func(path string) error {
-			revealedPath = path
-			return nil
+		SetPaneWatched: func(cids []string) {
+			mu.Lock()
+			lastWatched = slices.Clone(cids)
+			mu.Unlock()
 		},
 	}
-
-	initial := api.ReadSettings()
-	assertPaneEq(t, "platform", initial.Platform, "darwin")
-	assertPaneEq(t, "default enabled", initial.Config.Enabled, true)
-	assertPaneEq(t, "default launchMode", initial.Config.LaunchMode, bundle.LaunchModeAutoRelaunch)
-
-	if _, err := api.SaveSettings(SettingsPatch{LaunchMode: strPtr("bogus")}); !errors.Is(err, ErrInvalidSettings) {
-		t.Fatalf("expected ErrInvalidSettings for invalid launchMode, got %v", err)
+	handler := NewHandlerWithAPI(bundle.NewPanePage(api.Source), tok, api)
+	watched := func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(lastWatched)
 	}
 
-	viewLauncher, err := api.SaveSettings(SettingsPatch{LaunchMode: strPtr(bundle.LaunchModeLauncher)})
-	if err != nil {
-		t.Fatalf("SaveSettings launchMode=launcher failed: %v", err)
-	}
-	assertPaneEq(t, "launcher enables plugin", viewLauncher.Config.Enabled, true)
-	assertPaneEq(t, "saved launchMode launcher", viewLauncher.Config.LaunchMode, bundle.LaunchModeLauncher)
-	assertPaneEq(t, "launcherPath populated", viewLauncher.LauncherPath, fakeLauncher)
+	ctxA, cancelA := context.WithCancel(context.Background())
+	reqA := httptest.NewRequest(http.MethodGet, "/api/metrics/stream?cid=cid-A", nil).WithContext(ctxA)
+	reqA.Header.Set("x-sidecar-token", tok)
+	recA := newSSEFlushRecorder()
+	doneA := make(chan struct{})
+	go func() {
+		handler.ServeHTTP(recA, reqA)
+		close(doneA)
+	}()
+	<-recA.flushed
 
-	gotPath, err := api.RevealLauncher()
-	if err != nil {
-		t.Fatalf("RevealLauncher failed: %v", err)
+	reqB := httptest.NewRequest(http.MethodGet, "/api/metrics?cid=cid-B", nil)
+	reqB.Header.Set("x-sidecar-token", tok)
+	recB := httptest.NewRecorder()
+	handler.ServeHTTP(recB, reqB)
+	if recB.Code != http.StatusOK {
+		t.Fatalf("GET /api/metrics?cid=cid-B status=%d", recB.Code)
 	}
-	assertPaneEq(t, "revealed path returned", gotPath, fakeLauncher)
-	assertPaneEq(t, "revealed path passed to OS", revealedPath, fakeLauncher)
+	mu.Lock()
+	gotWatchCidCalls := watchCidCalls
+	mu.Unlock()
+	if gotWatchCidCalls != 0 {
+		t.Errorf("expected WatchCid not to be called when SetPaneWatched is wired, got %d", gotWatchCidCalls)
+	}
+	if merged := watched(); len(merged) != 2 || !slices.Contains(merged, "cid-A") || !slices.Contains(merged, "cid-B") {
+		t.Fatalf("expected merged watched [cid-A cid-B], got %v", merged)
+	}
 
-	viewOff, err := api.SaveSettings(SettingsPatch{LaunchMode: strPtr(bundle.LaunchModeOff)})
-	if err != nil {
-		t.Fatalf("SaveSettings launchMode=off failed: %v", err)
+	cancelA()
+	<-doneA
+	if remaining := watched(); len(remaining) != 0 {
+		t.Fatalf("expected empty watched list after stream close, got %v", remaining)
 	}
-	assertPaneEq(t, "off disables plugin", viewOff.Config.Enabled, false)
-	assertPaneEq(t, "saved launchMode off", viewOff.Config.LaunchMode, bundle.LaunchModeOff)
-	assertPaneEq(t, "launcherPath cleared when off", viewOff.LauncherPath, "")
 
-	viewReopen, err := api.SaveSettings(SettingsPatch{LaunchMode: strPtr(bundle.LaunchModeAutoRelaunch)})
-	if err != nil {
-		t.Fatalf("SaveSettings launchMode=auto-relaunch failed: %v", err)
+	var fallbackCid string
+	fallbackAPI := &API{
+		RootDir:  t.TempDir(),
+		Source:   bundle.EmbeddedSource(),
+		WatchCid: func(cid string) { fallbackCid = cid },
 	}
-	assertPaneEq(t, "auto-relaunch re-enables plugin", viewReopen.Config.Enabled, true)
-	assertPaneEq(t, "saved launchMode auto-relaunch", viewReopen.Config.LaunchMode, bundle.LaunchModeAutoRelaunch)
-	assertPaneEq(t, "sync count", len(syncedModes), 3)
-	assertPaneEq(t, "first sync", syncedModes[0], bundle.LaunchModeLauncher)
-	assertPaneEq(t, "second sync", syncedModes[1], bundle.LaunchModeOff)
-	assertPaneEq(t, "third sync", syncedModes[2], bundle.LaunchModeAutoRelaunch)
-
-	// Non-darwin platforms toggle enabled cleanly without touching macOS launchers.
-	winOff := false
-	winOn := true
-	winAPI := &API{RootDir: t.TempDir(), Platform: "windows"}
-	vWinOff, err := winAPI.SaveSettings(SettingsPatch{Enabled: &winOff})
-	if err != nil {
-		t.Fatalf("windows SaveSettings enabled=false failed: %v", err)
+	fallbackHandler := NewHandlerWithAPI(bundle.NewPanePage(fallbackAPI.Source), tok, fallbackAPI)
+	reqFB := httptest.NewRequest(http.MethodGet, "/api/metrics?cid=cid-fallback", nil)
+	reqFB.Header.Set("x-sidecar-token", tok)
+	fallbackHandler.ServeHTTP(httptest.NewRecorder(), reqFB)
+	if fallbackCid != "cid-fallback" {
+		t.Fatalf("expected fallback WatchCid(cid-fallback), got %q", fallbackCid)
 	}
-	assertPaneEq(t, "windows enabled=false", vWinOff.Config.Enabled, false)
-	assertPaneEq(t, "windows launchMode omitted", vWinOff.Config.LaunchMode, "")
-	vWinOn, err := winAPI.SaveSettings(SettingsPatch{Enabled: &winOn})
-	if err != nil {
-		t.Fatalf("windows SaveSettings enabled=true failed: %v", err)
-	}
-	assertPaneEq(t, "windows enabled=true", vWinOn.Config.Enabled, true)
 }

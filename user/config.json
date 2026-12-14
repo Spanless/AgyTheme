@@ -4,8 +4,11 @@
   "theme": "washi",
   "preset": "light",
   "dynamicBackground": true,
+  "sceneResolution": "native",
+  "sceneQuality": "high",
   "telemetryLayout": "compact",
   "telemetryCacheMode": "session",
+  "autoRelaunch": false,
   "autoUpdate": false,
   "contextLimit": "auto",
   "modules": {

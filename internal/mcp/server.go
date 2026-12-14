@@ -138,8 +138,10 @@ type callToolResult struct {
 }
 
 type studioSettingsResult struct {
+	Cursor string `json:"cursor,omitempty"`
 	pane.SettingsView
-	ThemeCSS string `json:"themeCss"`
+	ThemeCSS   string `json:"themeCss,omitempty"`
+	PreviewCSS string `json:"previewCss,omitempty"`
 }
 
 // ServeStdio serves newline-delimited JSON-RPC 2.0 MCP requests on r/w until EOF.
@@ -329,14 +331,16 @@ func (s *Server) handleResourcesList() map[string]any {
 }
 
 func (s *Server) studioHTMLWithBoot() string {
-	base := string(s.studioPage().MCPBytes())
 	if s.API == nil {
-		return base
+		return string(s.studioPage().MCPBytes())
 	}
-	settings := s.API.ReadSettings()
+	snap := s.API.ReadStudioSnapshot()
+	base := string(s.studioPage().MCPBytesWithSnapshot(snap.Source, snap.Packs, snap.PreviewCSS))
+	// Preview tokens are already embedded once inside <style id="ag-studio-preview-tokens">;
+	// omit previewCss from boot payload to avoid duplicate parsing/stale override layers.
 	boot := map[string]any{
-		"settings": settings,
-		"themeCss": s.API.ReadThemeCSS(settings.Config.Theme, "studio"),
+		"settings": studioSettingsResult{SettingsView: snap.Settings, Cursor: snap.Cursor},
+		"themeCss": snap.ThemeCSS,
 	}
 	// Standard json.Marshal escapes <, >, & and line separators so inline script injection stays safe.
 	raw, err := json.Marshal(boot)
@@ -425,11 +429,47 @@ func (s *Server) handleToolsList() map[string]any {
 					"telemetryLayout":    map[string]any{"type": "string", "enum": []string{"compact", "detailed"}},
 					"telemetryCacheMode": map[string]any{"type": "string", "enum": []string{"session", "step"}},
 					"dynamicBackground":  map[string]any{"type": "boolean"},
-					"autoUpdate":         map[string]any{"type": "boolean"},
-					"launchMode":         map[string]any{"type": "string", "enum": []string{"auto-relaunch", "launcher", "off"}},
-					"modules":            map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "boolean"}},
+					"sceneResolution":    map[string]any{"type": "string", "enum": []string{"low", "medium", "high", "native"}},
+					"sceneQuality":       map[string]any{"type": "string", "enum": []string{"low", "medium", "high", "ultra"}},
+					"themeSettings": map[string]any{
+						"type": "object",
+						"additionalProperties": map[string]any{
+							"anyOf": []map[string]any{
+								{"type": "null"},
+								{
+									"type": "object",
+									"properties": map[string]any{
+										"dynamic":     map[string]any{"type": "boolean"},
+										"interactive": map[string]any{"type": "boolean"},
+										"style":       map[string]any{"type": "string", "enum": []string{"off", "soft", "scenic", "immersive"}},
+										"chrome":      map[string]any{"type": "integer", "minimum": 20, "maximum": 98},
+										"chromeBlur":  map[string]any{"type": "integer", "minimum": 0, "maximum": 24},
+										"chatCore":    map[string]any{"type": "integer", "minimum": 80, "maximum": 100},
+										"chatEdge":    map[string]any{"type": "integer", "minimum": 20, "maximum": 98},
+										"chatFeather": map[string]any{"type": "integer", "minimum": 0, "maximum": 100},
+										"ambientBlur": map[string]any{"type": "integer", "minimum": 0, "maximum": 40},
+										"edgeReveal":  map[string]any{"type": "integer", "minimum": 0, "maximum": 100},
+										"sidePanel":   map[string]any{"type": "integer", "minimum": 65, "maximum": 100},
+										"cleanChat":   map[string]any{"type": "boolean"},
+									},
+								},
+							},
+						},
+					},
+					"autoUpdate":   map[string]any{"type": "boolean"},
+					"autoRelaunch": map[string]any{"type": "boolean"},
+					"modules":      map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "boolean"}},
 				},
 			},
+			"_meta": appOnlyMeta,
+		},
+		{
+			"name":        "studio_sync_themes",
+			"description": "Check the theme catalog and return changed scene factories to Studio.",
+			"inputSchema": map[string]any{"type": "object", "properties": map[string]any{
+				"cursor": map[string]any{"type": "string"},
+				"known":  map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}},
+			}, "additionalProperties": false},
 			"_meta": appOnlyMeta,
 		},
 		{
@@ -475,13 +515,28 @@ func (s *Server) handleToolsList() map[string]any {
 		},
 		{
 			"name":        "studio_open_dir",
-			"description": "Open the AgyTheme user configuration directory in the OS file explorer.",
+			"description": "Open the AgyTheme user configuration directory (or user/themes) in the OS file explorer.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"subdir": map[string]any{
+						"type":        "string",
+						"enum":        []string{"", "themes"},
+						"description": "Optional subdirectory under user/ (e.g. 'themes').",
+					},
+				},
+			},
+			"_meta": appOnlyMeta,
+		},
+		{
+			"name":        "studio_create_launcher",
+			"description": "Create or refresh the dedicated AgyTheme launcher shortcut with --remote-debugging-port=0 without modifying original shortcuts.",
 			"inputSchema": emptySchema,
 			"_meta":       appOnlyMeta,
 		},
 		{
 			"name":        "studio_reveal_launcher",
-			"description": "Reveal the generated macOS Antigravity (AgyTheme) launcher app in Finder.",
+			"description": "Reveal the generated AgyTheme dedicated launcher shortcut in the OS file manager.",
 			"inputSchema": emptySchema,
 			"_meta":       appOnlyMeta,
 		},
@@ -530,25 +585,27 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		if strings.TrimSpace(args.Tab) == "settings" {
 			tab = "settings"
 		}
-		settings := api.ReadSettings()
-		themeCSS := api.ReadThemeCSS(settings.Config.Theme, "studio")
+		snap := api.ReadStudioSnapshot()
 		payload := map[string]any{
-			"tab":      tab,
-			"settings": settings,
-			"themeCss": themeCSS,
+			"tab":        tab,
+			"settings":   studioSettingsResult{SettingsView: snap.Settings, Cursor: snap.Cursor},
+			"themeCss":   snap.ThemeCSS,
+			"previewCss": snap.PreviewCSS,
 		}
 		// Skip CDP network probe on gallery open; Settings tab fetches doctor lazily when opened.
 		if tab == "settings" {
 			payload["doctor"] = api.DoctorStatus()
 		}
-		summary := fmt.Sprintf("AgyTheme Studio opened (theme=%s, tab=%s).", settings.Config.Theme, tab)
+		summary := fmt.Sprintf("AgyTheme Studio opened (theme=%s, tab=%s).", snap.Settings.Config.Theme, tab)
 		return structuredToolResult(payload, false, summary), nil, nil
 
 	case "studio_get_settings":
-		settings := api.ReadSettings()
+		snap := api.ReadStudioSnapshot()
 		res := studioSettingsResult{
-			SettingsView: settings,
-			ThemeCSS:     api.ReadThemeCSS(settings.Config.Theme, "studio"),
+			Cursor:       snap.Cursor,
+			SettingsView: snap.Settings,
+			ThemeCSS:     snap.ThemeCSS,
+			PreviewCSS:   snap.PreviewCSS,
 		}
 		return structuredToolResult(res, false, ""), nil, nil
 
@@ -559,16 +616,45 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 				return structuredToolResult(map[string]any{"error": "无效的请求格式"}, true, ""), nil, nil
 			}
 		}
-		settings, err := api.SaveSettings(patch)
+		snap, err := api.SaveSettingsSnapshot(patch)
 		if err != nil {
 			return structuredToolResult(map[string]any{"error": err.Error()}, true, ""), nil, nil
 		}
 		res := studioSettingsResult{
-			SettingsView: settings,
-			ThemeCSS:     api.ReadThemeCSS(settings.Config.Theme, "studio"),
+			Cursor:       snap.Cursor,
+			SettingsView: snap.Settings,
+			ThemeCSS:     snap.ThemeCSS,
+			PreviewCSS:   snap.PreviewCSS,
 		}
 		return structuredToolResult(res, false, ""), nil, nil
 
+	case "studio_sync_themes":
+		var args struct {
+			Cursor string            `json:"cursor"`
+			Known  map[string]string `json:"known"`
+		}
+		if len(p.Arguments) > 0 && json.Unmarshal(p.Arguments, &args) != nil {
+			return structuredToolResult(map[string]string{"error": "无效的请求格式"}, true, ""), nil, nil
+		}
+		snap, changed := api.ReadStudioSnapshotSince(args.Cursor)
+		if !changed {
+			return structuredToolResult(map[string]string{"cursor": snap.Cursor}, false, "unchanged"), nil, nil
+		}
+		hooks := map[string]string{}
+		for _, pack := range snap.Packs {
+			m := pack.Manifest
+			if !m.HasScene || m.HookRevision == "" || args.Known[m.ID] == m.Source+":"+m.HookRevision {
+				continue
+			}
+			if m.Source == "user" && !snap.Settings.Config.Modules["customJs"] {
+				continue
+			}
+			hooks[m.ID] = pack.HookJS
+		}
+		// No script source in tool text or in the generic settings endpoint.
+		return structuredToolResult(map[string]any{
+			"cursor": snap.Cursor, "hooks": hooks, "settings": snap.Settings, "themeCss": snap.ThemeCSS, "previewCss": snap.PreviewCSS,
+		}, false, "Studio theme update"), nil, nil
 	case "studio_get_theme_css":
 		var args struct {
 			Theme string `json:"theme"`
@@ -576,14 +662,8 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		if len(p.Arguments) > 0 {
 			_ = json.Unmarshal(p.Arguments, &args)
 		}
-		tv := api.ReadThemes()
-		reqTheme := strings.TrimSpace(args.Theme)
-		resolved := tv.Active
-		if reqTheme != "" {
-			resolved = bundle.ResolveThemeIDFromManifests(reqTheme, tv.Themes)
-		}
-		css := api.ReadThemeCSS(resolved, "studio")
-		return structuredToolResult(map[string]any{"theme": resolved, "css": css}, false, ""), nil, nil
+		resolved, css, revision := api.ReadThemeAsset(args.Theme, "studio")
+		return structuredToolResult(map[string]any{"theme": resolved, "css": css, "revision": revision}, false, ""), nil, nil
 
 	case "studio_doctor":
 		return structuredToolResult(api.DoctorStatus(), false, ""), nil, nil
@@ -630,11 +710,24 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		}, false, ""), nil, func() { s.scheduleRefreshMCP(ver) }
 
 	case "studio_open_dir":
-		dir, err := api.OpenUserDir()
+		var args struct {
+			Subdir string `json:"subdir"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &args)
+		}
+		dir, err := api.OpenUserSubdir(args.Subdir)
 		if err != nil {
 			return structuredToolResult(map[string]any{"ok": false, "path": dir, "error": err.Error()}, true, ""), nil, nil
 		}
 		return structuredToolResult(map[string]any{"ok": true, "path": dir}, false, ""), nil, nil
+
+	case "studio_create_launcher":
+		p, err := api.CreateLauncher()
+		if err != nil {
+			return structuredToolResult(map[string]any{"ok": false, "path": p, "error": err.Error()}, true, ""), nil, nil
+		}
+		return structuredToolResult(map[string]any{"ok": true, "path": p}, false, ""), nil, nil
 
 	case "studio_reveal_launcher":
 		p, err := api.RevealLauncher()

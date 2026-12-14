@@ -150,7 +150,7 @@ func EnsureArgvRemoteDebugging(channel string) []ArgvResult {
 		raw := string(rawB)
 		info := shared.InspectJsoncRootObject(raw, "remote-debugging-port")
 		if info.HasRemoteDebuggingPort {
-			results = append(results, ArgvResult{Path: argvPath, Action: "already-present"})
+			results = append(results, ArgvResult{Path: argvPath, Action: argvUserOwned})
 			continue
 		}
 		if info.OpenBraceIdx != -1 && info.CloseBraceIdx > info.OpenBraceIdx {
@@ -176,10 +176,57 @@ func EnsureArgvRemoteDebugging(channel string) []ArgvResult {
 	return results
 }
 
+const argvUserOwned = "already-present"
+
+// MergeArgvOwnership folds EnsureArgvRemoteDebugging results into the previous argv ownership ledger.
+// Ownership is fixed when AgyTheme first writes or observes the port: a later "already-present"
+// sighting of a port AgyTheme created/patched must not flip it to user-owned, or uninstall keeps it.
+func MergeArgvOwnership(prev map[string]string, results []ArgvResult) map[string]string {
+	out := map[string]string{}
+	for dir, action := range prev {
+		if action == "created" || action == "patched" || action == argvUserOwned {
+			out[dir] = action
+		}
+	}
+	for _, r := range results {
+		dir := filepath.Base(filepath.Dir(r.Path))
+		if dir == "" || dir == "." {
+			continue
+		}
+		switch r.Action {
+		case "created", "patched":
+			out[dir] = r.Action
+		case argvUserOwned:
+			if _, known := out[dir]; !known {
+				out[dir] = r.Action
+			}
+		}
+	}
+	return out
+}
+
+// RetainedArgvOwnership returns the non-nil ledger that outlives a non-legacy reinstall:
+// keeping the map non-nil marks this install as ledger-tracked so later installs/uninstalls
+// never remove user-owned ports that AgyTheme did not write.
+func RetainedArgvOwnership(prev map[string]string) map[string]string {
+	out := map[string]string{}
+	for dir, action := range prev {
+		if action == argvUserOwned {
+			out[dir] = action
+		}
+	}
+	return out
+}
+
 // RemoveCdpArgv removes AgyTheme's default remote-debugging-port (9222/9223) from argv.json
-// while preserving user comments, other keys, and custom port values.
-func RemoveCdpArgv() []ArgvResult {
+// while preserving user comments, other keys, and custom port values. If the resulting file is
+// a comment-free empty JSON object (e.g. an argv.json originally created by AgyTheme), it is deleted.
+func RemoveCdpArgv(managed ...map[string]string) []ArgvResult {
 	home, _ := os.UserHomeDir()
+	var tracked map[string]string
+	if len(managed) > 0 {
+		tracked = managed[0]
+	}
 	targets := []struct {
 		dir  string
 		port int
@@ -202,8 +249,20 @@ func RemoveCdpArgv() []ArgvResult {
 		if !found {
 			continue
 		}
+		if tracked != nil && tracked[t.dir] != "created" && tracked[t.dir] != "patched" {
+			results = append(results, ArgvResult{Path: argvPath, Port: foundVal, Action: "preserved"})
+			continue
+		}
 		if !matched {
 			results = append(results, ArgvResult{Path: argvPath, Port: foundVal, Action: "preserved"})
+			continue
+		}
+		if isEmptyPlainJSONObject(next) {
+			if err := shared.MoveToTrash(argvPath); err != nil {
+				results = append(results, ArgvResult{Path: argvPath, Port: t.port, Action: "skipped", Error: err.Error()})
+				continue
+			}
+			results = append(results, ArgvResult{Path: argvPath, Port: t.port, Action: "deleted"})
 			continue
 		}
 		if err := WriteFileAtomic(argvPath, []byte(next), 0o644); err != nil {
@@ -213,6 +272,14 @@ func RemoveCdpArgv() []ArgvResult {
 		results = append(results, ArgvResult{Path: argvPath, Port: t.port, Action: "removed"})
 	}
 	return results
+}
+
+func isEmptyPlainJSONObject(s string) bool {
+	trimmed := strings.TrimSpace(shared.StripUtf8Bom(s))
+	if len(trimmed) < 2 || trimmed[0] != '{' || trimmed[len(trimmed)-1] != '}' {
+		return false
+	}
+	return strings.TrimSpace(trimmed[1:len(trimmed)-1]) == ""
 }
 
 func onlySpacesTabs(s string) bool {

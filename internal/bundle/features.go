@@ -20,7 +20,7 @@ var FeatureGroups = []FeatureGroup{
 		ID:                "theme",
 		ConfigKeys:        []string{"theme"},
 		CoreFiles:         []string{"styles/00-base.css", "runtime/20-theme-sync.js", "runtime/22-icon-tagger.js"},
-		OptionalCoreFiles: []string{"styles/10-theme-skeleton.css", "styles/20-scene-art.css", "styles/25-icons.css", "runtime/24-live-scene.js"},
+		OptionalCoreFiles: []string{"styles/10-theme-skeleton.css", "styles/20-scene-art.css", "styles/25-icons.css", "runtime/23-live-scene-gl.js", "runtime/23-live-scene-worker.js", "runtime/24-live-scene.js"},
 		CorePrefixes:      []string{"themes/"},
 		Aliases:           []string{"theme", "style", "styles", "css", "dark", "light"},
 	},

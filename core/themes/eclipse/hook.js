@@ -22,6 +22,13 @@ if (typeof createLiveScene !== 'function') {
 
 var DARK_FRAGMENT = [
   'mat2 r2(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }',
+  'const mat2 R031 = mat2(0.95233357, -0.30505864, 0.30505864, 0.95233357);',
+  'float fbm3(vec2 p){',
+  '  float a = 0.5, s = 0.0;',
+  '  for(int i = 0; i < 3; i++){ s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; }',
+  '  return s + 0.046875;',
+  '}',
+  'float fbmQ(vec2 p){ return uQuality < 0.5 ? fbm3(p) : fbm(p); }',
   'vec3 starColor(float tp){',
   '  if(tp < 0.14) return vec3(0.62, 0.81, 1.00);',
   '  if(tp < 0.48) return vec3(0.95, 0.97, 1.00);',
@@ -31,35 +38,51 @@ var DARK_FRAGMENT = [
   'vec3 starSharp(vec2 p, float cell, float seed, float dens, float minSig, float maxSig, float magPow, float brightScale, float t){',
   '  vec2 g = p / cell, id = floor(g), f = g - id;',
   '  vec3 acc = vec3(0.0);',
-  '  float aaFloor = 0.32 / max(uDpr * 0.72, 0.82);',
+  '  float px = 1.0 / max(uDpr, 0.25);',
+  '  float hiTight = uDpr > 1.0 ? pow(1.0 / uDpr, 0.62) : 1.0;',
+  '  float aaFloor = 0.40 * px;',
+  '  float maxR = max(aaFloor, maxSig * hiTight) * 6.5;',
+  '  float maxR2 = maxR * maxR;',
   '  for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){',
   '    vec2 c = id + vec2(float(i), float(j));',
   '    if(h12(c + seed) > dens) continue;',
   '    vec2 dp = (f - vec2(float(i), float(j)) - (0.14 + 0.72 * h22(c + seed * 1.37))) * cell;',
   '    float d2 = dot(dp, dp);',
+  '    if(d2 > maxR2) continue;',
   '    float b = pow(max(h12(c * 2.13 + seed * 0.71), 1e-5), magPow);',
-  '    float sig = max(aaFloor, mix(minSig, maxSig, b));',
+  '    float sig0 = mix(minSig, maxSig, b) * hiTight;',
+  '    float sig = max(aaFloor, sig0);',
+  '    float eNorm = clamp(sqrt(sig0 / sig), 0.52, 1.0);',
   '    float core = exp(-d2 / (sig * sig));',
   '    float halo = exp(-d2 / ((sig * 2.5) * (sig * 2.5))) * (0.010 + 0.09 * b);',
   '    float twink = 0.92 + 0.08 * sin(t * (1.1 + 2.1 * h12(c + 5.1)) + h12(c) * 6.283);',
-  '    acc += starColor(h12(c * 3.71 + seed)) * (core + halo) * (0.0028 + brightScale * b) * twink;',
+  '    acc += starColor(h12(c * 3.71 + seed)) * (core + halo) * (0.0028 + brightScale * b) * eNorm * twink;',
   '  }',
   '  return acc;',
   '}',
   'vec3 starHero(vec2 p, float cell, float seed, float dens, float t){',
   '  vec2 g = p / cell, id = floor(g), f = g - id;',
   '  vec3 acc = vec3(0.0);',
+  '  float px = 1.0 / max(uDpr, 0.25);',
+  '  float hiTight = uDpr > 1.0 ? pow(1.0 / uDpr, 0.55) : 1.0;',
+  '  float coreSig0 = 0.38 * hiTight;',
+  '  float coreSig = max(0.42 * px, coreSig0);',
+  '  float coreNorm = clamp(sqrt(coreSig0 / coreSig), 0.58, 1.0);',
+  '  float spSharp = clamp(3.1 / max(0.55 * px, hiTight), 1.9, 5.2);',
+  '  float spBoost = uQuality > 2.5 ? 1.12 : 1.0;',
   '  for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){',
   '    vec2 c = id + vec2(float(i), float(j));',
   '    if(h12(c + seed) > dens) continue;',
   '    vec2 dp = (f - vec2(float(i), float(j)) - (0.20 + 0.60 * h22(c + seed * 1.91))) * cell;',
   '    float d2 = dot(dp, dp);',
+  '    if(d2 > 1800.0) continue;',
   '    float b = 0.40 + 0.60 * h12(c * 1.73 + seed);',
-  '    float core = exp(-d2 / (0.38 * 0.38)) * 2.2 * b;',
-  '    float bloom = exp(-d2 / (2.0 * 2.0)) * 0.11 * b + exp(-d2 / (6.5 * 6.5)) * 0.014 * b;',
-  '    vec2 rd = r2(0.31) * dp;',
+  '    float core = exp(-d2 / (coreSig * coreSig)) * 2.2 * b * coreNorm;',
+  '    float bloom = exp(-d2 / (2.0 * 2.0)) * 0.11 * b;',
+  '    if(uQuality >= 0.5) bloom += exp(-d2 / (6.5 * 6.5)) * 0.014 * b;',
+  '    vec2 rd = R031 * dp;',
   '    float spL = 5.5 + 7.2 * b;',
-  '    float spikes = (exp(-abs(rd.y) * 3.1 - abs(rd.x) / (spL * 0.34)) + exp(-abs(rd.x) * 3.1 - abs(rd.y) / (spL * 0.34))) * 0.26 * b * exp(-d2 / (spL * spL * 1.5));',
+  '    float spikes = (exp(-abs(rd.y) * spSharp - abs(rd.x) / (spL * 0.34)) + exp(-abs(rd.x) * spSharp - abs(rd.y) / (spL * 0.34))) * 0.26 * spBoost * b * exp(-d2 / (spL * spL * 1.5));',
   '    float twink = 0.90 + 0.10 * sin(t * 1.3 + h12(c * 4.3) * 6.283);',
   '    vec3 tint = starColor(h12(c * 5.17 + seed));',
   '    acc += (mix(tint, vec3(1.0), 0.74) * core + tint * (bloom + spikes)) * twink;',
@@ -68,22 +91,22 @@ var DARK_FRAGMENT = [
   '}',
   'void main(){',
   '  vec2 R = uRes / uDpr, P = agFragCoord() / uDpr, uv = vUv;',
-  '  float asp = R.x / R.y, t = uTime;',
+  '  float asp = R.x / max(R.y, 1.0), t = uTime;',
   '  vec2 par = (uMouse - 0.5) * uAct;',
   '  vec3 col = mix(vec3(0.0004, 0.0007, 0.0018), vec3(0.0009, 0.0015, 0.0036), smoothstep(0.0, 1.0, uv.y * 0.55 + (1.0 - uv.x) * 0.45));',
   '  vec2 piv = vec2(0.2 * R.x, 2.4 * R.y);',
   '  vec2 Ps = piv + r2(t * 0.00024) * (P - piv) + par * 3.2;',
-  '  vec2 pN = Ps / R.y;',
+  '  vec2 pN = Ps / max(R.y, 1.0);',
   '  vec2 g0 = vec2(0.02 * asp, 0.22), g1 = vec2(0.92 * asp, 1.02);',
   '  vec2 gd = normalize(g1 - g0), gn = vec2(-gd.y, gd.x);',
   '  float along = dot(pN - g0, gd) / length(g1 - g0), across = dot(pN - g0, gn);',
   '  vec2 gCoord = vec2(along * 3.1, across * 3.8);',
-  '  vec2 warp = vec2(fbm(gCoord * 1.45 + vec2(1.2, 3.4)), fbm(gCoord * 1.45 + vec2(5.7, 2.1))) - 0.5;',
+  '  vec2 warp = vec2(fbmQ(gCoord * 1.45 + vec2(1.2, 3.4)), fbmQ(gCoord * 1.45 + vec2(5.7, 2.1))) - 0.5;',
   '  float gW = across + warp.y * 0.16;',
   '  float bandWide = exp(-gW * gW / (0.24 * 0.24)), bandCore = exp(-gW * gW / (0.095 * 0.095));',
-  '  float cloud1 = fbm(gCoord * 1.85 + warp * 1.15), cloud2 = fbm(gCoord * 4.3 - warp * 0.85 + vec2(2.8, 7.1));',
+  '  float cloud1 = fbmQ(gCoord * 1.85 + warp * 1.15), cloud2 = fbmQ(gCoord * 4.3 - warp * 0.85 + vec2(2.8, 7.1));',
   '  float starCloud = clamp(cloud1 * 0.62 + cloud2 * 0.48, 0.0, 1.0);',
-  '  float darkRift = smoothstep(0.42, 0.69, fbm(vec2(along * 6.8 + warp.x * 1.5, gW * 13.5 + warp.y * 1.6) + vec2(4.1, 1.9))) * exp(-gW * gW / (0.072 * 0.072));',
+  '  float darkRift = smoothstep(0.42, 0.69, fbmQ(vec2(along * 6.8 + warp.x * 1.5, gW * 13.5 + warp.y * 1.6) + vec2(4.1, 1.9))) * exp(-gW * gW / (0.072 * 0.072));',
   '  float curD = length((uv - uMouse) * vec2(asp, 1.0));',
   '  float gazeReveal = 1.0 + uAct * 0.65 * exp(-curD * curD / (0.20 * 0.20));',
   '  vec3 outerNeb = vec3(0.0085, 0.0170, 0.0420) * bandWide * (0.35 + 0.80 * cloud1);',
@@ -95,61 +118,95 @@ var DARK_FRAGMENT = [
   '  vec2 cc = (uv - vec2(0.55, 0.52)) * vec2(asp * 0.9, 1.15);',
   '  float centerCalm = exp(-dot(cc, cc) * 4.4);',
   '  float dustOcc = 1.0 - darkRift * 0.90;',
-  '  vec3 stars = starSharp(Ps, 5.5, 13.0, (0.010 + 0.20 * bandCore * starCloud) * dustOcc, 0.32, 0.42, 8.2, 0.60, t) * (1.0 - 0.40 * centerCalm) * gazeReveal;',
-  '  stars += starSharp(Ps + par * 2.2, 17.0, 39.0, 0.052 * (0.48 + 0.70 * bandWide) * dustOcc, 0.34, 0.48, 6.4, 1.25, t);',
-  '  stars += starSharp(Ps + par * 4.0, 46.0, 77.0, 0.078 * dustOcc, 0.38, 0.54, 4.8, 1.90, t);',
-  '  stars += starHero(Ps + par * 5.5, 104.0, 119.0, 0.14 * dustOcc, t);',
-  '  col += stars;',
-  '  vec3 L = normalize(vec3(-0.78, 0.48, -0.40));',
-  '  L.xz = r2((uMouse.x - 0.5) * 0.35 * uAct) * L.xz; L.yz = r2((uMouse.y - 0.5) * 0.25 * uAct) * L.yz;',
+  '  vec3 L = vec3(-0.7805, 0.4803, -0.4003);',
+  '  if(uAct > 0.001){ L.xz = r2((uMouse.x - 0.5) * 0.35 * uAct) * L.xz; L.yz = r2((uMouse.y - 0.5) * 0.25 * uAct) * L.yz; }',
   // Anchor by the short side: the limb must stay clear of the centred greeting on narrow windows.
   '  float Rp = 0.55 * R.y * clamp(asp / 1.45, 0.72, 1.0);',
   '  vec2 C = vec2(max(0.95 * R.x, 0.76 * R.x + 0.104 * R.y), 0.03 * R.y) + par * 14.0;',
   '  vec2 q = (P - C) / Rp;',
-  '  float rr = dot(q, q), rl = sqrt(rr), pz = sqrt(max(1.0 - rr, 0.0));',
-  '  vec3 nR = normalize(vec3(0.208, 0.978, 0.035));',
-  '  float rz = -(nR.x * q.x + nR.y * q.y) / nR.z;',
-  '  vec3 rp = vec3(q, rz); float rd = length(rp);',
-  '  float ring = smoothstep(1.46, 1.52, rd) * (1.0 - smoothstep(2.26, 2.36, rd)) * smoothstep(0.0, 0.024, abs(rd - 1.93)) * (0.78 + 0.22 * smoothstep(0.0, 0.012, abs(rd - 2.21))) * clamp(0.42 + 0.38 * vn(vec2(rd * 34.0, 1.3)) + 0.18 * sin(rd * 155.0) * 0.5 + 0.10, 0.14, 1.12);',
-  '  float ringVis = ring * (rr > 1.0 ? 1.0 : step(pz, rz));',
-  '  float rb = dot(rp, L), rc = dot(rp, rp) - 1.0, rdisc = rb * rb - rc;',
-  '  float shR = (rdisc > 0.0 && (-rb - sqrt(max(rdisc, 0.0))) > 0.0) ? 0.03 : 1.0;',
-  '  vec2 qn = q / max(rl, 1e-4);',
-  '  float dirLit = dot(qn, normalize(L.xy)), hgt = max(rl - 1.0, 0.0);',
-  '  float glareArc = smoothstep(-0.35, 0.92, dirLit);',
-  '  col *= (1.0 - clamp(exp(-hgt * 4.0) * glareArc * 0.86 + exp(-hgt * 1.6) * glareArc * 0.34, 0.0, 0.90));',
-  '  float edge = 1.0 - smoothstep(0.993, 1.0, rl), pLit = 0.0, pBand = 0.5, pShd = 0.0, pRsh = 0.0;',
-  '  if(rr < 1.0){',
-  '    vec3 N = vec3(q, pz);',
-  '    float lat = asin(clamp(dot(N, nR), -1.0, 1.0));',
-  '    vec3 e1 = normalize(vec3(nR.y, -nR.x, 0.0)), e2 = cross(nR, e1);',
-  '    float lon = atan(dot(N, e1), dot(N, e2));',
-  '    float tw = fbm(vec2(lon * 3.0 + t * 0.01, lat * 14.0)) * 1.2 + fbm(vec2(lon * 9.0 - t * 0.02, lat * 40.0)) * 0.4;',
-  '    pBand = 0.5 + 0.5 * sin(lat * 22.0 + tw * 2.4);',
-  '    float dl = dot(N, L);',
-  '    pLit = smoothstep(-0.06, 0.30, dl) * max(dl + 0.06, 0.0);',
-  '    float s = fract((t + 42.0) / 150.0);',
-  '    vec2 qs = mix(vec2(-0.93, 0.20), vec2(-0.42, 0.78), s);',
-  '    vec3 Ns = vec3(qs, sqrt(max(1.0 - dot(qs, qs), 0.0)));',
-  '    pShd = (1.0 - smoothstep(0.018, 0.030, length(N - Ns))) * sin(s * 3.14159);',
-  '    float tr = -dot(N, nR) / dot(L, nR), hrd = length(N + L * tr);',
-  '    pRsh = tr > 0.0 ? smoothstep(1.48, 1.54, hrd) * (1.0 - smoothstep(2.24, 2.34, hrd)) * 0.62 : 0.0;',
-  '    float fine = fbm(vec2(lon * 14.0 + t * 0.015 * sign(sin(lat * 11.0)), lat * 90.0));',
-  '    vec3 surf = mix(vec3(0.44, 0.34, 0.22), vec3(0.84, 0.74, 0.56), pBand) * (0.82 + 0.36 * fine);',
-  '    surf = mix(surf, vec3(0.58, 0.64, 0.70), smoothstep(0.85, 1.2, abs(lat) * 1.6) * 0.52);',
-  '    float stm = length(vec2((lon + 0.9) * 1.2, (lat + 0.32) * 4.0));',
-  '    surf = mix(surf, vec3(0.72, 0.50, 0.35), (1.0 - smoothstep(0.0, 0.35, stm)) * (0.6 + 0.4 * fbm(vec2(lon, lat) * 30.0)));',
-  '    vec3 pc = surf * pLit * vec3(1.0, 0.94, 0.84) * 2.05 * (1.0 - pShd * 0.93) * (1.0 - pRsh) * (0.65 + 0.35 * pow(max(pz, 1e-5), 0.35));',
-  '    pc += surf * 0.0016 + vec3(0.0012, 0.0022, 0.0046) * (1.0 - pz);',
-  '    pc += vec3(1.0, 0.82, 0.54) * pow(max(1.0 - pz, 1e-5), 3.2) * smoothstep(-0.30, 0.48, dl) * 0.36;',
-  '    col = mix(col, pc, edge);',
+  '  float rr = dot(q, q);',
+  '  if(rr >= 0.985){',
+  '    vec3 stars = vec3(0.0);',
+  '    if(uQuality >= 0.5){',
+  '      float dFine = uQuality < 1.5 ? 0.78 : (uQuality > 2.5 ? 1.12 : 1.0);',
+  '      stars += starSharp(Ps, 5.5, 13.0, (0.010 + 0.20 * bandCore * starCloud) * dustOcc * dFine, 0.32, 0.42, 8.2, 0.60, t) * (1.0 - 0.40 * centerCalm) * gazeReveal;',
+  '    }',
+  '    float dMid = uQuality < 0.5 ? 1.12 : 1.0;',
+  '    stars += starSharp(Ps + par * 2.2, 17.0, 39.0, 0.052 * dMid * (0.48 + 0.70 * bandWide) * dustOcc, 0.34, 0.48, 6.4, 1.25, t);',
+  '    stars += starSharp(Ps + par * 4.0, 46.0, 77.0, 0.078 * dustOcc, 0.38, 0.54, 4.8, 1.90, t);',
+  '    stars += starHero(Ps + par * 5.5, 104.0, 119.0, 0.14 * dustOcc, t);',
+  '    col += stars;',
   '  }',
-  '  float fwd = 0.5 - 0.5 * L.z;',
-  '  float rimTight = exp(-hgt * 52.0) * 0.66;',
-  '  float rimAmt = (rimTight + exp(-hgt * 12.5) * 0.078 + exp(-hgt * 3.2) * 0.013) * smoothstep(-0.42, 0.92, dirLit) * (0.45 + 0.55 * fwd) * smoothstep(0.993, 1.0, rl);',
-  '  col += mix(vec3(0.98, 0.68, 0.38), vec3(1.0, 0.89, 0.70), clamp(rimTight * 1.45, 0.0, 1.0)) * rimAmt;',
-  '  float ringWarm = (1.0 - smoothstep(1.48, 2.12, rd)) * smoothstep(-0.3, 0.8, dirLit);',
-  '  col += mix(vec3(0.58, 0.69, 0.86), vec3(1.0, 0.84, 0.60), ringWarm * 0.70) * ringVis * shR * (0.056 + 0.042 * ringWarm);',
+  '  if(rr < 7.0){',
+  '    float rl = sqrt(rr), pz = sqrt(max(1.0 - rr, 0.0));',
+  '    const vec3 nR = vec3(0.2079, 0.9775, 0.0350);',
+  '    float rz = -(nR.x * q.x + nR.y * q.y) / nR.z;',
+  '    vec3 rp = vec3(q, rz); float rd = length(rp);',
+  '    float ringVis = 0.0, shR = 1.0;',
+  '    if(rd > 1.45 && rd < 2.37){',
+  '      float ring = smoothstep(1.46, 1.52, rd) * (1.0 - smoothstep(2.26, 2.36, rd)) * smoothstep(0.0, 0.024, abs(rd - 1.93)) * (0.78 + 0.22 * smoothstep(0.0, 0.012, abs(rd - 2.21))) * clamp(0.42 + 0.38 * vn(vec2(rd * 34.0, 1.3)) + 0.18 * sin(rd * 155.0) * 0.5 + 0.10, 0.14, 1.12);',
+  '      ringVis = ring * (rr > 1.0 ? 1.0 : step(pz, rz));',
+  '      if(ringVis > 0.001){',
+  '        float rb = dot(rp, L), rc = dot(rp, rp) - 1.0, rdisc = rb * rb - rc;',
+  '        shR = (rdisc > 0.0 && (-rb - sqrt(max(rdisc, 0.0))) > 0.0) ? 0.03 : 1.0;',
+  '      }',
+  '    }',
+  '    vec2 qn = q / max(rl, 1e-4);',
+  '    float dirLit = dot(qn, normalize(L.xy)), hgt = max(rl - 1.0, 0.0);',
+  '    float glareArc = smoothstep(-0.35, 0.92, dirLit) * smoothstep(2.64, 2.15, rl);',
+  '    col *= (1.0 - clamp(exp(-hgt * 4.0) * glareArc * 0.86 + exp(-hgt * 1.6) * glareArc * 0.34, 0.0, 0.90));',
+  '    if(rr < 1.0){',
+  '      float edge = 1.0 - smoothstep(0.993, 1.0, rl);',
+  '      vec3 N = vec3(q, pz);',
+  '      float dl = dot(N, L);',
+  '      vec3 surf = vec3(0.62, 0.52, 0.38);',
+  '      vec3 pc;',
+  '      if(dl > -0.06){',
+  '        float lat = asin(clamp(dot(N, nR), -1.0, 1.0));',
+  '        const vec3 e1 = vec3(0.9781, -0.2080, 0.0);',
+  '        vec3 e2 = cross(nR, e1);',
+  '        float lon = atan(dot(N, e1), dot(N, e2));',
+  '        float tw = uQuality < 0.5 ? fbm3(vec2(lon * 3.0 + t * 0.01, lat * 14.0)) * 1.45 : (fbm(vec2(lon * 3.0 + t * 0.01, lat * 14.0)) * 1.2 + fbm(vec2(lon * 9.0 - t * 0.02, lat * 40.0)) * 0.4);',
+  '        float pBand = 0.5 + 0.5 * sin(lat * 22.0 + tw * 2.4);',
+  '        surf = mix(vec3(0.44, 0.34, 0.22), vec3(0.84, 0.74, 0.56), pBand);',
+  '        float pLit = smoothstep(-0.06, 0.30, dl) * (dl + 0.06);',
+  '        float s = fract((t + 42.0) / 150.0);',
+  '        vec2 qs = mix(vec2(-0.93, 0.20), vec2(-0.42, 0.78), s);',
+  '        vec3 Ns = vec3(qs, sqrt(max(1.0 - dot(qs, qs), 0.0)));',
+  '        float pShd = (1.0 - smoothstep(0.018, 0.030, length(N - Ns))) * sin(s * 3.14159);',
+  '        float tr = -dot(N, nR) / dot(L, nR), hrd = length(N + L * tr);',
+  '        float pRsh = tr > 0.0 ? smoothstep(1.48, 1.54, hrd) * (1.0 - smoothstep(2.24, 2.34, hrd)) * 0.62 : 0.0;',
+  '        if(uQuality >= 0.5){',
+  '          float fine = fbm(vec2(lon * 14.0 + t * 0.015 * sign(sin(lat * 11.0)), lat * 90.0));',
+  '          surf *= (0.82 + 0.36 * fine);',
+  '        }',
+  '        surf = mix(surf, vec3(0.58, 0.64, 0.70), smoothstep(0.85, 1.2, abs(lat) * 1.6) * 0.52);',
+  '        if(uQuality >= 0.5){',
+  '          float stm = length(vec2((lon + 0.9) * 1.2, (lat + 0.32) * 4.0));',
+  '          if(stm < 0.35){',
+  '            float stmTex = uQuality < 1.5 ? 0.78 : (0.6 + 0.4 * fbm(vec2(lon, lat) * 30.0));',
+  '            surf = mix(surf, vec3(0.72, 0.50, 0.35), (1.0 - smoothstep(0.0, 0.35, stm)) * stmTex);',
+  '          }',
+  '        }',
+  '        pc = surf * pLit * vec3(1.0, 0.94, 0.84) * 2.05 * (1.0 - pShd * 0.93) * (1.0 - pRsh) * (0.65 + 0.35 * pow(max(pz, 1e-5), 0.35));',
+  '      } else {',
+  '        pc = vec3(0.0);',
+  '      }',
+  '      pc += surf * 0.0016 + vec3(0.0012, 0.0022, 0.0046) * (1.0 - pz);',
+  '      if(dl > -0.30) pc += vec3(1.0, 0.82, 0.54) * pow(max(1.0 - pz, 1e-5), 3.2) * smoothstep(-0.30, 0.48, dl) * 0.36;',
+  '      col = mix(col, pc, edge);',
+  '    }',
+  '    if(rl > 0.993 && dirLit > -0.42){',
+  '      float fwd = 0.5 - 0.5 * L.z;',
+  '      float rimTight = exp(-hgt * 52.0) * 0.66;',
+  '      float rimAmt = (rimTight + exp(-hgt * 12.5) * 0.078 + exp(-hgt * 3.2) * 0.013) * smoothstep(-0.42, 0.92, dirLit) * (0.45 + 0.55 * fwd) * smoothstep(0.993, 1.0, rl);',
+  '      col += mix(vec3(0.98, 0.68, 0.38), vec3(1.0, 0.89, 0.70), clamp(rimTight * 1.45, 0.0, 1.0)) * rimAmt;',
+  '    }',
+  '    if(ringVis > 0.001){',
+  '      float ringWarm = (1.0 - smoothstep(1.48, 2.12, rd)) * smoothstep(-0.3, 0.8, dirLit);',
+  '      col += mix(vec3(0.58, 0.69, 0.86), vec3(1.0, 0.84, 0.60), ringWarm * 0.70) * ringVis * shR * (0.056 + 0.042 * ringWarm);',
+  '    }',
+  '  }',
   '  col *= mix(0.76, 1.0, 1.0 - smoothstep(0.36, 1.42, length((uv - vec2(0.42, 0.52)) * vec2(asp, 1.0))));',
   '  o = vec4(outTm(col), 1.0);',
   '}'
@@ -359,86 +416,128 @@ function eclipseFallbackCloudTex(gl) {
   return tex;
 }
 
-function eclipseGpuFor(gl) {
+function eclipseWarmup(gl) {
   if (!eclipseGpu || !gl || typeof gl.createFramebuffer !== 'function') return null;
   var R = eclipseGpu.get(gl);
-  if (!R) {
-    var ext = null;
-    try { ext = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null; } catch (e) {}
-    try {
-      var vs = gl.createShader(gl.VERTEX_SHADER);
-      gl.shaderSource(vs, CLOUD_BAKE_VS);
-      gl.compileShader(vs);
-      var fs = gl.createShader(gl.FRAGMENT_SHADER);
-      gl.shaderSource(fs, CLOUD_BAKE_FS);
-      gl.compileShader(fs);
-      var prog = gl.createProgram();
-      gl.attachShader(prog, vs);
-      gl.attachShader(prog, fs);
-      gl.linkProgram(prog);
-      R = { ready: false, ext: ext, prog: prog, vs: vs, fs: fs, tex: null };
-      eclipseGpu.set(gl, R);
-    } catch (e) {
-      R = { ready: true, ext: null, prog: null, vs: null, fs: null, tex: eclipseFallbackCloudTex(gl) };
-      eclipseGpu.set(gl, R);
-      return R;
-    }
-  }
-  if (R.ready) return R;
-  if (R.ext && !gl.getProgramParameter(R.prog, R.ext.COMPLETION_STATUS_KHR)) return false;
-  var tex = null;
+  if (R) return R;
+  var ext = null;
+  try { ext = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null; } catch (e) {}
   try {
-    var ok = gl.getProgramParameter(R.prog, gl.LINK_STATUS);
-    gl.deleteShader(R.vs);
-    gl.deleteShader(R.fs);
-    R.vs = R.fs = null;
-    if (ok) {
-      var W = 256, H = 64;
-      tex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      var fbo = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-      if (typeof gl.checkFramebufferStatus !== 'function' || gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
-        var vao = gl.createVertexArray();
-        gl.viewport(0, 0, W, H);
-        gl.useProgram(R.prog);
-        gl.bindVertexArray(vao);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.bindVertexArray(null);
-        gl.deleteVertexArray(vao);
-      } else {
-        gl.deleteTexture(tex);
-        tex = null;
-      }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.deleteFramebuffer(fbo);
-    }
-    gl.deleteProgram(R.prog);
-    R.prog = null;
+    var vs = gl.createShader(gl.VERTEX_SHADER);
+    gl.shaderSource(vs, CLOUD_BAKE_VS);
+    gl.compileShader(vs);
+    var fs = gl.createShader(gl.FRAGMENT_SHADER);
+    gl.shaderSource(fs, CLOUD_BAKE_FS);
+    gl.compileShader(fs);
+    var prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    R = { compiled: false, linkedOk: false, ext: ext, prog: prog, vs: vs, fs: fs, tex: null, w: 0, h: 0 };
+    eclipseGpu.set(gl, R);
   } catch (e) {
+    R = { compiled: true, linkedOk: false, ext: null, prog: null, vs: null, fs: null, tex: eclipseFallbackCloudTex(gl), w: 1, h: 1 };
+    eclipseGpu.set(gl, R);
+  }
+  return R;
+}
+
+function eclipseCloudDims(quality) {
+  var q = typeof quality === 'number' ? quality : 2;
+  if (q <= 0) return [128, 32];
+  if (q === 1) return [256, 64];
+  if (q === 2) return [512, 128];
+  return [1024, 256];
+}
+
+function eclipseGpuFor(gl, quality) {
+  var R = eclipseWarmup(gl);
+  if (!R) return null;
+  if (!R.compiled) {
+    if (R.ext && !gl.getProgramParameter(R.prog, R.ext.COMPLETION_STATUS_KHR)) return false;
+    try {
+      R.linkedOk = Boolean(gl.getProgramParameter(R.prog, gl.LINK_STATUS));
+      if (R.vs) gl.deleteShader(R.vs);
+      if (R.fs) gl.deleteShader(R.fs);
+      R.vs = R.fs = null;
+      if (!R.linkedOk) {
+        if (R.prog) gl.deleteProgram(R.prog);
+        R.prog = null;
+      }
+    } catch (e) {
+      try { if (R.vs) gl.deleteShader(R.vs); } catch (err) {}
+      try { if (R.fs) gl.deleteShader(R.fs); } catch (err) {}
+      try { if (R.prog) gl.deleteProgram(R.prog); } catch (err) {}
+      R.vs = R.fs = R.prog = null;
+      R.linkedOk = false;
+    }
+    R.compiled = true;
+  }
+  var dims = eclipseCloudDims(quality);
+  var W = dims[0];
+  var H = dims[1];
+  if (R.tex && R.w === W && R.h === H) return R;
+  if (!R.linkedOk || !R.prog) {
+    if (!R.tex) R.tex = eclipseFallbackCloudTex(gl);
+    R.w = W;
+    R.h = H;
+    return R;
+  }
+  var tex = null;
+  var fbo = null;
+  var vao = null;
+  try {
+    tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    if (typeof gl.checkFramebufferStatus !== 'function' || gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
+      vao = gl.createVertexArray();
+      gl.viewport(0, 0, W, H);
+      gl.useProgram(R.prog);
+      gl.bindVertexArray(vao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindVertexArray(null);
+      gl.deleteVertexArray(vao);
+      vao = null;
+    } else {
+      gl.deleteTexture(tex);
+      tex = null;
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fbo);
+    fbo = null;
+  } catch (e) {
+    if (vao) { try { gl.deleteVertexArray(vao); } catch (err) {} }
+    if (fbo) {
+      try { gl.bindFramebuffer(gl.FRAMEBUFFER, null); } catch (err) {}
+      try { gl.deleteFramebuffer(fbo); } catch (err) {}
+    }
     if (tex) {
       try { gl.deleteTexture(tex); } catch (err) {}
       tex = null;
     }
-    try { if (R.vs) gl.deleteShader(R.vs); } catch (err) {}
-    try { if (R.fs) gl.deleteShader(R.fs); } catch (err) {}
-    try { if (R.prog) gl.deleteProgram(R.prog); } catch (err) {}
-    R.vs = R.fs = R.prog = null;
   }
-  R.tex = tex || eclipseFallbackCloudTex(gl);
-  R.ready = true;
+  if (tex) {
+    if (R.tex) { try { gl.deleteTexture(R.tex); } catch (e) {} }
+    R.tex = tex;
+  } else if (!R.tex) {
+    R.tex = eclipseFallbackCloudTex(gl);
+  }
+  R.w = W;
+  R.h = H;
   return R;
 }
 
 function eclipsePrepass(gl, frame) {
   if (!eclipseGpu || !gl || frame.mode !== 'light' || frame.offscreen || typeof gl.createFramebuffer !== 'function') return null;
-  var R = eclipseGpuFor(gl);
+  var R = eclipseGpuFor(gl, frame.quality);
   if (R === false) return false;
   return R && R.tex ? { uCloud: R.tex } : null;
 }
@@ -458,8 +557,8 @@ function eclipseRelease(gl) {
 
 function buildLightScene(cw, ch, dpr, mode, kit) {
   if (mode === 'dark') return {};
-  var W = cw / Math.max(dpr, 1);
-  var H = ch / Math.max(dpr, 1);
+  var W = cw / Math.max(dpr, 0.25);
+  var H = ch / Math.max(dpr, 0.25);
   var asp = W / Math.max(H, 1);
   var Rp = Math.min(0.250, 0.192 * asp);
   var Pcx = Math.max(0.845 * asp, 0.50 * asp + Rp * 1.44);
@@ -473,11 +572,25 @@ function buildLightScene(cw, ch, dpr, mode, kit) {
     0.66
   );
 
-  var cv = kit.canvas(FIG_W, FIG_H);
+  var q = kit && typeof kit.quality === 'number' ? kit.quality : 2;
+  var texScale = kit && typeof kit.texScale === 'number' && kit.texScale > 0 ? kit.texScale : 1;
+  var texMaxPx = kit && typeof kit.texMaxPixels === 'number' && kit.texMaxPixels > 0 ? kit.texMaxPixels : 6400000;
+  var figMul = q <= 0 ? 0.75 : q === 1 ? 1.0 : q === 2 ? 1.5 : 2.0;
+  var figScale = figMul * (q <= 1 ? clampNum(texScale / (q <= 0 ? 0.72 : 0.86), 0.6, 1.25) : clampNum(texScale, 0.75, 1.25));
+  var fw = Math.max(256, Math.round(FIG_W * figScale));
+  var fh = Math.max(180, Math.round(FIG_H * figScale));
+  if (fw * fh > texMaxPx) {
+    var cap = Math.sqrt(texMaxPx / (fw * fh));
+    fw = Math.max(128, Math.round(fw * cap));
+    fh = Math.max(90, Math.round(fh * cap));
+  }
+
+  var cv = kit.canvas(fw, fh);
   var g = cv.getContext('2d');
   var s = FIG_S;
-  g.clearRect(0, 0, FIG_W, FIG_H);
+  g.clearRect(0, 0, fw, fh);
   g.save();
+  g.scale(fw / FIG_W, fh / FIG_H);
   g.translate(FIG_OX, FIG_OY);
 
   // Dawn sunrise rim light along the entire left-facing contour via offset silhouette occlusion.
@@ -530,6 +643,12 @@ var LIGHT_FRAGMENT = [
   'const float PI = 3.14159265;',
   'mat2 r2(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }',
   'vec3 srgb2lin(vec3 c){ return pow(max(c, vec3(0.0)), vec3(2.2)); }',
+  'float fbm3(vec2 p){',
+  '  float a = 0.5, s = 0.0;',
+  '  for(int i = 0; i < 3; i++){ s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; }',
+  '  return s + 0.046875;',
+  '}',
+  'float fbmQ(vec2 p){ return uQuality < 0.5 ? fbm3(p) : fbm(p); }',
 
   // Sub-pixel stars matching dark mode optics, calibrated for twilight-to-dawn sky.
   'vec3 dawnStarColor(float tp){',
@@ -540,34 +659,48 @@ var LIGHT_FRAGMENT = [
   'vec3 dawnStars(vec2 p, float cell, float seed, float dens, float magPow, float bright, float t){',
   '  vec2 g = p / cell, id = floor(g), f = g - id;',
   '  vec3 acc = vec3(0.0);',
-  '  float aaFloor = 0.42 / max(uDpr * 0.72, 0.82);',
+  '  float px = 1.0 / max(uDpr, 0.25);',
+  '  float hiTight = uDpr > 1.0 ? pow(1.0 / uDpr, 0.55) : 1.0;',
+  '  float aaFloor = 0.46 * px;',
+  '  float maxR = max(aaFloor, 0.92 * hiTight) * 7.5;',
+  '  float maxR2 = maxR * maxR;',
   '  for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){',
   '    vec2 c = id + vec2(float(i), float(j));',
   '    if(h12(c + seed) > dens) continue;',
   '    vec2 dp = (f - vec2(float(i), float(j)) - (0.14 + 0.72 * h22(c + seed * 1.37))) * cell;',
   '    float d2 = dot(dp, dp);',
+  '    if(d2 > maxR2) continue;',
   '    float b = pow(max(h12(c * 2.13 + seed * 0.71), 1e-5), magPow);',
-  '    float sig = max(aaFloor, mix(0.48, 0.92, b));',
+  '    float sig0 = mix(0.46, 0.88, b) * hiTight;',
+  '    float sig = max(aaFloor, sig0);',
+  '    float eNorm = clamp(sqrt(sig0 / sig), 0.52, 1.0);',
   '    float core = exp(-d2 / (sig * sig));',
   '    float halo = exp(-d2 / ((sig * 3.0) * (sig * 3.0))) * (0.08 + 0.26 * b);',
   '    float tw = 0.72 + 0.28 * sin(t * (0.9 + 1.8 * h12(c + 4.3)) + h12(c) * 6.283);',
-  '    acc += dawnStarColor(h12(c * 3.71 + seed)) * (core + halo) * bright * (0.22 + 0.78 * b) * tw;',
+  '    acc += dawnStarColor(h12(c * 3.71 + seed)) * (core + halo) * bright * (0.22 + 0.78 * b) * eNorm * tw;',
   '  }',
   '  return acc;',
   '}',
   'vec3 dawnHeroStars(vec2 p, float cell, float seed, float dens, float t){',
   '  vec2 g = p / cell, id = floor(g), f = g - id;',
   '  vec3 acc = vec3(0.0);',
+  '  float px = 1.0 / max(uDpr, 0.25);',
+  '  float hiTight = uDpr > 1.0 ? pow(1.0 / uDpr, 0.50) : 1.0;',
+  '  float coreSig0 = 0.85 * hiTight;',
+  '  float coreSig = max(0.50 * px, coreSig0);',
+  '  float coreNorm = clamp(sqrt(coreSig0 / coreSig), 0.60, 1.0);',
+  '  float spSharp = clamp(2.1 / max(0.55 * px, hiTight), 1.4, 3.6);',
   '  for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){',
   '    vec2 c = id + vec2(float(i), float(j));',
   '    if(h12(c + seed) > dens) continue;',
   '    vec2 dp = (f - vec2(float(i), float(j)) - (0.20 + 0.60 * h22(c + seed * 1.91))) * cell;',
   '    float d2 = dot(dp, dp);',
+  '    if(d2 > 2200.0) continue;',
   '    float b = 0.48 + 0.52 * h12(c * 1.73 + seed);',
-  '    float core = exp(-d2 / (0.85 * 0.85)) * 1.25 * b;',
+  '    float core = exp(-d2 / (coreSig * coreSig)) * 1.25 * b * coreNorm;',
   '    float bloom = exp(-d2 / (4.0 * 4.0)) * 0.24 * b;',
   '    float spL = 7.5 + 9.0 * b;',
-  '    float spikes = (exp(-abs(dp.y) * 2.1 - abs(dp.x) / (spL * 0.44)) + exp(-abs(dp.x) * 2.1 - abs(dp.y) / (spL * 0.44))) * 0.44 * b * exp(-d2 / (spL * spL * 1.6));',
+  '    float spikes = (exp(-abs(dp.y) * spSharp - abs(dp.x) / (spL * 0.44)) + exp(-abs(dp.x) * spSharp - abs(dp.y) / (spL * 0.44))) * 0.44 * b * exp(-d2 / (spL * spL * 1.6));',
   '    float tw = 0.76 + 0.24 * sin(t * 1.2 + h12(c * 4.3) * 6.283);',
   '    acc += dawnStarColor(h12(c * 5.17 + seed)) * (core + bloom + spikes) * tw;',
   '  }',
@@ -602,13 +735,15 @@ var LIGHT_FRAGMENT = [
   // Crisp multi-octave ridged alpine silhouette profile (sharp mountain crests instead of smooth hills).
   'float ridged1(float x, float ph){',
   '  float a = 0.55, s = 0.0, f = 1.0;',
+  '  int oct = uQuality < 0.5 ? 3 : (uQuality < 1.5 ? 4 : 5);',
   '  for(int i = 0; i < 5; i++){',
+  '    if(i >= oct) break;',
   '    float v = vn(vec2(x * f + ph * (1.0 + float(i) * 0.7), ph * 0.53 + float(i) * 3.1));',
   '    float r = 1.0 - abs(v * 2.0 - 1.0);',
   '    s += r * r * a;',
   '    f *= 2.12; a *= 0.47;',
   '  }',
-  '  return s;',
+  '  return s + 0.025 * float(5 - oct);',
   '}',
   'float ridgeHeight(float x, float asp, float amp, float vc, float vs, float ph){',
   '  float xn = x / max(asp, 0.01);',
@@ -633,29 +768,29 @@ var LIGHT_FRAGMENT = [
   '  col = mix(col, cUp,  smoothstep(0.38, 0.72, skyT));',
   '  col = mix(col, cZen, smoothstep(0.68, 1.00, skyT));',
 
-  // Broad warm sunrise radiance centered behind the left ridge saddle (controlled so it stays warm peach, not clipped white).
-  '  vec2 sunN = vec2((0.118 + parX * 0.010) * asp, HY - 0.012);',
+  // Broad warm sunrise radiance centered just clear of the left sidebar so crest, god rays & water glitter stay visible.
+  '  vec2 sunN = vec2((0.195 + parX * 0.010) * asp, HY - 0.012);',
   '  float dSun = length((pN - vec2(sunN.x, HY)) * vec2(0.82, 1.25));',
   '  col += srgb2lin(vec3(1.0, 0.82, 0.64)) * (0.17 * exp(-dSun * dSun / (0.44 * 0.44)) + 0.09 * exp(-dSun / 0.28));',
 
   // 2. Arching galactic Milky Way with domain-warped star clouds & filamentous absorption dust rifts.
   '  vec2 pSky = vec2(pN.x - parX * 0.008 * asp, pN.y);',
-  '  float sArch = (pSky.x - 0.44 * asp) / (0.60 * asp);',
+  '  float sArch = (pSky.x - 0.49 * asp) / (0.60 * asp);',
   '  float archY = 0.865 - 0.41 * sArch * sArch - 0.050 * sArch;',
   '  float dArchDx = (-0.82 * sArch - 0.050) / (0.60 * asp);',
   '  float across = (pSky.y - archY) / sqrt(1.0 + dArchDx * dArchDx);',
   '  vec2 gCoord = vec2(sArch * 2.5, across * 5.2);',
-  '  vec2 gWarp = vec2(fbm(gCoord * 1.35 + vec2(1.4, 3.1)), fbm(gCoord * 1.35 + vec2(5.2, 2.3))) - 0.5;',
+  '  vec2 gWarp = vec2(fbmQ(gCoord * 1.35 + vec2(1.4, 3.1)), fbmQ(gCoord * 1.35 + vec2(5.2, 2.3))) - 0.5;',
   '  float gW = across + gWarp.y * 0.095;',
   '  float bandWide = exp(-gW * gW / (0.130 * 0.130));',
   '  float bandCore = exp(-gW * gW / (0.058 * 0.058));',
-  '  float cl1 = fbm(gCoord * 1.9 + gWarp * 1.2);',
-  '  float cl2 = fbm(gCoord * 4.4 - gWarp * 0.85 + vec2(2.7, 6.4));',
+  '  float cl1 = fbmQ(gCoord * 1.9 + gWarp * 1.2);',
+  '  float cl2 = fbmQ(gCoord * 4.4 - gWarp * 0.85 + vec2(2.7, 6.4));',
   '  float starCloud = clamp(cl1 * 0.58 + cl2 * 0.52, 0.0, 1.0);',
   '  float mwMask = smoothstep(0.03, 0.32, skyT) * exp(-max(abs(sArch) - 1.18, 0.0) * 2.5);',
   '  float sagCore = exp(-pow((sArch + 0.48) / 0.24, 2.0));',
   '  vec3 mwTint = mix(vec3(0.96, 0.94, 1.00), vec3(1.00, 0.88, 0.76), clamp(0.30 + sagCore * 0.65, 0.0, 1.0));',
-  '  float riftNoise = fbm(vec2(sArch * 6.4 + gWarp.x * 1.6, gW * 18.0 + gWarp.y * 1.8) + vec2(3.9, 1.4));',
+  '  float riftNoise = fbmQ(vec2(sArch * 6.4 + gWarp.x * 1.6, gW * 18.0 + gWarp.y * 1.8) + vec2(3.9, 1.4));',
   '  float darkRift = smoothstep(0.42, 0.70, riftNoise) * exp(-gW * gW / (0.044 * 0.044)) * mwMask;',
   // Soft pocket right behind center greeting text so dark ink stays high-contrast.
   '  vec2 gc = (uv - vec2(0.50, 0.60)) * vec2(asp * 0.95, 1.35);',
@@ -675,12 +810,15 @@ var LIGHT_FRAGMENT = [
   // 4. Crisp twilight stars & shooting meteors (sparkling across upper sky and Milky Way).
   '  float starVis = smoothstep(0.08, 0.72, skyT) * (1.0 - darkRift * 0.55);',
   '  vec2 Psky = vec2((uv.x - parX * 0.008) * R.x, uv.y * R.y);',
-  '  if(!isRefl){',
-  '    col += dawnStars(Psky, 11.0, 17.0, (0.045 + 0.24 * bandCore * starCloud) * starVis, 4.2, 0.85, t) * greetCalm;',
+  '  if(!isRefl && uQuality >= 0.5){',
+  '    float dFine = uQuality < 1.5 ? 0.72 : 1.0;',
+  '    col += dawnStars(Psky, 11.0, 17.0, (0.045 + 0.24 * bandCore * starCloud) * starVis * dFine, 4.2, 0.85, t) * greetCalm;',
   '  }',
   '  col += dawnStars(Psky, 28.0, 53.0, 0.11 * (0.55 + 0.70 * bandWide) * starVis, 3.0, 1.05, t) * greetCalm;',
-  '  col += dawnHeroStars(Psky, 92.0, 97.0, 0.20 * starVis, t) * greetCalm;',
-  '  col += vec3(1.0, 0.97, 0.92) * evalMeteor(pSky, asp, t) * smoothstep(0.10, 0.45, skyT);',
+  '  if(!isRefl || uQuality >= 0.5){',
+  '    col += dawnHeroStars(Psky, 92.0, 97.0, 0.20 * starVis, t) * greetCalm;',
+  '    col += vec3(1.0, 0.97, 0.92) * evalMeteor(pSky, asp, t) * smoothstep(0.10, 0.45, skyT);',
+  '  }',
 
   // 5. Rising 3D ringed gas giant + orbiting moon & live eclipse transit shadow.
   '  float Rp = min(0.250, 0.192 * asp);',
@@ -744,10 +882,9 @@ var LIGHT_FRAGMENT = [
   '    vec3 N = vec3(q, pz);',
   '    float lat = asin(clamp(dot(N, nR), -1.0, 1.0));',
   '    float lon = atan(dot(N, e1), dot(N, e2));',
-  '    float tw = fbm(vec2(lon * 2.8 + t * 0.006, lat * 11.0)) * 1.15 + fbm(vec2(lon * 8.5 - t * 0.012, lat * 34.0)) * 0.35;',
+  '    float tw = uQuality < 0.5 ? fbm3(vec2(lon * 2.8 + t * 0.006, lat * 11.0)) * 1.40 : (fbm(vec2(lon * 2.8 + t * 0.006, lat * 11.0)) * 1.15 + fbm(vec2(lon * 8.5 - t * 0.012, lat * 34.0)) * 0.35);',
   '    float b1 = 0.5 + 0.5 * sin(lat * 18.0 + tw * 2.1);',
   '    float b2 = 0.5 + 0.5 * cos(lat * 31.0 - tw * 1.4 + 0.9);',
-  '    float fine = fbm(vec2(lon * 13.0 + t * 0.009 * sign(sin(lat * 9.0)), lat * 68.0));',
   '    vec3 cCream = srgb2lin(vec3(0.970, 0.925, 0.865));',
   '    vec3 cPeach = srgb2lin(vec3(0.905, 0.785, 0.700));',
   '    vec3 cLilac = srgb2lin(vec3(0.735, 0.715, 0.835));',
@@ -755,10 +892,18 @@ var LIGHT_FRAGMENT = [
   '    vec3 surf = mix(cPeach, cCream, b1);',
   '    surf = mix(surf, cLilac, smoothstep(0.52, 0.92, b2) * 0.44);',
   '    surf = mix(surf, cRose, smoothstep(0.62, 0.95, 1.0 - b1) * 0.28);',
-  '    surf *= (0.89 + 0.22 * fine);',
+  '    if(uQuality >= 0.5 && (!isRefl || uQuality >= 2.5)){',
+  '      float fine = fbm(vec2(lon * 13.0 + t * 0.009 * sign(sin(lat * 9.0)), lat * 68.0));',
+  '      surf *= (0.89 + 0.22 * fine);',
+  '    }',
   '    surf = mix(surf, srgb2lin(vec3(0.69, 0.70, 0.84)), smoothstep(0.82, 1.25, abs(lat) * 1.55) * 0.46);',
-  '    float stm = length(vec2((lon - 0.55) * 1.35, (lat + 0.34) * 4.2));',
-  '    surf = mix(surf, srgb2lin(vec3(0.86, 0.64, 0.59)), (1.0 - smoothstep(0.0, 0.30, stm)) * (0.55 + 0.45 * fbm(vec2(lon, lat) * 24.0)));',
+  '    if(uQuality >= 0.5 && !isRefl){',
+  '      float stm = length(vec2((lon - 0.55) * 1.35, (lat + 0.34) * 4.2));',
+  '      if(stm < 0.30){',
+  '        float stmTex = uQuality < 1.5 ? 0.74 : (0.55 + 0.45 * fbm(vec2(lon, lat) * 24.0));',
+  '        surf = mix(surf, srgb2lin(vec3(0.86, 0.64, 0.59)), (1.0 - smoothstep(0.0, 0.30, stm)) * stmTex);',
+  '      }',
+  '    }',
 
   // Ring shadow cast onto the planet cloud bands.
   '    float tr = -dot(N, nR) / dot(L, nR);',
@@ -796,7 +941,7 @@ var LIGHT_FRAGMENT = [
   '    vec3 mN = vec3(mq, sqrt(max(1.0 - mrr, 0.0)));',
   '    float mLit = smoothstep(-0.22, 0.62, dot(mN, L));',
   '    vec3 mCol = mix(srgb2lin(vec3(0.54, 0.53, 0.72)), srgb2lin(vec3(1.00, 0.98, 0.95)), mLit);',
-  '    mCol += srgb2lin(vec3(1.0, 0.89, 0.76)) * pow(1.0 - mN.z, 2.4) * smoothstep(-0.1, 0.8, dot(mN, L)) * 0.30;',
+  '    mCol += srgb2lin(vec3(1.0, 0.89, 0.76)) * pow(max(1.0 - mN.z, 1e-5), 2.4) * smoothstep(-0.1, 0.8, dot(mN, L)) * 0.30;',
   '    col = mix(col, mCol, mEdge);',
   '  }',
 
@@ -804,7 +949,7 @@ var LIGHT_FRAGMENT = [
   '  float clBand = exp(-pow((skyT - 0.16) / 0.13, 2.0));',
   '  if(clBand > 0.01){',
   '    vec2 cUv = vec2((pN.x - parX * 0.028 * asp) * 1.45 - t * 0.0085, (skyT - 0.16) * 8.5);',
-  '    float clN = fbm(cUv + vec2(fbm(cUv * 1.6) * 0.6, 0.0));',
+  '    float clN = fbmQ(cUv + vec2(fbmQ(cUv * 1.6) * 0.6, 0.0));',
   '    float clMask = smoothstep(0.50, 0.82, clN) * clBand * 0.34;',
   '    vec3 clCol = mix(srgb2lin(vec3(0.99, 0.85, 0.79)), srgb2lin(vec3(1.00, 0.93, 0.87)), smoothstep(0.45, 0.12, dSun));',
   '    col = mix(col, clCol, clMask);',
@@ -819,7 +964,7 @@ var LIGHT_FRAGMENT = [
   '  col += srgb2lin(vec3(1.0, 0.95, 0.86)) * horLine * 0.36;',
 
   // 7. Three atmospheric perspective alpine mountain ridges with crisp sunlit rim lighting.
-  '  float rPx = 1.35 / max(R.y, 1.0);',
+  '  float rPx = 1.35 / max(uRes.y, 1.0);',
   // Far ridge (hazy lavender-rose alpine peaks).
   '  float x1 = pN.x - parX * 0.036 * asp;',
   '  float h1 = ridgeHeight(x1, asp, 0.105, 0.56, 1.9, 1.4);',
@@ -938,7 +1083,7 @@ var LIGHT_FRAGMENT = [
   '}',
 
   'void main(){',
-  '  vec2 R = uRes / max(uDpr, 1.0);',
+  '  vec2 R = uRes / max(uDpr, 0.25);',
   '  float asp = R.x / max(R.y, 1.0), t = uTime;',
   '  vec2 uv = vUv, pN = vec2(uv.x * asp, uv.y);',
   '  vec2 par = (uMouse - 0.5) * uAct;',
@@ -957,7 +1102,8 @@ var LIGHT_FRAGMENT = [
   // Expanding concentric ripples around the stargazer feet (perturb both reflection and surface highlight).
   '    float ripHL = 0.0, ripSH = 0.0, ripPert = 0.0;',
   '    for(int k = 0; k < 3; k++){',
-  '      float cy = fract(t / 7.5 + float(k) / 3.0);',
+  '      if(k == 2 && uQuality < 0.5) break;',
+  '      float cy = fract(t / 7.5 + float(k) / (uQuality < 0.5 ? 2.0 : 3.0));',
   '      float rx = 0.012 + cy * 0.25 * asp;',
   '      vec2 dr = vec2((pN.x - F.x) / rx, (pN.y - F.y) / (rx * 0.115));',
   '      float rl = length(dr);',
@@ -969,7 +1115,7 @@ var LIGHT_FRAGMENT = [
   '    }',
 
   // Multi-frequency perspective water ripple distortion for exact mirror reflection.
-  '    float ripX = (sin(d * 62.0 - t * 1.35) * (0.0002 + d * 0.0020) + sin(d * 21.0 + pN.x * 12.0 + t * 0.72) * d * 0.0013) + ripPert;',
+  '    float ripX = (sin(d * 62.0 - t * 1.35) * (0.0002 + d * 0.0020) + (uQuality < 0.5 ? 0.0 : sin(d * 21.0 + pN.x * 12.0 + t * 0.72) * d * 0.0013)) + ripPert;',
   '    float ripY = cos(d * 44.0 - t * 1.05 + pN.x * 7.0) * d * 0.0015;',
   '    vec2 uvR = vec2(clamp(uv.x + ripX, 0.001, 0.999), clamp(HY + (HY - uv.y) + ripY, HY + 0.0005, 0.999));',
   '    col = evalUpper(uvR, R, asp, t, parX, par, true);',
@@ -985,20 +1131,30 @@ var LIGHT_FRAGMENT = [
 
   // Low drifting shore mist wisps hugging the water near HY.
   '    float mistBand = exp(-pow((d - 0.12) / 0.11, 2.0));',
-  '    float mistN = fbm(vec2(pN.x * 2.2 - t * 0.012, d * 12.0));',
+  '    float mistN = fbmQ(vec2(pN.x * 2.2 - t * 0.012, d * 12.0));',
   '    col = mix(col, srgb2lin(vec3(1.0, 0.97, 0.95)), smoothstep(0.46, 0.78, mistN) * mistBand * 0.20);',
 
   // Rising sun warm reflection column + dancing golden glitter dashes on the water.
-  '    float sunRx = (0.118 + parX * 0.036) * asp;',
+  '    float sunRx = (0.195 + parX * 0.036) * asp;',
   '    float sColW = 0.032 + d * 0.095;',
   '    float sCol = exp(-pow((pN.x - sunRx) / sColW, 2.0)) * (1.0 - d * 0.55);',
   '    col += srgb2lin(vec3(1.00, 0.90, 0.76)) * sCol * 0.16;',
-  '    vec2 gCell = vec2((pN.x - sunRx) * 48.0, d * 120.0);',
-  '    vec2 gid = floor(gCell), gfr = fract(gCell) - 0.5;',
-  '    float gSpark = pow(max(0.0, sin(t * (1.6 + 2.4 * h12(gid)) + h12(gid + 3.1) * 6.283)), 7.0);',
-  '    float gShape = exp(-gfr.x * gfr.x * 16.0 - gfr.y * gfr.y * 42.0);',
-  '    float gEnv = exp(-pow((pN.x - sunRx) / (0.04 + d * 0.13), 2.0)) * (0.25 + 0.75 * (1.0 - d));',
-  '    col += srgb2lin(vec3(1.0, 0.97, 0.90)) * gSpark * gShape * gEnv * 0.55;',
+  '    if(uQuality >= 0.5){',
+  '      float gEnv = exp(-pow((pN.x - sunRx) / (0.04 + d * 0.13), 2.0)) * (0.25 + 0.75 * (1.0 - d));',
+  '      vec2 gCell = vec2((pN.x - sunRx) * 48.0, d * 120.0);',
+  '      vec2 gid = floor(gCell), gfr = fract(gCell) - 0.5;',
+  '      float gSpark = pow(max(0.0, sin(t * (1.6 + 2.4 * h12(gid)) + h12(gid + 3.1) * 6.283)), 7.0);',
+  '      float gShape = exp(-gfr.x * gfr.x * 16.0 - gfr.y * gfr.y * 42.0);',
+  '      float gAmt = uQuality < 1.5 ? 0.45 : 0.55;',
+  '      col += srgb2lin(vec3(1.0, 0.97, 0.90)) * gSpark * gShape * gEnv * gAmt;',
+  '      if(uQuality >= 2.5){',
+  '        vec2 gCell2 = vec2((pN.x - sunRx) * 92.0, d * 210.0);',
+  '        vec2 gid2 = floor(gCell2), gfr2 = fract(gCell2) - 0.5;',
+  '        float gSpark2 = pow(max(0.0, sin(t * (2.2 + 3.1 * h12(gid2 + 9.7)) + h12(gid2 + 13.4) * 6.283)), 9.0);',
+  '        float gShape2 = exp(-gfr2.x * gfr2.x * 20.0 - gfr2.y * gfr2.y * 54.0);',
+  '        col += srgb2lin(vec3(1.0, 0.98, 0.92)) * gSpark2 * gShape2 * gEnv * 0.32;',
+  '      }',
+  '    }',
 
   // Warm lantern light pool on the water surface + shimmering reflected golden lantern column.
   '    vec2 lp = vec2(F.x + FS * 0.144, F.y);',
@@ -1050,6 +1206,12 @@ var LIGHT_FRAGMENT = [
 ].join('\n');
 
 var DARK_STATIC_FRAGMENT = [
+  'float fbm3(vec2 p){',
+  '  float a = 0.5, s = 0.0;',
+  '  for(int i = 0; i < 3; i++){ s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; }',
+  '  return s + 0.046875;',
+  '}',
+  'float fbmQ(vec2 p){ return uQuality < 0.5 ? fbm3(p) : fbm(p); }',
   'vec3 starColor(float tp){',
   '  if(tp < 0.14) return vec3(0.62, 0.81, 1.00);',
   '  if(tp < 0.48) return vec3(0.95, 0.97, 1.00);',
@@ -1059,8 +1221,10 @@ var DARK_STATIC_FRAGMENT = [
   'vec3 starSharp(vec2 p, float cell, float seed, float dens, float minSig, float maxSig, float magPow, float brightScale){',
   '  vec2 g = p / cell, id = floor(g), f = g - id;',
   '  vec3 acc = vec3(0.0);',
-  '  float aaFloor = 0.32 / max(uDpr * 0.72, 0.82);',
-  '  float maxR = max(aaFloor, maxSig) * 6.5;',
+  '  float px = 1.0 / max(uDpr, 0.25);',
+  '  float hiTight = uDpr > 1.0 ? pow(1.0 / uDpr, 0.62) : 1.0;',
+  '  float aaFloor = 0.40 * px;',
+  '  float maxR = max(aaFloor, maxSig * hiTight) * 6.5;',
   '  float maxR2 = maxR * maxR;',
   '  for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){',
   '    vec2 c = id + vec2(float(i), float(j));',
@@ -1069,28 +1233,30 @@ var DARK_STATIC_FRAGMENT = [
   '    float d2 = dot(dp, dp);',
   '    if(d2 > maxR2) continue;',
   '    float b = pow(max(h12(c * 2.13 + seed * 0.71), 1e-5), magPow);',
-  '    float sig = max(aaFloor, mix(minSig, maxSig, b));',
+  '    float sig0 = mix(minSig, maxSig, b) * hiTight;',
+  '    float sig = max(aaFloor, sig0);',
+  '    float eNorm = clamp(sqrt(sig0 / sig), 0.52, 1.0);',
   '    float core = exp(-d2 / (sig * sig));',
   '    float halo = exp(-d2 / ((sig * 2.5) * (sig * 2.5))) * (0.010 + 0.09 * b);',
-  '    acc += starColor(h12(c * 3.71 + seed)) * (core + halo) * (0.0028 + brightScale * b);',
+  '    acc += starColor(h12(c * 3.71 + seed)) * (core + halo) * (0.0028 + brightScale * b) * eNorm;',
   '  }',
   '  return acc;',
   '}',
   'void main(){',
-  '  vec2 R = uRes / max(uDpr, 1.0), P = agFragCoord() / max(uDpr, 1.0), uv = vUv;',
+  '  vec2 R = uRes / max(uDpr, 0.25), P = agFragCoord() / max(uDpr, 0.25), uv = vUv;',
   '  float asp = R.x / max(R.y, 1.0);',
   '  vec3 col = mix(vec3(0.0004, 0.0007, 0.0018), vec3(0.0009, 0.0015, 0.0036), smoothstep(0.0, 1.0, uv.y * 0.55 + (1.0 - uv.x) * 0.45));',
-  '  vec2 pN = P / R.y;',
+  '  vec2 pN = P / max(R.y, 1.0);',
   '  vec2 g0 = vec2(0.02 * asp, 0.22), g1 = vec2(0.92 * asp, 1.02);',
   '  vec2 gd = normalize(g1 - g0), gn = vec2(-gd.y, gd.x);',
   '  float along = dot(pN - g0, gd) / length(g1 - g0), across = dot(pN - g0, gn);',
   '  vec2 gCoord = vec2(along * 3.1, across * 3.8);',
-  '  vec2 warp = vec2(fbm(gCoord * 1.45 + vec2(1.2, 3.4)), fbm(gCoord * 1.45 + vec2(5.7, 2.1))) - 0.5;',
+  '  vec2 warp = vec2(fbmQ(gCoord * 1.45 + vec2(1.2, 3.4)), fbmQ(gCoord * 1.45 + vec2(5.7, 2.1))) - 0.5;',
   '  float gW = across + warp.y * 0.16;',
   '  float bandWide = exp(-gW * gW / (0.24 * 0.24)), bandCore = exp(-gW * gW / (0.095 * 0.095));',
-  '  float cloud1 = fbm(gCoord * 1.85 + warp * 1.15), cloud2 = fbm(gCoord * 4.3 - warp * 0.85 + vec2(2.8, 7.1));',
+  '  float cloud1 = fbmQ(gCoord * 1.85 + warp * 1.15), cloud2 = fbmQ(gCoord * 4.3 - warp * 0.85 + vec2(2.8, 7.1));',
   '  float starCloud = clamp(cloud1 * 0.62 + cloud2 * 0.48, 0.0, 1.0);',
-  '  float darkRift = smoothstep(0.42, 0.69, fbm(vec2(along * 6.8 + warp.x * 1.5, gW * 13.5 + warp.y * 1.6) + vec2(4.1, 1.9))) * exp(-gW * gW / (0.072 * 0.072));',
+  '  float darkRift = smoothstep(0.42, 0.69, fbmQ(vec2(along * 6.8 + warp.x * 1.5, gW * 13.5 + warp.y * 1.6) + vec2(4.1, 1.9))) * exp(-gW * gW / (0.072 * 0.072));',
   '  vec3 outerNeb = vec3(0.0085, 0.0170, 0.0420) * bandWide * (0.35 + 0.80 * cloud1);',
   '  vec3 coreNeb = mix(vec3(0.020, 0.032, 0.068), vec3(0.068, 0.045, 0.028), smoothstep(0.45, 0.84, cloud2)) * bandCore * starCloud;',
   '  vec2 lc = (uv - vec2(0.09, 0.44)) / vec2(0.21, 0.42);',
@@ -1099,8 +1265,13 @@ var DARK_STATIC_FRAGMENT = [
   '  col += (outerNeb * 0.60 + coreNeb * 0.36 + leftGlow) * (1.0 - darkRift * 0.88);',
   '  vec2 cc = (uv - vec2(0.55, 0.52)) * vec2(asp * 0.9, 1.15);',
   '  float centerCalm = exp(-dot(cc, cc) * 4.4);',
-  '  vec3 stars = starSharp(P, 5.5, 13.0, (0.010 + 0.20 * bandCore * starCloud) * dustOcc, 0.32, 0.42, 8.2, 0.60) * (1.0 - 0.40 * centerCalm);',
-  '  stars += starSharp(P, 17.0, 39.0, 0.052 * (0.48 + 0.70 * bandWide) * dustOcc, 0.34, 0.48, 6.4, 1.25);',
+  '  vec3 stars = vec3(0.0);',
+  '  if(uQuality >= 0.5){',
+  '    float dFine = uQuality < 1.5 ? 0.78 : 1.0;',
+  '    stars += starSharp(P, 5.5, 13.0, (0.010 + 0.20 * bandCore * starCloud) * dustOcc * dFine, 0.32, 0.42, 8.2, 0.60) * (1.0 - 0.40 * centerCalm);',
+  '  }',
+  '  float dMid = uQuality < 0.5 ? 1.12 : 1.0;',
+  '  stars += starSharp(P, 17.0, 39.0, 0.052 * dMid * (0.48 + 0.70 * bandWide) * dustOcc, 0.34, 0.48, 6.4, 1.25);',
   '  stars += starSharp(P, 46.0, 77.0, 0.078 * dustOcc, 0.38, 0.54, 4.8, 1.90);',
   '  col += stars;',
   '  o = vec4(col, dustOcc);',
@@ -1110,6 +1281,11 @@ var DARK_STATIC_FRAGMENT = [
 var DARK_LIVE_FRAGMENT = [
   'uniform sampler2D uStatic;',
   'mat2 r2(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }',
+  'float fbm3(vec2 p){',
+  '  float a = 0.5, s = 0.0;',
+  '  for(int i = 0; i < 3; i++){ s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; }',
+  '  return s + 0.046875;',
+  '}',
   'vec3 starColor(float tp){',
   '  if(tp < 0.14) return vec3(0.62, 0.81, 1.00);',
   '  if(tp < 0.48) return vec3(0.95, 0.97, 1.00);',
@@ -1120,6 +1296,12 @@ var DARK_LIVE_FRAGMENT = [
   'vec3 starHero(vec2 p, float cell, float seed, float dens, float t){',
   '  vec2 g = p / cell, id = floor(g), f = g - id;',
   '  vec3 acc = vec3(0.0);',
+  '  float px = 1.0 / max(uDpr, 0.25);',
+  '  float hiTight = uDpr > 1.0 ? pow(1.0 / uDpr, 0.55) : 1.0;',
+  '  float coreSig0 = 0.38 * hiTight;',
+  '  float coreSig = max(0.42 * px, coreSig0);',
+  '  float coreNorm = clamp(sqrt(coreSig0 / coreSig), 0.58, 1.0);',
+  '  float spSharp = clamp(3.1 / max(0.55 * px, hiTight), 1.9, 5.2);',
   '  for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){',
   '    vec2 c = id + vec2(float(i), float(j));',
   '    if(h12(c + seed) > dens) continue;',
@@ -1127,11 +1309,12 @@ var DARK_LIVE_FRAGMENT = [
   '    float d2 = dot(dp, dp);',
   '    if(d2 > 1800.0) continue;',
   '    float b = 0.40 + 0.60 * h12(c * 1.73 + seed);',
-  '    float core = exp(-d2 / (0.38 * 0.38)) * 2.2 * b;',
-  '    float bloom = exp(-d2 / (2.0 * 2.0)) * 0.11 * b + exp(-d2 / (6.5 * 6.5)) * 0.014 * b;',
+  '    float core = exp(-d2 / (coreSig * coreSig)) * 2.2 * b * coreNorm;',
+  '    float bloom = exp(-d2 / (2.0 * 2.0)) * 0.11 * b;',
+  '    if(uQuality >= 0.5) bloom += exp(-d2 / (6.5 * 6.5)) * 0.014 * b;',
   '    vec2 rd = R031 * dp;',
   '    float spL = 5.5 + 7.2 * b;',
-  '    float spikes = (exp(-abs(rd.y) * 3.1 - abs(rd.x) / (spL * 0.34)) + exp(-abs(rd.x) * 3.1 - abs(rd.y) / (spL * 0.34))) * 0.26 * b * exp(-d2 / (spL * spL * 1.5));',
+  '    float spikes = (exp(-abs(rd.y) * spSharp - abs(rd.x) / (spL * 0.34)) + exp(-abs(rd.x) * spSharp - abs(rd.y) / (spL * 0.34))) * 0.26 * b * exp(-d2 / (spL * spL * 1.5));',
   '    float twink = 0.90 + 0.10 * sin(t * 1.3 + h12(c * 4.3) * 6.283);',
   '    vec3 tint = starColor(h12(c * 5.17 + seed));',
   '    acc += (mix(tint, vec3(1.0), 0.74) * core + tint * (bloom + spikes)) * twink;',
@@ -1139,10 +1322,10 @@ var DARK_LIVE_FRAGMENT = [
   '  return acc;',
   '}',
   'void main(){',
-  '  vec2 R = uRes / max(uDpr, 1.0), P = agFragCoord() / max(uDpr, 1.0), uv = vUv;',
+  '  vec2 R = uRes / max(uDpr, 0.25), P = agFragCoord() / max(uDpr, 0.25), uv = vUv;',
   '  float asp = R.x / max(R.y, 1.0), t = uTime;',
   '  vec2 par = (uMouse - 0.5) * uAct;',
-  '  vec2 sUv = clamp(uv + par * (3.2 / max(R, vec2(1.0))), 0.001, 0.999);',
+  '  vec2 sUv = uv + par * (3.2 / max(R, vec2(1.0)));',
   '  vec4 st = texture(uStatic, sUv);',
   '  vec3 col = st.rgb;',
   '  float dustOcc = st.a;',
@@ -1190,7 +1373,7 @@ var DARK_LIVE_FRAGMENT = [
   '        const vec3 e1 = vec3(0.9781, -0.2080, 0.0);',
   '        vec3 e2 = cross(nR, e1);',
   '        float lon = atan(dot(N, e1), dot(N, e2));',
-  '        float tw = fbm(vec2(lon * 3.0 + t * 0.01, lat * 14.0)) * 1.2 + fbm(vec2(lon * 9.0 - t * 0.02, lat * 40.0)) * 0.4;',
+  '        float tw = uQuality < 0.5 ? fbm3(vec2(lon * 3.0 + t * 0.01, lat * 14.0)) * 1.45 : (fbm(vec2(lon * 3.0 + t * 0.01, lat * 14.0)) * 1.2 + fbm(vec2(lon * 9.0 - t * 0.02, lat * 40.0)) * 0.4);',
   '        float pBand = 0.5 + 0.5 * sin(lat * 22.0 + tw * 2.4);',
   '        surf = mix(vec3(0.44, 0.34, 0.22), vec3(0.84, 0.74, 0.56), pBand);',
   '        float pLit = smoothstep(-0.06, 0.30, dl) * (dl + 0.06);',
@@ -1200,11 +1383,18 @@ var DARK_LIVE_FRAGMENT = [
   '        float pShd = (1.0 - smoothstep(0.018, 0.030, length(N - Ns))) * sin(s * 3.14159);',
   '        float tr = -dot(N, nR) / dot(L, nR), hrd = length(N + L * tr);',
   '        float pRsh = tr > 0.0 ? smoothstep(1.48, 1.54, hrd) * (1.0 - smoothstep(2.24, 2.34, hrd)) * 0.62 : 0.0;',
-  '        float fine = fbm(vec2(lon * 14.0 + t * 0.015 * sign(sin(lat * 11.0)), lat * 90.0));',
-  '        surf *= (0.82 + 0.36 * fine);',
+  '        if(uQuality >= 0.5){',
+  '          float fine = fbm(vec2(lon * 14.0 + t * 0.015 * sign(sin(lat * 11.0)), lat * 90.0));',
+  '          surf *= (0.82 + 0.36 * fine);',
+  '        }',
   '        surf = mix(surf, vec3(0.58, 0.64, 0.70), smoothstep(0.85, 1.2, abs(lat) * 1.6) * 0.52);',
-  '        float stm = length(vec2((lon + 0.9) * 1.2, (lat + 0.32) * 4.0));',
-  '        if(stm < 0.35) surf = mix(surf, vec3(0.72, 0.50, 0.35), (1.0 - smoothstep(0.0, 0.35, stm)) * (0.6 + 0.4 * fbm(vec2(lon, lat) * 30.0)));',
+  '        if(uQuality >= 0.5){',
+  '          float stm = length(vec2((lon + 0.9) * 1.2, (lat + 0.32) * 4.0));',
+  '          if(stm < 0.35){',
+  '            float stmTex = uQuality < 1.5 ? 0.78 : (0.6 + 0.4 * fbm(vec2(lon, lat) * 30.0));',
+  '            surf = mix(surf, vec3(0.72, 0.50, 0.35), (1.0 - smoothstep(0.0, 0.35, stm)) * stmTex);',
+  '          }',
+  '        }',
   '        pc = surf * pLit * vec3(1.0, 0.94, 0.84) * 2.05 * (1.0 - pShd * 0.93) * (1.0 - pRsh) * (0.65 + 0.35 * pow(max(pz, 1e-5), 0.35));',
   '      } else {',
   '        pc = vec3(0.0);',
@@ -1232,6 +1422,12 @@ var DARK_LIVE_FRAGMENT = [
 var LIGHT_STATIC_FRAGMENT = [
   'const float HY = 0.32;',
   'vec3 srgb2lin(vec3 c){ return pow(max(c, vec3(0.0)), vec3(2.2)); }',
+  'float fbm3(vec2 p){',
+  '  float a = 0.5, s = 0.0;',
+  '  for(int i = 0; i < 3; i++){ s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; }',
+  '  return s + 0.046875;',
+  '}',
+  'float fbmQ(vec2 p){ return uQuality < 0.5 ? fbm3(p) : fbm(p); }',
   'vec3 dawnStarColor(float tp){',
   '  if(tp < 0.18) return vec3(0.80, 0.90, 1.00);',
   '  if(tp < 0.72) return vec3(1.00, 0.99, 1.00);',
@@ -1240,30 +1436,38 @@ var LIGHT_STATIC_FRAGMENT = [
   'vec3 dawnStars(vec2 p, float cell, float seed, float dens, float magPow, float bright){',
   '  vec2 g = p / cell, id = floor(g), f = g - id;',
   '  vec3 acc = vec3(0.0);',
-  '  float aaFloor = 0.42 / max(uDpr * 0.72, 0.82);',
+  '  float px = 1.0 / max(uDpr, 0.25);',
+  '  float hiTight = uDpr > 1.0 ? pow(1.0 / uDpr, 0.55) : 1.0;',
+  '  float aaFloor = 0.46 * px;',
+  '  float maxR = max(aaFloor, 0.92 * hiTight) * 7.5;',
+  '  float maxR2 = maxR * maxR;',
   '  for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){',
   '    vec2 c = id + vec2(float(i), float(j));',
   '    if(h12(c + seed) > dens) continue;',
   '    vec2 dp = (f - vec2(float(i), float(j)) - (0.14 + 0.72 * h22(c + seed * 1.37))) * cell;',
   '    float d2 = dot(dp, dp);',
-  '    if(d2 > 500.0) continue;',
+  '    if(d2 > maxR2) continue;',
   '    float b = pow(max(h12(c * 2.13 + seed * 0.71), 1e-5), magPow);',
-  '    float sig = max(aaFloor, mix(0.48, 0.92, b));',
+  '    float sig0 = mix(0.46, 0.88, b) * hiTight;',
+  '    float sig = max(aaFloor, sig0);',
+  '    float eNorm = clamp(sqrt(sig0 / sig), 0.52, 1.0);',
   '    float core = exp(-d2 / (sig * sig));',
   '    float halo = exp(-d2 / ((sig * 3.0) * (sig * 3.0))) * (0.08 + 0.26 * b);',
-  '    acc += dawnStarColor(h12(c * 3.71 + seed)) * (core + halo) * bright * (0.22 + 0.78 * b);',
+  '    acc += dawnStarColor(h12(c * 3.71 + seed)) * (core + halo) * bright * (0.22 + 0.78 * b) * eNorm;',
   '  }',
   '  return acc;',
   '}',
   'float ridged1(float x, float ph){',
   '  float a = 0.55, s = 0.0, f = 1.0;',
+  '  int oct = uQuality < 0.5 ? 3 : (uQuality < 1.5 ? 4 : 5);',
   '  for(int i = 0; i < 5; i++){',
+  '    if(i >= oct) break;',
   '    float v = vn(vec2(x * f + ph * (1.0 + float(i) * 0.7), ph * 0.53 + float(i) * 3.1));',
   '    float r = 1.0 - abs(v * 2.0 - 1.0);',
   '    s += r * r * a;',
   '    f *= 2.12; a *= 0.47;',
   '  }',
-  '  return s;',
+  '  return s + 0.025 * float(5 - oct);',
   '}',
   'float ridgeHeight(float x, float asp, float amp, float vc, float vs, float ph){',
   '  float xn = x / max(asp, 0.01);',
@@ -1287,13 +1491,13 @@ var LIGHT_STATIC_FRAGMENT = [
   '  return (1.0 - smoothstep(w * 0.35, w, d2 - d1)) * smoothstep(0.06, 0.82, d);',
   '}',
   'void main(){',
-  '  vec2 R = uRes / max(uDpr, 1.0);',
+  '  vec2 R = uRes / max(uDpr, 0.25);',
   '  float asp = R.x / max(R.y, 1.0);',
   '  vec2 uv = vUv, pN = vec2(uv.x * asp, uv.y);',
   '  if(uv.y < HY){',
   '    float d = (HY - uv.y) / HY;',
   '    float sc = saltCrust(pN, asp, d);',
-  '    float mistN = fbm(vec2(pN.x * 2.2, d * 12.0));',
+  '    float mistN = fbmQ(vec2(pN.x * 2.2, d * 12.0));',
   '    o = vec4(sc, mistN, 0.0, 0.0);',
   '    return;',
   '  }',
@@ -1307,25 +1511,25 @@ var LIGHT_STATIC_FRAGMENT = [
   '  col = mix(col, cMid, smoothstep(0.14, 0.42, skyT));',
   '  col = mix(col, cUp,  smoothstep(0.38, 0.72, skyT));',
   '  col = mix(col, cZen, smoothstep(0.68, 1.00, skyT));',
-  '  vec2 sunN = vec2(0.118 * asp, HY - 0.012);',
+  '  vec2 sunN = vec2(0.195 * asp, HY - 0.012);',
   '  float dSun = length((pN - vec2(sunN.x, HY)) * vec2(0.82, 1.25));',
   '  col += srgb2lin(vec3(1.0, 0.82, 0.64)) * (0.17 * exp(-dSun * dSun / (0.44 * 0.44)) + 0.09 * exp(-dSun / 0.28));',
-  '  float sArch = (pN.x - 0.44 * asp) / (0.60 * asp);',
+  '  float sArch = (pN.x - 0.49 * asp) / (0.60 * asp);',
   '  float archY = 0.865 - 0.41 * sArch * sArch - 0.050 * sArch;',
   '  float dArchDx = (-0.82 * sArch - 0.050) / (0.60 * asp);',
   '  float across = (pN.y - archY) / sqrt(1.0 + dArchDx * dArchDx);',
   '  vec2 gCoord = vec2(sArch * 2.5, across * 5.2);',
-  '  vec2 gWarp = vec2(fbm(gCoord * 1.35 + vec2(1.4, 3.1)), fbm(gCoord * 1.35 + vec2(5.2, 2.3))) - 0.5;',
+  '  vec2 gWarp = vec2(fbmQ(gCoord * 1.35 + vec2(1.4, 3.1)), fbmQ(gCoord * 1.35 + vec2(5.2, 2.3))) - 0.5;',
   '  float gW = across + gWarp.y * 0.095;',
   '  float bandWide = exp(-gW * gW / (0.130 * 0.130));',
   '  float bandCore = exp(-gW * gW / (0.058 * 0.058));',
-  '  float cl1 = fbm(gCoord * 1.9 + gWarp * 1.2);',
-  '  float cl2 = fbm(gCoord * 4.4 - gWarp * 0.85 + vec2(2.7, 6.4));',
+  '  float cl1 = fbmQ(gCoord * 1.9 + gWarp * 1.2);',
+  '  float cl2 = fbmQ(gCoord * 4.4 - gWarp * 0.85 + vec2(2.7, 6.4));',
   '  float starCloud = clamp(cl1 * 0.58 + cl2 * 0.52, 0.0, 1.0);',
   '  float mwMask = smoothstep(0.03, 0.32, skyT) * exp(-max(abs(sArch) - 1.18, 0.0) * 2.5);',
   '  float sagCore = exp(-pow((sArch + 0.48) / 0.24, 2.0));',
   '  vec3 mwTint = mix(vec3(0.96, 0.94, 1.00), vec3(1.00, 0.88, 0.76), clamp(0.30 + sagCore * 0.65, 0.0, 1.0));',
-  '  float riftNoise = fbm(vec2(sArch * 6.4 + gWarp.x * 1.6, gW * 18.0 + gWarp.y * 1.8) + vec2(3.9, 1.4));',
+  '  float riftNoise = fbmQ(vec2(sArch * 6.4 + gWarp.x * 1.6, gW * 18.0 + gWarp.y * 1.8) + vec2(3.9, 1.4));',
   '  float darkRift = smoothstep(0.42, 0.70, riftNoise) * exp(-gW * gW / (0.044 * 0.044)) * mwMask;',
   '  vec2 gc = (uv - vec2(0.50, 0.60)) * vec2(asp * 0.95, 1.35);',
   '  float greetCalm = 1.0 - 0.34 * exp(-dot(gc, gc) * 4.8);',
@@ -1333,12 +1537,17 @@ var LIGHT_STATIC_FRAGMENT = [
   '  col = mix(col, col * srgb2lin(vec3(0.58, 0.57, 0.78)), darkRift * 0.44 * greetCalm);',
   '  float starVis = smoothstep(0.08, 0.72, skyT) * (1.0 - darkRift * 0.55);',
   '  vec2 Psky = uv * R;',
-  '  col += dawnStars(Psky, 11.0, 17.0, (0.045 + 0.24 * bandCore * starCloud) * starVis, 4.2, 0.85) * greetCalm;',
-  '  col += dawnStars(Psky, 28.0, 53.0, 0.11 * (0.55 + 0.70 * bandWide) * starVis, 3.0, 1.05) * greetCalm;',
+  '  if(uQuality >= 0.5){',
+  '    float dFine = uQuality < 1.5 ? 0.72 : 1.0;',
+  '    col += dawnStars(Psky, 11.0, 17.0, (0.045 + 0.24 * bandCore * starCloud) * starVis * dFine, 4.2, 0.85) * greetCalm;',
+  '  }',
+  '  if(uQuality < 2.5){',
+  '    col += dawnStars(Psky, 28.0, 53.0, 0.11 * (0.55 + 0.70 * bandWide) * starVis, 3.0, 1.05) * greetCalm;',
+  '  }',
   '  vec3 skyCol = col;',
   '  float mOcc = 0.0;',
   '  if(uv.y < HY + 0.16){',
-  '    float rPx = 1.35 / max(R.y, 1.0);',
+  '    float rPx = 1.35 / max(uRes.y, 1.0);',
   '    float h1 = ridgeHeight(pN.x, asp, 0.105, 0.56, 1.9, 1.4);',
   '    float m1 = 1.0 - smoothstep(h1 - rPx, h1 + rPx, uv.y);',
   '    float h2 = ridgeHeight(pN.x, asp, 0.072, 0.52, 2.2, 4.9);',
@@ -1437,14 +1646,50 @@ var LIGHT_LIVE_FRAGMENT = [
   'const vec3 L_VIG_C    = vec3(0.5155, 0.5155, 0.7550);',
   'mat2 r2(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }',
   'vec3 srgb2lin(vec3 c){ return pow(max(c, vec3(0.0)), vec3(2.2)); }',
+  'float fbm3(vec2 p){',
+  '  float a = 0.5, s = 0.0;',
+  '  for(int i = 0; i < 3; i++){ s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; }',
+  '  return s + 0.046875;',
+  '}',
   'vec3 dawnStarColor(float tp){',
   '  if(tp < 0.18) return vec3(0.80, 0.90, 1.00);',
   '  if(tp < 0.72) return vec3(1.00, 0.99, 1.00);',
   '  return vec3(1.00, 0.92, 0.78);',
   '}',
+  'vec3 dawnStars(vec2 p, float cell, float seed, float dens, float magPow, float bright, float t){',
+  '  vec2 g = p / cell, id = floor(g), f = g - id;',
+  '  vec3 acc = vec3(0.0);',
+  '  float px = 1.0 / max(uDpr, 0.25);',
+  '  float hiTight = uDpr > 1.0 ? pow(1.0 / uDpr, 0.55) : 1.0;',
+  '  float aaFloor = 0.46 * px;',
+  '  float maxR = max(aaFloor, 0.92 * hiTight) * 7.5;',
+  '  float maxR2 = maxR * maxR;',
+  '  for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){',
+  '    vec2 c = id + vec2(float(i), float(j));',
+  '    if(h12(c + seed) > dens) continue;',
+  '    vec2 dp = (f - vec2(float(i), float(j)) - (0.14 + 0.72 * h22(c + seed * 1.37))) * cell;',
+  '    float d2 = dot(dp, dp);',
+  '    if(d2 > maxR2) continue;',
+  '    float b = pow(max(h12(c * 2.13 + seed * 0.71), 1e-5), magPow);',
+  '    float sig0 = mix(0.46, 0.88, b) * hiTight;',
+  '    float sig = max(aaFloor, sig0);',
+  '    float eNorm = clamp(sqrt(sig0 / sig), 0.52, 1.0);',
+  '    float core = exp(-d2 / (sig * sig));',
+  '    float halo = exp(-d2 / ((sig * 3.0) * (sig * 3.0))) * (0.08 + 0.26 * b);',
+  '    float tw = 0.72 + 0.28 * sin(t * (0.9 + 1.8 * h12(c + 4.3)) + h12(c) * 6.283);',
+  '    acc += dawnStarColor(h12(c * 3.71 + seed)) * (core + halo) * bright * (0.22 + 0.78 * b) * eNorm * tw;',
+  '  }',
+  '  return acc;',
+  '}',
   'vec3 dawnHeroStars(vec2 p, float cell, float seed, float dens, float t){',
   '  vec2 g = p / cell, id = floor(g), f = g - id;',
   '  vec3 acc = vec3(0.0);',
+  '  float px = 1.0 / max(uDpr, 0.25);',
+  '  float hiTight = uDpr > 1.0 ? pow(1.0 / uDpr, 0.50) : 1.0;',
+  '  float coreSig0 = 0.85 * hiTight;',
+  '  float coreSig = max(0.50 * px, coreSig0);',
+  '  float coreNorm = clamp(sqrt(coreSig0 / coreSig), 0.60, 1.0);',
+  '  float spSharp = clamp(2.1 / max(0.55 * px, hiTight), 1.4, 3.6);',
   '  for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){',
   '    vec2 c = id + vec2(float(i), float(j));',
   '    if(h12(c + seed) > dens) continue;',
@@ -1452,10 +1697,10 @@ var LIGHT_LIVE_FRAGMENT = [
   '    float d2 = dot(dp, dp);',
   '    if(d2 > 2200.0) continue;',
   '    float b = 0.48 + 0.52 * h12(c * 1.73 + seed);',
-  '    float core = exp(-d2 / (0.85 * 0.85)) * 1.25 * b;',
+  '    float core = exp(-d2 / (coreSig * coreSig)) * 1.25 * b * coreNorm;',
   '    float bloom = exp(-d2 / (4.0 * 4.0)) * 0.24 * b;',
   '    float spL = 7.5 + 9.0 * b;',
-  '    float spikes = (exp(-abs(dp.y) * 2.1 - abs(dp.x) / (spL * 0.44)) + exp(-abs(dp.x) * 2.1 - abs(dp.y) / (spL * 0.44))) * 0.44 * b * exp(-d2 / (spL * spL * 1.6));',
+  '    float spikes = (exp(-abs(dp.y) * spSharp - abs(dp.x) / (spL * 0.44)) + exp(-abs(dp.x) * spSharp - abs(dp.y) / (spL * 0.44))) * 0.44 * b * exp(-d2 / (spL * spL * 1.6));',
   '    float tw = 0.76 + 0.24 * sin(t * 1.2 + h12(c * 4.3) * 6.283);',
   '    acc += dawnStarColor(h12(c * 5.17 + seed)) * (core + bloom + spikes) * tw;',
   '  }',
@@ -1485,7 +1730,8 @@ var LIGHT_LIVE_FRAGMENT = [
   '  return (streak * 0.72 + hd) * env;',
   '}',
   'vec3 evalDynamicSky(vec2 uv, vec2 R, float asp, float t, float parX, vec2 par, bool isLake){',
-  '  float hySkyMin = max(HY + 0.001, HY + 1.5 / max(uRes.y, 1.0));',
+  '  float stTexY = max(float(textureSize(uStatic, 0).y), 1.0);',
+  '  float hySkyMin = max(HY + 0.001, HY + 1.5 / stTexY);',
   '  vec2 sUv = vec2(clamp(uv.x - parX * 0.008, 0.001, 0.999), clamp(uv.y, hySkyMin, 0.999));',
   '  vec4 st = texture(uStatic, sUv);',
   '  vec3 col = st.rgb;',
@@ -1495,7 +1741,7 @@ var LIGHT_LIVE_FRAGMENT = [
   '  }',
   '  float skyT = clamp((uv.y - HY) / (1.0 - HY), 0.0, 1.0);',
   '  vec2 pN = vec2(uv.x * asp, uv.y);',
-  '  vec2 sunN = vec2((0.118 + parX * 0.010) * asp, HY - 0.012);',
+  '  vec2 sunN = vec2((0.195 + parX * 0.010) * asp, HY - 0.012);',
   '  vec2 vSun = pN - sunN;',
   '  float rDist = length(vSun);',
   '  float rAng = atan(vSun.y, vSun.x);',
@@ -1507,11 +1753,19 @@ var LIGHT_LIVE_FRAGMENT = [
   '  vec2 Pc = vec2(max(0.845 * asp, 0.50 * asp + Rp * 1.44) + parX * 0.018 * asp, HY + Rp * 0.52);',
   '  vec2 q = (pN - Pc) / Rp;',
   '  float rr = dot(q, q);',
-  '  if(skyT > 0.08 && rr >= 0.99){',
+  '  if(skyT > 0.08 && rr >= 0.99 && (!isLake || uQuality >= 0.5)){',
   '    vec2 gc = (uv - vec2(0.50, 0.60)) * vec2(asp * 0.95, 1.35);',
   '    float greetCalm = 1.0 - 0.34 * exp(-dot(gc, gc) * 4.8);',
   '    vec2 Psky = vec2((uv.x - parX * 0.008) * R.x, uv.y * R.y);',
-  '    skyCol += dawnHeroStars(Psky, 92.0, 97.0, 0.20 * smoothstep(0.08, 0.72, skyT), t) * greetCalm;',
+  '    float starVis = smoothstep(0.08, 0.72, skyT);',
+  '    if(uQuality >= 2.5){',
+  '      float sA = (pN.x - parX * 0.008 * asp - 0.49 * asp) / (0.60 * asp);',
+  '      float aY = 0.865 - 0.41 * sA * sA - 0.050 * sA;',
+  '      float ac = pN.y - aY;',
+  '      float bW = exp(-ac * ac / (0.145 * 0.145));',
+  '      skyCol += dawnStars(Psky, 28.0, 53.0, 0.11 * (0.55 + 0.70 * bW) * starVis, 3.0, 1.05, t) * greetCalm;',
+  '    }',
+  '    skyCol += dawnHeroStars(Psky, 92.0, 97.0, 0.20 * starVis, t) * greetCalm;',
   '    skyCol += vec3(1.0, 0.97, 0.92) * evalMeteor(vec2(pN.x - parX * 0.008 * asp, pN.y), asp, t) * smoothstep(0.10, 0.45, skyT);',
   '  }',
   '  if(rr < 5.0){',
@@ -1562,20 +1816,23 @@ var LIGHT_LIVE_FRAGMENT = [
   '      vec3 N = vec3(q, pz);',
   '      float lat = asin(clamp(dot(N, nR), -1.0, 1.0));',
   '      float lon = atan(dot(N, e1), dot(N, e2));',
-  '      float tw = fbm(vec2(lon * 2.8 + t * 0.006, lat * 11.0)) * 1.15 + fbm(vec2(lon * 8.5 - t * 0.012, lat * 34.0)) * 0.35;',
+  '      float tw = uQuality < 0.5 ? fbm3(vec2(lon * 2.8 + t * 0.006, lat * 11.0)) * 1.40 : (fbm(vec2(lon * 2.8 + t * 0.006, lat * 11.0)) * 1.15 + fbm(vec2(lon * 8.5 - t * 0.012, lat * 34.0)) * 0.35);',
   '      float b1 = 0.5 + 0.5 * sin(lat * 18.0 + tw * 2.1);',
   '      float b2 = 0.5 + 0.5 * cos(lat * 31.0 - tw * 1.4 + 0.9);',
   '      vec3 surf = mix(L_SURF_A, L_SURF_B, b1);',
   '      surf = mix(surf, L_SURF_C, smoothstep(0.52, 0.92, b2) * 0.44);',
   '      surf = mix(surf, L_SURF_D, smoothstep(0.62, 0.95, 1.0 - b1) * 0.28);',
-  '      if(!isLake){',
+  '      if(uQuality >= 0.5 && (!isLake || uQuality >= 2.5)){',
   '        float fine = fbm(vec2(lon * 13.0 + t * 0.009 * sign(sin(lat * 9.0)), lat * 68.0));',
   '        surf *= (0.89 + 0.22 * fine);',
   '      }',
   '      surf = mix(surf, L_POLAR, smoothstep(0.82, 1.25, abs(lat) * 1.55) * 0.46);',
-  '      if(!isLake){',
+  '      if(uQuality >= 0.5 && !isLake){',
   '        float stm = length(vec2((lon - 0.55) * 1.35, (lat + 0.34) * 4.2));',
-  '        if(stm < 0.30) surf = mix(surf, L_STORM, (1.0 - smoothstep(0.0, 0.30, stm)) * (0.55 + 0.45 * fbm(vec2(lon, lat) * 24.0)));',
+  '        if(stm < 0.30){',
+  '          float stmTex = uQuality < 1.5 ? 0.74 : (0.55 + 0.45 * fbm(vec2(lon, lat) * 24.0));',
+  '          surf = mix(surf, L_STORM, (1.0 - smoothstep(0.0, 0.30, stm)) * stmTex);',
+  '        }',
   '      }',
   '      float tr = -dot(N, nR) / dot(L, nR), hrd = length(N + L * tr);',
   '      float rShd = tr > 0.0 ? smoothstep(1.30, 1.34, hrd) * (1.0 - smoothstep(1.91, 1.96, hrd)) * smoothstep(0.0, 0.025, abs(hrd - 1.64)) * 0.34 : 0.0;',
@@ -1601,7 +1858,7 @@ var LIGHT_LIVE_FRAGMENT = [
   '      vec3 mN = vec3(mq, sqrt(max(1.0 - mrr, 0.0)));',
   '      float mLit = smoothstep(-0.22, 0.62, dot(mN, L));',
   '      vec3 mCol = mix(L_MOON_SHF, L_MOON_LIT, mLit);',
-  '      mCol += L_RIM_MOON * pow(1.0 - mN.z, 2.4) * smoothstep(-0.1, 0.8, dot(mN, L)) * 0.30;',
+  '      mCol += L_RIM_MOON * pow(max(1.0 - mN.z, 1e-5), 2.4) * smoothstep(-0.1, 0.8, dot(mN, L)) * 0.30;',
   '      skyCol = mix(skyCol, mCol, mEdge);',
   '    }',
   '  }',
@@ -1670,7 +1927,7 @@ var LIGHT_LIVE_FRAGMENT = [
   '  return vec4(merged, alpha);',
   '}',
   'void main(){',
-  '  vec2 R = uRes / max(uDpr, 1.0);',
+  '  vec2 R = uRes / max(uDpr, 0.25);',
   '  float asp = R.x / max(R.y, 1.0), t = uTime;',
   '  vec2 uv = vUv, pN = vec2(uv.x * asp, uv.y);',
   '  vec2 par = (uMouse - 0.5) * uAct;',
@@ -1685,7 +1942,8 @@ var LIGHT_LIVE_FRAGMENT = [
   '    d = (HY - uv.y) / HY;',
   '    float ripPert = 0.0;',
   '    for(int k = 0; k < 3; k++){',
-  '      float cy = fract(t / 7.5 + float(k) / 3.0);',
+  '      if(k == 2 && uQuality < 0.5) break;',
+  '      float cy = fract(t / 7.5 + float(k) / (uQuality < 0.5 ? 2.0 : 3.0));',
   '      float rx = 0.012 + cy * 0.25 * asp;',
   '      vec2 dr = vec2((pN.x - F.x) / rx, (pN.y - F.y) / (rx * 0.115));',
   '      float rl = length(dr);',
@@ -1699,7 +1957,7 @@ var LIGHT_LIVE_FRAGMENT = [
   '      ripSH += exp(-r1 * r1) * fade;',
   '      ripPert += sin((rl - 1.0) * 18.0) * exp(-r2p * r2p) * fade * 0.0014;',
   '    }',
-  '    ripX = (sin(d * 62.0 - t * 1.35) * (0.0002 + d * 0.0020) + sin(d * 21.0 + pN.x * 12.0 + t * 0.72) * d * 0.0013) + ripPert;',
+  '    ripX = (sin(d * 62.0 - t * 1.35) * (0.0002 + d * 0.0020) + (uQuality < 0.5 ? 0.0 : sin(d * 21.0 + pN.x * 12.0 + t * 0.72) * d * 0.0013)) + ripPert;',
   '    float ripY = cos(d * 44.0 - t * 1.05 + pN.x * 7.0) * d * 0.0015;',
   '    skySampleUv = vec2(clamp(uv.x + ripX, 0.001, 0.999), clamp(HY + (HY - uv.y) + ripY, HY + 0.0005, 0.999));',
   '  }',
@@ -1707,14 +1965,15 @@ var LIGHT_LIVE_FRAGMENT = [
   '  if(isLake){',
   '    col = mix(col, L_LK_SHORE, exp(-d * 7.5) * 0.18);',
   '    col = mix(col, L_LK_DEEP, smoothstep(0.14, 1.0, d) * 0.30);',
-  '    float hyLakeMax = min(HY - 0.002, HY - 1.5 / max(uRes.y, 1.0));',
+  '    float stTexY = max(float(textureSize(uStatic, 0).y), 1.0);',
+  '    float hyLakeMax = min(HY - 0.002, HY - 1.5 / stTexY);',
   '    vec2 lakePre = texture(uStatic, vec2(uv.x, min(uv.y, hyLakeMax))).rg;',
   '    float sc = lakePre.r;',
   '    col = mix(col, col * 0.90, sc * 0.25);',
   '    col = mix(col, L_SALT_HI, sc * 0.34);',
   '    float mistBand = exp(-pow((d - 0.12) / 0.11, 2.0));',
   '    col = mix(col, L_MIST_LK, smoothstep(0.46, 0.78, lakePre.g) * mistBand * 0.20);',
-  '    float sunRx = (0.118 + parX * 0.036) * asp;',
+  '    float sunRx = (0.195 + parX * 0.036) * asp;',
   '    float dSunX = abs(pN.x - sunRx);',
   '    float sColW = 0.032 + d * 0.095;',
   '    if(dSunX < sColW * 3.2){',
@@ -1722,13 +1981,21 @@ var LIGHT_LIVE_FRAGMENT = [
   '      col += L_RAY_COL * sCol * 0.16;',
   '    }',
   '    float gW = 0.04 + d * 0.13;',
-  '    if(dSunX < gW * 3.0){',
+  '    if(uQuality >= 0.5 && dSunX < gW * 3.0){',
+  '      float gEnv = exp(-pow(dSunX / gW, 2.0)) * (0.25 + 0.75 * (1.0 - d));',
   '      vec2 gCell = vec2((pN.x - sunRx) * 48.0, d * 120.0);',
   '      vec2 gid = floor(gCell), gfr = fract(gCell) - 0.5;',
   '      float gSpark = pow(max(0.0, sin(t * (1.6 + 2.4 * h12(gid)) + h12(gid + 3.1) * 6.283)), 7.0);',
   '      float gShape = exp(-gfr.x * gfr.x * 16.0 - gfr.y * gfr.y * 42.0);',
-  '      float gEnv = exp(-pow(dSunX / gW, 2.0)) * (0.25 + 0.75 * (1.0 - d));',
-  '      col += L_GLIT_C * gSpark * gShape * gEnv * 0.55;',
+  '      float gAmt = uQuality < 1.5 ? 0.45 : 0.55;',
+  '      col += L_GLIT_C * gSpark * gShape * gEnv * gAmt;',
+  '      if(uQuality >= 2.5){',
+  '        vec2 gCell2 = vec2((pN.x - sunRx) * 92.0, d * 210.0);',
+  '        vec2 gid2 = floor(gCell2), gfr2 = fract(gCell2) - 0.5;',
+  '        float gSpark2 = pow(max(0.0, sin(t * (2.2 + 3.1 * h12(gid2 + 9.7)) + h12(gid2 + 13.4) * 6.283)), 9.0);',
+  '        float gShape2 = exp(-gfr2.x * gfr2.x * 20.0 - gfr2.y * gfr2.y * 54.0);',
+  '        col += L_GLIT_C * gSpark2 * gShape2 * gEnv * 0.32;',
+  '      }',
   '    }',
   '    vec2 lp = vec2(F.x + FS * 0.144, F.y);',
   '    vec2 dPool = (pN - vec2(lp.x + FS * 0.05, lp.y)) / vec2(FS * 1.45, FS * 0.12);',
@@ -1780,20 +2047,30 @@ var LIGHT_LIVE_FRAGMENT = [
 return createLiveScene(ctx, {
   id: 'eclipse',
   premultiplyAlpha: true,
-  reuseOnResize: true,
   idleMs: 100,
   staticScale: 1.0,
+  canonicalSize: { w: 1920, h: 1080 },
+  framing: { minAspect: 1.25, maxAspect: 2.15, focalX: 0.52, focalY: 0.44 },
+  gpuBakes: function (mode, q) {
+    if (mode !== 'light') return null;
+    var dims = eclipseCloudDims(q);
+    return [{ name: 'uCloud', frag: CLOUD_BAKE_FS, w: dims[0], h: dims[1], repeatX: true, repeatY: false }];
+  },
   warmup: function (gl, mode) {
-    if (mode === 'light') eclipseGpuFor(gl);
+    if (mode === 'light') eclipseWarmup(gl);
   },
   fragment: function (mode) {
     return mode === 'dark' ? DARK_FRAGMENT : LIGHT_FRAGMENT;
   },
-  staticFragment: function (mode) {
-    return mode === 'dark' ? DARK_STATIC_FRAGMENT : LIGHT_STATIC_FRAGMENT;
+  staticFragment: function (mode, q) {
+    var lvl = typeof q === 'number' ? q : 2;
+    if (mode === 'dark') return lvl >= 3 ? '' : DARK_STATIC_FRAGMENT;
+    return LIGHT_STATIC_FRAGMENT;
   },
-  liveFragment: function (mode) {
-    return mode === 'dark' ? DARK_LIVE_FRAGMENT : LIGHT_LIVE_FRAGMENT;
+  liveFragment: function (mode, q) {
+    var lvl = typeof q === 'number' ? q : 2;
+    if (mode === 'dark') return lvl >= 3 ? '' : DARK_LIVE_FRAGMENT;
+    return LIGHT_LIVE_FRAGMENT;
   },
   prepass: eclipsePrepass,
   release: eclipseRelease,

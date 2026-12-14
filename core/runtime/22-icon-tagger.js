@@ -4,7 +4,6 @@
     if (IS_SWARM_PLUGIN_FRAME) return;
 
     const ICON_ATTR = 'data-ag-icon';
-    const ICON_PACK_THEMES = { washi: true, eclipse: true, monolith: true };
     const FAST_SKIP_ANCESTOR =
       '[role="dialog"], [role="alertdialog"], [data-base-ui-portal], [data-radix-popper-content-wrapper], ' +
       '[data-markdown-root], .prose, .markdown, [data-testid="user-message-content"], ' +
@@ -64,10 +63,19 @@
 
     function shouldTagIcons(detail) {
       if ((detail && detail.nativeYield) || attrVal(document.documentElement, 'data-ag-native-theme') === 'active' || window.__ag_native_theme_active === true) return false;
+      if (attrVal(document.documentElement, 'data-ag-icon-pack') === 'on') return true;
+      if (detail && detail.manifest && typeof detail.manifest.hasIconPack === 'boolean') {
+        return detail.manifest.hasIconPack;
+      }
       const themeId = (detail && typeof detail.theme === 'string' && detail.theme.trim()) || attrVal(document.documentElement, 'data-ag-theme') || DEFAULT_THEME;
-      if (!themeId) return true;
-      if (themeId === 'classic') return false;
-      if (ICON_PACK_THEMES[themeId]) return true;
+      if (!themeId) return false;
+      if (Array.isArray(THEMES)) {
+        for (let i = 0; i < THEMES.length; i++) {
+          if (THEMES[i] && THEMES[i].id === themeId && typeof THEMES[i].hasIconPack === 'boolean') {
+            return THEMES[i].hasIconPack;
+          }
+        }
+      }
       const craft = (THEME_CRAFT_CSS && THEME_CRAFT_CSS[themeId]) || '';
       return craft.indexOf(ICON_ATTR) !== -1 || craft.indexOf('--ag-ico-') !== -1;
     }
@@ -129,7 +137,7 @@
 
     const isAlertShield = (cls, meta, txt) =>
       /(?:^|\s)text-(?:destructive|red|amber|orange|yellow|rose|warning|error)\b/.test(cls) ||
-      /\b(alert|warn|warning|danger|unrestricted|bypass|yolo|full access|allow all|no confirmation|disabled?|off|unsafe|risk)\b|无限制|全部允许|跳过审批|警告|危险|已关闭/.test((meta + ' ' + txt).toLowerCase());
+      /\b(turbo|alert|warn|warning|danger|unrestricted|bypass|yolo|full access|allow all|no confirmation|disabled?|off|unsafe|risk)\b|全自动放行|全自动|无限制|全部允许|跳过审批|警告|危险|已关闭/.test((meta + ' ' + txt).toLowerCase());
     const isRemote = (cls, meta, txt) =>
       /\blucide-(cloud|globe|server|network|container|wifi)\b/.test(cls) ||
       /\b(remote|ssh|cloud|devbox|sandbox|container|codespace)\b|远程|云端/.test((meta + ' ' + txt).toLowerCase());
@@ -177,12 +185,12 @@
         if (matchesSel(host, 'button[data-testid="send-button"], .agy-send-button')) return 'send';
         if (/\blucide-circle-stop\b|\blucide-square-stop\b/.test(cls) || matchesSel(host, 'button[data-testid="input-cancel-button"], button[data-testid="stop-button"], [data-testid="cancel-button"]') || (!/\blucide-octagon\b/.test(cls) && /\b(cancel|stop|abort)\b|取消|停止/.test(meta))) return 'stop';
         if (!isRemote(cls, meta, txt) && (/\blucide-laptop\b|\blucide-monitor\b|\blucide-computer\b/.test(cls) || matchesSel(host, '[data-testid="location-selector-trigger"]') || /\blocation-selector\b|this computer|本机/.test(meta) || /^(本机|local|this computer)$/i.test(txt))) return 'local';
-        if (!isAlertShield(cls, meta, txt) && (/\blucide-shield\b|\blucide-shield-check\b/.test(cls) || matchesSel(host, '[data-testid="permissions-selector-trigger"], [data-testid="permissions-preset-option-default"]') || /\bpermission|shield\b|自动判断|审批|权限/.test(meta) || /^(自动判断|auto|auto-approve|ask|审批)$/i.test(txt))) return 'shield';
+        if (!isAlertShield(cls + ' ' + getClass(host), meta, txt) && (/\blucide-shield\b|\blucide-shield-check\b/.test(cls) || matchesSel(host, '[data-testid="permissions-selector-trigger"], [data-testid="permissions-preset-option-default"]') || /\b(?:permission|shield)\b|自动判断|敏感确认|严格模式|审批|权限/.test(meta) || /^(?:自动判断|自动|敏感确认|严格模式|严格|auto|auto-approve|strict|ask|审批)(?:\s*\((?:auto|default|strict|ask|preview|auto preview)\))?$/i.test(txt))) return 'shield';
         return '';
       }
       if (inSidebar) {
         if (/\blucide-clock\b|\blucide-timer\b|\blucide-alarm-clock\b|\blucide-workflow\b/.test(cls) || matchesSel(host, 'a[href="/automations"]') || /\bautomation/.test(meta) || /^(自动化任务|自动化|automations?)$/i.test(txt)) return 'automation';
-        if (/\blucide-sparkles\b|\blucide-wand-sparkles\b|\blucide-puzzle\b|\blucide-blocks\b/.test(cls) || matchesSel(host, 'a[href="/customizations"], a[href="/skills"]') || /\b(customization|skill)/.test(meta) || /^(技能与自定义|customizations?|skills?)$/i.test(txt)) return 'skills';
+        if (/\blucide-sparkles\b|\blucide-wand-sparkles\b|\blucide-puzzle\b|\blucide-blocks\b/.test(cls) || matchesSel(host, 'a[href="/customizations"], a[href="/skills"], a[href="/plugins"]') || /\b(customization|skill|plugin)/.test(meta) || /^(技能与自定义|扩展插件|插件市场|插件|customizations?|skills?|plugins?)$/i.test(txt)) return 'skills';
       }
       if (matchesSel(host, '[data-testid="settings-button"], a[href="/settings"]') || (!CLEAR_NEG_RE.test(meta) && (/\bsettings\b|系统设置/.test(meta) || txt === '系统设置' || txt === 'Settings'))) return 'settings';
       if (!CLEAR_NEG_RE.test(meta) && !isUnpin(meta, txt) && (/\blucide-pin\b/.test(cls) || /\bpin\b|置顶|固定/.test(meta))) return 'pin';
@@ -247,14 +255,24 @@
     function scheduleFlush() {
       if (disposed || !taggerActive || rafId || timerId) return;
       if (typeof requestAnimationFrame === 'function') {
-        rafId = requestAnimationFrame(() => { rafId = 0; if (!disposed && taggerActive && !timerId) timerId = setTimeout(flushDirtyRoots, 80); });
+        rafId = requestAnimationFrame(flushDirtyRoots);
       } else {
-        timerId = setTimeout(flushDirtyRoots, 80);
+        timerId = setTimeout(flushDirtyRoots, 16);
       }
     }
     function stopObserver() {
       dirtyRoots.clear(); cancelFlush();
       if (window.__ag_icon_tagger_observer) { try { window.__ag_icon_tagger_observer.disconnect(); } catch (e) {} window.__ag_icon_tagger_observer = null; }
+    }
+    function queueHostSvgs(hostEl) {
+      if (!hostEl || typeof hostEl.querySelectorAll !== 'function') return false;
+      const svgs = hostEl.querySelectorAll('svg');
+      if (!svgs || svgs.length === 0) return false;
+      for (let i = 0; i < svgs.length; i++) {
+        if (classifiedSvgs) classifiedSvgs.delete(svgs[i]);
+        dirtyRoots.add(svgs[i]);
+      }
+      return true;
     }
     function startObserver() {
       if (disposed || !taggerActive || !document.body || typeof MutationObserver !== 'function' || window.__ag_icon_tagger_observer) return;
@@ -265,8 +283,42 @@
           const batchSafe = new Set();
           for (let i = 0; i < records.length; i++) {
             const rec = records[i];
-            if (!rec || rec.type !== 'childList' || !rec.addedNodes || rec.addedNodes.length === 0) continue;
-            if (rec.target && rec.target.nodeType === 1 && hasFastSkip(rec.target, batchSafe)) continue;
+            if (!rec) continue;
+            if (rec.type === 'attributes') {
+              const target = rec.target;
+              if (!target || target.nodeType !== 1 || hasFastSkip(target, batchSafe)) continue;
+              if (isSvg(target)) {
+                if (classifiedSvgs) classifiedSvgs.delete(target);
+                dirtyRoots.add(target);
+                queued = true;
+                continue;
+              }
+              const tag = (target.tagName || '').toUpperCase();
+              const isHost = tag === 'BUTTON' || tag === 'A' || attrVal(target, 'role') === 'button';
+              let hostEl = isHost ? target : null;
+              if (!hostEl && rec.attributeName === 'class' && typeof target.closest === 'function') {
+                const parentHost = target.closest('button, a, [role="button"]');
+                if (parentHost && !hasFastSkip(parentHost, batchSafe)) hostEl = parentHost;
+              }
+              if (hostEl && queueHostSvgs(hostEl)) queued = true;
+              continue;
+            }
+            if (rec.type !== 'childList') continue;
+            const target = rec.target;
+            if (target && target.nodeType === 1 && hasFastSkip(target, batchSafe)) continue;
+            if (target && target.nodeType === 1) {
+              const tag = (target.tagName || '').toUpperCase();
+              const hostEl =
+                tag === 'BUTTON' || tag === 'A' || attrVal(target, 'role') === 'button'
+                  ? target
+                  : typeof target.closest === 'function'
+                  ? target.closest('button, a, [role="button"]')
+                  : null;
+              if (hostEl && !hasFastSkip(hostEl, batchSafe) && queueHostSvgs(hostEl)) {
+                queued = true;
+              }
+            }
+            if (!rec.addedNodes || rec.addedNodes.length === 0) continue;
             for (let j = 0; j < rec.addedNodes.length; j++) {
               const node = rec.addedNodes[j];
               if (!node || node.nodeType !== 1 || !node.tagName) continue;
@@ -277,7 +329,12 @@
           }
           if (queued) scheduleFlush();
         });
-        obs.observe(document.body, { childList: true, subtree: true });
+        obs.observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['class', 'aria-label', 'title', 'data-testid']
+        });
         window.__ag_icon_tagger_observer = obs;
       } catch (e) {}
     }

@@ -4,6 +4,7 @@ package daemon
 
 import (
 	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -11,8 +12,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// startConfigWatcher watches directories holding config.json/custom.css/state.json via Linux inotify
-// so external edits trigger Sync immediately without tight polling.
+// startConfigWatcher watches directories holding config.json/custom.css/state.json and user/themes/<id>/
+// via Linux inotify so external edits trigger Sync immediately without tight polling.
 func startConfigWatcher(dirs []string, onChange func(), _ ...string) (func(), bool) {
 	const mask = unix.IN_CLOSE_WRITE |
 		unix.IN_MOVED_TO |
@@ -28,19 +29,39 @@ func startConfigWatcher(dirs []string, onChange func(), _ ...string) (func(), bo
 
 	watched := 0
 	seen := map[string]bool{}
-	for _, dir := range dirs {
-		if dir == "" || seen[dir] {
-			continue
+	addWatch := func(dir string, refresh bool) {
+		if dir == "" || (!refresh && seen[dir]) {
+			return
 		}
-		seen[dir] = true
 		fi, statErr := os.Stat(dir)
 		if statErr != nil || !fi.IsDir() {
-			continue
+			return
 		}
 		if _, wErr := unix.InotifyAddWatch(ifd, dir, mask); wErr == nil {
-			watched++
+			if !seen[dir] {
+				seen[dir] = true
+				watched++
+			}
 		}
 	}
+	syncDirWatches := func() {
+		for _, dir := range dirs {
+			addWatch(dir, true)
+			if filepath.Base(filepath.Clean(dir)) != "user" {
+				continue
+			}
+			themesRoot := filepath.Join(dir, "themes")
+			addWatch(themesRoot, true)
+			if subs, rErr := os.ReadDir(themesRoot); rErr == nil {
+				for _, e := range subs {
+					if e.IsDir() {
+						addWatch(filepath.Join(themesRoot, e.Name()), true)
+					}
+				}
+			}
+		}
+	}
+	syncDirWatches()
 	if watched == 0 {
 		_ = unix.Close(ifd)
 		return func() {}, false
@@ -120,6 +141,7 @@ func startConfigWatcher(dirs []string, onChange func(), _ ...string) (func(), bo
 			if !gotEvent {
 				continue
 			}
+			syncDirWatches()
 			// Coalesce atomic temp-write + rename bursts into one Sync wake.
 			debounceMu.Lock()
 			if debounce != nil {

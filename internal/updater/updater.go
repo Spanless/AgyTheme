@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	agytheme "github.com/Spanless/AgyTheme"
@@ -29,10 +30,11 @@ import (
 )
 
 type persistedState struct {
-	Version        string          `json:"version,omitempty"`
-	PrevVersion    string          `json:"prevVersion,omitempty"`
-	Features       map[string]bool `json:"features,omitempty"`
-	RolledBackFrom string          `json:"rolledBackFrom,omitempty"`
+	Version        string            `json:"version,omitempty"`
+	PrevVersion    string            `json:"prevVersion,omitempty"`
+	Features       map[string]bool   `json:"features,omitempty"`
+	ArgvManaged    map[string]string `json:"argvManaged"`
+	RolledBackFrom string            `json:"rolledBackFrom,omitempty"`
 }
 
 // UpdateLockFile returns the OS advisory lock path shared across Sidecar, MCP Server, and CLI update/install/rollback operations.
@@ -484,7 +486,7 @@ func (u *Updater) runApply(ctx context.Context) error {
 	if err != nil {
 		return u.failApply(fmt.Errorf("创建临时目录失败: %w", err))
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = shared.MoveToTrash(tmpDir) }()
 
 	u.setProgress("downloading", 10, "正在下载更新包…")
 	zipPath := filepath.Join(tmpDir, rel.AssetName)
@@ -518,17 +520,9 @@ func (u *Updater) runApply(ctx context.Context) error {
 	}
 
 	u.setProgress("installing", 78, "正在替换程序…")
-	if err := u.installFromZip(zipPath, rel.LatestVersion); err != nil {
-		return u.failApply(err)
-	}
-
-	u.setProgress("restarting", 92, "正在重启服务…")
 	bin := u.pluginBinary()
-	if _, err := installer.WriteSidecar(u.cfg.PluginDir, bin, u.cfg.RootDir); err != nil {
-		return u.failApply(fmt.Errorf("更新 sidecar 配置失败: %w", err))
-	}
-	if _, err := installer.WriteMCPConfig(u.cfg.PluginDir, bin, u.cfg.RootDir); err != nil {
-		return u.failApply(fmt.Errorf("更新 MCP 配置失败: %w", err))
+	if err := u.installFromZipWithRollback(zipPath, rel.LatestVersion); err != nil {
+		return u.failApply(err)
 	}
 	releaseLock()
 
@@ -583,20 +577,77 @@ func (u *Updater) Rollback() (RollbackResult, error) {
 		return RollbackResult{}, errors.New("没有可回滚的备份版本")
 	}
 
+	stateSnap, err := captureFileSnapshot(filepath.Join(u.cfg.RootDir, "state.json"))
+	if err != nil {
+		return RollbackResult{}, fmt.Errorf("快照状态文件失败: %w", err)
+	}
+	sidecarSnap, err := captureFileSnapshot(installer.SidecarFile(u.cfg.PluginDir))
+	if err != nil {
+		return RollbackResult{}, fmt.Errorf("快照 sidecar 配置失败: %w", err)
+	}
+	mcpSnap, err := captureFileSnapshot(installer.MCPConfigFile(u.cfg.PluginDir))
+	if err != nil {
+		return RollbackResult{}, fmt.Errorf("快照 MCP 配置失败: %w", err)
+	}
+	metaSnaps, preRefs, err := capturePluginMetadataSnapshots(u.cfg.PluginDir, nil)
+	if err != nil {
+		return RollbackResult{}, fmt.Errorf("快照插件元数据失败: %w", err)
+	}
+
+	hadBin := shared.FileExists(bin)
 	tmp := fmt.Sprintf("%s.%d.%d.rollback", bin, os.Getpid(), time.Now().UnixNano())
 	_ = os.Remove(tmp)
-	if shared.FileExists(bin) {
+	if hadBin {
 		if err := os.Rename(bin, tmp); err != nil {
 			return RollbackResult{}, fmt.Errorf("无法移动当前程序: %w", err)
 		}
 	}
 	if err := os.Rename(prev, bin); err != nil {
-		_ = os.Rename(tmp, bin)
+		if hadBin {
+			_ = os.Rename(tmp, bin)
+		}
 		return RollbackResult{}, fmt.Errorf("无法恢复备份程序: %w", err)
 	}
-	if shared.FileExists(tmp) {
+	if hadBin {
 		if err := os.Rename(tmp, prev); err != nil {
-			_ = os.Remove(tmp)
+			_ = os.Rename(bin, prev)
+			_ = os.Rename(tmp, bin)
+			return RollbackResult{}, fmt.Errorf("无法保留当前程序备份: %w", err)
+		}
+	}
+
+	undoRollback := func() {
+		undoTmp := fmt.Sprintf("%s.%d.%d.rollback", bin, os.Getpid(), time.Now().UnixNano())
+		movedRestored := false
+		if err := os.Rename(bin, undoTmp); err != nil {
+			fmt.Fprintf(os.Stderr, "[updater] warning: failed to move restored binary during rollback undo: %v\n", err)
+		} else {
+			movedRestored = true
+		}
+		if hadBin && shared.FileExists(prev) {
+			if err := os.Rename(prev, bin); err != nil {
+				fmt.Fprintf(os.Stderr, "[updater] warning: failed to restore prior binary during rollback undo: %v\n", err)
+			}
+		}
+		if movedRestored {
+			if err := os.Rename(undoTmp, prev); err != nil {
+				fmt.Fprintf(os.Stderr, "[updater] warning: failed to restore backup binary during rollback undo: %v\n", err)
+			}
+		}
+		for _, snap := range metaSnaps {
+			if err := snap.restore(); err != nil {
+				fmt.Fprintf(os.Stderr, "[updater] warning: failed to restore %s during rollback undo: %v\n", snap.path, err)
+			}
+		}
+		removeAddedSkillRefs(u.cfg.PluginDir, preRefs)
+		if err := stateSnap.restore(); err != nil {
+			fmt.Fprintf(os.Stderr, "[updater] warning: failed to restore state.json during rollback undo: %v\n", err)
+		}
+		if err := sidecarSnap.restore(); err != nil {
+			fmt.Fprintf(os.Stderr, "[updater] warning: failed to restore sidecar.json during rollback undo: %v\n", err)
+		}
+		if err := mcpSnap.restore(); err != nil {
+			fmt.Fprintf(os.Stderr, "[updater] warning: failed to restore mcp_config.json during rollback undo: %v\n", err)
 		}
 	}
 
@@ -606,11 +657,14 @@ func (u *Updater) Rollback() (RollbackResult, error) {
 		fmt.Fprintf(os.Stderr, "[updater] warning: failed to sync plugin metadata after rollback: %v\n", metaErr)
 	}
 	if _, err := installer.WriteSidecar(u.cfg.PluginDir, bin, u.cfg.RootDir); err != nil {
+		undoRollback()
 		return RollbackResult{}, fmt.Errorf("重写 sidecar 配置失败: %w", err)
 	}
 	if _, err := installer.WriteMCPConfig(u.cfg.PluginDir, bin, u.cfg.RootDir); err != nil {
+		undoRollback()
 		return RollbackResult{}, fmt.Errorf("重写 MCP 配置失败: %w", err)
 	}
+	installer.CleanupPluginBin(filepath.Dir(bin))
 	releaseLock()
 
 	u.mu.Lock()
@@ -665,10 +719,110 @@ func (u *Updater) triggerPostSwap(bin string) {
 	}
 }
 
-func (u *Updater) installFromZip(zipPath, newVersion string) error {
+type fileSnapshot struct {
+	path   string
+	exists bool
+	skip   bool
+	data   []byte
+	perm   os.FileMode
+}
+
+func captureFileSnapshot(path string) (fileSnapshot, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
+			return fileSnapshot{path: path, exists: false}, nil
+		}
+		return fileSnapshot{}, err
+	}
+	if info.IsDir() {
+		return fileSnapshot{path: path, skip: true}, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return fileSnapshot{}, err
+	}
+	perm := info.Mode().Perm()
+	if perm == 0 {
+		perm = 0o644
+	}
+	return fileSnapshot{path: path, exists: true, data: data, perm: perm}, nil
+}
+
+func (s fileSnapshot) restore() error {
+	if s.skip {
+		return nil
+	}
+	if !s.exists {
+		if err := shared.MoveToTrash(s.path); err != nil && shared.FileExists(s.path) {
+			return err
+		}
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
+		return err
+	}
+	return installer.WriteFileAtomic(s.path, s.data, s.perm)
+}
+
+func capturePluginMetadataSnapshots(pluginDir string, extraRelPaths []string) ([]fileSnapshot, map[string]bool, error) {
+	relSet := map[string]bool{
+		"plugin.json":                               true,
+		"README.md":                                 true,
+		"assets/logo.svg":                           true,
+		"skills/" + installer.PluginName + "/SKILL.md": true,
+	}
+	for _, rel := range extraRelPaths {
+		relSet[rel] = true
+	}
+	preRefs := map[string]bool{}
+	refsDir := filepath.Join(pluginDir, "skills", installer.PluginName, "references")
+	if entries, err := os.ReadDir(refsDir); err == nil {
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
+				continue
+			}
+			preRefs[e.Name()] = true
+			relSet["skills/"+installer.PluginName+"/references/"+e.Name()] = true
+		}
+	}
+	rels := make([]string, 0, len(relSet))
+	for rel := range relSet {
+		rels = append(rels, rel)
+	}
+	sort.Strings(rels)
+	snaps := make([]fileSnapshot, 0, len(rels))
+	for _, rel := range rels {
+		snap, err := captureFileSnapshot(filepath.Join(pluginDir, filepath.FromSlash(rel)))
+		if err != nil {
+			return nil, nil, err
+		}
+		snaps = append(snaps, snap)
+	}
+	return snaps, preRefs, nil
+}
+
+func removeAddedSkillRefs(pluginDir string, preRefs map[string]bool) {
+	refsDir := filepath.Join(pluginDir, "skills", installer.PluginName, "references")
+	entries, err := os.ReadDir(refsDir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") || preRefs[e.Name()] {
+			continue
+		}
+		p := filepath.Join(refsDir, e.Name())
+		if err := shared.MoveToTrash(p); err != nil && shared.FileExists(p) {
+			fmt.Fprintf(os.Stderr, "[updater] warning: failed to remove added reference %s during rollback: %v\n", e.Name(), err)
+		}
+	}
+}
+
+func (u *Updater) readReleaseZip(zipPath string) ([]byte, map[string][]byte, error) {
 	zr, err := zip.OpenReader(zipPath)
 	if err != nil {
-		return fmt.Errorf("打开更新包失败: %w", err)
+		return nil, nil, fmt.Errorf("打开更新包失败: %w", err)
 	}
 	defer zr.Close()
 
@@ -687,14 +841,14 @@ func (u *Updater) installFromZip(zipPath, newVersion string) error {
 		if name == wantBinEntry {
 			data, err := readZipEntry(f, maxEntryBytes)
 			if err != nil {
-				return fmt.Errorf("读取新版本程序失败: %w", err)
+				return nil, nil, fmt.Errorf("读取新版本程序失败: %w", err)
 			}
 			binData = data
 		} else if dest, preferred, ok := resolveZipMetaDest(name, f.FileInfo().IsDir()); ok {
 			if _, exists := metaFiles[dest]; !exists || (preferred && !metaPreferred[dest]) {
 				data, err := readZipEntry(f, maxSumsBytes)
 				if err != nil {
-					return fmt.Errorf("读取插件元数据 %s 失败: %w", dest, err)
+					return nil, nil, fmt.Errorf("读取插件元数据 %s 失败: %w", dest, err)
 				}
 				metaFiles[dest] = data
 				metaPreferred[dest] = preferred
@@ -702,13 +856,44 @@ func (u *Updater) installFromZip(zipPath, newVersion string) error {
 		}
 	}
 	if len(binData) == 0 {
-		return fmt.Errorf("更新包内未找到适配当前平台的程序 (%s)", wantBinName)
+		return nil, nil, fmt.Errorf("更新包内未找到适配当前平台的程序 (%s)", wantBinName)
+	}
+	return binData, metaFiles, nil
+}
+
+func (u *Updater) installFromZipWithRollback(zipPath, newVersion string) error {
+	binData, metaFiles, err := u.readReleaseZip(zipPath)
+	if err != nil {
+		return err
 	}
 
 	bin := u.pluginBinary()
 	prev := u.pluginPrevBinary()
 	if err := os.MkdirAll(filepath.Dir(bin), 0o755); err != nil {
 		return fmt.Errorf("创建插件目录失败: %w", err)
+	}
+
+	metaKeys := make([]string, 0, len(metaFiles))
+	for rel := range metaFiles {
+		metaKeys = append(metaKeys, rel)
+	}
+	sort.Strings(metaKeys)
+
+	stateSnap, err := captureFileSnapshot(filepath.Join(u.cfg.RootDir, "state.json"))
+	if err != nil {
+		return fmt.Errorf("快照状态文件失败: %w", err)
+	}
+	sidecarSnap, err := captureFileSnapshot(installer.SidecarFile(u.cfg.PluginDir))
+	if err != nil {
+		return fmt.Errorf("快照 sidecar 配置失败: %w", err)
+	}
+	mcpSnap, err := captureFileSnapshot(installer.MCPConfigFile(u.cfg.PluginDir))
+	if err != nil {
+		return fmt.Errorf("快照 MCP 配置失败: %w", err)
+	}
+	metaSnaps, _, err := capturePluginMetadataSnapshots(u.cfg.PluginDir, metaKeys)
+	if err != nil {
+		return fmt.Errorf("快照插件元数据失败: %w", err)
 	}
 
 	stagedFile, err := os.CreateTemp(filepath.Dir(bin), "."+filepath.Base(bin)+".*.new")
@@ -718,48 +903,93 @@ func (u *Updater) installFromZip(zipPath, newVersion string) error {
 	staged := stagedFile.Name()
 	if _, err := stagedFile.Write(binData); err != nil {
 		_ = stagedFile.Close()
-		_ = os.Remove(staged)
+		_ = shared.MoveToTrash(staged)
 		return fmt.Errorf("写入新程序失败: %w", err)
 	}
 	if err := stagedFile.Close(); err != nil {
-		_ = os.Remove(staged)
+		_ = shared.MoveToTrash(staged)
 		return fmt.Errorf("写入新程序失败: %w", err)
 	}
 	_ = os.Chmod(staged, 0o755)
 
-	hadOld := shared.FileExists(bin)
-	if hadOld {
-		if err := os.Remove(prev); err != nil && !os.IsNotExist(err) {
-			_ = os.Rename(prev, fmt.Sprintf("%s.%d.old", prev, time.Now().Unix()))
+	hadOldBin := shared.FileExists(bin)
+	hadOldPrev := shared.FileExists(prev)
+	savedPrev := fmt.Sprintf("%s.%d.%d.old", prev, os.Getpid(), time.Now().UnixNano())
+	savedPrevMoved := false
+	binMovedToPrev := false
+
+	if hadOldBin {
+		if hadOldPrev {
+			if err := os.Rename(prev, savedPrev); err != nil {
+				_ = shared.MoveToTrash(staged)
+				return fmt.Errorf("暂存旧备份程序失败: %w", err)
+			}
+			savedPrevMoved = true
 		}
 		if err := os.Rename(bin, prev); err != nil {
-			_ = os.Remove(staged)
+			_ = shared.MoveToTrash(staged)
+			if savedPrevMoved {
+				_ = os.Rename(savedPrev, prev)
+			}
 			return fmt.Errorf("备份当前程序失败: %w", err)
 		}
+		binMovedToPrev = true
 	}
 	if err := os.Rename(staged, bin); err != nil {
-		_ = os.Remove(staged)
-		if hadOld {
+		_ = shared.MoveToTrash(staged)
+		if binMovedToPrev {
 			_ = os.Rename(prev, bin)
+		}
+		if savedPrevMoved {
+			_ = os.Rename(savedPrev, prev)
 		}
 		return fmt.Errorf("替换程序失败: %w", err)
 	}
 
-	metaKeys := make([]string, 0, len(metaFiles))
-	for rel := range metaFiles {
-		metaKeys = append(metaKeys, rel)
+	rollbackAll := func() {
+		if err := shared.MoveToTrash(bin); err != nil && shared.FileExists(bin) {
+			if rErr := os.Rename(bin, fmt.Sprintf("%s.%d.%d.failed", bin, os.Getpid(), time.Now().UnixNano())); rErr != nil {
+				fmt.Fprintf(os.Stderr, "[updater] warning: failed to move aside failed binary %s: %v\n", bin, rErr)
+			}
+		}
+		if hadOldBin {
+			if binMovedToPrev && shared.FileExists(prev) {
+				if err := os.Rename(prev, bin); err != nil {
+					fmt.Fprintf(os.Stderr, "[updater] warning: failed to restore binary from %s: %v\n", prev, err)
+				}
+			}
+			if savedPrevMoved && shared.FileExists(savedPrev) {
+				if err := os.Rename(savedPrev, prev); err != nil {
+					fmt.Fprintf(os.Stderr, "[updater] warning: failed to restore prior backup %s: %v\n", prev, err)
+				}
+			}
+		}
+		for _, snap := range metaSnaps {
+			if err := snap.restore(); err != nil {
+				fmt.Fprintf(os.Stderr, "[updater] warning: failed to restore %s: %v\n", snap.path, err)
+			}
+		}
+		if err := stateSnap.restore(); err != nil {
+			fmt.Fprintf(os.Stderr, "[updater] warning: failed to restore state.json: %v\n", err)
+		}
+		if err := sidecarSnap.restore(); err != nil {
+			fmt.Fprintf(os.Stderr, "[updater] warning: failed to restore sidecar.json: %v\n", err)
+		}
+		if err := mcpSnap.restore(); err != nil {
+			fmt.Fprintf(os.Stderr, "[updater] warning: failed to restore mcp_config.json: %v\n", err)
+		}
 	}
-	sort.Strings(metaKeys)
+
 	const refRelPrefix = "skills/" + installer.PluginName + "/references/"
 	keptRefs := map[string]bool{}
 	for _, rel := range metaKeys {
 		dst := filepath.Join(u.cfg.PluginDir, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			u.restoreBinaryOnMetaFailure(bin, prev, hadOld)
+			rollbackAll()
 			return fmt.Errorf("创建插件元数据目录 %s 失败: %w", rel, err)
 		}
 		if err := installer.WriteFileAtomic(dst, metaFiles[rel], 0o644); err != nil {
-			u.restoreBinaryOnMetaFailure(bin, prev, hadOld)
+			rollbackAll()
 			return fmt.Errorf("写入插件元数据 %s 失败: %w", rel, err)
 		}
 		if strings.HasPrefix(rel, refRelPrefix) {
@@ -767,11 +997,31 @@ func (u *Updater) installFromZip(zipPath, newVersion string) error {
 		}
 	}
 	if err := pruneStaleSkillRefs(u.cfg.PluginDir, keptRefs); err != nil {
-		u.restoreBinaryOnMetaFailure(bin, prev, hadOld)
+		rollbackAll()
 		return fmt.Errorf("清理过期参考文档失败: %w", err)
 	}
 
-	u.recordStateVersion(newVersion, u.currentVersion())
+	if err := u.recordStateVersion(newVersion, u.currentVersion()); err != nil {
+		rollbackAll()
+		return fmt.Errorf("写入版本状态失败: %w", err)
+	}
+
+	u.setProgress("restarting", 92, "正在重启服务…")
+	if _, err := installer.WriteSidecar(u.cfg.PluginDir, bin, u.cfg.RootDir); err != nil {
+		rollbackAll()
+		return fmt.Errorf("更新 sidecar 配置失败: %w", err)
+	}
+	if _, err := installer.WriteMCPConfig(u.cfg.PluginDir, bin, u.cfg.RootDir); err != nil {
+		rollbackAll()
+		return fmt.Errorf("更新 MCP 配置失败: %w", err)
+	}
+
+	if savedPrevMoved {
+		if err := shared.MoveToTrash(savedPrev); err != nil && shared.FileExists(savedPrev) {
+			fmt.Fprintf(os.Stderr, "[updater] warning: failed to clean prior backup %s: %v\n", savedPrev, err)
+		}
+	}
+	installer.CleanupPluginBin(filepath.Dir(bin))
 	return nil
 }
 
@@ -828,20 +1078,7 @@ func resolveZipMetaDest(entryName string, isDir bool) (dest string, preferred bo
 	return "", false, false
 }
 
-func (u *Updater) restoreBinaryOnMetaFailure(bin, prev string, hadOld bool) {
-	if hadOld && shared.FileExists(prev) {
-		if os.Remove(bin) != nil {
-			_ = os.Rename(bin, fmt.Sprintf("%s.%d.failed", bin, time.Now().Unix()))
-		}
-		_ = os.Rename(prev, bin)
-		return
-	}
-	if !hadOld {
-		_ = os.Remove(bin)
-	}
-}
-
-func (u *Updater) recordStateVersion(newVer, prevVer string) {
+func (u *Updater) recordStateVersion(newVer, prevVer string) error {
 	statePath := filepath.Join(u.cfg.RootDir, "state.json")
 	var st persistedState
 	shared.ReadJSONFile(statePath, &st)
@@ -850,9 +1087,10 @@ func (u *Updater) recordStateVersion(newVer, prevVer string) {
 	}
 	st.Version = newVer
 	st.RolledBackFrom = ""
-	if err := os.MkdirAll(filepath.Dir(statePath), 0o755); err == nil {
-		_ = installer.WriteFileAtomic(statePath, shared.MarshalPretty(st, "  "), 0o644)
+	if err := os.MkdirAll(filepath.Dir(statePath), 0o755); err != nil {
+		return err
 	}
+	return installer.WriteFileAtomic(statePath, shared.MarshalPretty(st, "  "), 0o644)
 }
 
 func readBinaryVersion(bin string) string {
@@ -886,8 +1124,10 @@ func SwapStateVersions(rootDir, fallbackCurrent string, restoredBin ...string) (
 	if cur != "" {
 		st.RolledBackFrom = cur
 	}
-	if err := os.MkdirAll(filepath.Dir(statePath), 0o755); err == nil {
-		_ = installer.WriteFileAtomic(statePath, shared.MarshalPretty(st, "  "), 0o644)
+	if err := os.MkdirAll(filepath.Dir(statePath), 0o755); err != nil {
+		fmt.Fprintf(os.Stderr, "[updater] warning: failed to create state dir for %s: %v\n", statePath, err)
+	} else if err := installer.WriteFileAtomic(statePath, shared.MarshalPretty(st, "  "), 0o644); err != nil {
+		fmt.Fprintf(os.Stderr, "[updater] warning: failed to persist state %s after rollback: %v\n", statePath, err)
 	}
 	return prev, cur
 }

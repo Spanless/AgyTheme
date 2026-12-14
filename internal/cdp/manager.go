@@ -131,6 +131,56 @@ func ParseCascadeIDList(raw any) []string {
 type targetMeta struct {
 	parentID string
 	channel  string
+	portFile string
+}
+
+type skippedTarget struct {
+	origin   string
+	channel  string
+	portFile string
+}
+
+type endpointKey struct {
+	channel  string
+	portFile string
+}
+
+func endpointKeyOf(ep bundle.Endpoint) endpointKey {
+	return endpointKey{channel: ep.Channel, portFile: ep.PortFile}
+}
+
+func endpointConfigured(channel, portFile string, endpoints []bundle.Endpoint) bool {
+	for _, ep := range endpoints {
+		if ep.Channel == channel && ep.PortFile == portFile {
+			return true
+		}
+	}
+	return false
+}
+
+func makeEndpointKeys(endpoints []bundle.Endpoint) []endpointKey {
+	keys := make([]endpointKey, len(endpoints))
+	for i, ep := range endpoints {
+		keys[i] = endpointKeyOf(ep)
+	}
+	return keys
+}
+
+func expectedPatchVersion(patchVersion string, enabled bool) string {
+	if !enabled {
+		return patchVersion + "-disabled"
+	}
+	return patchVersion
+}
+
+func isAllowedTargetURL(rawURL string, isSwarm bool, allowedOrigins []string) bool {
+	if rawURL == "" || strings.HasPrefix(rawURL, "devtools://") {
+		return false
+	}
+	if isSwarm && !strings.HasPrefix(rawURL, "plugin://swarm--") {
+		return false
+	}
+	return shared.IsAllowedOrigin(rawURL, allowedOrigins)
 }
 
 type pushedSession struct {
@@ -148,13 +198,15 @@ type Manager struct {
 	mu              sync.Mutex
 	attached        map[string]*target
 	fallbackBackoff map[int]time.Time
-	skipped         map[string]string
+	skipped         map[string]skippedTarget
 	meta            map[string]targetMeta
 	themeModes      map[string]string
 
 	syncMu             sync.Mutex
 	tick               int
 	lastDiscovery      time.Time
+	lastEndpoints      []endpointKey
+	hasLastEndpoints   bool
 	lastCacheMode      string
 	lastManualCtxLim   float64
 	lastFallbackCtxLim float64
@@ -176,7 +228,7 @@ func NewManager(b *bundle.Controller, ls *metrics.LSClient, runOnce, safeMode bo
 		safeMode:        safeMode,
 		attached:        map[string]*target{},
 		fallbackBackoff: map[int]time.Time{},
-		skipped:         map[string]string{},
+		skipped:         map[string]skippedTarget{},
 		meta:            map[string]targetMeta{},
 		themeModes:      map[string]string{},
 		listeners:       map[int]chan string{},
@@ -206,10 +258,10 @@ func (m *Manager) WatchPaneCid(cid string) {
 		return
 	}
 	if cid == "" {
-		m.metrics.SetWatched("pane", nil)
+		m.metrics.SetWatched("pane-once", nil)
 		return
 	}
-	m.metrics.SetWatched("pane", []string{cid})
+	m.metrics.SetWatched("pane-once", []string{cid})
 }
 
 func (m *Manager) SetPaneWatched(cids []string) {
@@ -338,7 +390,8 @@ type target struct {
 	isSwarm bool
 	conn    *Conn
 
-	opMu sync.Mutex
+	opMu           sync.Mutex
+	lastDockUpdate string // guarded by opMu, advance only on renderer acknowledgement
 
 	mu            sync.Mutex
 	endpoint      bundle.Endpoint
@@ -460,17 +513,6 @@ func (t *target) buildNewDocScript() string {
 	return t.m.bundle.NewDocShim()
 }
 
-func (t *target) buildInjectScript() string {
-	if t.isSwarm {
-		return t.buildSwarmScript()
-	}
-	if t.m.runOnce {
-		_, script, _ := t.m.bundle.State()
-		return script
-	}
-	return t.m.bundle.ActiveHostScript()
-}
-
 func (t *target) pushThemeChunk(themeID string) bool {
 	if themeID == "" || !t.confirmed() {
 		return false
@@ -499,13 +541,89 @@ func (t *target) pushThemeChunk(themeID string) bool {
 	return false
 }
 
-func (t *target) verifyHost() bool {
+func (t *target) verifyHostCheck() (isHost bool, responded bool) {
 	if t.isSwarm {
-		return true
+		return true, true
 	}
 	res := t.send("Runtime.evaluate", map[string]any{"expression": hostProbeExpr, "returnByValue": true})
+	if res == nil {
+		return false, false
+	}
 	v, _ := res.EvalValue().(bool)
-	return v
+	return v, true
+}
+
+func (t *target) verifyHost() bool {
+	ok, _ := t.verifyHostCheck()
+	return ok
+}
+
+func (t *target) removeNewDocScriptsLocked() {
+	if t.evalScriptID != "" {
+		t.send("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": t.evalScriptID})
+		t.evalScriptID = ""
+	}
+	if t.modeScriptID != "" {
+		t.send("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": t.modeScriptID})
+		t.modeScriptID = ""
+	}
+}
+
+func (t *target) revokeAndStopNav() {
+	t.mu.Lock()
+	t.hostConfirmed = false
+	if t.navTimer != nil {
+		t.navTimer.Stop()
+		t.navTimer = nil
+	}
+	t.mu.Unlock()
+}
+
+func (t *target) stopMetricsLoop() {
+	t.doneOnce.Do(func() {
+		if t.metricsDone != nil {
+			close(t.metricsDone)
+		}
+	})
+}
+
+func (t *target) detachFromManager(recordSkipped bool, skippedURL string) bool {
+	detached := false
+	ep := t.ep()
+	t.m.mu.Lock()
+	if recordSkipped {
+		t.m.skipped[t.id] = skippedTarget{
+			origin:   TargetOriginKey(skippedURL),
+			channel:  ep.Channel,
+			portFile: ep.PortFile,
+		}
+	}
+	if cur, ok := t.m.attached[t.id]; ok && cur == t {
+		delete(t.m.attached, t.id)
+		delete(t.m.themeModes, t.id)
+		detached = true
+	}
+	t.m.mu.Unlock()
+	return detached
+}
+
+func (t *target) cleanupAndClose() {
+	t.revokeAndStopNav()
+	t.opMu.Lock()
+	t.removeNewDocScriptsLocked()
+	t.opMu.Unlock()
+	t.stopMetricsLoop()
+	t.close()
+}
+
+func (t *target) cleanupAndCloseLocked(recordSkipped bool, skippedURL string) {
+	t.revokeAndStopNav()
+	t.removeNewDocScriptsLocked()
+	if t.detachFromManager(recordSkipped, skippedURL) {
+		t.m.watchConversations(t.id, nil)
+	}
+	t.stopMetricsLoop()
+	t.close()
 }
 
 func (t *target) updateNewDocScript() {
@@ -513,16 +631,13 @@ func (t *target) updateNewDocScript() {
 		return
 	}
 	cfg := t.m.bundle.Config()
+	if !cfg.Enabled {
+		t.removeNewDocScriptsLocked()
+		return
+	}
 	if t.evalScriptID != "" {
 		t.send("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": t.evalScriptID})
 		t.evalScriptID = ""
-	}
-	if !cfg.Enabled {
-		if t.modeScriptID != "" {
-			t.send("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": t.modeScriptID})
-			t.modeScriptID = ""
-		}
-		return
 	}
 	src := t.buildNewDocScript()
 	if src == "" {
@@ -563,8 +678,16 @@ func (t *target) inject() bool {
 	if !t.confirmed() {
 		return false
 	}
-	cfg, patchVersion := t.m.bundle.ConfigAndVersion()
-	res := t.send("Runtime.evaluate", map[string]any{"expression": t.buildInjectScript(), "returnByValue": true})
+	var cfg bundle.ActiveConfig
+	var script, patchVersion, dockUpdate string
+	if t.isSwarm {
+		cfg, patchVersion = t.m.bundle.ConfigAndVersion(true)
+		script = t.buildSwarmScript()
+	} else {
+		host := t.m.bundle.HostInjection(t.m.runOnce)
+		cfg, patchVersion, script, dockUpdate = host.Config, host.Version, host.Script, host.DockUpdateJS
+	}
+	res := t.send("Runtime.evaluate", map[string]any{"expression": script, "returnByValue": true})
 	if res == nil {
 		return false
 	}
@@ -576,6 +699,7 @@ func (t *target) inject() bool {
 		fmt.Fprintf(os.Stderr, "[Daemon] Injection failed on %s: %s\n", t.id, text)
 		return false
 	}
+	t.lastDockUpdate = dockUpdate
 	if cfg.Enabled && cfg.ModuleOn("theme") {
 		t.setLoadedThemes(cfg.Theme)
 	} else {
@@ -590,6 +714,18 @@ func (t *target) inject() bool {
 	return true
 }
 
+// Update the revision lookup even for inactive themes. The renderer only
+// notifies visible Dock frames when their selected theme actually changed.
+func (t *target) updateDock(script string) {
+	if script == "" || t.isSwarm || !t.confirmed() || t.lastDockUpdate == script {
+		return
+	}
+	res := t.send("Runtime.evaluate", map[string]any{"expression": script, "returnByValue": true})
+	if res != nil && res.Error == nil && res.EvalValue() == true {
+		t.lastDockUpdate = script
+	}
+}
+
 func (t *target) applyPrefs(cfg bundle.ActiveConfig) {
 	if !t.confirmed() {
 		return
@@ -602,6 +738,9 @@ func (t *target) applyPrefs(cfg bundle.ActiveConfig) {
 		prefs["telemetryLayout"] = cfg.TelemetryLayout
 		prefs["telemetryCacheMode"] = cfg.TelemetryCacheMode
 		prefs["dynamicBackground"] = cfg.DynamicBackground
+		prefs["sceneResolution"] = cfg.SceneResolution
+		prefs["sceneQuality"] = cfg.SceneQuality
+		prefs["themeSettings"] = cfg.ThemeSettings
 	}
 	b, _ := shared.MarshalNoEscape(prefs)
 	expr := "((p)=>{window.__ag_apply_scene_prefs&&window.__ag_apply_scene_prefs(p);})(" + string(b) + ")"
@@ -612,7 +751,6 @@ func (t *target) applyPrefs(cfg bundle.ActiveConfig) {
 		"expression":    expr,
 		"returnByValue": false,
 	})
-	t.updateNewDocScript()
 	t.lastActivity = time.Now()
 }
 
@@ -724,9 +862,10 @@ func (t *target) checkAndInject() bool {
 	if !t.confirmed() {
 		return false
 	}
-	cfg, patchVersion := t.m.bundle.ConfigAndVersion()
+	cfg, patchVersion := t.m.bundle.ConfigAndVersion(t.isSwarm)
+	expectedVersion := expectedPatchVersion(patchVersion, cfg.Enabled)
 	expr := `((() => { const _now = Date.now(), _stale = !window.__ag_last_daemon_hb || _now - window.__ag_last_daemon_hb > 30000; window.__ag_last_daemon_hb = _now; if (_stale && !document.hidden && window.__ag_refresh_wait_ui) window.__ag_refresh_wait_ui(); return window.__ag_patch_version === ` +
-		jsonStr(patchVersion) + " && (" + jsonStr(!cfg.Enabled) +
+		jsonStr(expectedVersion) + " && (" + jsonStr(!cfg.Enabled) +
 		` || (window.__ag_body_ready === true && (window.__ag_style_ready === true || !!document.getElementById("agytheme-style")))); })())`
 	res := t.send("Runtime.evaluate", map[string]any{"expression": expr, "returnByValue": true})
 	if res == nil || res.Error != nil {
@@ -734,7 +873,9 @@ func (t *target) checkAndInject() bool {
 	}
 	t.lastActivity = time.Now()
 	if v, _ := res.EvalValue().(bool); !v {
-		t.inject()
+		if !t.inject() {
+			return false
+		}
 		t.syncMetrics(true)
 		return true
 	}
@@ -744,13 +885,11 @@ func (t *target) checkAndInject() bool {
 func (t *target) handshake() bool {
 	t.opMu.Lock()
 	defer t.opMu.Unlock()
-	if !t.verifyHost() {
-		t.m.mu.Lock()
+	if isHost, responded := t.verifyHostCheck(); !isHost {
 		t.mu.Lock()
-		t.m.skipped[t.id] = TargetOriginKey(t.currentURL)
+		curURL := t.currentURL
 		t.mu.Unlock()
-		t.m.mu.Unlock()
-		t.close()
+		t.cleanupAndCloseLocked(responded, curURL)
 		return false
 	}
 	t.mu.Lock()
@@ -780,16 +919,22 @@ func (t *target) handshake() bool {
 		t.send("Runtime.addBinding", map[string]any{"name": "__agSyncHostThemeMode"})
 		t.send("Runtime.addBinding", map[string]any{"name": "__agRequestTheme"})
 		t.send("Runtime.addBinding", map[string]any{"name": "__agRequestBoot"})
+		t.send("Runtime.addBinding", map[string]any{"name": "__agLeasePing"})
 	}
 	ok := t.inject()
 	t.updateNewDocScript()
+	if !t.confirmed() {
+		return false
+	}
 	if !t.isSwarm {
 		res := t.send("Runtime.evaluate", map[string]any{"expression": themeModeExpr, "returnByValue": true})
 		mode, _ := res.EvalValue().(string)
 		mode = strings.TrimSpace(mode)
 		if mode == "dark" || mode == "light" {
 			t.m.mu.Lock()
-			t.m.themeModes[t.id] = mode
+			if cur, exists := t.m.attached[t.id]; exists && cur == t {
+				t.m.themeModes[t.id] = mode
+			}
 			t.m.mu.Unlock()
 		}
 	}
@@ -802,6 +947,9 @@ func (t *target) handshake() bool {
 
 func (t *target) handleEvent(msg *Message) {
 	if msg.Method == "Runtime.bindingCalled" {
+		if !t.confirmed() {
+			return
+		}
 		var p struct {
 			Name    string `json:"name"`
 			Payload string `json:"payload"`
@@ -846,17 +994,38 @@ func (t *target) handleEvent(msg *Message) {
 			go func() {
 				t.opMu.Lock()
 				defer t.opMu.Unlock()
+				if !t.confirmed() {
+					return
+				}
+				t.mu.Lock()
+				curURL := t.currentURL
+				t.mu.Unlock()
+				cfg := t.m.bundle.Config()
+				if curURL != "" && !isAllowedTargetURL(curURL, t.isSwarm, cfg.AllowedOrigins) {
+					t.cleanupAndCloseLocked(false, "")
+					return
+				}
+				if !t.isSwarm && !t.verifyHost() {
+					return
+				}
 				if t.inject() {
 					t.syncMetrics(true)
 				}
 			}()
+		case "__agLeasePing":
+			go func() {
+				t.opMu.Lock()
+				defer t.opMu.Unlock()
+				if !t.confirmed() {
+					return
+				}
+				t.send("Runtime.evaluate", map[string]any{
+					"expression":    "window.__ag_lease_ack=Date.now();window.__ag_last_daemon_hb=window.__ag_lease_ack",
+					"returnByValue": false,
+				})
+				t.lastActivity = time.Now()
+			}()
 		}
-		return
-	}
-	t.mu.Lock()
-	done := t.initialDone
-	t.mu.Unlock()
-	if !done {
 		return
 	}
 	switch msg.Method {
@@ -864,10 +1033,57 @@ func (t *target) handleEvent(msg *Message) {
 		var p struct {
 			Frame *struct {
 				ParentID string `json:"parentId"`
+				URL      string `json:"url"`
 			} `json:"frame"`
 		}
-		_ = json.Unmarshal(msg.Params, &p)
-		if p.Frame != nil && p.Frame.ParentID != "" {
+		if msg.Method == "Page.frameNavigated" {
+			if len(msg.Params) == 0 {
+				fmt.Fprintf(os.Stderr, "[Daemon] Ignoring malformed Page.frameNavigated on %s: empty params\n", t.id)
+				return
+			}
+			if err := json.Unmarshal(msg.Params, &p); err != nil {
+				fmt.Fprintf(os.Stderr, "[Daemon] Ignoring malformed Page.frameNavigated on %s: %v\n", t.id, err)
+				return
+			}
+			if p.Frame == nil {
+				fmt.Fprintf(os.Stderr, "[Daemon] Ignoring malformed Page.frameNavigated on %s: missing frame\n", t.id)
+				return
+			}
+			if p.Frame.ParentID != "" {
+				return
+			}
+			if p.Frame.URL != "" {
+				navURL := p.Frame.URL
+				t.mu.Lock()
+				t.currentURL = navURL
+				t.mu.Unlock()
+				cfg := t.m.bundle.Config()
+				if !isAllowedTargetURL(navURL, t.isSwarm, cfg.AllowedOrigins) {
+					t.revokeAndStopNav()
+					detached := t.detachFromManager(false, "")
+					go func(wasDetached bool) {
+						if wasDetached {
+							t.m.watchConversations(t.id, nil)
+						}
+						t.cleanupAndClose()
+					}(detached)
+					return
+				}
+			}
+		} else if len(msg.Params) > 0 {
+			if err := json.Unmarshal(msg.Params, &p); err != nil {
+				fmt.Fprintf(os.Stderr, "[Daemon] Ignoring malformed %s on %s: %v\n", msg.Method, t.id, err)
+				return
+			}
+			if p.Frame != nil && p.Frame.ParentID != "" {
+				return
+			}
+		}
+		t.mu.Lock()
+		done := t.initialDone
+		confirmed := t.hostConfirmed
+		t.mu.Unlock()
+		if !done || !confirmed {
 			return
 		}
 		if t.isSwarm && msg.Method == "Page.frameNavigated" {
@@ -879,16 +1095,41 @@ func (t *target) handleEvent(msg *Message) {
 			}
 		}
 		t.mu.Lock()
+		if !t.hostConfirmed {
+			t.mu.Unlock()
+			return
+		}
 		if t.navTimer != nil {
 			t.navTimer.Stop()
 		}
 		t.navTimer = time.AfterFunc(120*time.Millisecond, func() {
 			t.mu.Lock()
 			t.navTimer = nil
+			confirmed := t.hostConfirmed
 			t.mu.Unlock()
+			if !confirmed {
+				return
+			}
 			t.opMu.Lock()
+			defer t.opMu.Unlock()
+			if !t.confirmed() {
+				return
+			}
+			t.mu.Lock()
+			curURL := t.currentURL
+			t.mu.Unlock()
+			cfg := t.m.bundle.Config()
+			if curURL != "" && !isAllowedTargetURL(curURL, t.isSwarm, cfg.AllowedOrigins) {
+				t.cleanupAndCloseLocked(false, "")
+				return
+			}
+			if !t.isSwarm {
+				if isHost, responded := t.verifyHostCheck(); !isHost {
+					t.cleanupAndCloseLocked(responded, curURL)
+					return
+				}
+			}
 			t.checkAndInject()
-			t.opMu.Unlock()
 		})
 		t.mu.Unlock()
 	}
@@ -902,11 +1143,7 @@ func (t *target) onClose() {
 	}
 	t.conn = nil
 	t.mu.Unlock()
-	t.doneOnce.Do(func() {
-		if t.metricsDone != nil {
-			close(t.metricsDone)
-		}
-	})
+	t.stopMetricsLoop()
 	detached := false
 	t.m.mu.Lock()
 	if cur, ok := t.m.attached[t.id]; ok && cur == t {
@@ -925,13 +1162,13 @@ func (m *Manager) attach(ct shared.CdpTarget, ep bundle.Endpoint) bool {
 		return false
 	}
 	t := &target{
-		m:           m,
-		id:          ct.ID,
-		title:       ct.Title,
-		isSwarm:     ct.Type == "iframe" && strings.HasPrefix(ct.URL, "plugin://swarm--"),
-		endpoint:    ep,
-		parentID:    ct.ParentID,
-		currentURL:  ct.URL,
+		m:            m,
+		id:           ct.ID,
+		title:        ct.Title,
+		isSwarm:      ct.Type == "iframe" && strings.HasPrefix(ct.URL, "plugin://swarm--"),
+		endpoint:     ep,
+		parentID:     ct.ParentID,
+		currentURL:   ct.URL,
 		pushed:       map[string]pushedSession{},
 		loadedThemes: map[string]bool{},
 		metricsWake:  make(chan struct{}, 1),
@@ -1039,6 +1276,18 @@ func (m *Manager) AttachedCount() int {
 	return len(m.attached)
 }
 
+func (m *Manager) hasUnconfiguredAttached(endpoints []bundle.Endpoint) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, t := range m.attached {
+		ep := t.ep()
+		if !endpointConfigured(ep.Channel, ep.PortFile, endpoints) {
+			return true
+		}
+	}
+	return false
+}
+
 func (m *Manager) Sync() {
 	if !m.syncMu.TryLock() {
 		return
@@ -1048,8 +1297,17 @@ func (m *Manager) Sync() {
 	if m.tick%24 == 1 && m.LogTrim != nil {
 		m.LogTrim()
 	}
-	structuralChanged, prefsChanged := m.bundle.RebuildDiff()
+	changes := m.bundle.RebuildDiff()
+	structuralChanged := changes.Host || changes.Swarm
+	dockUpdate := m.bundle.DockUpdateJS()
 	cfg := m.bundle.Config()
+	if !cfg.Enabled || !cfg.ModuleOn("theme") {
+		dockUpdate = ""
+	}
+	curEndpoints := makeEndpointKeys(cfg.Endpoints)
+	endpointsChanged := m.hasLastEndpoints && !slices.Equal(m.lastEndpoints, curEndpoints)
+	m.lastEndpoints = curEndpoints
+	m.hasLastEndpoints = true
 	metricsCfgChanged := m.hasLastMetricsCfg && (m.lastCacheMode != cfg.TelemetryCacheMode ||
 		m.lastManualCtxLim != cfg.ManualContextLimit ||
 		m.lastFallbackCtxLim != cfg.FallbackContextLimit)
@@ -1066,7 +1324,7 @@ func (m *Manager) Sync() {
 		m.notifyListeners("*")
 	}
 	now := time.Now()
-	discover := m.runOnce || structuralChanged || m.AttachedCount() == 0 || now.Sub(m.lastDiscovery) >= targetDiscoveryInterval
+	discover := m.runOnce || structuralChanged || endpointsChanged || m.hasUnconfiguredAttached(cfg.Endpoints) || m.AttachedCount() == 0 || now.Sub(m.lastDiscovery) >= targetDiscoveryInterval
 
 	if !discover {
 		snaps := m.snapshot()
@@ -1079,8 +1337,10 @@ func (m *Manager) Sync() {
 			go func(t *target) {
 				defer wg.Done()
 				t.opMu.Lock()
-				if prefsChanged {
+				t.updateDock(dockUpdate)
+				if changes.Preferences {
 					t.applyPrefs(cfg)
+					t.updateNewDocScript()
 				}
 				t.syncMetricsOpts(false, metricsCfgChanged)
 				t.pingHeartbeatIfQuiet(now)
@@ -1094,7 +1354,7 @@ func (m *Manager) Sync() {
 	m.lastDiscovery = now
 	activeIDs := map[string]bool{}
 	seenRaw := map[string]bool{}
-	respondedChannels := map[string]bool{}
+	respondedEndpoints := map[endpointKey]bool{}
 	type item struct {
 		page shared.CdpTarget
 		ep   bundle.Endpoint
@@ -1122,15 +1382,15 @@ func (m *Manager) Sync() {
 		if len(targets) == 0 {
 			continue
 		}
-		respondedChannels[ep.Channel] = true
+		respondedEndpoints[endpointKeyOf(ep)] = true
 		m.mu.Lock()
 		for _, tg := range targets {
 			if tg.ID == "" {
 				continue
 			}
 			seenRaw[tg.ID] = true
-			m.meta[tg.ID] = targetMeta{parentID: tg.ParentID, channel: ep.Channel}
-			if origin, ok := m.skipped[tg.ID]; ok && (!shared.IsAllowedOrigin(tg.URL, cfg.AllowedOrigins) || TargetOriginKey(tg.URL) != origin) {
+			m.meta[tg.ID] = targetMeta{parentID: tg.ParentID, channel: ep.Channel, portFile: ep.PortFile}
+			if sk, ok := m.skipped[tg.ID]; ok && (sk.channel != ep.Channel || sk.portFile != ep.PortFile || !shared.IsAllowedOrigin(tg.URL, cfg.AllowedOrigins) || TargetOriginKey(tg.URL) != sk.origin) {
 				delete(m.skipped, tg.ID)
 			}
 		}
@@ -1140,7 +1400,7 @@ func (m *Manager) Sync() {
 				!shared.IsAllowedOrigin(tg.URL, cfg.AllowedOrigins) || strings.Contains(tg.Title, "Launchpad") {
 				continue
 			}
-			if origin, ok := m.skipped[tg.ID]; ok && origin == TargetOriginKey(tg.URL) {
+			if sk, ok := m.skipped[tg.ID]; ok && sk.origin == TargetOriginKey(tg.URL) && sk.channel == ep.Channel && sk.portFile == ep.PortFile {
 				continue
 			}
 			activeIDs[tg.ID] = true
@@ -1182,19 +1442,16 @@ func (m *Manager) Sync() {
 				go func(t *target) {
 					defer wg.Done()
 					t.opMu.Lock()
-					if structuralChanged {
+					if changes.Preferences || (t.isSwarm && changes.Swarm) || (!t.isSwarm && changes.Host) {
 						t.updateNewDocScript()
 					}
 					// Verify patch version every discovery tick so the live sidecar self-heals if another process or reload overwrote the page.
 					injected := t.checkAndInject()
-					if !structuralChanged && prefsChanged {
-						if injected {
-							t.updateNewDocScript()
-						} else {
+					if !injected {
+						t.updateDock(dockUpdate)
+						if changes.Preferences {
 							t.applyPrefs(cfg)
 						}
-					}
-					if !injected {
 						t.syncMetricsOpts(false, metricsCfgChanged)
 					}
 					t.pingHeartbeatIfQuiet(now)
@@ -1207,37 +1464,94 @@ func (m *Manager) Sync() {
 	syncBatch(pendingPages)
 	syncBatch(pendingIframes)
 
+	var toDetach []*target
 	var detachedIDs []string
 	m.mu.Lock()
 	for id, t := range m.attached {
-		if !activeIDs[id] && respondedChannels[t.ep().Channel] {
+		ep := t.ep()
+		key := endpointKeyOf(ep)
+		if !endpointConfigured(ep.Channel, ep.PortFile, cfg.Endpoints) || (!activeIDs[id] && respondedEndpoints[key]) {
 			delete(m.attached, id)
 			delete(m.themeModes, id)
 			detachedIDs = append(detachedIDs, id)
-			go t.close()
+			toDetach = append(toDetach, t)
 		}
 	}
-	if len(seenRaw) > 0 {
-		for id := range m.skipped {
-			if !seenRaw[id] {
-				delete(m.skipped, id)
-			}
+	for id, sk := range m.skipped {
+		key := endpointKey{channel: sk.channel, portFile: sk.portFile}
+		if !endpointConfigured(sk.channel, sk.portFile, cfg.Endpoints) || (!seenRaw[id] && respondedEndpoints[key]) {
+			delete(m.skipped, id)
 		}
-		for id := range m.meta {
-			if !seenRaw[id] {
-				delete(m.meta, id)
-			}
+	}
+	for id, meta := range m.meta {
+		key := endpointKey{channel: meta.channel, portFile: meta.portFile}
+		if !endpointConfigured(meta.channel, meta.portFile, cfg.Endpoints) || (!seenRaw[id] && respondedEndpoints[key]) {
+			delete(m.meta, id)
 		}
-	} else if len(m.attached) == 0 {
+	}
+	if len(seenRaw) == 0 && len(m.attached) == 0 {
 		m.meta = map[string]targetMeta{}
 	}
 	m.mu.Unlock()
 	for _, id := range detachedIDs {
 		m.watchConversations(id, nil)
 	}
-	if m.Relauncher != nil && m.AttachedCount() == 0 && len(respondedChannels) == 0 {
+	if len(toDetach) > 0 {
+		var wg sync.WaitGroup
+		for _, t := range toDetach {
+			wg.Add(1)
+			go func(t *target) {
+				defer wg.Done()
+				t.cleanupAndClose()
+			}(t)
+		}
+		wg.Wait()
+	}
+	if m.Relauncher != nil && m.AttachedCount() == 0 && len(respondedEndpoints) == 0 {
 		m.Relauncher.MaybeAutoRelaunch(cfg, m.safeMode, m.runOnce)
 	}
+}
+
+// TeardownAll removes new-document shims and restores injected UI across attached targets within timeout.
+func (m *Manager) TeardownAll(timeout time.Duration) {
+	if timeout <= 0 {
+		timeout = 1500 * time.Millisecond
+	}
+	snaps := m.snapshot()
+	teardownJS := m.bundle.TeardownScript()
+	var expr string
+	if teardownJS != "" {
+		expr = "if(typeof window.__ag_teardown_all==='function'){window.__ag_teardown_all();}else{" + teardownJS + "}"
+	} else {
+		expr = "if(typeof window.__ag_teardown_all==='function'){window.__ag_teardown_all();}"
+	}
+	done := make(chan struct{})
+	go func() {
+		var wg sync.WaitGroup
+		for _, t := range snaps {
+			if !t.confirmed() {
+				continue
+			}
+			wg.Add(1)
+			go func(t *target) {
+				defer wg.Done()
+				t.opMu.Lock()
+				defer t.opMu.Unlock()
+				t.removeNewDocScriptsLocked()
+				t.send("Runtime.evaluate", map[string]any{
+					"expression":    expr,
+					"returnByValue": false,
+				})
+			}(t)
+		}
+		wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(timeout):
+	}
+	m.CloseAll()
 }
 
 func (m *Manager) CloseAll() {

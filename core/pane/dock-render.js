@@ -180,7 +180,7 @@
     return segsHtml + (lblsHtml ? '<div class="ag-dk-tlbls" aria-hidden="true">' + lblsHtml + '</div>' : '');
   }
 
-  function tmFlowDistHtml(scope, stats, errors, subLabel, barRadius) {
+  function tmFlowDistHtml(scope, stats, errors, subLabel, barRadius, svgWidth) {
     const prompt = tmNum(stats.prompt);
     const cr = tmNum(stats.cr);
     const fresh = tmNum(stats.fresh);
@@ -197,11 +197,11 @@
       { key: 'resp', label: '输出', val: resp, color: 'var(--ag-c-resp)', dotCls: 'ag-c-resp' }
     ];
 
-    const svgW = 64;
+    const svgW = typeof svgWidth === 'number' && isFinite(svgWidth) ? Math.max(36, Math.min(80, Math.round(svgWidth))) : 64;
     const svgH = 124;
     const rowCenters = [14, 46, 78, 110];
     const spineX = 1;
-    const spineW = 9;
+    const spineW = svgW <= 50 ? 7.5 : 9;
     const startX = spineX + spineW + 2;
     const endX = svgW - 3;
     const c1x = startX + (endX - startX) * 0.46;
@@ -210,7 +210,7 @@
 
     let svgBody = '';
     if (total <= 0) {
-      svgBody = '<rect class="ag-dk-fempty" x="1" y="2" width="9" height="120" rx="' + emptyRx + '" ry="' + emptyRx + '"/>';
+      svgBody = '<rect class="ag-dk-fempty" x="' + spineX + '" y="2" width="' + spineW + '" height="120" rx="' + emptyRx + '" ry="' + emptyRx + '"/>';
     } else {
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
@@ -327,7 +327,7 @@
       svgW +
       ' ' +
       svgH +
-      '" preserveAspectRatio="none" aria-hidden="true">' +
+      '" aria-hidden="true">' +
       svgBody +
       '</svg>' +
       '<div class="ag-dk-frows">' +
@@ -550,7 +550,7 @@
     );
   }
 
-  function renderDockDistSectionInner(view, distScope, barRadius) {
+  function renderDockDistSectionInner(view, distScope, barRadius, flowSvgW) {
     const v = view || {};
     const turn = v.turn || {};
     const sess = v.session || {};
@@ -607,8 +607,75 @@
       (scope === 'session' ? ' class="is-active"' : '') +
       '>整场</button>' +
       '</div></div>' +
-      tmFlowDistHtml(scope, activeStats, activeErrors, activeSub, barRadius)
+      tmFlowDistHtml(scope, activeStats, activeErrors, activeSub, barRadius, flowSvgW)
     );
+  }
+
+  function tmNormBarMode(mode) {
+    return mode === 'hit' || mode === 'ctx' || mode === 'dur' || mode === 'out' ? mode : 'hit';
+  }
+
+  // Monotone cubic Hermite spline keeps smooth transitions strictly bounded within each segment's min/max.
+  function tmMonotonePath(pts) {
+    const m = pts.length;
+    if (m === 0) return '';
+    if (m === 1) return 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1);
+    if (m === 2) {
+      return 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1) + 'L' + pts[1][0].toFixed(1) + ' ' + pts[1][1].toFixed(1);
+    }
+    const dx = new Array(m - 1);
+    const s = new Array(m - 1);
+    for (let i = 0; i < m - 1; i++) {
+      dx[i] = pts[i + 1][0] - pts[i][0];
+      s[i] = dx[i] > 0 ? (pts[i + 1][1] - pts[i][1]) / dx[i] : 0;
+    }
+    const t = new Array(m);
+    t[0] = s[0];
+    t[m - 1] = s[m - 2];
+    for (let i = 1; i < m - 1; i++) {
+      if (s[i - 1] * s[i] <= 0) {
+        t[i] = 0;
+      } else {
+        t[i] = (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / s[i - 1] + (dx[i] + 2 * dx[i - 1]) / s[i]);
+      }
+    }
+    for (let i = 0; i < m - 1; i++) {
+      if (s[i] === 0) {
+        t[i] = 0;
+        t[i + 1] = 0;
+      } else {
+        const a = t[i] / s[i];
+        const b = t[i + 1] / s[i];
+        const h = Math.hypot(a, b);
+        if (h > 3) {
+          const k = 3 / h;
+          t[i] = k * a * s[i];
+          t[i + 1] = k * b * s[i];
+        }
+      }
+    }
+    let d = 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1);
+    for (let i = 0; i < m - 1; i++) {
+      const step = dx[i] / 3;
+      const c1x = pts[i][0] + step;
+      const c1y = pts[i][1] + t[i] * step;
+      const c2x = pts[i + 1][0] - step;
+      const c2y = pts[i + 1][1] - t[i + 1] * step;
+      d +=
+        'C' +
+        c1x.toFixed(1) +
+        ' ' +
+        c1y.toFixed(1) +
+        ' ' +
+        c2x.toFixed(1) +
+        ' ' +
+        c2y.toFixed(1) +
+        ' ' +
+        pts[i + 1][0].toFixed(1) +
+        ' ' +
+        pts[i + 1][1].toFixed(1);
+    }
+    return d;
   }
 
   function renderDockBody(view, state) {
@@ -618,7 +685,7 @@
     const turn = v.turn || {};
     const hist = Array.isArray(v.history) ? v.history : [];
     const level = tmLevel(ctx);
-    const barMode = st.barMode === 'hit' || st.barMode === 'out' ? st.barMode : 'dur';
+    const barMode = tmNormBarMode(st.barMode);
     const distScope = st.distScope === 'turn' ? 'turn' : 'session';
     const pinChip = renderDockPinChip(v, st.pinnedIdx);
 
@@ -638,12 +705,15 @@
       '<div class="ag-dk-hd"><span class="ag-dk-twrap"><span class="ag-dk-t">步进时间线</span>' +
       pinChip +
       '</span><div class="ag-dk-pills" data-ag-barmode="1">' +
-      '<button type="button" data-mode="dur"' +
-      (barMode === 'dur' ? ' class="is-active"' : '') +
-      '>耗时</button>' +
       '<button type="button" data-mode="hit"' +
       (barMode === 'hit' ? ' class="is-active"' : '') +
-      '>缓存读</button>' +
+      '>缓存</button>' +
+      '<button type="button" data-mode="ctx"' +
+      (barMode === 'ctx' ? ' class="is-active"' : '') +
+      '>上下文</button>' +
+      '<button type="button" data-mode="dur"' +
+      (barMode === 'dur' ? ' class="is-active"' : '') +
+      '>时间</button>' +
       '<button type="button" data-mode="out"' +
       (barMode === 'out' ? ' class="is-active"' : '') +
       '>输出</button>' +
@@ -652,13 +722,12 @@
       '<div class="ag-dk-tlscroll" id="ag-dock-tl-scroll">' +
       '<div class="ag-dk-cbox" id="ag-dock-chart-box"></div>' +
       '</div>' +
-      '<span class="ag-dk-warn-lbl" id="ag-dock-warn-lbl" aria-hidden="true" hidden>75%</span>' +
       '</div>' +
       '<div class="ag-dk-tlbar" id="ag-dock-tl-bar" hidden><i class="ag-dk-tlthumb"></i></div>' +
       turnAxisHtml +
       '</section>' +
       '<section class="ag-dk-sec ag-dk-sec-dist" data-ag-sec="dist">' +
-      renderDockDistSectionInner(v, distScope, st.barRadius) +
+      renderDockDistSectionInner(v, distScope, st.barRadius, st.flowSvgW) +
       '</section>'
     );
   }
@@ -671,7 +740,8 @@
     const W = Math.max(120, Math.round(tmNum(o.width) || 296));
     const H = Math.max(52, Math.round(tmNum(o.height) || 140));
     const top = 6;
-    const mode = o.barMode === 'hit' || o.barMode === 'out' ? o.barMode : 'dur';
+    const mode = tmNormBarMode(o.barMode);
+    const isCtx = mode === 'ctx';
     if (n === 0) {
       return {
         html: '<div class="ag-dk-empty">暂无调用记录</div>',
@@ -694,18 +764,7 @@
     const bw = Math.max(2, slot - gap);
     const x0 = W - slot * n;
     const cxOf = (i) => x0 + i * slot + bw / 2;
-    const ctxY = (val) => top + (H - top - 2) * (1 - tmClamp(tmNum(val) / limit, 0, 1));
-
-    const pts = new Array(n);
-    let line = '';
-    for (let i = 0; i < n; i++) {
-      const px = cxOf(i);
-      const py = ctxY(hist[i].ctx);
-      pts[i] = [px, py];
-      line += (i ? 'L' : 'M') + px.toFixed(1) + ' ' + py.toFixed(1);
-    }
-    const area = line + 'L' + pts[n - 1][0].toFixed(1) + ' ' + (H - 1) + 'L' + pts[0][0].toFixed(1) + ' ' + (H - 1) + 'Z';
-    const warnY = realLimit > 0 ? ctxY(realLimit * 0.75) : ctxY(limit * 0.75);
+    const ctxY = (val) => top + (H - top - 5) * (1 - tmClamp(tmNum(val) / limit, 0, 1));
     const level = tmLevel(ctx);
 
     let turnSeps = '';
@@ -714,6 +773,167 @@
         const sx = (x0 + i * slot - gap / 2).toFixed(1);
         turnSeps += '<line class="ag-u-tsep" x1="' + sx + '" y1="' + top + '" x2="' + sx + '" y2="' + (H - 1) + '"/>';
       }
+    }
+
+    const curTurn = tmNum(v.turn && v.turn.index);
+    const hoverIdx = typeof o.hoverIdx === 'number' ? o.hoverIdx : -1;
+    const pinnedIdx = typeof o.pinnedIdx === 'number' ? o.pinnedIdx : -1;
+    const activeIdx = hoverIdx >= 0 && hoverIdx < n ? hoverIdx : pinnedIdx >= 0 && pinnedIdx < n ? pinnedIdx : -1;
+
+    if (mode === 'hit') {
+      const hitY = (pct) => top + (H - top - 5) * (1 - tmClamp(tmNum(pct) / 100, 0, 1));
+      const ptY = new Array(n);
+      const runs = [];
+      let curRun = [];
+      let missDots = '';
+      let hitGroups = '';
+      for (let i = 0; i < n; i++) {
+        const c = hist[i];
+        const x = x0 + i * slot;
+        const px = cxOf(i);
+        const stepPrompt = tmNum(c.cr) + tmCallFresh(c);
+        if (stepPrompt > 0) {
+          const hit = tmClamp(tmNum(c.hit), 0, 100);
+          const py = hitY(hit);
+          const isMiss = hit < 20;
+          ptY[i] = py;
+          curRun.push([px, py, isMiss]);
+          if (isMiss) {
+            missDots += '<circle class="ag-u-miss" cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="2.6"/>';
+          }
+        } else {
+          ptY[i] = null;
+          if (curRun.length > 0) {
+            runs.push(curRun);
+            curRun = [];
+          }
+        }
+        hitGroups +=
+          '<g class="ag-u-bar' +
+          (activeIdx === i ? ' is-hl' : '') +
+          '" data-i="' +
+          i +
+          '"><rect class="ag-u-hit" x="' +
+          x.toFixed(1) +
+          '" y="0" width="' +
+          slot.toFixed(1) +
+          '" height="' +
+          H +
+          '"/></g>';
+      }
+      if (curRun.length > 0) runs.push(curRun);
+
+      let areas = '';
+      let lines = '';
+      let singles = '';
+      for (let r = 0; r < runs.length; r++) {
+        const seg = runs[r];
+        if (seg.length >= 2) {
+          const d = tmMonotonePath(seg);
+          lines += '<path class="ag-u-line" d="' + d + '"/>';
+          areas +=
+            '<path class="ag-u-area" d="' +
+            d +
+            'L' +
+            seg[seg.length - 1][0].toFixed(1) +
+            ' ' +
+            (H - 1) +
+            'L' +
+            seg[0][0].toFixed(1) +
+            ' ' +
+            (H - 1) +
+            'Z"/>';
+        } else if (seg.length === 1 && !seg[0][2]) {
+          singles += '<circle class="ag-u-single" cx="' + seg[0][0].toFixed(1) + '" cy="' + seg[0][1].toFixed(1) + '" r="3"/>';
+        }
+      }
+
+      const activeX = activeIdx >= 0 ? cxOf(activeIdx) : 0;
+      const activeY = activeIdx >= 0 ? ptY[activeIdx] : null;
+      const dotStyle = activeIdx >= 0 && activeY === null ? ' style="display:none"' : '';
+      const html =
+        '<svg class="ag-u-svg' +
+        (activeIdx >= 0 ? ' is-active' : '') +
+        '" data-ag-unified="1" data-mode="hit" data-level="' +
+        level +
+        '" viewBox="0 0 ' +
+        W +
+        ' ' +
+        H +
+        '" aria-hidden="true">' +
+        '<line class="ag-u-grid" x1="0" y1="' + top + '" x2="' + W + '" y2="' + top + '"/>' +
+        turnSeps +
+        areas +
+        lines +
+        singles +
+        missDots +
+        hitGroups +
+        '<line class="ag-u-guide" x1="' + activeX.toFixed(1) + '" y1="' + top + '" x2="' + activeX.toFixed(1) + '" y2="' + (H - 1) + '"/>' +
+        '<circle class="ag-u-dot" cx="' + activeX.toFixed(1) + '" cy="' + (activeY !== null ? activeY.toFixed(1) : '0') + '" r="3.2"' + dotStyle + '/>' +
+        '<line class="ag-u-grid" x1="0" y1="' + (H - 0.5) + '" x2="' + W + '" y2="' + (H - 0.5) + '"/>' +
+        '</svg>';
+      return { html, meta: { W, H, top, x0, slot, bw, gap, limit, mode, ptY } };
+    }
+
+    if (isCtx) {
+      const pts = new Array(n);
+      const ptY = new Array(n);
+      let line = '';
+      let cpDots = '';
+      let hitGroups = '';
+      for (let i = 0; i < n; i++) {
+        const px = cxOf(i);
+        const py = ctxY(hist[i].ctx);
+        pts[i] = [px, py];
+        ptY[i] = py;
+        line += (i ? 'L' : 'M') + px.toFixed(1) + ' ' + py.toFixed(1);
+        if (hist[i].cp) {
+          cpDots += '<circle class="ag-u-cp" cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="2.8"/>';
+        }
+        const x = x0 + i * slot;
+        hitGroups +=
+          '<g class="ag-u-bar' +
+          (activeIdx === i ? ' is-hl' : '') +
+          '" data-i="' +
+          i +
+          '"><rect class="ag-u-hit" x="' +
+          x.toFixed(1) +
+          '" y="0" width="' +
+          slot.toFixed(1) +
+          '" height="' +
+          H +
+          '"/></g>';
+      }
+      const area =
+        n >= 2 ? line + 'L' + pts[n - 1][0].toFixed(1) + ' ' + (H - 1) + 'L' + pts[0][0].toFixed(1) + ' ' + (H - 1) + 'Z' : '';
+      const warnY = realLimit > 0 ? ctxY(realLimit * 0.75) : ctxY(limit * 0.75);
+      // Snap horizontal threshold line to a half-pixel row so 1px strokes stay crisp across DPI scales.
+      const warnLineY = Math.max(top + 0.5, Math.min(H - 2.5, Math.round(warnY) + 0.5));
+      const activePt = activeIdx >= 0 ? pts[activeIdx] : [0, 0];
+      const html =
+        '<svg class="ag-u-svg' +
+        (activeIdx >= 0 ? ' is-active' : '') +
+        '" data-ag-unified="1" data-mode="ctx" data-level="' +
+        level +
+        '" viewBox="0 0 ' +
+        W +
+        ' ' +
+        H +
+        '" aria-hidden="true">' +
+        '<line class="ag-u-grid" x1="0" y1="' + top + '" x2="' + W + '" y2="' + top + '"/>' +
+        turnSeps +
+        (n >= 2 ? '<path class="ag-u-area" d="' + area + '"/>' : '') +
+        '<line class="ag-u-warn" x1="0" y1="' + warnLineY.toFixed(1) + '" x2="' + W + '" y2="' + warnLineY.toFixed(1) + '"/>' +
+        (n >= 2
+          ? '<path class="ag-u-line" d="' + line + '"/>'
+          : '<circle class="ag-u-single" cx="' + pts[0][0].toFixed(1) + '" cy="' + pts[0][1].toFixed(1) + '" r="3"/>') +
+        cpDots +
+        hitGroups +
+        '<line class="ag-u-guide" x1="' + activePt[0].toFixed(1) + '" y1="' + top + '" x2="' + activePt[0].toFixed(1) + '" y2="' + (H - 1) + '"/>' +
+        '<circle class="ag-u-dot" cx="' + activePt[0].toFixed(1) + '" cy="' + activePt[1].toFixed(1) + '" r="3.2"/>' +
+        '<line class="ag-u-grid" x1="0" y1="' + (H - 0.5) + '" x2="' + W + '" y2="' + (H - 0.5) + '"/>' +
+        '</svg>';
+      return { html, meta: { W, H, top, x0, slot, bw, gap, limit, mode, ptY, warnY } };
     }
 
     const maxBarH = H - top - 2;
@@ -735,13 +955,7 @@
       }
     }
 
-    const curTurn = tmNum(v.turn && v.turn.index);
-    const hoverIdx = typeof o.hoverIdx === 'number' ? o.hoverIdx : -1;
-    const pinnedIdx = typeof o.pinnedIdx === 'number' ? o.pinnedIdx : -1;
-    const activeIdx = hoverIdx >= 0 && hoverIdx < n ? hoverIdx : pinnedIdx >= 0 && pinnedIdx < n ? pinnedIdx : -1;
-
     let bars = '';
-    let cpDots = '';
     for (let i = 0; i < n; i++) {
       const c = hist[i];
       const x = x0 + i * slot;
@@ -772,16 +986,6 @@
             inner += '<rect class="' + wCls + '" x="' + x.toFixed(1) + '" y="' + wy.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + wh.toFixed(1) + barRxAttr;
           }
         }
-      } else if (mode === 'hit') {
-        const stepPrompt = tmNum(c.cr) + tmCallFresh(c);
-        if (stepPrompt <= 0) {
-          inner += '<rect class="ag-f-empty" x="' + x.toFixed(1) + '" y="' + (H - 1 - 2.5).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="2.5' + barRxAttr;
-        } else {
-          const hit = tmClamp(tmNum(c.hit), 0, 100);
-          const h = Math.max(2.5, (hit / 100) * maxBarH);
-          const hCls = hit < 20 ? 'ag-f-warn' : 'ag-f-cache';
-          inner += '<rect class="' + hCls + '" x="' + x.toFixed(1) + '" y="' + (H - 1 - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + barRxAttr;
-        }
       } else {
         const out = Math.max(0, tmNum(c.out));
         if (out <= 0) {
@@ -805,17 +1009,16 @@
           }
         }
       }
-      if (c.cp) {
-        cpDots += '<circle class="ag-u-cp" cx="' + pts[i][0].toFixed(1) + '" cy="' + pts[i][1].toFixed(1) + '" r="2.8"/>';
-      }
       bars += '<g class="ag-u-bar' + (old ? ' is-old' : '') + (hl ? ' is-hl' : '') + '" data-i="' + i + '">' + inner + '</g>';
     }
 
-    const activePt = activeIdx >= 0 ? pts[activeIdx] : [0, 0];
+    const activeX = activeIdx >= 0 ? cxOf(activeIdx) : 0;
     const html =
       '<svg class="ag-u-svg' +
       (activeIdx >= 0 ? ' is-active' : '') +
-      '" data-ag-unified="1" data-level="' +
+      '" data-ag-unified="1" data-mode="' +
+      mode +
+      '" data-level="' +
       level +
       '" viewBox="0 0 ' +
       W +
@@ -824,17 +1027,12 @@
       '" aria-hidden="true">' +
       '<line class="ag-u-grid" x1="0" y1="' + top + '" x2="' + W + '" y2="' + top + '"/>' +
       turnSeps +
-      (n >= 2 ? '<path class="ag-u-area" d="' + area + '"/>' : '') +
+      '<line class="ag-u-guide" x1="' + activeX.toFixed(1) + '" y1="' + top + '" x2="' + activeX.toFixed(1) + '" y2="' + (H - 1) + '"/>' +
       bars +
-      '<line class="ag-u-warn" x1="0" y1="' + warnY.toFixed(1) + '" x2="' + W + '" y2="' + warnY.toFixed(1) + '"/>' +
-      (n >= 2 ? '<path class="ag-u-line" d="' + line + '"/>' : '') +
-      cpDots +
-      '<line class="ag-u-guide" x1="' + activePt[0].toFixed(1) + '" y1="' + top + '" x2="' + activePt[0].toFixed(1) + '" y2="' + (H - 1) + '"/>' +
-      '<circle class="ag-u-dot" cx="' + activePt[0].toFixed(1) + '" cy="' + activePt[1].toFixed(1) + '" r="3.2"/>' +
       '<line class="ag-u-grid" x1="0" y1="' + (H - 0.5) + '" x2="' + W + '" y2="' + (H - 0.5) + '"/>' +
       '</svg>';
 
-    return { html, meta: { W, H, top, x0, slot, bw, gap, limit, warnY } };
+    return { html, meta: { W, H, top, x0, slot, bw, gap, limit, mode } };
   }
 
   function tmHoverRow(labelHtml, valHtml, extraCls) {

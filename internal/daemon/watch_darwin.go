@@ -19,6 +19,13 @@ var darwinWatchedFiles = [...]string{
 	"i18n.override.json",
 	"state.json",
 	"DevToolsActivePort",
+	"theme.json",
+	"palette.json",
+	"base.css",
+	"craft.css",
+	"icons.css",
+	"telemetry.css",
+	"hook.js",
 }
 
 // startConfigWatcher watches directories and known config files via macOS kqueue (EVFILT_VNODE)
@@ -47,9 +54,9 @@ func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (f
 	_ = unix.SetNonblock(stopPipe[0], true)
 	_ = unix.SetNonblock(stopPipe[1], true)
 
-	validDirs := make([]string, 0, len(dirs))
 	seen := map[string]bool{}
 	dirFDs := map[int]string{}
+	dirToFD := map[string]int{}
 	fileFDs := map[string]int{} // path -> fd
 	fdToFile := map[int]string{}
 
@@ -71,27 +78,38 @@ func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (f
 		return func() {}, false
 	}
 
+	watchDir := func(dir string) bool {
+		if dir == "" {
+			return false
+		}
+		if _, exists := dirToFD[dir]; exists {
+			return true
+		}
+		fi, statErr := os.Stat(dir)
+		if statErr != nil || !fi.IsDir() {
+			return false
+		}
+		fd, oErr := unix.Open(dir, unix.O_EVTONLY|unix.O_CLOEXEC, 0)
+		if oErr != nil {
+			return false
+		}
+		if kErr := registerFD(fd, unix.EVFILT_VNODE, vnodeMask); kErr != nil {
+			_ = unix.Close(fd)
+			return false
+		}
+		dirFDs[fd] = dir
+		dirToFD[dir] = fd
+		return true
+	}
+
 	for _, dir := range dirs {
 		if dir == "" || seen[dir] {
 			continue
 		}
 		seen[dir] = true
-		fi, statErr := os.Stat(dir)
-		if statErr != nil || !fi.IsDir() {
-			continue
-		}
-		fd, oErr := unix.Open(dir, unix.O_EVTONLY|unix.O_CLOEXEC, 0)
-		if oErr != nil {
-			continue
-		}
-		if kErr := registerFD(fd, unix.EVFILT_VNODE, vnodeMask); kErr != nil {
-			_ = unix.Close(fd)
-			continue
-		}
-		dirFDs[fd] = dir
-		validDirs = append(validDirs, dir)
+		watchDir(dir)
 	}
-	if len(validDirs) == 0 {
+	if len(dirToFD) == 0 {
 		_ = unix.Close(stopPipe[0])
 		_ = unix.Close(stopPipe[1])
 		_ = unix.Close(kq)
@@ -113,9 +131,25 @@ func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (f
 		watchedNames = append(watchedNames, name)
 	}
 
-	// Watch known config files directly too, because kqueue directory vnodes do not fire on in-place file writes.
+	// Watch requested directories (including user/ created after startup), known config files,
+	// and user/themes/<id>/ folders directly, because kqueue directory vnodes do not fire on in-place file writes.
 	syncFileWatches := func() {
-		for _, dir := range validDirs {
+		for _, dir := range dirs {
+			watchDir(dir)
+			if filepath.Base(filepath.Clean(dir)) == "user" {
+				themesRoot := filepath.Join(dir, "themes")
+				if watchDir(themesRoot) {
+					if subs, rErr := os.ReadDir(themesRoot); rErr == nil {
+						for _, e := range subs {
+							if e.IsDir() {
+								watchDir(filepath.Join(themesRoot, e.Name()))
+							}
+						}
+					}
+				}
+			}
+		}
+		for dir := range dirToFD {
 			for _, name := range watchedNames {
 				p := filepath.Join(dir, name)
 				if _, already := fileFDs[p]; already {
@@ -191,7 +225,14 @@ func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (f
 					continue
 				}
 				gotEvent = true
-				if _, isDir := dirFDs[fd]; isDir {
+				if dirPath, isDir := dirFDs[fd]; isDir {
+					if ev.Fflags&(unix.NOTE_DELETE|unix.NOTE_RENAME) != 0 {
+						delete(dirFDs, fd)
+						if curFD, ok := dirToFD[dirPath]; ok && curFD == fd {
+							delete(dirToFD, dirPath)
+						}
+						_ = unix.Close(fd)
+					}
 					needResync = true
 				} else if p, isFile := fdToFile[fd]; isFile && (ev.Fflags&(unix.NOTE_DELETE|unix.NOTE_RENAME) != 0) {
 					delete(fdToFile, fd)

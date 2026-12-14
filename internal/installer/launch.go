@@ -23,6 +23,7 @@ import (
 
 const (
 	macLauncherBundlePrefix   = "com.agytheme.launcher"
+	winDedicatedDescMarker    = "Managed by AgyTheme"
 	linuxDesktopMarker        = "# X-AgyTheme=1"
 	linuxDesktopPatchedMarker = "# X-AgyTheme-Patched=1"
 	lsregister                = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
@@ -238,16 +239,138 @@ func FindDarwinCdpLauncher(channel string) string {
 	return firstExisting(candidates)
 }
 
+func winDedicatedLauncherDirs() []string {
+	if raw := strings.TrimSpace(os.Getenv("AG_WIN32_LNK_DIRS")); raw != "" {
+		var out []string
+		for _, p := range strings.Split(raw, ";") {
+			if t := strings.TrimSpace(p); t != "" {
+				out = append(out, t)
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	home, _ := os.UserHomeDir()
+	appData := os.Getenv("APPDATA")
+	if appData == "" && home != "" {
+		appData = filepath.Join(home, "AppData", "Roaming")
+	}
+	var dirs []string
+	addDir := func(d string) {
+		if strings.TrimSpace(d) == "" {
+			return
+		}
+		for _, prev := range dirs {
+			if PathsEqual(prev, d) {
+				return
+			}
+		}
+		dirs = append(dirs, d)
+	}
+	addDir(osUserDesktopDir())
+	if home != "" {
+		addDir(filepath.Join(home, "Desktop"))
+	}
+	if appData != "" {
+		addDir(filepath.Join(appData, "Microsoft", "Windows", "Start Menu", "Programs"))
+	}
+	return dirs
+}
+
+func findWindowsCdpLauncher(channel string) string {
+	var names []string
+	if channel != "insiders" {
+		names = append(names, "Antigravity (AgyTheme).lnk")
+	}
+	if channel != "stable" {
+		names = append(names, "Antigravity - Insiders (AgyTheme).lnk")
+	}
+	for _, dir := range winDedicatedLauncherDirs() {
+		for _, n := range names {
+			p := filepath.Join(dir, n)
+			if shared.FileExists(p) {
+				return p
+			}
+		}
+	}
+	return ""
+}
+
+func findLinuxCdpLauncher(channel string) string {
+	home, _ := os.UserHomeDir()
+	if home == "" {
+		return ""
+	}
+	userApps := filepath.Join(home, ".local", "share", "applications")
+	var candidates []string
+	if channel != "insiders" {
+		candidates = append(candidates, filepath.Join(userApps, "antigravity-agytheme.desktop"))
+	}
+	if channel != "stable" {
+		candidates = append(candidates, filepath.Join(userApps, "antigravity-insiders-agytheme.desktop"))
+	}
+	return firstExisting(candidates)
+}
+
+// FindCdpLauncher locates an existing dedicated AgyTheme launcher shortcut on the current OS.
+func FindCdpLauncher(channel string) string {
+	switch runtime.GOOS {
+	case "darwin":
+		return FindDarwinCdpLauncher(channel)
+	case "windows":
+		return findWindowsCdpLauncher(channel)
+	case "linux":
+		return findLinuxCdpLauncher(channel)
+	default:
+		return ""
+	}
+}
+
+type winLauncherSpec struct {
+	Exe         string `json:"exe"`
+	LnkName     string `json:"lnkName"`
+	DisplayName string `json:"displayName"`
+}
+
+func winExecutablePaths(channel string) []winLauncherSpec {
+	var out []winLauncherSpec
+	if channel != "insiders" {
+		var cands []string
+		for _, d := range winInstallDirs("stable") {
+			cands = append(cands, filepath.Join(d, "Antigravity.exe"))
+		}
+		if exe := firstExisting(cands); exe != "" {
+			out = append(out, winLauncherSpec{exe, "Antigravity (AgyTheme).lnk", "Antigravity (AgyTheme)"})
+		}
+	}
+	if channel != "stable" {
+		var cands []string
+		for _, d := range winInstallDirs("insiders") {
+			cands = append(cands, filepath.Join(d, "Antigravity - Insiders.exe"))
+		}
+		if exe := firstExisting(cands); exe != "" {
+			out = append(out, winLauncherSpec{exe, "Antigravity - Insiders (AgyTheme).lnk", "Antigravity - Insiders (AgyTheme)"})
+		}
+	}
+	return out
+}
+
 func EnsureCdpLaunchers(channel string, withLauncher bool) map[string]any {
 	home, _ := os.UserHomeDir()
 	allowStable := channel != "insiders"
 	allowInsiders := channel != "stable"
+	if !withLauncher {
+		cleaned := RemoveCdpLaunchers()
+		return map[string]any{
+			"platform":         shared.Platform(),
+			"mode":             "cold-start-relaunch",
+			"launchers":        []string{},
+			"removedLaunchers": cleaned,
+		}
+	}
 	switch runtime.GOOS {
 	case "darwin":
-		if !withLauncher {
-			cleaned := RemoveCdpLaunchers()
-			return map[string]any{"platform": "darwin", "mode": "cold-start-relaunch", "launchers": []string{}, "removedLaunchers": cleaned}
-		}
 		appsDir := filepath.Join(home, "Applications")
 		type spec struct{ srcApp, launcherName, bundleID, displayName string }
 		var specs []spec
@@ -331,73 +454,123 @@ func EnsureCdpLaunchers(channel string, withLauncher bool) map[string]any {
 		}
 		return map[string]any{"platform": "darwin", "mode": "optional-launcher-app", "launchers": created}
 	case "windows":
+		cleanedLegacy := cleanLegacyWindowsLnk(false)
+		specs := winExecutablePaths(channel)
+		specsJSON, _ := json.Marshal(specs)
 		script := strings.Join([]string{
 			`[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`,
 			`$ErrorActionPreference = 'SilentlyContinue'`,
+			`$wsh = New-Object -ComObject WScript.Shell`,
 			`$allowStable = ` + psBool(allowStable),
 			`$allowInsiders = ` + psBool(allowInsiders),
-			`$wsh = New-Object -ComObject WScript.Shell`,
-			`$rawDirs = ` + winLnkDirsExpr,
-			`$dirs = @($rawDirs | Where-Object { $_ -and (Test-Path -LiteralPath $_) })`,
-			`$patched = @(); $already = @(); $skipped = @()`,
-			`foreach ($d in $dirs) {`,
-			`  Get-ChildItem -LiteralPath $d -Filter '*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object {`,
-			`    $lnkPath = $_.FullName`,
-			`    try {`,
-			`      $sc = $wsh.CreateShortcut($lnkPath)`,
-			`      $leaf = [IO.Path]::GetFileName([string]$sc.TargetPath)`,
-			`      $isStable = ($leaf -ieq 'Antigravity.exe')`,
-			`      $isIns = ($leaf -ieq 'Antigravity - Insiders.exe')`,
-			`      if ((-not $isStable -or -not $allowStable) -and (-not $isIns -or -not $allowInsiders)) { return }`,
-			`      $argsStr = [string]$sc.Arguments`,
-			`      if ($argsStr -match '--remote-debugging-port') { $already += $lnkPath; return }`,
-			`      $sc.Arguments = if ($argsStr.Trim()) { "$($argsStr.Trim()) --remote-debugging-port=0" } else { '--remote-debugging-port=0' }`,
-			`      $sc.Save()`,
-			`      $patched += $lnkPath`,
-			`    } catch { $skipped += $lnkPath }`,
+			`$specs = @()`,
+			`$rawSpecs = '` + strings.ReplaceAll(string(specsJSON), "'", "''") + `' | ConvertFrom-Json`,
+			`if ($rawSpecs) { $specs = @($rawSpecs) }`,
+			`if ($specs.Count -eq 0) {`,
+			`  $rawDirs = ` + winLnkDirsExpr,
+			`  $dirs = @($rawDirs | Where-Object { $_ -and (Test-Path -LiteralPath $_) })`,
+			`  $seenExe = @{}`,
+			`  foreach ($d in $dirs) {`,
+			`    Get-ChildItem -LiteralPath $d -Filter '*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object {`,
+			`      try {`,
+			`        $sc = $wsh.CreateShortcut($_.FullName)`,
+			`        $tp = [string]$sc.TargetPath`,
+			`        if (-not $tp -or -not (Test-Path -LiteralPath $tp)) { return }`,
+			`        $leaf = [IO.Path]::GetFileName($tp)`,
+			`        if ($leaf -ieq 'Antigravity.exe' -and $allowStable -and -not $seenExe['stable']) {`,
+			`          $seenExe['stable'] = $true`,
+			`          $specs += [pscustomobject]@{ exe = $tp; lnkName = 'Antigravity (AgyTheme).lnk'; displayName = 'Antigravity (AgyTheme)' }`,
+			`        } elseif ($leaf -ieq 'Antigravity - Insiders.exe' -and $allowInsiders -and -not $seenExe['insiders']) {`,
+			`          $seenExe['insiders'] = $true`,
+			`          $specs += [pscustomobject]@{ exe = $tp; lnkName = 'Antigravity - Insiders (AgyTheme).lnk'; displayName = 'Antigravity - Insiders (AgyTheme)' }`,
+			`        }`,
+			`      } catch {}`,
+			`    }`,
 			`  }`,
 			`}`,
-			`@{ patched = $patched; already = $already; skipped = $skipped } | ConvertTo-Json -Compress -Depth 3`,
+			`$destDir = ''`,
+			`if ($env:AG_WIN32_LNK_DIRS) { $destDir = ($env:AG_WIN32_LNK_DIRS -split ';')[0] }`,
+			`if (-not $destDir) { $destDir = [Environment]::GetFolderPath('Desktop') }`,
+			`if (-not $destDir -or -not (Test-Path -LiteralPath $destDir)) { $destDir = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs' }`,
+			`$created = @()`,
+			`if ($destDir -and (Test-Path -LiteralPath $destDir)) {`,
+			`  foreach ($s in $specs) {`,
+			`    try {`,
+			`      $dest = Join-Path $destDir $s.lnkName`,
+			`      $sc = $wsh.CreateShortcut($dest)`,
+			`      $sc.TargetPath = $s.exe`,
+			`      $sc.WorkingDirectory = [IO.Path]::GetDirectoryName($s.exe)`,
+			`      $sc.Arguments = '--remote-debugging-port=0'`,
+			`      $sc.IconLocation = "$($s.exe),0"`,
+			`      $sc.Description = "$($s.displayName) — ` + winDedicatedDescMarker + `"`,
+			`      $sc.Save()`,
+			`      $created += $dest`,
+			`    } catch {}`,
+			`  }`,
+			`}`,
+			`@{ launchers = $created } | ConvertTo-Json -Compress -Depth 3`,
 		}, "\n")
 		r := runPowerShell(8*time.Second, script)
 		var parsed struct {
-			Patched, Already, Skipped json.RawMessage
+			Launchers json.RawMessage `json:"launchers"`
 		}
 		_ = json.Unmarshal([]byte(shared.StripUtf8Bom(strings.TrimSpace(r.Stdout))), &parsed)
 		res := map[string]any{
-			"platform": "win32",
-			"mode":     "in-place-lnk",
-			"patched":  strList(parsed.Patched),
-			"already":  strList(parsed.Already),
-			"skipped":  strList(parsed.Skipped),
+			"platform":      "win32",
+			"mode":          "optional-launcher-lnk",
+			"launchers":     strList(parsed.Launchers),
+			"cleanedLegacy": cleanedLegacy,
 		}
 		if r.Status != 0 {
 			res["error"] = fmt.Sprintf("powershell exited with status %d", r.Status)
 		}
 		return res
 	case "linux":
-		updated := []string{}
 		sysApps := "/usr/share/applications"
 		userApps := filepath.Join(home, ".local", "share", "applications")
-		var names []string
-		if allowStable {
-			names = append(names, "antigravity.desktop")
-		}
-		if allowInsiders {
-			names = append(names, "antigravity-insiders.desktop")
-		}
-		for _, name := range names {
-			if dest, ok := patchLinuxDesktopFile(sysApps, userApps, name); ok {
-				updated = append(updated, dest)
+		cleanedLegacy := []string{}
+		for _, legacyName := range []string{"antigravity.desktop", "antigravity-insiders.desktop"} {
+			if p, ok := removeLinuxDesktopFile(userApps, legacyName); ok {
+				cleanedLegacy = append(cleanedLegacy, p)
 			}
 		}
-		return map[string]any{"platform": "linux", "mode": "desktop-entry", "desktopFiles": updated}
+		type spec struct{ srcName, destName, displayName string; fallbackBins []string }
+		var specs []spec
+		if allowStable {
+			specs = append(specs, spec{
+				srcName:      "antigravity.desktop",
+				destName:     "antigravity-agytheme.desktop",
+				displayName:  "Antigravity (AgyTheme)",
+				fallbackBins: []string{"/usr/share/antigravity/antigravity", "/opt/Antigravity/antigravity", "/usr/bin/antigravity"},
+			})
+		}
+		if allowInsiders {
+			specs = append(specs, spec{
+				srcName:      "antigravity-insiders.desktop",
+				destName:     "antigravity-insiders-agytheme.desktop",
+				displayName:  "Antigravity - Insiders (AgyTheme)",
+				fallbackBins: []string{"/usr/share/antigravity-insiders/antigravity-insiders", "/opt/Antigravity - Insiders/antigravity-insiders", "/usr/bin/antigravity-insiders"},
+			})
+		}
+		created := []string{}
+		for _, s := range specs {
+			if dest, ok := createDedicatedLinuxDesktopFile(sysApps, userApps, s.srcName, s.destName, s.displayName, s.fallbackBins); ok {
+				created = append(created, dest)
+			}
+		}
+		return map[string]any{
+			"platform":      "linux",
+			"mode":          "optional-launcher-desktop",
+			"launchers":     created,
+			"cleanedLegacy": cleanedLegacy,
+		}
 	}
 	return map[string]any{"platform": shared.Platform(), "mode": "unknown"}
 }
 
 var (
 	linuxDesktopExecRe     = regexp.MustCompile(`(?m)^(Exec=.*)$`)
+	linuxDesktopNameRe     = regexp.MustCompile(`(?m)^Name=.*$`)
 	linuxDesktopPortFlagRe = regexp.MustCompile(`(^|[ \t]+)--remote-debugging-port=0([ \t]+|$)`)
 )
 
@@ -504,6 +677,53 @@ func unpatchDesktopExecLine(line string) string {
 	return "Exec=" + strings.TrimRight(rest, " \t") + cr
 }
 
+func createDedicatedLinuxDesktopFile(sysApps, userApps, srcName, destName, displayName string, fallbackBins []string) (string, bool) {
+	var rawText string
+	for _, candidate := range []string{filepath.Join(sysApps, srcName), filepath.Join(userApps, srcName)} {
+		if b, err := os.ReadFile(candidate); err == nil {
+			rawText = string(b)
+			break
+		}
+	}
+	if rawText == "" {
+		exe := firstExisting(fallbackBins)
+		if exe == "" {
+			return "", false
+		}
+		if strings.ContainsAny(exe, " \t") {
+			exe = `"` + exe + `"`
+		}
+		rawText = "[Desktop Entry]\nType=Application\nName=" + displayName + "\nExec=" + exe + " %F\nCategories=Development;IDE;\n"
+	} else {
+		rawText = strings.ReplaceAll(rawText, linuxDesktopMarker+"\r\n", "")
+		rawText = strings.ReplaceAll(rawText, linuxDesktopMarker+"\n", "")
+		rawText = strings.ReplaceAll(rawText, linuxDesktopPatchedMarker+"\r\n", "")
+		rawText = strings.ReplaceAll(rawText, linuxDesktopPatchedMarker+"\n", "")
+		if linuxDesktopNameRe.MatchString(rawText) {
+			replaced := false
+			rawText = linuxDesktopNameRe.ReplaceAllStringFunc(rawText, func(match string) string {
+				if replaced {
+					return match
+				}
+				replaced = true
+				return "Name=" + displayName
+			})
+		}
+	}
+	next := linuxDesktopExecRe.ReplaceAllStringFunc(rawText, patchDesktopExecLine)
+	if !strings.Contains(next, linuxDesktopMarker) {
+		next = linuxDesktopMarker + "\n" + next
+	}
+	if err := os.MkdirAll(userApps, 0o755); err != nil {
+		return "", false
+	}
+	destPath := filepath.Join(userApps, destName)
+	if err := WriteFileAtomic(destPath, []byte(next), 0o644); err != nil {
+		return "", false
+	}
+	return destPath, true
+}
+
 func patchLinuxDesktopFile(sysApps, userApps, name string) (string, bool) {
 	userPath := filepath.Join(userApps, name)
 	userExisted := shared.FileExists(userPath)
@@ -540,7 +760,7 @@ func removeLinuxDesktopFile(userApps, name string) (string, bool) {
 	}
 	text := string(raw)
 	if strings.Contains(text, linuxDesktopMarker) {
-		if os.Remove(p) == nil {
+		if shared.MoveToTrash(p) == nil {
 			return p, true
 		}
 		return "", false
@@ -578,6 +798,77 @@ func strList(raw json.RawMessage) []string {
 	return out
 }
 
+// cleanLegacyWindowsLnk strips AgyTheme's exact "--remote-debugging-port=0" flag from legacy
+// in-place patched shortcuts without touching custom user ports, and optionally moves dedicated AgyTheme .lnk files to Recycle Bin via Go.
+func cleanLegacyWindowsLnk(removeDedicated bool) []string {
+	script := strings.Join([]string{
+		`[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`,
+		`$ErrorActionPreference = 'SilentlyContinue'`,
+		`$removeDedicated = ` + psBool(removeDedicated),
+		`$wsh = New-Object -ComObject WScript.Shell`,
+		`$rawDirs = ` + winLnkDirsExpr,
+		`$dirs = @($rawDirs | Where-Object { $_ -and (Test-Path -LiteralPath $_) })`,
+		`$cleaned = @()`,
+		`$dedicated = @()`,
+		`foreach ($d in $dirs) {`,
+		`  Get-ChildItem -LiteralPath $d -Filter '*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object {`,
+		`    try {`,
+		`      $lnkPath = $_.FullName`,
+		`      $fileName = $_.Name`,
+		`      $sc = $wsh.CreateShortcut($lnkPath)`,
+		`      $leaf = [IO.Path]::GetFileName([string]$sc.TargetPath)`,
+		`      $desc = [string]$sc.Description`,
+		`      $isDedicated = ($fileName -ieq 'Antigravity (AgyTheme).lnk' -or $fileName -ieq 'Antigravity - Insiders (AgyTheme).lnk') -and ($desc -like '*AgyTheme*' -or [string]$sc.Arguments -match '--remote-debugging-port=0')`,
+		`      if ($isDedicated) {`,
+		`        if ($removeDedicated) { $dedicated += $lnkPath }`,
+		`        return`,
+		`      }`,
+		`      if (($leaf -ieq 'Antigravity.exe') -or ($leaf -ieq 'Antigravity - Insiders.exe')) {`,
+		`        $orig = [string]$sc.Arguments`,
+		`        $clean = (($orig -replace '(?<=^|\s)--remote-debugging-port=0(?=\s|$)', '') -replace '\s{2,}', ' ').Trim()`,
+		`        if ($clean -ne $orig.Trim()) { $sc.Arguments = $clean; $sc.Save(); $cleaned += $lnkPath }`,
+		`      }`,
+		`    } catch {}`,
+		`  }`,
+		`}`,
+		`@{ cleaned = $cleaned; dedicated = $dedicated } | ConvertTo-Json -Compress -Depth 2`,
+	}, "\n")
+	r := runPowerShell(8*time.Second, script)
+	var parsed struct {
+		Cleaned   json.RawMessage `json:"cleaned"`
+		Dedicated json.RawMessage `json:"dedicated"`
+	}
+	if json.Unmarshal([]byte(shared.StripUtf8Bom(strings.TrimSpace(r.Stdout))), &parsed) != nil {
+		return []string{}
+	}
+	out := strList(parsed.Cleaned)
+	for _, lnkPath := range strList(parsed.Dedicated) {
+		if shared.MoveToTrash(lnkPath) == nil && !shared.FileExists(lnkPath) {
+			out = append(out, lnkPath)
+		}
+	}
+	return out
+}
+
+// CleanLegacyCdpLaunchers strips legacy in-place patched shortcuts without touching
+// dedicated AgyTheme launchers created by the user.
+func CleanLegacyCdpLaunchers() []string {
+	home, _ := os.UserHomeDir()
+	cleaned := []string{}
+	switch runtime.GOOS {
+	case "windows":
+		cleaned = append(cleaned, cleanLegacyWindowsLnk(false)...)
+	case "linux":
+		userApps := filepath.Join(home, ".local", "share", "applications")
+		for _, legacyName := range []string{"antigravity.desktop", "antigravity-insiders.desktop"} {
+			if p, ok := removeLinuxDesktopFile(userApps, legacyName); ok {
+				cleaned = append(cleaned, p)
+			}
+		}
+	}
+	return cleaned
+}
+
 func RemoveCdpLaunchers() []string {
 	home, _ := os.UserHomeDir()
 	removed := []string{}
@@ -595,46 +886,20 @@ func RemoveCdpLaunchers() []string {
 			if shared.FileExists(lsregister) {
 				shared.RunCmd(4*time.Second, lsregister, "-u", app)
 			}
-			if shared.FileExists("/usr/bin/trash") {
-				shared.RunCmd(4*time.Second, "/usr/bin/trash", app)
-			} else {
-				_ = os.RemoveAll(app)
+			if shared.MoveToTrash(app) == nil {
+				removed = append(removed, app)
 			}
-			removed = append(removed, app)
 		}
 	case "windows":
-		script := strings.Join([]string{
-			`[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`,
-			`$ErrorActionPreference = 'SilentlyContinue'`,
-			`$wsh = New-Object -ComObject WScript.Shell`,
-			`$rawDirs = ` + winLnkDirsExpr,
-			`$dirs = @($rawDirs | Where-Object { $_ -and (Test-Path -LiteralPath $_) })`,
-			`$removed = @()`,
-			`foreach ($d in $dirs) {`,
-			`  Get-ChildItem -LiteralPath $d -Filter '*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object {`,
-			`    try {`,
-			`      $sc = $wsh.CreateShortcut($_.FullName)`,
-			`      $leaf = [IO.Path]::GetFileName([string]$sc.TargetPath)`,
-			`      if (($leaf -ieq 'Antigravity.exe') -or ($leaf -ieq 'Antigravity - Insiders.exe')) {`,
-			`        $orig = [string]$sc.Arguments`,
-			`        $clean = (($orig -replace '(?<=^|\s)--remote-debugging-port(=\d+)?(?=\s|$)', '') -replace '\s{2,}', ' ').Trim()`,
-			`        if ($clean -ne $orig.Trim()) { $sc.Arguments = $clean; $sc.Save(); $removed += $_.FullName }`,
-			`      }`,
-			`    } catch {}`,
-			`  }`,
-			`}`,
-			`@{ removed = $removed } | ConvertTo-Json -Compress -Depth 2`,
-		}, "\n")
-		r := runPowerShell(8*time.Second, script)
-		var parsed struct {
-			Removed json.RawMessage
-		}
-		if json.Unmarshal([]byte(shared.StripUtf8Bom(strings.TrimSpace(r.Stdout))), &parsed) == nil {
-			removed = append(removed, strList(parsed.Removed)...)
-		}
+		removed = append(removed, cleanLegacyWindowsLnk(true)...)
 	case "linux":
 		userApps := filepath.Join(home, ".local", "share", "applications")
-		for _, name := range []string{"antigravity.desktop", "antigravity-insiders.desktop"} {
+		for _, name := range []string{
+			"antigravity-agytheme.desktop",
+			"antigravity-insiders-agytheme.desktop",
+			"antigravity.desktop",
+			"antigravity-insiders.desktop",
+		} {
 			if p, ok := removeLinuxDesktopFile(userApps, name); ok {
 				removed = append(removed, p)
 			}

@@ -1,16 +1,22 @@
-# Personal dev environment (scratch scripts, logs, local tools)
+# Personal dev environment & zero-config build/release staging
 .dev/
+target/
 .claude/
 node_modules/
+__pycache__/
+*.pyc
 .DS_Store
+Thumbs.db
 
-# `go build ./cmd/agytheme` run from the repo root; release builds go to ~/develop/cache
+# Local `go build ./cmd/agytheme` binary at repo root
 /agytheme
 /agytheme.exe
 
-# Local release secrets (Windows code-signing certificate)
+# Local optional secrets & signing certificates
 .env
 .env.*
 !.env.example
 *.pfx
 *.p12
+*.pem
+*.key

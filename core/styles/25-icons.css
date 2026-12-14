@@ -2,11 +2,13 @@
    Gated on html[data-ag-icon-pack="on"] (set by 20-theme-sync.js only after Slot 3 mounts --ag-ico-* masks). */
 
 @scope (html[data-ag-icon-pack="on"]:not([data-ag-native-theme="active"]) :is(.bg-sidebar, aside, header, #antigravity\.agentSidePanelInputBox)) to (
-  [role="dialog"], [role="alertdialog"], [data-base-ui-portal], [data-radix-popper-content-wrapper],
+  [role="dialog"], [role="alertdialog"], [data-base-ui-portal], [data-floating-ui-portal], [data-radix-popper-content-wrapper],
+  [data-testid="model-selector-panel"],
   [data-markdown-root], .prose, .markdown, [data-testid="user-message-content"],
   [data-lexical-editor="true"], .monaco-editor, .monaco-diff-editor, .xterm,
   [role="menu"], [role="listbox"], [role="option"], [role="menuitem"],
   [data-popover-popup], [data-menu-popup], [data-select-popup], [data-hover-card-popup],
+  [data-radix-menu-content], [data-radix-popover-content],
   .bg-popover, .agy-overlay, .agy-fastpick, .quick-input-widget, [class*="bottom-full"],
   [data-ag-icon-ignore], [data-ag-scene-bg], [data-ag-probe="1"],
   #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip,
@@ -172,7 +174,7 @@ html[data-ag-icon-pack="on"]:not([data-ag-native-theme="active"]) {
     --ag-icon-fill: currentColor !important;
   }
 
-  & svg[data-ag-icon]:not([data-ag-icon="hero-logo"]) {
+  & svg[data-ag-icon]:not([data-ag-icon="hero-logo"], .animate-spin, .lucide-loader, .lucide-loader-2, .lucide-loader-circle, [data-ag-icon-ignore], [data-ag-icon-ignore] *) {
     -webkit-mask-image: var(--ag-icon-mask) !important;
     mask-image: var(--ag-icon-mask) !important;
     -webkit-mask-size: contain !important;

@@ -3,6 +3,8 @@ package daemon
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -59,7 +61,12 @@ func acquirePidLock(pidFile string, maxAttempts int, retryWait time.Duration) (f
 			lastOwner = owner
 			if !terminated[owner] {
 				terminated[owner] = true
-				_ = shared.TerminatePid(owner)
+				if err := shared.TerminateDaemonPid(owner); err != nil {
+					fmt.Fprintf(os.Stderr, "[Daemon] failed to stop lock holder PID %d: %v\n", owner, err)
+					if errors.Is(err, shared.ErrProcessIdentityMismatch) {
+						return nil, fmt.Errorf("failed to acquire daemon lock %s (held by non-agytheme PID %d): %w", pidFile, owner, err)
+					}
+				}
 			}
 		}
 		if i+1 < maxAttempts && retryWait > 0 {
@@ -233,9 +240,33 @@ func redirectSidecarOutput(path string) {
 	if err != nil {
 		return
 	}
-	fmt.Printf("[Daemon] AgyTheme sidecar logs to %s\n", path)
 	os.Stdout = f
 	os.Stderr = f
+}
+
+// shouldTeardownOnExit distinguishes plugin disable/uninstall from hot-upgrade takeover or whole-app shutdown.
+func shouldTeardownOnExit(isSidecar bool, pluginDir string) bool {
+	if !isSidecar || strings.TrimSpace(pluginDir) == "" {
+		return false
+	}
+	sidecarPath := installer.SidecarFile(pluginDir)
+	raw, err := os.ReadFile(sidecarPath)
+	if err != nil {
+		return os.IsNotExist(err)
+	}
+	var sc struct {
+		Env map[string]string `json:"env"`
+	}
+	if json.Unmarshal(raw, &sc) == nil {
+		curID := strings.TrimSpace(os.Getenv("AGYTHEME_INSTALL_ID"))
+		diskID := strings.TrimSpace(sc.Env["AGYTHEME_INSTALL_ID"])
+		if curID != "" && diskID != "" && curID != diskID {
+			// Hot-upgrade or rollback rewrote sidecar.json; let the new sidecar take over without flashing.
+			return false
+		}
+	}
+	st := installer.ReadPluginStateFast(filepath.Dir(pluginDir), 400*time.Millisecond)
+	return !st.Enabled
 }
 
 type Options struct {
@@ -299,12 +330,18 @@ func waitForPidLock(pidFile string, stop <-chan os.Signal, backoffs []time.Durat
 
 func Run(opts Options) {
 	paneNote := ""
-	sidePane := false
+
 	syncNow := make(chan struct{}, 1)
 	var mgrPtr atomic.Pointer[cdp.Manager]
+	var paneAPI *pane.API
 	var upd *updater.Updater
+	pluginDir := ""
 	if opts.Sidecar && !opts.Cli.RunOnce {
-		pluginDir := installer.PluginDir(installer.DefaultPluginsDir())
+		pluginDir = installer.PluginDir(installer.DefaultPluginsDir())
+		installer.CleanupPluginBin(filepath.Join(pluginDir, "bin"))
+		if installer.PathsEqual(installer.DefaultTargetDir(), opts.RootDir) {
+			_, _ = installer.MigrateLegacyDataDir(opts.RootDir)
+		}
 		upd = updater.New(updater.Config{
 			CurrentVersion: agytheme.Version,
 			PluginDir:      pluginDir,
@@ -319,7 +356,7 @@ func Run(opts Options) {
 				}
 			},
 		})
-		api := &pane.API{
+		paneAPI = &pane.API{
 			RootDir: opts.RootDir,
 			Source:  opts.Source,
 			Metrics: func(cid string) (*metrics.Payload, bool) {
@@ -347,15 +384,20 @@ func Run(opts Options) {
 				return m.SubscribeMetrics()
 			},
 		}
-		if addr, stop, err := pane.ListenFromEnvWithAPI(bundle.NewPanePage(opts.Source), api); err == nil {
+	}
+	// Install the snapshot provider before opening the HTTP listener. A cold
+	// request may arrive before the daemon acquires its PID lock.
+	ctrl := bundle.NewController(bundle.Options{RootDir: opts.RootDir, Source: opts.Source, Cli: opts.Cli, SidePane: paneAPI != nil})
+	if paneAPI != nil {
+		paneAPI.PublishedTheme = ctrl.PublishedTheme
+		if addr, stop, err := pane.ListenFromEnvWithAPI(bundle.NewPanePage(opts.Source), paneAPI); err == nil {
 			defer stop()
-			sidePane = true
 			paneNote = "Side-pane panel on " + addr
 		} else {
 			paneNote = "Side-pane panel unavailable: " + err.Error()
+			ctrl = bundle.NewController(bundle.Options{RootDir: opts.RootDir, Source: opts.Source, Cli: opts.Cli})
 		}
 	}
-	ctrl := bundle.NewController(bundle.Options{RootDir: opts.RootDir, Source: opts.Source, Cli: opts.Cli, SidePane: sidePane})
 	ls := metrics.NewLSClientFromEnv()
 	mgr := cdp.NewManager(ctrl, ls, opts.Cli.RunOnce, opts.Cli.SafeMode)
 	if !opts.Cli.RunOnce && opts.SpawnRelaunch != nil {
@@ -387,7 +429,11 @@ func Run(opts Options) {
 		}
 		go func() {
 			<-sigs
-			mgr.CloseAll()
+			if shouldTeardownOnExit(opts.Sidecar, pluginDir) {
+				mgr.TeardownAll(1500 * time.Millisecond)
+			} else {
+				mgr.CloseAll()
+			}
 			release()
 			os.Exit(0)
 		}()
@@ -408,11 +454,14 @@ func Run(opts Options) {
 		fmt.Printf("[agytheme] %s\n", paneNote)
 	}
 
-	// Start watching user/root directories BEFORE the initial CDP Sync so any config.json
-	// edit written during startup handshake is queued into syncNow rather than missed until IdleSyncInterval.
+	// Ensure user/ exists and start watching user/root directories BEFORE the initial CDP Sync so
+	// fresh installs watch user/ immediately and startup edits are queued into syncNow rather than missed.
 	stopWatch := func() {}
 	watching := false
 	if !opts.Cli.RunOnce {
+		if userDir := ctrl.UserDir(); userDir != "" {
+			_ = os.MkdirAll(userDir, 0o700)
+		}
 		stopWatch, watching = startConfigWatcher([]string{ctrl.UserDir(), opts.RootDir}, func() {
 			select {
 			case syncNow <- struct{}{}:
@@ -426,6 +475,17 @@ func Run(opts Options) {
 	if opts.Cli.RunOnce {
 		mgr.CloseAll()
 		return
+	}
+	if opts.Sidecar && installer.PathsEqual(installer.DefaultTargetDir(), opts.RootDir) {
+		if legacy := installer.LegacyTargetDir(); legacy != "" && shared.FileExists(legacy) {
+			_, _ = installer.MigrateLegacyDataDir(opts.RootDir)
+			if shared.FileExists(legacy) {
+				rootDir := opts.RootDir
+				time.AfterFunc(3*time.Second, func() {
+					_, _ = installer.MigrateLegacyDataDir(rootDir)
+				})
+			}
+		}
 	}
 	if upd != nil {
 		go RunAutoUpdateLoop(context.Background(), opts.RootDir, upd, 5*time.Second, UpdateCheckInterval)

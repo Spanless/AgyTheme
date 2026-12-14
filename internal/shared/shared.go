@@ -2,7 +2,9 @@ package shared
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -37,12 +39,32 @@ func StripUtf8Bom(raw string) string {
 	return strings.TrimPrefix(raw, "\uFEFF")
 }
 
-func ReadJSONFile(path string, v any) bool {
+// ReadJSONFileStrict reads and unmarshals a JSON file, distinguishing a missing
+// file (exists=false, err=nil) from an unreadable or malformed file (exists=true, err!=nil).
+func ReadJSONFileStrict(path string, v any) (exists bool, err error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return false
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return true, err
 	}
-	return json.Unmarshal([]byte(StripUtf8Bom(string(raw))), v) == nil
+	clean := []byte(StripUtf8Bom(string(raw)))
+	if _, isOrdered := v.(*OrderedMap); isOrdered {
+		trimmed := bytes.TrimSpace(clean)
+		if len(trimmed) == 0 || trimmed[0] != '{' {
+			return true, fmt.Errorf("not a JSON object")
+		}
+	}
+	if err := json.Unmarshal(clean, v); err != nil {
+		return true, err
+	}
+	return true, nil
+}
+
+func ReadJSONFile(path string, v any) bool {
+	exists, err := ReadJSONFileStrict(path, v)
+	return exists && err == nil
 }
 
 func FileExists(path string) bool {
@@ -102,8 +124,11 @@ func RuntimeDir() string {
 	if xdg := strings.TrimSpace(os.Getenv("XDG_RUNTIME_DIR")); xdg != "" {
 		return filepath.Join(xdg, "agytheme")
 	}
+	if pd := strings.TrimSpace(os.Getenv("PLUGIN_DATA")); pd != "" && !strings.Contains(pd, "${") {
+		return filepath.Join(filepath.Clean(pd), "run")
+	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, ".gemini", "antigravity", "agytheme", "run")
+		return filepath.Join(home, ".gemini", "antigravity", "plugin_data", "agytheme", "run")
 	}
 	if uid := os.Getuid(); uid >= 0 {
 		return filepath.Join(os.TempDir(), fmt.Sprintf("agytheme-%d", uid))

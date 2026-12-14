@@ -1,7 +1,8 @@
 // 宣纸朱砂 (Washi) runtime hook — compiled into THEME_HOOKS["washi"] = function(ctx) { ... }
 // Home, rendered live behind the UI by the shared scene engine (runtime/24-live-scene.js):
-//   Dark  "古卷泼墨" — candlelit smoked Xuan, pine-soot ink diffusion with mulberry fiber feathering, liquid gold
-//         veins, a weathered Song double vermilion border, reverse-bleed calligraphy and carved collector seals.
+//   Dark  "古卷泼墨" — candlelit smoked silk with a soft warm luster, pine-soot ink diffusion, two layers of gold-powder
+//         veins that drift in a slow loop and gather toward the hand, a weathered Song double vermilion border,
+//         reverse-bleed calligraphy and carved collector seals.
 //   Light "穿云" — an ink-wash landscape on sunlit Xuan; classical poems in vertical columns drift toward the viewer.
 // Greeting: a cinnabar seal host attribute styled by base.css (the ink-plum composer crest is pure CSS in base.css).
 
@@ -81,7 +82,7 @@ function buildAgedXuanPaper(W, H, dpr, seed, kit) {
   const rng = kit.rng, mk = kit.canvas, cl = kit.cl;
   const rnd = rng(seed || 1122), u = H / 100;
   const c = mk(W, H);
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: true });
   g.fillStyle = 'rgb(128,128,0)';
   g.fillRect(0, 0, W, H);
   g.lineCap = 'round';
@@ -309,6 +310,17 @@ var SCROLL_FRAGMENT = [
   'float fbm6(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<6;i++){ s+=a*vn(p); p=mat2(1.62,1.18,-1.18,1.62)*p; a*=0.5; } return s; }',
   'mat2 r2(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }',
   'float sq(float x){ return x*x; }',
+  'vec2 goldFacet(vec2 c){ vec3 N=normalize(vec3((h22(c)-0.5)*1.15,1.0)); float d1=max(dot(N,vec3(-0.1753,0.1444,0.9739)),0.0), d2=max(dot(N,vec3(0.2071,-0.1139,0.9717)),0.0); return vec2(smoothstep(0.42,0.92,pow(d1,5.5)*0.65+pow(d2,6.5)*0.35),smoothstep(0.72,0.97,max(pow(d1,10.0),pow(d2,11.0)*0.92))); }',
+  '// Powder carried along dir. Two phases half a cycle apart cross-fade and each reseeds while invisible, so the drift never stretches the pattern. x: clump density, yz: facet glints, which pick one phase per pixel instead of blending so they keep their sparkle mid-fade.',
+  'vec3 goldFlow(vec2 F, vec2 dir, float span, float t, float seed){',
+  '  float ph=t*0.2+seed, a=fract(ph), b=fract(ph+0.5), w=1.0-abs(2.0*a-1.0);',
+  '  vec2 sa=vec2(37.0,17.0)*mod(floor(ph),61.0), sb=vec2(29.0,53.0)*mod(floor(ph+0.5),61.0);',
+  '  vec2 Fa=F-dir*(a-0.5)*span, Fb=F-dir*(b-0.5)*span;',
+  '  float ca=vn(Fa*(0.08/uDpr)+sa), cb=vn(Fb*(0.08/uDpr)+sb);',
+  '  float c=clamp((mix(cb,ca,w)-0.5)*inversesqrt(w*w+(1.0-w)*(1.0-w))+0.5,0.0,1.0);',
+  '  float pick=step(h22(floor(F)+vec2(5.0,91.0)+seed*13.0).y,w);',
+  '  return vec3(c,mix(goldFacet(floor(Fb)+sb*7.0),goldFacet(floor(Fa)+sa*7.0),pick));',
+  '}',
   'vec3 goldRoll(vec3 c){ float m=max(c.r,max(c.g,c.b)); float k=0.78; if(m<=k) return c; float nm=k+(1.0-k)*(m-k)/((m-k)+(1.0-k)); return mix(c*(nm/m),vec3(nm,nm*0.90,nm*0.58),clamp((m-1.15)*0.34,0.0,0.40)); }',
   'void main(){',
   '  vec2 R=uRes/uDpr, P=agFragCoord()/uDpr, uv=vUv, px=1.0/uRes;',
@@ -319,7 +331,7 @@ var SCROLL_FRAGMENT = [
   '  float fy=texture(uPaper,uv+vec2(0.0,px.y*1.4)).r-texture(uPaper,uv-vec2(0.0,px.y*1.4)).r;',
   '  float deckle=(fbm(vec2(P.x*0.008,P.y*0.13))-0.5)*0.10;',
   '  float pulp=(vn(P*0.38)-0.5)*0.50+(vn(r2(0.77)*P*0.92)-0.5)*0.40;',
-  '  vec3 Npap=normalize(vec3(-fx*2.4,-fy*2.4,1.0));',
+  '  vec3 Npap=normalize(vec3(-fx*1.4,-fy*1.4,1.0));',
   '  float flicker=0.975+0.025*sin(t*2.6)*sin(t*1.4+0.9);',
   '  vec2 amb=vec2(0.32+0.34*cos(t*0.032),0.58+0.22*sin(t*0.022));',
   '  vec2 lp=mix(amb,uMouse,uAct);',
@@ -330,7 +342,7 @@ var SCROLL_FRAGMENT = [
   '  vec2 curVec=(uv-uMouse)*vec2(asp,1.0);',
   '  vec2 curPush=curVec*exp(-dot(curVec,curVec)*9.0)*0.038*uAct;',
   '  vec2 p=(uv-vec2(0.34,0.48))*vec2(asp,1.0)*1.38-curPush;',
-  '  float slow=t*0.0095;',
+  '  float slow=524.0*0.0095;',
   '  vec2 q=vec2(fbm6(p+vec2(1.4,2.8)+vec2(slow*0.52,-slow*0.34)),fbm6(p+vec2(6.3,4.1)+vec2(-slow*0.40,slow*0.46)));',
   '  vec2 r=vec2(fbm6(p+1.82*q+vec2(2.7,8.9)+vec2(slow*0.26,slow*0.20)),fbm6(p+1.82*q+vec2(9.1,1.6)+vec2(-slow*0.24,-slow*0.28)));',
   '  vec2 cap=vec2(fib,pulp*0.25+deckle)*0.056;',
@@ -349,7 +361,7 @@ var SCROLL_FRAGMENT = [
   '  float capRing=clamp(waterEdge1*0.62+waterEdge2*0.46,0.0,0.88);',
   '  float darkCurl=smoothstep(0.52,0.82,f*0.62+(1.0-r.y)*0.48);',
   '  float vermPocket=smoothstep(0.54,0.84,q.y)*smoothstep(0.42,0.76,f2)*(0.20+0.95*leftFlow+0.55*rightFlow);',
-  '  float gran=(vn(P*0.72+r*2.8)-0.5)*0.14+fib*0.30+deckle+pulp*0.07;',
+  '  float gran=(vn(P*0.72+r*2.8)-0.5)*0.14+fib*0.20+deckle+pulp*0.07;',
   '  float bandF=smoothstep(0.36,0.65,f)*(1.0-smoothstep(0.52,0.79,f));',
   '  float bandF2=smoothstep(0.42,0.70,f2)*(1.0-smoothstep(0.56,0.84,f2));',
   '  float veinBreak=smoothstep(0.30,0.68,vn(p*4.6+r*2.2));',
@@ -373,16 +385,37 @@ var SCROLL_FRAGMENT = [
   '  col*=(1.0-capRing*0.36);',
   '  col=mix(col,antiqueVerm*(0.72+0.48*near),clamp(vermPocket*0.74,0.0,0.68));',
   '  col*=(1.0+gran*0.72);',
-  '  float pA=exp(-sq((r.x-0.51)/(0.011*1.12)))*bandF*veinBreak*rimScale;',
-  '  float pB=exp(-sq((q.y-0.49)/(0.0085*1.12)))*bandF2*veinBreak*rimScale;',
+  '  float wA=0.011*1.12*1.15, wB=0.0085*1.12*1.15;',
+  '  // One 120 s loop moves the gold across the paper and back: the vein levels sweep through neighbouring contours (the',
+  '  // spatial phase turns that into a travelling wave), the bands that allow gold slide over the washes, and the gaps',
+  '  // circle. Every rate is a whole multiple of the loop, so the scene returns to where it started.',
+  '  float loopT=uTime*0.05236;',
+  '  float dA=r.x-(0.51+0.08*sin(loopT*2.0+5.0*f2)), dB=q.y-(0.49+0.06*sin(loopT+5.0*f+1.7));',
+  '  float sA=0.08*sin(loopT+4.0*q.x), sB=0.08*cos(loopT+4.0*r.y);',
+  '  float bandA=smoothstep(0.36+sA,0.65+sA,f)*(1.0-smoothstep(0.52+sA,0.79+sA,f));',
+  '  float bandB=smoothstep(0.42+sB,0.70+sB,f2)*(1.0-smoothstep(0.56+sB,0.84+sB,f2));',
+  '  float brk=smoothstep(0.30,0.68,vn(p*4.6+r*2.2+1.2*vec2(cos(loopT),sin(loopT))));',
+  '  float envA=bandA*brk*rimScale, envB=bandB*brk*rimScale;',
+  '  vec2 gA=vec2(dFdx(dA),dFdy(dA)), gB=vec2(dFdx(dB),dFdy(dB));',
+  '  // The hand guides rather than stirs: within a soft reach each vein gathers its powder on the side facing the hand',
+  '  // (the front more than the back) and the powder along it drifts toward the hand. No vein is moved.',
+  '  vec2 toHand=uMouse*R-P; float hd=length(toHand);',
+  '  float guide=uAct*exp(-sq(hd/220.0));',
+  '  vec2 hDir=toHand/max(hd,1.0);',
+  '  float leanA=1.0+0.55*guide*clamp(dA/wA*dot(normalize(gA+1e-9),hDir),-1.0,1.0);',
+  '  float leanB=1.0+0.30*guide*clamp(dB/wB*dot(normalize(gB+1e-9),hDir),-1.0,1.0);',
+  '  float pA=exp(-sq(dA/wA))*envA*leanA;',
+  '  float pB=exp(-sq(dB/wB))*envB*leanB;',
+  '  float lift=clamp(exp(-sq(dA/(wA*2.4)))*envA-pA*1.15,0.0,1.0)*0.22;',
   '  float goldMask=0.0;',
-  '  if(pA+pB>0.002){',
-  '    vec3 Ng1=normalize(vec3((h22(floor(agFragCoord()))-0.5)*1.15,1.0));',
-  '    const vec3 Hkey=vec3(-0.1753,0.1444,0.9739);',
-  '    const vec3 Hfill=vec3(0.2071,-0.1139,0.9717);',
-  '    float d1=max(dot(Ng1,Hkey),0.0), d2=max(dot(Ng1,Hfill),0.0);',
-  '    float midFacet=smoothstep(0.42,0.92,pow(d1,5.5)*0.65+pow(d2,6.5)*0.35);',
-  '    float hiCrystal=smoothstep(0.72,0.97,max(pow(d1,10.0),pow(d2,11.0)*0.92));',
+  '  if(pA+pB+lift>0.002){',
+  '    float spreadA=clamp(sqrt(length(gA)*uDpr*5.0/wA),0.34,1.0);',
+  '    float spreadB=clamp(sqrt(length(gB)*uDpr*4.0/wB),0.34,1.0);',
+  '    vec2 F=agFragCoord();',
+  '    vec2 tA=normalize(vec2(-gA.y,gA.x)+1e-7), tB=normalize(vec2(gB.y,-gB.x)+1e-7);',
+  '    vec3 flA=goldFlow(F,tA,(36.0+30.0*dot(tA,hDir)*guide)*uDpr,uTime,0.0);',
+  '    vec3 flB=goldFlow(F,tB,(14.0+12.0*dot(tB,hDir)*guide)*uDpr,uTime,0.37);',
+  '    float grain=h22(floor(agFragCoord())).y;',
   '    const mat2 R073=mat2(0.7452,-0.6669,0.6669,0.7452);',
   '    float fineCloud=vn(P*1.15+r*2.0)*0.58+vn(R073*P*1.95)*0.42;',
   '    vec2 wv=(uv-vec2(0.28,0.42))*vec2(asp*0.70,0.95);',
@@ -391,13 +424,16 @@ var SCROLL_FRAGMENT = [
   '    vec3 bodyGold=vec3(1.04,0.69,0.115)*1.24;',
   '    vec3 dustGlint=vec3(1.46,1.08,0.320)*1.24;',
   '    vec3 topSpark=vec3(1.82,1.46,0.640)*1.24;',
-  '    float backMask=clamp(pB*(0.76+0.28*fineCloud)*0.76,0.0,0.80);',
-  '    vec3 backCol=(mix(backGold,bodyGold*0.82,fineCloud*0.5+midFacet*0.5)+dustGlint*hiCrystal*0.26)*(0.82*shade);',
+  '    float backDensity=pB*spreadB*(0.5+flB.x);',
+  '    float backMask=clamp(backDensity*(0.76+0.28*fineCloud)*0.66,0.0,0.70);',
+  '    vec3 backCol=(mix(backGold*0.86,bodyGold*0.66,fineCloud*0.62+flB.y*0.38)+dustGlint*flB.z*0.10)*(0.76*shade);',
   '    col=mix(col,backCol,backMask);',
-  '    float frontDensity=clamp(pA*0.96+pB*0.34,0.0,1.0);',
+  '    col*=1.0-lift;',
+  '    float midFacet=flA.y, hiCrystal=flA.z;',
+  '    float frontDensity=clamp((pA*spreadA*0.96+pB*spreadB*0.12)*(0.5+flA.x),0.0,1.0);',
   '    float fringeDust=clamp(frontDensity*(0.76+0.34*midFacet)+smoothstep(0.08,0.45,frontDensity)*hiCrystal*0.28,0.0,1.0);',
-  '    float frontMask=clamp(mix(fringeDust,frontDensity,smoothstep(0.45,0.88,frontDensity))*0.90,0.0,0.92);',
-  '    vec3 frontCol=mix(backGold*0.92,bodyGold,smoothstep(0.06,0.68,frontDensity))*(0.88*shade)+dustGlint*midFacet*(0.34+0.30*frontDensity)*shade+topSpark*hiCrystal*(0.38+0.46*frontDensity)*shade;',
+  '    float frontMask=clamp(mix(fringeDust,frontDensity,smoothstep(0.45,0.88,frontDensity))*(0.62+0.48*grain)*0.90,0.0,0.86);',
+  '    vec3 frontCol=mix(backGold*0.96,bodyGold*1.06,smoothstep(0.10,0.62,frontDensity))*(0.90*shade)+dustGlint*midFacet*(0.34+0.30*frontDensity)*shade+topSpark*hiCrystal*(0.38+0.46*frontDensity)*shade;',
   '    col=mix(col,frontCol,frontMask);',
   '    goldMask=clamp(frontMask*(0.45+0.55*frontDensity)*(1.0-max(ruleAmt*0.85,sealAmt*0.95)),0.0,1.0);',
   '  }',
@@ -408,8 +444,10 @@ var SCROLL_FRAGMENT = [
   '  if(goldMask>0.01){ float sheen=pow(max(dot(Npap,H),0.0),10.0); col+=(vec3(0.60,0.40,0.075)*(0.08+0.60*near)+vec3(0.94,0.72,0.22)*sheen*(0.06+0.26*near))*goldMask; }',
   '  col=goldRoll(col);',
   '  float papDiff=1.0+(dot(Npap,L)-L.z)*0.48;',
-  '  float papSheen=pow(max(dot(Npap,H),0.0),18.0)*0.012*(0.35+0.90*near);',
-  '  col=col*papDiff*(0.92+0.36*near)+vec3(1.0,0.84,0.60)*papSheen;',
+  '  vec2 hs=(H.xy-Npap.xy*H.z)/vec2(0.30,0.11);',
+  '  float soak=0.45+0.55*smoothstep(0.004,0.040,dot(col,vec3(0.3333)));',
+  '  float papSheen=exp(-dot(hs,hs))*0.020*(0.30+0.90*near)*soak*(1.0-clamp(goldMask*1.6,0.0,1.0));',
+  '  col=col*papDiff*(0.92+0.36*near)+vec3(1.0,0.80,0.54)*papSheen;',
   '  col*=(1.0-0.22*exp(-centerR*centerR*3.8));',
   '  o=vec4(outLin(col),1.0);',
   '}'
@@ -421,6 +459,17 @@ var SCROLL_STATIC_FRAGMENT = [
   'float fbm6(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<6;i++){ s+=a*vn(p); p=mat2(1.62,1.18,-1.18,1.62)*p; a*=0.5; } return s; }',
   'mat2 r2(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }',
   'float sq(float x){ return x*x; }',
+  'vec2 goldFacet(vec2 c){ vec3 N=normalize(vec3((h22(c)-0.5)*1.15,1.0)); float d1=max(dot(N,vec3(-0.1753,0.1444,0.9739)),0.0), d2=max(dot(N,vec3(0.2071,-0.1139,0.9717)),0.0); return vec2(smoothstep(0.42,0.92,pow(d1,5.5)*0.65+pow(d2,6.5)*0.35),smoothstep(0.72,0.97,max(pow(d1,10.0),pow(d2,11.0)*0.92))); }',
+  '// Powder carried along dir. Two phases half a cycle apart cross-fade and each reseeds while invisible, so the drift never stretches the pattern. x: clump density, yz: facet glints, which pick one phase per pixel instead of blending so they keep their sparkle mid-fade.',
+  'vec3 goldFlow(vec2 F, vec2 dir, float span, float t, float seed){',
+  '  float ph=t*0.2+seed, a=fract(ph), b=fract(ph+0.5), w=1.0-abs(2.0*a-1.0);',
+  '  vec2 sa=vec2(37.0,17.0)*mod(floor(ph),61.0), sb=vec2(29.0,53.0)*mod(floor(ph+0.5),61.0);',
+  '  vec2 Fa=F-dir*(a-0.5)*span, Fb=F-dir*(b-0.5)*span;',
+  '  float ca=vn(Fa*(0.08/uDpr)+sa), cb=vn(Fb*(0.08/uDpr)+sb);',
+  '  float c=clamp((mix(cb,ca,w)-0.5)*inversesqrt(w*w+(1.0-w)*(1.0-w))+0.5,0.0,1.0);',
+  '  float pick=step(h22(floor(F)+vec2(5.0,91.0)+seed*13.0).y,w);',
+  '  return vec3(c,mix(goldFacet(floor(Fb)+sb*7.0),goldFacet(floor(Fa)+sa*7.0),pick));',
+  '}',
   'void main(){',
   '  vec2 R=uRes/uDpr, P=agFragCoord()/uDpr, uv=vUv;',
   '  float asp=R.x/R.y, slow=uTime*0.0095;',
@@ -447,7 +496,7 @@ var SCROLL_STATIC_FRAGMENT = [
   '  float capRing=clamp(waterEdge1*0.62+waterEdge2*0.46,0.0,0.88);',
   '  float darkCurl=smoothstep(0.52,0.82,f*0.62+(1.0-r.y)*0.48);',
   '  float vermPocket=smoothstep(0.54,0.84,q.y)*smoothstep(0.42,0.76,f2)*(0.20+0.95*leftFlow+0.55*rightFlow);',
-  '  float gran=(vn(P*0.72+r*2.8)-0.5)*0.14+fib*0.30+deckle+pulp*0.07;',
+  '  float gran=(vn(P*0.72+r*2.8)-0.5)*0.14+fib*0.20+deckle+pulp*0.07;',
   '  float bandF=smoothstep(0.36,0.65,f)*(1.0-smoothstep(0.52,0.79,f));',
   '  float bandF2=smoothstep(0.42,0.70,f2)*(1.0-smoothstep(0.56,0.84,f2));',
   '  float veinBreak=smoothstep(0.30,0.68,vn(p*4.6+r*2.2));',
@@ -471,16 +520,37 @@ var SCROLL_STATIC_FRAGMENT = [
   '  col*=(1.0-capRing*0.36);',
   '  col=mix(col,antiqueVerm*0.88,clamp(vermPocket*0.74,0.0,0.68));',
   '  col*=(1.0+gran*0.72);',
-  '  float pA=exp(-sq((r.x-0.51)/(0.011*1.12)))*bandF*veinBreak*rimScale;',
-  '  float pB=exp(-sq((q.y-0.49)/(0.0085*1.12)))*bandF2*veinBreak*rimScale;',
+  '  float wA=0.011*1.12*1.15, wB=0.0085*1.12*1.15;',
+  '  // One 120 s loop moves the gold across the paper and back: the vein levels sweep through neighbouring contours (the',
+  '  // spatial phase turns that into a travelling wave), the bands that allow gold slide over the washes, and the gaps',
+  '  // circle. Every rate is a whole multiple of the loop, so the scene returns to where it started.',
+  '  float loopT=uTime*0.05236;',
+  '  float dA=r.x-(0.51+0.08*sin(loopT*2.0+5.0*f2)), dB=q.y-(0.49+0.06*sin(loopT+5.0*f+1.7));',
+  '  float sA=0.08*sin(loopT+4.0*q.x), sB=0.08*cos(loopT+4.0*r.y);',
+  '  float bandA=smoothstep(0.36+sA,0.65+sA,f)*(1.0-smoothstep(0.52+sA,0.79+sA,f));',
+  '  float bandB=smoothstep(0.42+sB,0.70+sB,f2)*(1.0-smoothstep(0.56+sB,0.84+sB,f2));',
+  '  float brk=smoothstep(0.30,0.68,vn(p*4.6+r*2.2+1.2*vec2(cos(loopT),sin(loopT))));',
+  '  float envA=bandA*brk*rimScale, envB=bandB*brk*rimScale;',
+  '  vec2 gA=vec2(dFdx(dA),dFdy(dA)), gB=vec2(dFdx(dB),dFdy(dB));',
+  '  // The hand guides rather than stirs: within a soft reach each vein gathers its powder on the side facing the hand',
+  '  // (the front more than the back) and the powder along it drifts toward the hand. No vein is moved.',
+  '  vec2 toHand=uMouse*R-P; float hd=length(toHand);',
+  '  float guide=uAct*exp(-sq(hd/220.0));',
+  '  vec2 hDir=toHand/max(hd,1.0);',
+  '  float leanA=1.0+0.55*guide*clamp(dA/wA*dot(normalize(gA+1e-9),hDir),-1.0,1.0);',
+  '  float leanB=1.0+0.30*guide*clamp(dB/wB*dot(normalize(gB+1e-9),hDir),-1.0,1.0);',
+  '  float pA=exp(-sq(dA/wA))*envA*leanA;',
+  '  float pB=exp(-sq(dB/wB))*envB*leanB;',
+  '  float lift=clamp(exp(-sq(dA/(wA*2.4)))*envA-pA*1.15,0.0,1.0)*0.22;',
   '  float goldSpec=0.0;',
-  '  if(pA+pB>0.002){',
-  '    vec3 Ng1=normalize(vec3((h22(floor(agFragCoord()))-0.5)*1.15,1.0));',
-  '    const vec3 Hkey=vec3(-0.1753,0.1444,0.9739);',
-  '    const vec3 Hfill=vec3(0.2071,-0.1139,0.9717);',
-  '    float d1=max(dot(Ng1,Hkey),0.0), d2=max(dot(Ng1,Hfill),0.0);',
-  '    float midFacet=smoothstep(0.42,0.92,pow(d1,5.5)*0.65+pow(d2,6.5)*0.35);',
-  '    float hiCrystal=smoothstep(0.72,0.97,max(pow(d1,10.0),pow(d2,11.0)*0.92));',
+  '  if(pA+pB+lift>0.002){',
+  '    float spreadA=clamp(sqrt(length(gA)*uDpr*5.0/wA),0.34,1.0);',
+  '    float spreadB=clamp(sqrt(length(gB)*uDpr*4.0/wB),0.34,1.0);',
+  '    vec2 F=agFragCoord();',
+  '    vec2 tA=normalize(vec2(-gA.y,gA.x)+1e-7), tB=normalize(vec2(gB.y,-gB.x)+1e-7);',
+  '    vec3 flA=goldFlow(F,tA,(36.0+30.0*dot(tA,hDir)*guide)*uDpr,uTime,0.0);',
+  '    vec3 flB=goldFlow(F,tB,(14.0+12.0*dot(tB,hDir)*guide)*uDpr,uTime,0.37);',
+  '    float grain=h22(floor(agFragCoord())).y;',
   '    const mat2 R073=mat2(0.7452,-0.6669,0.6669,0.7452);',
   '    float fineCloud=vn(P*1.15+r*2.0)*0.58+vn(R073*P*1.95)*0.42;',
   '    vec2 wv=(uv-vec2(0.28,0.42))*vec2(asp*0.70,0.95);',
@@ -489,13 +559,16 @@ var SCROLL_STATIC_FRAGMENT = [
   '    vec3 bodyGold=vec3(1.04,0.69,0.115)*1.24;',
   '    vec3 dustGlint=vec3(1.46,1.08,0.320)*1.24;',
   '    vec3 topSpark=vec3(1.82,1.46,0.640)*1.24;',
-  '    float backMask=clamp(pB*(0.76+0.28*fineCloud)*0.76,0.0,0.80);',
-  '    vec3 backCol=(mix(backGold,bodyGold*0.82,fineCloud*0.5+midFacet*0.5)+dustGlint*hiCrystal*0.26)*(0.82*shade);',
+  '    float backDensity=pB*spreadB*(0.5+flB.x);',
+  '    float backMask=clamp(backDensity*(0.76+0.28*fineCloud)*0.66,0.0,0.70);',
+  '    vec3 backCol=(mix(backGold*0.86,bodyGold*0.66,fineCloud*0.62+flB.y*0.38)+dustGlint*flB.z*0.10)*(0.76*shade);',
   '    col=mix(col,backCol,backMask);',
-  '    float frontDensity=clamp(pA*0.96+pB*0.34,0.0,1.0);',
+  '    col*=1.0-lift;',
+  '    float midFacet=flA.y, hiCrystal=flA.z;',
+  '    float frontDensity=clamp((pA*spreadA*0.96+pB*spreadB*0.12)*(0.5+flA.x),0.0,1.0);',
   '    float fringeDust=clamp(frontDensity*(0.76+0.34*midFacet)+smoothstep(0.08,0.45,frontDensity)*hiCrystal*0.28,0.0,1.0);',
-  '    float frontMask=clamp(mix(fringeDust,frontDensity,smoothstep(0.45,0.88,frontDensity))*0.90,0.0,0.92);',
-  '    vec3 frontCol=mix(backGold*0.92,bodyGold,smoothstep(0.06,0.68,frontDensity))*(0.88*shade)+dustGlint*midFacet*(0.34+0.30*frontDensity)*shade+topSpark*hiCrystal*(0.38+0.46*frontDensity)*shade;',
+  '    float frontMask=clamp(mix(fringeDust,frontDensity,smoothstep(0.45,0.88,frontDensity))*(0.62+0.48*grain)*0.90,0.0,0.86);',
+  '    vec3 frontCol=mix(backGold*0.96,bodyGold*1.06,smoothstep(0.10,0.62,frontDensity))*(0.90*shade)+dustGlint*midFacet*(0.34+0.30*frontDensity)*shade+topSpark*hiCrystal*(0.38+0.46*frontDensity)*shade;',
   '    col=mix(col,frontCol,frontMask);',
   '    goldSpec=clamp(frontMask*(0.45+0.55*frontDensity)*(1.0-max(ruleAmt*0.85,sealAmt*0.95)),0.0,1.0);',
   '  }',
@@ -528,15 +601,17 @@ var SCROLL_LIVE_FRAGMENT = [
   '  float goldMask=st.a;',
   '  float fx=texture(uPaper,sUv+vec2(px.x*1.4,0.0)).r-texture(uPaper,sUv-vec2(px.x*1.4,0.0)).r;',
   '  float fy=texture(uPaper,sUv+vec2(0.0,px.y*1.4)).r-texture(uPaper,sUv-vec2(0.0,px.y*1.4)).r;',
-  '  vec3 Npap=normalize(vec3(-fx*2.4,-fy*2.4,1.0));',
+  '  vec3 Npap=normalize(vec3(-fx*1.4,-fy*1.4,1.0));',
   '  if(goldMask>0.01){',
   '    float sheen=pow(max(dot(Npap,H),0.0),10.0);',
   '    col+=(vec3(0.60,0.40,0.075)*(0.08+0.60*near)+vec3(0.94,0.72,0.22)*sheen*(0.06+0.26*near))*goldMask;',
   '  }',
   '  col=goldRoll(col);',
   '  float papDiff=1.0+(dot(Npap,L)-L.z)*0.48;',
-  '  float papSheen=pow(max(dot(Npap,H),0.0),18.0)*0.012*(0.35+0.90*near);',
-  '  col=col*papDiff*(0.92+0.36*near)+vec3(1.0,0.84,0.60)*papSheen;',
+  '  vec2 hs=(H.xy-Npap.xy*H.z)/vec2(0.30,0.11);',
+  '  float soak=0.45+0.55*smoothstep(0.004,0.040,dot(col,vec3(0.3333)));',
+  '  float papSheen=exp(-dot(hs,hs))*0.020*(0.30+0.90*near)*soak*(1.0-clamp(goldMask*1.6,0.0,1.0));',
+  '  col=col*papDiff*(0.92+0.36*near)+vec3(1.0,0.80,0.54)*papSheen;',
   '  float centerR=length((uv-vec2(0.56,0.50))*vec2(asp*0.84,1.06));',
   '  col*=(1.0-0.22*exp(-centerR*centerR*3.8));',
   '  o=vec4(outLin(col),1.0);',
@@ -634,8 +709,11 @@ function xuanNoise1(x) {
 // Low-frequency pulp clouds (P) and broad cockling (K) render at 1/4 scale and upsample in the pack loop,
 // cutting radial-gradient overdraw & readback memory by ~94%; fibre and laid strokes batch into style buckets.
 function xuanPaper(w, h, dpr, kit) {
-  const k = Math.min(1, Math.sqrt(2.4e6 / Math.max(1, w * h)));
-  const pw = Math.max(1, Math.round(w * k)), ph = Math.max(1, Math.round(h * k)), s = dpr * k;
+  const maxPx = (kit && kit.texMaxPixels) || 2.4e6;
+  const texScale = (kit && kit.texScale) || 1;
+  const edgeCap = 4096 / Math.max(1, w, h);
+  const k = Math.min(1, texScale, edgeCap, Math.sqrt(maxPx / Math.max(1, w * h)));
+  const pw = Math.max(1, Math.round(w * k)), ph = Math.max(1, Math.round(h * k)), s = Math.max(0.25, (dpr || 1) * k);
   const qw = Math.max(1, Math.round(pw * 0.25)), qh = Math.max(1, Math.round(ph * 0.25)), qs = s * 0.25;
   const hw = Math.max(1, Math.round(pw * 0.5)), hh = Math.max(1, Math.round(ph * 0.5)), hs = s * 0.5;
   const r = kit.rng(20261204);
@@ -779,7 +857,11 @@ function xuanWashShape(g, pts, y0, y1, a0, a1, blur) {
 // dense in the distance and sparse up close. Ink density goes in R over opaque black so the upload needs no
 // premultiplication.
 function xuanWater(w, h, dpr, kit) {
-  const W = w / dpr, H = h / dpr, cw = Math.max(1, Math.round(w * 0.5)), ch = Math.max(1, Math.round(h * 0.5));
+  const safeDpr = Math.max(0.25, dpr || 1);
+  const texScale = (kit && kit.texScale) || 1;
+  const edgeCap = 2048 / Math.max(1, w, h);
+  const ws = Math.min(0.6, 0.5 * texScale, edgeCap);
+  const W = w / safeDpr, H = h / safeDpr, cw = Math.max(1, Math.round(w * ws)), ch = Math.max(1, Math.round(h * ws));
   const k = cw / W, c = kit.canvas(cw, ch), g = c.getContext('2d');
   g.fillStyle = '#000';
   g.fillRect(0, 0, cw, ch);
@@ -823,6 +905,7 @@ function xuanLoadFont() {
     xuanFontTimer = 0;
     if (xuanFont !== 1) return;
     xuanFont = 2;
+    pushXuanAtlasToWorker();
     if (isMounted()) sceneApi.requestSync();
   }
   try {
@@ -852,7 +935,7 @@ function xuanBuildAtlas() {
   const c = doc.createElement('canvas');
   c.width = ATL;
   c.height = ATL;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: true });
   if (!g) return null;
   const rng = (function (seed) {
     let s = seed;
@@ -923,7 +1006,17 @@ function xuanBuildAtlas() {
     }));
   });
   const built = { canvas: c, ix: ix, uv: uv, seals: seals };
-  if (win) win.__agXuanAtlas = built;
+  if (win) {
+    win.__agXuanAtlas = built;
+    if (safeCtx && typeof safeCtx.registerDisposer === 'function') {
+      safeCtx.registerDisposer('washi-atlas', function (helpers) {
+        if (win.__agXuanAtlas && helpers && typeof helpers.zeroCanvas === 'function') {
+          helpers.zeroCanvas(win.__agXuanAtlas.canvas);
+        }
+        win.__agXuanAtlas = null;
+      });
+    }
+  }
   return built;
 }
 
@@ -1053,6 +1146,9 @@ function xuanSyncQuiet(main) {
       (r.width / 2 + 24) / 0.79 / vw,
       (r.height / 2 + 25) / 0.79 / vh
     ];
+    if (sceneApi && typeof sceneApi.postAux === 'function') {
+      sceneApi.postAux('xuanQuiet', { payload: { kind: 'quiet', quiet: xuanQuiet.slice() } });
+    }
   } catch (e) {}
 }
 
@@ -1123,7 +1219,7 @@ function xuanGpuFor(gl) {
       try { floatOk = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); } catch (e) {}
     }
     R = {
-      ready: false, ext: ext, useLut: floatOk, w: 0, h: 0, lw: 0, lh: 0, fw: 0, fh: 0, landRow: 0, landEver: false, sleepTimer: 0,
+      ready: false, ext: ext, useLut: floatOk, w: 0, h: 0, q: -1, lw: 0, lh: 0, fw: 0, fh: 0, landRow: 0, landEver: false, sleepTimer: 0,
       ridgeJob: floatOk ? xuanCompile(gl, XUAN_LAND_VERTEX, XUAN_RIDGE_FRAGMENT) : null,
       landJob: xuanCompile(gl, XUAN_LAND_VERTEX, floatOk ? XUAN_LAND_LUT_FRAGMENT : XUAN_LAND_FRAGMENT),
       spriteJob: xuanCompile(gl, XUAN_SPRITE_VERTEX, XUAN_SPRITE_FRAGMENT),
@@ -1216,7 +1312,9 @@ function xuanRelease(gl) {
 // yet, so the engine keeps the previous frame (or nothing) instead of drawing a landscape without its mountains.
 // The land target is capped at XUAN_LAND_BUDGET pixels (it is soft wash, and the main pass samples it filtered),
 // and the first paint is spread over XUAN_LAND_STRIPS frames so no single GPU job stalls the window.
-var XUAN_LAND_BUDGET = 2.4e6;
+var XUAN_LAND_BUDGET = [1.6e6, 3.2e6, 6.4e6, 10.0e6];
+var XUAN_LAND_SCALE = [0.72, 0.86, 1.0, 1.0];
+var XUAN_FLOAT_SCALE = [0.65, 0.85, 1.0, 1.0];
 var XUAN_LAND_STRIPS = 4;
 // Rows (top-down, as a fraction of height) the land shader can mark: the tallest ridge, its bleed, and the
 // reflection that dies out .12 below the horizon. Everything outside stays the cleared zero.
@@ -1284,6 +1382,7 @@ function xuanSleep(gl) {
       if (R.floatTex) { gl.deleteTexture(R.floatTex); R.floatTex = null; }
     } catch (e) {}
     R.w = R.h = R.lw = R.lh = R.fw = R.fh = 0;
+    R.q = -1;
     R.landRow = 0;
   }, 45000);
 }
@@ -1301,14 +1400,20 @@ function xuanPrepass(gl, frame) {
     R.sleepTimer = 0;
   }
   const w = frame.w, h = frame.h;
-  if (R.w !== w || R.h !== h || !R.landTex || !R.floatTex) {
-    const k = Math.min(1, Math.sqrt(XUAN_LAND_BUDGET / Math.max(1, w * h)));
+  const q = typeof frame.quality === 'number' ? Math.max(0, Math.min(3, Math.round(frame.quality))) : 2;
+  if (R.w !== w || R.h !== h || R.q !== q || !R.landTex || !R.floatTex) {
+    const budget = XUAN_LAND_BUDGET[q];
+    const lScale = XUAN_LAND_SCALE[q];
+    const fScale = XUAN_FLOAT_SCALE[q];
+    const edgeCap = 4096 / Math.max(1, w, h);
+    const k = Math.min(1, lScale, edgeCap, Math.sqrt(budget / Math.max(1, w * h)));
     R.w = w;
     R.h = h;
+    R.q = q;
     R.lw = Math.max(1, Math.round(w * k));
     R.lh = Math.max(1, Math.round(h * k));
-    R.fw = Math.max(1, Math.round(R.lw * 0.65));
-    R.fh = Math.max(1, Math.round(R.lh * 0.65));
+    R.fw = Math.max(1, Math.round(R.lw * fScale));
+    R.fh = Math.max(1, Math.round(R.lh * fScale));
     if (R.useLut) {
       if (!R.ridgeTex) R.ridgeTex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, R.ridgeTex);
@@ -1332,6 +1437,16 @@ function xuanPrepass(gl, frame) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return false;
   }
+  // Clean chat fade-out: skips drifting foreground poetry when poetryAlpha reaches 0 so ink mountains frame chat cleanly.
+  const pAlpha = typeof frame.poetryAlpha === 'number' ? frame.poetryAlpha : (frame.ambient ? 0 : 1);
+  if (pAlpha <= 0.005) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, R.floatFbo);
+    gl.viewport(0, 0, R.fw, R.fh);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindVertexArray(null);
+    return { uLand: R.landTex, uFloat: R.floatTex };
+  }
   xuanLoadFont();
   // Hold still-art capture until AgWashiXing resolves (or hits its 2.5s timeout) so side-art never caches poem-less.
   if (frame.still && xuanFont === 1) {
@@ -1345,13 +1460,14 @@ function xuanPrepass(gl, frame) {
     R.atlasOf = xuanAtlas;
     R.textT0 = frame.time;
   }
+  const safeDpr = Math.max(0.25, frame.dpr || 1);
   let n = 0;
   if (R.atlasOf) {
     if (frame.time < R.textT0) R.textT0 = frame.time;
-    const fade = frame.still ? 1 : xuanSm(0, 1.6, frame.time - R.textT0);
+    const fade = (frame.still ? 1 : xuanSm(0, 1.6, frame.time - R.textT0)) * pAlpha;
     const mx = frame.mouse ? Math.max(-0.5, Math.min(0.5, frame.mouse.x - 0.5)) : 0;
     const my = frame.mouse ? Math.max(-0.5, Math.min(0.5, 0.5 - frame.mouse.y)) : 0;
-    n = xuanColumns(R.quads, R.atlasOf, frame.time, w / frame.dpr, h / frame.dpr, [mx, my], fade);
+    n = xuanColumns(R.quads, R.atlasOf, frame.time, w / safeDpr, h / safeDpr, [mx, my], fade);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, R.floatFbo);
   gl.viewport(0, 0, R.fw, R.fh);
@@ -1362,7 +1478,7 @@ function xuanPrepass(gl, frame) {
     gl.bindVertexArray(R.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, R.buf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, R.quads, 0, n * 54);
-    gl.uniform2f(R.spriteU.size, w / frame.dpr, h / frame.dpr);
+    gl.uniform2f(R.spriteU.size, w / safeDpr, h / safeDpr);
     gl.uniform2f(R.spriteU.fbo, R.fw, R.fh);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, R.atlasTex);
@@ -1449,13 +1565,13 @@ var XUAN_LIVE_FRAGMENT = [
   '}',
   'float cloudBelt(vec2 T, float asp){',
   '  float y=uHzn-T.y;',
-  '  float b0=(y-.075)/.06, b1=(y-.012)/.022, b2=(y-.16)/.05;',
-  '  float band=exp(-b0*b0)+.75*exp(-b1*b1)+.35*exp(-b2*b2);',
+  '  float b0=(y-.018)/.024, b1=(y-.058)/.034, b2=(y-.115)/.032;',
+  '  float band=.85*exp(-b0*b0)+.62*exp(-b1*b1)+.18*exp(-b2*b2);',
   '  if(band<.002) return 0.;',
   '  float x=T.x*asp;',
   '  vec2 q=vec2(x*1.5-uTime*.011,y*15.);',
   '  float n=.5*n2(q)+.27*n2(q*2.3+vec2(-uTime*.017,4.1))+.15*n2(q*5.1+vec2(uTime*.006,9.3))+.08*n2(q*11.);',
-  '  return clamp(smoothstep(.36,.6,n)*band*1.35,0.,.95);',
+  '  return clamp(smoothstep(.40,.66,n)*band*.78,0.,.58);',
   '}',
   'vec3 shoulder(vec3 c){ vec3 k=vec3(.9); return mix(c,k+(1.-k)*(1.-exp(-(c-k)/(1.-k))),step(k,c)); }',
   'void main(){',
@@ -1533,13 +1649,13 @@ var XUAN_FRAGMENT = [
   '// Cloud belts are left-white bands drifting along the mountainsides; T.y runs top to bottom.',
   'float cloudBelt(vec2 T, float asp){',
   '  float y=uHzn-T.y;',
-  '  float b0=(y-.075)/.06, b1=(y-.012)/.022, b2=(y-.16)/.05;',
-  '  float band=exp(-b0*b0)+.75*exp(-b1*b1)+.35*exp(-b2*b2);',
+  '  float b0=(y-.018)/.024, b1=(y-.058)/.034, b2=(y-.115)/.032;',
+  '  float band=.85*exp(-b0*b0)+.62*exp(-b1*b1)+.18*exp(-b2*b2);',
   '  if(band<.002) return 0.;',
   '  float x=T.x*asp;',
   '  vec2 q=vec2(x*1.5-uTime*.011,y*15.);',
   '  float n=.5*n2(q)+.27*n2(q*2.3+vec2(-uTime*.017,4.1))+.15*n2(q*5.1+vec2(uTime*.006,9.3))+.08*n2(q*11.);',
-  '  return clamp(smoothstep(.36,.6,n)*band*1.35,0.,.95);',
+  '  return clamp(smoothstep(.40,.66,n)*band*.78,0.,.58);',
   '}',
   'vec3 shoulder(vec3 c){ vec3 k=vec3(.9); return mix(c,k+(1.-k)*(1.-exp(-(c-k)/(1.-k))),step(k,c)); }',
   'void main(){',
@@ -1629,7 +1745,7 @@ var XUAN_RIDGE_FRAGMENT = [
   'const float AMP[4] = float[4](.075, .105, .15, .25);',
   'float env(float x, int k){',
   '  float s = float(k) * 7.31 + uSeed, u = x / uAsp;',
-  '  if (k == 3) return max(smoothstep(.4, .0, u), .75 * smoothstep(.82, 1.04, u));',
+  '  if (k == 3) { float du = (u - .24) / .135; return min(1., exp(-du * du) + .38 * (1. - smoothstep(.0, .20, u)) + .78 * smoothstep(.78, 1.02, u)); }',
   '  float g = smoothstep(.32, .64, fb3(vec2(x * (k == 0 ? .8 : 1.25) + s, s)));',
   '  return k == 0 ? max(g, .35) : g * (1. - .85 * exp(-pow((u - .6) / .15, 2.)));',
   '}',
@@ -1765,7 +1881,7 @@ var XUAN_LAND_FRAGMENT = [
   'const float BASE[4] = float[4](-.003, 0., .004, .014);',
   'float env(float x, int k){',
   '  float s = float(k) * 7.31 + uSeed, u = x / uAsp;',
-  '  if (k == 3) return max(smoothstep(.4, .0, u), .75 * smoothstep(.82, 1.04, u));',
+  '  if (k == 3) { float du = (u - .24) / .135; return min(1., exp(-du * du) + .38 * (1. - smoothstep(.0, .20, u)) + .78 * smoothstep(.78, 1.02, u)); }',
   '  float g = smoothstep(.32, .64, fb3(vec2(x * (k == 0 ? .8 : 1.25) + s, s)));',
   '  return k == 0 ? max(g, .35) : g * (1. - .85 * exp(-pow((u - .6) / .15, 2.)));',
   '}',
@@ -1888,16 +2004,444 @@ if (typeof createLiveScene !== 'function') {
   throw new Error('[agytheme] live scene engine missing in washi theme hook ctx');
 }
 
+// Self-contained Worker prepass for Washi Light ("穿云"): renders mountain FBO (uLand) and drifting poetry (uFloat)
+// completely off the main thread so conversation switching, scrolling, and resizing incur zero main-thread GL work.
+function xuanWorkerPrepass() {
+  var cfg = null;
+  var atlasMeta = null;
+  var quiet = [0.5, 0.36, 0.31, 0.065];
+  var R = null;
+  var itemsScratch = [];
+  var occScratch = [];
+  var LAND_BUDGET = [1.6e6, 3.2e6, 6.4e6, 10.0e6];
+  var LAND_SCALE = [0.72, 0.86, 1.0, 1.0];
+  var FLOAT_SCALE = [0.65, 0.85, 1.0, 1.0];
+  var LAND_STRIPS = 4;
+  var MAXQ = 2048;
+
+  function sm(a, b, x) {
+    var t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  }
+  function hash(a, b) {
+    var v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  }
+  function compile(gl, vs, fs) {
+    function sh(type, src) {
+      var s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      return s;
+    }
+    var p = gl.createProgram(), a = sh(gl.VERTEX_SHADER, vs), b = sh(gl.FRAGMENT_SHADER, fs);
+    gl.attachShader(p, a);
+    gl.attachShader(p, b);
+    gl.linkProgram(p);
+    return { p: p, a: a, b: b };
+  }
+  function linked(gl, job, ext) {
+    if (job.failed) throw new Error(job.failLog || 'washi prepass link failed');
+    if (!job.a) return true;
+    if (ext && !gl.getProgramParameter(job.p, ext.COMPLETION_STATUS_KHR)) return false;
+    var ok = gl.getProgramParameter(job.p, gl.LINK_STATUS);
+    var log = ok ? '' : gl.getShaderInfoLog(job.b) || gl.getShaderInfoLog(job.a) || gl.getProgramInfoLog(job.p);
+    gl.deleteShader(job.a);
+    gl.deleteShader(job.b);
+    job.a = job.b = null;
+    if (!ok) {
+      job.failed = true;
+      job.failLog = log || 'washi prepass link failed';
+      throw new Error(job.failLog);
+    }
+    return true;
+  }
+  function makeTex(gl, t, w, h, src) {
+    var tex = t || gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    if (src) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    } else {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    }
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+  function bindTarget(gl, fbo, tex) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  }
+  function ensureGpu(gl) {
+    if (!cfg) return false;
+    if (!R) {
+      var ext = null;
+      try { ext = gl.getExtension('KHR_parallel_shader_compile'); } catch (e) {}
+      var floatOk = false;
+      if (gl.RGBA16F && gl.HALF_FLOAT && typeof gl.getExtension === 'function') {
+        try { floatOk = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); } catch (e) {}
+      }
+      R = {
+        ready: false, ext: ext, useLut: floatOk, w: 0, h: 0, q: -1, lw: 0, lh: 0, fw: 0, fh: 0, landRow: 0, landEver: false,
+        ridgeJob: floatOk ? compile(gl, cfg.landVs, cfg.ridgeFs) : null,
+        landJob: compile(gl, cfg.landVs, floatOk ? cfg.landLutFs : cfg.landFs),
+        spriteJob: compile(gl, cfg.spriteVs, cfg.spriteFs),
+        ridge: null, land: null, sprite: null, ridgeTex: null, landTex: null, floatTex: null, atlasTex: null, textT0: -1
+      };
+      R.ridge = R.ridgeJob ? R.ridgeJob.p : null;
+      R.land = R.landJob.p;
+      R.sprite = R.spriteJob.p;
+    }
+    if (R.ready) return R;
+    var rOk = !R.ridgeJob || linked(gl, R.ridgeJob, R.ext);
+    var lOk = linked(gl, R.landJob, R.ext);
+    var sOk = linked(gl, R.spriteJob, R.ext);
+    if (!rOk || !lOk || !sOk) return false;
+    R.ready = true;
+    if (R.ridge) {
+      R.ridgeU = { size: gl.getUniformLocation(R.ridge, 'uSize'), asp: gl.getUniformLocation(R.ridge, 'uAsp'), seed: gl.getUniformLocation(R.ridge, 'uSeed') };
+      R.ridgeFbo = gl.createFramebuffer();
+    }
+    R.landU = {
+      size: gl.getUniformLocation(R.land, 'uSize'), asp: gl.getUniformLocation(R.land, 'uAsp'), hy: gl.getUniformLocation(R.land, 'uHy'),
+      seed: gl.getUniformLocation(R.land, 'uSeed'), layers: gl.getUniformLocation(R.land, 'uLayers'), ridge: gl.getUniformLocation(R.land, 'uRidge')
+    };
+    R.spriteU = {
+      size: gl.getUniformLocation(R.sprite, 'uSize'), fbo: gl.getUniformLocation(R.sprite, 'uFbo'),
+      atlas: gl.getUniformLocation(R.sprite, 'uAtlas'), land: gl.getUniformLocation(R.sprite, 'uLand')
+    };
+    R.emptyVao = gl.createVertexArray();
+    R.quads = new Float32Array(MAXQ * 54);
+    R.vao = gl.createVertexArray();
+    R.buf = gl.createBuffer();
+    gl.bindVertexArray(R.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, R.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, R.quads.byteLength, gl.DYNAMIC_DRAW);
+    var attrs = [['aPos', 2, 0], ['aUv', 2, 8], ['aP', 4, 16], ['aY', 1, 32]];
+    for (var i = 0; i < attrs.length; i++) {
+      var loc = gl.getAttribLocation(R.sprite, attrs[i][0]);
+      if (loc >= 0) {
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, attrs[i][1], gl.FLOAT, false, 36, attrs[i][2]);
+      }
+    }
+    gl.bindVertexArray(null);
+    R.landFbo = gl.createFramebuffer();
+    R.floatFbo = gl.createFramebuffer();
+    return R;
+  }
+  function paintLand(gl, R, all) {
+    var hzn = cfg.hzn;
+    var y0 = Math.max(0, Math.floor((1 - (hzn + 0.16)) * R.lh));
+    var y1 = Math.min(R.lh, Math.ceil((1 - (hzn - 0.31)) * R.lh));
+    var step = Math.ceil((y1 - y0) / LAND_STRIPS);
+    if (R.landRow === 0 && R.useLut && R.ridge && R.ridgeTex) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, R.ridgeFbo);
+      gl.viewport(0, 0, R.lw, 4);
+      gl.useProgram(R.ridge);
+      gl.uniform2f(R.ridgeU.size, R.lw, 4);
+      gl.uniform1f(R.ridgeU.asp, R.lw / R.lh);
+      gl.uniform1f(R.ridgeU.seed, 3);
+      gl.bindVertexArray(R.emptyVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, R.landFbo);
+    gl.viewport(0, 0, R.lw, R.lh);
+    if (R.landRow === 0) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+    gl.useProgram(R.land);
+    gl.uniform2f(R.landU.size, R.lw, R.lh);
+    gl.uniform1f(R.landU.asp, R.lw / R.lh);
+    gl.uniform1f(R.landU.hy, hzn);
+    gl.uniform1f(R.landU.seed, 3);
+    gl.uniform1i(R.landU.layers, 4);
+    if (R.useLut && R.ridgeTex && R.landU.ridge !== null) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, R.ridgeTex);
+      gl.uniform1i(R.landU.ridge, 0);
+    }
+    gl.bindVertexArray(R.emptyVao);
+    gl.enable(gl.SCISSOR_TEST);
+    do {
+      var top = y1 - R.landRow * step, bottom = Math.max(y0, top - step);
+      if (top > bottom) {
+        gl.scissor(0, bottom, R.lw, top - bottom);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      R.landRow++;
+    } while (all && R.landRow < LAND_STRIPS);
+    gl.disable(gl.SCISSOR_TEST);
+    if (R.landRow >= LAND_STRIPS) { R.landRow = -1; R.landEver = true; }
+  }
+  function layoutColumns(buf, meta, t, W, H, par, fade) {
+    var f = 0.95 * Math.min(H, W * 0.78), hy = H * cfg.hzn;
+    var Zf = 13, Zn = 1.12, K = 0.05, X0 = 0.5, YT = -0.9, TOP = H * 0.19;
+    var Q = quiet;
+    var VX = Math.min(Math.max(0.6, Q[0] + Q[2] * 0.94 - X0 * f / (3.2 * W)), (W - 50 - X0 * f / 1.45) / W);
+    var span = Math.log(Zf / Zn) / K;
+    var q = cfg.queue;
+    var tt = t + q.starts[cfg.day % q.starts.length] + Math.log(Zf / 1.7) / K;
+    var period = q.period, slots = q.slots;
+    itemsScratch.length = 0;
+    for (var c = Math.floor((tt - span) / period) - 1; c <= Math.floor(tt / period); c++) {
+      for (var i = 0; i < slots.length; i++) {
+        var a = tt - (c * period + slots[i].t);
+        if (a >= 0 && a <= span) itemsScratch.push([Zf * Math.exp(-K * a), slots[i]]);
+      }
+    }
+    itemsScratch.sort(function (A, B) { return A[0] - B[0]; });
+    occScratch.length = 0;
+    var nq = 0;
+    var CX = [-1, 1, 1, -1, 1, -1], CY = [-1, -1, 1, -1, 1, 1];
+    function push(x, y, s, gi, dens, lod, seal, halo, rot, asp, yld) {
+      var sy = s * asp;
+      if (nq >= MAXQ || gi < 0 || dens < 0.004 || s < 0.45) return;
+      if (x < -s * 1.5 || x > W + s * 1.5 || y < -Math.abs(sy) * 1.5 || y > H + Math.abs(sy) * 1.5) return;
+      var G = meta.uv[gi];
+      if (!G) return;
+      var co = Math.cos(rot), si = Math.sin(rot);
+      var o = nq * 54;
+      for (var k = 0; k < 6; k++) {
+        var a = CX[k] * s, b = CY[k] * sy;
+        buf[o++] = x + a * co - b * si;
+        buf[o++] = y + a * si + b * co;
+        buf[o++] = G[0] + (CX[k] + 1) * 0.5 * G[2];
+        buf[o++] = G[1] + (CY[k] + 1) * 0.5 * G[2];
+        buf[o++] = dens; buf[o++] = lod; buf[o++] = seal; buf[o++] = halo; buf[o++] = yld;
+      }
+      nq++;
+    }
+    function glyph(ch) {
+      var g = meta.ix[ch];
+      return g === undefined ? -1 : g;
+    }
+    function shadow(x, y) {
+      var v = 1;
+      for (var i = 0; i < occScratch.length; i++) {
+        var o = occScratch[i], d = Math.min(x - o[0], o[2] - x, y - o[1], o[3] - y);
+        if (d > -o[4]) v *= 1 - 0.92 * Math.min(1, Math.max(0, (d + o[4]) / (o[4] * 2)));
+      }
+      return v;
+    }
+    for (var n = 0; n < itemsScratch.length; n++) {
+      var Z = itemsScratch[n][0], s = itemsScratch[n][1], ln = s.l || s.sig;
+      var S = s.cu * f / Z, x = W * VX + (X0 - par[0] * 0.08) * f / Z;
+      var top = Math.max(TOP, hy + YT * f / Z) + (Math.sin(t * 0.2 + s.pi * 1.7) * 0.008 - par[1] * 0.04) * f / Z;
+      var dens0 = 0.5 * Math.exp(-(Z - 1) / 3.4) * sm(Zn, 1.45, Z) * (1 - sm(Zf - 4, Zf, Z)) * fade;
+      var lod = sm(4, Zf, Z) * 1.1, yl = sm(2, 4.5, Z);
+      var cs = s.sig ? S * 0.72 : S, y0 = s.sig ? top + S * 1.14 * 1.1 : top;
+      var oc = 1;
+      if (occScratch.length) {
+        var m = 0;
+        for (var j = 0; j < ln.length; j++) m += shadow(x, y0 + (j + 0.5) * cs * 1.14);
+        oc = Math.pow(m / ln.length, 2.5);
+      }
+      var y1 = y0 + ln.length * cs * 1.14, qy = Q[1] * H;
+      var qd = Math.hypot((x - Q[0] * W) / (Q[2] * W), (Math.min(y1, Math.max(y0, qy)) - qy) / (Q[3] * H));
+      var dens = dens0 * oc * (0.12 + 0.88 * sm(0.79, 0.94, qd)) * (s.sig ? 0.85 : 1);
+      if (dens < 0.004) continue;
+      for (var ji = 0; ji < ln.length; ji++) {
+        push(x + (hash(ji, s.pi) - 0.5) * cs * 0.08, y0 + (ji + 0.5) * cs * 1.14, cs * 0.56, glyph(ln[ji]), dens, lod, 0,
+          s.sig ? 0.1 : Z < 2 ? 0.3 : 0.12, (hash(ji + 1, s.pi) - 0.5) * (s.sig ? 0.03 : 0.07), 1, yl);
+      }
+      if (s.sig) {
+        push(x, y1 + cs * 0.75, cs * 0.5, meta.seals[s.pi & 3], Math.min(1, dens * 2.6), lod, 1, 0, 0, 1, yl);
+      } else {
+        var wl = hy + 0.07 * f / Z;
+        for (var ri = 0; ri < ln.length; ri++) {
+          var ry = 2 * wl - (y0 + (ri + 0.5) * S * 1.14);
+          if (ry < wl) continue;
+          push(x + Math.sin(ry * 0.045 - t * 1.3) * S * 0.06, ry, S * 0.56, glyph(ln[ri]),
+            dens * 0.17 * (1 - sm(0, H * 0.22, ry - wl)) * (0.65 + 0.35 * Math.sin(ry * 0.21 - t * 0.9)), lod + 1.5, 0, 0,
+            (hash(ri + 1, s.pi) - 0.5) * 0.07, -1.06, yl);
+        }
+      }
+      occScratch.push([x - cs * 0.7, y0 - cs * 0.6, x + cs * 0.7, y0 + (ln.length + (s.sig ? 1.6 : 0.4)) * cs * 1.14, cs * 0.4]);
+    }
+    return nq;
+  }
+
+  return {
+    onAux: function (gl, data) {
+      if (!data || typeof data !== 'object') return;
+      if (data.kind === 'config') {
+        cfg = data;
+      } else if (data.kind === 'quiet' && Array.isArray(data.quiet) && data.quiet.length === 4) {
+        quiet = data.quiet;
+      } else if (data.kind === 'atlas' && data.bitmap) {
+        var ixMap = Object.create(null);
+        if (Array.isArray(data.ix)) {
+          for (var i = 0; i < data.ix.length; i++) ixMap[data.ix[i][0]] = data.ix[i][1];
+        }
+        atlasMeta = { uv: data.uv || [], ix: ixMap, seals: data.seals || [] };
+        if (gl) {
+          var t = makeTex(gl, R ? R.atlasTex : null, 0, 0, data.bitmap);
+          if (R) { R.atlasTex = t; R.textT0 = -1; }
+          else { atlasMeta.pendingTex = t; }
+        }
+      }
+    },
+    warmup: function (gl, mode) {
+      if (mode === 'light') ensureGpu(gl);
+    },
+    run: function (gl, frame) {
+      if (frame.mode !== 'light') return null;
+      var g = ensureGpu(gl);
+      if (g === false || !g) return false;
+      if (atlasMeta && atlasMeta.pendingTex && !g.atlasTex) {
+        g.atlasTex = atlasMeta.pendingTex;
+        atlasMeta.pendingTex = null;
+        g.textT0 = frame.time;
+      }
+      var w = frame.w, h = frame.h;
+      var q = typeof frame.quality === 'number' ? Math.max(0, Math.min(3, Math.round(frame.quality))) : 2;
+      if (g.w !== w || g.h !== h || g.q !== q || !g.landTex || !g.floatTex) {
+        var budget = LAND_BUDGET[q], lScale = LAND_SCALE[q], fScale = FLOAT_SCALE[q];
+        var edgeCap = 4096 / Math.max(1, w, h);
+        var k = Math.min(1, lScale, edgeCap, Math.sqrt(budget / Math.max(1, w * h)));
+        g.w = w; g.h = h; g.q = q;
+        g.lw = Math.max(1, Math.round(w * k));
+        g.lh = Math.max(1, Math.round(h * k));
+        g.fw = Math.max(1, Math.round(g.lw * fScale));
+        g.fh = Math.max(1, Math.round(g.lh * fScale));
+        if (g.useLut) {
+          if (!g.ridgeTex) g.ridgeTex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, g.ridgeTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, g.lw, 4, 0, gl.RGBA, gl.HALF_FLOAT, null);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          bindTarget(gl, g.ridgeFbo, g.ridgeTex);
+        }
+        g.landTex = makeTex(gl, g.landTex, g.lw, g.lh, null);
+        bindTarget(gl, g.landFbo, g.landTex);
+        g.floatTex = makeTex(gl, g.floatTex, g.fw, g.fh, null);
+        bindTarget(gl, g.floatFbo, g.floatTex);
+        g.landRow = 0;
+      }
+      if (g.landRow >= 0) paintLand(gl, g, frame.still || g.landEver);
+      if (g.landRow >= 0) {
+        gl.bindVertexArray(null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return false;
+      }
+      var pAlpha = typeof frame.poetryAlpha === 'number' ? frame.poetryAlpha : 1;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, g.floatFbo);
+      gl.viewport(0, 0, g.fw, g.fh);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (pAlpha > 0.005 && atlasMeta && g.atlasTex) {
+        if (g.textT0 < 0 || frame.time < g.textT0) g.textT0 = frame.time;
+        var safeDpr = Math.max(0.25, frame.dpr || 1);
+        var fade = (frame.still ? 1 : sm(0, 1.6, frame.time - g.textT0)) * pAlpha;
+        var mx = frame.mouse ? Math.max(-0.5, Math.min(0.5, frame.mouse.x - 0.5)) : 0;
+        var my = frame.mouse ? Math.max(-0.5, Math.min(0.5, 0.5 - frame.mouse.y)) : 0;
+        var n = layoutColumns(g.quads, atlasMeta, frame.time, w / safeDpr, h / safeDpr, [mx, my], fade);
+        if (n) {
+          gl.useProgram(g.sprite);
+          gl.bindVertexArray(g.vao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, g.buf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.quads, 0, n * 54);
+          gl.uniform2f(g.spriteU.size, w / safeDpr, h / safeDpr);
+          gl.uniform2f(g.spriteU.fbo, g.fw, g.fh);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, g.atlasTex);
+          gl.uniform1i(g.spriteU.atlas, 0);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, g.landTex);
+          gl.uniform1i(g.spriteU.land, 1);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE);
+          gl.drawArrays(gl.TRIANGLES, 0, n * 6);
+          gl.disable(gl.BLEND);
+        }
+      }
+      gl.bindVertexArray(null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { uLand: g.landTex, uFloat: g.floatTex };
+    },
+    release: function (gl) {
+      if (!R || !gl) return;
+      try {
+        var ts = [R.ridgeTex, R.landTex, R.floatTex, R.atlasTex];
+        for (var i = 0; i < ts.length; i++) if (ts[i]) gl.deleteTexture(ts[i]);
+        var fs = [R.ridgeFbo, R.landFbo, R.floatFbo];
+        for (var j = 0; j < fs.length; j++) if (fs[j]) gl.deleteFramebuffer(fs[j]);
+        if (R.vao) gl.deleteVertexArray(R.vao);
+        if (R.emptyVao) gl.deleteVertexArray(R.emptyVao);
+        if (R.buf) gl.deleteBuffer(R.buf);
+        if (R.ridge) gl.deleteProgram(R.ridge);
+        if (R.land) gl.deleteProgram(R.land);
+        if (R.sprite) gl.deleteProgram(R.sprite);
+      } catch (e) {}
+      R = null;
+    }
+  };
+}
+
+let xuanConfigPushed = false;
+let xuanAtlasPushed = false;
+
+function pushXuanConfigToWorker() {
+  if (xuanConfigPushed || !sceneApi || typeof sceneApi.postAux !== 'function') return;
+  xuanConfigPushed = true;
+  sceneApi.postAux('xuanConfig', {
+    payload: {
+      kind: 'config',
+      landVs: XUAN_LAND_VERTEX,
+      ridgeFs: XUAN_RIDGE_FRAGMENT,
+      landLutFs: XUAN_LAND_LUT_FRAGMENT,
+      landFs: XUAN_LAND_FRAGMENT,
+      spriteVs: XUAN_SPRITE_VERTEX,
+      spriteFs: XUAN_SPRITE_FRAGMENT,
+      hzn: XUAN_HZN,
+      day: XUAN_DAY,
+      queue: XUAN_QUEUE
+    }
+  });
+}
+
+function pushXuanAtlasToWorker() {
+  if (xuanAtlasPushed || xuanFont !== 2 || !sceneApi || typeof sceneApi.postAux !== 'function') return;
+  if (!xuanAtlas) xuanAtlas = (win && win.__agXuanAtlas) || xuanBuildAtlas();
+  if (!xuanAtlas || !xuanAtlas.canvas) return;
+  xuanAtlasPushed = true;
+  sceneApi.postAux('xuanAtlas', {
+    source: xuanAtlas.canvas,
+    bitmapOpts: { imageOrientation: 'none', premultiplyAlpha: 'none' },
+    payload: {
+      kind: 'atlas',
+      uv: xuanAtlas.uv,
+      ix: Array.from(xuanAtlas.ix.entries()),
+      seals: xuanAtlas.seals
+    }
+  });
+}
+
 return createLiveScene(ctx, {
   id: 'washi',
   artTime: 524,
-  idleMs: 100,
-  reuseOnResize: true,
+  idleMs: function (mode, q) { return mode === 'dark' && q > 0 ? 66 : 100; },
   staticScale: 1.0,
+  canonicalSize: { w: 1920, h: 1080 },
+  framing: { minAspect: 1.25, maxAspect: 2.1, focalX: 0.5, focalY: 0.5 },
+  workerPrepass: xuanWorkerPrepass,
   warmup: function (gl, mode) { if (mode === 'light') xuanGpuFor(gl); },
   fragment: function (mode) { return mode === 'light' ? XUAN_FRAGMENT : SCROLL_FRAGMENT; },
-  staticFragment: function (mode) { return mode === 'light' ? XUAN_STATIC_FRAGMENT : SCROLL_STATIC_FRAGMENT; },
-  liveFragment: function (mode) { return mode === 'light' ? XUAN_LIVE_FRAGMENT : SCROLL_LIVE_FRAGMENT; },
+  staticFragment: function (mode, q) {
+    if (mode === 'light') return XUAN_STATIC_FRAGMENT;
+    return q === 0 ? SCROLL_STATIC_FRAGMENT : '';
+  },
+  liveFragment: function (mode, q) {
+    if (mode === 'light') return XUAN_LIVE_FRAGMENT;
+    return q === 0 ? SCROLL_LIVE_FRAGMENT : '';
+  },
   build: function (W, H, dpr, mode, kit) {
     return mode === 'light' ? buildXuan(W, H, dpr, kit) : buildScroll(W, H, dpr, mode, kit);
   },
@@ -1906,13 +2450,25 @@ return createLiveScene(ctx, {
   onSync: function (info, api) {
     sceneApi = api;
     if (info.plugin) return;
-    if (info.mode === 'light' && info.home) xuanSyncQuiet(info.main);
+    if (info.mode === 'light') {
+      pushXuanConfigToWorker();
+      xuanLoadFont();
+      pushXuanAtlasToWorker();
+      if (info.home) xuanSyncQuiet(info.main);
+    }
     syncHeroSeal();
   },
-  onMode: function (_mode, api) {
+  onMode: function (nextMode, api) {
     sceneApi = api;
+    if (nextMode === 'light') {
+      pushXuanConfigToWorker();
+      xuanLoadFont();
+      pushXuanAtlasToWorker();
+    }
   },
   onUnmount: function () {
+    xuanConfigPushed = false;
+    xuanAtlasPushed = false;
     clearExtras();
   }
 });

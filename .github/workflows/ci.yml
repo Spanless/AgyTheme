@@ -1,40 +1,156 @@
 name: CI
 
+# Pure-Python driven symmetric CI & auto-release pipeline (`python dev.py`):
+# - PR -> dev: fast single-runner Ubuntu CI (static checks, devtool tests, cross-OS go vet,
+#   race + Chrome tests, Node behavioral tests; skips tests on draft / docs-only PRs;
+#   runs govulncheck only when go.mod/go.sum change or on branch pushes).
+# - PR dev -> master: enforces `ci` (including 3-platform package rehearsal) + `version` gate.
+# - Push (merge) to master: reuses already-tested tree when identical to dev, then cross-builds
+#   all 6 Go binaries, packs 3 platform zips (darwin/windows/linux, no all-platforms zip) +
+#   SHA256SUMS, and atomically publishes GitHub Release vX.Y.Z.
 on:
-  push:
-    branches: [main]
   pull_request:
-    branches: [main]
+    branches: [master, dev]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [master, dev]
+  workflow_dispatch:
+    inputs:
+      verify_package:
+        description: Rehearse 3-platform release packaging
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
-jobs:
-  go:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
-          check-latest: true
-      - run: go vet ./...
-      - run: go test -race ./...
-      - name: govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
-  frontend:
-    runs-on: ubuntu-latest
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Classify run
+        id: classify
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          VERIFY_PACKAGE: ${{ inputs.verify_package }}
+        run: python3 dev.py ci --classify
+
+      - name: Static checks & devtool tests
+        if: steps.classify.outputs.skip_lint != 'true'
+        shell: bash
+        run: |
+          python3 dev.py check --require-node
+          python3 dev.py test-tools
+
+      - name: Set up Go
+        if: steps.classify.outputs.skip_tests != 'true' || steps.classify.outputs.run_package == 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
           check-latest: true
-      - uses: oven-sh/setup-bun@v2
+          cache: true
+
+      - name: Cross-OS vet, race tests & JS tests
+        if: steps.classify.outputs.skip_tests != 'true'
+        shell: bash
+        env:
+          AGYTHEME_TEST_CHROME: google-chrome
+          AGYTHEME_RUN_VULN: ${{ steps.classify.outputs.run_vuln }}
+        run: python3 dev.py ci --skip-check --race --require-node
+
+      - name: Rehearse 3-platform release packages
+        if: steps.classify.outputs.run_package == 'true'
+        shell: bash
+        run: python3 dev.py package --no-sign --out "$RUNNER_TEMP/pkg-check"
+
+  # Required status check for dev -> master pull requests (.github/rulesets/master-branch.json).
+  version:
+    name: version
+    if: github.event_name == 'pull_request' && github.base_ref == 'master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          bun-version-file: .bun-version
-      - run: go build -o ./agytheme ./cmd/agytheme
-      - run: bun install --frozen-lockfile
-      - run: bun run typecheck
-      - run: AGYTHEME_BIN=./agytheme bun test
+          fetch-depth: 1
+
+      - name: Release version & source-branch gate
+        shell: bash
+        env:
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: python3 dev.py check --version
+
+  # Official Release on merge to master: builds all 6 Go binaries in parallel,
+  # packs 3 platform zips (darwin, windows, linux) + SHA256SUMS, and publishes vX.Y.Z.
+  release:
+    name: release
+    needs: [ci]
+    if: >-
+      ${{ !cancelled() &&
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/master' &&
+          needs.ci.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Verify release version gate
+        shell: bash
+        run: python3 dev.py check --version
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          check-latest: true
+          cache: true
+
+      - name: Install osslsigncode (optional Windows signing)
+        shell: bash
+        env:
+          WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+          WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
+        run: |
+          if [ -n "$WINDOWS_SIGN_PFX_BASE64" ] && [ -n "$WINDOWS_SIGN_PFX_PASSWORD" ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode
+          else
+            echo "Windows signing secrets not configured; publishing unsigned Windows binaries."
+          fi
+
+      - name: Build & package 3 platform zips
+        shell: bash
+        env:
+          WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+          WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
+          WINDOWS_SIGN_TIMESTAMP_URL: ${{ secrets.WINDOWS_SIGN_TIMESTAMP_URL }}
+        run: python3 dev.py package --out "$RUNNER_TEMP/release-assets"
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 dev.py release --publish-only --assets-dir "$RUNNER_TEMP/release-assets"

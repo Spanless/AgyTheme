@@ -1,7 +1,7 @@
 // 印象厚涂 (Monolith) runtime hook — compiled into THEME_HOOKS["monolith"] = function(ctx) { ... }
-// Light: sunlit Impressionist garden impasto around a warm ivory clearing with per-pixel oil ridge lighting.
+// Light: sunlit Impressionist garden impasto around a crisp gallery-white clearing with per-pixel oil ridge lighting.
 // Dark: jewel-toned 7-pigment nocturnal impasto around a deep Tuscan olive-ink clearing.
-// Composer: mode-aware impasto rim strip exposed as --ag-monolith-impasto-strip across home and chat views.
+// Composer: mode-aware impasto rim strip exposed via ctx.setVar('--ag-composer-crest-strip', ...) across home and chat views.
 
 var STRIP_W = 640;
 var STRIP_H = 14;
@@ -19,6 +19,17 @@ var toBlobUrl =
       : null;
 
 var stripStore = win ? (win.__agMonolithStrips = win.__agMonolithStrips || Object.create(null)) : Object.create(null);
+if (ctx && typeof ctx.registerDisposer === 'function') {
+  ctx.registerDisposer('monolith-strips', function (helpers) {
+    var st = win && win.__agMonolithStrips;
+    if (st && typeof st === 'object' && helpers && typeof helpers.revoke === 'function') {
+      for (var k in st) {
+        if (Object.prototype.hasOwnProperty.call(st, k)) helpers.revoke(st[k]);
+      }
+    }
+    if (win) win.__agMonolithStrips = null;
+  });
+}
 var appliedStripMode = '';
 var stripPending = Object.create(null);
 var stripBakeSeq = 0;
@@ -103,14 +114,17 @@ function paintStripBristle(g, rnd, u, x, y, ang, len, wid, col, alpha, lift) {
 }
 
 function applyImpastoStrip(url, mode) {
-  if (!rootEl || !rootEl.style || typeof rootEl.style.setProperty !== 'function') return;
   if (!url) {
     clearImpastoStrip();
     return;
   }
   if (appliedStripMode === mode) return;
   var resolved = typeof toBlobUrl === 'function' ? toBlobUrl(url, win) : url;
-  rootEl.style.setProperty('--ag-monolith-impasto-strip', 'url("' + resolved + '")');
+  if (ctx && typeof ctx.setVar === 'function') {
+    ctx.setVar('--ag-composer-crest-strip', 'url("' + resolved + '")');
+  } else if (rootEl && rootEl.style && typeof rootEl.style.setProperty === 'function') {
+    rootEl.style.setProperty('--ag-composer-crest-strip', 'url("' + resolved + '")');
+  }
   appliedStripMode = mode;
 }
 
@@ -132,8 +146,11 @@ function clearImpastoStrip() {
   stripMounted = false;
   appliedStripMode = '';
   stripPending = Object.create(null);
-  if (!rootEl || !rootEl.style || typeof rootEl.style.removeProperty !== 'function') return;
-  rootEl.style.removeProperty('--ag-monolith-impasto-strip');
+  if (ctx && typeof ctx.removeVar === 'function') {
+    ctx.removeVar('--ag-composer-crest-strip');
+  } else if (rootEl && rootEl.style && typeof rootEl.style.removeProperty === 'function') {
+    rootEl.style.removeProperty('--ag-composer-crest-strip');
+  }
 }
 
 function ensureImpastoStrip(mode) {
@@ -239,28 +256,55 @@ function bakeImpastoStripAsync(themeMode, done) {
 // Light and Dark use independent pigment systems (sunlit garden vs. nocturne river reflections) baked into
 // paired colour and relief canvases so the shader can light raised paint ridges per pixel.
 
+var QUALITY_PIXEL_BUDGETS = [1.2e6, 2.4e6, 4.8e6, 8.5e6];
+var QUALITY_STROKE_DENSITY = [0.72, 0.88, 1.0, 1.15];
+var QUALITY_BASE_GRID = [
+  [27, 17],
+  [30, 19],
+  [32, 20],
+  [34, 22]
+];
+var QUALITY_STROKE_SCALE = [1.10, 1.04, 1.0, 0.95];
+var QUALITY_BRISTLE_STEP = [0.45, 0.41, 0.38, 0.33];
+// Slightly right-weighted clearing stays natural full-bleed while balancing the 0..0.16 sidebar crop
+// so cool emerald/cerulean impasto still frames the main pane's left edge around the centered greeting.
+var CLEAR_CX = 0.54;
+var CLEAR_CY = 0.48;
+var CLEAR_RX = 0.315;
+var CLEAR_RY = 0.29;
+
 function buildPainting(rawW, rawH, dpr, mode, kit) {
   var isDark = mode === 'dark';
   var r = kit.rng(isDark ? 20283 : 20261);
   var noise2 = kit.noise2;
   var cl = kit.cl;
-  // Cap painted impasto canvas to 1.4M px (oil strokes are broad; fine canvas weave stays native in shader).
-  var pScale = Math.min(1, Math.sqrt(1.4e6 / Math.max(1, rawW * rawH)));
+  var q = kit && typeof kit.quality === 'number' ? clamp(Math.round(kit.quality), 0, 3) : 2;
+  var maxTexPx = kit && typeof kit.texMaxPixels === 'number' && kit.texMaxPixels > 0 ? kit.texMaxPixels : 6.4e6;
+  var pixelBudget = Math.min(QUALITY_PIXEL_BUDGETS[q], maxTexPx);
+  var pScale = Math.min(1, Math.sqrt(pixelBudget / Math.max(1, rawW * rawH)));
   var W = Math.max(1, Math.round(rawW * pScale));
   var H = Math.max(1, Math.round(rawH * pScale));
-  var safeDpr = Math.max(1, (dpr || 1) * pScale);
-  var M = Math.round(PARALLAX_MARGIN * safeDpr);
+  var texDpr = Math.max(0.5, (dpr || 1) * pScale);
+  var M = Math.max(8, Math.round(PARALLAX_MARGIN * texDpr));
   var CW = W + 2 * M, CH = H + 2 * M;
   var u = Math.max(2, H / 100);
+  var reliefStep = Math.max(1.0, (1.9 - q * 0.12) * texDpr);
+  var strokeDensity = QUALITY_STROKE_DENSITY[q];
+  var gridCols = QUALITY_BASE_GRID[q][0];
+  var gridRows = QUALITY_BASE_GRID[q][1];
+  var baseCount = gridCols * gridRows;
+  var strokeScale = QUALITY_STROKE_SCALE[q];
+  var bristleStep = QUALITY_BRISTLE_STEP[q];
+  var minBristles = q === 0 ? 6 : 7;
 
   var colorCv = kit.canvas(CW, CH), cg = colorCv.getContext('2d');
   var heightCv = kit.canvas(CW, CH), hg = heightCv.getContext('2d');
   cg.lineCap = 'round'; cg.lineJoin = 'round';
   hg.lineCap = 'round'; hg.lineJoin = 'round';
 
-  // Sweeping directional currents wrap organically around the centered greeting clearing.
+  // Sweeping directional currents wrap organically around the greeting clearing.
   function flowAngle(nx, ny) {
-    var dx = nx - 0.50, dy = ny - 0.48;
+    var dx = nx - CLEAR_CX, dy = ny - CLEAR_CY;
     var dist = Math.hypot(dx, dy);
     var swirl = Math.atan2(dy, dx) + Math.PI * 0.5;
     var wave = -0.34 + 0.38 * Math.sin(nx * 5.2 + ny * 2.8) + (noise2(nx * 4.4 + 2.1, ny * 4.4 + 1.3) - 0.5) * 0.55;
@@ -269,12 +313,12 @@ function buildPainting(rawW, rawH, dpr, mode, kit) {
   }
 
   function centerCalm(nx, ny) {
-    var dx = (nx - 0.50) / 0.36, dy = (ny - 0.48) / 0.29;
+    var dx = (nx - CLEAR_CX) / CLEAR_RX, dy = (ny - CLEAR_CY) / CLEAR_RY;
     return Math.exp(-(dx * dx + dy * dy));
   }
 
   function paintOilStroke(x, y, ang, len, wid, h, s, l, alpha, thick) {
-    var nb = Math.max(7, Math.round(wid / (0.38 * u)));
+    var nb = Math.max(minBristles, Math.round(wid / (bristleStep * u)));
     var ca = Math.cos(ang), sa = Math.sin(ang), nx = -sa, ny = ca;
     var curv = (r() - 0.5) * 0.36;
     var H0 = h + (r() - 0.5) * 9;
@@ -359,11 +403,11 @@ function buildPainting(rawW, rawH, dpr, mode, kit) {
   var i, nx, ny, c, pg, ang, len, wid;
 
   if (!isDark) {
-    // Light: vibrant sunlit Impressionist garden clearing
-    var bgL = cg.createRadialGradient(W * 0.50, H * 0.48, W * 0.06, W * 0.50, H * 0.48, W * 0.72);
-    bgL.addColorStop(0, '#FDFBF4');
-    bgL.addColorStop(0.45, '#F8F2E4');
-    bgL.addColorStop(1, '#DCEAE4');
+    // Light: vibrant sunlit Impressionist garden framing a crisp gallery-white clearing
+    var bgL = cg.createRadialGradient(W * CLEAR_CX, H * CLEAR_CY, W * 0.06, W * CLEAR_CX, H * CLEAR_CY, W * 0.72);
+    bgL.addColorStop(0, '#FFFFFF');
+    bgL.addColorStop(0.45, '#F6F9F8');
+    bgL.addColorStop(1, '#D8ECE6');
     cg.fillStyle = bgL; cg.fillRect(-M, -M, CW, CH);
     hg.fillStyle = '#181818'; hg.fillRect(-M, -M, CW, CH);
 
@@ -371,8 +415,8 @@ function buildPainting(rawW, rawH, dpr, mode, kit) {
       var n = noise2(px * 2.9 + 1.4, py * 2.9 + 3.2) * 0.72 + noise2(px * 6.5 + 8.1, py * 6.5 + 2.4) * 0.28;
       if (calmVal > 0.34 && r() < clamp((calmVal - 0.22) / 0.52, 0, 1)) {
         var k = clamp((calmVal - 0.22) / 0.68, 0, 1);
-        var tintH = px > 0.52 ? 42 : 168;
-        return { h: 42 * k + tintH * (1 - k), s: 0.24 + 0.14 * (1 - k), l: 0.90 + 0.065 * k, thick: 0.45 };
+        var tintH = px > CLEAR_CX ? 42 : 168;
+        return { h: 160 * k + tintH * (1 - k), s: 0.06 + 0.14 * (1 - k), l: 0.93 + 0.055 * k, thick: 0.45 };
       }
       var zone = (px * 0.62 - py * 0.38 + (n - 0.5) * 0.72);
       if (zone < -0.14) return { h: 158 + (r() - 0.5) * 18, s: 0.56, l: 0.54, thick: 0.85 };
@@ -383,27 +427,29 @@ function buildPainting(rawW, rawH, dpr, mode, kit) {
       return { h: 344 + (r() - 0.5) * 16, s: 0.74, l: 0.67, thick: 0.94 };
     }
 
-    for (i = 0; i < 640; i++) {
-      nx = -0.04 + ((i % 32) + r()) / 32 * 1.08;
-      ny = -0.04 + (Math.floor(i / 32) + r()) / 20 * 1.08;
+    var midCountL = Math.round(380 * strokeDensity);
+    var hiCountL = Math.round(190 * strokeDensity);
+    for (i = 0; i < baseCount; i++) {
+      nx = -0.04 + ((i % gridCols) + r()) / gridCols * 1.08;
+      ny = -0.04 + (Math.floor(i / gridCols) + r()) / gridRows * 1.08;
       c = centerCalm(nx, ny);
       pg = pickSunlitPigment(nx, ny, c);
       ang = flowAngle(nx, ny) + (r() - 0.5) * 0.24;
-      len = (10 + r() * 11) * u;
-      wid = (3.8 + r() * 3.8) * u;
+      len = (10 + r() * 11) * u * strokeScale;
+      wid = (3.8 + r() * 3.8) * u * strokeScale;
       paintOilStroke(nx * W - Math.cos(ang) * len * 0.5, ny * H - Math.sin(ang) * len * 0.5, ang, len, wid, pg.h, pg.s, pg.l, 0.92, pg.thick);
     }
-    for (i = 0; i < 380; i++) {
+    for (i = 0; i < midCountL; i++) {
       nx = -0.02 + r() * 1.04; ny = -0.02 + r() * 1.04;
       c = centerCalm(nx, ny);
       if (c > 0.66 && r() < 0.75) continue;
       pg = pickSunlitPigment(nx, ny, c);
       ang = flowAngle(nx, ny) + (r() - 0.5) * 0.42;
-      len = (5.5 + r() * 7.5) * u;
-      wid = (2.1 + r() * 2.6) * u;
+      len = (5.5 + r() * 7.5) * u * strokeScale;
+      wid = (2.1 + r() * 2.6) * u * strokeScale;
       paintOilStroke(nx * W - Math.cos(ang) * len * 0.5, ny * H - Math.sin(ang) * len * 0.5, ang, len, wid, pg.h, pg.s, pg.l + (r() < 0.32 ? 0.08 : -0.03), 0.94, pg.thick * 1.12);
     }
-    for (i = 0; i < 190; i++) {
+    for (i = 0; i < hiCountL; i++) {
       nx = r(); ny = r();
       c = centerCalm(nx, ny);
       if (c > 0.52) continue;
@@ -416,7 +462,7 @@ function buildPainting(rawW, rawH, dpr, mode, kit) {
     }
   } else {
     // Dark: jewel-toned 7-pigment nocturnal impasto surrounding a calm Tuscan olive-ink clearing
-    var bgD = cg.createRadialGradient(W * 0.50, H * 0.48, W * 0.06, W * 0.50, H * 0.48, W * 0.74);
+    var bgD = cg.createRadialGradient(W * CLEAR_CX, H * CLEAR_CY, W * 0.06, W * CLEAR_CX, H * CLEAR_CY, W * 0.74);
     bgD.addColorStop(0, '#101511');
     bgD.addColorStop(0.50, '#0C1214');
     bgD.addColorStop(1, '#0A0F16');
@@ -439,27 +485,29 @@ function buildPainting(rawW, rawH, dpr, mode, kit) {
       return { h: 43 + (r() - 0.5) * 12, s: 0.82, l: 0.44, thick: 1.00 };
     }
 
-    for (i = 0; i < 640; i++) {
-      nx = -0.04 + ((i % 32) + r()) / 32 * 1.08;
-      ny = -0.04 + (Math.floor(i / 32) + r()) / 20 * 1.08;
+    var midCountD = Math.round(390 * strokeDensity);
+    var hiCountD = Math.round(190 * strokeDensity);
+    for (i = 0; i < baseCount; i++) {
+      nx = -0.04 + ((i % gridCols) + r()) / gridCols * 1.08;
+      ny = -0.04 + (Math.floor(i / gridCols) + r()) / gridRows * 1.08;
       c = centerCalm(nx, ny);
       pg = pickJewelNocturne(nx, ny, c);
       ang = flowAngle(nx, ny) + (r() - 0.5) * 0.24;
-      len = (10 + r() * 12) * u;
-      wid = (3.8 + r() * 3.8) * u;
+      len = (10 + r() * 12) * u * strokeScale;
+      wid = (3.8 + r() * 3.8) * u * strokeScale;
       paintOilStroke(nx * W - Math.cos(ang) * len * 0.5, ny * H - Math.sin(ang) * len * 0.5, ang, len, wid, pg.h, pg.s, pg.l, 0.94, pg.thick);
     }
-    for (i = 0; i < 390; i++) {
+    for (i = 0; i < midCountD; i++) {
       nx = -0.02 + r() * 1.04; ny = -0.02 + r() * 1.04;
       c = centerCalm(nx, ny);
       if (c > 0.64 && r() < 0.76) continue;
       pg = pickJewelNocturne(nx, ny, c);
       ang = flowAngle(nx, ny) + (r() - 0.5) * 0.38;
-      len = (5.5 + r() * 7.5) * u;
-      wid = (2.0 + r() * 2.5) * u;
+      len = (5.5 + r() * 7.5) * u * strokeScale;
+      wid = (2.0 + r() * 2.5) * u * strokeScale;
       paintOilStroke(nx * W - Math.cos(ang) * len * 0.5, ny * H - Math.sin(ang) * len * 0.5, ang, len, wid, pg.h, pg.s, pg.l + (r() < 0.34 ? 0.07 : -0.025), 0.95, pg.thick * 1.15);
     }
-    for (i = 0; i < 190; i++) {
+    for (i = 0; i < hiCountD; i++) {
       nx = r(); ny = r();
       c = centerCalm(nx, ny);
       if (c > 0.48) continue;
@@ -475,7 +523,7 @@ function buildPainting(rawW, rawH, dpr, mode, kit) {
     }
   }
 
-  return { tex: { uPaint: colorCv, uRelief: heightCv }, uni: { uMarginX: M / CW, uMarginY: M / CH, uPxX: (2.0 * safeDpr) / CW, uPxY: (2.0 * safeDpr) / CH } };
+  return { tex: { uPaint: colorCv, uRelief: heightCv }, uni: { uMarginX: M / CW, uMarginY: M / CH, uPxX: reliefStep / CW, uPxY: reliefStep / CH } };
 }
 
 var PAINTING_FRAGMENT = [
@@ -487,8 +535,9 @@ var PAINTING_FRAGMENT = [
   'uniform float uPxY;',
   'vec2 layerUv(float k){ vec2 off=(uMouse-0.5)*k*uDpr*uAct/max(uRes,vec2(1.0)); vec2 m=vec2(uMarginX,uMarginY); return clamp(m+vUv*(1.0-2.0*m)+off,0.002,0.998); }',
   'void main(){',
-  '  vec2 R=uRes/max(uDpr,1.0);',
+  '  vec2 R=uRes/max(uDpr,0.5);',
   '  float asp=R.x/max(R.y,1.0);',
+  '  float qNorm=clamp(uQuality/3.0,0.0,1.0);',
   '  vec2 px=vec2(uPxX,uPxY);',
   '  vec2 uv=layerUv(12.0);',
   '  vec3 paint=texture(uPaint,uv).rgb;',
@@ -497,15 +546,39 @@ var PAINTING_FRAGMENT = [
   '  float hR=texture(uRelief,uv+vec2(px.x,0.0)).r;',
   '  float hD=texture(uRelief,uv-vec2(0.0,px.y)).r;',
   '  float hU=texture(uRelief,uv+vec2(0.0,px.y)).r;',
+  '  float gx=hL-hR;',
+  '  float gy=hD-hU;',
+  '  float lap=hC-0.25*(hL+hR+hD+hU);',
+  '  if(uQuality>=2.5){',
+  '    float hTL=texture(uRelief,uv+vec2(-px.x,px.y)).r;',
+  '    float hTR=texture(uRelief,uv+vec2(px.x,px.y)).r;',
+  '    float hBL=texture(uRelief,uv+vec2(-px.x,-px.y)).r;',
+  '    float hBR=texture(uRelief,uv+vec2(px.x,-px.y)).r;',
+  '    gx=gx*0.5+0.25*((hTL+hBL)-(hTR+hBR));',
+  '    gy=gy*0.5+0.25*((hBL+hBR)-(hTL+hTR));',
+  '    lap=hC-(0.15*(hL+hR+hD+hU)+0.10*(hTL+hTR+hBL+hBR));',
+  '  }',
   '  vec2 scr=agFragCoord()/max(uDpr,1.0);',
-  '  float tooth=(sin(scr.x*1.45)*sin(scr.y*1.45))*(uDark>0.5?0.011:0.015);',
-  '  vec3 N=normalize(vec3((hL-hR)*2.6,(hD-hU)*2.6,1.0));',
+  '  float toothFade=mix(0.68,1.0,clamp((uDpr-0.5)*2.0,0.0,1.0));',
+  '  float weave=sin(scr.x*1.45)*sin(scr.y*1.45);',
+  '  if(uQuality>=1.5){',
+  '    float hiWeave=smoothstep(1.15,1.65,uDpr);',
+  '    weave+=hiWeave*0.22*(sin(scr.x*2.9+0.7)*0.5+sin(scr.y*2.9+1.9)*0.5);',
+  '  }',
+  '  float tooth=weave*(uDark>0.5?0.011:0.015)*toothFade;',
+  '  float nGain=mix(2.35,2.85,qNorm);',
+  '  vec3 N=normalize(vec3(gx*nGain,gy*nGain,1.0));',
   '  vec2 lightPos=mix(vec2(0.28,0.78),uMouse,uAct*0.75);',
   '  vec3 L=normalize(vec3((lightPos-vUv)*vec2(asp,1.0),0.72));',
   '  vec3 H=normalize(L+vec3(0.0,0.0,1.0));',
   '  float diff=dot(N,L);',
-  '  float spec=pow(max(dot(N,H),1e-5),22.0)*smoothstep(0.18,0.85,hC);',
-  '  float ridgeLight=clamp((diff-0.65)*0.45,-0.14,0.18);',
+  '  float ndh=max(dot(N,H),1e-5);',
+  '  float spec=pow(ndh,mix(18.0,28.0,qNorm))*smoothstep(0.18,0.85,hC);',
+  '  if(uQuality>=1.5){',
+  '    spec+=pow(ndh,56.0)*smoothstep(0.48,0.92,hC)*0.32*smoothstep(1.0,3.0,uQuality);',
+  '  }',
+  '  float groove=clamp(lap*0.42,-0.06,0.07)*qNorm;',
+  '  float ridgeLight=clamp((diff-0.65)*0.45,-0.14,0.18)+groove;',
   '  vec3 lin=pow(max(paint,vec3(1e-5)),vec3(2.2));',
   '  if(uDark>0.5){',
   '    float curDist=length((vUv-uMouse)*vec2(asp,1.0));',
@@ -532,8 +605,9 @@ if (typeof createLiveScene !== 'function') {
 
 var scene = createLiveScene(ctx, {
   id: 'monolith',
-  reuseOnResize: true,
   staticIdle: true,
+  canonicalSize: { w: 1920, h: 1080 },
+  framing: { minAspect: 1.45, maxAspect: 2.1, focalX: CLEAR_CX, focalY: CLEAR_CY },
   fragment: function () { return PAINTING_FRAGMENT; },
   build: buildPainting,
   onSync: function (info) {

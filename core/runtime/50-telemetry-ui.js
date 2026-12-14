@@ -567,13 +567,17 @@
     }
   }
 
+  function normDockBarMode(val) {
+    return val === 'hit' || val === 'ctx' || val === 'dur' || val === 'out' ? val : 'hit';
+  }
+
   function dockStorageSet(key, val) {
     try {
       if (typeof localStorage !== 'undefined') localStorage.setItem(key, String(val));
     } catch (e) {}
     if (nativePane.prefsCache) {
       if (key === DOCK_KEY_MODE) {
-        nativePane.prefsCache.barMode = val === 'hit' || val === 'out' ? val : 'dur';
+        nativePane.prefsCache.barMode = normDockBarMode(val);
       } else if (key === DOCK_KEY_SCOPE) {
         nativePane.prefsCache.distScope = val === 'turn' ? 'turn' : 'session';
       }
@@ -586,7 +590,7 @@
     }
     const mode = dockStorageGet(DOCK_KEY_MODE);
     const prefs = {
-      barMode: mode === 'hit' || mode === 'out' ? mode : 'dur',
+      barMode: normDockBarMode(mode),
       distScope: dockStorageGet(DOCK_KEY_SCOPE) === 'turn' ? 'turn' : 'session'
     };
     nativePane.prefsCache = prefs;
@@ -594,62 +598,7 @@
   }
 
   function hostThemeMode() {
-    const rootEl = document.documentElement;
-    const bodyEl = document.body;
-    const attr = rootEl && typeof rootEl.getAttribute === 'function' ? rootEl.getAttribute('data-ag-theme-mode') : '';
-    if (attr === 'dark' || attr === 'light') return attr;
-    if (bodyEl && bodyEl.classList) {
-      if (
-        bodyEl.classList.contains('dark') ||
-        bodyEl.classList.contains('theme-dark') ||
-        bodyEl.classList.contains('dark-theme')
-      ) {
-        return 'dark';
-      }
-      if (
-        bodyEl.classList.contains('theme-light') ||
-        bodyEl.classList.contains('light-theme') ||
-        bodyEl.classList.contains('light')
-      ) {
-        return 'light';
-      }
-    }
-    if (rootEl && rootEl.classList) {
-      if (
-        rootEl.classList.contains('dark') ||
-        rootEl.classList.contains('theme-dark') ||
-        rootEl.classList.contains('dark-theme')
-      ) {
-        return 'dark';
-      }
-      if (
-        rootEl.classList.contains('theme-light') ||
-        rootEl.classList.contains('light-theme') ||
-        rootEl.classList.contains('light')
-      ) {
-        return 'light';
-      }
-    }
-    const docTheme = rootEl && typeof rootEl.getAttribute === 'function' ? rootEl.getAttribute('data-theme') : '';
-    if (docTheme === 'dark' || docTheme === 'light') return docTheme;
-    const docCs = (rootEl && rootEl.style && rootEl.style.colorScheme) || '';
-    if (docCs === 'dark' || docCs === 'light') return docCs;
-    let stored = null;
-    try {
-      stored =
-        typeof Storage !== 'undefined' && Storage.prototype && typeof Storage.prototype.getItem === 'function'
-          ? Storage.prototype.getItem.call(localStorage, 'theme-mode')
-          : typeof localStorage !== 'undefined'
-          ? localStorage.getItem('theme-mode')
-          : null;
-    } catch (e) {}
-    if (stored === 'dark' || stored === 'light') return stored;
-    if (typeof window.matchMedia === 'function') {
-      try {
-        if (window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
-      } catch (e) {}
-    }
-    return 'light';
+    return detectHostThemeMode({ preferAgAttr: true });
   }
 
   function paneFrames() {
@@ -725,7 +674,7 @@
     } else if (d.type === 'agytheme:hb') {
       window.__ag_last_daemon_hb = Date.now();
     } else if (d.type === 'agytheme:prefs') {
-      if (d.barMode === 'dur' || d.barMode === 'hit' || d.barMode === 'out') dockStorageSet(DOCK_KEY_MODE, d.barMode);
+      if (d.barMode === 'hit' || d.barMode === 'ctx' || d.barMode === 'dur' || d.barMode === 'out') dockStorageSet(DOCK_KEY_MODE, d.barMode);
       if (d.distScope === 'turn' || d.distScope === 'session') dockStorageSet(DOCK_KEY_SCOPE, d.distScope);
     }
   };

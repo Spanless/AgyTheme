@@ -1,6 +1,6 @@
-/* 宣纸朱砂 (Washi) — Song Woodblock Craft Delta & Pure CSS Ink-Plum Composer Crest */
+/* 宣墨 (Washi) — Tier 3 Bespoke Song Woodblock Craft & Ink-Plum Composer Crest */
 
-/* Pure CSS 108x36 Ink-Plum Crest anchored above the composer top-right edge (zero JS observers) */
+/* Pure CSS 108x36 Ink-Plum Crest anchored above the composer top-right edge */
 html[data-ag-theme="washi"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer) {
   overflow: visible !important;
 }
@@ -17,12 +17,7 @@ html[data-ag-theme="washi"] :is(:where(#antigravity\.agentSidePanelInputBox)[id]
   background-position: center;
   background-repeat: no-repeat;
   background-size: 108px 36px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 36' width='108' height='36' fill='none'%3E%3Cpath d='M102 33.5C91 27.5 83 25 72 24.2C61 23.4 53 20.2 42 20.8C32 21.3 24 18.8 14 19.6M76 24.4C70 19.4 64 15.2 55 12.6M90 27C93 21.5 96 17.5 98 13.5M46 20.6C41 16.5 38 14.2 33 13' stroke='%2338332D' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M100 32.4C90 26.8 82 24.2 72 23.5C61 22.7 53 19.6 42 20.1' stroke='%237A7267' stroke-width='0.7' stroke-linecap='round' opacity='0.55'/%3E%3Cg transform='translate(54 12.2) rotate(14)'%3E%3Cellipse cx='3.04' cy='0' rx='2.35' ry='1.96' fill='%23D93E1E' opacity='0.94'/%3E%3Cellipse cx='0.94' cy='2.89' rx='2.35' ry='1.96' transform='rotate(72 0.94 2.89)' fill='%23ED6A47' opacity='0.80'/%3E%3Cellipse cx='-2.46' cy='1.79' rx='2.35' ry='1.96' transform='rotate(144 -2.46 1.79)' fill='%23D93E1E' opacity='0.94'/%3E%3Cellipse cx='-2.46' cy='-1.79' rx='2.35' ry='1.96' transform='rotate(216 -2.46 -1.79)' fill='%23ED6A47' opacity='0.80'/%3E%3Cellipse cx='0.94' cy='-2.89' rx='2.35' ry='1.96' transform='rotate(288 0.94 -2.89)' fill='%23D93E1E' opacity='0.94'/%3E%3Ccircle cx='0' cy='0' r='1.18' fill='%23C98A14'/%3E%3C/g%3E%3Cg transform='translate(88.5 16.2) rotate(-22)'%3E%3Cellipse cx='2.67' cy='0' rx='2.06' ry='1.72' fill='%23D93E1E' opacity='0.94'/%3E%3Cellipse cx='0.82' cy='2.54' rx='2.06' ry='1.72' transform='rotate(72 0.82 2.54)' fill='%23ED6A47' opacity='0.80'/%3E%3Cellipse cx='-2.16' cy='1.57' rx='2.06' ry='1.72' transform='rotate(144 -2.16 1.57)' fill='%23D93E1E' opacity='0.94'/%3E%3Cellipse cx='-2.16' cy='-1.57' rx='2.06' ry='1.72' transform='rotate(216 -2.16 -1.57)' fill='%23ED6A47' opacity='0.80'/%3E%3Cellipse cx='0.82' cy='-2.54' rx='2.06' ry='1.72' transform='rotate(288 0.82 -2.54)' fill='%23D93E1E' opacity='0.94'/%3E%3Ccircle cx='0' cy='0' r='1.03' fill='%23C98A14'/%3E%3C/g%3E%3Cg transform='translate(24.5 18.2) rotate(32)'%3E%3Cellipse cx='2.29' cy='0' rx='1.78' ry='1.48' fill='%23D93E1E' opacity='0.94'/%3E%3Cellipse cx='0.71' cy='2.18' rx='1.78' ry='1.48' transform='rotate(72 0.71 2.18)' fill='%23ED6A47' opacity='0.80'/%3E%3Cellipse cx='-1.86' cy='1.35' rx='1.78' ry='1.48' transform='rotate(144 -1.86 1.35)' fill='%23D93E1E' opacity='0.94'/%3E%3Cellipse cx='-1.86' cy='-1.35' rx='1.78' ry='1.48' transform='rotate(216 -1.86 -1.35)' fill='%23ED6A47' opacity='0.80'/%3E%3Cellipse cx='0.71' cy='-2.18' rx='1.78' ry='1.48' transform='rotate(288 0.71 -2.18)' fill='%23D93E1E' opacity='0.94'/%3E%3Ccircle cx='0' cy='0' r='0.89' fill='%23C98A14'/%3E%3C/g%3E%3Ccircle cx='72.5' cy='18.2' r='1.55' fill='%23B83014'/%3E%3Ccircle cx='35.5' cy='13.2' r='1.35' fill='%23B83014'/%3E%3C/svg%3E");
-}
-
-html[data-ag-theme="washi"][data-ag-theme-mode="dark"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer)::after,
-html[data-ag-theme="washi"]:not([data-ag-theme-mode="light"]) :is(body.dark, body.theme-dark) :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer)::after {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 36' width='108' height='36' fill='none'%3E%3Cpath d='M102 33.5C91 27.5 83 25 72 24.2C61 23.4 53 20.2 42 20.8C32 21.3 24 18.8 14 19.6M76 24.4C70 19.4 64 15.2 55 12.6M90 27C93 21.5 96 17.5 98 13.5M46 20.6C41 16.5 38 14.2 33 13' stroke='%237B7880' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M100 32.4C90 26.8 82 24.2 72 23.5C61 22.7 53 19.6 42 20.1' stroke='%23B8B3AA' stroke-width='0.7' stroke-linecap='round' opacity='0.55'/%3E%3Cg transform='translate(54 12.2) rotate(14)'%3E%3Cellipse cx='3.04' cy='0' rx='2.35' ry='1.96' fill='%23F25C3B' opacity='0.94'/%3E%3Cellipse cx='0.94' cy='2.89' rx='2.35' ry='1.96' transform='rotate(72 0.94 2.89)' fill='%23F7966B' opacity='0.80'/%3E%3Cellipse cx='-2.46' cy='1.79' rx='2.35' ry='1.96' transform='rotate(144 -2.46 1.79)' fill='%23F25C3B' opacity='0.94'/%3E%3Cellipse cx='-2.46' cy='-1.79' rx='2.35' ry='1.96' transform='rotate(216 -2.46 -1.79)' fill='%23F7966B' opacity='0.80'/%3E%3Cellipse cx='0.94' cy='-2.89' rx='2.35' ry='1.96' transform='rotate(288 0.94 -2.89)' fill='%23F25C3B' opacity='0.94'/%3E%3Ccircle cx='0' cy='0' r='1.18' fill='%23F2BE42'/%3E%3C/g%3E%3Cg transform='translate(88.5 16.2) rotate(-22)'%3E%3Cellipse cx='2.67' cy='0' rx='2.06' ry='1.72' fill='%23F25C3B' opacity='0.94'/%3E%3Cellipse cx='0.82' cy='2.54' rx='2.06' ry='1.72' transform='rotate(72 0.82 2.54)' fill='%23F7966B' opacity='0.80'/%3E%3Cellipse cx='-2.16' cy='1.57' rx='2.06' ry='1.72' transform='rotate(144 -2.16 1.57)' fill='%23F25C3B' opacity='0.94'/%3E%3Cellipse cx='-2.16' cy='-1.57' rx='2.06' ry='1.72' transform='rotate(216 -2.16 -1.57)' fill='%23F7966B' opacity='0.80'/%3E%3Cellipse cx='0.82' cy='-2.54' rx='2.06' ry='1.72' transform='rotate(288 0.82 -2.54)' fill='%23F25C3B' opacity='0.94'/%3E%3Ccircle cx='0' cy='0' r='1.03' fill='%23F2BE42'/%3E%3C/g%3E%3Cg transform='translate(24.5 18.2) rotate(32)'%3E%3Cellipse cx='2.29' cy='0' rx='1.78' ry='1.48' fill='%23F25C3B' opacity='0.94'/%3E%3Cellipse cx='0.71' cy='2.18' rx='1.78' ry='1.48' transform='rotate(72 0.71 2.18)' fill='%23F7966B' opacity='0.80'/%3E%3Cellipse cx='-1.86' cy='1.35' rx='1.78' ry='1.48' transform='rotate(144 -1.86 1.35)' fill='%23F25C3B' opacity='0.94'/%3E%3Cellipse cx='-1.86' cy='-1.35' rx='1.78' ry='1.48' transform='rotate(216 -1.86 -1.35)' fill='%23F7966B' opacity='0.80'/%3E%3Cellipse cx='0.71' cy='-2.18' rx='1.78' ry='1.48' transform='rotate(288 0.71 -2.18)' fill='%23F25C3B' opacity='0.94'/%3E%3Ccircle cx='0' cy='0' r='0.89' fill='%23F2BE42'/%3E%3C/g%3E%3Ccircle cx='72.5' cy='18.2' r='1.55' fill='%23D94626'/%3E%3Ccircle cx='35.5' cy='13.2' r='1.35' fill='%23D94626'/%3E%3C/svg%3E");
+  background-image: var(--ag-composer-crest-image);
 }
 
 html[data-ag-theme="washi"] :where(#antigravity\.agentSidePanelInputBox)[id] .surface-composer::after,
@@ -31,20 +26,7 @@ html[data-ag-theme="washi"] body[data-has-browser-hole="true"] :is(:where(#antig
   content: none !important;
 }
 
-/* Songti Greeting & Carved Vermilion Seal Accent */
-html[data-ag-theme="washi"] :is(
-  [data-testid="home-greeting"],
-  [data-testid="home-greeting"] :is(h1, h2, p, span),
-  [data-testid="home-splash-content"] :is(h1, h2),
-  [data-ag-washi-seal-host="1"]
-) {
-  font-family: var(--ag-font-display) !important;
-  letter-spacing: 0.06em;
-  font-weight: 500;
-  line-height: 1.38;
-  color: var(--ag-heading-fg);
-}
-
+/* Carved Vermilion Seal Accent next to Home Greeting */
 html[data-ag-theme="washi"] [data-ag-washi-seal-host="1"]::after {
   content: "";
   display: inline-block;
@@ -54,47 +36,12 @@ html[data-ag-theme="washi"] [data-ag-washi-seal-host="1"]::after {
   vertical-align: 0.14em;
   border-radius: 1.5px;
   background-color: var(--ag-accent);
-  outline: 1px solid var(--ag-accent-border);
-  outline-offset: 2px;
   pointer-events: none;
 }
 
-/* Carved 6px Square Vermilion Stone Seal Send Key & Voice Pill */
-html[data-ag-theme="washi"] :is(button[data-testid="send-button"], .agy-send-button):not(:disabled, [aria-disabled="true"]):active {
-  transform: scale(0.92) !important;
-  box-shadow: var(--ag-send-btn-active-shadow) !important;
-}
-
-html[data-ag-theme="washi"] :is(button, div, span)[data-testid="voice-live-pill"],
-html[data-ag-theme="washi"] [data-testid="voice-live-pill"] {
-  border-radius: 999px !important;
-}
-
-html[data-ag-theme="washi"] :is(button, div, span)[data-testid="voice-live-pill"]:not(:disabled, [aria-disabled="true"]),
-html[data-ag-theme="washi"] [data-testid="voice-live-pill"]:not(:disabled, [aria-disabled="true"]),
-html[data-ag-theme="washi"] :is(button, div, span)[data-testid="voice-live-pill"]:not(:disabled, [aria-disabled="true"]):hover,
-html[data-ag-theme="washi"] [data-testid="voice-live-pill"]:not(:disabled, [aria-disabled="true"]):hover {
-  box-shadow: var(--ag-voice-pill-shadow) !important;
-}
-
-html[data-ag-theme="washi"] button[data-testid="input-cancel-button"] {
-  border-radius: 6px !important;
-}
-
-html[data-ag-theme="washi"] button[data-testid="input-cancel-button"]:active {
-  transform: scale(0.92) !important;
-}
-
-/* Song Woodblock Editorial Markdown Craft Delta */
+/* Song Woodblock Editorial Markdown Craft (ink heading fade, diamond HR & 3-line booktable) */
 @scope (html[data-ag-theme="washi"] [data-markdown-root], html[data-ag-theme="washi"] .prose, html[data-ag-theme="washi"] .markdown) to (.monaco-editor, .xterm, [role="dialog"]) {
-  :scope :is(p, li, blockquote, td, th) {
-    letter-spacing: 0.006em;
-    line-height: 1.78;
-  }
-
   :scope :is(h1, h2) {
-    font-family: var(--ag-font-display) !important;
-    letter-spacing: 0.048em;
     line-height: 1.38;
     border-bottom: none;
     background-repeat: no-repeat;
@@ -116,31 +63,9 @@ html[data-ag-theme="washi"] button[data-testid="input-cancel-button"]:active {
   }
 
   :scope h3 {
-    font-family: var(--ag-font-display) !important;
-    letter-spacing: 0.032em;
     line-height: 1.42;
     margin-top: 1.15em;
     margin-bottom: 0.45em;
-  }
-
-  :scope a {
-    text-decoration-style: dotted;
-    text-underline-offset: 3.5px;
-  }
-
-  :scope a:hover {
-    text-decoration-style: solid;
-  }
-
-  :scope blockquote {
-    padding: 0.8em 1.2em;
-    border-radius: var(--ag-radius-card, 10px);
-    font-family: var(--ag-font-display) !important;
-    font-style: italic;
-  }
-
-  :scope blockquote p {
-    font-family: var(--ag-font-display) !important;
   }
 
   :scope hr {
@@ -158,13 +83,8 @@ html[data-ag-theme="washi"] button[data-testid="input-cancel-button"]:active {
     width: 4.5px;
     height: 4.5px;
     transform: translate(-50%, -50%) rotate(45deg);
-    border: 1px solid var(--ag-hr-line);
+    background-color: var(--ag-hr-line);
     pointer-events: none;
-  }
-
-  :scope .md-table-frame {
-    border: none;
-    border-radius: 0;
   }
 
   :scope :is(table, .md-table-frame table) {
@@ -175,14 +95,11 @@ html[data-ag-theme="washi"] button[data-testid="input-cancel-button"]:active {
 
   :scope :is(th, .md-table-frame th) {
     font-family: var(--ag-font-display) !important;
-    letter-spacing: 0.03em;
-    padding: 0.58em 0.82em;
     border: none;
     border-bottom: 1px solid var(--ag-table-rule-strong);
   }
 
   :scope :is(td, .md-table-frame td) {
-    padding: 0.54em 0.82em;
     border: none;
     border-bottom: 1px solid var(--border);
   }
@@ -190,12 +107,4 @@ html[data-ag-theme="washi"] button[data-testid="input-cancel-button"]:active {
   :scope :is(tbody, .md-table-frame tbody) tr:last-child td {
     border-bottom: none;
   }
-
-  :scope :is(tbody, .md-table-frame tbody) tr:hover {
-    background-color: var(--ag-table-row-hover);
-  }
-}
-
-html[data-ag-theme="washi"] .bg-sidebar :is([class*="text-muted"], [class*="text-[11px]"], [class*="uppercase"]) {
-  letter-spacing: 0.025em;
 }
