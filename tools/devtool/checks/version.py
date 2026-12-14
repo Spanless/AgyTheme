@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Mapping, Optional, Tuple
 
 from devtool.checks import CheckResult, RepoIndex
 from devtool.context import ASSETS_VER_RE, SEMVER_RE, git, semver_key
@@ -42,13 +43,38 @@ def parse_remote_vtags(ls_remote_output: str) -> Dict[str, str]:
     return tags
 
 
+def validate_master_pr_source(environ: Mapping[str, str]) -> List[str]:
+    """Enforce that PRs targeting `master` originate only from same-repo `dev`."""
+    event = environ.get("GITHUB_EVENT_NAME", "").strip()
+    base_ref = environ.get("GITHUB_BASE_REF", "").strip()
+    if event != "pull_request" or base_ref != "master":
+        return []
+    violations: List[str] = []
+    head_ref = environ.get("GITHUB_HEAD_REF", "").strip()
+    if head_ref != "dev":
+        violations.append(
+            f"pull_request: PRs targeting `master` must originate from `dev` (got `{head_ref or '<unknown>'}`)"
+        )
+    repo = environ.get("GITHUB_REPOSITORY", "").strip()
+    head_repo = environ.get("PR_HEAD_REPO", "").strip()
+    if repo and head_repo and head_repo.lower() != repo.lower():
+        violations.append(
+            f"pull_request: PRs targeting `master` must originate from `{repo}`, not fork `{head_repo}`"
+        )
+    return violations
+
+
 def run_version_check(
     index: RepoIndex,
     *,
     notes_out: Optional[Path] = None,
     check_origin_tags: bool = True,
+    environ: Optional[Mapping[str, str]] = None,
 ) -> CheckResult:
     violations: List[str] = []
+    env = os.environ if environ is None else environ
+    violations.extend(validate_master_pr_source(env))
+
     assets_path = index.root / "assets.go"
     if not assets_path.is_file():
         return CheckResult("version", False, "VERSION_FAIL: assets.go not found")
