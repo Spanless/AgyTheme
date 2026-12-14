@@ -1,5 +1,7 @@
 # AgyTheme
 
+![AgyTheme 宣传海报](assets/poster.png)
+
 Google Antigravity 插件：四套独立浅 / 深色主题包（统一主题引擎 v2 + 统一 Layer-0 全窗口 WebGL2 画布合成器，涵盖动态主页、毛玻璃侧栏与边缘渐透对话阅读区）、原生 MCP App 左侧边栏 **AgyTheme Studio**、双色 `mask-image` 定制图标、中文界面与实时会话用量统计。
 
 单文件 Go 程序，随 Antigravity 插件生命周期启停：侧车（`sidecar.json`）通过本地调试端口（CDP）分阶段注入界面并订阅本地语言服务实时用量，MCP App 服务（`mcp_config.json`）独立承载 AgyTheme Studio。支持 macOS、Windows、Linux（x64 / arm64）。

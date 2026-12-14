@@ -22,6 +22,7 @@
     const LOST_RETRY_MS = 4000;
     const RESIZE_SETTLE_MS = 160;
     const WORKER_HANDSHAKE_MS = 2200;
+    const SETTLE_DELAYS = [32, 100, 240, 520];
     const STATIC_IDLE = Boolean(spec.staticIdle);
 
     const framingSpec = spec.framing && typeof spec.framing === 'object' ? spec.framing : {};
@@ -191,18 +192,23 @@
     let observedSide = null;
     let observedHole0 = null;
     let observedHole1 = null;
+    let anchorIo = null;
+    let observedAnchors = [];
     let resizeHandler = null;
     let routeHandler = null;
     let backdropPrefsHandler = null;
     let pointerHandler = null;
     let pointerDownHandler = null;
     let pointerUpHandler = null;
+    let navClickHandler = null;
     let visibilityHandler = null;
     let focusHandler = null;
     let motionMql = null;
     let motionHandler = null;
     let dclHandler = null;
     let syncRafId = null;
+    let settleTimerId = 0;
+    let settleAttempt = 0;
     let resizeSettleTimer = 0;
     let isResizing = false;
     let isSashDragging = false;
@@ -468,8 +474,23 @@
       return single ? [single] : [];
     }
 
-    function findHomeAnchor() {
+    function isInsideSidePanel(el) {
+      return Boolean(el && typeof el.closest === 'function' && el.closest('[data-side-panel-body]'));
+    }
+
+    function findAnyHomeAnchors() {
       const nodes = queryAll('[data-testid="home-greeting"], [data-testid="home-splash-content"]');
+      const out = [];
+      for (let i = 0; i < nodes.length; i++) {
+        const el = nodes[i];
+        if (!el || el.isConnected === false || isInsideSidePanel(el)) continue;
+        out.push(el);
+      }
+      return out;
+    }
+
+    function findHomeAnchor() {
+      const nodes = findAnyHomeAnchors();
       for (let i = 0; i < nodes.length; i++) {
         if (isVisible(nodes[i])) return nodes[i];
       }
@@ -479,9 +500,29 @@
     function hasVisibleConversation() {
       const nodes = queryAll('[data-testid="conversation-view"][data-cascade-id], [data-testid="user-message-content"]');
       for (let i = 0; i < nodes.length; i++) {
-        if (isVisible(nodes[i])) return true;
+        const el = nodes[i];
+        if (!el || isInsideSidePanel(el)) continue;
+        if (attr(el, 'data-testid') === 'conversation-view' && !String(attr(el, 'data-cascade-id') || '').trim()) {
+          continue;
+        }
+        if (isVisible(el)) return true;
       }
       return false;
+    }
+
+    function findVisibleElement(sel) {
+      const nodes = queryAll(sel);
+      for (let i = 0; i < nodes.length; i++) {
+        const el = nodes[i];
+        if (!isVisible(el)) continue;
+        try {
+          const r = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+          if (!r || (r.width > 4 && r.height > 4)) return el;
+        } catch (e) {
+          return el;
+        }
+      }
+      return nodes.length ? nodes[0] : null;
     }
 
     function hasOpenDialog() {
@@ -535,9 +576,9 @@
       const shell = plugin ? null : query('.agy-inset-shell');
       const main =
         (anchor && anchor.closest && anchor.closest('[data-main-content-body]')) ||
-        query('[data-main-content-body]') ||
+        findVisibleElement('[data-main-content-body]') ||
         null;
-      const side = plugin ? null : query('[data-side-panel-body]') || null;
+      const side = plugin ? null : findVisibleElement('[data-side-panel-body]') || null;
       const liveHost = shell || main;
       return { mode, plugin, hole, holeLeaves, dialog, enabled: true, home, view, shell, main, side, liveHost };
     }
@@ -876,6 +917,81 @@
         try { win.clearTimeout(resizeSettleTimer); } catch (e) {}
       }
       resizeSettleTimer = 0;
+    }
+
+    function clearSettleTimer() {
+      if (settleTimerId && win && typeof win.clearTimeout === 'function') {
+        try { win.clearTimeout(settleTimerId); } catch (e) {}
+      }
+      settleTimerId = 0;
+      settleAttempt = 0;
+    }
+
+    // Bounded re-check catches home-greeting opacity fade-ins and keep-alive class/style view toggles
+    // without background polling at rest.
+    function scheduleSettleRecheck(reset) {
+      if (!mounted || !win || typeof win.setTimeout !== 'function') return;
+      if (reset) clearSettleTimer();
+      if (settleTimerId || settleAttempt >= SETTLE_DELAYS.length) return;
+      const delay = SETTLE_DELAYS[settleAttempt++];
+      settleTimerId = win.setTimeout(function () {
+        settleTimerId = 0;
+        if (mounted) requestSync();
+      }, delay);
+    }
+
+    function watchHiddenAnchors(nodes) {
+      const next = [];
+      if (nodes && nodes.length) {
+        for (let i = 0; i < nodes.length; i++) {
+          if (nodes[i] && nodes[i].isConnected !== false) next.push(nodes[i]);
+        }
+      }
+      if (!next.length) {
+        if (anchorIo) {
+          try { anchorIo.disconnect(); } catch (e) {}
+          anchorIo = null;
+        }
+        const had = observedAnchors.length > 0;
+        observedAnchors = [];
+        return had;
+      }
+      let same = next.length === observedAnchors.length;
+      if (same) {
+        for (let i = 0; i < next.length; i++) {
+          if (next[i] !== observedAnchors[i]) {
+            same = false;
+            break;
+          }
+        }
+      }
+      const IoCtor =
+        (win && typeof win.IntersectionObserver === 'function' && win.IntersectionObserver) ||
+        (typeof IntersectionObserver === 'function' ? IntersectionObserver : null);
+      if (same && (!IoCtor || anchorIo !== null)) return false;
+      if (anchorIo) {
+        try { anchorIo.disconnect(); } catch (e) {}
+        anchorIo = null;
+      }
+      observedAnchors = next;
+      if (IoCtor) {
+        try {
+          anchorIo = new IoCtor(function (entries) {
+            if (!mounted) return;
+            for (let i = 0; i < entries.length; i++) {
+              if (entries[i] && entries[i].isIntersecting) {
+                scheduleSettleRecheck(true);
+                requestSync();
+                return;
+              }
+            }
+          });
+          for (let i = 0; i < next.length; i++) anchorIo.observe(next[i]);
+        } catch (e) {
+          anchorIo = null;
+        }
+      }
+      return true;
     }
 
     function clearLostRetryTimer() {
@@ -1697,8 +1813,8 @@
     }
 
     function stepSmooth(cur, target, rate, dt) {
-      if (Math.abs(target - cur) < 0.0025) return target;
-      return cur + (target - cur) * (1 - Math.exp(-rate * dt));
+      const next = cur + (target - cur) * (1 - Math.exp(-rate * dt));
+      return Math.abs(target - next) < 0.0025 ? target : next;
     }
 
     function mainFrame(ts) {
@@ -2082,6 +2198,7 @@
           info.side = query('[data-side-panel-body]') || null;
         }
       } else {
+        const prevView = lastInfoSnap ? lastInfoSnap.view : '';
         info = readInfo();
         lastInfoSnap = info;
         dialogPaused = Boolean(info.dialog);
@@ -2104,6 +2221,21 @@
         }
         if (typeof spec.onSync === 'function') {
           try { spec.onSync(info, api); } catch (e) {}
+        }
+        if (info.plugin) {
+          watchHiddenAnchors(null);
+          clearSettleTimer();
+        } else if (info.home) {
+          watchHiddenAnchors(null);
+          if (prevView && prevView !== 'home') clearSettleTimer();
+        } else {
+          const hiddenAnchors = findAnyHomeAnchors();
+          if (hiddenAnchors.length > 0) {
+            const changed = watchHiddenAnchors(hiddenAnchors);
+            scheduleSettleRecheck(changed);
+          } else {
+            watchHiddenAnchors(null);
+          }
         }
       }
 
@@ -2247,6 +2379,10 @@
       }
     }
 
+    const NAV_CLICK_SELECTOR =
+      '[data-testid="new-conversation-button"], [data-testid="sidebar-navigation-items"], ' +
+      '[data-testid="conversation-row-sidebar"], .agy-sidebar-row, .agy-aux-tab, [role="tab"]';
+
     function attach() {
       const bodyEl = getBody();
       if (!bodyEl) return;
@@ -2272,8 +2408,28 @@
           }
         });
         try { domObserver.observe(bodyEl, { childList: true, subtree: true }); } catch (e) {}
-        bodyAttrObserver = new MutationObserver(requestSync);
-        try { bodyAttrObserver.observe(bodyEl, { attributes: true, subtree: true, attributeFilter: ['data-has-browser-hole', 'data-browser-hole'] }); } catch (e) {}
+        bodyAttrObserver = new MutationObserver(function (records) {
+          for (let i = 0; i < records.length; i++) {
+            const rec = records[i];
+            if (!rec) continue;
+            const name = rec.attributeName;
+            if (name === 'data-has-browser-hole' || name === 'data-browser-hole' || name === 'data-cascade-id') {
+              requestSync();
+              return;
+            }
+            if (!isQuietTarget(rec.target) || dialogPaused) {
+              requestSync();
+              return;
+            }
+          }
+        });
+        try {
+          bodyAttrObserver.observe(bodyEl, {
+            attributes: true,
+            subtree: true,
+            attributeFilter: ['data-has-browser-hole', 'data-browser-hole', 'data-cascade-id', 'hidden', 'aria-hidden']
+          });
+        } catch (e) {}
         if (rootEl) {
           rootAttrObserver = new MutationObserver(requestSync);
           try {
@@ -2292,7 +2448,10 @@
       }
       if (win && typeof win.addEventListener === 'function') {
         resizeHandler = requestSync;
-        routeHandler = requestSync;
+        routeHandler = function () {
+          scheduleSettleRecheck(true);
+          requestSync();
+        };
         backdropPrefsHandler = onBackdropPrefsEvent;
         pointerHandler = onPointer;
         pointerDownHandler = function (e) {
@@ -2324,10 +2483,21 @@
             sync(false);
           }
         };
+        navClickHandler = function (e) {
+          const raw = e && e.target;
+          const tgt = raw && raw.nodeType === 3 ? raw.parentElement : raw;
+          if (!tgt || typeof tgt.closest !== 'function') return;
+          if (!tgt.closest(NAV_CLICK_SELECTOR)) return;
+          scheduleSettleRecheck(true);
+          requestSync();
+        };
         focusHandler = function () {
-          if (!(doc && doc.hidden) && !dialogPaused) {
-            if (worker) postWorkerResume(false, false);
-            else if (gl && !running) startLoop();
+          if (!(doc && doc.hidden)) {
+            if (!dialogPaused) {
+              if (worker) postWorkerResume(false, false);
+              else if (gl && !running) startLoop();
+            }
+            requestSync();
           }
         };
         win.addEventListener('resize', resizeHandler, { passive: true });
@@ -2338,6 +2508,7 @@
         win.addEventListener('pointerdown', pointerDownHandler, { capture: true, passive: true });
         win.addEventListener('pointerup', pointerUpHandler, { capture: true, passive: true });
         win.addEventListener('pointercancel', pointerUpHandler, { capture: true, passive: true });
+        win.addEventListener('click', navClickHandler, { capture: true, passive: true });
         win.addEventListener('blur', pointerUpHandler, { passive: true });
         win.addEventListener('focus', focusHandler, { passive: true });
         if (typeof win.matchMedia === 'function') {
@@ -2364,6 +2535,8 @@
 
     function detach() {
       clearResizeSettleTimer();
+      clearSettleTimer();
+      watchHiddenAnchors(null);
       if (syncRafId !== null && win && typeof win.cancelAnimationFrame === 'function') {
         try { win.cancelAnimationFrame(syncRafId); } catch (e) {}
       }
@@ -2394,11 +2567,12 @@
             win.removeEventListener('pointercancel', pointerUpHandler, { capture: true });
             win.removeEventListener('blur', pointerUpHandler);
           }
+          if (navClickHandler) win.removeEventListener('click', navClickHandler, { capture: true });
           if (focusHandler) win.removeEventListener('focus', focusHandler);
           if (dclHandler) win.removeEventListener('DOMContentLoaded', dclHandler);
         } catch (e) {}
       }
-      resizeHandler = routeHandler = backdropPrefsHandler = pointerHandler = pointerDownHandler = pointerUpHandler = focusHandler = dclHandler = null;
+      resizeHandler = routeHandler = backdropPrefsHandler = pointerHandler = pointerDownHandler = pointerUpHandler = navClickHandler = focusHandler = dclHandler = null;
       if (motionMql && motionHandler && typeof motionMql.removeEventListener === 'function') {
         try { motionMql.removeEventListener('change', motionHandler); } catch (e) {}
       }
@@ -2480,6 +2654,10 @@
       return {
         id: spec.id || '',
         mode,
+        view: curLayout.view,
+        home: curLayout.view === 'home',
+        hole: Boolean(lastInfoSnap && lastInfoSnap.hole),
+        dialogPaused,
         resolution: sceneResKey,
         quality: sceneQualityKey,
         dpr,
