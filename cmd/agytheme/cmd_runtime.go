@@ -175,6 +175,7 @@ func runMCP(args cliArgs) {
 			return fastMCPDoctorStatus(rootDir)
 		},
 	}
+	defer func() { _ = api.Close() }()
 	if err := mcp.ServeStdio(os.Stdin, os.Stdout, mcp.NewServer(api, studioPage)); err != nil {
 		fatalf("[ERROR] mcp server: %v", err)
 	}

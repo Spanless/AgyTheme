@@ -323,6 +323,46 @@ html[data-ag-theme] #ag-live-metrics-pill {
 
 ---
 
+## 6.5 `user/models.json` 统计看板模型费率配置
+
+用于为 **AgyTheme Studio → 统计** 看板自定义模型单价或补充新模型的名称映射（无需 CDP，修改后在统计页点击「刷新」或重新聚焦窗口自动重算生效）。
+
+- **文件路径**：`<data>/user/models.json`（首次安装或首次打开「统计」页时自动从内置费率表落盘；所有统计缓存仅保存在 `<data>/data/token-usage.db`）。
+- **合并与兜底规则**：
+  - 按 `id` 与内置表合并：仅需保留或新增要覆盖的模型条目，未写出的内置模型仍自动生效，后续版本新增的内置模型也不会被旧文件屏蔽；
+  - 若 JSON 语法错误，看板自动安全回退到内置费率并在顶部显示错误提示条；
+  - 删除 `<data>/user/models.json`（或运行 `install --sync-user`）即可恢复内置默认费率。
+
+### 格式示例（覆盖已有模型 + 新增未映射模型）
+
+```json
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "claude-opus-5-5",
+      "displayName": "Claude Opus 5.5",
+      "provider": "Anthropic",
+      "variants": [
+        "claude opus 5.5",
+        "claude opus 5.5 (high)",
+        "claude-opus-5-5"
+      ],
+      "pricing": {
+        "inputPerMillion": 15.0,
+        "cachedInputPerMillion": 1.5,
+        "outputPerMillion": 75.0
+      }
+    }
+  ]
+}
+```
+
+- `variants`：不区分大小写匹配 Antigravity 对话库记录的原始模型名（也可写 `antigravity:<原名>`）。
+- `pricing`：单位均为 **美元 / 百万 Token（USD / 1M tokens）**；折合费用按 `((inputTokens - cachedInputTokens) * inputPerMillion + cachedInputTokens * cachedInputPerMillion + outputTokens * outputPerMillion) / 1e6` 计算。
+
+---
+
 ## 7. 热重载生效分级与冷安装外置主题监听速查
 
 - **冷安装目录自动就绪与实时监听**：`agytheme install` 在首次安装时自动创建 `<data>/user/` 与 `<data>/user/themes/`（权限 `0700`）；侧车/守护进程启动时亦会在启动监听前确保 `<data>/user/` 存在。三平台原生 FS Watcher（Windows 对 `user/` 与 `themes/` 启用子树 `FindFirstChangeNotification`、macOS `kqueue` 与 Linux `inotify` 动态注册新建或重建的 `user/`、`user/themes/` 与 `user/themes/<id>/`，~30 ms 防抖）自动监听外置主题包增删改，并配定时轮询兜底（未附着 2.5 s / 已附着 12.5 s）。

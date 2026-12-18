@@ -367,6 +367,7 @@
     themeErrorsList: null,
     themeErrorsDirBtn: null,
     galleryPanel: null,
+    statsPanel: null,
     settingsPanel: null,
     secDisplay: null,
     secMods: null,
