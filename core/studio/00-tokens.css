@@ -46,9 +46,16 @@
   --st-toast-err-bg: var(--ag-studio-toast-err-bg, color-mix(in srgb, var(--st-err) 14%, var(--st-elevated)));
   --st-warn: var(--warning, var(--color-text-warning, #D97706));
   --st-warn-fg: color-mix(in srgb, var(--st-warn) 52%, var(--st-ink));
+  --st-warn-soft: color-mix(in srgb, var(--st-warn) 12%, transparent);
   --st-err: var(--error, var(--color-text-danger, #DC2626));
   --st-err-fg: color-mix(in srgb, var(--st-err) 70%, var(--st-ink));
   --st-ok: var(--success, var(--color-text-success, #059669));
+  --st-ok-soft: color-mix(in srgb, var(--st-ok) 12%, transparent);
+  --st-tt-cache: var(--ag-studio-tt-cache, #046C4E);
+  --st-tt-fresh: var(--ag-studio-tt-fresh, #165BC9);
+  --st-tt-think: var(--ag-studio-tt-think, #7C3AED);
+  --st-tt-resp: var(--ag-studio-tt-resp, #4B5563);
+  --st-tt-extra: var(--ag-studio-tt-mcp, #C84808);
   --st-skel-block: color-mix(in srgb, var(--st-ink) 7%, var(--st-surface));
   --st-skel-stage: color-mix(in srgb, var(--st-ink) 4.5%, var(--st-shell));
   --st-skel-sheen: linear-gradient(
@@ -123,9 +130,16 @@ html[data-theme="dark"] {
   --st-toast-err-bg: var(--ag-studio-toast-err-bg, color-mix(in srgb, var(--st-err) 16%, var(--st-elevated)));
   --st-warn: var(--warning, var(--color-text-warning, #FBBF24));
   --st-warn-fg: color-mix(in srgb, var(--st-warn) 84%, var(--st-ink));
+  --st-warn-soft: color-mix(in srgb, var(--st-warn) 14%, transparent);
   --st-err: var(--error, var(--color-text-danger, #F06A6A));
   --st-err-fg: color-mix(in srgb, var(--st-err) 86%, var(--st-ink));
   --st-ok: var(--success, var(--color-text-success, #34D399));
+  --st-ok-soft: color-mix(in srgb, var(--st-ok) 15%, transparent);
+  --st-tt-cache: var(--ag-studio-tt-cache, #34D399);
+  --st-tt-fresh: var(--ag-studio-tt-fresh, #6EA4FF);
+  --st-tt-think: var(--ag-studio-tt-think, #A78BFA);
+  --st-tt-resp: var(--ag-studio-tt-resp, #D5D8E0);
+  --st-tt-extra: var(--ag-studio-tt-mcp, #FB923C);
   --st-skel-block: color-mix(in srgb, #FFFFFF 8%, var(--st-surface));
   --st-skel-stage: color-mix(in srgb, #FFFFFF 4.5%, var(--st-shell));
   --st-skel-sheen: linear-gradient(

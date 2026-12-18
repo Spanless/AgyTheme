@@ -207,5 +207,11 @@ func studioModeTokens(decls *cssDeclList, m ModePalette, dark bool) {
 	setOpt("--ag-studio-card-active-shadow", st.CardActiveShadow)
 	setOpt("--ag-studio-toast-bg", st.ToastBg)
 	setOpt("--ag-studio-toast-err-bg", st.ToastErrBg)
+	tt := m.Telemetry
+	setOpt("--ag-studio-tt-cache", tt.Cache)
+	setOpt("--ag-studio-tt-fresh", tt.Fresh)
+	setOpt("--ag-studio-tt-think", tt.Think)
+	setOpt("--ag-studio-tt-resp", tt.Resp)
+	setOpt("--ag-studio-tt-mcp", tt.MCP)
 
 }
