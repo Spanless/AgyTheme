@@ -358,30 +358,36 @@
     top.appendChild(idxWrap);
 
     const isOfficial = Boolean(t && t.source === 'official');
-    const stateSlot = createEl('div', 'ag-st-card-state' + (isOfficial ? ' has-actions' : ''));
-    if (isOfficial) {
+    const isUser = Boolean(t && t.source === 'user');
+    const isExternal = isOfficial || isUser;
+    const stateSlot = createEl('div', 'ag-st-card-state' + (isExternal ? ' has-actions' : ''));
+    if (isExternal) {
+      const extSource = isUser ? 'user' : 'official';
+      const confirmKey = extSource + ':' + id;
       const actions = createEl('div', 'ag-st-card-actions');
       actions.addEventListener('click', (e) => {
         if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
       });
-      const updateVer = resolveOfficialUpdateVersion(t);
-      const busy = st.storeBusyIds[id] || '';
-      if (updateVer) {
-        const updBtn = createEl(
-          'button',
-          'ag-st-card-action is-accent',
-          busy === 'updating' ? '更新中…' : '更新 v' + updateVer
-        );
-        updBtn.type = 'button';
-        updBtn.setAttribute('data-card-action', 'update');
-        updBtn.disabled = Boolean(busy);
-        updBtn.addEventListener('click', (e) => {
-          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-          installStoreTheme(id, true);
-        });
-        actions.appendChild(updBtn);
+      const busy = st.storeBusyIds[confirmKey] || st.storeBusyIds[id] || '';
+      if (isOfficial) {
+        const updateVer = resolveOfficialUpdateVersion(t);
+        if (updateVer) {
+          const updBtn = createEl(
+            'button',
+            'ag-st-card-action is-accent',
+            busy === 'updating' ? '更新中…' : '更新 v' + updateVer
+          );
+          updBtn.type = 'button';
+          updBtn.setAttribute('data-card-action', 'update');
+          updBtn.disabled = Boolean(busy);
+          updBtn.addEventListener('click', (e) => {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+            installStoreTheme(id, true);
+          });
+          actions.appendChild(updBtn);
+        }
       }
-      const confirming = st.storeUninstallConfirmId === id;
+      const confirming = st.storeUninstallConfirmId === confirmKey;
       const rmBtn = createEl(
         'button',
         'ag-st-card-action is-danger' + (confirming ? ' is-confirm' : ''),
@@ -392,7 +398,7 @@
       rmBtn.disabled = Boolean(busy);
       rmBtn.addEventListener('click', (e) => {
         if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-        requestUninstallStoreTheme(id);
+        requestUninstallExternalTheme(id, extSource);
       });
       actions.appendChild(rmBtn);
       stateSlot.appendChild(actions);
@@ -981,7 +987,9 @@
   }
 
   function installStoreTheme(id, isUpdate) {
-    if (!id || st.disposed || st.storeBusyIds[id]) return;
+    if (!id || st.disposed || st.storeBusyIds[id] || st.storeBusyIds['official:' + id] || st.storeBusyIds['user:' + id]) {
+      return;
+    }
     st.storeBusyIds[id] = isUpdate ? 'updating' : 'installing';
     if (isUpdate) {
       refreshGalleryOrDefer();
@@ -1034,20 +1042,26 @@
       });
   }
 
-  function requestUninstallStoreTheme(id) {
-    if (!id || st.disposed || st.storeBusyIds[id]) return;
-    if (st.storeUninstallConfirmId !== id) {
-      st.storeUninstallConfirmId = id;
+  function requestUninstallExternalTheme(id, source) {
+    if (!id || st.disposed || st.storeBusyIds[id] || st.storeBusyIds['official:' + id] || st.storeBusyIds['user:' + id]) {
+      return;
+    }
+    const extSource = source === 'user' ? 'user' : 'official';
+    const confirmKey = extSource + ':' + id;
+    if (st.storeUninstallConfirmId !== confirmKey) {
+      st.storeUninstallConfirmId = confirmKey;
       if (st.storeUninstallTimer) clearTimeout(st.storeUninstallTimer);
       st.storeUninstallTimer = setTimeout(() => {
         st.storeUninstallTimer = 0;
         if (st.disposed) return;
-        if (st.storeUninstallConfirmId === id) {
+        if (st.storeUninstallConfirmId === confirmKey) {
           st.storeUninstallConfirmId = '';
           refreshGalleryOrDefer();
+          syncThemeNotice();
         }
       }, 3500);
       refreshGalleryOrDefer();
+      syncThemeNotice();
       return;
     }
     if (st.storeUninstallTimer) {
@@ -1055,12 +1069,20 @@
       st.storeUninstallTimer = 0;
     }
     st.storeUninstallConfirmId = '';
-    st.storeBusyIds[id] = 'uninstalling';
+    st.storeBusyIds[confirmKey] = 'uninstalling';
     refreshGalleryOrDefer();
-    const prevName = findThemeDisplayName(id);
-    callBackend('studio_store_uninstall', { id })
+    syncThemeNotice();
+    const hadSourceCard =
+      Array.isArray(st.themes) &&
+      st.themes.some((x) => x && x.id === id && x.source === extSource);
+    const prevName = hadSourceCard ? findThemeDisplayName(id) : id;
+    callBackend('studio_store_uninstall', {
+      id,
+      source: extSource,
+      known: Object.assign({}, studioHookKeys)
+    })
       .then((res) => {
-        delete st.storeBusyIds[id];
+        delete st.storeBusyIds[confirmKey];
         if (st.disposed) return;
         if (res && res.catalog && Array.isArray(res.catalog.themes)) {
           st.storeCatalog = res.catalog.themes;
@@ -1091,12 +1113,24 @@
         if (!ingested) {
           refreshGalleryOrDefer();
         }
-        showToast('已卸载「' + prevName + '」（已移入系统回收站）', false);
+        syncThemeNotice();
+        const restoredUnderlying =
+          extSource === 'user' &&
+          hadSourceCard &&
+          Array.isArray(st.themes) &&
+          st.themes.some((x) => x && x.id === id);
+        showToast(
+          restoredUnderlying
+            ? '已卸载自定义「' + prevName + '」，已恢复原主题'
+            : '已卸载「' + prevName + '」',
+          false
+        );
       })
       .catch((err) => {
-        delete st.storeBusyIds[id];
+        delete st.storeBusyIds[confirmKey];
         if (st.disposed) return;
         refreshGalleryOrDefer();
+        syncThemeNotice();
         showToast((err && err.message) || '卸载失败', true);
       });
   }
@@ -1132,7 +1166,15 @@
   }
 
   function selectTheme(id) {
-    if (!id || st.disposed || st.storeBusyIds[id] === 'uninstalling') return;
+    if (
+      !id ||
+      st.disposed ||
+      st.storeBusyIds[id] === 'uninstalling' ||
+      st.storeBusyIds['official:' + id] === 'uninstalling' ||
+      st.storeBusyIds['user:' + id] === 'uninstalling'
+    ) {
+      return;
+    }
     const prevTheme = st.committedTheme || st.activeTheme || '';
     const prevActiveTheme = st.activeTheme || '';
     const styleEl = document.getElementById('ag-theme-pack');

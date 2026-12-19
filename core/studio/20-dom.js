@@ -188,6 +188,7 @@
     if (hadUninstallConfirm) {
       st.themesSig = '';
       st.galleryDirty = true;
+      syncThemeNotice();
     }
   }
 
@@ -392,8 +393,34 @@
           clearChildren(dom.themeErrorsList);
           for (let i = 0; i < errs.length; i++) {
             const item = errs[i] || {};
-            const line = (item.id ? String(item.id) + '：' : '') + (item.error ? String(item.error) : '格式无效');
-            dom.themeErrorsList.appendChild(createEl('div', 'ag-st-notice-item', line));
+            const errId = item.id ? String(item.id).trim() : '';
+            const errSrc = item.source === 'user' || item.source === 'official' ? item.source : '';
+            const line = (errId ? errId + '：' : '') + (item.error ? String(item.error) : '格式无效');
+            const canRm =
+              Boolean(errSrc) &&
+              /^[a-z0-9][a-z0-9_-]{0,63}$/.test(errId) &&
+              typeof requestUninstallExternalTheme === 'function';
+            if (!canRm) {
+              dom.themeErrorsList.appendChild(createEl('div', 'ag-st-notice-item', line));
+              continue;
+            }
+            const row = createEl('div', 'ag-st-notice-item has-action');
+            row.appendChild(createEl('span', 'ag-st-notice-text', line));
+            const confirmKey = errSrc + ':' + errId;
+            const busy = st.storeBusyIds[confirmKey] || '';
+            const confirming = st.storeUninstallConfirmId === confirmKey;
+            const rmBtn = createEl(
+              'button',
+              'ag-st-text-btn is-inline-rm' + (confirming ? ' is-confirm' : ''),
+              busy === 'uninstalling' ? '卸载中…' : confirming ? '确认卸载' : '卸载'
+            );
+            rmBtn.type = 'button';
+            rmBtn.disabled = Boolean(busy);
+            rmBtn.addEventListener('click', () => {
+              requestUninstallExternalTheme(errId, errSrc);
+            });
+            row.appendChild(rmBtn);
+            dom.themeErrorsList.appendChild(row);
           }
         }
       }
@@ -724,16 +751,16 @@
     themeErrorsBanner.id = 'ag-st-theme-errors';
     themeErrorsBanner.setAttribute('role', 'alert');
     themeErrorsBanner.hidden = true;
-    const themeErrorsBody = createEl('div', 'ag-st-notice-body');
+    const themeErrorsHead = createEl('div', 'ag-st-notice-head');
     const themeErrorsTitle = createEl('div', 'ag-st-notice-title', '');
-    const themeErrorsList = createEl('div', 'ag-st-notice-list');
-    themeErrorsBody.appendChild(themeErrorsTitle);
-    themeErrorsBody.appendChild(themeErrorsList);
     const themeErrorsDirBtn = createEl('button', 'ag-st-text-btn', '打开主题目录');
     themeErrorsDirBtn.id = 'ag-st-errors-dir-btn';
     themeErrorsDirBtn.type = 'button';
-    themeErrorsBanner.appendChild(themeErrorsBody);
-    themeErrorsBanner.appendChild(themeErrorsDirBtn);
+    themeErrorsHead.appendChild(themeErrorsTitle);
+    themeErrorsHead.appendChild(themeErrorsDirBtn);
+    const themeErrorsList = createEl('div', 'ag-st-notice-list');
+    themeErrorsBanner.appendChild(themeErrorsHead);
+    themeErrorsBanner.appendChild(themeErrorsList);
     galleryPanel.appendChild(themeErrorsBanner);
 
     const customJsNotice = createEl('div', 'ag-st-notice');

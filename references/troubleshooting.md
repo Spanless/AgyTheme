@@ -101,7 +101,7 @@
   - `studio_update_check` / `studio_update_apply` / `studio_update_status`
   - `studio_releases`（可选参数 `{ force }`，拉取并缓存 GitHub Releases 版本历史并与内嵌 `CHANGELOG.md` 合并，自动过滤草稿及 `themes-catalog` 滚动标签，离线时回退本地缓存与内嵌日志）
   - `studio_rollback` / `studio_open_dir`（可选参数 `{ subdir: "themes" }` 打开外置主题目录）/ `studio_create_launcher` / `studio_reveal_launcher`
-  - `studio_store_catalog`（可选参数 `{ force }`，仅在进入 Studio「主题」标签页时按需懒加载或点击手动「刷新」时强制拉取 `themes-catalog.json`，带本地缓存与离线回退）/ `studio_store_install`（参数 `{ id }`，常量时间校验 SHA-256 与 SemVer 后安装至 `<data>/store/themes/<id>/`）/ `studio_store_uninstall`（参数 `{ id }`，将已安装官方扩展主题移入系统回收站，不影响 `<data>/user/themes/`）
+  - `studio_store_catalog`（可选参数 `{ force }`，仅在进入 Studio「主题」标签页时按需懒加载或点击手动「刷新」时强制拉取 `themes-catalog.json`，带本地缓存与离线回退）/ `studio_store_install`（参数 `{ id }`，常量时间校验 SHA-256 与 SemVer 后安装至 `<data>/store/themes/<id>/`）/ `studio_store_uninstall`（参数 `{ id, source?: "official" | "user", known? }`，按来源将已安装的官方扩展主题 `store/themes/<id>/` 或个人自定义主题 `user/themes/<id>/` 移入系统回收站，互不影响；移除 `user` 覆盖包时自动按需返回底层 `official` 场景脚本）
   - `studio_token_stats`（可选参数 `{ mode: "cached" | "incremental" | "full" }`，增量扫描并返回本地历史 Token 统计） / `studio_token_clear_retained`（清理已删除对话源保留的历史累计）
 
 ### 4.2 本地侧车 HTTP 端点（1 页面 + 3 遥测/主题端点）

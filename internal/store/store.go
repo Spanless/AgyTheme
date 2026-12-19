@@ -951,15 +951,45 @@ func (s *Store) Uninstall(themeID string) error {
 	return s.UninstallWithHook(themeID, nil)
 }
 
+// UninstallUser moves a custom user theme directory from <RootDir>/user/themes/<id> into the OS Recycle Bin.
+// Never touches built-in themes or <RootDir>/store/themes/.
+func (s *Store) UninstallUser(themeID string) error {
+	return s.UninstallSourceWithHook(themeID, "user", nil)
+}
+
 // UninstallWithHook atomically moves <RootDir>/store/themes/<id> to the OS Recycle Bin
 // and invokes afterTrash under the same SwapLocker (if configured) before releasing locks.
 func (s *Store) UninstallWithHook(themeID string, afterTrash func() error) error {
+	return s.UninstallSourceWithHook(themeID, "official", afterTrash)
+}
+
+// UninstallSourceWithHook atomically moves an external theme directory ("official" in <RootDir>/store/themes/<id>
+// or "user" in <RootDir>/user/themes/<id>) to the OS Recycle Bin under SwapLocker.
+func (s *Store) UninstallSourceWithHook(themeID, source string, afterTrash func() error) error {
+	if strings.TrimSpace(s.cfg.RootDir) == "" {
+		return errors.New("主题目录未配置")
+	}
 	id := strings.TrimSpace(themeID)
 	if !bundle.IsValidThemeID(id) {
 		return fmt.Errorf("无效的主题 ID: %q", themeID)
 	}
-	if builtinThemeIDSet()[id] {
-		return fmt.Errorf("内置主题 %q 不可卸载", id)
+	src := strings.TrimSpace(source)
+	if src == "" {
+		src = "official"
+	}
+	var baseDir, missingLabel string
+	switch src {
+	case "official":
+		if builtinThemeIDSet()[id] {
+			return fmt.Errorf("内置主题 %q 不可卸载", id)
+		}
+		baseDir = s.ThemesDir()
+		missingLabel = "官方扩展主题"
+	case "user":
+		baseDir = s.UserThemesDir()
+		missingLabel = "自定义主题"
+	default:
+		return fmt.Errorf("无效的主题来源: %q", source)
 	}
 
 	s.opMu.Lock()
@@ -969,11 +999,14 @@ func (s *Store) UninstallWithHook(themeID string, afterTrash func() error) error
 	unlockSwap := s.lockSwap()
 	defer unlockSwap()
 
-	target := filepath.Join(s.ThemesDir(), id)
+	if baseFi, statErr := os.Lstat(baseDir); statErr == nil && (baseFi.Mode()&os.ModeSymlink != 0 || !baseFi.IsDir()) {
+		return errors.New("目标主题目录异常，拒绝卸载")
+	}
+	target := filepath.Join(baseDir, id)
 	fi, err := os.Lstat(target)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("官方扩展主题 %q 未安装", id)
+			return fmt.Errorf("%s %q 未安装", missingLabel, id)
 		}
 		return err
 	}

@@ -171,8 +171,9 @@ func TestMCPStoreToolsPermissionGateHooksScopeAndOverrideFallback(t *testing.T) 
 	}
 
 	type storeMutationPayload struct {
-		Hooks    map[string]string `json:"hooks"`
-		Settings pane.SettingsView `json:"settings"`
+		Hooks    map[string]string   `json:"hooks"`
+		Catalog  store.CatalogResult `json:"catalog"`
+		Settings pane.SettingsView   `json:"settings"`
 	}
 
 	// 1. Legacy features.customJs=false blocks official hook.js in Studio and sets HasBlockedScene.
@@ -230,10 +231,99 @@ func TestMCPStoreToolsPermissionGateHooksScopeAndOverrideFallback(t *testing.T) 
 	}
 	_ = callStdioTool(t, srv, "studio_store_install", map[string]any{"id": "celadon"})
 	_ = callStdioTool(t, srv, "studio_save_settings", map[string]any{"theme": "celadon"})
+
+	// Re-create user/themes/celadon override over installed store/themes/celadon, then uninstall source="user":
+	// must trash only user/themes/celadon, keep theme="celadon", clear overriddenByUser, and deliver revealed official hook.
+	if err := os.MkdirAll(overrideDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(overrideDir, "theme.json"), []byte(`{"id":"celadon","name":"用户覆盖青瓷","version":"9.9.9","order":30}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(overrideDir, "palette.json"), []byte(mcpSyntheticPaletteJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	unUserOverrideRes := callStdioTool(t, srv, "studio_store_uninstall", map[string]any{
+		"id":     "celadon",
+		"source": "user",
+		"known":  map[string]string{},
+	})
+	if unUserOverrideRes.IsError {
+		t.Fatalf("uninstall user override failed: %s", string(unUserOverrideRes.StructuredContent))
+	}
+	var unUserOverride storeMutationPayload
+	if err := json.Unmarshal(unUserOverrideRes.StructuredContent, &unUserOverride); err != nil {
+		t.Fatal(err)
+	}
+	if unUserOverride.Settings.Config.Theme != "celadon" {
+		t.Fatalf("expected underlying official celadon to remain active, got %q", unUserOverride.Settings.Config.Theme)
+	}
+	if !strings.Contains(unUserOverride.Hooks["celadon"], "createLiveScene") {
+		t.Fatalf("expected revealed official celadon hook on user-override uninstall, got %v", unUserOverride.Hooks)
+	}
+	if len(unUserOverride.Catalog.Themes) != 1 || unUserOverride.Catalog.Themes[0].OverriddenByUser {
+		t.Fatalf("expected catalog OverriddenByUser=false after user-override uninstall, got %+v", unUserOverride.Catalog.Themes)
+	}
+
 	var unFallback storeMutationPayload
-	_ = json.Unmarshal(callStdioTool(t, srv, "studio_store_uninstall", map[string]any{"id": "celadon"}).StructuredContent, &unFallback)
+	if err := json.Unmarshal(callStdioTool(t, srv, "studio_store_uninstall", map[string]any{"id": "celadon"}).StructuredContent, &unFallback); err != nil {
+		t.Fatal(err)
+	}
 	if unFallback.Settings.Config.Theme != bundle.DefaultTheme {
 		t.Fatalf("expected active theme fallback to %q, got %q", bundle.DefaultTheme, unFallback.Settings.Config.Theme)
+	}
+
+	// Standalone active user custom theme falls back to DefaultTheme on source="user" uninstall;
+	// broken user theme directory can also be uninstalled, while missing user override of builtin fails closed.
+	standaloneDir := filepath.Join(rootDir, "user", "themes", "custom-ink")
+	brokenDir := filepath.Join(rootDir, "user", "themes", "broken-pack")
+	if err := os.MkdirAll(standaloneDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(brokenDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(standaloneDir, "theme.json"), []byte(`{"id":"custom-ink","name":"自定水墨","version":"1.0.0","order":40}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(standaloneDir, "palette.json"), []byte(mcpSyntheticPaletteJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(brokenDir, "theme.json"), []byte(`{"broken":`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_ = callStdioTool(t, srv, "studio_save_settings", map[string]any{"theme": "custom-ink"})
+	var unStandalone storeMutationPayload
+	unStandaloneRes := callStdioTool(t, srv, "studio_store_uninstall", map[string]any{"id": "custom-ink", "source": "user"})
+	if unStandaloneRes.IsError {
+		t.Fatalf("uninstall standalone custom theme failed: %s", string(unStandaloneRes.StructuredContent))
+	}
+	if err := json.Unmarshal(unStandaloneRes.StructuredContent, &unStandalone); err != nil {
+		t.Fatal(err)
+	}
+	if unStandalone.Settings.Config.Theme != bundle.DefaultTheme {
+		t.Fatalf("expected standalone user theme fallback to %q, got %q", bundle.DefaultTheme, unStandalone.Settings.Config.Theme)
+	}
+	if len(unStandalone.Settings.ThemeErrors) != 1 || unStandalone.Settings.ThemeErrors[0].ID != "broken-pack" {
+		t.Fatalf("expected broken-pack in ThemeErrors before uninstall, got %+v", unStandalone.Settings.ThemeErrors)
+	}
+
+	var unBroken storeMutationPayload
+	unBrokenRes := callStdioTool(t, srv, "studio_store_uninstall", map[string]any{"id": "broken-pack", "source": "user"})
+	if unBrokenRes.IsError {
+		t.Fatalf("uninstall broken custom theme failed: %s", string(unBrokenRes.StructuredContent))
+	}
+	if err := json.Unmarshal(unBrokenRes.StructuredContent, &unBroken); err != nil {
+		t.Fatal(err)
+	}
+	if len(unBroken.Settings.ThemeErrors) != 0 {
+		t.Fatalf("expected ThemeErrors cleared after uninstalling broken-pack, got %+v", unBroken.Settings.ThemeErrors)
+	}
+
+	if missingBuiltin := callStdioTool(t, srv, "studio_store_uninstall", map[string]any{"id": "washi", "source": "user"}); !missingBuiltin.IsError {
+		t.Fatal("expected uninstalling non-existent user/themes/washi to return IsError=true")
 	}
 }
 
