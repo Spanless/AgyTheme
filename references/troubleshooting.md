@@ -38,7 +38,7 @@
 | **已安装二进制** | `<plugin>/bin/agytheme`（回滚备份 `agytheme.prev`） | `<plugin>\bin\agytheme.exe`（回滚备份 `agytheme.exe.prev`） | `<plugin>/bin/agytheme`（回滚备份 `agytheme.prev`） |
 | **插件元数据、MCP 与 Skill** | `<plugin>/plugin.json`, `mcp_config.json`, `README.md`, `assets/logo.svg`, `skills/agytheme/SKILL.md`, `skills/agytheme/references/*.md`, `sidecars/agytheme/sidecar.json` | 同左（反斜杠分隔） | 同左 |
 | **数据目录 `<data>`** *(优先读取 `${PLUGIN_DATA}`，可用 `--target-dir` / `--root` 覆盖；升级自动迁移旧 `~/.gemini/antigravity/agytheme`)* | `~/.gemini/antigravity/plugin_data/agytheme` | `%USERPROFILE%\.gemini\antigravity\plugin_data\agytheme` | `~/.gemini/antigravity/plugin_data/agytheme` |
-| **用户配置、外置主题与日志** | `<data>/user/{config.json,custom.css,custom.js,i18n.override.json}`<br>`<data>/user/themes/<id>/`<br>`<data>/state.json`<br>`<data>/logs/sidecar.log` | 同左（反斜杠分隔） | 同左 |
+| **用户配置、官方商城主题与日志** | `<data>/user/{config.json,custom.css,custom.js,i18n.override.json}`<br>`<data>/user/themes/<id>/`<br>`<data>/store/themes/<id>/`<br>`<data>/store/cache/catalog.json`<br>`<data>/state.json`<br>`<data>/logs/sidecar.log` | 同左（反斜杠分隔） | 同左 |
 | **运行时私有目录 `RuntimeDir()`** *(权限 `0700`/`0600`)* | 若设置了 `XDG_RUNTIME_DIR` 则为 `$XDG_RUNTIME_DIR/agytheme`，否则 `<data>/run`；含单实例 OS 锁文件 `agytheme-daemon-<channel>.pid`、跨进程更新锁 `agytheme-update.lock` 与冷启动熔断状态 `agytheme-relaunch-guard.json` | 同左（默认 `%USERPROFILE%\.gemini\antigravity\plugin_data\agytheme\run`） | `$XDG_RUNTIME_DIR/agytheme`（若未设置则 `<data>/run`） |
 | **`argv.json`** *(仅显式 `--legacy-argv` 时写入默认端口 `9222` / `9223`)* | Stable: `~/.antigravity/argv.json`<br>Insiders: `~/.antigravity-insiders/argv.json` | Stable: `%USERPROFILE%\.antigravity\argv.json`<br>Insiders: `%USERPROFILE%\.antigravity-insiders\argv.json` | Stable: `~/.antigravity/argv.json`<br>Insiders: `~/.antigravity-insiders/argv.json` |
 | **`DevToolsActivePort`** | Stable: `~/Library/Application Support/Antigravity/DevToolsActivePort`<br>Insiders: `~/Library/Application Support/Antigravity - Insiders/DevToolsActivePort` | Stable: `%APPDATA%\Antigravity\DevToolsActivePort`<br>Insiders: `%APPDATA%\Antigravity - Insiders\DevToolsActivePort` | Stable: `${XDG_CONFIG_HOME:-~/.config}/Antigravity/DevToolsActivePort`<br>Insiders: `${XDG_CONFIG_HOME:-~/.config}/Antigravity - Insiders/DevToolsActivePort` |
@@ -53,6 +53,7 @@
 | 变量名 | 设置方 | 作用 |
 | :--- | :--- | :--- |
 | `AGYTHEME_PLUGINS_DIR` | 用户 / 测试 | 覆盖默认插件根目录（`~/.gemini/config/plugins`）；优先级低于命令行 `--plugins-dir`（须置于子命令之后） |
+| `AGYTHEME_STORE_BASE_URL` | 用户 / 镜像 / 测试 | 覆盖官方扩展主题商城默认下载基址（`https://github.com/Spanless/AgyTheme/releases/download/themes-catalog`）；重定向锁定同 `host:port` 并禁止 `https -> http` 降级或 URL 凭据 |
 | `AGYTHEME_INSTALL_ID` | `install` / `update` / `rollback` 自动写入 `sidecar.json` | 变更安装 ID 以触发 Antigravity 宿主热重启侧车进程 |
 | `ANTIGRAVITY_SIDECAR_WEB_PORT` | Antigravity 宿主注入 | 侧车本地 Web UI（`AUX_PANE` 用量统计面板）监听端口（仅绑 `127.0.0.1`） |
 | `ANTIGRAVITY_SIDECAR_UI_TOKEN` | Antigravity 宿主注入 | 侧车本地 Web UI 与遥测 HTTP API 的鉴权密钥 |
@@ -87,17 +88,18 @@
 
 ### 4.1 MCP App Studio（stdio JSON-RPC 2.0：`agytheme mcp`）
 
-由 Antigravity 按 `<plugin>/mcp_config.json`（`mcpServers` 键名为 `"studio"`，在 Antigravity 与 `RefreshMcpServers` 中对应限定服务名 `"agytheme_studio"`）启动，使用换行分隔 JSON-RPC 2.0 通过 stdio 通信（`internal/mcp/server.go`，共注册 **13 个工具** = 1 个全局入口 + 12 个仅 App 可见工具）：
+由 Antigravity 按 `<plugin>/mcp_config.json`（`mcpServers` 键名为 `"studio"`，在 Antigravity 与 `RefreshMcpServers` 中对应限定服务名 `"agytheme_studio"`）启动，使用换行分隔 JSON-RPC 2.0 通过 stdio 通信（`internal/mcp/server.go`，共注册 **16 个工具** = 1 个全局入口 + 15 个仅 App 可见工具）：
 
 - **UI 资源**：`ui://agytheme/studio.html`（`mimeType: text/html;profile=mcp-app`，`_meta.ui.prefersBorder: false`），内联官方 `@modelcontextprotocol/ext-apps` SDK、模块化 `core/studio/*.css` / `core/studio/*.js` 与单个 `<style id="ag-studio-preview-tokens">` 预览 Token 块（不再在 `window.__AG_STUDIO_BOOT__` 中重复内嵌 `previewCss`）。
 - **全局入口工具（1 个）**：`open_studio`（带 `com.google.antigravity/ui` 的 `global` 入口 `"AgyTheme"`），返回 `{ tab, settings, doctor, themeCss, previewCss }`（主题清单位于 `settings.themes`，同步游标位于 `settings.cursor`，`settings.themeHashes[id]` 与该主题的 `settings.themes[i].revision` 均表示 Studio 版本，外置主题加载报错位于 `settings.themeErrors`）。
-- **仅 App 可见工具（12 个）**（`_meta.ui.visibility: ["app"]`，通过 `structuredContent` 返回结构化 JSON）：
+- **仅 App 可见工具（15 个）**（`_meta.ui.visibility: ["app"]`，通过 `structuredContent` 返回结构化 JSON）：
   - `studio_get_settings` / `studio_save_settings`（均单次扫描磁盘快照并返回 `cursor`、`themeHashes`、`themeErrors`、`themeCss`、`previewCss`）
   - `studio_sync_themes`（检查变化并按需返回新版本的场景脚本）
   - `studio_get_theme_css`（参数 `{ theme }`）
   - `studio_doctor`
   - `studio_update_check` / `studio_update_apply` / `studio_update_status`
   - `studio_rollback` / `studio_open_dir`（可选参数 `{ subdir: "themes" }` 打开外置主题目录）/ `studio_create_launcher` / `studio_reveal_launcher`
+  - `studio_store_catalog`（可选参数 `{ force }`，仅在进入 Studio「主题」标签页时按需懒加载或点击手动「刷新」时强制拉取 `themes-catalog.json`，带本地缓存与离线回退）/ `studio_store_install`（参数 `{ id }`，常量时间校验 SHA-256 与 SemVer 后安装至 `<data>/store/themes/<id>/`）/ `studio_store_uninstall`（参数 `{ id }`，将已安装官方扩展主题移入系统回收站，不影响 `<data>/user/themes/`）
 
 ### 4.2 本地侧车 HTTP 端点（1 页面 + 3 遥测/主题端点）
 
@@ -143,11 +145,11 @@
    - 关闭总开关（`enabled: false`）会立即恢复原界面并保留侧边栏入口，不会删除已创建的快捷方式；
    - `install` 默认不再向 `argv.json` 写入固定端口（仅显式传 `--legacy-argv` 时写入 `9222` / `9223`），且升级时自动清理老版本留下的默认端口与原地快捷方式补丁；
    - 本地同用户的其他进程理论上可访问本机开放的 CDP 端口，建议仅在受信任的单用户开发机上使用；
-   - 运行 `AGY uninstall` 时，AgyTheme 会通过内存 `--disable` 还原原界面，移除 `mcp_config.json`、`sidecar.json`、独立快捷方式、`argv.json` 默认端口、以及 `logs/`、`run/`、`state.json`、`RuntimeDir()` 与宿主 `sidecar_data/agytheme`（仅保留 `user/`，传 `--purge` 则连同 `user/` 一并删除）；若直接在 Antigravity 插件列表禁用或卸载，退出钩子与前端租约看门狗也会自动还原界面并清理私有 `localStorage` 键。
-4. **零默认外联与更新供应链校验**：
-   - `autoUpdate` 默认 `false`，关闭状态下**不发起任何后台联网请求**；
-   - 手动或开启 `autoUpdate: true` 后的更新仅允许访问官方 GitHub Releases HTTPS 白名单，下载后使用常量时间 SHA-256 核验 `SHA256SUMS`，解压校验路径穿越，且元数据写入失败时自动恢复旧二进制；
+   - 运行 `AGY uninstall` 时，AgyTheme 会通过内存 `--disable` 还原原界面，移除 `mcp_config.json`、`sidecar.json`、独立快捷方式、`argv.json` 默认端口、以及 `logs/`、`run/`、`state.json`、`store/cache/`、`RuntimeDir()` 与宿主 `sidecar_data/agytheme`（保留 `user/` 与已安装的 `store/themes/`，传 `--purge` 则连同整个 `<data>` 一并删除）；若直接在 Antigravity 插件列表禁用或卸载，退出钩子与前端租约看门狗也会自动还原界面并清理私有 `localStorage` 键。
+4. **零默认外联与更新/商城供应链校验**：
+   - `autoUpdate` 默认 `false`，关闭状态下**不发起任何后台联网请求**；官方扩展主题商城仅在用户实际打开 Studio「主题」标签页或点击手动「刷新」按钮时按需请求 `themes-catalog.json`；
+   - 主程序更新与官方扩展主题下载仅允许访问官方 GitHub Releases HTTPS 白名单（或 `AGYTHEME_STORE_BASE_URL` 锁定的同源主机），使用常量时间 SHA-256 核验压缩包摘要，解压校验路径穿越与单文件大小上限（官方商城包 6 MiB、用户包 2 MiB），元数据写入失败时自动回滚；
    - 单实例锁文件（`agytheme-daemon-*.pid`）与跨进程更新/回滚锁（`agytheme-update.lock`）存放在 `0700` 权限私有目录（文件权限 `0600`，基于 OS 原生文件锁 Windows 高偏移 `LockFileEx` / Unix `flock`），`AGY uninstall --purge` 会通过 `purgeRuntimeFiles()` 一并清理 `RuntimeDir()` 与 `<data>`。
 5. **高权限用户扩展点与应急逃生**：
-   - `<data>/user/custom.js`（Host）与 `<data>/user/themes/<id>/hook.js`（**Host 与 AgyTheme Studio WebGL2 预览双端**）均受 `modules.customJs` 门控并运行在渲染上下文中，`config.json` 的 `allowedOrigins` 可覆盖默认注入白名单——切勿安装来源不明的脚本或放宽不受信任的远程 Origin；外置主题同时拒绝符号链接、> 2 MB 文件、全部 CSS 文件与 `palette.json`/`theme.json` 所有 CSS 值槽位中的外链 `http(s)://`/`//` URL、`@import`、`:has()` 与 `</style`；
-   - 如遇异常，使用 `AGY verify --safe-mode` 临时绕过 `<data>/user/`（含 `user/themes/`）排查，或执行 `AGY uninstall --purge` 彻底恢复干净环境。
+   - `<data>/user/custom.js`（Host）、`<data>/store/themes/<id>/hook.js` 与 `<data>/user/themes/<id>/hook.js`（**Host 与 AgyTheme Studio WebGL2 预览双端**）均受 `modules.customJs` 门控并运行在渲染上下文中，`config.json` 的 `allowedOrigins` 可覆盖默认注入白名单——切勿安装来源不明的脚本或放宽不受信任的远程 Origin；外置主题同时拒绝符号链接、超限文件（官方扩展 6 MiB / 个人外置 2 MiB）、全部 CSS 文件与 `palette.json`/`theme.json` 所有 CSS 值槽位中的外链 `http(s)://`/`//` URL、`@import`、`:has()` 与 `</style`；
+   - 如遇异常，使用 `AGY verify --safe-mode` 临时绕过 `<data>/user/` 与 `<data>/store/themes/` 排查，或执行 `AGY uninstall --purge` 彻底恢复干净环境。

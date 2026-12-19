@@ -15,6 +15,23 @@
       noticeSettingsBtn.addEventListener('click', () => setTab('settings'));
     }
 
+    const customJsEnableBtn = dom.customJsEnableBtn || byId('ag-st-customjs-enable-btn');
+    if (customJsEnableBtn) {
+      customJsEnableBtn.addEventListener('click', () => {
+        if (!st.settingsLoaded) return;
+        saveSettingsPatch({ modules: { customJs: true } }).then((ok) => {
+          if (ok) showToast('已开启「自定义脚本」，动态背景即将生效', false);
+        });
+      });
+    }
+
+    const storeRefreshBtn = dom.storeRefreshBtn || byId('ag-st-store-refresh');
+    if (storeRefreshBtn) {
+      storeRefreshBtn.addEventListener('click', () => {
+        loadStoreCatalog(true);
+      });
+    }
+
     const errorsDirBtn = dom.themeErrorsDirBtn || byId('ag-st-errors-dir-btn');
     if (errorsDirBtn) {
       errorsDirBtn.addEventListener('click', () => {
@@ -572,30 +589,43 @@
   }
 
   function onDocumentVisibilityChange() {
-    if (!document.hidden) studioSync.refresh();
+    if (st.disposed) return;
     if (document.hidden) {
       StudioSceneEngine.stopHover();
-    } else {
-      if (st.galleryDirty && st.tab === 'gallery') {
+      if (typeof cancelLazyStoreCatalog === 'function') {
+        cancelLazyStoreCatalog();
+      }
+      return;
+    }
+    studioSync.refresh();
+    if (st.tab === 'gallery') {
+      if (st.galleryDirty) {
         st.galleryDirty = false;
-        try { renderGallery(); } catch (e) {}
+        try {
+          renderGallery();
+        } catch (e) {}
+      }
+      if (st.bootReady && typeof scheduleLazyStoreCatalog === 'function') {
+        scheduleLazyStoreCatalog();
       }
     }
   }
 
   function scheduleInitialDoctor() {
-    if (st.initialDoctorScheduled || st.doctor || st.doctorInFlight || !mcpConnected) return;
+    if (st.disposed || st.initialDoctorScheduled || st.doctor || st.doctorInFlight || !mcpConnected) return;
     st.initialDoctorScheduled = true;
     const trigger = () => {
+      st.initialDoctorRaf = 0;
+      if (st.disposed) return;
       st.initialDoctorTimer = setTimeout(() => {
         st.initialDoctorTimer = 0;
-        if (!st.doctor && !st.doctorInFlight && mcpConnected) {
+        if (!st.disposed && !st.doctor && !st.doctorInFlight && mcpConnected) {
           loadDoctor(false);
         }
       }, 160);
     };
     if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(trigger);
+      st.initialDoctorRaf = requestAnimationFrame(trigger);
     } else {
       trigger();
     }
@@ -606,6 +636,7 @@
       clearTimeout(st.bootWaitTimer);
       st.bootWaitTimer = 0;
     }
+    if (st.disposed) return;
     const wasDeferred = st.bootGalleryDeferred;
     st.bootReady = true;
     st.bootGalleryDeferred = false;
@@ -617,6 +648,9 @@
         st.galleryDirty = false;
         renderGallery();
       }
+    }
+    if (typeof scheduleLazyStoreCatalog === 'function') {
+      scheduleLazyStoreCatalog();
     }
     scheduleInitialDoctor();
   }
@@ -640,12 +674,21 @@
   }
 
   function cleanupStudio() {
+    if (st.disposed) return;
+    st.disposed = true;
     stopUpdatePoll();
     clearBackdropSaveTimers();
     closeBackdropPreview(true);
+    if (typeof cancelLazyStoreCatalog === 'function') {
+      cancelLazyStoreCatalog();
+    }
     if (st.accentRaf && typeof cancelAnimationFrame === 'function') {
       try { cancelAnimationFrame(st.accentRaf); } catch (e) {}
       st.accentRaf = 0;
+    }
+    if (st.initialDoctorRaf && typeof cancelAnimationFrame === 'function') {
+      try { cancelAnimationFrame(st.initialDoctorRaf); } catch (e) {}
+      st.initialDoctorRaf = 0;
     }
     if (st.toastTimer) {
       clearTimeout(st.toastTimer);
@@ -662,6 +705,10 @@
     if (st.rollbackTimer) {
       clearTimeout(st.rollbackTimer);
       st.rollbackTimer = 0;
+    }
+    if (st.storeUninstallTimer) {
+      clearTimeout(st.storeUninstallTimer);
+      st.storeUninstallTimer = 0;
     }
     if (st.doctorCheckNoticeTimer) {
       clearTimeout(st.doctorCheckNoticeTimer);
@@ -695,6 +742,8 @@
       try { window.removeEventListener('pointerup', onPreviewPointerEnd); } catch (e) {}
       try { window.removeEventListener('pointercancel', onPreviewPointerEnd); } catch (e) {}
       try { window.removeEventListener('focus', onWindowFocus); } catch (e) {}
+      try { window.removeEventListener('pagehide', cleanupStudio); } catch (e) {}
+      try { window.removeEventListener('beforeunload', cleanupStudio); } catch (e) {}
     }
     studioSync.stop();
     StudioSceneEngine.dispose();
@@ -762,10 +811,14 @@
 
     const connectTask = (async () => {
       await app.connect();
+      if (st.disposed) return;
       mcpConnected = true;
       studioSync.start();
       const ctx = typeof app.getHostContext === 'function' ? app.getHostContext() : null;
       applyMcpHostContext(ctx);
+      if (st.bootReady && typeof scheduleLazyStoreCatalog === 'function') {
+        scheduleLazyStoreCatalog();
+      }
     })();
     mcpConnectPromise = connectTask;
 
@@ -787,6 +840,7 @@
     if (!mcpHydrated) {
       mcpFallbackTimer = setTimeout(() => {
         mcpFallbackTimer = 0;
+        if (st.disposed) return;
         if (!st.settingsLoaded) loadSettings();
         if (!st.doctor) loadDoctor(false);
       }, 120);
@@ -808,13 +862,16 @@
     } catch (e) {
       window.__AG_STUDIO_BOOT__ = null;
     }
+    if (boot.tab === 'gallery' || boot.tab === 'settings') {
+      setTab(boot.tab, true);
+    }
     if (boot.settings && typeof boot.settings === 'object') {
       st.lastSettingsAt = Date.now();
       applySettingsData(
         boot.settings,
         false,
-        typeof boot.themeCss === 'string' ? boot.themeCss : '',
-        typeof boot.previewCss === 'string' ? boot.previewCss : ''
+        typeof boot.themeCss === 'string' ? boot.themeCss : undefined,
+        typeof boot.previewCss === 'string' ? boot.previewCss : undefined
       );
       if (st.bootGalleryDeferred && !st.bootWaitTimer) {
         st.bootWaitTimer = setTimeout(flushDeferredBootGallery, 60);

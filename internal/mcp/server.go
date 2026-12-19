@@ -540,6 +540,41 @@ func (s *Server) handleToolsList() map[string]any {
 			"inputSchema": emptySchema,
 			"_meta":       appOnlyMeta,
 		},
+		{
+			"name":        "studio_store_catalog",
+			"description": "Fetch the official downloadable theme catalog from GitHub Releases (with local cache and offline fallback).",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"force": map[string]any{"type": "boolean"},
+				},
+			},
+			"_meta": appOnlyMeta,
+		},
+		{
+			"name":        "studio_store_install",
+			"description": "Download, SHA-256 verify, validate, and install an official theme pack into the isolated store/themes directory.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"id"},
+				"properties": map[string]any{
+					"id": map[string]any{"type": "string"},
+				},
+			},
+			"_meta": appOnlyMeta,
+		},
+		{
+			"name":        "studio_store_uninstall",
+			"description": "Move an installed official theme pack from store/themes into the OS Recycle Bin without touching user/themes.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"id"},
+				"properties": map[string]any{
+					"id": map[string]any{"type": "string"},
+				},
+			},
+			"_meta": appOnlyMeta,
+		},
 	}
 	return map[string]any{"tools": tools}
 }
@@ -558,6 +593,29 @@ func structuredToolResult(data any, isError bool, textOverride string) callToolR
 		StructuredContent: data,
 		IsError:           isError,
 	}
+}
+
+func collectStudioHooks(snap pane.StudioSnapshot, known map[string]string) map[string]string {
+	return collectStudioHooksForTheme(snap, "", known)
+}
+
+func collectStudioHooksForTheme(snap pane.StudioSnapshot, onlyID string, known map[string]string) map[string]string {
+	hooks := map[string]string{}
+	allowExternalJS := snap.Settings.Config.Modules["customJs"]
+	for _, pack := range snap.Packs {
+		m := pack.Manifest
+		if onlyID != "" && m.ID != onlyID {
+			continue
+		}
+		if !m.HasScene || m.HookRevision == "" || (known != nil && known[m.ID] == m.Source+":"+m.HookRevision) {
+			continue
+		}
+		if m.Source != "builtin" && !allowExternalJS {
+			continue
+		}
+		hooks[m.ID] = pack.HookJS
+	}
+	return hooks
 }
 
 func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()) {
@@ -640,17 +698,7 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		if !changed {
 			return structuredToolResult(map[string]string{"cursor": snap.Cursor}, false, "unchanged"), nil, nil
 		}
-		hooks := map[string]string{}
-		for _, pack := range snap.Packs {
-			m := pack.Manifest
-			if !m.HasScene || m.HookRevision == "" || args.Known[m.ID] == m.Source+":"+m.HookRevision {
-				continue
-			}
-			if m.Source == "user" && !snap.Settings.Config.Modules["customJs"] {
-				continue
-			}
-			hooks[m.ID] = pack.HookJS
-		}
+		hooks := collectStudioHooks(snap, args.Known)
 		// No script source in tool text or in the generic settings endpoint.
 		return structuredToolResult(map[string]any{
 			"cursor": snap.Cursor, "hooks": hooks, "settings": snap.Settings, "themeCss": snap.ThemeCSS, "previewCss": snap.PreviewCSS,
@@ -735,6 +783,67 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 			return structuredToolResult(map[string]any{"ok": false, "path": p, "error": err.Error()}, true, ""), nil, nil
 		}
 		return structuredToolResult(map[string]any{"ok": true, "path": p}, false, ""), nil, nil
+
+	case "studio_store_catalog":
+		var args struct {
+			Force bool `json:"force"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &args)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		res := api.StoreCatalog(ctx, args.Force)
+		return structuredToolResult(res, false, "Studio theme store catalog"), nil, nil
+
+	case "studio_store_install":
+		var args struct {
+			ID    string            `json:"id"`
+			Known map[string]string `json:"known"`
+		}
+		if len(p.Arguments) == 0 || json.Unmarshal(p.Arguments, &args) != nil || strings.TrimSpace(args.ID) == "" {
+			return structuredToolResult(map[string]any{"ok": false, "error": "缺少主题 ID"}, true, ""), nil, nil
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 95*time.Second)
+		defer cancel()
+		inst, snap, cat, err := api.InstallStoreTheme(ctx, args.ID)
+		if err != nil {
+			return structuredToolResult(map[string]any{"ok": false, "id": args.ID, "error": err.Error(), "catalog": cat}, true, ""), nil, nil
+		}
+		hooks := collectStudioHooksForTheme(snap, inst.ID, args.Known)
+		return structuredToolResult(map[string]any{
+			"ok":         true,
+			"id":         inst.ID,
+			"version":    inst.Version,
+			"catalog":    cat,
+			"cursor":     snap.Cursor,
+			"hooks":      hooks,
+			"settings":   snap.Settings,
+			"themeCss":   snap.ThemeCSS,
+			"previewCss": snap.PreviewCSS,
+		}, false, fmt.Sprintf("Installed official theme %s (%s)", inst.ID, inst.Version)), nil, nil
+
+	case "studio_store_uninstall":
+		var args struct {
+			ID string `json:"id"`
+		}
+		if len(p.Arguments) == 0 || json.Unmarshal(p.Arguments, &args) != nil || strings.TrimSpace(args.ID) == "" {
+			return structuredToolResult(map[string]any{"ok": false, "error": "缺少主题 ID"}, true, ""), nil, nil
+		}
+		snap, cat, err := api.UninstallStoreTheme(args.ID)
+		if err != nil {
+			return structuredToolResult(map[string]any{"ok": false, "id": args.ID, "error": err.Error(), "catalog": cat}, true, ""), nil, nil
+		}
+		return structuredToolResult(map[string]any{
+			"ok":         true,
+			"id":         args.ID,
+			"catalog":    cat,
+			"cursor":     snap.Cursor,
+			"hooks":      map[string]string{},
+			"settings":   snap.Settings,
+			"themeCss":   snap.ThemeCSS,
+			"previewCss": snap.PreviewCSS,
+		}, false, fmt.Sprintf("Uninstalled official theme %s", args.ID)), nil, nil
 
 	default:
 		return nil, &rpcError{Code: -32602, Message: "Unknown tool: " + p.Name}, nil

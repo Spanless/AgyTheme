@@ -103,11 +103,13 @@ def run_syntax_check(
         except json.JSONDecodeError as exc:
             violations.append(f"{rel}:{exc.lineno}  [json] {exc.msg}")
 
-    # 3. GitHub Rulesets <-> ci.yml required check context alignment
-    ci_yml = index.root / ".github" / "workflows" / "ci.yml"
+    # 3. GitHub Rulesets <-> workflows required check context alignment
+    workflows_dir = index.root / ".github" / "workflows"
     rulesets_dir = index.root / ".github" / "rulesets"
-    if ci_yml.is_file() and rulesets_dir.is_dir():
-        known_contexts = _extract_workflow_contexts(index.read_text(ci_yml))
+    if workflows_dir.is_dir() and rulesets_dir.is_dir():
+        known_contexts: Set[str] = set()
+        for wf_path in sorted(workflows_dir.glob("*.yml")):
+            known_contexts.update(_extract_workflow_contexts(index.read_text(wf_path)))
         for rs_path in sorted(rulesets_dir.glob("*.json")):
             rel = index.rel(rs_path)
             try:
@@ -121,12 +123,12 @@ def run_syntax_check(
                     ctx_name = check.get("context", "")
                     if ctx_name and ctx_name not in known_contexts:
                         violations.append(
-                            f"{rel}  [ruleset] required check {ctx_name!r} does not match any job in .github/workflows/ci.yml"
+                            f"{rel}  [ruleset] required check {ctx_name!r} does not match any job in .github/workflows/*.yml"
                         )
 
     # 4. JS syntax check (single Node invocation when available)
     need_js = changed_files is None or any(
-        f.startswith(("core/", "tests/")) and f.endswith((".js", ".mjs")) for f in changed_files
+        f.startswith(("core/", "packs/", "tests/")) and f.endswith((".js", ".mjs")) for f in changed_files
     )
     js_checked = 0
     if need_js:
@@ -136,6 +138,7 @@ def run_syntax_check(
                 violations.append("node  [js] node is required (--require-node) to verify JS syntax")
         else:
             hooks = [index.rel(p) for p in index.files_under("core/themes", suffixes=(".js",)) if p.name == "hook.js"]
+            hooks.extend(index.rel(p) for p in index.files_under("packs", suffixes=(".js",)) if p.name == "hook.js")
             runtime_all = index.files_under("core/runtime", suffixes=(".js",))
             standalone: List[str] = []
             runtime_bundle: List[str] = []

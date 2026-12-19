@@ -20,3 +20,16 @@ Thumbs.db
 *.p12
 *.pem
 *.key
+
+# Offline Van Gogh artwork build scratch & generated intermediates
+tools/vangogh/shots/
+tools/vangogh/chrome-profile/
+tools/vangogh/vg_assets.js
+tools/vangogh/art/*_clean.jpg
+tools/vangogh/art/*_one.jpg
+tools/vangogh/art/*_wide.jpg
+tools/vangogh/art/flow_*.json
+!tools/vangogh/art/flow_dark_src.json
+!tools/vangogh/art/flow_light_pb1.json
+tools/vangogh/art/flow_*.webp
+tools/vangogh/art/*_dbg.png

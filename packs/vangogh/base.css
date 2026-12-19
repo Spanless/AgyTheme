@@ -1,0 +1,33 @@
+/* 梵高 (vangogh) — Impasto Brushwork Top Rim on Single-Slab Composer */
+
+html[data-ag-theme="vangogh"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--ag-composer-outer-radius, 13px);
+  border-radius: var(--ag-composer-outer-radius, 13px) var(--ag-composer-outer-radius, 13px) 0 0;
+  background-image: var(--theme-crest-strip, var(--ag-composer-crest-bg));
+  background-size: 100% 5px;
+  background-position: top center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 2;
+}
+
+html[data-ag-theme="vangogh"] :where(#antigravity\.agentSidePanelInputBox)[id] .surface-composer::before {
+  content: none !important;
+}
+
+@scope (html[data-ag-theme="vangogh"] :where(#antigravity\.agentSidePanelInputBox)[id], html[data-ag-theme="vangogh"] .surface-composer) to (
+  [role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"],
+  [data-select-popup], [data-menu-popup], [data-popover-popup],
+  [data-hover-card-popup], [data-tooltip-popup], [data-floating-ui-portal],
+  [data-radix-popper-content-wrapper],
+  .bg-popover, .agy-overlay, .bottom-full, [class*="bottom-full"], [data-lexical-editor="true"]
+) {
+  :scope > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden="true"], [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) {
+    padding-top: 9px !important;
+  }
+}

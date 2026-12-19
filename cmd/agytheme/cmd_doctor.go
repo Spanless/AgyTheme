@@ -204,14 +204,22 @@ func runDoctor(args cliArgs) {
 	})
 	cfgEnabled, cfgAutoRelaunch := readConfigLaunchPrefs(targetDir)
 	launcherPath := installer.FindCdpLauncher(env.Channel)
+	storeThemesDir := filepath.Join(targetDir, "store", "themes")
 	userThemesDir := filepath.Join(targetDir, "user", "themes")
-	themeManifests, themeErrs := bundle.EmbeddedSource().WithUserThemes(userThemesDir, false).ThemeManifestsWithErrors()
+	themeManifests, themeErrs := bundle.EmbeddedSource().
+		WithStoreThemes(storeThemesDir).
+		WithUserThemes(userThemesDir, false).
+		ThemeManifestsWithErrors()
 	builtinCount := 0
+	officialThemeIDs := []string{}
 	userThemeIDs := []string{}
 	for _, m := range themeManifests {
-		if m.Source == "user" {
+		switch m.Source {
+		case "user":
 			userThemeIDs = append(userThemeIDs, m.ID)
-		} else {
+		case "official":
+			officialThemeIDs = append(officialThemeIDs, m.ID)
+		default:
 			builtinCount++
 		}
 	}
@@ -256,8 +264,11 @@ func runDoctor(args cliArgs) {
 			"rollbackAvailable", shared.FileExists(installer.PluginPrevBinary(plugin)),
 		),
 		"themes", ordered(
+			"storeThemesDir", storeThemesDir,
 			"userThemesDir", userThemesDir,
 			"builtinCount", builtinCount,
+			"officialCount", len(officialThemeIDs),
+			"officialThemes", officialThemeIDs,
 			"userCount", len(userThemeIDs),
 			"userThemes", userThemeIDs,
 			"errors", themeErrs,

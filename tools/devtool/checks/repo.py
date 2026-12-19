@@ -15,6 +15,7 @@ ALLOWED_ROOT_ENTRIES: Set[str] = {
     "cmd/",
     "core/",
     "internal/",
+    "packs/",
     "references/",
     "schemas/",
     "tests/",
@@ -44,7 +45,7 @@ ALLOWED_ROOT_ENTRIES: Set[str] = {
 _ALLOWED_ROOT_LOWER = {item.lower() for item in ALLOWED_ROOT_ENTRIES}
 
 _BINARY_EXTS = {
-    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".icns", ".bmp",
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".ico", ".icns", ".bmp",
     ".ttf", ".ttc", ".otf", ".woff", ".woff2", ".eot",
     ".zip", ".tar", ".gz", ".xz", ".7z", ".pdf",
     ".exe", ".dll", ".so", ".dylib", ".a", ".o", ".obj", ".pyc", ".pyo",

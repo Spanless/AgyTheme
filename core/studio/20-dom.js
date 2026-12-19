@@ -22,6 +22,9 @@
           renderGallery();
         }
       }
+      if (typeof renderStoreSection === 'function') {
+        renderStoreSection();
+      }
       if (typeof renderThemeBackdropSection === 'function') {
         renderThemeBackdropSection();
       }
@@ -124,6 +127,7 @@
     st.themeCssPendingId = id;
     callBackend('studio_get_theme_css', { theme: id })
       .then((res) => {
+        if (st.disposed) return;
         const css = res && typeof res.css === 'string' ? res.css : typeof res === 'string' ? res : '';
         const resolved = res && typeof res.theme === 'string' && res.theme.trim() ? res.theme.trim() : id;
         if (typeof css === 'string' && css.trim() && !isHostCraftCss(css)) {
@@ -152,7 +156,7 @@
         }
       })
       .catch(() => {
-        if (seq !== st.themeCssReqSeq || st.activeTheme !== id) return;
+        if (st.disposed || seq !== st.themeCssReqSeq || st.activeTheme !== id) return;
         if (safeFallback) {
           setThemePackStyle(safeFallback);
         }
@@ -168,6 +172,16 @@
     if (st.rollbackTimer) {
       clearTimeout(st.rollbackTimer);
       st.rollbackTimer = 0;
+    }
+    const hadUninstallConfirm = Boolean(st.storeUninstallConfirmId);
+    st.storeUninstallConfirmId = '';
+    if (st.storeUninstallTimer) {
+      clearTimeout(st.storeUninstallTimer);
+      st.storeUninstallTimer = 0;
+    }
+    if (hadUninstallConfirm) {
+      st.themesSig = '';
+      st.galleryDirty = true;
     }
   }
 
@@ -189,8 +203,17 @@
 
   function setTab(nextTab, skipRefresh) {
     const tab = nextTab === 'settings' ? 'settings' : 'gallery';
+    const prevTab = st.tab;
     st.tab = tab;
-    if (tab !== 'gallery') StudioSceneEngine.stopHover();
+    if (prevTab !== tab) {
+      clearConfirmTimers();
+    }
+    if (tab !== 'gallery') {
+      StudioSceneEngine.stopHover();
+      if (typeof cancelLazyStoreCatalog === 'function') {
+        cancelLazyStoreCatalog();
+      }
+    }
     if (tab !== 'settings' && typeof closeBackdropPreview === 'function') {
       closeBackdropPreview(true);
     }
@@ -234,12 +257,14 @@
       } else {
         StudioSceneEngine.resumeQueue();
       }
+      if (st.bootReady && typeof scheduleLazyStoreCatalog === 'function') {
+        scheduleLazyStoreCatalog();
+      }
       if (!skipRefresh) {
         studioSync.refresh();
       }
     }
     if (onSettings) {
-      clearConfirmTimers();
       try {
         renderSettings();
       } catch (e) {}
@@ -296,6 +321,12 @@
       }
       notice.hidden = !(themeOff || (st.settingsLoaded && cdpDisconnected));
     }
+    const cjsNotice = dom.customJsNotice || byId('ag-st-customjs-notice');
+    if (cjsNotice) {
+      const customJsOff = Boolean(s && s.config && s.config.modules && s.config.modules.customJs === false);
+      const hasBlocked = Array.isArray(st.themes) && st.themes.some((t) => t && t.hasBlockedScene);
+      cjsNotice.hidden = !(st.settingsLoaded && customJsOff && hasBlocked);
+    }
     const errBanner = dom.themeErrorsBanner || byId('ag-st-theme-errors');
     if (errBanner) {
       const errs = s && Array.isArray(s.themeErrors) ? s.themeErrors : [];
@@ -304,8 +335,8 @@
       } else {
         errBanner.hidden = false;
         if (dom.themeErrorsTitle) {
-          dom.themeErrorsTitle.textContent =
-            errs.length === 1 ? '1 个自定义主题加载失败' : errs.length + ' 个自定义主题加载失败';
+          const noun = resolveThemeErrorsNoun(errs);
+          dom.themeErrorsTitle.textContent = errs.length + ' 个' + noun + '加载失败';
         }
         if (dom.themeErrorsList) {
           clearChildren(dom.themeErrorsList);
@@ -636,10 +667,58 @@
     themeErrorsBanner.appendChild(themeErrorsDirBtn);
     galleryPanel.appendChild(themeErrorsBanner);
 
+    const customJsNotice = createEl('div', 'ag-st-notice');
+    customJsNotice.id = 'ag-st-customjs-notice';
+    customJsNotice.hidden = true;
+    const customJsNoticeText = createEl(
+      'span',
+      '',
+      '「自定义脚本」当前已关闭，已安装的扩展主题仅生效配色，动态背景暂未启用'
+    );
+    customJsNotice.appendChild(customJsNoticeText);
+    const customJsEnableBtn = createEl('button', 'ag-st-text-btn', '开启自定义脚本');
+    customJsEnableBtn.id = 'ag-st-customjs-enable-btn';
+    customJsEnableBtn.type = 'button';
+    customJsNotice.appendChild(customJsEnableBtn);
+    galleryPanel.appendChild(customJsNotice);
+
     const grid = createEl('div', 'ag-st-grid');
     grid.id = 'ag-st-grid';
     renderGalleryLoading(grid);
     galleryPanel.appendChild(grid);
+
+    // Official Theme Store section (async GitHub Release catalog, isolated from built-ins & user/themes)
+    const storeSec = createEl('section', 'ag-st-store-sec');
+    storeSec.id = 'ag-st-store-sec';
+    storeSec.setAttribute('aria-label', '官方扩展主题');
+
+    const storeHead = createEl('div', 'ag-st-store-head');
+    const storeHeadLeft = createEl('div', 'ag-st-store-head-left');
+    storeHeadLeft.appendChild(createEl('h2', 'ag-st-store-title', '官方扩展主题'));
+    const storeSummary = createEl('span', 'ag-st-store-summary', '按需下载 · 独立目录安装');
+    storeSummary.id = 'ag-st-store-summary';
+    storeHeadLeft.appendChild(storeSummary);
+    storeHead.appendChild(storeHeadLeft);
+
+    const storeRefreshBtn = createEl('button', 'ag-st-store-refresh', '刷新');
+    storeRefreshBtn.id = 'ag-st-store-refresh';
+    storeRefreshBtn.type = 'button';
+    storeRefreshBtn.setAttribute('aria-busy', 'false');
+    storeHead.appendChild(storeRefreshBtn);
+    storeSec.appendChild(storeHead);
+
+    const storeStatus = createEl('div', 'ag-st-store-status');
+    storeStatus.id = 'ag-st-store-status';
+    storeStatus.setAttribute('role', 'status');
+    storeStatus.setAttribute('aria-live', 'polite');
+    storeStatus.hidden = true;
+    storeSec.appendChild(storeStatus);
+
+    const storeGrid = createEl('div', 'ag-st-grid ag-st-store-grid');
+    storeGrid.id = 'ag-st-store-grid';
+    storeSec.appendChild(storeGrid);
+
+    galleryPanel.appendChild(storeSec);
 
     // Panel 2: Control Panel Settings
     const settingsPanel = createEl('section', 'ag-st-panel');
@@ -1382,6 +1461,13 @@
     dom.secMods = secMods;
     dom.scroller = scroller;
     dom.grid = grid;
+    dom.customJsNotice = customJsNotice;
+    dom.customJsEnableBtn = customJsEnableBtn;
+    dom.storeSec = storeSec;
+    dom.storeSummary = storeSummary;
+    dom.storeStatus = storeStatus;
+    dom.storeGrid = storeGrid;
+    dom.storeRefreshBtn = storeRefreshBtn;
     dom.segRows = [];
     document.querySelectorAll('[data-set-seg]').forEach((seg) => {
       dom.segRows.push({

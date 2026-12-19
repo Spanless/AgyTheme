@@ -5,6 +5,7 @@ package daemon
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -28,8 +29,27 @@ var darwinWatchedFiles = [...]string{
 	"hook.js",
 }
 
-// startConfigWatcher watches directories and known config files via macOS kqueue (EVFILT_VNODE)
-// so both atomic renames and in-place edits trigger Sync immediately without tight polling.
+func isIgnoredWatchDirName(name string) bool {
+	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")
+}
+
+func darwinFDMatchesPath(fd int, p string) bool {
+	var fst, lst unix.Stat_t
+	if unix.Fstat(fd, &fst) != nil {
+		return false
+	}
+	if unix.Lstat(p, &lst) != nil {
+		return false
+	}
+	if lst.Mode&unix.S_IFMT == unix.S_IFLNK {
+		return false
+	}
+	return fst.Dev == lst.Dev && fst.Ino == lst.Ino
+}
+
+// startConfigWatcher watches directories and known config/pack files via macOS kqueue (EVFILT_VNODE)
+// so atomic renames, MoveToTrash uninstalls, and in-place edits trigger Sync immediately without
+// leaking open vnode descriptors into ~/.Trash.
 func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (func(), bool) {
 	const vnodeMask = unix.NOTE_WRITE |
 		unix.NOTE_EXTEND |
@@ -54,11 +74,37 @@ func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (f
 	_ = unix.SetNonblock(stopPipe[0], true)
 	_ = unix.SetNonblock(stopPipe[1], true)
 
-	seen := map[string]bool{}
 	dirFDs := map[int]string{}
 	dirToFD := map[string]int{}
 	fileFDs := map[string]int{} // path -> fd
 	fdToFile := map[int]string{}
+
+	closeChildWatches := func(dirPath string) {
+		prefix := filepath.Clean(dirPath) + string(filepath.Separator)
+		for p, cfd := range fileFDs {
+			if strings.HasPrefix(p, prefix) {
+				delete(fileFDs, p)
+				delete(fdToFile, cfd)
+				_ = unix.Close(cfd)
+			}
+		}
+		for d, dfd := range dirToFD {
+			if strings.HasPrefix(d, prefix) {
+				delete(dirToFD, d)
+				delete(dirFDs, dfd)
+				_ = unix.Close(dfd)
+			}
+		}
+	}
+
+	closeDirWatch := func(dirPath string, fd int) {
+		delete(dirFDs, fd)
+		if curFD, ok := dirToFD[dirPath]; ok && curFD == fd {
+			delete(dirToFD, dirPath)
+		}
+		_ = unix.Close(fd)
+		closeChildWatches(dirPath)
+	}
 
 	registerFD := func(fd int, filter int16, fflags uint32) error {
 		ev := unix.Kevent_t{
@@ -78,19 +124,27 @@ func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (f
 		return func() {}, false
 	}
 
-	watchDir := func(dir string) bool {
-		if dir == "" {
+	watchDir := func(rawDir string) bool {
+		if strings.TrimSpace(rawDir) == "" {
 			return false
 		}
-		if _, exists := dirToFD[dir]; exists {
-			return true
+		dir := filepath.Clean(rawDir)
+		if existingFD, exists := dirToFD[dir]; exists {
+			if darwinFDMatchesPath(existingFD, dir) {
+				return true
+			}
+			closeDirWatch(dir, existingFD)
 		}
-		fi, statErr := os.Stat(dir)
-		if statErr != nil || !fi.IsDir() {
+		fi, statErr := os.Lstat(dir)
+		if statErr != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
 			return false
 		}
 		fd, oErr := unix.Open(dir, unix.O_EVTONLY|unix.O_CLOEXEC, 0)
 		if oErr != nil {
+			return false
+		}
+		if !darwinFDMatchesPath(fd, dir) {
+			_ = unix.Close(fd)
 			return false
 		}
 		if kErr := registerFD(fd, unix.EVFILT_VNODE, vnodeMask); kErr != nil {
@@ -102,8 +156,13 @@ func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (f
 		return true
 	}
 
-	for _, dir := range dirs {
-		if dir == "" || seen[dir] {
+	seen := map[string]bool{}
+	for _, rawDir := range dirs {
+		if strings.TrimSpace(rawDir) == "" {
+			continue
+		}
+		dir := filepath.Clean(rawDir)
+		if seen[dir] {
 			continue
 		}
 		seen[dir] = true
@@ -131,22 +190,46 @@ func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (f
 		watchedNames = append(watchedNames, name)
 	}
 
-	// Watch requested directories (including user/ created after startup), known config files,
-	// and user/themes/<id>/ folders directly, because kqueue directory vnodes do not fire on in-place file writes.
+	// Watch requested directories (including user/ and store/themes/<id>/ created after startup)
+	// and known config/pack files directly, evicting any FDs whose path inode changed or moved to Trash.
 	syncFileWatches := func() {
-		for _, dir := range dirs {
+		for dirPath, fd := range dirToFD {
+			if !darwinFDMatchesPath(fd, dirPath) {
+				closeDirWatch(dirPath, fd)
+			}
+		}
+		for _, rawDir := range dirs {
+			if strings.TrimSpace(rawDir) == "" {
+				continue
+			}
+			dir := filepath.Clean(rawDir)
 			watchDir(dir)
-			if filepath.Base(filepath.Clean(dir)) == "user" {
-				themesRoot := filepath.Join(dir, "themes")
-				if watchDir(themesRoot) {
-					if subs, rErr := os.ReadDir(themesRoot); rErr == nil {
-						for _, e := range subs {
-							if e.IsDir() {
-								watchDir(filepath.Join(themesRoot, e.Name()))
-							}
+			base := filepath.Base(dir)
+			themesRoot := ""
+			switch base {
+			case "themes":
+				themesRoot = dir
+			case "user", "store":
+				themesRoot = filepath.Join(dir, "themes")
+			}
+			if themesRoot != "" && watchDir(themesRoot) {
+				if subs, rErr := os.ReadDir(themesRoot); rErr == nil {
+					for _, e := range subs {
+						name := e.Name()
+						if isIgnoredWatchDirName(name) || !e.IsDir() {
+							continue
 						}
+						watchDir(filepath.Join(themesRoot, name))
 					}
 				}
+			}
+		}
+		for p, fd := range fileFDs {
+			_, parentWatched := dirToFD[filepath.Dir(p)]
+			if !parentWatched || !darwinFDMatchesPath(fd, p) {
+				delete(fileFDs, p)
+				delete(fdToFile, fd)
+				_ = unix.Close(fd)
 			}
 		}
 		for dir := range dirToFD {
@@ -155,8 +238,16 @@ func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (f
 				if _, already := fileFDs[p]; already {
 					continue
 				}
+				fi, lErr := os.Lstat(p)
+				if lErr != nil || !fi.Mode().IsRegular() {
+					continue
+				}
 				fd, oErr := unix.Open(p, unix.O_EVTONLY|unix.O_CLOEXEC, 0)
 				if oErr != nil {
+					continue
+				}
+				if !darwinFDMatchesPath(fd, p) {
+					_ = unix.Close(fd)
 					continue
 				}
 				if kErr := registerFD(fd, unix.EVFILT_VNODE, vnodeMask); kErr != nil {
@@ -227,11 +318,7 @@ func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (f
 				gotEvent = true
 				if dirPath, isDir := dirFDs[fd]; isDir {
 					if ev.Fflags&(unix.NOTE_DELETE|unix.NOTE_RENAME) != 0 {
-						delete(dirFDs, fd)
-						if curFD, ok := dirToFD[dirPath]; ok && curFD == fd {
-							delete(dirToFD, dirPath)
-						}
-						_ = unix.Close(fd)
+						closeDirWatch(dirPath, fd)
 					}
 					needResync = true
 				} else if p, isFile := fdToFile[fd]; isFile && (ev.Fflags&(unix.NOTE_DELETE|unix.NOTE_RENAME) != 0) {

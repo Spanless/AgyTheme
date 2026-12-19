@@ -30,7 +30,7 @@ func stripComments(src string) string {
 func TestSharedLayersHaveNoHardcodedThemeIDs(t *testing.T) {
 	root := repoRoot(t)
 	concreteIDs := []*regexp.Regexp{
-		regexp.MustCompile(`(?i)\b(?:washi|eclipse|monolith)\b`),
+		regexp.MustCompile(`(?i)\b(?:washi|eclipse|monolith|vangogh)\b`),
 		regexp.MustCompile(`data-(?:ag-theme|scene-theme)\s*=\s*["']classic["']`),
 		regexp.MustCompile(`(?:===|!==|==|!=)\s*["']classic["']`),
 		regexp.MustCompile(`["']classic["']\s*(?:===|!==|==|!=)`),

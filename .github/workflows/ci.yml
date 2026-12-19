@@ -10,7 +10,7 @@ name: CI
 #   SHA256SUMS, and atomically publishes GitHub Release vX.Y.Z.
 on:
   pull_request:
-    branches: [master, dev]
+    branches: [master, dev, themes]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [master, dev]
@@ -80,6 +80,11 @@ jobs:
         if: steps.classify.outputs.run_package == 'true'
         shell: bash
         run: python3 dev.py package --no-sign --out "$RUNNER_TEMP/pkg-check"
+
+      - name: Rehearse official theme packages
+        if: steps.classify.outputs.run_package == 'true'
+        shell: bash
+        run: python3 dev.py package-themes --out "$RUNNER_TEMP/theme-pkg-check"
 
   # Required status check for dev -> master pull requests (.github/rulesets/master-branch.json).
   version:
