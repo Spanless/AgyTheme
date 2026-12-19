@@ -1,4 +1,4 @@
-"""Release version gate: assets.go SemVer, optional CHANGELOG.md, and origin tag ordering."""
+"""Release version gate: assets.go SemVer, mandatory bilingual CHANGELOG.md, and origin tag ordering."""
 
 from __future__ import annotations
 
@@ -10,9 +10,19 @@ from typing import Dict, List, Mapping, Optional, Tuple
 from devtool.checks import CheckResult, RepoIndex
 from devtool.context import ASSETS_VER_RE, SEMVER_RE, git, semver_key
 
+BILINGUAL_CATEGORY_HEADINGS: Tuple[str, ...] = (
+    "### 新增 / Added",
+    "### 修复 / Fixed",
+    "### 调整 / Changed",
+    "### 移除 / Removed",
+)
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+_ASCII_LETTER_RE = re.compile(r"[A-Za-z]")
+_GITHUB_AUTO_DUMP_MARKERS: Tuple[str, ...] = ("## What's Changed", "**Full Changelog**:")
+
 
 def _extract_changelog_section(lines: List[str], pattern: re.Pattern[str]) -> Optional[List[str]]:
-    headings = [i for i, line in enumerate(lines) if line.startswith("## ")]
+    headings = [i for i, line in enumerate(lines) if line.startswith("## [")]
     for pos, idx in enumerate(headings):
         if not pattern.match(lines[idx]):
             continue
@@ -87,11 +97,14 @@ def run_version_check(
     if not SEMVER_RE.match(version):
         return CheckResult("version", False, f"VERSION_FAIL: '{version}' in assets.go is not valid SemVer (X.Y.Z)")
 
-    # Optional CHANGELOG.md validation when present
+    # Mandatory bilingual CHANGELOG.md validation
     changelog_path = index.root / "CHANGELOG.md"
     notes: Optional[List[str]] = None
-    if changelog_path.is_file():
-        changelog_lines = index.read_text(changelog_path).splitlines()
+    if not changelog_path.is_file():
+        violations.append("CHANGELOG.md: file is required")
+    else:
+        changelog_text = index.read_text(changelog_path)
+        changelog_lines = changelog_text.splitlines()
         unreleased = _extract_changelog_section(changelog_lines, re.compile(r"^## \[Unreleased\]"))
         if unreleased is not None and any(line.strip() for line in unreleased):
             violations.append(
@@ -102,6 +115,25 @@ def run_version_check(
             violations.append(f"CHANGELOG.md: missing ## [{version}] section")
         elif not any(line.strip() for line in notes):
             violations.append(f"CHANGELOG.md: ## [{version}] section is empty")
+        else:
+            section_text = "\n".join(notes)
+            for marker in _GITHUB_AUTO_DUMP_MARKERS:
+                if marker in section_text:
+                    violations.append(
+                        f"CHANGELOG.md: ## [{version}] must not contain raw GitHub auto-generated dump marker `{marker}`"
+                    )
+            has_bilingual_cat = any(line.strip() in BILINGUAL_CATEGORY_HEADINGS for line in notes)
+            if not has_bilingual_cat:
+                allowed_cats = ", ".join(BILINGUAL_CATEGORY_HEADINGS)
+                violations.append(
+                    f"CHANGELOG.md: ## [{version}] must contain at least one bilingual category heading ({allowed_cats})"
+                )
+            body_lines = [line for line in notes if line.strip() and not line.lstrip().startswith("#")]
+            body_text = "\n".join(body_lines)
+            if not _CJK_RE.search(body_text) or not _ASCII_LETTER_RE.search(body_text):
+                violations.append(
+                    f"CHANGELOG.md: ## [{version}] entries must be bilingual (contain both Chinese CJK characters and English ASCII letters)"
+                )
 
     # Remote tag monotonicity & duplicate commit guard (shallow-clone safe)
     if check_origin_tags:

@@ -397,7 +397,7 @@ func (s *Server) handleToolsList() map[string]any {
 				"properties": map[string]any{
 					"tab": map[string]any{
 						"type":        "string",
-						"enum":        []string{"gallery", "stats", "settings"},
+						"enum":        []string{"gallery", "stats", "settings", "changelog"},
 						"description": "Optional initial tab to open.",
 					},
 				},
@@ -506,6 +506,17 @@ func (s *Server) handleToolsList() map[string]any {
 			"description": "Read current AgyTheme update progress and status.",
 			"inputSchema": emptySchema,
 			"_meta":       appOnlyMeta,
+		},
+		{
+			"name":        "studio_releases",
+			"description": "List AgyTheme release history and bilingual release notes merged across GitHub Releases and embedded CHANGELOG.md.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"force": map[string]any{"type": "boolean"},
+				},
+			},
+			"_meta": appOnlyMeta,
 		},
 		{
 			"name":        "studio_rollback",
@@ -666,6 +677,8 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 			tab = "settings"
 		case "stats":
 			tab = "stats"
+		case "changelog":
+			tab = "changelog"
 		}
 		snap := api.ReadStudioSnapshot()
 		payload := map[string]any{
@@ -763,6 +776,18 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		}
 		st := api.Updater.Status()
 		return structuredToolResult(st, false, ""), nil, s.afterUpdateStatus(st)
+
+	case "studio_releases":
+		var args struct {
+			Force bool `json:"force"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &args)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		res := api.ListReleases(ctx, args.Force)
+		return structuredToolResult(res, false, "Studio release history"), nil, nil
 
 	case "studio_rollback":
 		if api.Updater == nil {

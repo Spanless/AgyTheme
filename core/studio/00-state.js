@@ -78,7 +78,19 @@
     storeBusyIds: Object.create(null),
     storeUninstallConfirmId: '',
     storeUninstallTimer: 0,
-    storeCardModes: Object.create(null)
+    storeCardModes: Object.create(null),
+    releases: [],
+    releasesLoaded: false,
+    releasesLoading: false,
+    releasesError: '',
+    releasesStale: false,
+    releasesCachedAt: 0,
+    releasesReqSeq: 0,
+    passiveReleasesTimer: 0,
+    passiveReleasesScheduled: false,
+    updModalOpen: false,
+    updModalNotesSig: '',
+    updModalFocusPrev: null
   };
 
   const BACKDROP_STYLE_ITEMS = [
@@ -289,7 +301,12 @@
       data &&
       data.stale === true &&
       Array.isArray(data.themes);
-    if ((res && res.isError) || (dataErr && !isUpdaterStatus && !isStaleCatalog)) {
+    const isStaleReleases =
+      toolName === 'studio_releases' &&
+      data &&
+      Array.isArray(data.releases) &&
+      (data.stale === true || data.releases.length > 0);
+    if ((res && res.isError) || (dataErr && !isUpdaterStatus && !isStaleCatalog && !isStaleReleases)) {
       const err = new Error(dataErr || rawText || '请求失败');
       err.data = data;
       throw err;
@@ -313,6 +330,23 @@
   function fmtVer(v) {
     const s = String(v || '').trim().replace(/^v/i, '');
     return s ? 'v' + s : 'v--';
+  }
+
+  function readBootMetaVersion() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return '';
+    const m = document.querySelector('meta[name="ag-version"]');
+    return m && typeof m.getAttribute === 'function' ? String(m.getAttribute('content') || '').trim() : '';
+  }
+
+  function resolveStudioCurrentVersion() {
+    const s = st.settings;
+    const u = (s && s.update) || {};
+    return (
+      (typeof u.currentVersion === 'string' && u.currentVersion.trim()) ||
+      (s && typeof s.version === 'string' && s.version.trim()) ||
+      readBootMetaVersion() ||
+      ''
+    );
   }
 
   function hashString(str) {
@@ -433,6 +467,33 @@
     galleryPanel: null,
     statsPanel: null,
     settingsPanel: null,
+    changelogPanel: null,
+    topRight: null,
+    topVerBtn: null,
+    topUpdBtn: null,
+    topUpdDot: null,
+    topUpdText: null,
+    topCheckBtn: null,
+    topCheckLabel: null,
+    clMetaPill: null,
+    clRefreshBtn: null,
+    clRefreshLabel: null,
+    clList: null,
+    updModal: null,
+    updModalDialog: null,
+    updModalTag: null,
+    updModalTitle: null,
+    updModalDate: null,
+    updModalCloseBtn: null,
+    updModalBody: null,
+    updModalNotes: null,
+    updModalProgWrap: null,
+    updModalProgBar: null,
+    updModalProgMsg: null,
+    updModalProgPct: null,
+    updModalAllBtn: null,
+    updModalLaterBtn: null,
+    updModalApplyBtn: null,
     secDisplay: null,
     secMods: null,
     scroller: null,

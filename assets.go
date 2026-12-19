@@ -22,3 +22,6 @@ var PluginSkillRefs embed.FS
 
 //go:embed assets/plugin/logo.svg
 var PluginLogo []byte
+
+//go:embed CHANGELOG.md
+var EmbeddedChangelog []byte

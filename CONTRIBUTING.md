@@ -21,7 +21,15 @@ python dev.py package-themes    # Rehearse official theme pack zips + themes-cat
 ```
 
 - Enable opt-in local Git hooks with `git config core.hooksPath .githooks`.
-- App release preparation (maintainers): bump `var Version` in `assets.go` on `dev`, verify `python dev.py check --version` prints `VERSION_OK`, then open a merge PR `dev` -> `master`.
+- **Changelog & release notes standard (`CHANGELOG.md`)**:
+  - Root [CHANGELOG.md](CHANGELOG.md) (`# Changelog / 更新日志`) is mandatory and embedded into the binary; `python dev.py check --version` enforces it and `python dev.py release` publishes `--notes-file` extracted directly from `## [X.Y.Z]` (never falling back to `--generate-notes` or raw GitHub `## What's Changed` / `**Full Changelog**:` dumps).
+  - Use `## [X.Y.Z] - YYYY-MM-DD` version headings (leave no pending items under `## [Unreleased]` when releasing) and bilingual category headings: `### 新增 / Added`, `### 修复 / Fixed` (plus `### 调整 / Changed` or `### 移除 / Removed` only when needed).
+  - Write each bullet as a concise Chinese + English two-line pair stating **only** user-visible additions or fixes in plain, crisp sentences—no internal technical jargon, no architectural implementation explanations, and no marketing or self-praise adjectives:
+    ```markdown
+    - 简短一句话说明新增了什么功能或修复了什么问题
+      Concise one-sentence summary of what was added or fixed.
+    ```
+- App release preparation (maintainers): add the `## [X.Y.Z] - YYYY-MM-DD` bilingual section in `CHANGELOG.md`, bump `var Version` in `assets.go` on `dev`, verify `python dev.py check --version` prints `VERSION_OK`, then open a merge PR `dev` -> `master`.
 - Official theme store release (maintainers): bump `packs/<id>/theme.json` `version` + `packs/release.json` (`packages` and `targets`), verify `python dev.py check-themes --base origin/themes` passes, then open a PR targeting `themes`.
 - Security vulnerabilities must be reported privately via [SECURITY.md](SECURITY.md).
 - By submitting a pull request you agree to license your contribution under the [MIT License](LICENSE).

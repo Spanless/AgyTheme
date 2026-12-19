@@ -790,4 +790,9 @@ func TestMetricsOneShotPreservesActiveStreams(t *testing.T) {
 	if fallbackCid != "cid-fallback" {
 		t.Fatalf("expected fallback WatchCid(cid-fallback), got %q", fallbackCid)
 	}
+
+	rel := fallbackAPI.ListReleases(context.Background(), false)
+	if len(rel.Releases) < 6 || rel.Releases[0].Version != "0.4.1" || !rel.Releases[0].IsCurrent {
+		t.Fatalf("expected embedded changelog fallback when Updater is nil, got %+v", rel)
+	}
 }
