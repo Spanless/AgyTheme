@@ -49,8 +49,14 @@
   --st-warn-soft: color-mix(in srgb, var(--st-warn) 12%, transparent);
   --st-err: var(--error, var(--color-text-danger, #DC2626));
   --st-err-fg: color-mix(in srgb, var(--st-err) 70%, var(--st-ink));
+  --st-err-soft: color-mix(in srgb, var(--st-err) 12%, transparent);
   --st-ok: var(--success, var(--color-text-success, #059669));
   --st-ok-soft: color-mix(in srgb, var(--st-ok) 12%, transparent);
+  --st-info-fg: var(--st-tt-fresh);
+  --st-info-soft: color-mix(in srgb, var(--st-tt-fresh) 12%, transparent);
+  --st-modal-scrim: rgba(12, 14, 18, 0.36);
+  --st-modal-bg: var(--ag-studio-elevated, var(--st-card-bg));
+  --st-modal-shadow: 0 24px 64px -12px rgba(12, 14, 18, 0.24), 0 6px 20px -4px rgba(12, 14, 18, 0.10);
   --st-tt-cache: var(--ag-studio-tt-cache, #046C4E);
   --st-tt-fresh: var(--ag-studio-tt-fresh, #165BC9);
   --st-tt-think: var(--ag-studio-tt-think, #7C3AED);
@@ -133,8 +139,14 @@ html[data-theme="dark"] {
   --st-warn-soft: color-mix(in srgb, var(--st-warn) 14%, transparent);
   --st-err: var(--error, var(--color-text-danger, #F06A6A));
   --st-err-fg: color-mix(in srgb, var(--st-err) 86%, var(--st-ink));
+  --st-err-soft: color-mix(in srgb, var(--st-err) 15%, transparent);
   --st-ok: var(--success, var(--color-text-success, #34D399));
   --st-ok-soft: color-mix(in srgb, var(--st-ok) 15%, transparent);
+  --st-info-fg: var(--st-tt-fresh);
+  --st-info-soft: color-mix(in srgb, var(--st-tt-fresh) 16%, transparent);
+  --st-modal-scrim: rgba(4, 5, 8, 0.58);
+  --st-modal-bg: color-mix(in srgb, var(--st-card-bg) 74%, var(--st-elevated));
+  --st-modal-shadow: 0 28px 72px -12px rgba(0, 0, 0, 0.64), 0 8px 24px -4px rgba(0, 0, 0, 0.42);
   --st-tt-cache: var(--ag-studio-tt-cache, #34D399);
   --st-tt-fresh: var(--ag-studio-tt-fresh, #6EA4FF);
   --st-tt-think: var(--ag-studio-tt-think, #A78BFA);
@@ -358,7 +370,8 @@ button:focus-visible,
   display: none !important;
 }
 
-#ag-st-panel-gallery {
+#ag-st-panel-gallery,
+#ag-st-panel-changelog {
   max-width: var(--st-max-w);
   margin: 0 auto;
   padding: clamp(20px, 2.8vw, 32px) var(--st-pad-x) clamp(36px, 4.5vw, 56px);

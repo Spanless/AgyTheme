@@ -21,6 +21,7 @@ STUDIO_BUNDLE_ORDER = (
     "core/studio/30-gallery.js",
     "core/studio/35-stats.js",
     "core/studio/40-settings.js",
+    "core/studio/42-changelog.js",
     "core/studio/50-boot.js",
 )
 

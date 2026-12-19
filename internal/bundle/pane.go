@@ -14,7 +14,7 @@ var (
 	paneStyles       = []string{"styles/30-telemetry.css", "pane/dock.css", "pane/pane.css"}
 	paneScripts      = []string{"runtime/45-telemetry-render.js", "pane/dock-render.js", "pane/pane.js"}
 	paneAssets       = append(append([]string{}, paneStyles...), paneScripts...)
-	studioStyles     = []string{"studio/00-tokens.css", "studio/10-gallery.css", "studio/20-settings.css", "studio/30-stats.css"}
+	studioStyles     = []string{"studio/00-tokens.css", "studio/10-gallery.css", "studio/20-settings.css", "studio/30-stats.css", "studio/42-changelog.css"}
 	studioMCPScripts = []string{
 		"studio/mcp-app-sdk.js",
 		"runtime/23-live-scene-gl.js",
@@ -25,6 +25,7 @@ var (
 		"studio/30-gallery.js",
 		"studio/35-stats.js",
 		"studio/40-settings.js",
+		"studio/42-changelog.js",
 		"studio/50-boot.js",
 	}
 	studioMCPAssets = append(append([]string{}, studioStyles...), studioMCPScripts...)
