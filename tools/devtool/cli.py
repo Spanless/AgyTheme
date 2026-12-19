@@ -195,7 +195,19 @@ def _dispatch(ctx: DevContext, args: argparse.Namespace) -> int:
     return 2
 
 
+def _configure_utf8_stdio() -> None:
+    """Ensure UTF-8 stdout/stderr on Windows pipes/codepages without breaking non-reconfigurable streams."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
+
+
 def main(argv: Sequence[str], repo_root: Path) -> int:
+    _configure_utf8_stdio()
     parser = _build_parser()
     if not argv or argv[0] in ("help", "-h", "--help"):
         parser.print_help()

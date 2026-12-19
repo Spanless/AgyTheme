@@ -10,24 +10,24 @@
 
 ## 完整重编流程
 
-在 `tools/vangogh/` 下按顺序执行（中间产物已列入 `.gitignore`；各脚本传 `--debug` 才会在 `shots/` 输出调试掩码）：
+在仓库根目录按顺序执行（所有中间产物输出至已忽略的 `.dev/tmp/vangogh/`，不污染 `tools/vangogh/`；各脚本传 `--debug` 才会在 `.dev/debug/vangogh/` 输出调试掩码）：
 
 ```bash
 # 1. 浅色：克隆修补移除原画静态乌鸦（改为着色器活乌鸦），内存中合成稻草人并单次外扩 + 提亮天空
-python remove_crows.py art/crows_gap.jpg art/crows_clean.jpg
-python compose_one.py light art/src/crows_one_a_1797511391890.jpg art/src/scarecrow_a_v2_1797505788537.jpg
-python crows_grade.py art/crows_one.jpg art/crows_wide.jpg 0.70 0.30
+python tools/vangogh/remove_crows.py
+python tools/vangogh/compose_one.py light tools/vangogh/art/src/crows_one_a_1797511391890.jpg tools/vangogh/art/src/scarecrow_a_v2_1797505788537.jpg
+python tools/vangogh/crows_grade.py .dev/tmp/vangogh/crows_one.jpg .dev/tmp/vangogh/crows_wide.jpg 0.70 0.30
 
 # 2. 深色：内存中裁去未上色画布边 (64, 24, 3768, 3009) 并单次外扩为 16:9
-python compose_one.py dark art/src/starry_one_a_1797511445341.jpg
+python tools/vangogh/compose_one.py dark tools/vangogh/art/src/starry_one_a_1797511445341.jpg
 
 # 3. 生成笔触结构张量流场图并编码内嵌资产 (AVIF q=72/66 + 无损 WebP)
-python make_flow.py art/flow_dark.json art/starry_wide.jpg art/flow_dark.webp
-python make_flow.py art/flow_light.json art/crows_wide.jpg art/flow_light.webp
-python build_assets.py 72 66
+python tools/vangogh/make_flow.py .dev/tmp/vangogh/flow_dark.json .dev/tmp/vangogh/starry_wide.jpg .dev/tmp/vangogh/flow_dark.webp
+python tools/vangogh/make_flow.py .dev/tmp/vangogh/flow_light.json .dev/tmp/vangogh/crows_wide.jpg .dev/tmp/vangogh/flow_light.webp
+python tools/vangogh/build_assets.py 72 66
 
-# 4. 组装 packs/vangogh/hook.js（若本地无 vg_assets.js，自动复用现有 hook.js 内嵌的 VG_ASSETS）
-python assemble_living.py
+# 4. 组装 packs/vangogh/hook.js（若 .dev/tmp/vangogh/vg_assets.js 不存在，自动复用现有 hook.js 内嵌的 VG_ASSETS）
+python tools/vangogh/assemble_living.py
 ```
 
 ## 展廊预览图与体积上限
