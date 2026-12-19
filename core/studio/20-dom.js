@@ -1368,7 +1368,6 @@
     setGrid.appendChild(secSys);
     settingsPanel.appendChild(setGrid);
 
-    // Panel 4: Version Release Notes & Changelog History
     const changelogPanel = createEl('section', 'ag-st-panel');
     changelogPanel.id = 'ag-st-panel-changelog';
     changelogPanel.setAttribute('role', 'tabpanel');

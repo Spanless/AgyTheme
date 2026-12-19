@@ -1,7 +1,3 @@
-  // ============================================================
-  // Topbar Version/Update Controls, Release Notes Modal & Changelog Tab
-  // ============================================================
-
   const CL_CJK_RE = /[\u3400-\u9FFF\uF900-\uFAFF]/;
   const CL_LATIN_RE = /[A-Za-z]/;
   const CL_VER_BANNER_RE = /^\s*#{1,3}\s*(?:\[?v?\d+\.\d+\.\d+[^\]]*\]?|changelog\b|更新日志)/i;
@@ -11,26 +7,8 @@
   const CL_SINGLE_LINE_PAIR_RE = /^(.+?[\u3400-\u9FFF].*?)\s+\/\s+([A-Z`][A-Za-z0-9`'" ,.:;()\-+/]{5,})$/;
   const CL_INLINE_TOKEN_RE = /`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\((?:https?:\/\/|#)[^)\s]+\)/g;
 
-  function makeChangelogSvg(tag, attrs) {
-    if (typeof createSvgEl === 'function') {
-      return createSvgEl(tag, attrs);
-    }
-    if (typeof document === 'undefined' || typeof document.createElementNS !== 'function') {
-      return null;
-    }
-    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-    if (attrs) {
-      for (const k in attrs) {
-        if (Object.prototype.hasOwnProperty.call(attrs, k)) {
-          el.setAttribute(k, String(attrs[k]));
-        }
-      }
-    }
-    return el;
-  }
-
   function buildRefreshIconSvg() {
-    const svg = makeChangelogSvg('svg', {
+    const svg = createSvgEl('svg', {
       class: 'ag-st-sync-ico',
       width: '13',
       height: '13',
@@ -40,7 +18,7 @@
     });
     if (!svg) return null;
     svg.appendChild(
-      makeChangelogSvg('path', {
+      createSvgEl('path', {
         d: 'M13.2 8A5.2 5.2 0 1 1 11.75 4.38',
         stroke: 'currentColor',
         'stroke-width': '1.45',
@@ -48,7 +26,7 @@
       })
     );
     svg.appendChild(
-      makeChangelogSvg('path', {
+      createSvgEl('path', {
         d: 'M13.3 2.4V5.35H10.35',
         stroke: 'currentColor',
         'stroke-width': '1.45',
@@ -896,7 +874,7 @@
         }
         if (manual) {
           if (st.releasesStale) {
-            showToast('远端暂不可达，当前显示本地版本记录', false);
+            showToast('离线模式，已显示本地记录', false);
           } else {
             showToast('已刷新更新日志', false);
           }
@@ -914,7 +892,7 @@
           syncSettingsUpdateFromReleases(fallbackData);
           renderUpdateSection();
           if (st.tab === 'changelog') renderChangelogPanel();
-          if (manual) showToast('远端暂不可达，当前显示本地版本记录', false);
+          if (manual) showToast('离线模式，已显示本地记录', false);
           return;
         }
         if (silent) {
@@ -1013,7 +991,7 @@
           } else if (u.checkStatus === 'no_release') {
             showToast('暂无可用发布版本', false);
           } else {
-            showToast('当前已是最新版本 ' + fmtVer(resolveStudioCurrentVersion()), false);
+            showToast('已是最新 ' + fmtVer(resolveStudioCurrentVersion()), false);
           }
         }
       })

@@ -97,7 +97,6 @@ def run_version_check(
     if not SEMVER_RE.match(version):
         return CheckResult("version", False, f"VERSION_FAIL: '{version}' in assets.go is not valid SemVer (X.Y.Z)")
 
-    # Mandatory bilingual CHANGELOG.md validation
     changelog_path = index.root / "CHANGELOG.md"
     notes: Optional[List[str]] = None
     if not changelog_path.is_file():

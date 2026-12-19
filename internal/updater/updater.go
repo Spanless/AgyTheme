@@ -319,11 +319,11 @@ func (u *Updater) Check(ctx context.Context) CheckResult {
 
 	endpoint := strings.TrimRight(u.cfg.APIBaseURL, "/") + "/releases/latest"
 	if err := u.validateURL(endpoint); err != nil {
-		return u.finishCheck(CheckResult{CurrentVersion: cur, Status: "error", CheckedAt: now, Error: err.Error()})
+		return u.finishCheck(CheckResult{CurrentVersion: cur, Status: "error", CheckedAt: now, Error: "更新源地址无效"})
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return u.finishCheck(CheckResult{CurrentVersion: cur, Status: "error", CheckedAt: now, Error: err.Error()})
+		return u.finishCheck(CheckResult{CurrentVersion: cur, Status: "error", CheckedAt: now, Error: "更新源地址无效"})
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "AgyTheme/"+cur)
@@ -1423,8 +1423,7 @@ func parseChangelogDate(afterBracket string) string {
 	return s
 }
 
-// ParseChangelog parses a Keep-a-Changelog Markdown document into ReleaseEntry items
-// sorted in descending SemVer order, ignoring non-SemVer headings such as [Unreleased].
+// ParseChangelog returns descending SemVer releases while ignoring non-SemVer headings such as [Unreleased].
 func ParseChangelog(markdown []byte, currentVer string) []ReleaseEntry {
 	cur := normalizeVer(currentVer)
 	if !isStrictSemVer(cur) {
@@ -1736,9 +1735,7 @@ func (u *Updater) syncStatusFromReleases(checkedAt int64, merged []ReleaseEntry,
 	}
 }
 
-// ListReleases fetches GitHub Releases (with 10-minute local disk cache and ETag revalidation),
-// filters out drafts and non-SemVer tags (such as themes-catalog), merges them with the embedded
-// bilingual CHANGELOG.md baseline, and falls back gracefully when offline.
+// ListReleases merges cached/live GitHub SemVer releases with embedded CHANGELOG.md, excluding drafts and rolling non-SemVer tags.
 func (u *Updater) ListReleases(ctx context.Context, force bool) ReleasesResult {
 	u.releasesMu.Lock()
 	defer u.releasesMu.Unlock()
@@ -1781,11 +1778,11 @@ func (u *Updater) ListReleases(ctx context.Context, force bool) ReleasesResult {
 
 	endpoint := strings.TrimRight(u.cfg.APIBaseURL, "/") + "/releases?per_page=30"
 	if err := u.validateURL(endpoint); err != nil {
-		return fallback(err.Error())
+		return fallback("更新源地址无效")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return fallback(err.Error())
+		return fallback("更新源地址无效")
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "AgyTheme/"+cur)

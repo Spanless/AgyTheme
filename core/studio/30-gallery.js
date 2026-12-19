@@ -816,14 +816,12 @@
           downloadable.length +
           ' 款可下载' +
           (updatableCount > 0 ? ' · ' + updatableCount + ' 款可更新' : '') +
-          (st.storeStale ? '（缓存清单）' : '');
+          (st.storeStale ? ' · 离线' : '');
       } else if (st.storeLoaded && catalog.length > 0) {
         if (updatableCount > 0) {
-          summaryEl.textContent = updatableCount + ' 款已安装主题可更新' + (st.storeStale ? '（缓存清单）' : '');
+          summaryEl.textContent = updatableCount + ' 款已安装主题可更新' + (st.storeStale ? ' · 离线' : '');
         } else {
-          summaryEl.textContent = st.storeStale
-            ? '全部官方扩展主题均已安装（缓存清单）'
-            : '全部官方扩展主题均已安装';
+          summaryEl.textContent = '全部官方扩展主题均已安装' + (st.storeStale ? ' · 离线' : '');
         }
       } else if (st.storeLoaded) {
         summaryEl.textContent = '当前暂无可下载的官方扩展主题';
@@ -843,7 +841,7 @@
       statusEl.appendChild(createEl('span', '', '正在获取官方扩展主题…'));
     } else if (st.storeStale && st.storeError) {
       statusEl.hidden = false;
-      statusEl.appendChild(createEl('span', '', '当前显示本地缓存清单（' + st.storeError + '）'));
+      statusEl.appendChild(createEl('span', '', '当前处于离线缓存模式'));
       const retryBtn = createEl('button', 'ag-st-text-btn', '重试');
       retryBtn.type = 'button';
       retryBtn.addEventListener('click', () => loadStoreCatalog(true));

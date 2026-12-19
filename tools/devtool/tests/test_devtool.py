@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from devtool.checks import RepoIndex
 from devtool.checks.repo import MAX_TRACKED_FILE_BYTES, run_repo_check
@@ -14,7 +19,7 @@ from devtool.checks.syntax import run_syntax_check
 from devtool.checks.version import parse_remote_vtags, run_version_check, validate_master_pr_source
 from devtool.commands.ci import classify_run, is_docs_only, touches_packaging_paths
 from devtool.commands.package import expected_zip_names, pack_zip, validate_platform_zip
-from devtool.commands.release import _publish_assets, verify_release_assets
+from devtool.commands.release import run_release_command, verify_release_assets
 from devtool.commands.themes import (
     build_theme_packages,
     build_theme_release_commands,
@@ -176,23 +181,52 @@ class ClassifyAndReleaseGateTests(unittest.TestCase):
                 sums.append(f"{sha256_file(zp)}  {zp.name}")
             (out_dir / "SHA256SUMS").write_text("\n".join(sorted(sums)) + "\n", encoding="utf-8")
             self.assertEqual(len(verify_release_assets(out_dir, version)), 4)
-            (out_dir / f"AgyTheme-{version}-linux-universal.zip").write_bytes(b"tampered")
+            linux_zip_path = out_dir / f"AgyTheme-{version}-linux-universal.zip"
+            orig_linux_zip = linux_zip_path.read_bytes()
+            linux_zip_path.write_bytes(b"tampered")
             with self.assertRaises(DevError):
                 verify_release_assets(out_dir, version)
+            linux_zip_path.write_bytes(orig_linux_zip)
 
-            # Repo hygiene (personal paths + >5 MiB cap), mandatory bilingual CHANGELOG.md gate, and Studio IIFE check
+            origin_repo = tmp_path / "github.com" / "Spanless" / "AgyTheme.git"
+            origin_repo.mkdir(parents=True)
+            subprocess.run(["git", "init", "--bare", "-q"], cwd=str(origin_repo), check=True)
+
+            fake_bin = tmp_path / "fake-bin"
+            fake_bin.mkdir()
+            gh_stub = fake_bin / ("gh.cmd" if sys.platform == "win32" else "gh")
+            gh_stub.write_text("@exit /b 0\n" if sys.platform == "win32" else "#!/bin/sh\nexit 0\n", encoding="utf-8")
+            if sys.platform != "win32":
+                gh_stub.chmod(0o755)
+            stub_path_env = f"{fake_bin}{os.pathsep}{os.environ.get('PATH', '')}"
+
             repo = tmp_path / "repo"
             repo.mkdir()
             _init_git_repo(repo)
+            subprocess.run(["git", "remote", "add", "origin", origin_repo.as_posix()], cwd=str(repo), check=True)
+            (repo / ".gitignore").write_text(".dev/\n", encoding="utf-8")
             (repo / "assets.go").write_text('package agytheme\nvar Version = "0.4.0"\n', encoding="utf-8")
+            subprocess.run(["git", "add", ".gitignore", "assets.go"], cwd=str(repo), check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=str(repo), check=True)
+
             bad_path = "/" + "Users" + "/" + "realperson99" + "/secret"
             (repo / "README.md").write_text(f"Path: {bad_path}\n", encoding="utf-8")
-            subprocess.run(["git", "add", "assets.go", "README.md"], cwd=str(repo), check=True)
+            subprocess.run(["git", "add", "README.md"], cwd=str(repo), check=True)
             self.assertFalse(run_repo_check(RepoIndex(repo)).ok)
 
             missing_cl = run_version_check(RepoIndex(repo), check_origin_tags=False)
             self.assertFalse(missing_cl.ok)
             self.assertIn("CHANGELOG.md: file is required", missing_cl.violations)
+
+            with mock.patch.dict(os.environ, {"PATH": stub_path_env}):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    with self.assertRaises(DevError):
+                        run_release_command(
+                            DevContext(repo),
+                            dry_run=False,
+                            publish_only=True,
+                            assets_dir=out_dir,
+                        )
 
             for invalid_cl in (
                 "# Changelog\n\n## [Unreleased]\n### 新增 / Added\n- 待发布功能\n  Pending feature.\n\n## [0.4.0] - 2026-12-14\n### 新增 / Added\n- 新增主题切换\n  Added theme switching.\n",
@@ -219,30 +253,18 @@ class ClassifyAndReleaseGateTests(unittest.TestCase):
             self.assertTrue(ok_cl.ok, ok_cl.violations)
             self.assertIn("### 新增 / Added", notes_out.read_text(encoding="utf-8"))
 
-            with self.assertRaises(DevError):
-                _publish_assets(
-                    repo="Spanless/AgyTheme",
-                    tag="v0.4.0",
-                    version="0.4.0",
-                    head="1" * 40,
-                    notes_file=None,
-                    assets=[notes_out],
-                    dry_run=True,
-                    blocked=[],
-                )
-            self.assertEqual(
-                _publish_assets(
-                    repo="Spanless/AgyTheme",
-                    tag="v0.4.0",
-                    version="0.4.0",
-                    head="1" * 40,
-                    notes_file=notes_out,
-                    assets=[notes_out],
-                    dry_run=True,
-                    blocked=[],
-                ),
-                0,
-            )
+            dry_stdout = io.StringIO()
+            with mock.patch.dict(os.environ, {"PATH": stub_path_env}):
+                with contextlib.redirect_stdout(dry_stdout):
+                    rc = run_release_command(
+                        DevContext(repo),
+                        dry_run=True,
+                        publish_only=True,
+                        assets_dir=out_dir,
+                    )
+            self.assertEqual(rc, 0)
+            self.assertIn("--notes-file", dry_stdout.getvalue())
+            self.assertNotIn("--generate-notes", dry_stdout.getvalue())
 
             (repo / "README.md").write_text("# Clean\n", encoding="utf-8")
             (repo / "assets").mkdir()

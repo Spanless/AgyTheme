@@ -1871,7 +1871,6 @@
       const skel = createEl('div', 'ag-st-stats-skel ag-st-bento');
       skel.setAttribute('aria-hidden', 'true');
 
-      // 1. Summary Bento Card
       const sumCard = createEl('section', 'ag-st-card-panel ag-st-sec-summary');
       sumCard.style.setProperty('--st-skel-delay', '0ms');
 
@@ -1949,7 +1948,6 @@
       sumCard.appendChild(sumComp);
       skel.appendChild(sumCard);
 
-      // 2. Models Bento Card
       const modCard = createEl('section', 'ag-st-card-panel ag-st-sec-models');
       modCard.style.setProperty('--st-skel-delay', '110ms');
 
@@ -2060,7 +2058,6 @@
       modCard.appendChild(modList);
       skel.appendChild(modCard);
 
-      // 3. Trend Chart Bento Card
       const chartCard = createEl('section', 'ag-st-card-panel ag-st-sec-chart');
       chartCard.style.setProperty('--st-skel-delay', '210ms');
 
@@ -2153,7 +2150,6 @@
       chartCard.appendChild(insights);
       skel.appendChild(chartCard);
 
-      // 4. Activity Heatmap Bento Card
       const hmCard = createEl('section', 'ag-st-card-panel ag-st-sec-heatmap');
       hmCard.style.setProperty('--st-skel-delay', '310ms');
 

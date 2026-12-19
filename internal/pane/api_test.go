@@ -12,7 +12,10 @@ import (
 	"sync"
 	"testing"
 
+	agytheme "github.com/Spanless/AgyTheme"
 	"github.com/Spanless/AgyTheme/internal/bundle"
+	"github.com/Spanless/AgyTheme/internal/shared"
+	"github.com/Spanless/AgyTheme/internal/updater"
 )
 
 func TestAPIReadsDropInUserThemesAndErrors(t *testing.T) {
@@ -791,8 +794,10 @@ func TestMetricsOneShotPreservesActiveStreams(t *testing.T) {
 		t.Fatalf("expected fallback WatchCid(cid-fallback), got %q", fallbackCid)
 	}
 
+	wantCur := shared.NormalizeVersion(agytheme.Version)
+	wantCount := len(updater.ParseChangelog(agytheme.EmbeddedChangelog, ""))
 	rel := fallbackAPI.ListReleases(context.Background(), false)
-	if len(rel.Releases) < 6 || rel.Releases[0].Version != "0.4.1" || !rel.Releases[0].IsCurrent {
+	if len(rel.Releases) == 0 || len(rel.Releases) != wantCount || rel.Releases[0].Version != wantCur || !rel.Releases[0].IsCurrent {
 		t.Fatalf("expected embedded changelog fallback when Updater is nil, got %+v", rel)
 	}
 }

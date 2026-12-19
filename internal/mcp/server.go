@@ -782,7 +782,9 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 			Force bool `json:"force"`
 		}
 		if len(p.Arguments) > 0 {
-			_ = json.Unmarshal(p.Arguments, &args)
+			if err := json.Unmarshal(p.Arguments, &args); err != nil {
+				return nil, &rpcError{Code: -32602, Message: "Invalid params: " + err.Error()}, nil
+			}
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
