@@ -809,7 +809,7 @@
         summaryEl.textContent = st.storeLoaded ? '正在刷新官方扩展清单…' : '正在获取官方扩展清单…';
       } else if (downloadable.length > 0) {
         summaryEl.textContent =
-          downloadable.length + (st.storeStale ? ' 款可下载（缓存清单）' : ' 款可下载 · 安装至独立 store 目录');
+          downloadable.length + (st.storeStale ? ' 款可下载（缓存清单）' : ' 款可下载');
       } else if (st.storeLoaded && catalog.length > 0) {
         summaryEl.textContent = st.storeStale
           ? '全部官方扩展主题均已安装（缓存清单）'
@@ -819,7 +819,7 @@
       } else if (st.storeError) {
         summaryEl.textContent = '暂时离线 · 不影响已安装主题';
       } else {
-        summaryEl.textContent = '按需下载 · 独立目录安装';
+        summaryEl.textContent = '官方主题 · 按需下载';
       }
     }
 
@@ -829,7 +829,7 @@
       const sp = createEl('span', 'ag-st-spinner');
       sp.setAttribute('aria-hidden', 'true');
       statusEl.appendChild(sp);
-      statusEl.appendChild(createEl('span', '', '正在异步查询可下载的官方主题…'));
+      statusEl.appendChild(createEl('span', '', '正在获取官方扩展主题…'));
     } else if (st.storeStale && st.storeError) {
       statusEl.hidden = false;
       statusEl.appendChild(createEl('span', '', '当前显示本地缓存清单（' + st.storeError + '）'));

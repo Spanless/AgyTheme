@@ -1,32 +1,43 @@
 """Single-pass frame extension: ONE coherent outpaint around the original scan (no stacked rings).
-usage: python compose_one.py dark|light <outpaint.jpg> [scarecrow.jpg]
-dark : crops art/starry_3840.jpg (64, 24, 3768, 3009) in memory -> art/starry_wide.jpg, flow art/flow_dark_src.json -> art/flow_dark.json
-light: composites scarecrow into art/crows_clean.jpg in memory  -> art/crows_one.jpg (ungraded), flow art/flow_light_pb1.json -> art/flow_light.json
+usage: python compose_one.py dark|light <outpaint.jpg> [scarecrow.jpg] [--work-dir <dir>]
+dark : crops art/starry_3840.jpg (64, 24, 3768, 3009) in memory -> .dev/tmp/vangogh/starry_wide.jpg + flow_dark.json
+light: composites scarecrow into .dev/tmp/vangogh/crows_clean.jpg in memory -> .dev/tmp/vangogh/crows_one.jpg + flow_light.json
 Prints the engine `frame` (maps the old coordinate space used by MODES vortices / stars / crows into the new canvas)."""
+import argparse
 import json
 import pathlib
-import sys
 import numpy as np
 from PIL import Image
 
 from composite_scarecrow import composite_scarecrow
 
 S = pathlib.Path(__file__).resolve().parent
+REPO_ROOT = S.parents[1]
 A = S / 'art'
+DEFAULT_WORK = REPO_ROOT / '.dev' / 'tmp' / 'vangogh'
 STARRY_TRIM_BOX = (64, 24, 3768, 3009)
 DEFAULT_SCARECROW = A / 'src' / 'scarecrow_a_v2_1797505788537.jpg'
 W, H = 2560, 1440
 
 
 def main() -> None:
-    mode, outp = sys.argv[1], sys.argv[2]
-    scarecrow_src = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else DEFAULT_SCARECROW
+    ap = argparse.ArgumentParser(description='Single-pass 16:9 frame extension into .dev/tmp/vangogh/.')
+    ap.add_argument('mode', choices=('dark', 'light'))
+    ap.add_argument('outpaint', help='Path to 16:9 outpaint JPEG')
+    ap.add_argument('scarecrow', nargs='?', default=str(DEFAULT_SCARECROW), help='Optional scarecrow patch JPEG')
+    ap.add_argument('--work-dir', default=str(DEFAULT_WORK), help='Scratch directory for generated intermediates')
+    args = ap.parse_args()
+
+    mode, outp = args.mode, args.outpaint
+    scarecrow_src = pathlib.Path(args.scarecrow)
+    work_dir = pathlib.Path(args.work_dir)
+    work_dir.mkdir(parents=True, exist_ok=True)
     k = W / 1344
     if mode == 'dark':
         orig = Image.open(A / 'starry_3840.jpg').convert('RGB').crop(STARRY_TRIM_BOX)
         rect = (336, 107, 671, 541)
     else:
-        clean_im = Image.open(A / 'crows_clean.jpg').convert('RGB')
+        clean_im = Image.open(work_dir / 'crows_clean.jpg').convert('RGB')
         orig = composite_scarecrow(clean_im, scarecrow_src)
         rect = (141, 124, 1062, 505)
 
@@ -62,7 +73,7 @@ def main() -> None:
     al = np.clip(np.minimum(yy, xx) / fe, 0, 1)
     al = (al * al * (3 - 2 * al))[..., None]
     base[y0:y0 + rh, x0:x0 + rw] = base[y0:y0 + rh, x0:x0 + rw] * (1 - al) + o * al
-    out = A / ('starry_wide.jpg' if mode == 'dark' else 'crows_one.jpg')
+    out = work_dir / ('starry_wide.jpg' if mode == 'dark' else 'crows_one.jpg')
     Image.fromarray((np.clip(base, 0, 1) * 255 + 0.5).astype(np.uint8)).save(out, quality=96)
 
     if mode == 'dark':
@@ -74,7 +85,7 @@ def main() -> None:
             return (x0 + Ut * rw) / W, (y0 + Vt * rh) / H
 
         rs = (3041 / 2985) * rh / H
-        src_cfg, dst_cfg = A / 'flow_dark_src.json', A / 'flow_dark.json'
+        src_cfg, dst_cfg = A / 'flow_dark_src.json', work_dir / 'flow_dark.json'
     else:
         def fwd(x, y):
             U = x
@@ -82,7 +93,7 @@ def main() -> None:
             return (x0 + U * rw) / W, (y0 + V * rh) / H
 
         rs = (1971 / 1669) * rh / H
-        src_cfg, dst_cfg = A / 'flow_light_pb1.json', A / 'flow_light.json'
+        src_cfg, dst_cfg = A / 'flow_light_pb1.json', work_dir / 'flow_light.json'
 
     fx0, fy0 = fwd(0.0, 0.0)
     fx1, fy1 = fwd(1.0, 1.0)

@@ -7,6 +7,9 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 S = pathlib.Path(__file__).resolve().parent
+REPO_ROOT = S.parents[1]
+TMP_DIR = REPO_ROOT / '.dev' / 'tmp' / 'vangogh'
+DBG_DIR = REPO_ROOT / '.dev' / 'debug' / 'vangogh'
 PATCH_BOX = (1815, 500, 2711, 1004)
 
 
@@ -48,10 +51,9 @@ def composite_scarecrow(orig_full: Image.Image, edit_path: pathlib.Path | str, *
     alpha = np.clip(ndi.gaussian_filter(m.astype(np.float32), 3.0) * 1.3, 0, 1)[..., None]
     comp = patch * (1 - alpha) + ed * alpha
     if debug:
-        shots = S / 'shots'
-        shots.mkdir(exist_ok=True)
-        Image.fromarray((alpha[..., 0] * 255).astype(np.uint8)).save(shots / 'scare_mask.png')
-        Image.fromarray((np.clip(comp, 0, 1) * 255 + 0.5).astype(np.uint8)).save(shots / 'scare_comp.png')
+        DBG_DIR.mkdir(parents=True, exist_ok=True)
+        Image.fromarray((alpha[..., 0] * 255).astype(np.uint8)).save(DBG_DIR / 'scare_mask.png')
+        Image.fromarray((np.clip(comp, 0, 1) * 255 + 0.5).astype(np.uint8)).save(DBG_DIR / 'scare_comp.png')
     full = (np.asarray(rgb_full, dtype=np.float32) / 255.0).copy()
     full[y0:y1, x0:x1] = comp
     print('composited scarecrow patch, mask px', int(m.sum()))
@@ -62,9 +64,10 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(description='Composite scarecrow patch onto crows_clean.jpg.')
     ap.add_argument('edit', help='Path to scarecrow edit JPEG (art/src/scarecrow_a_v2_1797505788537.jpg)')
     ap.add_argument('out', nargs='?', default='', help='Optional output JPEG path')
-    ap.add_argument('--debug', action='store_true', help='Write debug mask/crop PNGs under shots/')
+    ap.add_argument('--clean', default=str(TMP_DIR / 'crows_clean.jpg'), help='Path to crows_clean.jpg')
+    ap.add_argument('--debug', action='store_true', help='Write debug mask/crop PNGs under .dev/debug/vangogh/')
     cli_args = ap.parse_args()
-    orig = Image.open(S / 'art' / 'crows_clean.jpg').convert('RGB')
+    orig = Image.open(cli_args.clean).convert('RGB')
     result = composite_scarecrow(orig, cli_args.edit, debug=cli_args.debug)
     if cli_args.out:
         out_p = pathlib.Path(cli_args.out)

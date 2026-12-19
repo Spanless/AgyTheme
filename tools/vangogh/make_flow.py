@@ -11,7 +11,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-S = pathlib.Path(__file__).parent
+S = pathlib.Path(__file__).resolve().parent
+REPO_ROOT = S.parents[1]
+DBG_DIR = REPO_ROOT / '.dev' / 'debug' / 'vangogh'
 
 def poly_below(xs, ys, W, H, pts):
     """mask = 1 above (smaller y than) the polyline pts [(x,y)...] in fractions."""
@@ -112,12 +114,15 @@ def build(cfg, img_path, out_path, W=480, H=270, aw=1280, debug=False):
     u8 = (np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8)
     # resize channels independently: Pillow premultiplies RGBA on resize, which zeroes RGB wherever sway (alpha) == 0
     chans = [Image.fromarray(u8[..., i], 'L').resize((W, H), Image.LANCZOS) for i in range(4)]
+    out_p = pathlib.Path(out_path)
+    out_p.parent.mkdir(parents=True, exist_ok=True)
     out = Image.merge('RGBA', chans)
-    out.save(out_path, 'WEBP', lossless=True, method=6, exact=True)   # exact: keep RGB where alpha == 0
+    out.save(out_p, 'WEBP', lossless=True, method=6, exact=True)   # exact: keep RGB where alpha == 0
     if debug:
+        DBG_DIR.mkdir(parents=True, exist_ok=True)
         dbg = np.stack([vx * 0.5 + 0.5, vy * 0.5 + 0.5, np.maximum(lp, sway)], -1)
-        Image.fromarray((np.clip(dbg, 0, 1) * 255).astype(np.uint8)).resize((W * 2, H * 2)).save(str(out_path).replace('.webp', '_dbg.png'))
-    print('flow map', out_path, pathlib.Path(out_path).stat().st_size // 1024, 'KB')
+        Image.fromarray((np.clip(dbg, 0, 1) * 255).astype(np.uint8)).resize((W * 2, H * 2)).save(DBG_DIR / f'{out_p.stem}_dbg.png')
+    print('flow map', out_p, out_p.stat().st_size // 1024, 'KB')
 
 if __name__ == '__main__':
     dbg_flag = '--debug' in sys.argv[4:]

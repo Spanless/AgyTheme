@@ -11,32 +11,32 @@ import (
 	"github.com/Spanless/AgyTheme/internal/shared"
 )
 
-func TestStartConfigWatcherStoreThemesSwapTrashAndCacheIsolation(t *testing.T) {
+func TestConfigWatcherDirectorySwapTrashDetachAndSiblingIsolation(t *testing.T) {
 	trashDir := t.TempDir()
 	var trashMu sync.Mutex
-	var lastTrashedDir string
+	var lastTrashed string
 	seq := 0
 	t.Cleanup(shared.SetTrashFuncForTest(func(absPath string) error {
 		trashMu.Lock()
 		seq++
 		dst := filepath.Join(trashDir, strconv.Itoa(seq)+"-"+filepath.Base(absPath))
-		lastTrashedDir = dst
+		lastTrashed = dst
 		trashMu.Unlock()
 		return os.Rename(absPath, dst)
 	}))
 
 	rootDir := t.TempDir()
-	userDir := filepath.Join(rootDir, "user")
-	storeThemesDir := filepath.Join(rootDir, "store", "themes")
-	storeCacheDir := filepath.Join(rootDir, "store", "cache")
-	for _, d := range []string{userDir, storeThemesDir, storeCacheDir} {
+	watchedA := filepath.Join(rootDir, "user")
+	watchedB := filepath.Join(rootDir, "store", "themes")
+	unwatchedSibling := filepath.Join(rootDir, "store", "cache")
+	for _, d := range []string{watchedA, watchedB, unwatchedSibling} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	changes := make(chan struct{}, 16)
-	stop, ok := startConfigWatcher([]string{userDir, storeThemesDir, rootDir}, func() {
+	stop, ok := startConfigWatcher([]string{watchedA, watchedB, rootDir}, func() {
 		select {
 		case changes <- struct{}{}:
 		default:
@@ -47,93 +47,78 @@ func TestStartConfigWatcherStoreThemesSwapTrashAndCacheIsolation(t *testing.T) {
 	}
 	defer stop()
 
-	drainChanges := func() {
+	drain := func() {
 		time.Sleep(80 * time.Millisecond)
-		for {
-			select {
-			case <-changes:
-			default:
-				return
-			}
+		for len(changes) > 0 {
+			<-changes
 		}
 	}
-	awaitChange := func(label string) {
+	awaitWake := func(step string) {
 		t.Helper()
 		select {
 		case <-changes:
 		case <-time.After(2 * time.Second):
-			t.Fatalf("timed out waiting for watcher wake on %s", label)
+			t.Fatalf("timed out waiting for watcher wake on %s", step)
 		}
-		drainChanges()
+		drain()
 	}
+	drain()
 
-	drainChanges()
-
-	// 1. store/cache/ writes must NOT wake sidecar watcher
-	if err := os.WriteFile(filepath.Join(storeCacheDir, "catalog.json"), []byte(`{"schemaVersion":1}`), 0o600); err != nil {
+	// Unwatched sibling directories must not trigger spurious wakeups.
+	if err := os.WriteFile(filepath.Join(unwatchedSibling, "catalog.json"), []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	select {
 	case <-changes:
-		t.Fatal("store/cache write must not wake config watcher")
+		t.Fatal("unwatched sibling write must not wake config watcher")
 	case <-time.After(120 * time.Millisecond):
 	}
 
-	// 2. Atomic install into store/themes/celadon
-	staging1 := filepath.Join(storeThemesDir, ".staging-celadon-1")
-	if err := os.MkdirAll(staging1, 0o755); err != nil {
+	// Subdirectory creation, atomic replacement, and MoveToTrash detachment.
+	packDir := filepath.Join(watchedB, "celadon")
+	if err := os.MkdirAll(packDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(staging1, "hook.js"), []byte("// v1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(packDir, "hook.js"), []byte("// v1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	finalDir := filepath.Join(storeThemesDir, "celadon")
-	if err := os.Rename(staging1, finalDir); err != nil {
-		t.Fatal(err)
-	}
-	awaitChange("initial install")
+	awaitWake("pack create")
 
-	// 3. Atomic update swap (finalDir -> backupDir -> MoveToTrash, staging2 -> finalDir)
-	staging2 := filepath.Join(storeThemesDir, ".staging-celadon-2")
-	if err := os.MkdirAll(staging2, 0o755); err != nil {
+	replacement := filepath.Join(t.TempDir(), "celadon-v2")
+	if err := os.MkdirAll(replacement, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(staging2, "hook.js"), []byte("// v2\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(replacement, "hook.js"), []byte("// v2\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	backupDir := filepath.Join(storeThemesDir, ".backup-celadon-1")
-	if err := os.Rename(finalDir, backupDir); err != nil {
+	if err := shared.MoveToTrash(packDir); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(staging2, finalDir); err != nil {
+	if err := os.Rename(replacement, packDir); err != nil {
 		t.Fatal(err)
 	}
-	if err := shared.MoveToTrash(backupDir); err != nil {
-		t.Fatal(err)
-	}
-	awaitChange("atomic update")
+	awaitWake("directory swap")
 
-	// 4. Trashed backup directory must NOT remain watched, whereas new finalDir/hook.js MUST wake watcher
+	// Edits inside the detached trashed directory must not wake watcher, while live packDir edits do.
 	trashMu.Lock()
-	trashedBackup := lastTrashedDir
+	detached := lastTrashed
 	trashMu.Unlock()
-	if err := os.WriteFile(filepath.Join(trashedBackup, "hook.js"), []byte("// mutated in trash\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(detached, "hook.js"), []byte("// trashed\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	select {
 	case <-changes:
-		t.Fatal("watcher leaked active watch onto trashed backup directory")
+		t.Fatal("watcher leaked active watch onto trashed directory")
 	case <-time.After(120 * time.Millisecond):
 	}
 
-	if err := os.WriteFile(filepath.Join(finalDir, "hook.js"), []byte("// v2-edited-in-place\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(packDir, "hook.js"), []byte("// v2-edit\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	awaitChange("post-update in-place file edit")
+	awaitWake("live edit")
 
-	// 5. MoveToTrash uninstall (renaming directory out of store/themes into Trash) must wake watcher
-	if err := shared.MoveToTrash(finalDir); err != nil {
+	if err := shared.MoveToTrash(packDir); err != nil {
 		t.Fatal(err)
 	}
-	awaitChange("MoveToTrash uninstall")
+	awaitWake("trash removal")
 }

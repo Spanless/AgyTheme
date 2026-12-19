@@ -147,6 +147,12 @@ func runSidecar(args cliArgs) {
 }
 
 func runMCP(args cliArgs) {
+	if err := serveMCP(args); err != nil {
+		fatalf("[ERROR] mcp server: %v", err)
+	}
+}
+
+func serveMCP(args cliArgs) error {
 	rootDir := resolveRoot(args.get("--root", ""))
 	src := resolveSource(args.get("--core-dir", ""))
 	plugin := pluginDir()
@@ -178,9 +184,7 @@ func runMCP(args cliArgs) {
 		},
 	}
 	defer func() { _ = api.Close() }()
-	if err := mcp.ServeStdio(os.Stdin, os.Stdout, mcp.NewServer(api, studioPage)); err != nil {
-		fatalf("[ERROR] mcp server: %v", err)
-	}
+	return mcp.ServeStdio(os.Stdin, os.Stdout, mcp.NewServer(api, studioPage))
 }
 
 func hasAllowedCDPTarget(targets []shared.CdpTarget, allowed []string) bool {

@@ -1,4 +1,4 @@
-package mcp
+package mcp_test
 
 import (
 	"encoding/json"
@@ -8,18 +8,19 @@ import (
 	"testing"
 
 	"github.com/Spanless/AgyTheme/internal/bundle"
+	"github.com/Spanless/AgyTheme/internal/mcp"
 	"github.com/Spanless/AgyTheme/internal/pane"
 )
 
 func TestStudioThemeSync(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "user", "themes", "ink")
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	put := func(path, body string) {
 		t.Helper()
-		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -34,30 +35,22 @@ func TestStudioThemeSync(t *testing.T) {
 	put(config, `{"theme":"ink","modules":{"customJs":true}}`)
 	hook := filepath.Join(dir, "hook.js")
 	put(hook, "return ctx.createLiveScene(ctx, {id:'one'});")
-	srv := NewServer(&pane.API{RootDir: root, Source: src}, bundle.NewStudioPage(src))
-	type update struct {
-		Cursor   string
-		Hooks    map[string]string
-		Settings *pane.SettingsView
+	srv := mcp.NewServer(&pane.API{RootDir: root, Source: src}, bundle.NewStudioPage(src))
+
+	type syncUpdate struct {
+		Cursor   string            `json:"cursor"`
+		Hooks    map[string]string `json:"hooks"`
+		Settings *pane.SettingsView `json:"settings"`
 	}
 	known := map[string]string{}
-	refresh := func(cursor string) update {
+	refresh := func(cursor string) syncUpdate {
 		t.Helper()
-		params, _ := json.Marshal(map[string]any{"name": "studio_sync_themes", "arguments": map[string]any{"cursor": cursor, "known": known}})
-		out, failure, _ := srv.handleToolsCall(params)
-		if failure != nil {
-			t.Fatal(failure)
-		}
-		res := out.(callToolResult)
-		if res.IsError || strings.Contains(res.Content[0].Text, "createLiveScene") {
+		res := callStdioTool(t, srv, "studio_sync_themes", map[string]any{"cursor": cursor, "known": known})
+		if res.IsError || (len(res.Content) > 0 && strings.Contains(res.Content[0].Text, "createLiveScene")) {
 			t.Fatal("sync error or code leaked into tool text")
 		}
-		data, err := json.Marshal(res.StructuredContent)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var u update
-		if err := json.Unmarshal(data, &u); err != nil {
+		var u syncUpdate
+		if err := json.Unmarshal(res.StructuredContent, &u); err != nil {
 			t.Fatal(err)
 		}
 		if u.Cursor == "" {
@@ -70,6 +63,7 @@ func TestStudioThemeSync(t *testing.T) {
 		}
 		return u
 	}
+
 	first := refresh("")
 	if !strings.Contains(first.Hooks["ink"], "one") {
 		t.Fatal("initial scene missing")
@@ -77,22 +71,14 @@ func TestStudioThemeSync(t *testing.T) {
 	if idle := refresh(first.Cursor); idle.Settings != nil || len(idle.Hooks) != 0 {
 		t.Fatal("unchanged poll returned resources")
 	}
-	// Initial hydration and later focus reads can reuse the same cursor.
+
 	for _, name := range []string{"open_studio", "studio_get_settings"} {
-		params, _ := json.Marshal(map[string]any{"name": name, "arguments": map[string]any{}})
-		out, failure, _ := srv.handleToolsCall(params)
-		if failure != nil {
-			t.Fatal(failure)
-		}
-		raw, err := json.Marshal(out.(callToolResult).StructuredContent)
-		if err != nil {
-			t.Fatal(err)
-		}
+		res := callStdioTool(t, srv, name, map[string]any{})
 		var payload struct {
-			Cursor   string
-			Settings struct{ Cursor string }
+			Cursor   string                 `json:"cursor"`
+			Settings struct{ Cursor string `json:"cursor"` } `json:"settings"`
 		}
-		if err := json.Unmarshal(raw, &payload); err != nil {
+		if err := json.Unmarshal(res.StructuredContent, &payload); err != nil {
 			t.Fatal(err)
 		}
 		cursor := payload.Cursor
@@ -103,15 +89,16 @@ func TestStudioThemeSync(t *testing.T) {
 			t.Fatalf("%s failed to provide a reusable cursor", name)
 		}
 	}
-	saved, saveErr, _ := srv.handleToolsCall(json.RawMessage(`{"name":"studio_save_settings","arguments":{"autoUpdate":false}}`))
-	if saveErr != nil {
-		t.Fatal(saveErr)
+
+	saveRes := callStdioTool(t, srv, "studio_save_settings", map[string]any{"autoUpdate": false})
+	var saved struct {
+		Cursor string `json:"cursor"`
 	}
-	result, ok := saved.(callToolResult).StructuredContent.(studioSettingsResult)
-	if !ok || result.Cursor == "" || refresh(result.Cursor).Settings != nil {
+	if err := json.Unmarshal(saveRes.StructuredContent, &saved); err != nil || saved.Cursor == "" || refresh(saved.Cursor).Settings != nil {
 		t.Fatal("save caused duplicate full snapshot")
 	}
-	first.Cursor = result.Cursor
+	first.Cursor = saved.Cursor
+
 	put(hook, "return (")
 	bad := refresh(first.Cursor)
 	if bad.Settings == nil || len(bad.Settings.ThemeErrors) != 1 || len(bad.Hooks) != 0 || bad.Settings.ThemeHashes["ink"] != first.Settings.ThemeHashes["ink"] {

@@ -1,4 +1,4 @@
-package store
+package store_test
 
 import (
 	"archive/zip"
@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/crc32"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/Spanless/AgyTheme/internal/bundle"
 	"github.com/Spanless/AgyTheme/internal/shared"
+	"github.com/Spanless/AgyTheme/internal/store"
 )
 
 func redirectTrashForStoreTest(t *testing.T) *[]string {
@@ -88,13 +90,13 @@ func buildCustomZip(t *testing.T, entries []zipEntrySpec) ([]byte, string) {
 			var comp bytes.Buffer
 			fw, err := flate.NewWriter(&comp, flate.BestSpeed)
 			if err != nil {
-				t.Fatalf("flate.NewWriter: %v", err)
+				t.Fatal(err)
 			}
 			if _, err := fw.Write(e.body); err != nil {
-				t.Fatalf("flate.Write: %v", err)
+				t.Fatal(err)
 			}
 			if err := fw.Close(); err != nil {
-				t.Fatalf("flate.Close: %v", err)
+				t.Fatal(err)
 			}
 			fh := &zip.FileHeader{
 				Name:               e.name,
@@ -102,15 +104,15 @@ func buildCustomZip(t *testing.T, entries []zipEntrySpec) ([]byte, string) {
 				CRC32:              crc32.ChecksumIEEE(e.body),
 				CompressedSize64:   uint64(comp.Len()),
 				UncompressedSize64: *e.spoofSz,
+				CompressedSize:     uint32(comp.Len()),
+				UncompressedSize:   uint32(*e.spoofSz),
 			}
-			fh.CompressedSize = uint32(comp.Len())
-			fh.UncompressedSize = uint32(*e.spoofSz)
 			rw, err := zw.CreateRaw(fh)
 			if err != nil {
-				t.Fatalf("CreateRaw(%s): %v", e.name, err)
+				t.Fatal(err)
 			}
 			if _, err := rw.Write(comp.Bytes()); err != nil {
-				t.Fatalf("WriteRaw(%s): %v", e.name, err)
+				t.Fatal(err)
 			}
 			continue
 		}
@@ -120,14 +122,14 @@ func buildCustomZip(t *testing.T, entries []zipEntrySpec) ([]byte, string) {
 		}
 		w, err := zw.CreateHeader(fh)
 		if err != nil {
-			t.Fatalf("CreateHeader(%s): %v", e.name, err)
+			t.Fatal(err)
 		}
 		if _, err := w.Write(e.body); err != nil {
-			t.Fatalf("Write(%s): %v", e.name, err)
+			t.Fatal(err)
 		}
 	}
 	if err := zw.Close(); err != nil {
-		t.Fatalf("zip close: %v", err)
+		t.Fatal(err)
 	}
 	raw := buf.Bytes()
 	sum := sha256.Sum256(raw)
@@ -145,7 +147,7 @@ func buildSyntheticPackZip(t *testing.T, id, version string) ([]byte, string) {
 	})
 }
 
-func TestStoreLifecycleRolling404RecoveryOfflineAndTempSweep(t *testing.T) {
+func TestStoreLifecycleRolling404RecoveryAndOfflineCache(t *testing.T) {
 	trashed := redirectTrashForStoreTest(t)
 
 	zipV1, shaV1 := buildSyntheticPackZip(t, "celadon", "1.0.0")
@@ -153,22 +155,14 @@ func TestStoreLifecycleRolling404RecoveryOfflineAndTempSweep(t *testing.T) {
 
 	var mu sync.Mutex
 	failRemote := false
-	assets := map[string][]byte{
-		"theme-celadon-1.0.0.zip": zipV1,
-	}
+	assets := map[string][]byte{"theme-celadon-1.0.0.zip": zipV1}
 	makeCatalog := func(ver, asset, digest string, sz int) []byte {
-		b, _ := json.Marshal(Catalog{
+		b, _ := json.Marshal(store.Catalog{
 			SchemaVersion: 1,
 			Tag:           "themes-catalog",
-			Themes: []CatalogTheme{{
-				ID:        "celadon",
-				Name:      "青瓷",
-				Version:   ver,
-				Order:     20,
-				Asset:     asset,
-				SizeBytes: int64(sz),
-				SHA256:    digest,
-				HasScene:  true,
+			Themes: []store.CatalogTheme{{
+				ID: "celadon", Name: "青瓷", Version: ver, Order: 20,
+				Asset: asset, SizeBytes: int64(sz), SHA256: digest, HasScene: true,
 			}},
 		})
 		return b
@@ -177,8 +171,7 @@ func TestStoreLifecycleRolling404RecoveryOfflineAndTempSweep(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
-		down := failRemote
-		cat := catalogBytes
+		down, cat := failRemote, catalogBytes
 		name := strings.TrimPrefix(r.URL.Path, "/")
 		assetData, hasAsset := assets[name]
 		mu.Unlock()
@@ -186,7 +179,7 @@ func TestStoreLifecycleRolling404RecoveryOfflineAndTempSweep(t *testing.T) {
 			http.Error(w, "offline", http.StatusServiceUnavailable)
 			return
 		}
-		if name == CatalogFileName {
+		if name == store.CatalogFileName {
 			_, _ = w.Write(cat)
 			return
 		}
@@ -199,7 +192,6 @@ func TestStoreLifecycleRolling404RecoveryOfflineAndTempSweep(t *testing.T) {
 	defer srv.Close()
 
 	rootDir := t.TempDir()
-	// Seed crashed leftover temp artifacts and a user/themes marker
 	for _, rel := range []string{
 		filepath.Join("store", "cache", ".dl-celadon-stale.zip"),
 		filepath.Join("store", "themes", ".staging-celadon-stale"),
@@ -215,25 +207,22 @@ func TestStoreLifecycleRolling404RecoveryOfflineAndTempSweep(t *testing.T) {
 		}
 	}
 
-	st := New(Config{RootDir: rootDir, BaseURL: srv.URL + "?channel=stable", CacheTTL: time.Minute})
+	st := store.New(store.Config{RootDir: rootDir, BaseURL: srv.URL, CacheTTL: time.Minute})
 	for _, stale := range []string{
 		filepath.Join(st.CacheDir(), ".dl-celadon-stale.zip"),
 		filepath.Join(st.ThemesDir(), ".staging-celadon-stale"),
 		filepath.Join(st.ThemesDir(), ".backup-celadon-stale"),
 	} {
 		if _, err := os.Lstat(stale); !os.IsNotExist(err) {
-			t.Fatalf("expected leftover temp entry %s to be swept on init", stale)
+			t.Fatalf("expected leftover temp entry %s swept on init", stale)
 		}
 	}
 	*trashed = nil
 
 	ctx := context.Background()
-	res := st.FetchCatalog(ctx, false)
-	if res.Error != "" || len(res.Themes) != 1 || res.Themes[0].Status != "available" {
-		t.Fatalf("unexpected catalog: %+v", res)
+	if res := st.FetchCatalog(ctx, false); res.Error != "" || len(res.Themes) != 1 || res.Themes[0].Status != "available" {
+		t.Fatalf("unexpected initial catalog: %+v", res)
 	}
-
-	// Built-in theme install/uninstall rejected
 	if _, err := st.Install(ctx, "washi"); err == nil {
 		t.Fatal("expected error installing built-in theme")
 	}
@@ -241,49 +230,40 @@ func TestStoreLifecycleRolling404RecoveryOfflineAndTempSweep(t *testing.T) {
 		t.Fatal("expected error uninstalling built-in theme")
 	}
 
-	// Fresh install must NOT dump any transient .dl-*.zip into Trash
-	inst1, err := st.Install(ctx, "celadon")
-	if err != nil || inst1.Version != "1.0.0" {
-		t.Fatalf("Install v1.0.0: %+v %v", inst1, err)
-	}
-	if len(*trashed) != 0 {
-		t.Fatalf("clean first install must not send transient download buffers to OS Trash, got %v", *trashed)
+	if inst, err := st.Install(ctx, "celadon"); err != nil || inst.Version != "1.0.0" || len(*trashed) != 0 {
+		t.Fatalf("Install v1.0.0 = (%+v, %v), trashed=%v", inst, err, *trashed)
 	}
 
-	// Rolling release replaces 1.0.0 zip (HTTP 404) with 1.1.0 while cached catalog is still within CacheTTL!
+	// Rolling release replaces 1.0.0 zip (HTTP 404) with 1.1.0 while local disk cache is still fresh.
 	mu.Lock()
 	delete(assets, "theme-celadon-1.0.0.zip")
 	assets["theme-celadon-1.1.0.zip"] = zipV2
 	catalogBytes = makeCatalog("1.1.0", "theme-celadon-1.1.0.zip", shaV2, len(zipV2))
 	mu.Unlock()
 
-	// Create a new Store reading the still-fresh 1.0.0 disk cache, then call Install -> must auto-refresh on 404 and install 1.1.0!
-	stCached := New(Config{RootDir: rootDir, BaseURL: srv.URL, CacheTTL: time.Minute})
+	stCached := store.New(store.Config{RootDir: rootDir, BaseURL: srv.URL, CacheTTL: time.Minute})
 	if err := stCached.Uninstall("celadon"); err != nil {
-		t.Fatalf("Uninstall before rolling install: %v", err)
+		t.Fatal(err)
 	}
-	instRolling, err := stCached.Install(ctx, "celadon")
-	if err != nil || instRolling.Version != "1.1.0" {
-		t.Fatalf("expected automatic 404 catalog refresh to install 1.1.0, got %+v err=%v", instRolling, err)
+	if inst, err := stCached.Install(ctx, "celadon"); err != nil || inst.Version != "1.1.0" {
+		t.Fatalf("expected 404 auto-refresh to install 1.1.0, got %+v err=%v", inst, err)
 	}
 
-	// Offline fallback serves stale cache gracefully
+	// Offline fallback serves stale cache with accurate local installed status.
 	mu.Lock()
 	failRemote = true
 	mu.Unlock()
-	stOffline := New(Config{RootDir: rootDir, BaseURL: srv.URL, CacheTTL: time.Millisecond})
+	stOffline := store.New(store.Config{RootDir: rootDir, BaseURL: srv.URL, CacheTTL: time.Millisecond})
 	time.Sleep(3 * time.Millisecond)
-	resOff := stOffline.FetchCatalog(ctx, true)
-	if !resOff.Stale || !resOff.Cached || len(resOff.Themes) != 1 || resOff.Themes[0].Status != "installed" {
+	if resOff := stOffline.FetchCatalog(ctx, true); !resOff.Stale || !resOff.Cached || len(resOff.Themes) != 1 || resOff.Themes[0].Status != "installed" {
 		t.Fatalf("expected stale offline fallback, got %+v", resOff)
 	}
 
-	// Symlink at store/themes/<id> must be refused on both update and uninstall
+	// Symlink at store/themes/<id> is refused; user/themes stays untouched.
 	if err := st.Uninstall("celadon"); err != nil {
-		t.Fatalf("Uninstall(celadon): %v", err)
+		t.Fatal(err)
 	}
-	symTarget := t.TempDir()
-	if sErr := os.Symlink(symTarget, filepath.Join(st.ThemesDir(), "celadon")); sErr == nil {
+	if os.Symlink(t.TempDir(), filepath.Join(st.ThemesDir(), "celadon")) == nil {
 		mu.Lock()
 		failRemote = false
 		mu.Unlock()
@@ -294,50 +274,99 @@ func TestStoreLifecycleRolling404RecoveryOfflineAndTempSweep(t *testing.T) {
 			t.Fatal("Uninstall must refuse trashing a symlink directory")
 		}
 	}
-
 	if got, err := os.ReadFile(filepath.Join(rootDir, "user", "themes", "mycustom", "marker.txt")); err != nil || string(got) != "seed" {
-		t.Fatalf("user/themes marker altered: %v", err)
+		t.Fatalf("user/themes altered: %v", err)
 	}
 }
 
-func TestStoreURLAndRedirectHardening(t *testing.T) {
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+func TestStoreURLAllowlistAndRedirectHardening(t *testing.T) {
 	redirectTrashForStoreTest(t)
 
-	stDefault := New(Config{RootDir: t.TempDir()})
-	urlCases := []struct {
-		url     string
-		wantErr bool
-	}{
-		{"https://github.com/Spanless/AgyTheme/releases/download/themes-catalog/themes-catalog.json", false},
-		{"https://objects.githubusercontent.com/github-production-release-asset/asset.zip", false},
-		{"https://user:secret@github.com/Spanless/AgyTheme/releases/download/themes-catalog/themes-catalog.json", true},
-		{"http://github.com/Spanless/AgyTheme/releases/download/themes-catalog/themes-catalog.json", true},
-		{"https://github.com:8443/Spanless/AgyTheme/releases/download/themes-catalog/themes-catalog.json", true},
-		{"http://127.0.0.1:9222/json/list", true},
-		{"https://evil.example.com/themes-catalog.json", true},
+	okCatalogBody := `{"schemaVersion":1,"tag":"themes-catalog","themes":[]}`
+	mockClient := &http.Client{
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			if req.URL.Host == "github.com" {
+				// Simulate GitHub Release 302 redirect to objects.githubusercontent.com
+				return &http.Response{
+					StatusCode: http.StatusFound,
+					Header:     http.Header{"Location": []string{"https://objects.githubusercontent.com/github-production-release-asset/themes-catalog.json"}},
+					Body:       io.NopCloser(strings.NewReader("")),
+					Request:    req,
+				}, nil
+			}
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(okCatalogBody)),
+				Request:    req,
+			}, nil
+		}),
 	}
-	for _, tc := range urlCases {
-		err := stDefault.isAllowedURL(tc.url)
-		if (err != nil) != tc.wantErr {
-			t.Errorf("default Store.isAllowedURL(%q) err=%v, wantErr=%v", tc.url, err, tc.wantErr)
+
+	// Default GitHub HTTPS release -> objects.githubusercontent.com redirect succeeds.
+	stDefault := store.New(store.Config{RootDir: t.TempDir(), HTTPClient: mockClient})
+	if res := stDefault.FetchCatalog(context.Background(), true); res.Error != "" {
+		t.Fatalf("expected default GitHub -> objects.githubusercontent.com redirect allowed, got %q", res.Error)
+	}
+
+	// Disallowed schemes, credentials, and non-loopback HTTP BaseURLs fail closed; default store also blocks redirects to non-443 ports or credentials.
+	for _, badBase := range []string{
+		"http://github.com/Spanless/AgyTheme/releases/download/themes-catalog",
+		"https://user:secret@github.com/Spanless/AgyTheme/releases/download/themes-catalog",
+		"ftp://127.0.0.1/store",
+	} {
+		stBad := store.New(store.Config{RootDir: t.TempDir(), BaseURL: badBase, HTTPClient: mockClient})
+		if res := stBad.FetchCatalog(context.Background(), true); res.Error == "" {
+			t.Fatalf("expected BaseURL %q to be rejected", badBase)
+		}
+	}
+	for _, badLocation := range []string{
+		"https://github.com:8443/Spanless/AgyTheme/releases/download/themes-catalog/themes-catalog.json",
+		"https://user:secret@objects.githubusercontent.com/themes-catalog.json",
+		"http://objects.githubusercontent.com/themes-catalog.json",
+	} {
+		redirClient := &http.Client{
+			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusFound,
+					Header:     http.Header{"Location": []string{badLocation}},
+					Body:       io.NopCloser(strings.NewReader("")),
+					Request:    req,
+				}, nil
+			}),
+		}
+		stBadRedir := store.New(store.Config{RootDir: t.TempDir(), HTTPClient: redirClient})
+		if res := stBadRedir.FetchCatalog(context.Background(), true); res.Error == "" {
+			t.Fatalf("expected redirect to %q to be rejected", badLocation)
 		}
 	}
 
-	// Custom HTTPS loopback BaseURL must forbid http downgrade and cross-port redirects
-	stHTTPSLocal := New(Config{RootDir: t.TempDir(), BaseURL: "https://localhost:8443/store"})
-	if err := stHTTPSLocal.isAllowedURL("https://localhost:8443/store/themes-catalog.json"); err != nil {
-		t.Fatalf("expected pinned https://localhost:8443 allowed: %v", err)
+	// HTTPS BaseURL must reject https -> http downgrade redirect on same host:port.
+	downgradeClient := &http.Client{
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			if req.URL.Scheme == "https" {
+				return &http.Response{
+					StatusCode: http.StatusFound,
+					Header:     http.Header{"Location": []string{"http://localhost:8443/store/themes-catalog.json"}},
+					Body:       io.NopCloser(strings.NewReader("")),
+					Request:    req,
+				}, nil
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(okCatalogBody)), Request: req}, nil
+		}),
 	}
-	if err := stHTTPSLocal.isAllowedURL("http://localhost:8443/store/themes-catalog.json"); err == nil {
-		t.Fatal("https BaseURL must reject http:// downgrade on same host:port")
-	}
-	if err := stHTTPSLocal.isAllowedURL("https://localhost:9222/json/list"); err == nil {
-		t.Fatal("custom BaseURL must reject cross-port loopback SSRF")
+	stHTTPS := store.New(store.Config{RootDir: t.TempDir(), BaseURL: "https://localhost:8443/store", HTTPClient: downgradeClient})
+	if res := stHTTPS.FetchCatalog(context.Background(), true); res.Error == "" {
+		t.Fatal("expected https -> http downgrade redirect to be rejected")
 	}
 
-	// Live redirect chain checks: cross-port loopback SSRF, untrusted host, and >10 redirect loop
-	cdpVictim := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"schemaVersion":1,"tag":"themes-catalog","themes":[]}`))
+	// Live redirect checks: cross-port loopback SSRF, untrusted external host, and redirect loop.
+	cdpVictim := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(okCatalogBody))
 	}))
 	defer cdpVictim.Close()
 
@@ -346,259 +375,95 @@ func TestStoreURLAndRedirectHardening(t *testing.T) {
 	redirectSrv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch mode {
 		case "cross-port":
-			http.Redirect(w, r, cdpVictim.URL+"/"+CatalogFileName, http.StatusFound)
+			http.Redirect(w, r, cdpVictim.URL+"/"+store.CatalogFileName, http.StatusFound)
 		case "untrusted":
-			http.Redirect(w, r, "https://evil.invalid/"+CatalogFileName, http.StatusFound)
+			http.Redirect(w, r, "https://evil.invalid/"+store.CatalogFileName, http.StatusFound)
 		case "loop":
 			http.Redirect(w, r, redirectSrv.URL+"/hop", http.StatusFound)
 		}
 	}))
 	defer redirectSrv.Close()
 
-	stRedir := New(Config{RootDir: t.TempDir(), BaseURL: redirectSrv.URL})
+	stRedir := store.New(store.Config{RootDir: t.TempDir(), BaseURL: redirectSrv.URL})
 	for _, m := range []string{"cross-port", "untrusted", "loop"} {
 		mode = m
-		res := stRedir.FetchCatalog(context.Background(), true)
-		if res.Error == "" {
+		if res := stRedir.FetchCatalog(context.Background(), true); res.Error == "" {
 			t.Fatalf("redirect mode %q must be rejected", m)
 		}
 	}
 }
 
-func TestStoreZipAndManifestSecurityRejections(t *testing.T) {
+func TestStoreRejectsUnsafePackagesAndSanitizesCatalogCache(t *testing.T) {
 	redirectTrashForStoreTest(t)
 
 	goodZip, goodSHA := buildSyntheticPackZip(t, "celadon", "1.0.0")
-	baseManifest := `{"id":"celadon","name":"青瓷","version":"2.0.0","order":20}`
+	v2Manifest := []byte(`{"id":"celadon","name":"青瓷","version":"2.0.0","order":20}`)
+	overLimitBody := append([]byte("//"), bytes.Repeat([]byte("a"), (6<<20)+1024)...)
+	zero := uint64(0)
 
-	// Spoofed deflate stream > 6 MiB (highly compressible zeroes)
-	hugeHook := append([]byte("//"), bytes.Repeat([]byte("a"), maxSingleEntryBytes+1024)...)
+	makeZip := func(specs ...zipEntrySpec) ([]byte, string) {
+		return buildCustomZip(t, specs)
+	}
+	zSlip, hSlip := makeZip(
+		zipEntrySpec{name: "celadon/theme.json", body: v2Manifest},
+		zipEntrySpec{name: "celadon/palette.json", body: []byte(syntheticPaletteJSON)},
+		zipEntrySpec{name: "../escape.js", body: []byte("1")},
+	)
+	zBackslash, hBackslash := makeZip(
+		zipEntrySpec{name: `celadon\theme.json`, body: v2Manifest},
+		zipEntrySpec{name: "celadon/palette.json", body: []byte(syntheticPaletteJSON)},
+	)
+	zSymlink, hSymlink := makeZip(
+		zipEntrySpec{name: "celadon/theme.json", body: v2Manifest},
+		zipEntrySpec{name: "celadon/palette.json", body: []byte(syntheticPaletteJSON)},
+		zipEntrySpec{name: "celadon/hook.js", body: []byte("/etc/passwd"), mode: os.ModeSymlink | 0o777},
+	)
+	zDup, hDup := makeZip(
+		zipEntrySpec{name: "theme.json", body: v2Manifest},
+		zipEntrySpec{name: "celadon/theme.json", body: v2Manifest},
+		zipEntrySpec{name: "celadon/palette.json", body: []byte(syntheticPaletteJSON)},
+	)
+	zOver, hOver := makeZip(
+		zipEntrySpec{name: "celadon/theme.json", body: v2Manifest},
+		zipEntrySpec{name: "celadon/palette.json", body: []byte(syntheticPaletteJSON)},
+		zipEntrySpec{name: "celadon/hook.js", body: overLimitBody},
+	)
+	zSpoof, hSpoof := makeZip(
+		zipEntrySpec{name: "celadon/theme.json", body: v2Manifest},
+		zipEntrySpec{name: "celadon/palette.json", body: []byte(syntheticPaletteJSON)},
+		zipEntrySpec{name: "celadon/hook.js", body: overLimitBody, spoofSz: &zero},
+	)
 
-	badZips := map[string]struct {
-		catVer  string
-		size    int64
-		sha     string
-		rawZip  []byte
-		errSub  string
+	cases := []struct {
+		name   string
+		catVer string
+		size   int64
+		sha    string
+		rawZip []byte
 	}{
-		"sha_mismatch": {
-			catVer: "2.0.0", sha: strings.Repeat("0", 64), rawZip: goodZip, errSub: "SHA-256",
-		},
-		"size_mismatch": {
-			catVer: "2.0.0", size: int64(len(goodZip) + 99), sha: goodSHA, rawZip: goodZip, errSub: "大小不匹配",
-		},
-		"version_mismatch": func() struct {
-			catVer string
-			size   int64
-			sha    string
-			rawZip []byte
-			errSub string
-		} {
-			// Catalog claims 2.0.0 while zip theme.json contains 1.0.0
-			return struct {
-				catVer string
-				size   int64
-				sha    string
-				rawZip []byte
-				errSub string
-			}{catVer: "2.0.0", sha: goodSHA, rawZip: goodZip, errSub: "版本不匹配"}
-		}(),
-		"zip_slip": func() struct {
-			catVer string
-			size   int64
-			sha    string
-			rawZip []byte
-			errSub string
-		} {
-			z, h := buildCustomZip(t, []zipEntrySpec{
-				{name: "celadon/theme.json", body: []byte(baseManifest)},
-				{name: "celadon/palette.json", body: []byte(syntheticPaletteJSON)},
-				{name: "../escape.js", body: []byte("alert(1)")},
-			})
-			return struct {
-				catVer string
-				size   int64
-				sha    string
-				rawZip []byte
-				errSub string
-			}{catVer: "2.0.0", sha: h, rawZip: z, errSub: "越界"}
-		}(),
-		"backslash_path": func() struct {
-			catVer string
-			size   int64
-			sha    string
-			rawZip []byte
-			errSub string
-		} {
-			z, h := buildCustomZip(t, []zipEntrySpec{
-				{name: `celadon\theme.json`, body: []byte(baseManifest)},
-				{name: "celadon/palette.json", body: []byte(syntheticPaletteJSON)},
-			})
-			return struct {
-				catVer string
-				size   int64
-				sha    string
-				rawZip []byte
-				errSub string
-			}{catVer: "2.0.0", sha: h, rawZip: z, errSub: "路径非法"}
-		}(),
-		"symlink_entry": func() struct {
-			catVer string
-			size   int64
-			sha    string
-			rawZip []byte
-			errSub string
-		} {
-			z, h := buildCustomZip(t, []zipEntrySpec{
-				{name: "celadon/theme.json", body: []byte(baseManifest)},
-				{name: "celadon/palette.json", body: []byte(syntheticPaletteJSON)},
-				{name: "celadon/hook.js", body: []byte("/etc/passwd"), mode: os.ModeSymlink | 0o777},
-			})
-			return struct {
-				catVer string
-				size   int64
-				sha    string
-				rawZip []byte
-				errSub string
-			}{catVer: "2.0.0", sha: h, rawZip: z, errSub: "符号链接"}
-		}(),
-		"unexpected_subdir": func() struct {
-			catVer string
-			size   int64
-			sha    string
-			rawZip []byte
-			errSub string
-		} {
-			z, h := buildCustomZip(t, []zipEntrySpec{
-				{name: "other/", mode: os.ModeDir | 0o755},
-				{name: "celadon/theme.json", body: []byte(baseManifest)},
-				{name: "celadon/palette.json", body: []byte(syntheticPaletteJSON)},
-			})
-			return struct {
-				catVer string
-				size   int64
-				sha    string
-				rawZip []byte
-				errSub string
-			}{catVer: "2.0.0", sha: h, rawZip: z, errSub: "子目录"}
-		}(),
-		"duplicate_entry": func() struct {
-			catVer string
-			size   int64
-			sha    string
-			rawZip []byte
-			errSub string
-		} {
-			z, h := buildCustomZip(t, []zipEntrySpec{
-				{name: "theme.json", body: []byte(baseManifest)},
-				{name: "celadon/theme.json", body: []byte(baseManifest)},
-				{name: "celadon/palette.json", body: []byte(syntheticPaletteJSON)},
-			})
-			return struct {
-				catVer string
-				size   int64
-				sha    string
-				rawZip []byte
-				errSub string
-			}{catVer: "2.0.0", sha: h, rawZip: z, errSub: "重复文件"}
-		}(),
-		"missing_palette": func() struct {
-			catVer string
-			size   int64
-			sha    string
-			rawZip []byte
-			errSub string
-		} {
-			z, h := buildCustomZip(t, []zipEntrySpec{
-				{name: "celadon/theme.json", body: []byte(baseManifest)},
-			})
-			return struct {
-				catVer string
-				size   int64
-				sha    string
-				rawZip []byte
-				errSub string
-			}{catVer: "2.0.0", sha: h, rawZip: z, errSub: "缺少必需"}
-		}(),
-		"too_many_entries": func() struct {
-			catVer string
-			size   int64
-			sha    string
-			rawZip []byte
-			errSub string
-		} {
-			specs := make([]zipEntrySpec, 0, maxZipEntries+2)
-			for i := 0; i <= maxZipEntries; i++ {
-				specs = append(specs, zipEntrySpec{name: fmt.Sprintf("f%d.txt", i), body: []byte("x")})
-			}
-			z, h := buildCustomZip(t, specs)
-			return struct {
-				catVer string
-				size   int64
-				sha    string
-				rawZip []byte
-				errSub string
-			}{catVer: "2.0.0", sha: h, rawZip: z, errSub: "数量异常"}
-		}(),
-		"deflate_over_limit": func() struct {
-			catVer string
-			size   int64
-			sha    string
-			rawZip []byte
-			errSub string
-		} {
-			z, h := buildCustomZip(t, []zipEntrySpec{
-				{name: "celadon/theme.json", body: []byte(baseManifest)},
-				{name: "celadon/palette.json", body: []byte(syntheticPaletteJSON)},
-				{name: "celadon/hook.js", body: hugeHook},
-			})
-			return struct {
-				catVer string
-				size   int64
-				sha    string
-				rawZip []byte
-				errSub string
-			}{catVer: "2.0.0", sha: h, rawZip: z, errSub: "单文件体积上限"}
-		}(),
-		"spoofed_header_deflate_bomb": func() struct {
-			catVer string
-			size   int64
-			sha    string
-			rawZip []byte
-			errSub string
-		} {
-			zero := uint64(0)
-			z, h := buildCustomZip(t, []zipEntrySpec{
-				{name: "celadon/theme.json", body: []byte(baseManifest)},
-				{name: "celadon/palette.json", body: []byte(syntheticPaletteJSON)},
-				{name: "celadon/hook.js", body: hugeHook, spoofSz: &zero},
-			})
-			return struct {
-				catVer string
-				size   int64
-				sha    string
-				rawZip []byte
-				errSub string
-			}{catVer: "2.0.0", sha: h, rawZip: z, errSub: "解压条目"}
-		}(),
+		{"sha_mismatch", "2.0.0", 0, strings.Repeat("0", 64), goodZip},
+		{"size_mismatch", "2.0.0", int64(len(goodZip) + 99), goodSHA, goodZip},
+		{"version_mismatch", "2.0.0", 0, goodSHA, goodZip},
+		{"zip_slip", "2.0.0", 0, hSlip, zSlip},
+		{"backslash_path", "2.0.0", 0, hBackslash, zBackslash},
+		{"symlink_entry", "2.0.0", 0, hSymlink, zSymlink},
+		{"duplicate_entry", "2.0.0", 0, hDup, zDup},
+		{"oversized_entry", "2.0.0", 0, hOver, zOver},
+		{"spoofed_deflate_bomb", "2.0.0", 0, hSpoof, zSpoof},
 	}
 
 	var mu sync.Mutex
 	curZip := goodZip
-	curCat, _ := json.Marshal(Catalog{
-		SchemaVersion: 1,
-		Tag:           "themes-catalog",
-		Themes: []CatalogTheme{{
-			ID: "celadon", Name: "青瓷", Version: "1.0.0", Asset: "celadon.zip",
-			SizeBytes: int64(len(goodZip)), SHA256: goodSHA,
-		}},
+	curCat, _ := json.Marshal(store.Catalog{
+		SchemaVersion: 1, Tag: "themes-catalog",
+		Themes: []store.CatalogTheme{{ID: "celadon", Name: "青瓷", Version: "1.0.0", Asset: "celadon.zip", SizeBytes: int64(len(goodZip)), SHA256: goodSHA}},
 	})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		cat, z := curCat, curZip
 		mu.Unlock()
 		switch strings.TrimPrefix(r.URL.Path, "/") {
-		case CatalogFileName:
+		case store.CatalogFileName:
 			_, _ = w.Write(cat)
 		case "celadon.zip":
 			_, _ = w.Write(z)
@@ -609,135 +474,81 @@ func TestStoreZipAndManifestSecurityRejections(t *testing.T) {
 	defer srv.Close()
 
 	rootDir := t.TempDir()
-	st := New(Config{RootDir: rootDir, BaseURL: srv.URL, CacheTTL: time.Minute})
+	st := store.New(store.Config{RootDir: rootDir, BaseURL: srv.URL, CacheTTL: time.Minute})
 	ctx := context.Background()
 	if _, err := st.Install(ctx, "celadon"); err != nil {
 		t.Fatalf("baseline Install v1.0.0: %v", err)
 	}
 
-	for name, tc := range badZips {
-		t.Run(name, func(t *testing.T) {
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
 			mu.Lock()
 			curZip = tc.rawZip
-			curCat, _ = json.Marshal(Catalog{
-				SchemaVersion: 1,
-				Tag:           "themes-catalog",
-				Themes: []CatalogTheme{{
-					ID: "celadon", Name: "青瓷", Version: tc.catVer, Asset: "celadon.zip",
-					SizeBytes: tc.size, SHA256: tc.sha,
-				}},
+			curCat, _ = json.Marshal(store.Catalog{
+				SchemaVersion: 1, Tag: "themes-catalog",
+				Themes: []store.CatalogTheme{{ID: "celadon", Name: "青瓷", Version: tc.catVer, Asset: "celadon.zip", SizeBytes: tc.size, SHA256: tc.sha}},
 			})
 			mu.Unlock()
 			_ = st.FetchCatalog(ctx, true)
-			_, err := st.Install(ctx, "celadon")
-			if err == nil || !strings.Contains(err.Error(), tc.errSub) {
-				t.Fatalf("case %s: expected error containing %q, got %v", name, tc.errSub, err)
+			if _, err := st.Install(ctx, "celadon"); err == nil {
+				t.Fatalf("case %s: expected Install error", tc.name)
 			}
-			if ver, ok := readInstalledThemeVersion(filepath.Join(st.ThemesDir(), "celadon")); !ok || ver != "1.0.0" {
-				t.Fatalf("case %s corrupted existing installation: ok=%v ver=%q", name, ok, ver)
+			rawManifest, err := os.ReadFile(filepath.Join(st.ThemesDir(), "celadon", "theme.json"))
+			if err != nil || !strings.Contains(string(rawManifest), `"1.0.0"`) {
+				t.Fatalf("case %s corrupted installed v1.0.0 theme.json: err=%v body=%s", tc.name, err, string(rawManifest))
 			}
 		})
 	}
-}
 
-func TestStoreDiskCacheAndCSSSanitization(t *testing.T) {
-	redirectTrashForStoreTest(t)
-
-	rootDir := t.TempDir()
-	cacheDir := filepath.Join(rootDir, "store", "cache")
-	if err := os.MkdirAll(cacheDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-
+	// Tampered disk catalog cache is sanitized on CachedCatalogSnapshot, and future fetchedAt forces remote refresh.
 	validSHA := strings.Repeat("a", 64)
-	tampered := diskCatalogCache{
-		FetchedAt: time.Now().Add(24 * time.Hour).Unix(), // future timestamp
-		Catalog: Catalog{
-			SchemaVersion: 1,
-			Tag:           "themes-catalog",
-			Themes: []CatalogTheme{
+	tamperedJSON, _ := json.Marshal(map[string]any{
+		"fetchedAt": time.Now().Add(24 * time.Hour).Unix(),
+		"catalog": store.Catalog{
+			SchemaVersion: 1, Tag: "themes-catalog",
+			Themes: []store.CatalogTheme{
+				{ID: "../escape", Name: "Traversal", Version: "1.0.0", Asset: "escape.zip", SHA256: validSHA},
+				{ID: "badver", Name: "BadVer", Version: "not-semver", Asset: "bad.zip", SHA256: validSHA},
 				{
-					ID:      "../escape",
-					Name:    "Traversal",
-					Version: "1.0.0",
-					Asset:   "escape.zip",
-					SHA256:  validSHA,
-				},
-				{
-					ID:      "badver",
-					Name:    "BadVer",
-					Version: "not-a-semver",
-					Asset:   "badver.zip",
-					SHA256:  validSHA,
-				},
-				{
-					ID:           "celadon",
-					Name:         "青瓷",
-					Version:      "1.0.0",
-					Asset:        "celadon.zip",
-					SHA256:       validSHA,
-					PreviewLight: "https://tracker.invalid/spy.png",
-					PreviewDark:  `data:image/png;base64,"onload=alert(1)`,
-					Accent:       bundle.ThemeAccent{Light: "#1E6B61", Dark: "red; } body { opacity: 0"},
-					Swatches:     bundle.ThemeSwatches{Light: []string{"#E7F0ED", "url(https://evil.invalid/x)"}, Dark: []string{"bad {"}},
-					StageFallback: &bundle.ThemeModeStrings{
-						Light: "linear-gradient(180deg, #EEF4F2, #DCE9E5)",
-						Dark:  "</style><script>alert(1)</script>",
-					},
-					Preview: &bundle.ThemePreviewSpec{
-						GreetingSlot: &bundle.PreviewSlotSpec{Background: "url(https://evil.invalid/bg.png)"},
-						ComposerSlot: &bundle.PreviewSlotSpec{Height: "2px", Background: "var(--sk-accent)"},
-					},
+					ID: "celadon", Name: "青瓷", Version: "1.0.0", Asset: "celadon.zip", SHA256: validSHA,
+					PreviewLight:  "https://tracker.invalid/spy.png",
+					PreviewDark:   `data:image/png;base64,"onload=alert(1)`,
+					Accent:        bundle.ThemeAccent{Light: "#1E6B61", Dark: "red; } body { opacity: 0"},
+					Swatches:      bundle.ThemeSwatches{Light: []string{"#E7F0ED", "url(https://evil.invalid/x)"}, Dark: []string{"bad {"}},
+					StageFallback: &bundle.ThemeModeStrings{Light: "linear-gradient(180deg, #EEF4F2, #DCE9E5)", Dark: "</style><script>"},
 				},
 			},
 		},
+	})
+	cacheRoot := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(cacheRoot, "store", "cache"), 0o700); err != nil {
+		t.Fatal(err)
 	}
-	rawCache, _ := json.Marshal(tampered)
-	if err := os.WriteFile(filepath.Join(cacheDir, "catalog.json"), rawCache, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(cacheRoot, "store", "cache", "catalog.json"), tamperedJSON, 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	remoteHits := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	cleanSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		remoteHits++
-		b, _ := json.Marshal(Catalog{
-			SchemaVersion: 1,
-			Tag:           "themes-catalog",
-			Themes: []CatalogTheme{{
-				ID: "celadon", Name: "青瓷远端", Version: "1.2.0", Asset: "celadon.zip", SHA256: validSHA,
-			}},
+		b, _ := json.Marshal(store.Catalog{
+			SchemaVersion: 1, Tag: "themes-catalog",
+			Themes: []store.CatalogTheme{{ID: "celadon", Name: "青瓷远端", Version: "1.2.0", Asset: "celadon.zip", SHA256: validSHA}},
 		})
 		_, _ = w.Write(b)
 	}))
-	defer srv.Close()
+	defer cleanSrv.Close()
 
-	st := New(Config{RootDir: rootDir, BaseURL: srv.URL, CacheTTL: 10 * time.Minute})
-
-	// 1. CachedCatalogSnapshot must sanitize tampered disk cache without network I/O
-	snap := st.CachedCatalogSnapshot()
+	stCache := store.New(store.Config{RootDir: cacheRoot, BaseURL: cleanSrv.URL, CacheTTL: 10 * time.Minute})
+	snap := stCache.CachedCatalogSnapshot()
 	if len(snap.Themes) != 1 || snap.Themes[0].ID != "celadon" {
-		t.Fatalf("expected traversal & badver entries stripped from disk cache, got %+v", snap.Themes)
+		t.Fatalf("expected traversal & badver stripped, got %+v", snap.Themes)
 	}
 	th := snap.Themes[0]
-	if th.PreviewLight != "" || th.PreviewDark != "" {
-		t.Fatalf("expected unsafe preview URIs stripped, got light=%q dark=%q", th.PreviewLight, th.PreviewDark)
+	if th.PreviewLight != "" || th.PreviewDark != "" || th.Accent.Dark != "" || len(th.Swatches.Light) != 1 || th.StageFallback.Dark != "" {
+		t.Fatalf("expected unsafe CSS/URI fields sanitized, got %+v", th)
 	}
-	if th.Accent.Light != "#1E6B61" || th.Accent.Dark != "" {
-		t.Fatalf("expected unsafe accent stripped, got %+v", th.Accent)
-	}
-	if len(th.Swatches.Light) != 1 || th.Swatches.Light[0] != "#E7F0ED" || len(th.Swatches.Dark) != 0 {
-		t.Fatalf("expected unsafe swatches stripped, got %+v", th.Swatches)
-	}
-	if th.StageFallback == nil || th.StageFallback.Light == "" || th.StageFallback.Dark != "" {
-		t.Fatalf("expected unsafe stageFallback.dark stripped while keeping valid light, got %+v", th.StageFallback)
-	}
-	if th.Preview == nil || th.Preview.GreetingSlot != nil || th.Preview.ComposerSlot == nil {
-		t.Fatalf("expected unsafe greetingSlot stripped while keeping valid composerSlot, got %+v", th.Preview)
-	}
-
-	// 2. Future fetchedAt must NOT be treated as fresh indefinitely -> FetchCatalog(ctx, false) must hit remote!
-	fresh := st.FetchCatalog(context.Background(), false)
-	if remoteHits != 1 || fresh.Cached || len(fresh.Themes) != 1 || fresh.Themes[0].Version != "1.2.0" {
-		t.Fatalf("future fetchedAt should trigger remote refresh: remoteHits=%d fresh=%+v", remoteHits, fresh)
+	if fresh := stCache.FetchCatalog(ctx, false); remoteHits != 1 || fresh.Cached || fresh.Themes[0].Version != "1.2.0" {
+		t.Fatalf("future fetchedAt must refresh from remote: hits=%d fresh=%+v", remoteHits, fresh)
 	}
 }

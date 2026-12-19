@@ -13,7 +13,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Mapping, Optional, Tuple
 
 from devtool.context import (
     MODULE,
@@ -57,12 +57,24 @@ def expected_zip_names(version: str) -> List[str]:
     return sorted(f"{PRODUCT}-{version}-{suffix}.zip" for suffix, _ in PLATFORM_SPECS)
 
 
-def pack_zip(src_dir: Path, zip_path: Path) -> List[str]:
+def pack_zip(
+    src_dir: Path,
+    zip_path: Path,
+    extra_files: Optional[Mapping[str, Path]] = None,
+) -> List[str]:
     entries: List[str] = []
-    files = sorted(p for p in src_dir.rglob("*") if p.is_file() and p.name != ".DS_Store")
+    arc_to_path: Dict[str, Path] = {
+        file_path.relative_to(src_dir).as_posix(): file_path
+        for file_path in src_dir.rglob("*")
+        if file_path.is_file() and file_path.name != ".DS_Store"
+    }
+    if extra_files:
+        for arcname, file_path in extra_files.items():
+            if file_path.name != ".DS_Store":
+                arc_to_path[arcname] = file_path
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        for file_path in files:
-            arcname = file_path.relative_to(src_dir).as_posix()
+        for arcname in sorted(arc_to_path):
+            file_path = arc_to_path[arcname]
             info = zipfile.ZipInfo(arcname, date_time=(2026, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.create_system = 3  # Unix permissions preserved across OSes
@@ -104,13 +116,19 @@ def validate_platform_zip(zip_path: Path, version: str, target_os: str) -> None:
 
 
 def _sign_windows_binaries(
-    bins_dir: Path, pfx_b64: str, pfx_pass: str, ts_url: str, cleanup_paths: List[Path]
+    bins_dir: Path,
+    pfx_b64: str,
+    pfx_pass: str,
+    ts_url: str,
+    cleanup_paths: List[Path],
+    *,
+    tmp_parent: Optional[Path] = None,
 ) -> None:
     for tool in ("osslsigncode", "openssl"):
         if not shutil.which(tool):
             raise DevError(f"`{tool}` is required to sign Windows binaries.")
 
-    sign_tmp = Path(tempfile.mkdtemp(prefix="agytheme-sign-"))
+    sign_tmp = Path(tempfile.mkdtemp(prefix="agytheme-sign-", dir=str(tmp_parent) if tmp_parent else None))
     cleanup_paths.append(sign_tmp)
     try:
         try:
@@ -209,15 +227,11 @@ def build_packages(
 
     tag = f"v{ver}"
     dest_dir = out_dir.resolve() if out_dir else ctx.staging_dir(tag)
-    move_to_trash(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
 
-    work_dir = Path(tempfile.mkdtemp(prefix=f"agytheme-pkg-{ver}-"))
-    bins_dir = work_dir / "bin"
-    stage_dir = work_dir / "stage"
-    bins_dir.mkdir(parents=True, exist_ok=True)
-    stage_dir.mkdir(parents=True, exist_ok=True)
-    cleanup_paths: List[Path] = [work_dir]
+    bins_dir = ctx.go_bin_dir()
+    stage_dir = ctx.package_work_dir(tag)
+    cleanup_paths: List[Path] = []
 
     go_env = ctx.go_env()
     go_ver = run_cmd(["go", "version"], cwd=ctx.root, env=go_env, capture=True).stdout.split()[2]
@@ -267,6 +281,7 @@ def build_packages(
                     ctx.config.windows_sign_pfx_password,
                     ctx.config.windows_sign_timestamp_url,
                     cleanup_paths,
+                    tmp_parent=ctx.dev_dir("tmp", create=True),
                 )
         else:
             print("   [sign] skipped (no signing certificate configured or --no-sign)")
@@ -320,14 +335,24 @@ def build_packages(
             pack_root = stage_dir / suffix
             (pack_root / "agytheme" / "bin").mkdir(parents=True, exist_ok=True)
             (pack_root / "agytheme" / "references").mkdir(parents=True, exist_ok=True)
+            for stale_bin in (pack_root / "agytheme" / "bin").iterdir():
+                move_to_trash(stale_bin)
             stage_plugin_for_os(target_os, pack_root / "agytheme")
             shutil.copy2(ctx.root / "SKILL.md", pack_root / "agytheme" / "SKILL.md")
-            for ref in sorted((ctx.root / "references").glob("*.md")):
+            src_refs = sorted((ctx.root / "references").glob("*.md"))
+            want_ref_names = {r.name for r in src_refs}
+            for existing_ref in (pack_root / "agytheme" / "references").glob("*.md"):
+                if existing_ref.name not in want_ref_names:
+                    move_to_trash(existing_ref)
+            for ref in src_refs:
                 shutil.copy2(ref, pack_root / "agytheme" / "references" / ref.name)
-            for b in sorted(bins_dir.glob(f"agytheme-{target_os}-*")):
-                shutil.copy2(b, pack_root / "agytheme" / "bin" / b.name)
+            extra_bins = {
+                f"agytheme/bin/{b.name}": b
+                for b in sorted(bins_dir.glob(f"agytheme-{target_os}-*"))
+                if b.is_file() and not b.name.endswith(".signed")
+            }
             zip_path = dest_dir / zip_name
-            pack_zip(pack_root, zip_path)
+            pack_zip(pack_root, zip_path, extra_files=extra_bins)
             validate_platform_zip(zip_path, ver, target_os)
             return zip_path
 
@@ -341,6 +366,10 @@ def build_packages(
         sums_lines = [f"{checksums[name]}  {name}" for name in sorted(checksums)]
         sums_path = dest_dir / "SHA256SUMS"
         sums_path.write_text("\n".join(sums_lines) + "\n", encoding="utf-8", newline="\n")
+        keep_outputs = {zp.name for zp in zip_paths} | {"SHA256SUMS"}
+        for existing in dest_dir.iterdir():
+            if existing.name not in keep_outputs:
+                move_to_trash(existing)
         print(sums_path.read_text(encoding="utf-8"), end="")
 
         return PackageResult(

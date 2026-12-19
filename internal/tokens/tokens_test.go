@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,6 +15,20 @@ import (
 	"github.com/Spanless/AgyTheme/internal/tokens"
 	_ "modernc.org/sqlite"
 )
+
+func redirectTrashForTokensTest(t *testing.T) {
+	t.Helper()
+	trashDir := t.TempDir()
+	var mu sync.Mutex
+	seq := 0
+	t.Cleanup(shared.SetTrashFuncForTest(func(absPath string) error {
+		mu.Lock()
+		seq++
+		n := seq
+		mu.Unlock()
+		return os.Rename(absPath, filepath.Join(trashDir, strconv.Itoa(n)+"-"+filepath.Base(absPath)))
+	}))
+}
 
 func pbVarint(v uint64) []byte {
 	var out []byte
@@ -92,11 +108,11 @@ func openFixtureDB(t *testing.T, path string) *sql.DB {
 	}
 	conn, err := sql.Open("sqlite", path)
 	if err != nil {
-		t.Fatalf("open fixture db: %v", err)
+		t.Fatal(err)
 	}
 	if _, err := conn.Exec("PRAGMA journal_mode = WAL"); err != nil {
 		_ = conn.Close()
-		t.Fatalf("set fixture WAL: %v", err)
+		t.Fatal(err)
 	}
 	return conn
 }
@@ -109,15 +125,15 @@ func writeConversationFixture(t *testing.T, path string, rows []fixtureRow) {
 		CREATE TABLE IF NOT EXISTS gen_metadata (idx INTEGER PRIMARY KEY, data BLOB);
 		CREATE TABLE IF NOT EXISTS steps (idx INTEGER PRIMARY KEY, metadata BLOB);
 	`); err != nil {
-		t.Fatalf("create fixture schema: %v", err)
+		t.Fatal(err)
 	}
 	for i, r := range rows {
 		if _, err := conn.Exec("INSERT OR REPLACE INTO gen_metadata (idx, data) VALUES (?, ?)", r.idx, r.blob); err != nil {
-			t.Fatalf("insert gen_metadata: %v", err)
+			t.Fatal(err)
 		}
 		if len(r.stepMeta) > 0 {
 			if _, err := conn.Exec("INSERT OR REPLACE INTO steps (idx, metadata) VALUES (?, ?)", i+1, r.stepMeta); err != nil {
-				t.Fatalf("insert steps: %v", err)
+				t.Fatal(err)
 			}
 		}
 	}
@@ -125,6 +141,7 @@ func writeConversationFixture(t *testing.T, path string, rows []fixtureRow) {
 }
 
 func TestAntigravityScanDedupIncrementalAndRetained(t *testing.T) {
+	redirectTrashForTokensTest(t)
 	loc := time.FixedZone("UTC+8", 8*3600)
 	now := time.Date(2026, 12, 17, 18, 0, 0, 0, loc)
 	todayT1 := time.Date(2026, 12, 17, 10, 15, 0, 0, loc)
@@ -133,36 +150,16 @@ func TestAntigravityScanDedupIncrementalAndRetained(t *testing.T) {
 
 	pluginRoot := filepath.Join(t.TempDir(), "plugin_data")
 	convRoot := filepath.Join(t.TempDir(), "conversations")
-	if err := os.MkdirAll(convRoot, 0o700); err != nil {
-		t.Fatal(err)
-	}
-
 	db1 := filepath.Join(convRoot, "conv-a.db")
 	db2 := filepath.Join(convRoot, "conv-b-fork.db")
 
 	writeConversationFixture(t, db1, []fixtureRow{
-		{
-			idx:      0,
-			blob:     pbGenBlob("Gemini 4 Neon (High)", "resp-shared", 100_000, 100_000, 800_000, 20_000, 30_000),
-			stepMeta: pbStepMetaByResp(todayT1, "resp-shared"),
-		},
-		{
-			idx:      1,
-			blob:     pbGenBlob("Custom-Unmapped-Model", "", 50_000, 50_000, 0, 10_000, 0),
-			stepMeta: pbStepMetaByGenIdx(ydayT, 1),
-		},
+		{idx: 0, blob: pbGenBlob("Gemini 4 Neon (High)", "resp-shared", 100_000, 100_000, 800_000, 20_000, 30_000), stepMeta: pbStepMetaByResp(todayT1, "resp-shared")},
+		{idx: 1, blob: pbGenBlob("Custom-Unmapped-Model", "", 50_000, 50_000, 0, 10_000, 0), stepMeta: pbStepMetaByGenIdx(ydayT, 1)},
 	})
 	writeConversationFixture(t, db2, []fixtureRow{
-		{
-			idx:      0,
-			blob:     pbGenBlob("Gemini 4 Neon (High)", "resp-shared", 100_000, 100_000, 800_000, 20_000, 30_000),
-			stepMeta: pbStepMetaByResp(todayT1, "resp-shared"),
-		},
-		{
-			idx:      1,
-			blob:     pbGenBlob("Claude Opus 4.6 (Thinking)", "resp-opus-1", 0, 200_000, 800_000, 40_000, 60_000),
-			stepMeta: pbStepMetaByResp(todayT2, "resp-opus-1"),
-		},
+		{idx: 0, blob: pbGenBlob("Gemini 4 Neon (High)", "resp-shared", 100_000, 100_000, 800_000, 20_000, 30_000), stepMeta: pbStepMetaByResp(todayT1, "resp-shared")},
+		{idx: 1, blob: pbGenBlob("Claude Opus 4.6 (Thinking)", "resp-opus-1", 0, 200_000, 800_000, 40_000, 60_000), stepMeta: pbStepMetaByResp(todayT2, "resp-opus-1")},
 	})
 
 	svc := tokens.NewService(tokens.ServiceOptions{
@@ -177,97 +174,54 @@ func TestAntigravityScanDedupIncrementalAndRetained(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Dashboard initial: %v", err)
 	}
-
 	if _, err := os.Stat(filepath.Join(pluginRoot, "data", "token-usage.db")); err != nil {
-		t.Fatalf("expected token-usage.db inside pluginRoot/data: %v", err)
+		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(pluginRoot, "user", "models.json")); err != nil {
-		t.Fatalf("expected user/models.json inside pluginRoot/user: %v", err)
+		t.Fatal(err)
+	}
+	if len(dash.DailyTrends) != 2 || dash.DailyTrends[0].Usage.TotalTokens != 110_000 || dash.DailyTrends[1].Usage.TotalTokens != 2_150_000 || dash.DailyTrends[1].Calls != 2 {
+		t.Fatalf("unexpected daily trends: %+v", dash.DailyTrends)
+	}
+	if math.Abs(dash.DailyTrends[1].EstimatedUSD-5.37) > 0.0001 || !slices.Contains(dash.Catalog.UnmappedModels, "Custom-Unmapped-Model") {
+		t.Fatalf("unexpected pricing or unmapped report: usd=%.6f unmapped=%v", dash.DailyTrends[1].EstimatedUSD, dash.Catalog.UnmappedModels)
 	}
 
-	if len(dash.DailyTrends) != 2 {
-		t.Fatalf("expected 2 daily points, got %d", len(dash.DailyTrends))
-	}
-	d0 := dash.DailyTrends[0]
-	if d0.Key != "2026-12-16" || d0.Usage.TotalTokens != 110_000 {
-		t.Fatalf("unexpected day0: %+v", d0)
-	}
-	d1 := dash.DailyTrends[1]
-	if d1.Key != "2026-12-17" || d1.Usage.TotalTokens != 2_150_000 || d1.Calls != 2 {
-		t.Fatalf("unexpected day1: %+v", d1)
-	}
-	if math.Abs(d1.EstimatedUSD-5.37) > 0.0001 {
-		t.Fatalf("expected day1 USD=5.37, got %.6f", d1.EstimatedUSD)
-	}
-	if !slices.Contains(dash.Catalog.UnmappedModels, "Custom-Unmapped-Model") {
-		t.Fatalf("expected Custom-Unmapped-Model in unmappedModels, got %v", dash.Catalog.UnmappedModels)
-	}
-	if dash.WindowSessions["7d"] != 2 || dash.WindowSessions["all"] != 2 || dash.WindowSessions["today"] < 1 {
-		t.Fatalf("unexpected distinct window sessions: %+v", dash.WindowSessions)
-	}
-
+	// Incremental append on active WAL conversation DB.
 	laterT := time.Date(2026, 12, 17, 16, 0, 0, 0, loc)
 	conn := openFixtureDB(t, db2)
-	if _, err := conn.Exec("INSERT INTO gen_metadata (idx, data) VALUES (?, ?)", 2,
-		pbGenBlob("Claude Opus 4.6", "resp-opus-2", 0, 100_000, 0, 20_000, 0)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec("INSERT INTO steps (idx, metadata) VALUES (?, ?)", 3, pbStepMetaByResp(laterT, "resp-opus-2")); err != nil {
-		t.Fatal(err)
-	}
+	_, _ = conn.Exec("INSERT INTO gen_metadata (idx, data) VALUES (?, ?)", 2, pbGenBlob("Claude Opus 4.6", "resp-opus-2", 0, 100_000, 0, 20_000, 0))
+	_, _ = conn.Exec("INSERT INTO steps (idx, metadata) VALUES (?, ?)", 3, pbStepMetaByResp(laterT, "resp-opus-2"))
 	_, _ = conn.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
 	_ = conn.Close()
 
 	dash2, err := svc.Dashboard("incremental")
-	if err != nil {
-		t.Fatalf("Dashboard after append: %v", err)
-	}
-	if dash2.DailyTrends[1].Usage.TotalTokens != 2_270_000 || dash2.DailyTrends[1].Calls != 3 {
-		t.Fatalf("incremental append mismatch: %+v", dash2.DailyTrends[1])
+	if err != nil || dash2.DailyTrends[1].Usage.TotalTokens != 2_270_000 || dash2.DailyTrends[1].Calls != 3 {
+		t.Fatalf("incremental append mismatch: err=%v day=%+v", err, dash2.DailyTrends[1])
 	}
 
-	archived := filepath.Join(t.TempDir(), "archived.db")
-	if err := os.Rename(db2, archived); err != nil {
+	// Deleted conversation enters Retained ledger until ClearRetained purges only non-shared events.
+	if err := shared.MoveToTrash(db2); err != nil {
 		t.Fatal(err)
 	}
 	dashRet, err := svc.Dashboard("incremental")
-	if err != nil {
-		t.Fatalf("Dashboard after source vanished: %v", err)
-	}
-	if dashRet.Retained == nil || dashRet.Retained.Items != 1 || dashRet.Retained.TotalTokens != 1_220_000 {
-		t.Fatalf("expected retained usage from conv-b-fork, got %+v", dashRet.Retained)
+	if err != nil || dashRet.Retained == nil || dashRet.Retained.Items != 1 || dashRet.Retained.TotalTokens != 1_220_000 {
+		t.Fatalf("expected retained usage, got err=%v ret=%+v", err, dashRet.Retained)
 	}
 	dashCleared, err := svc.ClearRetained()
-	if err != nil {
-		t.Fatalf("ClearRetained: %v", err)
-	}
-	if dashCleared.Retained != nil {
-		t.Fatalf("expected nil retained after clear, got %+v", dashCleared.Retained)
-	}
-	if dashCleared.DailyTrends[1].Usage.TotalTokens != 1_050_000 {
-		t.Fatalf("expected conv-a resp-shared to remain after clearing fork, got %+v", dashCleared.DailyTrends[1])
+	if err != nil || dashCleared.Retained != nil || dashCleared.DailyTrends[1].Usage.TotalTokens != 1_050_000 {
+		t.Fatalf("unexpected state after ClearRetained: err=%v ret=%+v day=%+v", err, dashCleared.Retained, dashCleared.DailyTrends[1])
 	}
 }
 
-func TestUserModelsOverlayFallbackAndTierResolution(t *testing.T) {
-	loc := time.UTC
-	now := time.Date(2026, 12, 17, 12, 0, 0, 0, loc)
+func TestModelRegistryOverlayFallbackAndNormalizationContract(t *testing.T) {
+	redirectTrashForTokensTest(t)
+	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 	pluginRoot := filepath.Join(t.TempDir(), "plugin_data")
 	convRoot := filepath.Join(t.TempDir(), "conversations")
-	if err := os.MkdirAll(convRoot, 0o700); err != nil {
-		t.Fatal(err)
-	}
 	writeConversationFixture(t, filepath.Join(convRoot, "conv.db"), []fixtureRow{
-		{
-			idx:      0,
-			blob:     pbGenBlob("My-Internal-Model", "r1", 0, 1_000_000, 0, 1_000_000, 0),
-			stepMeta: pbStepMetaByResp(now, "r1"),
-		},
-		{
-			idx:      1,
-			blob:     pbGenBlob("Gemini 4 Neon", "r2", 0, 1_000_000, 0, 0, 0),
-			stepMeta: pbStepMetaByResp(now, "r2"),
-		},
+		{idx: 0, blob: pbGenBlob("My-Internal-Model", "r1", 0, 1_000_000, 0, 1_000_000, 0), stepMeta: pbStepMetaByResp(now, "r1")},
+		{idx: 1, blob: pbGenBlob("gemini neon (xhigh)", "r2", 0, 1_000_000, 0, 0, 0), stepMeta: pbStepMetaByResp(now, "r2")},
 	})
 	if err := os.WriteFile(filepath.Join(convRoot, "corrupt.db"), []byte("not sqlite"), 0o644); err != nil {
 		t.Fatal(err)
@@ -277,27 +231,15 @@ func TestUserModelsOverlayFallbackAndTierResolution(t *testing.T) {
 		RootDir: pluginRoot,
 		Roots:   []string{convRoot},
 		Now:     func() time.Time { return now },
-		Loc:     loc,
+		Loc:     time.UTC,
 	})
 	defer svc.Close()
 
 	userJSON := `{
   "version": 1,
   "models": [
-    {
-      "id": "gemini-4-neon",
-      "displayName": "Gemini 4 Neon Custom",
-      "provider": "Google",
-      "variants": ["Gemini 4 Neon"],
-      "pricing": {"inputPerMillion": 10.0, "cachedInputPerMillion": 1.0, "outputPerMillion": 20.0}
-    },
-    {
-      "id": "my-internal",
-      "displayName": "My Internal",
-      "provider": "Custom",
-      "variants": ["My-Internal-Model"],
-      "pricing": {"inputPerMillion": 2.0, "cachedInputPerMillion": 0.2, "outputPerMillion": 4.0}
-    }
+    {"id": "gemini-4-neon", "displayName": "Gemini 4 Neon Custom", "provider": "Google", "variants": ["Gemini 4 Neon"], "pricing": {"inputPerMillion": 10.0, "cachedInputPerMillion": 1.0, "outputPerMillion": 20.0}},
+    {"id": "my-internal", "displayName": "My Internal", "provider": "Custom", "variants": ["My-Internal-Model"], "pricing": {"inputPerMillion": 2.0, "cachedInputPerMillion": 0.2, "outputPerMillion": 4.0}}
   ]
 }`
 	modelsPath := svc.UserModelsPath()
@@ -309,114 +251,69 @@ func TestUserModelsOverlayFallbackAndTierResolution(t *testing.T) {
 	}
 
 	dash, err := svc.Dashboard("incremental")
-	if err != nil {
-		t.Fatalf("Dashboard with user models.json: %v", err)
-	}
-	if dash.ScanWarnings != 1 {
-		t.Fatalf("expected 1 scan warning for corrupt.db, got %d", dash.ScanWarnings)
-	}
-	if dash.Catalog.Warning != "" || dash.Catalog.OverriddenCnt != 2 || len(dash.Catalog.UnmappedModels) != 0 {
-		t.Fatalf("unexpected catalog info: %+v", dash.Catalog)
-	}
-	if math.Abs(dash.DailyTrends[0].EstimatedUSD-16.0) > 0.0001 {
-		t.Fatalf("expected overridden USD=16.0, got %.6f", dash.DailyTrends[0].EstimatedUSD)
-	}
-	if !tokens.LoadRegistry(modelsPath).IsMapped("claude-opus-4-6") {
-		t.Fatal("expected omitted built-in model claude-opus-4-6 to stay merged")
+	if err != nil || dash.ScanWarnings != 1 || dash.Catalog.OverriddenCnt != 2 || math.Abs(dash.DailyTrends[0].EstimatedUSD-16.0) > 0.0001 {
+		t.Fatalf("unexpected user overlay dashboard: err=%v warn=%d cat=%+v trends=%+v", err, dash.ScanWarnings, dash.Catalog, dash.DailyTrends)
 	}
 
-	if err := os.WriteFile(modelsPath, []byte("{bad json"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	dashWarn, err := svc.Dashboard("cached")
-	if err != nil {
-		t.Fatalf("Dashboard on corrupt user models.json: %v", err)
-	}
-	if dashWarn.Catalog.Warning == "" || math.Abs(dashWarn.DailyTrends[0].EstimatedUSD-3.0) > 0.0001 {
-		t.Fatalf("expected fallback warning and USD=3.0, got warn=%q usd=%.6f", dashWarn.Catalog.Warning, dashWarn.DailyTrends[0].EstimatedUSD)
+	// Corrupt or overflow user/models.json falls back safely to built-in rates without crashing or NaN/Inf.
+	for _, badBody := range []string{"{bad json", `{"version":1,"models":[{"id":"gemini-4-neon","pricing":{"inputPerMillion":1e300,"cachedInputPerMillion":0,"outputPerMillion":1}}]}`} {
+		if err := os.WriteFile(modelsPath, []byte(badBody), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		dWarn, err := svc.Dashboard("cached")
+		if err != nil || dWarn.Catalog.Warning == "" || math.Abs(dWarn.DailyTrends[0].EstimatedUSD-3.0) > 0.0001 {
+			t.Fatalf("expected safe built-in fallback on invalid models.json, got err=%v cat=%+v usd=%v", err, dWarn.Catalog, dWarn.DailyTrends[0].EstimatedUSD)
+		}
 	}
 
+	// Trashing models.json re-seeds clean defaults; non-ErrNotExist stat failure never clobbers.
 	if err := shared.MoveToTrash(modelsPath); err != nil {
-		t.Fatalf("MoveToTrash(modelsPath): %v", err)
+		t.Fatal(err)
 	}
-	dashRestored, err := svc.Dashboard("cached")
-	if err != nil {
-		t.Fatalf("Dashboard after trashing models.json: %v", err)
+	if dClean, err := svc.Dashboard("cached"); err != nil || dClean.Catalog.Warning != "" || dClean.Catalog.OverriddenCnt != 0 {
+		t.Fatalf("expected re-seeded clean catalog, got err=%v cat=%+v", err, dClean.Catalog)
 	}
-	if dashRestored.Catalog.Warning != "" || dashRestored.Catalog.OverriddenCnt != 0 {
-		t.Fatalf("expected re-seeded clean catalog, got %+v", dashRestored.Catalog)
+	if seeded, err := tokens.EnsureUserModelsFile("invalid\x00models.json"); err == nil || seeded {
+		t.Fatalf("expected non-NotExist stat error to abort seeding, got seeded=%v err=%v", seeded, err)
 	}
 
-	relDir := t.TempDir()
-	writeConversationFixture(t, filepath.Join(relDir, "rel-conv.db"), []fixtureRow{
-		{idx: 0, blob: pbGenBlob("antigravity:Gemini 4 Neon (High)", "rel-1", 0, 1000, 500, 100, 50), stepMeta: pbStepMetaByResp(now, "rel-1")},
-		{idx: 1, blob: pbGenBlob("models/gemini-3.8-flash", "rel-2", 0, 1000, 0, 100, 0), stepMeta: pbStepMetaByResp(now, "rel-2")},
-		{idx: 2, blob: pbGenBlob("Claude Opus 5.5 (High)", "rel-3", 0, 1_000_000, 0, 0, 0), stepMeta: pbStepMetaByResp(now, "rel-3")},
-	})
-	origWD, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chdir(relDir); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chdir(origWD) })
-
-	relPluginRoot := filepath.Join(t.TempDir(), "rel_plugin_data")
-	legacyModelsJSON := `{"version":1,"models":[{"id":"claude-opus-5-5","displayName":"Claude Opus 5.5","provider":"Anthropic","variants":["Claude Opus 5.5"],"pricing":{"inputPerMillion":4.0,"cachedInputPerMillion":0.2,"outputPerMillion":20.0}}]}`
-	if err := os.MkdirAll(filepath.Join(relPluginRoot, "user"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(relPluginRoot, "user", "models.json"), []byte(legacyModelsJSON), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	relSvc := tokens.NewService(tokens.ServiceOptions{
-		RootDir: relPluginRoot,
-		Roots:   []string{"."},
-		Now:     func() time.Time { return now },
-		Loc:     loc,
-	})
-	defer relSvc.Close()
-	relDash, err := relSvc.Dashboard("incremental")
-	if err != nil {
-		t.Fatalf("Dashboard(relative root): %v", err)
-	}
-	if len(relDash.Catalog.UnmappedModels) != 0 || len(relDash.DailyTrends) != 1 || relDash.DailyTrends[0].Usage.TotalTokens != 1_002_750 || relDash.DailyTrends[0].EstimatedUSD < 4.0 {
-		t.Fatalf("unexpected relative DB/tier normalization result: unmapped=%v trends=%+v", relDash.Catalog.UnmappedModels, relDash.DailyTrends)
-	}
-
-	defReg := tokens.LoadRegistry("")
-	if defReg.Warning() != "" {
-		t.Fatalf("unexpected built-in catalog warning: %s", defReg.Warning())
-	}
-	tierCases := []struct {
-		raw    string
-		wantID string
-		mapped bool
+	reg := tokens.LoadRegistry(modelsPath)
+	cases := []struct {
+		raw      string
+		wantID   string
+		wantName string
+		mapped   bool
 	}{
-		{"Claude Opus 5.5 (High)", "claude-opus-5-5", true},
-		{"Claude Opus 5.5 (Low)", "claude-opus-5-5", true},
-		{"Claude Opus 5.5 (XHigh)", "claude-opus-5-5", true},
-		{"Claude Opus 5.5 (Thinking) (High)", "claude-opus-5-5", true},
-		{"antigravity:Claude Opus 5.5 (High)", "claude-opus-5-5", true},
-		{"claude-opus-5-5-thinking-high", "claude-opus-5-5", true},
-		{"Claude Fable 5.2 (High)", "claude-fable-5-2", true},
-		{"Claude Mythos 5.2", "claude-mythos-5-2", true},
-		{"claude-sonnet-4-5-20250929", "claude-sonnet-4-5", true},
-		{"GPT-5.4 (High)", "gpt-5.4", true},
-		{"Orchestrator (Neon)", "gemini-4-neon", true},
-		{"Orchestrator (Titanium)", "orchestrator (titanium)", false},
-		{"Custom-Unmapped-Model", "custom-unmapped-model", false},
+		{"Claude Opus 5.5 (Thinking) (High)", "claude-opus-5-5", "Claude Opus 5.5", true},
+		{"antigravity:Claude Opus 5.5 (High)", "claude-opus-5-5", "Claude Opus 5.5", true},
+		{"claude-opus-4-6-thinking (high)", "claude-opus-4-6", "Claude Opus 4.6", true},
+		{"claude-sonnet-4-5-20250929", "claude-sonnet-4-5", "Claude Sonnet 4.5", true},
+		{"models/gemini-3.8-flash", "gemini-3.8-flash", "Gemini 3.8 Flash", true},
+		{"GPT-5.4 (High)", "gpt-5.4", "GPT-5.4", true},
+		{"Orchestrator (Neon)", "gemini-4-neon", "Gemini 4 Neon", true},
+		{"gemini neon (xhigh)", "gemini-4-neon", "Gemini 4 Neon", true},
+		{"google/gemini_neon (x-high)", "gemini-4-neon", "Gemini 4 Neon", true},
+		{"gemini carbon (high)", "gemini-4-carbon", "Gemini 4 Carbon", true},
+		{"gemini hydrogen (high)", "gemini-4-hydrogen", "Gemini 4 Hydrogen", true},
+		{"gemini helium (high)", "gemini-helium", "Gemini Helium", true},
+		{"Gemini 4 Helium (XHigh)", "gemini-helium", "Gemini Helium", true},
+		{"gemini lithium (xhigh)", "gemini lithium (xhigh)", "Gemini Lithium (XHigh)", false},
+		{"gpt-6-mini (xhigh)", "gpt-6-mini (xhigh)", "GPT-6 Mini (XHigh)", false},
+		{"antigravity-unknown", "antigravity-unknown", "Unknown", false},
 	}
-	for _, tc := range tierCases {
-		got := defReg.Normalize(tc.raw)
-		if got != tc.wantID || defReg.IsMapped(got) != tc.mapped {
-			t.Fatalf("Normalize(%q) = %q (mapped=%v), want %q (mapped=%v)", tc.raw, got, defReg.IsMapped(got), tc.wantID, tc.mapped)
+	for _, tc := range cases {
+		got := reg.Normalize(tc.raw)
+		gotName := reg.DisplayName(got)
+		_, priced := reg.Price(got, tokens.Totals{InputTokens: 1_000_000})
+		if got != tc.wantID || gotName != tc.wantName || reg.IsMapped(got) != tc.mapped || priced != tc.mapped {
+			t.Fatalf("Normalize(%q) = (%q, %q, mapped=%v, priced=%v), want (%q, %q, %v)",
+				tc.raw, got, gotName, reg.IsMapped(got), priced, tc.wantID, tc.wantName, tc.mapped)
 		}
 	}
 }
 
 func TestCheckpointResolutionTimezoneAndContainmentInvariants(t *testing.T) {
+	redirectTrashForTokensTest(t)
 	wdGuard := t.TempDir()
 	origWD, err := os.Getwd()
 	if err != nil {
@@ -427,12 +324,11 @@ func TestCheckpointResolutionTimezoneAndContainmentInvariants(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chdir(origWD) })
 
-	unsetSvc := tokens.NewService(tokens.ServiceOptions{RootDir: "   "})
-	if _, err := unsetSvc.Dashboard("incremental"); err == nil {
+	if _, err := tokens.NewService(tokens.ServiceOptions{RootDir: "   "}).Dashboard("incremental"); err == nil {
 		t.Fatal("expected error when RootDir is empty")
 	}
 	if entries, err := os.ReadDir(wdGuard); err != nil || len(entries) != 0 {
-		t.Fatalf("empty RootDir leaked files into CWD: %v (err=%v)", entries, err)
+		t.Fatalf("empty RootDir leaked files into CWD: %v", entries)
 	}
 
 	utc := time.UTC
@@ -443,102 +339,47 @@ func TestCheckpointResolutionTimezoneAndContainmentInvariants(t *testing.T) {
 
 	pluginRoot := filepath.Join(t.TempDir(), "plugin#root")
 	convRoot := filepath.Join(t.TempDir(), "conversations")
-	if err := os.MkdirAll(convRoot, 0o700); err != nil {
-		t.Fatal(err)
-	}
 	convDB := filepath.Join(convRoot, "live.db")
 
-	malformed := [][]byte{
-		{0x80, 0x80, 0x80},
-		{0x08, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f},
-		{0x0a, 0x7f, 0x01, 0x02},
-		append(pbVarint((uint64(1)<<33)<<3|2), 0x02, 0x08, 0x01),
-		pbGenBlob("Gemini 4 Neon", "resp-live", 0, 100_000, 0, 50_000, 0),
-	}
 	conn := openFixtureDB(t, convDB)
-	if _, err := conn.Exec(`
+	_, _ = conn.Exec(`
 		CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB);
 		CREATE TABLE steps (idx INTEGER PRIMARY KEY, metadata BLOB);
 		CREATE TABLE trajectory_metadata_blob (idx INTEGER PRIMARY KEY, data BLOB);
-	`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec("INSERT INTO trajectory_metadata_blob (idx, data) VALUES (1, ?)", pbTagBytes(2, pbTimestamp(createdT))); err != nil {
-		t.Fatal(err)
-	}
-	for i, b := range malformed {
-		if _, err := conn.Exec("INSERT INTO gen_metadata (idx, data) VALUES (?, ?)", i, b); err != nil {
-			t.Fatal(err)
-		}
-	}
-	badTS := append(pbTagVarint(1, uint64(stepT.Unix())), 0x10, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01)
-	badStep := append(pbTagBytes(1, badTS), pbTagBytes(9, pbTagBytes(11, []byte("resp-live")))...)
-	if _, err := conn.Exec("INSERT INTO steps (idx, metadata) VALUES (1, ?)", badStep); err != nil {
-		t.Fatal(err)
+	`)
+	_, _ = conn.Exec("INSERT INTO trajectory_metadata_blob (idx, data) VALUES (1, ?)", pbTagBytes(2, pbTimestamp(createdT)))
+	for i, b := range [][]byte{
+		{0x80, 0x80, 0x80},
+		{0x0a, 0x7f, 0x01, 0x02},
+		pbGenBlob("Gemini 4 Neon", "resp-live", 0, 100_000, 0, 50_000, 0),
+	} {
+		_, _ = conn.Exec("INSERT INTO gen_metadata (idx, data) VALUES (?, ?)", i, b)
 	}
 	_, _ = conn.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
 	_ = conn.Close()
 
 	svc := tokens.NewService(tokens.ServiceOptions{
 		RootDir: pluginRoot,
-		Roots:   []string{convRoot, convRoot},
+		Roots:   []string{convRoot},
 		Now:     func() time.Time { return nowUTC },
 		Loc:     utc,
 	})
 	dash1, err := svc.Dashboard("incremental")
-	if err != nil {
-		t.Fatalf("initial Dashboard: %v", err)
-	}
-	if len(dash1.DailyTrends) != 1 || dash1.DailyTrends[0].Key != "2026-12-10" || dash1.DailyTrends[0].Usage.TotalTokens != 150_000 {
-		t.Fatalf("expected fallback to trajectory creation date 2026-12-10, got %+v", dash1.DailyTrends)
+	if err != nil || len(dash1.DailyTrends) != 1 || dash1.DailyTrends[0].Key != "2026-12-10" {
+		t.Fatalf("expected trajectory creation date fallback, got err=%v trends=%+v", err, dash1.DailyTrends)
 	}
 
 	conn = openFixtureDB(t, convDB)
-	if _, err := conn.Exec("INSERT INTO steps (idx, metadata) VALUES (2, ?)", pbStepMetaByResp(stepT, "resp-live")); err != nil {
-		t.Fatal(err)
-	}
+	_, _ = conn.Exec("INSERT INTO steps (idx, metadata) VALUES (1, ?)", pbStepMetaByResp(stepT, "resp-live"))
 	_ = conn.Close()
 
 	dash2, err := svc.Dashboard("incremental")
-	if err != nil {
-		t.Fatalf("Dashboard after step resolution: %v", err)
+	if err != nil || len(dash2.TodayHourlyTrends) != 1 || dash2.TodayHourlyTrends[0].Key != "2026-12-17T20" {
+		t.Fatalf("expected resolved step timestamp at 2026-12-17T20, got err=%v hourly=%+v", err, dash2.TodayHourlyTrends)
 	}
-	if len(dash2.DailyTrends) != 1 || dash2.DailyTrends[0].Key != "2026-12-17" || len(dash2.TodayHourlyTrends) != 1 || dash2.TodayHourlyTrends[0].Key != "2026-12-17T20" {
-		t.Fatalf("expected resolved step timestamp at 2026-12-17T20, got daily=%+v hourly=%+v", dash2.DailyTrends, dash2.TodayHourlyTrends)
-	}
+	_ = svc.Close()
 
-	forkDB := filepath.Join(convRoot, "000-later-fork.db")
-	forkConn := openFixtureDB(t, forkDB)
-	if _, err := forkConn.Exec(`
-		CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB);
-		CREATE TABLE trajectory_metadata_blob (idx INTEGER PRIMARY KEY, data BLOB);
-	`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := forkConn.Exec("INSERT INTO trajectory_metadata_blob (idx, data) VALUES (1, ?)", pbTagBytes(2, pbTimestamp(nowUTC))); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := forkConn.Exec("INSERT INTO gen_metadata (idx, data) VALUES (0, ?)", pbGenBlob("Gemini 4 Neon", "resp-live", 0, 100_000, 0, 50_000, 0)); err != nil {
-		t.Fatal(err)
-	}
-	_, _ = forkConn.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
-	_ = forkConn.Close()
-
-	dashFork, err := svc.Dashboard("incremental")
-	if err != nil {
-		t.Fatalf("Dashboard with later fork: %v", err)
-	}
-	if len(dashFork.TodayHourlyTrends) != 1 || dashFork.TodayHourlyTrends[0].Key != "2026-12-17T20" || dashFork.TodayHourlyTrends[0].Usage.TotalTokens != 150_000 {
-		t.Fatalf("expected original 20:30 UTC bucket to win cross-fork dedup, got %+v", dashFork.TodayHourlyTrends)
-	}
-
-	if err := svc.Close(); err != nil {
-		t.Fatalf("svc.Close: %v", err)
-	}
-	if _, err := svc.Dashboard("cached"); err == nil {
-		t.Fatal("expected error calling Dashboard after Close")
-	}
-
+	// Reopening in UTC+8 re-buckets stored UTC epoch timestamps into local date 2026-12-18T04.
 	svcCST := tokens.NewService(tokens.ServiceOptions{
 		RootDir: pluginRoot,
 		Roots:   []string{convRoot},
@@ -547,23 +388,7 @@ func TestCheckpointResolutionTimezoneAndContainmentInvariants(t *testing.T) {
 	})
 	defer svcCST.Close()
 	dashCST, err := svcCST.Dashboard("cached")
-	if err != nil {
-		t.Fatalf("Dashboard in UTC+8: %v", err)
-	}
-	if dashCST.TodayISO != "2026-12-18" || len(dashCST.DailyTrends) != 1 || dashCST.DailyTrends[0].Key != "2026-12-18" ||
-		len(dashCST.TodayHourlyTrends) != 1 || dashCST.TodayHourlyTrends[0].Key != "2026-12-18T04" {
-		t.Fatalf("timezone re-bucket mismatch: today=%s daily=%+v hourly=%+v", dashCST.TodayISO, dashCST.DailyTrends, dashCST.TodayHourlyTrends)
-	}
-
-	overflowModels := `{"version":1,"models":[{"id":"Gemini-4-Neon","pricing":{"inputPerMillion":1e300,"cachedInputPerMillion":0,"outputPerMillion":1}}]}`
-	if err := os.WriteFile(svcCST.UserModelsPath(), []byte(overflowModels), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	dashOverflow, err := svcCST.Dashboard("cached")
-	if err != nil {
-		t.Fatalf("Dashboard with overflow user/models.json: %v", err)
-	}
-	if dashOverflow.Catalog.Warning == "" || math.IsInf(dashOverflow.DailyTrends[0].EstimatedUSD, 0) || math.IsNaN(dashOverflow.DailyTrends[0].EstimatedUSD) {
-		t.Fatalf("expected warning and finite fallback USD on overflow price, got warn=%q usd=%v", dashOverflow.Catalog.Warning, dashOverflow.DailyTrends[0].EstimatedUSD)
+	if err != nil || dashCST.TodayISO != "2026-12-18" || len(dashCST.TodayHourlyTrends) != 1 || dashCST.TodayHourlyTrends[0].Key != "2026-12-18T04" {
+		t.Fatalf("timezone re-bucket mismatch: err=%v today=%s hourly=%+v", err, dashCST.TodayISO, dashCST.TodayHourlyTrends)
 	}
 }

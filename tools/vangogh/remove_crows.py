@@ -7,12 +7,15 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 S = pathlib.Path(__file__).resolve().parent
+REPO_ROOT = S.parents[1]
+TMP_DIR = REPO_ROOT / '.dev' / 'tmp' / 'vangogh'
+DBG_DIR = REPO_ROOT / '.dev' / 'debug' / 'vangogh'
 ap = argparse.ArgumentParser(description='Clone-stamp painted crows out of Wheatfield with Crows.')
-ap.add_argument('src', help='Input scan JPEG (art/crows_gap.jpg)')
-ap.add_argument('dst', help='Output cleaned JPEG (art/crows_clean.jpg)')
-ap.add_argument('--debug', action='store_true', help='Write crow_mask.png under shots/')
+ap.add_argument('src', nargs='?', default=str(S / 'art' / 'crows_gap.jpg'), help='Input scan JPEG (art/crows_gap.jpg)')
+ap.add_argument('dst', nargs='?', default=str(TMP_DIR / 'crows_clean.jpg'), help='Output cleaned JPEG (.dev/tmp/vangogh/crows_clean.jpg)')
+ap.add_argument('--debug', action='store_true', help='Write crow_mask.png under .dev/debug/vangogh/')
 args = ap.parse_args()
-src, dst = args.src, args.dst
+src, dst = pathlib.Path(args.src), pathlib.Path(args.dst)
 im = Image.open(src).convert('RGB')
 a = np.asarray(im, dtype=np.float32) / 255.0
 H, W, _ = a.shape
@@ -37,9 +40,8 @@ sizes = ndi.sum(dark, lab, range(1, n + 1))
 keep = np.isin(lab, 1 + np.where(sizes > 25)[0])
 mask = ndi.binary_dilation(keep, iterations=7)
 if args.debug:
-    shots = S / 'shots'
-    shots.mkdir(exist_ok=True)
-    Image.fromarray((mask * 255).astype(np.uint8)).save(shots / 'crow_mask.png')
+    DBG_DIR.mkdir(parents=True, exist_ok=True)
+    Image.fromarray((mask * 255).astype(np.uint8)).save(DBG_DIR / 'crow_mask.png')
 lab, n = ndi.label(ndi.binary_dilation(mask, iterations=6))
 print('crow blobs', n)
 out = a.copy()
@@ -81,5 +83,6 @@ for i, sl in enumerate(objs):
     alpha = np.clip(alpha * 1.4, 0, 1)[..., None]
     out[Y0:Y1, X0:X1] = tgt * (1 - alpha) + srcp * alpha
     filled[Y0:Y1, X0:X1] |= m
+dst.parent.mkdir(parents=True, exist_ok=True)
 Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)).save(dst, quality=96)
 print('saved', dst, 'filled px', int(filled.sum()))

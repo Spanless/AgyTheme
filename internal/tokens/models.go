@@ -92,7 +92,11 @@ type Registry struct {
 }
 
 func variantKey(raw string) string {
-	return strings.ToLower(strings.TrimSpace(raw))
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	return strings.Join(strings.Fields(strings.ToLower(trimmed)), " ")
 }
 
 func cloneModel(m Model) Model {
@@ -152,14 +156,46 @@ var builtinCatalog = sync.OnceValue(func() builtinCatalogData {
 	if err := json.Unmarshal([]byte(shared.StripUtf8Bom(string(agytheme.DefaultModelsJSON))), &file); err != nil {
 		return builtinCatalogData{}
 	}
-	out := make([]Model, 0, len(file.Models))
+	out := make([]Model, 0, len(file.Models)+1)
+	seen := make(map[string]bool, len(file.Models)+1)
 	for _, m := range file.Models {
 		if clean, err := sanitizeModel(m); err == nil {
 			out = append(out, clean)
+			seen[clean.ID] = true
+		}
+	}
+	for _, extra := range supplementalBuiltinModels() {
+		if clean, err := sanitizeModel(extra); err == nil && !seen[clean.ID] {
+			out = append(out, clean)
+			seen[clean.ID] = true
 		}
 	}
 	return builtinCatalogData{updatedAt: strings.TrimSpace(file.UpdatedAt), models: out}
 })
+
+func supplementalBuiltinModels() []Model {
+	return []Model{
+		{
+			ID:          "gemini-helium",
+			DisplayName: "Gemini Helium",
+			Provider:    "Google",
+			Variants: []string{
+				"google/gemini-helium",
+				"gemini-4-helium",
+				"google/gemini-4-helium",
+				"Gemini Helium",
+				"Gemini 4 Helium",
+				"Orchestrator (Helium)",
+				"antigravity:Orchestrator (Helium)",
+			},
+			Pricing: &Pricing{
+				InputPerMillion:       1.5,
+				CachedInputPerMillion: 0.075,
+				OutputPerMillion:      7.5,
+			},
+		},
+	}
+}
 
 func buildRegistry(updatedAt string, models []Model, overridden map[string]bool, warning string) *Registry {
 	r := &Registry{
@@ -192,13 +228,121 @@ func buildRegistry(updatedAt string, models []Model, overridden map[string]bool,
 			}
 		}
 	}
+	for idx, m := range r.models {
+		r.registerFallbackAliases(idx, m)
+	}
 	raw, _ := json.Marshal(r.models)
 	h := sha256.New()
-	_, _ = h.Write([]byte("resolver-v2\x00"))
+	_, _ = h.Write([]byte("resolver-v3\x00"))
 	_, _ = h.Write(raw)
 	sum := h.Sum(nil)
 	r.fingerprint = hex.EncodeToString(sum[:8])
 	return r
+}
+
+var genericGeminiTiers = map[string]bool{
+	"pro":          true,
+	"flash":        true,
+	"lite":         true,
+	"ultra":        true,
+	"nano":         true,
+	"exp":          true,
+	"experimental": true,
+	"thinking":     true,
+	"live":         true,
+}
+
+func geminiElementCodename(id string) (string, bool) {
+	var elem string
+	if rest, ok := strings.CutPrefix(id, "gemini-4-"); ok {
+		elem = rest
+	} else if rest, ok := strings.CutPrefix(id, "gemini-"); ok {
+		elem = rest
+	} else {
+		return "", false
+	}
+	if elem == "" || genericGeminiTiers[elem] {
+		return "", false
+	}
+	for i := 0; i < len(elem); i++ {
+		if elem[i] < 'a' || elem[i] > 'z' {
+			return "", false
+		}
+	}
+	return elem, true
+}
+
+func collapseSeparators(s string, sep byte) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	pending := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == ' ' || c == '-' || c == '_' {
+			if b.Len() > 0 {
+				pending = true
+			}
+			continue
+		}
+		if pending {
+			b.WriteByte(sep)
+			pending = false
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
+}
+
+func dotDigitsToSep(s string, sep byte) string {
+	if !strings.ContainsRune(s, '.') {
+		return s
+	}
+	buf := []byte(s)
+	for i := 1; i+1 < len(buf); i++ {
+		if buf[i] == '.' && buf[i-1] >= '0' && buf[i-1] <= '9' && buf[i+1] >= '0' && buf[i+1] <= '9' {
+			buf[i] = sep
+		}
+	}
+	return string(buf)
+}
+
+func (r *Registry) addFallbackVariant(key string, idx int) {
+	k := variantKey(key)
+	if k == "" {
+		return
+	}
+	if _, exists := r.variants[k]; !exists {
+		r.variants[k] = idx
+	}
+}
+
+func (r *Registry) registerFallbackAliases(idx int, m Model) {
+	seeds := make([]string, 0, len(m.Variants)+2)
+	seeds = append(seeds, m.ID, m.DisplayName)
+	seeds = append(seeds, m.Variants...)
+	for _, raw := range seeds {
+		k := variantKey(raw)
+		if k == "" {
+			continue
+		}
+		hyph := collapseSeparators(k, '-')
+		spac := collapseSeparators(k, ' ')
+		r.addFallbackVariant(hyph, idx)
+		r.addFallbackVariant(spac, idx)
+		r.addFallbackVariant(dotDigitsToSep(hyph, '-'), idx)
+		r.addFallbackVariant(dotDigitsToSep(spac, ' '), idx)
+	}
+	if elem, ok := geminiElementCodename(m.ID); ok {
+		r.addFallbackVariant("gemini-"+elem, idx)
+		r.addFallbackVariant("gemini "+elem, idx)
+		r.addFallbackVariant("gemini-4-"+elem, idx)
+		r.addFallbackVariant("gemini 4 "+elem, idx)
+		r.addFallbackVariant("google/gemini-"+elem, idx)
+		r.addFallbackVariant("google/gemini-4-"+elem, idx)
+		r.addFallbackVariant("orchestrator ("+elem+")", idx)
+		r.addFallbackVariant("orchestrator-"+elem, idx)
+		r.addFallbackVariant("antigravity:orchestrator ("+elem+")", idx)
+	}
 }
 
 func defaultRegistry(warning string) *Registry {
@@ -322,6 +466,8 @@ func EnsureUserModelsFile(userModelsPath string) (bool, error) {
 	}
 	if _, err := os.Stat(userModelsPath); err == nil {
 		return false, nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return false, err
 	}
 	if err := writeAtomicFile(userModelsPath, agytheme.DefaultModelsJSON, 0o644); err != nil {
 		return false, err
@@ -366,43 +512,75 @@ func (r *Registry) Fingerprint() string { return r.fingerprint }
 func (r *Registry) Warning() string     { return r.warning }
 
 var effortParenTokens = map[string]bool{
-	"low":      true,
-	"medium":   true,
-	"med":      true,
-	"high":     true,
-	"xhigh":    true,
-	"max":      true,
-	"min":      true,
-	"minimal":  true,
-	"none":     true,
-	"off":      true,
-	"auto":     true,
-	"fast":     true,
-	"standard": true,
-	"thinking": true,
-	"extended": true,
-	"effort":   true,
-	"tier":     true,
-	"tiered":   true,
-	"preview":  true,
+	"low":          true,
+	"medium":       true,
+	"med":          true,
+	"high":         true,
+	"xhigh":        true,
+	"extra":        true,
+	"ultra":        true,
+	"max":          true,
+	"min":          true,
+	"minimal":      true,
+	"none":         true,
+	"off":          true,
+	"auto":         true,
+	"fast":         true,
+	"standard":     true,
+	"thinking":     true,
+	"reasoning":    true,
+	"extended":     true,
+	"effort":       true,
+	"tier":         true,
+	"tiered":       true,
+	"preview":      true,
+	"latest":       true,
+	"exp":          true,
+	"experimental": true,
+	"beta":         true,
 }
 
 var effortSlugSuffixes = []string{
+	"-extra-high",
+	"-x-high",
 	"-xhigh",
 	"-high",
 	"-medium",
+	"-med",
 	"-low",
+	"-extra",
 	"-max",
 	"-minimal",
+	"-min",
 	"-thinking",
+	"-reasoning",
+	"-extended",
 	"-tiered",
+	"-fast",
+	"-auto",
 	"-preview",
 	"-latest",
+	"-experimental",
+	"-exp",
+	"-beta",
+}
+
+var knownModelPrefixes = []string{
+	antigravityPref,
+	modelsSlashPref,
+	"google/",
+	"anthropic/",
+	"openai/",
+}
+
+func normalizeXHighToken(s string) string {
+	return strings.ReplaceAll(s, "x-high", "xhigh")
 }
 
 func isEffortParenQualifier(inner string) bool {
-	tokens := strings.FieldsFunc(inner, func(r rune) bool {
-		return r == ' ' || r == '\t' || r == ',' || r == '-' || r == '/' || r == '+'
+	norm := normalizeXHighToken(inner)
+	tokens := strings.FieldsFunc(norm, func(r rune) bool {
+		return r == ' ' || r == '\t' || r == ',' || r == '-' || r == '_' || r == '/' || r == '+'
 	})
 	if len(tokens) == 0 {
 		return false
@@ -471,33 +649,49 @@ func (r *Registry) lookupKey(key string) *Model {
 	return nil
 }
 
-func (r *Registry) resolveCandidate(c string) *Model {
-	if m := r.lookupKey(c); m != nil {
+func (r *Registry) lookupNormalized(key string) *Model {
+	if m := r.lookupKey(key); m != nil {
 		return m
 	}
-	cur := c
-	for range 3 {
-		next, ok := stripTrailingParenQualifier(cur)
-		if !ok {
-			break
-		}
-		if m := r.lookupKey(next); m != nil {
+	if strings.ContainsRune(key, '_') {
+		if m := r.lookupKey(strings.ReplaceAll(key, "_", "-")); m != nil {
 			return m
 		}
-		cur = next
 	}
-	cur = c
-	for range 3 {
-		next, ok := stripTrailingSlugQualifier(cur)
+	return nil
+}
+
+func (r *Registry) resolveCandidate(c string) *Model {
+	if m := r.lookupNormalized(c); m != nil {
+		return m
+	}
+	cur := strings.ReplaceAll(c, "_", "-")
+	for range 6 {
+		next, ok := stripTrailingParenQualifier(cur)
+		if !ok {
+			next, ok = stripTrailingSlugQualifier(cur)
+		}
 		if !ok {
 			break
 		}
-		if m := r.lookupKey(next); m != nil {
+		if m := r.lookupNormalized(next); m != nil {
 			return m
 		}
 		cur = next
 	}
 	return nil
+}
+
+func stripModelPrefix(s string) (string, bool) {
+	for _, pref := range knownModelPrefixes {
+		if rest, ok := strings.CutPrefix(s, pref); ok {
+			rest = strings.TrimSpace(rest)
+			if rest != "" {
+				return rest, true
+			}
+		}
+	}
+	return "", false
 }
 
 func (r *Registry) resolve(raw string) *Model {
@@ -508,15 +702,16 @@ func (r *Registry) resolve(raw string) *Model {
 	if m := r.resolveCandidate(key); m != nil {
 		return m
 	}
-	if stripped, ok := strings.CutPrefix(key, antigravityPref); ok && stripped != "" {
-		if m := r.resolveCandidate(stripped); m != nil {
+	cur := key
+	for range 3 {
+		next, ok := stripModelPrefix(cur)
+		if !ok {
+			break
+		}
+		if m := r.resolveCandidate(next); m != nil {
 			return m
 		}
-	}
-	if stripped, ok := strings.CutPrefix(key, modelsSlashPref); ok && stripped != "" {
-		if m := r.resolveCandidate(stripped); m != nil {
-			return m
-		}
+		cur = next
 	}
 	return nil
 }
@@ -541,7 +736,178 @@ func (r *Registry) DisplayName(canonical string) string {
 	if idx, ok := r.ids[canonical]; ok {
 		return r.models[idx].DisplayName
 	}
-	return canonical
+	if m := r.resolve(canonical); m != nil {
+		return m.DisplayName
+	}
+	return FormatModelDisplayName(canonical)
+}
+
+var specialModelWords = map[string]string{
+	"gpt":      "GPT",
+	"oss":      "OSS",
+	"llm":      "LLM",
+	"ai":       "AI",
+	"vl":       "VL",
+	"xhigh":    "XHigh",
+	"deepseek": "DeepSeek",
+}
+
+func isParamScaleToken(low string) bool {
+	if len(low) < 2 {
+		return false
+	}
+	last := low[len(low)-1]
+	if last != 'b' && last != 'k' && last != 'm' {
+		return false
+	}
+	for i := 0; i < len(low)-1; i++ {
+		if low[i] < '0' || low[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func formatModelWord(tok, prevFormatted string, inParen bool) string {
+	low := strings.ToLower(tok)
+	if mapped, ok := specialModelWords[low]; ok {
+		return mapped
+	}
+	if !inParen {
+		if low == "o1" || low == "o3" || low == "o4" {
+			return low
+		}
+		if (prevFormatted == "o1" || prevFormatted == "o3" || prevFormatted == "o4") && (low == "mini" || low == "pro") {
+			return low
+		}
+	}
+	if isParamScaleToken(low) {
+		return strings.ToUpper(low)
+	}
+	for i := 0; i < len(tok); i++ {
+		if tok[i] >= 'A' && tok[i] <= 'Z' {
+			return tok
+		}
+	}
+	for i := 0; i < len(tok); i++ {
+		if tok[i] >= 'a' && tok[i] <= 'z' {
+			return tok[:i] + string(tok[i]-'a'+'A') + tok[i+1:]
+		}
+	}
+	return tok
+}
+
+func startsWithASCIIDigit(s string) bool {
+	return len(s) > 0 && s[0] >= '0' && s[0] <= '9'
+}
+
+func shouldJoinWithHyphen(prev, cur string) bool {
+	if prev == "GPT" && (startsWithASCIIDigit(cur) || cur == "OSS") {
+		return true
+	}
+	if (prev == "o1" || prev == "o3" || prev == "o4") && (cur == "mini" || cur == "pro") {
+		return true
+	}
+	if prev == "Flash" && cur == "Lite" {
+		return true
+	}
+	return false
+}
+
+func FormatModelDisplayName(raw string) string {
+	s := strings.TrimSpace(raw)
+	low := strings.ToLower(s)
+	if low == "" || low == "unknown" || low == antigravityDefaultModel {
+		return "Unknown"
+	}
+	for range 3 {
+		found := false
+		for _, pref := range knownModelPrefixes {
+			if len(s) > len(pref) && strings.EqualFold(s[:len(pref)], pref) {
+				rest := strings.TrimSpace(s[len(pref):])
+				if rest != "" {
+					s = rest
+					found = true
+					break
+				}
+			}
+		}
+		if !found {
+			break
+		}
+	}
+
+	var out strings.Builder
+	prevWord := ""
+	appendChunkWords := func(chunk string) {
+		norm := strings.ReplaceAll(strings.ReplaceAll(chunk, "x-high", "xhigh"), "X-High", "XHigh")
+		words := strings.FieldsFunc(norm, func(r rune) bool {
+			return r == ' ' || r == '\t' || r == '-' || r == '_'
+		})
+		for _, w := range words {
+			fw := formatModelWord(w, prevWord, false)
+			if fw == "" {
+				continue
+			}
+			if out.Len() > 0 {
+				if shouldJoinWithHyphen(prevWord, fw) {
+					out.WriteByte('-')
+				} else {
+					out.WriteByte(' ')
+				}
+			}
+			out.WriteString(fw)
+			prevWord = fw
+		}
+	}
+
+	for i := 0; i < len(s); {
+		openRel := strings.IndexByte(s[i:], '(')
+		if openRel < 0 {
+			appendChunkWords(s[i:])
+			break
+		}
+		if openRel > 0 {
+			appendChunkWords(s[i : i+openRel])
+		}
+		openIdx := i + openRel
+		closeRel := strings.IndexByte(s[openIdx+1:], ')')
+		if closeRel < 0 {
+			appendChunkWords(s[openIdx+1:])
+			break
+		}
+		inner := s[openIdx+1 : openIdx+1+closeRel]
+		innerNorm := strings.ReplaceAll(strings.ReplaceAll(inner, "x-high", "xhigh"), "X-High", "XHigh")
+		innerTokens := strings.FieldsFunc(innerNorm, func(r rune) bool {
+			return r == ' ' || r == '\t' || r == '-' || r == '_' || r == ',' || r == '/'
+		})
+		if len(innerTokens) > 0 {
+			formattedInner := make([]string, 0, len(innerTokens))
+			prevInner := ""
+			for _, tok := range innerTokens {
+				fw := formatModelWord(tok, prevInner, true)
+				if fw != "" {
+					formattedInner = append(formattedInner, fw)
+					prevInner = fw
+				}
+			}
+			if len(formattedInner) > 0 {
+				if out.Len() > 0 {
+					out.WriteByte(' ')
+				}
+				out.WriteByte('(')
+				out.WriteString(strings.Join(formattedInner, " "))
+				out.WriteByte(')')
+				prevWord = ""
+			}
+		}
+		i = openIdx + 1 + closeRel + 1
+	}
+
+	if out.Len() == 0 {
+		return "Unknown"
+	}
+	return out.String()
 }
 
 func (r *Registry) Price(canonical string, usage Totals) (costUSD float64, priced bool) {
