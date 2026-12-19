@@ -1,5 +1,23 @@
 # Changelog / 更新日志
 
+## [0.4.2] - 2026-12-19
+
+### 新增 / Added
+
+- 新增「统计」标签页，展示本地历史对话的 Token 消耗、折合费用、缓存命中率、模型排行与活跃日历，并支持自定义模型价格
+  Added a Statistics tab showing token usage, estimated cost, cache hit rate, model breakdown, and an activity calendar from local history, with customizable model pricing.
+- 「主题」页新增拓展主题区域，支持按需下载、更新与卸载拓展主题，首批上线「梵高」主题
+  Added an Extension Themes section to download, update, and uninstall themes on demand, launching with the Van Gogh theme.
+- 支持在「主题」页将自定义主题及加载失败的外置主题两步确认卸载至系统回收站
+  Added two-step uninstall to the system Trash or Recycle Bin for custom and broken external themes.
+- 顶栏新增版本号、新版本提示弹窗与检查更新按钮，左侧新增「更新日志」标签页
+  Added version display, new-version prompt dialog, and check-for-updates button to the top bar, along with a Changelog tab.
+
+### 修复 / Fixed
+
+- 修复统计页加载占位显示异常、构成条内容缺失与部分模型名称显示错乱的问题
+  Fixed broken loading placeholders, missing breakdown bar content, and misformatted model names on the Statistics tab.
+
 ## [0.4.1] - 2026-12-14
 
 ### 修复 / Fixed
