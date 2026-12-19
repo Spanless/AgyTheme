@@ -1859,6 +1859,347 @@
       hideFloatingTips();
     }
 
+    function createStatsBone(mod, width, height, radius) {
+      const b = createEl('span', 'ag-st-stats-bone' + (mod ? ' ' + mod : ''));
+      if (width) b.style.width = width;
+      if (height) b.style.height = height;
+      if (radius) b.style.borderRadius = radius;
+      return b;
+    }
+
+    function buildStatsSkeleton() {
+      const skel = createEl('div', 'ag-st-stats-skel ag-st-bento');
+      skel.setAttribute('aria-hidden', 'true');
+
+      // 1. Summary Bento Card
+      const sumCard = createEl('section', 'ag-st-card-panel ag-st-sec-summary');
+      sumCard.style.setProperty('--st-skel-delay', '0ms');
+
+      const kpiGrid = createEl('div', 'ag-st-kpi-grid');
+      const kpiSpecs = [
+        { active: true, lblW: '48px', deltaW: '36px', valW: '64%', subW: '76%' },
+        { active: false, lblW: '46px', deltaW: '32px', valW: '56%', subW: '58%' },
+        { active: false, lblW: '54px', deltaW: '32px', valW: '52%', subW: '68%' }
+      ];
+      for (let i = 0; i < kpiSpecs.length; i++) {
+        const ks = kpiSpecs[i];
+        const tile = createEl('div', 'ag-st-kpi' + (ks.active ? ' is-active' : ''));
+        const head = createEl('div', 'ag-st-kpi-head');
+        const lblWrap = createEl('span', 'ag-st-kpi-label-wrap');
+        if (ks.active) {
+          lblWrap.appendChild(createStatsBone('is-strong is-pill', '6px', '6px'));
+        }
+        lblWrap.appendChild(createStatsBone((ks.active ? 'is-strong ' : '') + 'is-pill', ks.lblW, '10px'));
+        head.appendChild(lblWrap);
+        head.appendChild(createStatsBone((ks.active ? '' : 'is-soft ') + 'is-pill', ks.deltaW, '13px'));
+        tile.appendChild(head);
+
+        const valSlot = createEl('div', 'ag-st-kpi-val');
+        valSlot.appendChild(createStatsBone('is-strong', ks.valW, '22px', '5px'));
+        tile.appendChild(valSlot);
+
+        const subSlot = createEl('div', 'ag-st-kpi-sub');
+        subSlot.appendChild(createStatsBone('is-soft is-pill', ks.subW, '9px'));
+        tile.appendChild(subSlot);
+
+        kpiGrid.appendChild(tile);
+      }
+      sumCard.appendChild(kpiGrid);
+
+      const sumComp = createEl('div', 'ag-st-summary-comp');
+      const compBar = createEl('div', 'ag-st-comp-bar');
+      const segSpecs = [
+        { w: '76%', mod: 'is-strong' },
+        { w: '13%', mod: '' },
+        { w: '7%', mod: 'is-soft' },
+        { w: '4%', mod: 'is-soft' }
+      ];
+      for (let i = 0; i < segSpecs.length; i++) {
+        const seg = createEl(
+          'div',
+          'ag-st-comp-seg ag-st-stats-bone' + (segSpecs[i].mod ? ' ' + segSpecs[i].mod : '')
+        );
+        seg.style.width = segSpecs[i].w;
+        compBar.appendChild(seg);
+      }
+      sumComp.appendChild(compBar);
+
+      const compTiles = createEl('div', 'ag-st-comp-tiles');
+      const tileSpecs = [
+        { lblW: '68%', valW: '58%', rhythm: false },
+        { lblW: '64%', valW: '54%', rhythm: false },
+        { lblW: '66%', valW: '48%', rhythm: false },
+        { lblW: '62%', valW: '46%', rhythm: false },
+        { lblW: '58%', valW: '42%', rhythm: true },
+        { lblW: '60%', valW: '50%', rhythm: true },
+        { lblW: '60%', valW: '48%', rhythm: true }
+      ];
+      for (let i = 0; i < tileSpecs.length; i++) {
+        const ts = tileSpecs[i];
+        const ct = createEl('div', 'ag-st-comp-tile' + (ts.rhythm ? ' is-rhythm' : ''));
+        const th = createEl('div', 'ag-st-comp-tile-head');
+        th.appendChild(createStatsBone('is-soft is-pill', ts.lblW, '8px'));
+        ct.appendChild(th);
+        const tv = createEl('div', 'ag-st-comp-tile-val');
+        tv.appendChild(createStatsBone(ts.rhythm ? '' : 'is-strong', ts.valW, '14px', '4px'));
+        ct.appendChild(tv);
+        compTiles.appendChild(ct);
+      }
+      sumComp.appendChild(compTiles);
+      sumCard.appendChild(sumComp);
+      skel.appendChild(sumCard);
+
+      // 2. Models Bento Card
+      const modCard = createEl('section', 'ag-st-card-panel ag-st-sec-models');
+      modCard.style.setProperty('--st-skel-delay', '110ms');
+
+      const modHead = createEl('div', 'ag-st-card-head');
+      modHead.appendChild(createStatsBone('is-strong is-pill', '58px', '12px'));
+      const modMeta = createEl('div', 'ag-st-card-meta');
+      modMeta.appendChild(createStatsBone('is-soft is-pill', '44px', '10px'));
+      modHead.appendChild(modMeta);
+      modCard.appendChild(modHead);
+
+      const modList = createEl('div', 'ag-st-model-list');
+      const rowSpecs = [
+        {
+          nameW: '56%',
+          nameMod: 'is-strong is-pill',
+          fillW: '88%',
+          fillMod: 'is-strong',
+          valW: '46px',
+          valMod: 'is-strong',
+          costW: '60px',
+          wave: 'M1,15 C14,14 22,10 32,11 C42,12 49,5 59,6'
+        },
+        {
+          nameW: '62%',
+          nameMod: 'is-strong is-pill',
+          fillW: '52%',
+          fillMod: '',
+          valW: '42px',
+          valMod: '',
+          costW: '56px',
+          wave: 'M1,14 C15,15 24,8 35,10 C45,12 51,7 59,9'
+        },
+        {
+          nameW: '48%',
+          nameMod: 'is-pill',
+          fillW: '28%',
+          fillMod: 'is-soft',
+          valW: '38px',
+          valMod: '',
+          costW: '52px',
+          wave: 'M1,16 C16,13 26,15 38,11 C47,9 53,12 59,10'
+        },
+        {
+          nameW: '52%',
+          nameMod: 'is-pill',
+          fillW: '16%',
+          fillMod: 'is-soft',
+          valW: '34px',
+          valMod: 'is-soft',
+          costW: '48px',
+          wave: 'M1,16 C18,16 28,13 40,14 C48,15 54,11 59,12'
+        }
+      ];
+      for (let i = 0; i < rowSpecs.length; i++) {
+        const rs = rowSpecs[i];
+        const row = createEl('div', 'ag-st-model-row');
+
+        const rank = createEl('span', 'ag-st-model-rank');
+        rank.appendChild(createStatsBone('is-soft is-pill', '10px', '10px'));
+        row.appendChild(rank);
+
+        const main = createEl('span', 'ag-st-model-main');
+        const head = createEl('span', 'ag-st-model-head');
+        head.appendChild(createStatsBone(rs.nameMod, rs.nameW, '11px'));
+        head.appendChild(createStatsBone('is-soft', '34px', '11px', '5px'));
+        main.appendChild(head);
+
+        const track = createEl('span', 'ag-st-model-track');
+        const fill = createEl(
+          'span',
+          'ag-st-model-fill ag-st-stats-bone is-pill' + (rs.fillMod ? ' ' + rs.fillMod : '')
+        );
+        fill.style.width = rs.fillW;
+        track.appendChild(fill);
+        main.appendChild(track);
+        row.appendChild(main);
+
+        const spark = svgEl('svg', {
+          class: 'ag-st-model-spark',
+          viewBox: '0 0 60 20',
+          preserveAspectRatio: 'none',
+          'aria-hidden': 'true'
+        });
+        spark.appendChild(
+          svgEl('path', {
+            d: rs.wave + ' L59,19 L1,19 Z',
+            fill: 'var(--st-stats-bone-soft)'
+          })
+        );
+        spark.appendChild(
+          svgEl('path', {
+            d: rs.wave,
+            fill: 'none',
+            stroke: 'var(--st-stats-bone)',
+            'stroke-width': '1.5',
+            'stroke-linecap': 'round'
+          })
+        );
+        row.appendChild(spark);
+
+        const nums = createEl('span', 'ag-st-model-nums');
+        nums.appendChild(createStatsBone(rs.valMod, rs.valW, '11px', '4px'));
+        nums.appendChild(createStatsBone('is-soft', rs.costW, '8px', '4px'));
+        row.appendChild(nums);
+
+        modList.appendChild(row);
+      }
+      modCard.appendChild(modList);
+      skel.appendChild(modCard);
+
+      // 3. Trend Chart Bento Card
+      const chartCard = createEl('section', 'ag-st-card-panel ag-st-sec-chart');
+      chartCard.style.setProperty('--st-skel-delay', '210ms');
+
+      const legRow = createEl('div', 'ag-st-legend-row');
+      const legList = createEl('div', 'ag-st-legend-list');
+      const legSpecs = [
+        { swMod: 'is-strong', w: '68px', mod: 'is-pill' },
+        { swMod: 'is-strong', w: '74px', mod: 'is-pill' },
+        { swMod: '', w: '62px', mod: 'is-soft is-pill' }
+      ];
+      for (let i = 0; i < legSpecs.length; i++) {
+        const item = createEl('span', 'ag-st-legend-btn');
+        item.appendChild(
+          createEl('span', 'ag-st-swatch ag-st-stats-bone' + (legSpecs[i].swMod ? ' ' + legSpecs[i].swMod : ''))
+        );
+        item.appendChild(createStatsBone(legSpecs[i].mod, legSpecs[i].w, '10px'));
+        legList.appendChild(item);
+      }
+      legRow.appendChild(legList);
+
+      const chartMeta = createEl('div', 'ag-st-card-meta');
+      const skelSeg = createEl('span', 'ag-st-skel-seg');
+      skelSeg.appendChild(createEl('span', 'ag-st-skel-seg-pill'));
+      skelSeg.appendChild(createStatsBone('is-soft is-pill', '34px', '9px'));
+      chartMeta.appendChild(skelSeg);
+      chartMeta.appendChild(createStatsBone('is-soft is-pill', '62px', '10px'));
+      chartMeta.appendChild(createStatsBone('is-soft is-pill', '56px', '10px'));
+      legRow.appendChild(chartMeta);
+      chartCard.appendChild(legRow);
+
+      const chartWrap = createEl('div', 'ag-st-chart-wrap');
+      const guides = createEl('div', 'ag-st-skel-guides');
+      for (let i = 0; i < 3; i++) {
+        guides.appendChild(createEl('div', 'ag-st-skel-guide'));
+      }
+      chartWrap.appendChild(guides);
+
+      const curveD =
+        'M0,76 C70,74 115,62 175,64 C235,66 285,82 350,74 C415,66 465,18 525,22 C560,24 582,42 600,48';
+      const chartSvg = svgEl('svg', {
+        class: 'ag-st-skel-chart-svg',
+        viewBox: '0 0 600 90',
+        preserveAspectRatio: 'none',
+        'aria-hidden': 'true'
+      });
+      chartSvg.appendChild(
+        svgEl('path', {
+          d: curveD + ' L600,90 L0,90 Z',
+          fill: 'var(--st-stats-bone-soft)'
+        })
+      );
+      chartSvg.appendChild(
+        svgEl('path', {
+          d: curveD,
+          fill: 'none',
+          stroke: 'var(--st-stats-bone-strong)',
+          'stroke-width': '2',
+          'stroke-linecap': 'round',
+          'vector-effect': 'non-scaling-stroke'
+        })
+      );
+      chartWrap.appendChild(chartSvg);
+
+      const yTicks = createEl('div', 'ag-st-skel-y-ticks');
+      const yWidths = ['26px', '22px', '22px', '14px'];
+      for (let i = 0; i < yWidths.length; i++) {
+        yTicks.appendChild(createStatsBone('is-soft is-pill', yWidths[i], '7px'));
+      }
+      chartWrap.appendChild(yTicks);
+
+      const xTicks = createEl('div', 'ag-st-skel-x-ticks');
+      for (let i = 0; i < 6; i++) {
+        xTicks.appendChild(createStatsBone('is-soft is-pill', '26px', '7px'));
+      }
+      chartWrap.appendChild(xTicks);
+      chartCard.appendChild(chartWrap);
+
+      const insights = createEl('div', 'ag-st-insights');
+      const insightSpecs = [
+        ['44px', '88px'],
+        ['52px', '78px'],
+        ['46px', '74px']
+      ];
+      for (let i = 0; i < insightSpecs.length; i++) {
+        const pill = createEl('div', 'ag-st-insight');
+        pill.appendChild(createStatsBone('is-soft is-pill', insightSpecs[i][0], '9px'));
+        pill.appendChild(createStatsBone('is-pill', insightSpecs[i][1], '10px'));
+        insights.appendChild(pill);
+      }
+      chartCard.appendChild(insights);
+      skel.appendChild(chartCard);
+
+      // 4. Activity Heatmap Bento Card
+      const hmCard = createEl('section', 'ag-st-card-panel ag-st-sec-heatmap');
+      hmCard.style.setProperty('--st-skel-delay', '310ms');
+
+      const hmHead = createEl('div', 'ag-st-card-head');
+      hmHead.appendChild(createStatsBone('is-strong is-pill', '58px', '12px'));
+      const hmMeta = createEl('div', 'ag-st-card-meta');
+      hmMeta.appendChild(createStatsBone('is-soft is-pill', '132px', '10px'));
+      const hmLeg = createEl('span', 'ag-st-hm-legend');
+      const swMods = ['is-soft', 'is-soft', '', '', 'is-strong'];
+      for (let i = 0; i < swMods.length; i++) {
+        hmLeg.appendChild(
+          createEl('span', 'ag-st-hm-swatch ag-st-stats-bone' + (swMods[i] ? ' ' + swMods[i] : ''))
+        );
+      }
+      hmMeta.appendChild(hmLeg);
+      hmHead.appendChild(hmMeta);
+      hmCard.appendChild(hmHead);
+
+      const hmScroll = createEl('div', 'ag-st-hm-scroll');
+      const hmWrap = createEl('div', 'ag-st-hm-wrap');
+      const hmMonths = createEl('div', 'ag-st-hm-months');
+      for (let m = 0; m < 12; m++) {
+        hmMonths.appendChild(createStatsBone('is-soft is-pill', '20px', '7px'));
+      }
+      hmWrap.appendChild(hmMonths);
+
+      const hmGrid = createEl('div', 'ag-st-hm-grid');
+      for (let r = 0; r < 7; r++) {
+        for (let c = 0; c < 36; c++) {
+          let tone = '';
+          if (c >= 31 && ((r + c) % 3 === 0 || (c >= 34 && r % 2 === 1))) {
+            tone = ' is-hi';
+          } else if (c >= 25 && (r * 3 + c) % 4 === 0) {
+            tone = ' is-mid';
+          }
+          hmGrid.appendChild(createEl('div', 'ag-st-hm-cell' + tone));
+        }
+      }
+      hmWrap.appendChild(hmGrid);
+      hmScroll.appendChild(hmWrap);
+      hmCard.appendChild(hmScroll);
+      skel.appendChild(hmCard);
+
+      return skel;
+    }
+
     function mount(panelEl) {
       if (!panelEl || state.mounted) return;
       state.mounted = true;
@@ -2061,11 +2402,7 @@
       bar.appendChild(rightGrp);
       root.appendChild(bar);
 
-      const skel = createEl('div', 'ag-st-stats-skel ag-st-bento');
-      skel.appendChild(createEl('div', 'ag-st-skel-bar ag-st-sec-summary'));
-      skel.appendChild(createEl('div', 'ag-st-skel-bar ag-st-sec-models'));
-      skel.appendChild(createEl('div', 'ag-st-skel-bar ag-st-sec-chart'));
-      skel.appendChild(createEl('div', 'ag-st-skel-bar ag-st-sec-heatmap'));
+      const skel = buildStatsSkeleton();
       skel.hidden = true;
       root.appendChild(skel);
       ui.skelBox = skel;
