@@ -1253,12 +1253,16 @@ func (a *API) InstallStoreTheme(ctx context.Context, themeID string) (store.Inst
 }
 
 func (a *API) UninstallStoreTheme(themeID string) (StudioSnapshot, store.CatalogResult, error) {
+	return a.UninstallExternalTheme(themeID, "official")
+}
+
+func (a *API) UninstallExternalTheme(themeID, source string) (StudioSnapshot, store.CatalogResult, error) {
 	st := a.ThemeStore()
 	if st == nil {
 		return StudioSnapshot{}, store.CatalogResult{}, errors.New("主题市场未初始化")
 	}
 	id := strings.TrimSpace(themeID)
-	err := st.UninstallWithHook(id, func() error {
+	err := st.UninstallSourceWithHook(id, source, func() error {
 		// SwapLocker (a.cfgMu) is held across trash + config check so concurrent SaveSettings
 		// or ReadStudioSnapshotSince cannot clobber a newer theme or observe transient fallback.
 		if strings.TrimSpace(a.RootDir) == "" {

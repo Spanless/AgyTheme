@@ -576,12 +576,20 @@ func (s *Server) handleToolsList() map[string]any {
 		},
 		{
 			"name":        "studio_store_uninstall",
-			"description": "Move an installed official theme pack from store/themes into the OS Recycle Bin without touching user/themes.",
+			"description": "Move an installed external theme pack (official in store/themes or custom in user/themes) into the OS Recycle Bin.",
 			"inputSchema": map[string]any{
 				"type":     "object",
 				"required": []string{"id"},
 				"properties": map[string]any{
 					"id": map[string]any{"type": "string"},
+					"source": map[string]any{
+						"type": "string",
+						"enum": []string{"official", "user"},
+					},
+					"known": map[string]any{
+						"type":                 "object",
+						"additionalProperties": map[string]any{"type": "string"},
+					},
 				},
 			},
 			"_meta": appOnlyMeta,
@@ -876,25 +884,34 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 
 	case "studio_store_uninstall":
 		var args struct {
-			ID string `json:"id"`
+			ID     string            `json:"id"`
+			Source string            `json:"source"`
+			Known  map[string]string `json:"known"`
 		}
 		if len(p.Arguments) == 0 || json.Unmarshal(p.Arguments, &args) != nil || strings.TrimSpace(args.ID) == "" {
 			return structuredToolResult(map[string]any{"ok": false, "error": "缺少主题 ID"}, true, ""), nil, nil
 		}
-		snap, cat, err := api.UninstallStoreTheme(args.ID)
-		if err != nil {
-			return structuredToolResult(map[string]any{"ok": false, "id": args.ID, "error": err.Error(), "catalog": cat}, true, ""), nil, nil
+		id := strings.TrimSpace(args.ID)
+		src := strings.TrimSpace(args.Source)
+		if src == "" {
+			src = "official"
 		}
+		snap, cat, err := api.UninstallExternalTheme(id, src)
+		if err != nil {
+			return structuredToolResult(map[string]any{"ok": false, "id": id, "source": src, "error": err.Error(), "catalog": cat}, true, ""), nil, nil
+		}
+		hooks := collectStudioHooksForTheme(snap, id, args.Known)
 		return structuredToolResult(map[string]any{
 			"ok":         true,
-			"id":         args.ID,
+			"id":         id,
+			"source":     src,
 			"catalog":    cat,
 			"cursor":     snap.Cursor,
-			"hooks":      map[string]string{},
+			"hooks":      hooks,
 			"settings":   snap.Settings,
 			"themeCss":   snap.ThemeCSS,
 			"previewCss": snap.PreviewCSS,
-		}, false, fmt.Sprintf("Uninstalled official theme %s", args.ID)), nil, nil
+		}, false, fmt.Sprintf("Uninstalled %s theme %s", src, id)), nil, nil
 
 	case "studio_token_stats":
 		var args struct {

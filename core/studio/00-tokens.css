@@ -413,7 +413,9 @@ button:focus-visible,
 }
 
 .ag-st-notice.is-err {
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   background: color-mix(in srgb, var(--st-err) 12%, var(--st-surface));
   color: var(--st-err-fg);
 }
@@ -428,12 +430,12 @@ button:focus-visible,
   background-color: color-mix(in srgb, var(--st-err) 24%, transparent);
 }
 
-.ag-st-notice-body {
+.ag-st-notice-head {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   min-width: 0;
-  flex: 1 1 auto;
 }
 
 .ag-st-notice-title {
@@ -453,4 +455,28 @@ button:focus-visible,
 .ag-st-notice-item {
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+.ag-st-notice-item.has-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ag-st-notice-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ag-st-notice.is-err .ag-st-text-btn.is-inline-rm {
+  height: 22px;
+  padding: 0 9px;
+  font-size: 11px;
+  border-radius: 999px;
+}
+
+.ag-st-notice.is-err .ag-st-text-btn.is-inline-rm.is-confirm {
+  background-color: color-mix(in srgb, var(--st-err) 28%, transparent);
+  font-weight: 600;
 }
