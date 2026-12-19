@@ -11,6 +11,25 @@ from typing import List, Optional, Sequence, Set
 from devtool.checks import CheckResult, RepoIndex
 from devtool.context import run_cmd
 
+STUDIO_BUNDLE_ORDER = (
+    "core/studio/mcp-app-sdk.js",
+    "core/runtime/23-live-scene-gl.js",
+    "core/studio/00-state.js",
+    "core/studio/10-scene-engine.js",
+    "core/studio/15-theme-sync.js",
+    "core/studio/20-dom.js",
+    "core/studio/30-gallery.js",
+    "core/studio/35-stats.js",
+    "core/studio/40-settings.js",
+    "core/studio/50-boot.js",
+)
+
+PANE_BUNDLE_ORDER = (
+    "core/runtime/45-telemetry-render.js",
+    "core/pane/dock-render.js",
+    "core/pane/pane.js",
+)
+
 _JS_CHECK_SCRIPT = r"""
 const fs = require("fs");
 const vm = require("vm");
@@ -35,6 +54,14 @@ for (const p of spec.standalone) {
 if (spec.runtimeBundle.length > 0) {
   const combined = spec.runtimeBundle.map((p) => fs.readFileSync(p, "utf8")).join("\n");
   check("core/runtime/(combined)", combined);
+}
+if (spec.studioBundle && spec.studioBundle.length > 0) {
+  const combinedStudio = spec.studioBundle.map((p) => fs.readFileSync(p, "utf8")).join("\n");
+  check("core/studio/(combined-iife)", "(function () {\n" + combinedStudio + "\n})();");
+}
+if (spec.paneBundle && spec.paneBundle.length > 0) {
+  const combinedPane = spec.paneBundle.map((p) => fs.readFileSync(p, "utf8")).join("\n");
+  check("core/pane/(combined-iife)", "(function () {\n" + combinedPane + "\n})();");
 }
 if (errors.length > 0) {
   process.stderr.write(errors.join("\n") + "\n");
@@ -148,9 +175,29 @@ def run_syntax_check(
                     standalone.append(rel)
                 else:
                     runtime_bundle.append(rel)
-            standalone.extend(index.rel(p) for p in index.files_under("core/studio", suffixes=(".js",)))
-            standalone.extend(index.rel(p) for p in index.files_under("core/pane", suffixes=(".js",)))
-            spec = {"hooks": hooks, "standalone": standalone, "runtimeBundle": runtime_bundle}
+            studio_files = [index.rel(p) for p in index.files_under("core/studio", suffixes=(".js",))]
+            pane_files = [index.rel(p) for p in index.files_under("core/pane", suffixes=(".js",))]
+            standalone.extend(studio_files)
+            standalone.extend(pane_files)
+            for sf in studio_files:
+                if sf not in STUDIO_BUNDLE_ORDER:
+                    violations.append(
+                        f"{sf}  [js] core/studio script missing from STUDIO_BUNDLE_ORDER in tools/devtool/checks/syntax.py"
+                    )
+            for pf in pane_files:
+                if pf not in PANE_BUNDLE_ORDER:
+                    violations.append(
+                        f"{pf}  [js] core/pane script missing from PANE_BUNDLE_ORDER in tools/devtool/checks/syntax.py"
+                    )
+            studio_bundle = [p for p in STUDIO_BUNDLE_ORDER if (index.root / p).is_file()]
+            pane_bundle = [p for p in PANE_BUNDLE_ORDER if (index.root / p).is_file()]
+            spec = {
+                "hooks": hooks,
+                "standalone": standalone,
+                "runtimeBundle": runtime_bundle,
+                "studioBundle": studio_bundle,
+                "paneBundle": pane_bundle,
+            }
             js_checked = len(hooks) + len(standalone) + len(runtime_bundle)
             proc = run_cmd(
                 [node, "-e", _JS_CHECK_SCRIPT, json.dumps(spec)],

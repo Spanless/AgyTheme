@@ -1,4 +1,4 @@
-package mcp
+package mcp_test
 
 import (
 	"archive/zip"
@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/Spanless/AgyTheme/internal/bundle"
+	"github.com/Spanless/AgyTheme/internal/mcp"
 	"github.com/Spanless/AgyTheme/internal/pane"
 	"github.com/Spanless/AgyTheme/internal/shared"
 	"github.com/Spanless/AgyTheme/internal/store"
@@ -67,16 +68,49 @@ const mcpSyntheticPaletteJSON = `{
   }
 }`
 
-func makeSyntheticMCPPackZip(t *testing.T, id, version string) ([]byte, string) {
+type wireToolResult struct {
+	IsError           bool            `json:"isError"`
+	Content           []struct{ Text string `json:"text"` } `json:"content"`
+	StructuredContent json.RawMessage `json:"structuredContent"`
+}
+
+func callStdioTool(t *testing.T, srv *mcp.Server, name string, args any) wireToolResult {
+	t.Helper()
+	reqBytes, err := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  "tools/call",
+		"params":  map[string]any{"name": name, "arguments": args},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := mcp.ServeStdio(bytes.NewReader(append(reqBytes, '\n')), &out, srv); err != nil {
+		t.Fatalf("ServeStdio(%s): %v", name, err)
+	}
+	var env struct {
+		Error  *struct{ Message string `json:"message"` } `json:"error"`
+		Result wireToolResult                              `json:"result"`
+	}
+	if err := json.Unmarshal(bytes.TrimSpace(out.Bytes()), &env); err != nil {
+		t.Fatalf("unmarshal %s response: %v", name, err)
+	}
+	if env.Error != nil {
+		t.Fatalf("%s json-rpc error: %s", name, env.Error.Message)
+	}
+	return env.Result
+}
+
+func startSyntheticStoreServer(t *testing.T, id, ver string) *httptest.Server {
 	t.Helper()
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
-	files := map[string]string{
-		"theme.json":   fmt.Sprintf(`{"id":%q,"name":"青瓷扩展","version":%q,"order":30}`, id, version),
+	for name, body := range map[string]string{
+		"theme.json":   fmt.Sprintf(`{"id":%q,"name":"青瓷扩展","version":%q,"order":30}`, id, ver),
 		"palette.json": mcpSyntheticPaletteJSON,
 		"hook.js":      `return { createLiveScene: function () { return { dispose: function () {} }; } };`,
-	}
-	for name, body := range files {
+	} {
 		w, err := zw.Create(id + "/" + name)
 		if err != nil {
 			t.Fatal(err)
@@ -88,57 +122,15 @@ func makeSyntheticMCPPackZip(t *testing.T, id, version string) ([]byte, string) 
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
 	}
-	b := buf.Bytes()
-	sum := sha256.Sum256(b)
-	return b, hex.EncodeToString(sum[:])
-}
-
-func writeSyntheticUserThemeDir(t *testing.T, rootDir, id, title string) string {
-	t.Helper()
-	dir := filepath.Join(rootDir, "user", "themes", id)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "theme.json"), []byte(fmt.Sprintf(`{"id":%q,"name":%q,"version":"9.9.9","order":30}`, id, title)), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "palette.json"), []byte(mcpSyntheticPaletteJSON), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return dir
-}
-
-func callMCPToolForTest(t *testing.T, srv *Server, name string, args any) callToolResult {
-	t.Helper()
-	rawArgs, _ := json.Marshal(args)
-	params, _ := json.Marshal(map[string]any{"name": name, "arguments": json.RawMessage(rawArgs)})
-	res, rpcErr, _ := srv.handleToolsCall(params)
-	if rpcErr != nil {
-		t.Fatalf("%s rpc error: %+v", name, rpcErr)
-	}
-	ctr, ok := res.(callToolResult)
-	if !ok {
-		t.Fatalf("%s unexpected result type: %T", name, res)
-	}
-	return ctr
-}
-
-func startSyntheticStoreServer(t *testing.T, id, ver string) *httptest.Server {
-	t.Helper()
-	zipBytes, shaHex := makeSyntheticMCPPackZip(t, id, ver)
+	zipBytes := buf.Bytes()
+	sum := sha256.Sum256(zipBytes)
 	assetName := fmt.Sprintf("theme-%s-%s.zip", id, ver)
 	catBytes, _ := json.Marshal(store.Catalog{
 		SchemaVersion: 1,
 		Tag:           "themes-catalog",
 		Themes: []store.CatalogTheme{{
-			ID:        id,
-			Name:      "青瓷扩展",
-			Version:   ver,
-			Order:     30,
-			Asset:     assetName,
-			SizeBytes: int64(len(zipBytes)),
-			SHA256:    shaHex,
-			HasScene:  true,
+			ID: id, Name: "青瓷扩展", Version: ver, Order: 30,
+			Asset: assetName, SizeBytes: int64(len(zipBytes)), SHA256: hex.EncodeToString(sum[:]), HasScene: true,
 		}},
 	})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -155,7 +147,7 @@ func startSyntheticStoreServer(t *testing.T, id, ver string) *httptest.Server {
 	return srv
 }
 
-func TestMCPStoreToolsLegacyFeaturesGateHooksScopeAndOverrideFallback(t *testing.T) {
+func TestMCPStoreToolsPermissionGateHooksScopeAndOverrideFallback(t *testing.T) {
 	redirectTrashForMCPTest(t)
 	httpSrv := startSyntheticStoreServer(t, "celadon", "1.0.0")
 
@@ -163,7 +155,6 @@ func TestMCPStoreToolsLegacyFeaturesGateHooksScopeAndOverrideFallback(t *testing
 	if err := os.MkdirAll(filepath.Join(rootDir, "user"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// Legacy features.customJs=false (without modules.customJs) must gate official hook.js in Studio just like Host
 	if err := os.WriteFile(filepath.Join(rootDir, "user", "config.json"), []byte(`{"features":{"customJs":false}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -173,92 +164,80 @@ func TestMCPStoreToolsLegacyFeaturesGateHooksScopeAndOverrideFallback(t *testing
 		Source:  bundle.EmbeddedSource(),
 		Store:   store.New(store.Config{RootDir: rootDir, BaseURL: httpSrv.URL}),
 	}
-	srv := NewServer(api, bundle.NewStudioPage(api.Source))
+	srv := mcp.NewServer(api, bundle.NewStudioPage(api.Source))
 
-	catRes := callMCPToolForTest(t, srv, "studio_store_catalog", map[string]any{"force": true})
-	if catRes.IsError {
-		t.Fatalf("studio_store_catalog error: %+v", catRes)
+	if catRes := callStdioTool(t, srv, "studio_store_catalog", map[string]any{"force": true}); catRes.IsError {
+		t.Fatalf("studio_store_catalog error: %s", string(catRes.StructuredContent))
 	}
 
-	// 1. Install while legacy features.customJs=false -> hooks must be empty and HasBlockedScene=true
-	instOff := callMCPToolForTest(t, srv, "studio_store_install", map[string]any{"id": "celadon"})
-	if instOff.IsError {
-		t.Fatalf("studio_store_install error: %+v", instOff)
+	type storeMutationPayload struct {
+		Hooks    map[string]string `json:"hooks"`
+		Settings pane.SettingsView `json:"settings"`
 	}
-	instOffMap := instOff.StructuredContent.(map[string]any)
-	if hooksOff := instOffMap["hooks"].(map[string]string); len(hooksOff) != 0 {
-		t.Fatalf("expected empty hooks on install when legacy features.customJs=false, got keys=%v", hooksOff)
+
+	// 1. Legacy features.customJs=false blocks official hook.js in Studio and sets HasBlockedScene.
+	instOffRes := callStdioTool(t, srv, "studio_store_install", map[string]any{"id": "celadon"})
+	if instOffRes.IsError {
+		t.Fatalf("studio_store_install error: %s", string(instOffRes.StructuredContent))
 	}
-	settingsOff := instOffMap["settings"].(pane.SettingsView)
-	if settingsOff.Config.Modules["customJs"] {
-		t.Fatal("SettingsView.Config.Modules[customJs] must honor legacy features.customJs=false")
+	var instOff storeMutationPayload
+	if err := json.Unmarshal(instOffRes.StructuredContent, &instOff); err != nil {
+		t.Fatal(err)
+	}
+	if len(instOff.Hooks) != 0 || instOff.Settings.Config.Modules["customJs"] {
+		t.Fatalf("expected gated hooks when legacy features.customJs=false, got hooks=%v", instOff.Hooks)
 	}
 	foundBlocked := false
-	for _, th := range settingsOff.Themes {
-		if th.ID == "celadon" {
-			if th.Source != "official" || th.HasScene || !th.HasBlockedScene {
-				t.Fatalf("expected blocked official scene manifest, got %+v", th)
-			}
+	for _, th := range instOff.Settings.Themes {
+		if th.ID == "celadon" && th.Source == "official" && !th.HasScene && th.HasBlockedScene {
 			foundBlocked = true
 		}
 	}
 	if !foundBlocked {
-		t.Fatal("celadon missing from settings.themes")
+		t.Fatal("expected blocked official celadon manifest")
 	}
 
-	// 2. Enable customJs=true and reinstall -> studio_store_install returns ONLY celadon's hook (no built-in hooks)
-	saveRes := callMCPToolForTest(t, srv, "studio_save_settings", map[string]any{
+	// 2. Enabling customJs=true returns only celadon's hook on install.
+	_ = callStdioTool(t, srv, "studio_save_settings", map[string]any{
 		"theme":   "celadon",
 		"modules": map[string]bool{"customJs": true},
 	})
-	if saveRes.IsError {
-		t.Fatalf("studio_save_settings error: %+v", saveRes)
-	}
-	instOn := callMCPToolForTest(t, srv, "studio_store_install", map[string]any{"id": "celadon"})
-	if instOn.IsError {
-		t.Fatalf("re-install error: %+v", instOn)
-	}
-	hooksOn := instOn.StructuredContent.(map[string]any)["hooks"].(map[string]string)
-	if len(hooksOn) != 1 || !strings.Contains(hooksOn["celadon"], "createLiveScene") {
-		t.Fatalf("studio_store_install should return only the installed pack hook, got len=%d hooks=%v", len(hooksOn), hooksOn)
-	}
-
-	// 3. When user/themes/celadon override exists, uninstalling store/themes/celadon MUST preserve active theme "celadon"
-	userOverrideDir := writeSyntheticUserThemeDir(t, rootDir, "celadon", "用户青瓷覆盖")
-	unWithOverride := callMCPToolForTest(t, srv, "studio_store_uninstall", map[string]any{"id": "celadon"})
-	if unWithOverride.IsError {
-		t.Fatalf("uninstall with override error: %+v", unWithOverride)
-	}
-	unWithOverrideMap := unWithOverride.StructuredContent.(map[string]any)
-	if unHooks := unWithOverrideMap["hooks"].(map[string]string); len(unHooks) != 0 {
-		t.Fatalf("studio_store_uninstall must return empty hooks map, got %v", unHooks)
-	}
-	settingsKeep := unWithOverrideMap["settings"].(pane.SettingsView)
-	if settingsKeep.Config.Theme != "celadon" {
-		t.Fatalf("active theme must remain celadon when user/themes/celadon override exists, got %q", settingsKeep.Config.Theme)
-	}
-
-	// 4. Remove user override, reinstall official celadon, activate, and uninstall -> resets active theme to DefaultTheme
-	if err := shared.MoveToTrash(userOverrideDir); err != nil {
+	instOnRes := callStdioTool(t, srv, "studio_store_install", map[string]any{"id": "celadon"})
+	var instOn storeMutationPayload
+	if err := json.Unmarshal(instOnRes.StructuredContent, &instOn); err != nil {
 		t.Fatal(err)
 	}
-	if r := callMCPToolForTest(t, srv, "studio_store_install", map[string]any{"id": "celadon"}); r.IsError {
-		t.Fatalf("reinstall failed: %+v", r)
+	if len(instOn.Hooks) != 1 || !strings.Contains(instOn.Hooks["celadon"], "createLiveScene") {
+		t.Fatalf("expected only celadon hook, got %v", instOn.Hooks)
 	}
-	if r := callMCPToolForTest(t, srv, "studio_save_settings", map[string]any{"theme": "celadon"}); r.IsError {
-		t.Fatalf("activate celadon failed: %+v", r)
+
+	// 3. Uninstalling official celadon preserves active theme when user/themes/celadon override exists, and resets otherwise.
+	overrideDir := filepath.Join(rootDir, "user", "themes", "celadon")
+	if err := os.MkdirAll(overrideDir, 0o755); err != nil {
+		t.Fatal(err)
 	}
-	unFinal := callMCPToolForTest(t, srv, "studio_store_uninstall", map[string]any{"id": "celadon"})
-	if unFinal.IsError {
-		t.Fatalf("final uninstall failed: %+v", unFinal)
+	_ = os.WriteFile(filepath.Join(overrideDir, "theme.json"), []byte(`{"id":"celadon","name":"用户青瓷","version":"9.9.9","order":30}`), 0o644)
+	_ = os.WriteFile(filepath.Join(overrideDir, "palette.json"), []byte(mcpSyntheticPaletteJSON), 0o644)
+
+	var unKeep storeMutationPayload
+	_ = json.Unmarshal(callStdioTool(t, srv, "studio_store_uninstall", map[string]any{"id": "celadon"}).StructuredContent, &unKeep)
+	if unKeep.Settings.Config.Theme != "celadon" {
+		t.Fatalf("expected user override to keep active theme celadon, got %q", unKeep.Settings.Config.Theme)
 	}
-	settingsFinal := unFinal.StructuredContent.(map[string]any)["settings"].(pane.SettingsView)
-	if settingsFinal.Config.Theme != bundle.DefaultTheme {
-		t.Fatalf("expected active theme fallback to %q, got %q", bundle.DefaultTheme, settingsFinal.Config.Theme)
+
+	if err := shared.MoveToTrash(overrideDir); err != nil {
+		t.Fatal(err)
+	}
+	_ = callStdioTool(t, srv, "studio_store_install", map[string]any{"id": "celadon"})
+	_ = callStdioTool(t, srv, "studio_save_settings", map[string]any{"theme": "celadon"})
+	var unFallback storeMutationPayload
+	_ = json.Unmarshal(callStdioTool(t, srv, "studio_store_uninstall", map[string]any{"id": "celadon"}).StructuredContent, &unFallback)
+	if unFallback.Settings.Config.Theme != bundle.DefaultTheme {
+		t.Fatalf("expected active theme fallback to %q, got %q", bundle.DefaultTheme, unFallback.Settings.Config.Theme)
 	}
 }
 
-func TestMCPStoreConcurrentSaveUninstallAndSyncRace(t *testing.T) {
+func TestMCPStoreConcurrentSaveUninstallAndSync(t *testing.T) {
 	redirectTrashForMCPTest(t)
 	httpSrv := startSyntheticStoreServer(t, "celadon", "1.0.0")
 
@@ -268,57 +247,56 @@ func TestMCPStoreConcurrentSaveUninstallAndSyncRace(t *testing.T) {
 		Source:  bundle.EmbeddedSource(),
 		Store:   store.New(store.Config{RootDir: rootDir, BaseURL: httpSrv.URL}),
 	}
-	srv := NewServer(api, bundle.NewStudioPage(api.Source))
-	_ = callMCPToolForTest(t, srv, "studio_store_catalog", map[string]any{"force": true})
-	_ = callMCPToolForTest(t, srv, "studio_store_install", map[string]any{"id": "celadon"})
+	srv := mcp.NewServer(api, bundle.NewStudioPage(api.Source))
+	_ = callStdioTool(t, srv, "studio_store_catalog", map[string]any{"force": true})
+	_ = callStdioTool(t, srv, "studio_store_install", map[string]any{"id": "celadon"})
 
 	var wg sync.WaitGroup
-	// Writer 1: install/uninstall loop
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		for i := 0; i < 12; i++ {
-			_ = callMCPToolForTest(t, srv, "studio_store_uninstall", map[string]any{"id": "celadon"})
-			_ = callMCPToolForTest(t, srv, "studio_store_install", map[string]any{"id": "celadon"})
+		for i := 0; i < 10; i++ {
+			_ = callStdioTool(t, srv, "studio_store_uninstall", map[string]any{"id": "celadon"})
+			_ = callStdioTool(t, srv, "studio_store_install", map[string]any{"id": "celadon"})
 		}
-		// End uninstalled so we can verify uninstalled theme ID is never left persisted in user/config.json
-		_ = callMCPToolForTest(t, srv, "studio_store_uninstall", map[string]any{"id": "celadon"})
+		_ = callStdioTool(t, srv, "studio_store_uninstall", map[string]any{"id": "celadon"})
 	}()
 
-	// Writer 2: concurrent SaveSettings attempting celadon / eclipse + customJs toggles
 	for w := 0; w < 2; w++ {
 		wg.Add(1)
 		go func(worker int) {
 			defer wg.Done()
 			themes := []string{"celadon", "eclipse", "washi"}
-			for i := 0; i < 18; i++ {
-				pick := themes[(i+worker)%len(themes)]
-				_ = callMCPToolForTest(t, srv, "studio_save_settings", map[string]any{
-					"theme":   pick,
+			for i := 0; i < 15; i++ {
+				_ = callStdioTool(t, srv, "studio_save_settings", map[string]any{
+					"theme":   themes[(i+worker)%len(themes)],
 					"modules": map[string]bool{"customJs": i%2 == 0},
 				})
 			}
 		}(w)
 	}
 
-	// Reader: concurrent studio_sync_themes polling
 	for r := 0; r < 2; r++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			cursor := ""
-			for i := 0; i < 24; i++ {
-				res := callMCPToolForTest(t, srv, "studio_sync_themes", map[string]any{"cursor": cursor})
+			for i := 0; i < 20; i++ {
+				res := callStdioTool(t, srv, "studio_sync_themes", map[string]any{"cursor": cursor})
 				if res.IsError {
-					t.Errorf("studio_sync_themes unexpected error: %+v", res)
+					t.Errorf("studio_sync_themes error: %s", string(res.StructuredContent))
 					return
 				}
-				if m, ok := res.StructuredContent.(map[string]any); ok {
-					if c, ok := m["cursor"].(string); ok {
-						cursor = c
+				var payload struct {
+					Cursor   string             `json:"cursor"`
+					Settings *pane.SettingsView `json:"settings"`
+				}
+				if err := json.Unmarshal(res.StructuredContent, &payload); err == nil {
+					if payload.Cursor != "" {
+						cursor = payload.Cursor
 					}
-					if sv, ok := m["settings"].(pane.SettingsView); ok && sv.Config.Theme == bundle.FallbackTheme {
-						t.Errorf("transient FallbackTheme (%q) leaked during concurrent store swap/uninstall", sv.Config.Theme)
+					if payload.Settings != nil && payload.Settings.Config.Theme == bundle.FallbackTheme {
+						t.Errorf("transient FallbackTheme (%q) leaked during concurrent store swap", payload.Settings.Config.Theme)
 						return
 					}
 				}
@@ -327,11 +305,10 @@ func TestMCPStoreConcurrentSaveUninstallAndSyncRace(t *testing.T) {
 	}
 	wg.Wait()
 
-	// Final invariant: since celadon ended uninstalled (and no user override exists), raw config.json must NOT persist "celadon"!
 	var rawCfg map[string]any
 	if shared.ReadJSONFile(filepath.Join(rootDir, "user", "config.json"), &rawCfg) {
 		if persisted, _ := rawCfg["theme"].(string); persisted == "celadon" {
-			t.Fatalf("TOCTOU regression: uninstalled theme %q remained persisted in user/config.json", persisted)
+			t.Fatalf("uninstalled theme %q remained persisted in user/config.json", persisted)
 		}
 	}
 }

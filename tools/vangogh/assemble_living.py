@@ -3,12 +3,13 @@ import pathlib
 
 S = pathlib.Path(__file__).resolve().parent
 REPO_ROOT = S.parents[1]
+TMP_DIR = REPO_ROOT / '.dev' / 'tmp' / 'vangogh'
 DEFAULT_HOOK = REPO_ROOT / 'packs' / 'vangogh' / 'hook.js'
 
 ap = argparse.ArgumentParser(description='Assemble packs/vangogh/hook.js and optional standalone preview.')
-ap.add_argument('--assets', default=str(S / 'vg_assets.js'), help='Path to generated vg_assets.js (falls back to existing VG_ASSETS in hook.js)')
+ap.add_argument('--assets', default=str(TMP_DIR / 'vg_assets.js'), help='Path to generated vg_assets.js (falls back to existing VG_ASSETS in hook.js)')
 ap.add_argument('--out', default=str(DEFAULT_HOOK), help='Output hook.js path')
-ap.add_argument('--preview', default='', help='Optional path to write standalone preview HTML')
+ap.add_argument('--preview', default='', help='Optional path to write standalone preview HTML (e.g. .dev/debug/vangogh/preview.html)')
 args = ap.parse_args()
 
 HOOK = pathlib.Path(args.out)
@@ -87,7 +88,7 @@ body{margin:0;background:#0b1020;color:#dfe6f2;font:13px/1.5 -apple-system,"Sego
     </div>
   </div>
   <div class="stage" id="stage"><canvas id="cv"></canvas>
-    <div class="ov" id="ov"><div class="side"></div><div class="greet">欢迎回来，less，我们从哪里继续？</div><div class="input"></div></div>
+    <div class="ov" id="ov"><div class="side"></div><div class="greet">欢迎回来，今天想创作什么？</div><div class="input"></div></div>
   </div>
   <div class="meta" id="meta">正在解码画作…</div>
 </div>
@@ -159,5 +160,7 @@ function loop(now){
 requestAnimationFrame(loop);
 })();
 </script></body></html>'''
-pathlib.Path(args.preview).write_text(html, encoding='utf-8', newline='\n')
+preview_path = pathlib.Path(args.preview)
+preview_path.parent.mkdir(parents=True, exist_ok=True)
+preview_path.write_text(html, encoding='utf-8', newline='\n')
 print('preview', len(html) // 1024, 'KB')

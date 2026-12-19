@@ -726,7 +726,7 @@
     const storeHead = createEl('div', 'ag-st-store-head');
     const storeHeadLeft = createEl('div', 'ag-st-store-head-left');
     storeHeadLeft.appendChild(createEl('h2', 'ag-st-store-title', '官方扩展主题'));
-    const storeSummary = createEl('span', 'ag-st-store-summary', '按需下载 · 独立目录安装');
+    const storeSummary = createEl('span', 'ag-st-store-summary', '官方主题 · 按需下载');
     storeSummary.id = 'ag-st-store-summary';
     storeHeadLeft.appendChild(storeSummary);
     storeHead.appendChild(storeHeadLeft);

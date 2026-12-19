@@ -1399,11 +1399,13 @@
         const pct = (val / tot) * 100;
         const col = readCssVar(t.colorVar, '#666');
 
-        const seg = createEl('div', 'ag-st-comp-seg');
-        seg.style.width = (val > 0 ? Math.max(1.5, pct) : 0).toFixed(2) + '%';
-        seg.style.background = col;
-        seg.title = t.label + ' ' + fmtExact(val) + ' (' + pct.toFixed(1) + '%)';
-        ui.compBar.appendChild(seg);
+        if (val > 0) {
+          const seg = createEl('div', 'ag-st-comp-seg');
+          seg.style.width = Math.max(1.5, pct).toFixed(2) + '%';
+          seg.style.background = col;
+          seg.title = t.label + ' ' + fmtExact(val) + ' (' + pct.toFixed(1) + '%)';
+          ui.compBar.appendChild(seg);
+        }
 
         const tile = createEl('div', 'ag-st-comp-tile');
         tile.title = t.label + '：' + fmtExact(val) + ' tokens (' + pct.toFixed(1) + '%)';
@@ -1680,11 +1682,13 @@
       for (let i = 0; i < COMP_TYPES.length; i++) {
         const t = COMP_TYPES[i];
         const val = m[t.key] || 0;
-        const pct = (val / tot) * 100;
-        const seg = createEl('div', 'ag-st-comp-seg');
-        seg.style.width = (val > 0 ? Math.max(1.5, pct) : 0).toFixed(2) + '%';
-        seg.style.background = readCssVar(t.colorVar, '#666');
-        bar.appendChild(seg);
+        if (val > 0) {
+          const pct = (val / tot) * 100;
+          const seg = createEl('div', 'ag-st-comp-seg');
+          seg.style.width = Math.max(1.5, pct).toFixed(2) + '%';
+          seg.style.background = readCssVar(t.colorVar, '#666');
+          bar.appendChild(seg);
+        }
       }
       tip.appendChild(bar);
 

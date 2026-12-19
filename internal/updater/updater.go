@@ -595,7 +595,7 @@ func (u *Updater) Rollback() (RollbackResult, error) {
 
 	hadBin := shared.FileExists(bin)
 	tmp := fmt.Sprintf("%s.%d.%d.rollback", bin, os.Getpid(), time.Now().UnixNano())
-	_ = os.Remove(tmp)
+	_ = shared.MoveToTrash(tmp)
 	if hadBin {
 		if err := os.Rename(bin, tmp); err != nil {
 			return RollbackResult{}, fmt.Errorf("无法移动当前程序: %w", err)
@@ -1037,7 +1037,7 @@ func pruneStaleSkillRefs(pluginDir string, kept map[string]bool) error {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") || kept[e.Name()] {
 			continue
 		}
-		if err := os.Remove(filepath.Join(refsDir, e.Name())); err != nil && !os.IsNotExist(err) {
+		if err := shared.MoveToTrash(filepath.Join(refsDir, e.Name())); err != nil {
 			return err
 		}
 	}

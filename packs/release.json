@@ -3,6 +3,6 @@
   "tag": "themes-catalog",
   "targets": ["vangogh"],
   "packages": {
-    "vangogh": "1.0.0"
+    "vangogh": "1.0.1"
   }
 }

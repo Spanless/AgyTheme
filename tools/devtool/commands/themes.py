@@ -626,9 +626,7 @@ def build_theme_packages(
         only_targets=only_targets,
     )
 
-    dest = (out_dir or (ctx.root / "target" / "theme-packages")).resolve()
-    if dest.exists():
-        move_to_trash(dest)
+    dest = out_dir.resolve() if out_dir else ctx.staging_dir("theme-packages")
     dest.mkdir(parents=True, exist_ok=True)
 
     head_sha = _resolve_head_sha(ctx.root)
@@ -660,6 +658,10 @@ def build_theme_packages(
         catalog_themes=catalog_themes,
         sum_entries=sum_entries,
     )
+    keep_names = {e.asset for e in packaged} | {catalog_path.name, sums_path.name}
+    for existing in dest.iterdir():
+        if existing.name not in keep_names:
+            move_to_trash(existing)
 
     return ThemePackagesResult(
         tag=effective_tag,
@@ -988,9 +990,7 @@ def run_release_themes_command(
     if not dry_run and not head_sha:
         raise DevError("Cannot resolve git HEAD commit SHA for theme release")
 
-    dest = (out_dir or (ctx.root / "target" / "theme-packages")).resolve()
-    if dest.exists():
-        move_to_trash(dest)
+    dest = out_dir.resolve() if out_dir else ctx.staging_dir("theme-packages")
     dest.mkdir(parents=True, exist_ok=True)
 
     existing_state = None if dry_run else _fetch_existing_release_state(repo, effective_tag)
@@ -1023,6 +1023,10 @@ def run_release_themes_command(
     notes = format_theme_release_notes(final_themes)
     notes_file = dest / "RELEASE_NOTES.md"
     notes_file.write_text(notes + "\n", encoding="utf-8", newline="\n")
+    keep_names = {a.name for a in upload_assets} | {notes_file.name}
+    for existing in dest.iterdir():
+        if existing.name not in keep_names:
+            move_to_trash(existing)
 
     if dry_run:
         print(f"Dry run: target repo={repo}, tag={effective_tag}, commit={head_sha or '<none>'} (--latest=false)")
