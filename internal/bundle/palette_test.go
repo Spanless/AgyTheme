@@ -131,6 +131,20 @@ func TestEmbeddedThemesI18nAndDefaultConfig(t *testing.T) {
 			t.Fatalf("core/i18n.json must not translate %q", keepEnglish)
 		}
 	}
+	seenLower := map[string]string{}
+	for k, rawVal := range dict {
+		v, ok := rawVal.(string)
+		if !ok || strings.TrimSpace(v) == "" || v == k {
+			t.Fatalf("core/i18n.json invalid entry %q: %#v", k, rawVal)
+		}
+		if strings.Contains(k, " ") {
+			lk := strings.ToLower(k)
+			if prev, dup := seenLower[lk]; dup && prev != v {
+				t.Fatalf("core/i18n.json case-insensitive multi-word conflict for %q: %q vs %q", k, prev, v)
+			}
+			seenLower[lk] = v
+		}
+	}
 
 	var cfg map[string]any
 	rawCfg, err := os.ReadFile(filepath.Join(root, "user", "config.json"))

@@ -16,7 +16,7 @@ import (
 var ModuleKeys = []string{"theme", "i18n", "metrics", "zoomShortcuts", "customCss", "customJs"}
 
 // OptionalModuleKeys are valid runtime-only module toggles preserved by install without exposing them as default toggles.
-var OptionalModuleKeys = []string{"nativeThemeYield", "cdpAutoRelaunch"}
+var OptionalModuleKeys = []string{"nativeThemeYield", "nativeI18nYield", "cdpAutoRelaunch"}
 
 const (
 	LaunchModeAutoRelaunch = "auto-relaunch"

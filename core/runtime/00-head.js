@@ -268,6 +268,7 @@
             el.removeAttribute(origAttr);
             el.removeAttribute(lastAttr);
             delete el['__ag_attr_ver_' + attr];
+            delete el['__ag_attr_miss_' + attr];
           }
         }
       }
@@ -876,6 +877,7 @@
     window.__ag_last_metrics = null;
     window.__ag_metrics_by_cid = null;
     window.__ag_native_theme_active = false;
+    window.__ag_native_i18n_active = false;
     window.__ag_backdrop_prefs = null;
     window.__ag_style_ready = false;
     window.__ag_body_ready = false;
@@ -885,6 +887,7 @@
       'data-ag-preset',
       'data-ag-theme-mode',
       'data-ag-native-theme',
+      'data-ag-native-i18n',
       'data-ag-icon-pack',
       'data-ag-page-type',
       'data-ag-os',

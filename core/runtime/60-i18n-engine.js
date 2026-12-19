@@ -15,12 +15,24 @@
     if (lk in DICT_LC && DICT_LC[lk] !== DICT[k]) DICT_LC[lk] = null;
     else DICT_LC[lk] = DICT[k];
   }
-  const lookupDict = (s) => {
+  const lookupExact = (s) => {
     const v = DICT[s];
     if (typeof v === 'string') return v;
     if (s.indexOf(' ') === -1) return undefined;
     const lv = DICT_LC[s.toLowerCase()];
     return typeof lv === 'string' ? lv : undefined;
+  };
+  const lookupDict = (s) => {
+    const hit = lookupExact(s);
+    if (typeof hit === 'string') return hit;
+    if (s.endsWith('...')) {
+      const alt = lookupExact(s.slice(0, -3) + '…');
+      if (typeof alt === 'string') return alt.endsWith('…') ? alt.slice(0, -1) + '...' : alt;
+    } else if (s.endsWith('…')) {
+      const alt = lookupExact(s.slice(0, -1) + '...');
+      if (typeof alt === 'string') return alt.endsWith('...') ? alt.slice(0, -3) + '…' : alt;
+    }
+    return undefined;
   };
 
   let scanBodyFn = null;
@@ -75,7 +87,7 @@
     }
 
     const CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR =
-      'code, pre, kbd, samp, style, script, noscript, [data-ag-no-i18n], [data-markdown-root], .prose, .markdown, [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [data-lexical-editor="true"], [contenteditable="true"], [data-testid="code-block"], .view-lines, .shiki, [data-testid="breadcrumb-segment"], [data-path], [data-file-path], [class*="file-path"], [class*="file-title"], [data-ag-scene-bg], [data-ag-probe="1"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip';
+      'code, pre, kbd, samp, style, script, noscript, [data-ag-no-i18n], [data-markdown-root], .prose, .markdown, [data-testid="user-message-content"], .agy-user-bubble, .monaco-editor, .monaco-diff-editor, .xterm, [data-lexical-editor="true"], [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"], [data-testid="code-block"], .view-lines, .shiki, .hljs, .prism, .cm-editor, .katex, .MathJax, .mermaid, [data-testid="breadcrumb-segment"], [data-path], [data-file-path], [class*="file-path"], [class*="file-title"], [data-ag-scene-bg], [data-ag-probe="1"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip';
     const TEXT_IMMUTABLE_EXCLUDE_SELECTOR = 'textarea, input, ' + CONTAINER_IMMUTABLE_EXCLUDE_SELECTOR;
     const IDENTIFIER_CONTAINER_SELECTOR =
       '[data-testid="branch-pill-trigger"], [data-testid="project-branch-picker"], [data-testid="project-selector-trigger"], [data-testid="project-header"], [data-project-label], [data-testid="sidecar-project-link"]';
@@ -209,8 +221,35 @@
       yr: '年',
       yrs: '年'
     };
-    const UNIT_MAP_SHORT = { s: '秒', m: '分钟', h: '小时', d: '天', w: '周', mo: '个月', y: '年', yr: '年' };
-    const NAMED_PERIOD_MAP = { weekly: '每周', daily: '每日', monthly: '每月' };
+    const UNIT_MAP_SHORT = {
+      s: '秒',
+      sec: '秒',
+      secs: '秒',
+      second: '秒',
+      seconds: '秒',
+      m: '分钟',
+      min: '分钟',
+      mins: '分钟',
+      minute: '分钟',
+      minutes: '分钟',
+      h: '小时',
+      hr: '小时',
+      hrs: '小时',
+      hour: '小时',
+      hours: '小时',
+      d: '天',
+      day: '天',
+      days: '天',
+      w: '周',
+      week: '周',
+      weeks: '周',
+      mo: '个月',
+      month: '个月',
+      months: '个月',
+      y: '年',
+      yr: '年'
+    };
+    const NAMED_PERIOD_MAP = { weekly: '每周', daily: '每日', monthly: '每月', hourly: '每小时' };
     const MONTH_SHORT_MAP = {
       jan: 1,
       feb: 2,
@@ -236,10 +275,13 @@
       /^Context(?:\s+window)?(?:\s+usage)?(?:\s*[:—–-]\s*|,\s*|\s+\(?)(<?\d+(?:\.\d+)?)%(?:\s+used)?\)?(?:\s*\(([^)]+)\))?$/i;
     const RE_CONTEXT_TOK =
       /^Context(?:\s+window)?(?:\s+usage)?(?:\s*[:—–-]\s*|,\s*)(<?\d[\d,.]*\s*[KMB]?)\s*(?:of|\/)\s*(\d[\d,.]*\s*[KMB]?)\s+tokens?(?:\s+used)?$/i;
-    const RE_WINDOW_LIMIT_COMBINED = /^(\d+)\s*([smhd])\s+limit,\s*resets in\s+(.+)$/i;
-    const RE_WINDOW_LIMIT = /^(\d+)\s*([smhd])\s+limit$/i;
-    const RE_NAMED_LIMIT_RESETS = /^(Weekly|Daily|Monthly)\s+limit,\s*resets in\s+(.+)$/i;
-    const RE_MODEL_NAMED_LIMIT = /^(.+?)\s+(Weekly|Daily|Monthly)\s+limit$/i;
+    const RE_WINDOW_LIMIT_COMBINED =
+      /^(\d+)\s*[-\s]?(s|sec|secs|seconds?|m|min|mins|minutes?|h|hr|hrs|hours?|d|days?|w|weeks?)\s+limit,\s*resets in\s+(.+)$/i;
+    const RE_WINDOW_LIMIT =
+      /^(\d+)\s*[-\s]?(s|sec|secs|seconds?|m|min|mins|minutes?|h|hr|hrs|hours?|d|days?|w|weeks?)\s+limit$/i;
+    const RE_NAMED_LIMIT_RESETS = /^(Weekly|Daily|Monthly|Hourly)\s+limit,\s*resets in\s+(.+)$/i;
+    const RE_MODEL_NAMED_LIMIT =
+      /^(.+?)\s+(Weekly|Daily|Monthly|Hourly|(\d+)\s*[-\s]?(?:h|hr|hrs|hours?|d|days?|m|min|mins|minutes?))\s+limit$/i;
     const RE_RESETS_IN = /^Resets in\s+(.+)$/i;
     const RE_SEARCH_GOOGLE = /^Search Google for "(.+)"$/;
     const RE_UPDATED_AT =
@@ -253,12 +295,12 @@
     const RE_ACTIVE_CONVS = /^(\d+)\s+active\s+conversations$/i;
     const RE_UPDATES_COUNT = /^(\d+)\s+updates?$/i;
     const RE_PROJECTS_COUNT = /^(\d+)\s+projects?$/i;
-    const RE_CALLS_MB = /^(\d+)\s+calls?\s*·\s*([\d.]+\s*MB)$/i;
+    const RE_CALLS_MB = /^(\d+)\s+calls?\s*·\s*([\d.]+\s*(?:B|KB|MB|GB))$/i;
     const RE_WAITING_ON_YOU = /^(\d+)\s+waiting\s+on\s+you$/i;
     const RE_HIDDEN_HOSTS = /^(\d+)\s+hidden\s+hosts?$/i;
     const RE_COMMENTS_COUNT = /^(\d+)\s+comments?$/i;
     const RE_DRAFTS_COUNT = /^(\d+)\s+drafts?$/i;
-    const RE_LINES_ABOVE_HIDDEN = /^(\d+)\s+lines?\s+above\s+hidden$/i;
+    const RE_LINES_DIR_HIDDEN = /^(\d+)\s+lines?\s+(above|below)\s+hidden$/i;
     const RE_SEE_ALL = /^See all\s*\((\d+)\)$/i;
     const RE_SEND_ALL = /^Send all\s*\((\d+)\)$/i;
     const RE_SHOW_BREAKDOWNS = /^Show\s+(\d+)\s+breakdowns?$/i;
@@ -277,10 +319,12 @@
     const RE_SIGNING_IN_ON = /^You're signing in on\s+(.+?)\.\s*Your sign-in stays on that machine\.$/;
     const RE_ZIPPING_FOLDER = /^Zipping\s+(.+?)(?:…|\.\.\.)$/i;
     const RE_PERM_DELETE = /^Permanently delete\s+(.*)\s+including\s+(\d+)\s+active\s+conversations\.?$/i;
-    const RE_WORKED_FOR_UPDATES = /^Worked for\s+([<0-9smhd\s]+?)\s*·\s*(\d+)\s+updates?$/i;
-    const RE_WORKED_FOR = /^Worked for\s+([<0-9smhd]+(?:\s+\d+[smhd])*)$/i;
-    const RE_THOUGHT_FOR = /^Thought for\s+([<0-9smhd]+(?:\s+\d+[smhd])*)$/i;
-    const RE_RUNNING_FOR = /^Running\s+for\s+([<0-9smhd]+(?:\s+\d+[smhd])*)$/i;
+    const DUR_EXPR_SRC =
+      '(?:<\\s*\\d+(?:\\.\\d+)?\\s*(?:s|sec|secs|seconds?|m|min|mins|minutes?)|\\d+(?:\\.\\d+)?\\s*(?:d|days?|h|hr|hrs|hours?|m|min|mins|minutes?|s|sec|secs|seconds?)(?:[\\s,]*\\d+(?:\\.\\d+)?\\s*(?:d|days?|h|hr|hrs|hours?|m|min|mins|minutes?|s|sec|secs|seconds?))*|less than a second)';
+    const RE_WORKED_FOR_UPDATES = new RegExp('^Worked for\\s+(' + DUR_EXPR_SRC + ')\\s*·\\s*(\\d+)\\s+updates?$', 'i');
+    const RE_WORKED_FOR = new RegExp('^Worked for\\s+(' + DUR_EXPR_SRC + ')$', 'i');
+    const RE_THOUGHT_FOR = new RegExp('^Thought for\\s+(' + DUR_EXPR_SRC + ')$', 'i');
+    const RE_RUNNING_FOR = new RegExp('^Running\\s+for\\s+(' + DUR_EXPR_SRC + ')$', 'i');
     const RE_EPHEMERAL_SUMMARY =
       /^(Explored(?:\s+(?:\d+\s+)?(?:files?|artifacts?)(?:\s+and\s+(?:\d+\s+)?(?:files?|artifacts?))?)?|Ran\s+(?:\d+\s+)?commands?|Edited(?:\s+(?:\d+\s+)?(?:files?|artifacts?)(?:\s+and\s+(?:\d+\s+)?(?:files?|artifacts?))?)?)(?:,\s*(explored(?:\s+(?:\d+\s+)?(?:files?|artifacts?)(?:\s+and\s+(?:\d+\s+)?(?:files?|artifacts?))?)?|ran\s+(?:\d+\s+)?commands?|edited(?:\s+(?:\d+\s+)?(?:files?|artifacts?)(?:\s+and\s+(?:\d+\s+)?(?:files?|artifacts?))?)?))*$/i;
     const EPHEMERAL_CLAUSE_MAP = {
@@ -305,14 +349,15 @@
       'edited file and artifacts': '已编辑文件与交付工件',
       'edited files and artifacts': '已编辑文件与交付工件'
     };
-    const RE_EPHEMERAL_COUNT_CLAUSE = /^(explored|edited|ran)\s+(\d+)\s+(files?|artifacts?|commands?)$/i;
+    const RE_EPHEMERAL_COUNT_CLAUSE =
+      /^(explored|edited|ran)\s+(?:(\d+)\s+)?(files?|artifacts?|commands?)(?:\s+and\s+(?:(\d+)\s+)?(files?|artifacts?))?$/i;
     function translateEphemeralClause(clause) {
       const low = clause.trim().toLowerCase();
       if (EPHEMERAL_CLAUSE_MAP[low]) return EPHEMERAL_CLAUSE_MAP[low];
       const mCount = low.match(RE_EPHEMERAL_COUNT_CLAUSE);
       if (mCount) {
         const vMap = { explored: '已探索', edited: '已编辑', ran: '已运行' };
-        const nMap = {
+        const nCountMap = {
           file: '个文件',
           files: '个文件',
           artifact: '个交付工件',
@@ -320,7 +365,20 @@
           command: '条命令',
           commands: '条命令'
         };
-        return vMap[mCount[1]] + ' ' + mCount[2] + ' ' + nMap[mCount[3]];
+        const nBareMap = {
+          file: '文件',
+          files: '文件',
+          artifact: '交付工件',
+          artifacts: '交付工件',
+          command: '命令',
+          commands: '命令'
+        };
+        const part1 = mCount[2] ? mCount[2] + ' ' + nCountMap[mCount[3]] : nBareMap[mCount[3]];
+        if (!mCount[5]) {
+          return vMap[mCount[1]] + (mCount[2] ? ' ' : '') + part1;
+        }
+        const part2 = mCount[4] ? mCount[4] + ' ' + nCountMap[mCount[5]] : nBareMap[mCount[5]];
+        return vMap[mCount[1]] + (mCount[2] ? ' ' : '') + part1 + '与' + (mCount[4] ? ' ' : '') + part2;
       }
       return clause.trim();
     }
@@ -342,11 +400,12 @@
       'files and artifacts': '文件与交付工件'
     };
     const RE_RUNNING_CMD = /^Running\s+(?!commands?\b|processes\b|for\b|\(Dev\b)(.+)$/;
-    const RE_DELETED_RECORDINGS = /^Deleted\s+(\d+)\s+recordings?\s*\(([\d.]+\s*MB)\)$/i;
+    const RE_DELETED_RECORDINGS = /^Deleted\s+(\d+)\s+recordings?\s*\(([\d.]+\s*(?:B|KB|MB|GB))\)$/i;
     const RE_DELETE_RECORDINGS_CONFIRM =
-      /^This deletes\s+(\d+)\s+call recordings?\s*\(([\d.]+\s*MB)\)\s+from your machine\.\s*You can't undo this\.$/i;
-    const RE_USED_LIMIT = /^You have used (some|all|most) of your (weekly|5-hour|five-hour|daily) limit,?\s*it will fully refresh in (.*)\.?$/i;
-    const RE_NOT_USED_LIMIT = /^You have not used any of your (weekly|5-hour|five-hour|daily) limit\.?$/i;
+      /^This deletes\s+(\d+)\s+call recordings?\s*\(([\d.]+\s*(?:B|KB|MB|GB))\)\s+from your machine\.\s*You can't undo this\.$/i;
+    const RE_USED_LIMIT =
+      /^You have used (some|all|most) of your (weekly|5-hour|five-hour|daily|monthly|hourly|\d+-hour) limit,?\s*it will fully refresh in (.*)\.?$/i;
+    const RE_NOT_USED_LIMIT = /^You have not used any of your (weekly|5-hour|five-hour|daily|monthly|hourly|\d+-hour) limit\.?$/i;
     const RE_ARIA_BRANCH = /^Branch, current:\s*(.*)$/i;
     const RE_ARIA_SHORTCUT = /^(Remove shortcut|Shortcut)\s+(.+?)\s+for\s+(.+)$/;
     const RE_ARIA_ADD_SHORTCUT = /^Add shortcut for\s+(.+)$/;
@@ -356,7 +415,7 @@
     const RE_TITLE_RULES_TOKENS = /^Rules:\s*([\d,]+)\s+tokens$/;
     const RE_SEND_FEEDBACK_AS = /^Send feedback as\s+(.+)$/;
     const RE_GREETING_NAMED = /^([^,]+),\s+([^,.?]+?)([.,])\s+(.+\?)$/;
-    const RE_SHOW_N_MORE = /^Show\s+(\d+)\s+more(?:\.\.\.|…)?$/i;
+    const RE_SHOW_N_MORE = /^Show\s+(\d+)\s+more(?:\s+([^\r\n.…]{1,40}))?(?:\.\.\.|…)?$/i;
     const RE_ARIA_PROJECT = /^Select project(?:, current)?:\s*(.*)$/i;
     const RE_ARIA_LOCATION = /^(?:Where the agent runs, current|Select location(?:, current)?):\s*(.*)$/i;
     const RE_ARIA_VERSION = /^Version\s+([\d.]+(?:\s*·\s*\S+)?)$/i;
@@ -372,7 +431,9 @@
     const RE_SUMMARY_EXITED_CODE = /^([^\r\n]{1,220}?)\s*·\s*Exited with code\s+(-?\d+)$/;
     const RE_STARTED_SIDE_QUOTE = /^Started\s+(from|during)\s+[“"](.+)[”"]$/;
     const RE_ARIA_PLAYBACK_SPEED = /^Playback speed\s+([\d.]+x)$/i;
-    const RE_ARIA_ZOOM_RESET = /^Zoom\s+(\d+)%,\s*reset to fit$/i;
+    const RE_ARIA_ZOOM_RESET = /^Zoom\s+([\d.]+)%,\s*reset to fit$/i;
+    const RE_ZOOM_PCT = /^(?:Zoom[:\s]+([\d.]+)%|([\d.]+)%\s+zoom)$/i;
+    const RE_ADD_TO_CHAT_SHORTCUT = /^Add to Chat\s*\(([^)\r\n]{1,24})\)$/i;
     const RE_ARIA_PLAN_STEPS = /^Plan,\s*(\d+)\s+of\s+(\d+)\s+steps?\s+done$/i;
     const RE_ARIA_GO_TO_TURN = /^Go to turn\s+(\d+)\s+of\s+(\d+)$/i;
     const RE_ARIA_OPEN_SUBAGENT = /^Open Subagent:\s*(.+)$/i;
@@ -438,6 +499,65 @@
       'mcp servers': 'MCP 服务器',
       runs: '运行记录'
     };
+    const MORE_NOUN_MAP = {
+      item: '项',
+      items: '项',
+      line: '行',
+      lines: '行',
+      file: '个文件',
+      files: '个文件',
+      comment: '条评论',
+      comments: '条评论',
+      result: '条结果',
+      results: '条结果',
+      match: '条匹配',
+      matches: '条匹配',
+      message: '条消息',
+      messages: '条消息',
+      reply: '条回复',
+      replies: '条回复',
+      conversation: '个对话',
+      conversations: '个对话',
+      plugin: '个插件',
+      plugins: '个插件',
+      tool: '个工具',
+      tools: '个工具',
+      step: '个步骤',
+      steps: '个步骤',
+      skill: '个技能',
+      skills: '个技能',
+      rule: '条规则',
+      rules: '条规则',
+      workflow: '个工作流',
+      workflows: '个工作流',
+      automation: '个自动化任务',
+      automations: '个自动化任务',
+      server: '个服务器',
+      servers: '个服务器',
+      'mcp server': '个 MCP 服务器',
+      'mcp servers': '个 MCP 服务器',
+      account: '个账号',
+      accounts: '个账号',
+      run: '条运行记录',
+      runs: '条运行记录',
+      option: '个选项',
+      options: '个选项',
+      model: '个模型',
+      models: '个模型',
+      project: '个项目',
+      projects: '个项目',
+      workspace: '个工作区',
+      workspaces: '个工作区'
+    };
+    function formatMoreCountZh(countStr, rawNoun) {
+      const noun = rawNoun ? rawNoun.trim() : '';
+      if (!noun) return countStr + ' 项';
+      const low = noun.toLowerCase();
+      if (MORE_NOUN_MAP[low]) return countStr + ' ' + MORE_NOUN_MAP[low];
+      const hit = lookupDict(noun);
+      if (hit) return countStr + ' 个' + hit;
+      return countStr + ' 项 ' + noun;
+    }
     const SWARM_SHORT_MAP = {
       Threads: '线程',
       Now: '当前',
@@ -525,7 +645,7 @@
     const RE_AGENT_CHANGE_MODEL = /^Agent:\s*([^\r\n]{1,80})\.\s*Change it in the model menu\.$/;
     const RE_ALL_TOOLS_MCP_EXCLUDED =
       /^All tools in this MCP server\s*\(([\d,]+)\s+tokens\)\s+exceeded the customization budget and were excluded from context\.?$/i;
-    const RE_ALLOW_PLUGIN_TO = /^Allow\s+([^\r\n]{1,100})\s+to\s+([^\r\n]{1,140})\?$/;
+    const RE_ALLOW_PLUGIN_TO = /^Allow\s+([^\r\n]{1,100}?)\s+to\s+([^\r\n]{1,140})\?$/;
     const RE_ALLOW_ACTION = /^Allow\s+([^\r\n]{1,140})\?$/;
     const RE_ALLOWED_IN = /^Allowed in\s+([^\r\n]{1,100})$/;
     const RE_ALL_CHANGES_SINCE = /^All changes since\s+([^\r\n]{1,80})$/;
@@ -562,10 +682,10 @@
     const RE_DOWNLOADS_PCT = /^Downloads,\s*(\d+)%\s+complete$/i;
     const RE_WORD_WRAP = /^(Disable|Enable) Word Wrap(?:\s+([^\r\n]{1,20}))?$/;
 
-    const RE_EVERY_MIN_HR = /^Every\s+(\d+)\s+(minutes?|hours?)(?:\s+on\s+([^\r\n]{1,80}))?$/i;
+    const RE_EVERY_MIN_HR = /^Every\s+(\d+)\s+(minutes?|hours?|days?|weeks?)(?:\s+on\s+([^\r\n]{1,80}))?$/i;
     const RE_EVERY_HOUR = /^Every hour(?:\s+at\s+:(\d{2}))?(?:\s+on\s+([^\r\n]{1,80}))?$/i;
     const RE_EVERY_HOUR_RANGE =
-      /^Every hour,\s*(\d{1,2}\s*[AP]M)\s+to\s+(\d{1,2}\s*[AP]M)(?:,\s*on\s+([^\r\n]{1,80}))?$/i;
+      /^Every hour,\s*(\d{1,2}(?::\d{2})?(?:\s*[AP]M)?)\s+to\s+(\d{1,2}(?::\d{2})?(?:\s*[AP]M)?)(?:,\s*on\s+([^\r\n]{1,80}))?$/i;
     const RE_EXCEEDED_RULES_BUDGET =
       /^Exceeded the rules token budget\.\s*Full rule content\s*\(([\d,]+)\s+tokens\)\s+was replaced with a lightweight file-path pointer in context\.?$/i;
     const RE_EXCEEDED_CUSTOM_BUDGET =
@@ -591,8 +711,12 @@
     const RE_LIVE_PREVIEW_UNAVAIL_DETAIL = /^Live preview unavailable\s*·\s*(.+)$/;
     const RE_LOADING_EARLIER_POSTS = /^Loading earlier posts(?:…|\.\.\.)\s*\((\d+)\s+older\)$/i;
 
-    const RE_MODEL_UNAVAIL_RETRY =
-      /^Model unavailable,\s*retrying(?:\s+in\s+(\d+)s)?(?:\s*\(attempt\s+(\d+)\/(\d+)\))?$/i;
+    const RE_MODEL_UNAVAIL_RETRY = new RegExp(
+      '^Model unavailable,\\s*retrying(?:\\s+in\\s+(' +
+        DUR_EXPR_SRC +
+        '))?(?:\\s*\\(attempt\\s+(\\d+)(?:\\s*(?:\\/|of)\\s*(\\d+))?\\))?(?:…|\\.\\.\\.)?$',
+      'i'
+    );
     const RE_MAX_ATTACHMENTS = /^Maximum\s+(\d+)\s+attachments?\s+reached$/i;
     const RE_MSG_QUEUED_COUNT = /^Message queued\.\s*(\d+)\s+messages?\s+in queue\.?$/i;
     const RE_MARKED_AS_READ = /^Marked\s+(\d+)\s+conversations?\s+as read$/i;
@@ -627,7 +751,7 @@
     const RE_PROCEED_PLAN_COMMENTS = /^Proceed with implementation plan and\s+(\d+)\s+comments?$/i;
     const RE_POST_SEQ_NOT_FOUND = /^Post #(\d+)\s+was not found$/i;
 
-    const RE_RETRYING_TRANSCRIPTION = /^Retrying transcription\s*\(attempt\s+(\d+)\)(?:…|\.\.\.)?$/i;
+    const RE_RETRYING_TRANSCRIPTION = /^Retrying transcription\s*\(attempt\s+(\d+)(?:\s*(?:\/|of)\s*(\d+))?\)(?:…|\.\.\.)?$/i;
     const RE_RESTORE_N_CLEARED = /^Restore\s+(\d+)\s+cleared$/i;
     const RE_RESET_N_CLEARED = /^Reset\s*\((\d+)\s+cleared\)$/i;
     const RE_RESOLVED_TITLE = /^Resolved\s+"([^\r\n"]{1,120})"\.?$/;
@@ -665,10 +789,10 @@
     const RE_SHOWING_HOST_AGAIN = /^Showing\s+([^\r\n]{1,100})\s+again$/;
     const RE_SELECT_WORKTREE_ENV = /^Select (Worktree|Environment)\s*\(([^\r\n)]{1,100})\)$/;
     const RE_SHOW_EARLIER_POSTS = /^Show\s+(\d+)\s+earlier posts?(?:\s*\((\d+)\s+older\))?$/i;
-    const RE_HOLIDAY_DETAILS_THROUGH = /^Small holiday details through ([A-Za-z]{3,9})\s+(\d{1,2})\.?$/i;
+    const RE_HOLIDAY_DETAILS_THROUGH = /^Small holiday details through ([A-Za-z]{3,9})\s+(\d{1,2})(?:,\s*(\d{4}))?\.?$/i;
 
-    const RE_THINKING_FOR = /^Thinking for\s+([<0-9smhd]+(?:\s+\d+[smhd])*)(?:…|\.\.\.)?$/i;
-    const RE_THINKING_PAREN = /^Thinking\s*\(([0-9smhd\s]+)\)(?:…|\.\.\.)?$/i;
+    const RE_THINKING_FOR = new RegExp('^Thinking for\\s+(' + DUR_EXPR_SRC + ')(?:…|\\.\\.\\.)?$', 'i');
+    const RE_THINKING_PAREN = new RegExp('^Thinking\\s*\\((' + DUR_EXPR_SRC + ')\\)(?:…|\\.\\.\\.)?$', 'i');
     const RE_TURNS_RANGE = /^Turns\s+(\d+)\s*[–-]\s*(\d+)$/i;
     const RE_TURN_N = /^Turn\s+(\d+)$/i;
     const RE_REL_DAY_TIME = /^(Today|Yesterday|Tomorrow)\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?)$/i;
@@ -677,8 +801,8 @@
     const RE_SWARM_TO = /^To\s+([^\r\n]{1,60})$/;
 
     const RE_USE_VOICE = /^Use\s+([^\r\n]{1,40})$/;
-    const RE_USING_BROWSER_DUR = /^Using browser\s*\((\d+[smh])\)$/i;
-    const RE_USING_BROWSER_ACT_DUR = /^Using browser\s*·\s*([^\r\n]{1,100}?)\s*\((\d+[smh])\)$/i;
+    const RE_USING_BROWSER_DUR = new RegExp('^Using browser\\s*\\((' + DUR_EXPR_SRC + ')\\)$', 'i');
+    const RE_USING_BROWSER_ACT_DUR = new RegExp('^Using browser\\s*·\\s*([^\\r\\n]{1,100}?)\\s*\\((' + DUR_EXPR_SRC + ')\\)$', 'i');
     const RE_USING_BROWSER_ACT = /^Using browser\s*·\s*([^\r\n]{1,100})$/i;
     const RE_USING_MIC = /^Using\s+([^\r\n]{1,100})$/;
     const RE_UPLOADING_FILE = /^Uploading\s+([^\r\n]{1,120})(?:…|\.\.\.)$/;
@@ -700,15 +824,17 @@
     const RE_WAITING_ON_COUNT = /^Waiting on\s+(\d+)\s+(subagents?|background tasks?)$/i;
     const RE_WAITING_ON_TARGET = /^Waiting on\s+([^\r\n]{1,100})$/;
     const RE_WORKING_FOR_AT = /^Working for @([^\s]{1,48})$/;
-    const RE_WORKING_DOT_SEC = /^Working\s*·\s*([<0-9smhd]+(?:\s+\d+[smhd])*)$/i;
+    const RE_WORKING_DOT_SEC = new RegExp('^Working\\s*·\\s*(' + DUR_EXPR_SRC + ')$', 'i');
     const RE_WSL_DISTRO = /^WSL:\s*([^\r\n]{1,80})$/;
+    const RE_FAILED_COLON = /^Failed:\s*(.+)$/;
+    const RE_ARIA_PREPOSITION_TARGET = /^(?:to|from|for|with|in|on|at|into|of|as|by)\s+/i;
 
     const RE_CREDITS_NEEDED_BANNER =
       /^You need\s+(more|at least\s+[\d,.]+)\s+AI Credits to send messages\.\s*To continue using\s+([^\r\n]{1,80})\s+now,\s*purchase more AI Credits\.(?:\s*Your plan's baseline quota will refresh on\s+([^\r\n.]{1,80})\.)?$/i;
 
     const RE_GENERIC_LIMIT_RESETS = /^([^\r\n,]{1,80}),\s*resets in\s+([^\r\n]{1,40})$/i;
     const RE_WEEKDAYS_AT =
-      /^(Weekdays|Weekends|(?:(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)(?:day|s|days|nesday|sday|urday)?)(?:(?:,\s*|\s+and\s+)(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)(?:day|s|days|nesday|sday|urday)?){0,6})\s+at\s+(\d{1,2}:\d{2}\s*[AP]M(?:(?:,\s*|\s+and\s+)\d{1,2}:\d{2}\s*[AP]M){0,6})$/i;
+      /^(Weekdays|Weekends|(?:(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)(?:days?|s|nesdays?|sdays?|rsdays?|urdays?)?)(?:(?:,\s*|\s+and\s+)(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)(?:days?|s|nesdays?|sdays?|rsdays?|urdays?)?){0,6})\s+at\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?(?:(?:,\s*|\s+and\s+)\d{1,2}:\d{2}(?:\s*[AP]M)?){0,6})$/i;
     const RE_REACTED_WITH = /^([^\r\n]{1,80})\s+reacted with\s+([^\r\n]{1,24})$/;
     const RE_CUA_PAUSED_IN =
       /^([^\r\n]{1,60})\s+is paused in\s+([^\r\n;]{1,80});\s*its view keeps playing here\.\s*Resume to let it continue\.$/;
@@ -727,33 +853,24 @@
     const RE_ARIA_CAT_INSTALLED_INCLUDED = /^([^\r\n:]{1,40}):\s*(Installed in|Included by)\s+([^\r\n]{1,140})$/;
 
     function formatCompactDurationZh(str) {
-      const s = String(str || '').trim();
-      if (s === '<1s' || s === '< 1s') return '不到 1 秒';
-      if (s === '<1m' || s === '< 1m') return '不到 1 分钟';
+      const s = String(str || '').trim().replace(/\.$/, '');
+      const low = s.toLowerCase();
+      if (low === '<1s' || low === '< 1s' || low === 'less than a second') return '不到 1 秒';
+      if (low === '<1m' || low === '< 1m') return '不到 1 分钟';
       return s
-        .replace(/(\d+)\s*d\b/gi, '$1 天')
-        .replace(/(\d+)\s*h\b/gi, '$1 小时')
-        .replace(/(\d+)\s*m\b/gi, '$1 分钟')
-        .replace(/(\d+)\s*s\b/gi, '$1 秒')
+        .replace(/(\d+(?:\.\d+)?)\s*(?:months?|mos?)(?![a-z])/gi, '$1 个月 ')
+        .replace(/(\d+(?:\.\d+)?)\s*(?:weeks?|w)(?![a-z])/gi, '$1 周 ')
+        .replace(/(\d+(?:\.\d+)?)\s*(?:days?|d)(?![a-z])/gi, '$1 天 ')
+        .replace(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)(?![a-z])/gi, '$1 小时 ')
+        .replace(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m)(?![a-z])/gi, '$1 分钟 ')
+        .replace(/(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s)(?![a-z])/gi, '$1 秒 ')
+        .replace(/,\s*/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
     }
 
     function formatDurationWordsZh(str) {
-      const s = String(str || '').trim().replace(/\.$/, '');
-      if (s === '<1m' || s === '< 1m') return '不到 1 分钟';
-      return s
-        .replace(/(\d+)\s*days?\b/gi, '$1 天')
-        .replace(/(\d+)\s*hours?\b/gi, '$1 小时')
-        .replace(/(\d+)\s*minutes?\b/gi, '$1 分钟')
-        .replace(/(\d+)\s*seconds?\b/gi, '$1 秒')
-        .replace(/(\d+)\s*d\b/gi, '$1 天')
-        .replace(/(\d+)\s*h\b/gi, '$1 小时')
-        .replace(/(\d+)\s*m\b/gi, '$1 分钟')
-        .replace(/(\d+)\s*s\b/gi, '$1 秒')
-        .replace(/,\s*/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+      return formatCompactDurationZh(str);
     }
 
     function formatTimeListZh(str) {
@@ -798,6 +915,17 @@
       return daySpec;
     }
 
+    function formatModelLimitPeriodZh(rawPeriod) {
+      const low = String(rawPeriod || '').trim().toLowerCase();
+      if (NAMED_PERIOD_MAP[low]) return NAMED_PERIOD_MAP[low];
+      const mWin = low.match(/^(\d+)\s*[-\s]?(h|hr|hrs|hours?|d|days?|m|min|mins|minutes?)$/);
+      if (mWin) {
+        const u = UNIT_MAP_SHORT[mWin[2]] || mWin[2];
+        return mWin[1] + ' ' + u;
+      }
+      return rawPeriod;
+    }
+
     function translateQuotaPrefixZh(prefix) {
       const p = String(prefix || '').trim();
       const mWin = p.match(RE_WINDOW_LIMIT);
@@ -809,6 +937,11 @@
       if (low === 'weekly limit') return '每周限额';
       if (low === 'daily limit') return '每日限额';
       if (low === 'monthly limit') return '每月限额';
+      if (low === 'hourly limit') return '每小时限额';
+      const mModLim = p.match(RE_MODEL_NAMED_LIMIT);
+      if (mModLim) {
+        return mModLim[1].trim() + ' ' + formatModelLimitPeriodZh(mModLim[2]) + '限额';
+      }
       return lookupDict(p) || p;
     }
 
@@ -930,7 +1063,18 @@
       return !IDENTIFIER_PLACEHOLDER_ALLOWLIST.has(trimmed.toLowerCase());
     }
 
-    const EFFORT_MENU_ITEM_RE = /^(?:minimal|low|medium|high|extra\s+high|xhigh|max|默认|极低|低|中|高|极高)(?:\s*\([^)]*\))?$/i;
+    const EFFORT_MENU_ITEM_RE = /^(?:minimal|low|medium|high|extra(?:\s+high)?|xhigh|max|默认|极低|低|中|高|极高|最高)(?:\s*\([^)]*\))?$/i;
+    const EFFORT_LEVEL_MAP = {
+      minimal: '极低',
+      low: '低',
+      medium: '中',
+      high: '高',
+      extra: '极高',
+      'extra high': '极高',
+      xhigh: '极高',
+      max: '最高'
+    };
+    const RE_EFFORT_WITH_DEFAULT = /^(Minimal|Low|Medium|High|Extra(?:\s+High)?|XHigh|Max)\s*\((default)\)$/i;
 
     function isThinkingEffortMenu(contextEl) {
       if (!contextEl || !contextEl.closest) return false;
@@ -943,19 +1087,23 @@
       if (/thinking-effort|effort/i.test(tid)) return true;
       const aria =
         (menu.getAttribute && (menu.getAttribute('data-ag-orig-aria-label') || menu.getAttribute('aria-label'))) || '';
-      if (/thinking\s*effort|推理强度/i.test(aria)) return true;
+      if (/thinking\s*(?:effort|level)|推理强度/i.test(aria)) return true;
       const labelledBy = menu.getAttribute && menu.getAttribute('aria-labelledby');
       if (labelledBy && typeof document.getElementById === 'function') {
         const ids = labelledBy.trim().split(/\s+/);
         for (let i = 0; i < ids.length; i++) {
           const lblEl = document.getElementById(ids[i]);
           const lblTxt = lblEl ? lblEl.textContent || '' : '';
-          if (/thinking\s*effort|推理强度/i.test(lblTxt)) return true;
+          if (/thinking\s*(?:effort|level)|推理强度/i.test(lblTxt)) return true;
         }
       }
       const txt = menu.textContent || '';
-      if (/thinking\s*effort|推理强度/i.test(txt)) return true;
-      if (!menu.closest('[role="dialog"], [role="alertdialog"]') && typeof menu.querySelectorAll === 'function') {
+      if (/thinking\s*(?:effort|level)|推理强度/i.test(txt)) return true;
+      const isMenuPopup = !!(
+        menu.matches &&
+        menu.matches('[role="menu"], [role="listbox"], [data-menu-popup], [data-select-popup], [data-popover-popup], [data-radix-popper-content-wrapper]')
+      );
+      if ((isMenuPopup || !menu.closest('[role="dialog"], [role="alertdialog"]')) && typeof menu.querySelectorAll === 'function') {
         const items = menu.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"]');
         if (items.length >= 2 && items.length <= 6) {
           let matched = 0;
@@ -972,26 +1120,85 @@
 
     function resolveContextualDictTranslation(trimmed, contextEl, baseVal) {
       if (!contextEl || !contextEl.closest) return baseVal;
+      if (baseVal === undefined && trimmed.indexOf('(') !== -1) {
+        const mEffDef = trimmed.match(RE_EFFORT_WITH_DEFAULT);
+        if (mEffDef && isThinkingEffortMenu(contextEl)) {
+          const lv = EFFORT_LEVEL_MAP[mEffDef[1].replace(/\s+/g, ' ').toLowerCase()];
+          if (lv) return lv + '（默认）';
+        }
+      }
       switch (trimmed) {
+        case 'Minimal':
         case 'Low':
-          return baseVal === undefined && isThinkingEffortMenu(contextEl) ? '低' : baseVal;
         case 'Medium':
-          return baseVal === undefined && isThinkingEffortMenu(contextEl) ? '中' : baseVal;
         case 'High':
-          return baseVal === undefined && isThinkingEffortMenu(contextEl) ? '高' : baseVal;
+        case 'Extra':
         case 'Extra High':
-          return baseVal === undefined && isThinkingEffortMenu(contextEl) ? '极高' : baseVal;
-        case 'Plan':
-          if (baseVal === '计划') {
-            if (contextEl.closest('[role="dialog"]')) return '方案套餐';
-            const sec = contextEl.closest('.space-y-2, section') || (contextEl.parentElement && contextEl.parentElement.parentElement);
+        case 'XHigh':
+        case 'Max':
+          return baseVal === undefined && isThinkingEffortMenu(contextEl)
+            ? EFFORT_LEVEL_MAP[trimmed.toLowerCase()]
+            : baseVal;
+        case 'System':
+          if (baseVal === '跟随系统') {
+            const itemEl =
+              contextEl.closest('button, [role="tab"], [role="radio"], [role="option"], [role="menuitem"], [role="menuitemradio"], label') ||
+              contextEl;
+            const grpTxt = itemEl.parentElement ? (itemEl.parentElement.textContent || '').trim() : '';
+            const isThemePicker =
+              !!contextEl.closest(
+                '[role="radiogroup"], [role="listbox"], [role="menu"], [role="option"], [role="menuitem"], [role="menuitemradio"]'
+              ) ||
+              (grpTxt.length <= 80 &&
+                (grpTxt.includes('Light') || grpTxt.includes('浅色')) &&
+                (grpTxt.includes('Dark') || grpTxt.includes('深色')));
+            if (isThemePicker) return baseVal;
+            if (
+              contextEl.closest(
+                'nav, aside, [role="navigation"], [role="tablist"], [role="tab"], h1, h2, h3, h4, [data-testid*="settings-nav"], [data-testid*="settings-sidebar"]'
+              )
+            ) {
+              return '系统';
+            }
+            const sec = contextEl.closest('[data-popover-popup], [data-radix-popover-content], section');
             const secTxt = sec ? sec.textContent || '' : '';
             if (
+              secTxt.includes('Context Window') ||
+              secTxt.includes('上下文窗口') ||
+              secTxt.includes('System prompt') ||
+              secTxt.includes('系统提示词')
+            ) {
+              return '系统';
+            }
+          }
+          return baseVal;
+        case 'Voice':
+          if (
+            baseVal === '音色' &&
+            contextEl.closest(
+              'nav, aside, [role="navigation"], [role="tablist"], [role="tab"], h1, h2, h3, h4, [data-testid*="settings-nav"], [data-testid*="settings-sidebar"]'
+            )
+          ) {
+            return '语音';
+          }
+          return baseVal;
+        case 'Plan':
+          if (baseVal === '计划') {
+            const sec =
+              contextEl.closest('.space-y-2, section, [role="dialog"]') ||
+              (contextEl.parentElement && contextEl.parentElement.parentElement);
+            const secTxt = sec ? sec.textContent || '' : '';
+            if (
+              secTxt.includes('Your Plan:') ||
               secTxt.includes('Your plan:') ||
-              secTxt.includes('当前套餐：') ||
+              secTxt.includes('当前套餐') ||
               secTxt.includes('Model Quota') ||
               secTxt.includes('模型配额') ||
-              secTxt.includes('Models & Usage')
+              secTxt.includes('Models & Usage') ||
+              secTxt.includes('Select plan') ||
+              secTxt.includes('选择套餐') ||
+              secTxt.includes('Upgrade') ||
+              secTxt.includes('升级套餐')
             ) {
               return '方案套餐';
             }
@@ -1023,7 +1230,12 @@
         case 'New':
           if (baseVal === '新建') {
             if (contextEl.closest('[data-testid="model-selector-panel"], [data-testid="model-selector-item"]')) return '新';
-            if (!contextEl.closest('button, [role="button"], [role="menuitem"], a')) return '新';
+            const ctrl = contextEl.closest('button, [role="button"], [role="menuitem"], a');
+            if (!ctrl) return '新';
+            if (ctrl !== contextEl) {
+              const ctrlTxt = (ctrl.textContent || '').replace(/\s+/g, ' ').trim();
+              if (ctrlTxt.length > trimmed.length) return '新';
+            }
           }
           return baseVal;
         case 'Type':
@@ -1056,7 +1268,10 @@
             const aria = contextEl.getAttribute
               ? contextEl.getAttribute('data-ag-orig-aria-label') || contextEl.getAttribute('aria-label') || ''
               : '';
-            if (aria.startsWith('Blocked') || contextEl.closest('[class*="destructive"]')) {
+            if (
+              aria.startsWith('Blocked') ||
+              contextEl.closest('[class*="destructive"], [data-testid*="mcp"], [data-testid*="plugin"], [data-testid*="marketplace"]')
+            ) {
               return '已受限';
             }
           }
@@ -1264,7 +1479,8 @@
       if (!skipDict) {
         let replacement = resolveContextualDictTranslation(trimmed, contextEl, lookupDict(trimmed));
         if (typeof replacement !== 'string' && trimmed.endsWith('.')) {
-          const withoutDot = lookupDict(trimmed.slice(0, -1));
+          const bare = trimmed.slice(0, -1);
+          const withoutDot = resolveContextualDictTranslation(bare, contextEl, lookupDict(bare));
           if (typeof withoutDot === 'string') {
             replacement = withoutDot.endsWith('。') ? withoutDot : withoutDot + '。';
           }
@@ -1273,7 +1489,8 @@
           return applyBoundarySpacing(raw, trimmed, replacement, textNode);
         }
       } else if (trimmed.endsWith('.')) {
-        const withoutDot = lookupDict(trimmed.slice(0, -1));
+        const bare = trimmed.slice(0, -1);
+        const withoutDot = resolveContextualDictTranslation(bare, contextEl, lookupDict(bare));
         if (typeof withoutDot === 'string') {
           const replacement = withoutDot.endsWith('。') ? withoutDot : withoutDot + '。';
           return applyBoundarySpacing(raw, trimmed, replacement, textNode);
@@ -1380,7 +1597,14 @@
         if (RE_HIDDEN_HOSTS.test(trimmed)) return raw.replace(RE_HIDDEN_HOSTS, '$1 个隐藏主机');
         if (RE_COMMENTS_COUNT.test(trimmed)) return raw.replace(RE_COMMENTS_COUNT, '$1 条评论');
         if (RE_DRAFTS_COUNT.test(trimmed)) return raw.replace(RE_DRAFTS_COUNT, '$1 份草稿');
-        if (RE_LINES_ABOVE_HIDDEN.test(trimmed)) return raw.replace(RE_LINES_ABOVE_HIDDEN, '上方已隐藏 $1 行');
+        const mLinesDiff = trimmed.match(RE_ARIA_LINES_DIFF);
+        if (mLinesDiff) return raw.replace(trimmed, () => '新增 ' + mLinesDiff[1] + ' 行，删除 ' + mLinesDiff[2] + ' 行');
+        const mZoomNum = trimmed.match(RE_ZOOM_PCT);
+        if (mZoomNum) return raw.replace(trimmed, () => '缩放 ' + (mZoomNum[1] || mZoomNum[2]) + '%');
+        const mLinesDir = trimmed.match(RE_LINES_DIR_HIDDEN);
+        if (mLinesDir) {
+          return raw.replace(trimmed, () => (mLinesDir[2].toLowerCase() === 'below' ? '下方已隐藏 ' : '上方已隐藏 ') + mLinesDir[1] + ' 行');
+        }
         if (RE_TURNS_COUNT.test(trimmed)) return raw.replace(RE_TURNS_COUNT, '$1 轮对话');
         if (RE_N_OF_M_TASKS_DONE.test(trimmed)) return raw.replace(RE_N_OF_M_TASKS_DONE, '已完成 $1 / $2 项任务');
         if (RE_N_OF_M.test(trimmed)) return raw.replace(RE_N_OF_M, '$1 / $2');
@@ -1461,7 +1685,11 @@
         }
         if (RE_SHOW_SUBMITTED.test(trimmed)) return raw.replace(RE_SHOW_SUBMITTED, '显示已提交 ($1)');
         if (RE_SHOW_MORE_PAREN.test(trimmed)) return raw.replace(RE_SHOW_MORE_PAREN, '显示更多 ($1)');
-        if (RE_SHOW_N_MORE.test(trimmed)) return raw.replace(RE_SHOW_N_MORE, '再显示 $1 项...');
+        const mShowMore = trimmed.match(RE_SHOW_N_MORE);
+        if (mShowMore) {
+          const ell = trimmed.endsWith('…') ? '…' : trimmed.endsWith('...') ? '...' : '';
+          return raw.replace(trimmed, () => '再显示 ' + formatMoreCountZh(mShowMore[1], mShowMore[2]) + ell);
+        }
         if (RE_SHOWING_BROWSER_STEPS.test(trimmed)) return raw.replace(RE_SHOWING_BROWSER_STEPS, '显示最近 $1 个浏览器步骤');
         if (RE_SHOW_HOST_AGAIN.test(trimmed)) return raw.replace(RE_SHOW_HOST_AGAIN, '在列表中重新显示 $1');
         if (RE_SHOWING_HOST_AGAIN.test(trimmed)) return raw.replace(RE_SHOWING_HOST_AGAIN, '已重新显示 $1');
@@ -1484,8 +1712,7 @@
         if (RE_SCROLL_BOTTOM_UNREAD.test(trimmed)) return raw.replace(RE_SCROLL_BOTTOM_UNREAD, '滚动到底部（$1 条未读）');
         const mSeeMore = trimmed.match(RE_SEE_N_MORE);
         if (mSeeMore) {
-          const suffix = mSeeMore[2] ? ' ' + (lookupDict(mSeeMore[2].trim()) || mSeeMore[2].trim()) : '';
-          return raw.replace(trimmed, () => '查看另外 ' + mSeeMore[1] + ' 项' + suffix);
+          return raw.replace(trimmed, () => '查看另外 ' + formatMoreCountZh(mSeeMore[1], mSeeMore[2]));
         }
         const mSeeShelf = trimmed.match(RE_SEE_MORE_LESS_SHELF);
         if (mSeeShelf) {
@@ -1507,7 +1734,8 @@
           const mKey = mHoliday[1].toLowerCase();
           const mNum = MONTH_SHORT_MAP[mKey] || MONTH_LONG_MAP[mKey];
           if (mNum) {
-            return raw.replace(trimmed, () => mNum + ' 月 ' + mHoliday[2] + ' 日前展示节日细节');
+            const yr = mHoliday[3] ? mHoliday[3] + ' 年 ' : '';
+            return raw.replace(trimmed, () => yr + mNum + ' 月 ' + mHoliday[2] + ' 日前展示节日细节');
           }
         }
         const mFeedbackAs = trimmed.match(RE_SEND_FEEDBACK_AS);
@@ -1576,7 +1804,7 @@
             const p = mOverage[1].trim();
             return raw.replace(
               trimmed,
-              () => '开启后，当模型配额用尽时，' + p + ' 将使用您的 AI 积分继续响应模型请求。' + p + ' 始终会优先消耗您的模型配额，再使用 AI 积分。'
+              () => '开启后，当模型配额用尽时，' + p + ' 将使用您的 AI 点数继续响应模型请求。' + p + ' 始终会优先消耗您的模型配额，再使用 AI 点数。'
             );
           }
           if (RE_WAITING_FOR_APPROVAL.test(trimmed)) return raw.replace(RE_WAITING_FOR_APPROVAL, '等待批准：$1');
@@ -1594,9 +1822,14 @@
         } else {
           const mModelRetry = trimmed.match(RE_MODEL_UNAVAIL_RETRY);
           if (mModelRetry) {
-            const sPart = mModelRetry[1] ? mModelRetry[1] + ' 秒后重试' : '正在重试';
-            const aPart = mModelRetry[2] ? '（第 ' + mModelRetry[2] + '/' + mModelRetry[3] + ' 次尝试）' : '';
-            return raw.replace(trimmed, () => '模型暂不可用，' + sPart + aPart);
+            const sPart = mModelRetry[1] ? formatDurationWordsZh(mModelRetry[1]) + '后重试' : '正在重试';
+            const aPart = mModelRetry[2]
+              ? mModelRetry[3]
+                ? '（第 ' + mModelRetry[2] + '/' + mModelRetry[3] + ' 次尝试）'
+                : '（第 ' + mModelRetry[2] + ' 次尝试）'
+              : '';
+            const ell = trimmed.endsWith('…') || trimmed.endsWith('...') ? '…' : '';
+            return raw.replace(trimmed, () => '模型暂不可用，' + sPart + aPart + ell);
           }
           if (RE_MAX_ATTACHMENTS.test(trimmed)) return raw.replace(RE_MAX_ATTACHMENTS, '已达到最多 $1 个附件的上限');
           if (RE_MSG_QUEUED_COUNT.test(trimmed)) return raw.replace(RE_MSG_QUEUED_COUNT, '消息已加入队列，当前队列中共有 $1 条消息。');
@@ -1651,7 +1884,8 @@
           const mEvMH = trimmed.match(RE_EVERY_MIN_HR);
           if (mEvMH) {
             const dPrefix = mEvMH[3] ? translateScheduleDaysZh(mEvMH[3]) + ' ' : '';
-            const uZh = mEvMH[2].toLowerCase().startsWith('min') ? ' 分钟' : ' 小时';
+            const uLow = mEvMH[2].toLowerCase();
+            const uZh = uLow.startsWith('min') ? ' 分钟' : uLow.startsWith('hour') ? ' 小时' : uLow.startsWith('day') ? ' 天' : ' 周';
             return raw.replace(trimmed, () => dPrefix + '每 ' + mEvMH[1] + uZh);
           }
           const mEvHr = trimmed.match(RE_EVERY_HOUR);
@@ -1707,7 +1941,11 @@
             const body = isRo ? trimmed.slice(6, -11).trim() : trimmed.slice(6).trim();
             return raw.replace(trimmed, () => '读取 ' + body + (isRo ? '，只读' : ''));
           }
-          if (RE_RETRYING_TRANSCRIPTION.test(trimmed)) return raw.replace(RE_RETRYING_TRANSCRIPTION, '正在重试转写（第 $1 次尝试）…');
+          const mRetryTr = trimmed.match(RE_RETRYING_TRANSCRIPTION);
+          if (mRetryTr) {
+            const att = mRetryTr[2] ? mRetryTr[1] + '/' + mRetryTr[2] : mRetryTr[1];
+            return raw.replace(trimmed, () => '正在重试转写（第 ' + att + ' 次尝试）…');
+          }
           if (RE_RESTORE_N_CLEARED.test(trimmed)) return raw.replace(RE_RESTORE_N_CLEARED, '恢复已清除的 $1 项');
           if (RE_RESET_N_CLEARED.test(trimmed)) return raw.replace(RE_RESET_N_CLEARED, '重置（已清除 $1 项）');
           if (RE_RESOLVED_TITLE.test(trimmed)) return raw.replace(RE_RESOLVED_TITLE, '已解决“$1”');
@@ -1776,11 +2014,17 @@
         if (trimmed.startsWith('Use ') && contextEl && contextEl.closest && contextEl.closest('[data-testid="voice-picker-use"]')) {
           if (RE_USE_VOICE.test(trimmed)) return raw.replace(RE_USE_VOICE, '使用 $1');
         }
-        if (RE_USING_BROWSER_DUR.test(trimmed)) return raw.replace(RE_USING_BROWSER_DUR, '正在使用浏览器（$1）');
+        const mBrDur = trimmed.match(RE_USING_BROWSER_DUR);
+        if (mBrDur) {
+          return raw.replace(trimmed, () => '正在使用浏览器（' + formatCompactDurationZh(mBrDur[1]) + '）');
+        }
         const mBrActDur = trimmed.match(RE_USING_BROWSER_ACT_DUR);
         if (mBrActDur) {
           const act = mBrActDur[1].trim();
-          return raw.replace(trimmed, () => '正在使用浏览器 · ' + (lookupDict(act) || act) + '（' + mBrActDur[2] + '）');
+          return raw.replace(
+            trimmed,
+            () => '正在使用浏览器 · ' + (lookupDict(act) || act) + '（' + formatCompactDurationZh(mBrActDur[2]) + '）'
+          );
         }
         const mBrAct = trimmed.match(RE_USING_BROWSER_ACT);
         if (mBrAct) {
@@ -1792,7 +2036,7 @@
           RE_USING_MIC.test(trimmed) &&
           contextEl &&
           contextEl.closest &&
-          contextEl.closest('[data-testid*="voice"], [role="dialog"], [role="menu"]')
+          contextEl.closest('[data-testid*="voice"], [data-testid*="mic"], [data-testid*="audio"]')
         ) {
           return raw.replace(RE_USING_MIC, '正在使用 $1');
         }
@@ -1803,6 +2047,8 @@
         if (RE_USED_FOR.test(trimmed)) return raw.replace(RE_USED_FOR, '用途：$1');
         if (RE_UNABLE_LOAD_PDF.test(trimmed)) return raw.replace(RE_UNABLE_LOAD_PDF, '无法加载 PDF：$1');
       } else if (firstUpper === 'Z') {
+        const mZoomTxt = trimmed.match(RE_ZOOM_PCT);
+        if (mZoomTxt) return raw.replace(trimmed, () => '缩放 ' + (mZoomTxt[1] || mZoomTxt[2]) + '%');
         if (RE_ZIPPING_FOLDER.test(trimmed)) {
           return raw.replace(RE_ZIPPING_FOLDER, (_, folder) => '正在打包 ' + folder + '…');
         }
@@ -1824,30 +2070,38 @@
           const tail = mCredNeed[3] ? '您的套餐基础配额将于 ' + mCredNeed[3].trim() + ' 刷新。' : '';
           return raw.replace(
             trimmed,
-            () => '您需要' + needZh + ' AI 积分才能发送消息。要立即继续使用' + modZh + '，请购买更多 AI 积分。' + tail
+            () => '您需要' + needZh + ' AI 点数才能发送消息。要立即继续使用' + modZh + '，请购买更多 AI 点数。' + tail
           );
         }
         const mUsed = trimmed.match(RE_USED_LIMIT);
         if (mUsed) {
           const degreeMap = { some: '部分', all: '全部', most: '大部分' };
-          const typeMap = { weekly: '每周', '5-hour': '5 小时', 'five-hour': '5 小时', daily: '每日' };
           const degree = degreeMap[mUsed[1].toLowerCase()] || mUsed[1];
-          const type = typeMap[mUsed[2].toLowerCase()] || mUsed[2];
+          const rawType = mUsed[2].toLowerCase();
+          const type =
+            rawType === 'five-hour'
+              ? '5 小时'
+              : formatModelLimitPeriodZh(rawType);
           const timeStr = formatDurationWordsZh(mUsed[3]);
           return '您已消耗' + degree + type + '额度，将在 ' + timeStr + ' 后完全重置。';
         }
         const mNotUsed = trimmed.match(RE_NOT_USED_LIMIT);
         if (mNotUsed) {
-          const typeMap = { weekly: '每周', '5-hour': '5 小时', 'five-hour': '5 小时', daily: '每日' };
-          const type = typeMap[mNotUsed[1].toLowerCase()] || mNotUsed[1];
+          const rawType = mNotUsed[1].toLowerCase();
+          const type =
+            rawType === 'five-hour'
+              ? '5 小时'
+              : formatModelLimitPeriodZh(rawType);
           return '您尚未消耗任何' + type + '额度。';
         }
         const mRelDayY = trimmed.match(RE_REL_DAY_TIME);
         if (mRelDayY) return raw.replace(trimmed, () => '昨天 ' + mRelDayY[2]);
       } else if (firstUpper === 'A') {
+        const mAddChat = trimmed.match(RE_ADD_TO_CHAT_SHORTCUT);
+        if (mAddChat) return raw.replace(trimmed, () => '添加到对话 (' + mAddChat[1].trim() + ')');
         const mCred = trimmed.match(RE_AVAILABLE_AI_CREDITS);
         if (mCred) {
-          return raw.replace(trimmed, () => '可用 AI 积分：' + mCred[1].trim());
+          return raw.replace(trimmed, () => '可用 AI 点数：' + mCred[1].trim());
         }
         if (RE_AGENT_CHANGE_MODEL.test(trimmed)) return raw.replace(RE_AGENT_CHANGE_MODEL, '智能体：$1。可在模型菜单中切换。');
         if (RE_ALL_TOOLS_MCP_EXCLUDED.test(trimmed)) {
@@ -1925,6 +2179,18 @@
         if (RE_FINISH_SIGNING_IN.test(trimmed)) return raw.replace(RE_FINISH_SIGNING_IN, '请在浏览器中完成 $1 的登录。');
         if (RE_FORKED_FROM.test(trimmed)) return raw.replace(RE_FORKED_FROM, '分叉自 $1');
         if (IS_SWARM_PLUGIN_FRAME && RE_SWARM_FROM.test(trimmed)) return raw.replace(RE_SWARM_FROM, '来自 $1');
+        if (
+          trimmed.startsWith('Failed:') &&
+          contextEl &&
+          contextEl.closest &&
+          contextEl.closest('[data-testid*="automation"], [data-testid*="run"], [role="alert"], [role="status"], .toast-viewport')
+        ) {
+          const mFail = trimmed.match(RE_FAILED_COLON);
+          if (mFail) {
+            const detail = mFail[1].trim();
+            return raw.replace(trimmed, () => '失败：' + (lookupDict(detail) || detail));
+          }
+        }
       } else if (firstUpper === 'H') {
         if (RE_HIDE_NON_ADMIN.test(trimmed)) return raw.replace(RE_HIDE_NON_ADMIN, '隐藏非管理员 ($1)');
         if (RE_HID_FROM_SIDEBAR.test(trimmed)) return raw.replace(RE_HID_FROM_SIDEBAR, '已从侧边栏隐藏 $1');
@@ -2077,8 +2343,7 @@
       if (lastCh === 116 || lastCh === 84) {
         const mModLim = trimmed.match(RE_MODEL_NAMED_LIMIT);
         if (mModLim) {
-          const pZh = NAMED_PERIOD_MAP[mModLim[2].toLowerCase()] || mModLim[2];
-          return raw.replace(trimmed, () => mModLim[1].trim() + ' ' + pZh + '限额');
+          return raw.replace(trimmed, () => mModLim[1].trim() + ' ' + formatModelLimitPeriodZh(mModLim[2]) + '限额');
         }
       }
 
@@ -2470,7 +2735,8 @@
       if (!isProtectedAttrOwner || IDENTIFIER_PLACEHOLDER_ALLOWLIST.has(atrim.toLowerCase())) {
         let ctxVal = resolveContextualDictTranslation(atrim, el, lookupDict(atrim));
         if (typeof ctxVal !== 'string' && atrim.endsWith('.')) {
-          const withoutDot = lookupDict(atrim.slice(0, -1));
+          const bare = atrim.slice(0, -1);
+          const withoutDot = resolveContextualDictTranslation(bare, el, lookupDict(bare));
           if (typeof withoutDot === 'string') {
             ctxVal = withoutDot.endsWith('。') ? withoutDot : withoutDot + '。';
           }
@@ -2516,7 +2782,8 @@
           const mLoc = atrim.match(RE_ARIA_LOCATION);
           if (mLoc) {
             const locName = mLoc[1].trim();
-            const mappedLoc = locName === 'This Computer' ? '本机' : locName === 'Remote' ? '远程' : DICT[locName] || locName;
+            const locLow = locName.toLowerCase();
+            const mappedLoc = locLow === 'this computer' ? '本机' : locLow === 'remote' ? '远程' : DICT[locName] || locName;
             return '智能体运行位置，当前：' + mappedLoc;
           }
           const mSwitchEnv = atrim.match(RE_ARIA_SWITCH_ENV);
@@ -2613,7 +2880,8 @@
           const mLoc = atrim.match(RE_ARIA_LOCATION);
           if (mLoc) {
             const locName = mLoc[1].trim();
-            const mappedLoc = locName === 'This Computer' ? '本机' : locName === 'Remote' ? '远程' : DICT[locName] || locName;
+            const locLow = locName.toLowerCase();
+            const mappedLoc = locLow === 'this computer' ? '本机' : locLow === 'remote' ? '远程' : DICT[locName] || locName;
             return '智能体运行位置，当前：' + mappedLoc;
           }
         } else if (fu === 'V') {
@@ -2626,6 +2894,8 @@
         } else if (fu === 'Z') {
           const mZoomReset = atrim.match(RE_ARIA_ZOOM_RESET);
           if (mZoomReset) return '缩放 ' + mZoomReset[1] + '%，点击重置为适应窗口';
+          const mZoomAttr = atrim.match(RE_ZOOM_PCT);
+          if (mZoomAttr) return '缩放 ' + (mZoomAttr[1] || mZoomAttr[2]) + '%';
         } else if (fu === 'G') {
           const mGoTurn = atrim.match(RE_ARIA_GO_TO_TURN);
           if (mGoTurn) return '跳转到第 ' + mGoTurn[1] + ' / ' + mGoTurn[2] + ' 轮对话';
@@ -2677,16 +2947,17 @@
         }
         const mConnAct = atrim.match(RE_ARIA_CONNECT_ACTION);
         if (mConnAct) {
+          const target = mConnAct[2].trim();
           const verbZh = ATTR_ACTION_VERB_MAP[mConnAct[1]];
-          if (verbZh) return verbZh + ' ' + mConnAct[2].trim();
+          if (verbZh && !RE_ARIA_PREPOSITION_TARGET.test(target)) return verbZh + ' ' + target;
         }
         const mRename = atrim.match(RE_ARIA_RENAME_NAMED);
-        if (mRename) return '重命名 ' + mRename[1].trim();
+        if (mRename && !RE_ARIA_PREPOSITION_TARGET.test(mRename[1].trim())) return '重命名 ' + mRename[1].trim();
         const mRmNamed = atrim.match(RE_ARIA_REMOVE_NAMED);
-        if (mRmNamed) return '移除 ' + mRmNamed[1].trim();
+        if (mRmNamed && !RE_ARIA_PREPOSITION_TARGET.test(mRmNamed[1].trim())) return '移除 ' + mRmNamed[1].trim();
         if (el.tagName === 'BUTTON') {
           const mAddNamed = atrim.match(RE_ARIA_ADD_NAMED);
-          if (mAddNamed) return '添加 ' + mAddNamed[1].trim();
+          if (mAddNamed && !RE_ARIA_PREPOSITION_TARGET.test(mAddNamed[1].trim())) return '添加 ' + mAddNamed[1].trim();
         }
       }
       return null;
@@ -2758,8 +3029,138 @@
       }
     };
 
+    const MAX_FLUSH_ROOTS = 200;
+    const MAX_DIRTY_QUEUE = 1000;
+    const ATTR_MASK_TITLE = 1;
+    const ATTR_MASK_PLACEHOLDER = 2;
+    const ATTR_MASK_ARIA = 4;
+    let dirtyRoots = new Set();
+    let dirtyAttrs = new Map();
+    let fullRescanPending = false;
+    let pending = false;
+    let rafId = 0;
+    let fallbackTimer = null;
+
+    const NATIVE_I18N_YIELD_ENABLED = MODULES.nativeI18nYield !== false;
+    const RE_NATIVE_ZH_LANG = /^zh(?:-|$)/i;
+    const RE_NATIVE_DATE_ONLY = /^[\d\s\-/:.,·•年月日光时分秒上午下午星期周昨天今天明天]+$/;
+    const NATIVE_ZH_CHROME_SELECTOR =
+      'textarea[placeholder], input[placeholder], button[aria-label], nav button, nav [role="tab"], aside button, header button, [role="tablist"] [role="tab"], [role="dialog"] h1, [role="dialog"] h2';
+    const NATIVE_ZH_IGNORE_SELECTOR =
+      '[data-testid="conversation-row-sidebar"], [data-testid="conversation-row-history"], [data-testid="home-greeting"], [data-testid="home-splash-content"], #ag-live-metrics-pill, #ag-live-metrics-tooltip';
+    let nativeZhYielded = false;
+    let nativeZhConfirmedEn = false;
+    let nativeZhProbeCount = 0;
+    let nativeZhLangObserver = null;
+
+    function hasNativeZhLangAttr() {
+      const rootEl = document.documentElement;
+      if (!rootEl || typeof rootEl.getAttribute !== 'function') return false;
+      const lang = String(rootEl.getAttribute('lang') || rootEl.getAttribute('data-locale') || '').trim();
+      return RE_NATIVE_ZH_LANG.test(lang);
+    }
+
+    function probeNativeChineseUi() {
+      if (!NATIVE_I18N_YIELD_ENABLED || !document.body || typeof document.body.querySelectorAll !== 'function') {
+        return { shouldYield: false, confirmedEn: false };
+      }
+      const zhLang = hasNativeZhLangAttr();
+      const nodes = document.body.querySelectorAll(NATIVE_ZH_CHROME_SELECTOR);
+      const seenZh = new Set();
+      const seenEn = new Set();
+      const maxCheck = nodes.length > 48 ? 48 : nodes.length;
+      for (let i = 0; i < maxCheck; i++) {
+        const el = nodes[i];
+        if (!el || el.nodeType !== 1) continue;
+        if (!canTranslateElementAttrs(el) || isInIdentifierContainer(el)) continue;
+        if (el.closest && el.closest(NATIVE_ZH_IGNORE_SELECTOR)) continue;
+        const attrs = ['placeholder', 'aria-label'];
+        for (let a = 0; a < attrs.length; a++) {
+          const attr = attrs[a];
+          const val = el.getAttribute && el.getAttribute(attr);
+          if (!val) continue;
+          const trimmed = val.trim();
+          if (!trimmed || trimmed.length > 48) continue;
+          if (el.getAttribute('data-ag-orig-' + attr + '-last') === val) continue;
+          if (RE_HAS_CJK.test(trimmed)) {
+            if (!RE_NATIVE_DATE_ONLY.test(trimmed)) seenZh.add(trimmed);
+          } else if (typeof lookupDict(trimmed) === 'string') {
+            seenEn.add(trimmed);
+          }
+        }
+        if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA' && el.childNodes) {
+          for (let c = 0; c < el.childNodes.length; c++) {
+            const cn = el.childNodes[c];
+            if (!cn || cn.nodeType !== 3) continue;
+            const rec = origTextMap.get(cn);
+            if (rec && rec.lastVal === cn.nodeValue) continue;
+            const trimmed = String(cn.nodeValue || '').trim();
+            if (!trimmed || trimmed.length > 48) continue;
+            if (RE_HAS_CJK.test(trimmed)) {
+              if (!RE_NATIVE_DATE_ONLY.test(trimmed)) seenZh.add(trimmed);
+            } else if (typeof lookupDict(trimmed) === 'string') {
+              seenEn.add(trimmed);
+            }
+          }
+        }
+      }
+      const nativeZh = seenZh.size;
+      const enHits = seenEn.size;
+      const shouldYield =
+        (zhLang && nativeZh >= 2 && nativeZh >= enHits) ||
+        (nativeZh >= 6 && enHits <= 2) ||
+        (nativeZh >= 8 && nativeZh >= enHits * 3);
+      const confirmedEn = !zhLang && enHits >= 8 && nativeZh === 0;
+      return { shouldYield, confirmedEn };
+    }
+
+    function enterNativeZhYield() {
+      nativeZhYielded = true;
+      window.__ag_native_i18n_active = true;
+      try {
+        if (document.documentElement) document.documentElement.setAttribute('data-ag-native-i18n', 'active');
+      } catch (e) {}
+      dirtyRoots.clear();
+      dirtyAttrs.clear();
+      fullRescanPending = false;
+      pending = false;
+      if (rafId && typeof cancelAnimationFrame === 'function') {
+        try { cancelAnimationFrame(rafId); } catch (e) {}
+        rafId = 0;
+      }
+      if (fallbackTimer) {
+        try { clearTimeout(fallbackTimer); } catch (e) {}
+        fallbackTimer = null;
+      }
+      if (window.__ag_i18n_observer) {
+        try { window.__ag_i18n_observer.disconnect(); } catch (e) {}
+      }
+      window.__ag_i18n_observer = null;
+      if (document.body && window.__ag_i18n_applied) {
+        restoreAllTranslations(document.body);
+      }
+    }
+
+    function checkNativeZhYield(force) {
+      if (!NATIVE_I18N_YIELD_ENABLED) return false;
+      if (!force && (nativeZhYielded || nativeZhConfirmedEn || nativeZhProbeCount >= 8)) {
+        return nativeZhYielded;
+      }
+      nativeZhProbeCount++;
+      const res = probeNativeChineseUi();
+      if (res.shouldYield) {
+        enterNativeZhYield();
+        return true;
+      }
+      if (res.confirmedEn) {
+        nativeZhConfirmedEn = true;
+      }
+      return false;
+    }
+
     function scanAndTranslate(root = document.body, skipRootExclCheck = false) {
-      if (!root) return;
+      if (!root || nativeZhYielded) return;
+      if (root === document.body && checkNativeZhYield(false)) return;
       if (root.nodeType === 3) {
         if (skipRootExclCheck || (root.parentElement && !isExcludedElement(root.parentElement))) {
           translateTextNode(root);
@@ -2799,22 +3200,14 @@
       }
     }
 
+    window.__ag_native_i18n_active = false;
+    try {
+      if (document.documentElement) document.documentElement.removeAttribute('data-ag-native-i18n');
+    } catch (e) {}
     scanBodyFn = scanAndTranslate;
     if (document.body) {
       scanAndTranslate(document.body);
     }
-
-    const MAX_FLUSH_ROOTS = 200;
-    const MAX_DIRTY_QUEUE = 1000;
-    const ATTR_MASK_TITLE = 1;
-    const ATTR_MASK_PLACEHOLDER = 2;
-    const ATTR_MASK_ARIA = 4;
-    let dirtyRoots = new Set();
-    let dirtyAttrs = new Map();
-    let fullRescanPending = false;
-    let pending = false;
-    let rafId = 0;
-    let fallbackTimer = null;
 
     function markFullRescanPending() {
       fullRescanPending = true;
@@ -2832,10 +3225,12 @@
         clearTimeout(fallbackTimer);
         fallbackTimer = null;
       }
+      if (nativeZhYielded) return;
       if (document.hidden) {
         if (dirtyRoots.size > 0 || dirtyAttrs.size > 0) markFullRescanPending();
         return;
       }
+      if (checkNativeZhYield(false)) return;
       // Drain genuine DOM mutations queued earlier in this frame BEFORE mutating the DOM,
       // so the post-flush takeRecords() discards only our own synchronous translation writes.
       if (window.__ag_i18n_observer && typeof window.__ag_i18n_observer.takeRecords === 'function') {
@@ -3089,9 +3484,51 @@
       }
     }
 
-    window.__ag_i18n_observer = new MutationObserver((mutations) => {
-      handleMutations(mutations);
-    });
+    function attachI18nObserver() {
+      if (nativeZhYielded || typeof MutationObserver === 'undefined') return;
+      if (!window.__ag_i18n_observer) {
+        window.__ag_i18n_observer = new MutationObserver((mutations) => {
+          handleMutations(mutations);
+        });
+      }
+      if (document.body) {
+        window.__ag_i18n_observer.observe(document.body, I18N_OBS_OPTS);
+        i18nSyncedWithBody = true;
+      }
+    }
+
+    if (NATIVE_I18N_YIELD_ENABLED && typeof MutationObserver !== 'undefined' && document.documentElement) {
+      try {
+        nativeZhLangObserver = new MutationObserver(() => {
+          nativeZhConfirmedEn = false;
+          nativeZhProbeCount = 0;
+          const res = probeNativeChineseUi();
+          if (res.shouldYield) {
+            if (!nativeZhYielded) enterNativeZhYield();
+          } else if (nativeZhYielded) {
+            nativeZhYielded = false;
+            window.__ag_native_i18n_active = false;
+            try {
+              if (document.documentElement) document.documentElement.removeAttribute('data-ag-native-i18n');
+            } catch (e) {}
+            attachI18nObserver();
+            if (document.body) scanAndTranslate(document.body);
+          }
+        });
+        nativeZhLangObserver.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['lang', 'data-locale']
+        });
+      } catch (e) {
+        nativeZhLangObserver = null;
+      }
+    }
+
+    if (!nativeZhYielded && typeof MutationObserver !== 'undefined') {
+      window.__ag_i18n_observer = new MutationObserver((mutations) => {
+        handleMutations(mutations);
+      });
+    }
 
     if (Array.isArray(window.__ag_cleanup_fns)) {
       window.__ag_cleanup_fns.push(() => {
@@ -3110,6 +3547,10 @@
         if (typeof document.removeEventListener === 'function') {
           try { document.removeEventListener('visibilitychange', onI18nVisibility); } catch (e) {}
         }
+        if (nativeZhLangObserver) {
+          try { nativeZhLangObserver.disconnect(); } catch (e) {}
+          nativeZhLangObserver = null;
+        }
         if (window.__ag_i18n_observer) {
           try { window.__ag_i18n_observer.disconnect(); } catch (e) {}
           window.__ag_i18n_observer = null;
@@ -3117,7 +3558,7 @@
       });
     }
 
-    if (document.body) {
+    if (!nativeZhYielded && document.body && window.__ag_i18n_observer) {
       window.__ag_i18n_observer.observe(document.body, I18N_OBS_OPTS);
       i18nSyncedWithBody = true;
     }
