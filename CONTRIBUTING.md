@@ -5,7 +5,7 @@ Issues and pull requests are welcome in English or Chinese.
 - **Branches**:
   - `dev` is the default integration branch. Branch off `dev` (e.g. `feat/*`, `fix/*`, `docs/*`) and open PRs targeting `dev` (squash-merged; CI checks run automatically).
   - `master` is the app binary release branch and only accepts merge PRs from `dev`. Merging `dev` into `master` automatically builds and publishes the 3 platform zips (`darwin-universal`, `windows-universal`, `linux-universal`) + `SHA256SUMS` as a GitHub Release `vX.Y.Z`.
-  - `themes` is the dedicated peer distribution branch for official downloadable theme packs under `packs/`, completely decoupled from `master` and `assets.go`. PRs targeting `themes` require both `ci` and `themes-gate`; merging to `themes` selectively packages targeted packs and updates the rolling `themes-catalog` GitHub Release (`--latest=false`).
+  - `themes` is the dedicated peer distribution branch for downloadable extension theme packs under `packs/`, completely decoupled from `master` and `assets.go`. PRs targeting `themes` require both `ci` and `themes-gate`; merging to `themes` selectively packages targeted packs and updates the rolling `themes-catalog` GitHub Release (`--latest=false`).
   - No direct or force pushes to `dev`, `master`, or `themes`.
 - **Commits & PR titles**: Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat|fix|perf|refactor|docs|test|build|chore(scope): summary`).
 - **Zero-config local toolchain** (Python 3.10+ stdlib only, Go, optional Node.js):
@@ -17,7 +17,7 @@ python dev.py test              # Go vet, Go tests, Node behavioral tests
 python dev.py ci                # Full local CI (includes cross-OS go vet)
 python dev.py package --no-sign # Rehearse 3-platform zip packaging locally
 python dev.py check-themes      # Verify packs/, packs/release.json, SemVer bumps & targets
-python dev.py package-themes    # Rehearse official theme pack zips + themes-catalog.json
+python dev.py package-themes    # Rehearse extension theme pack zips + themes-catalog.json
 ```
 
 - Enable opt-in local Git hooks with `git config core.hooksPath .githooks`.
@@ -30,6 +30,6 @@ python dev.py package-themes    # Rehearse official theme pack zips + themes-cat
       Concise one-sentence summary of what was added or fixed.
     ```
 - App release preparation (maintainers): add the `## [X.Y.Z] - YYYY-MM-DD` bilingual section in `CHANGELOG.md`, bump `var Version` in `assets.go` on `dev`, verify `python dev.py check --version` prints `VERSION_OK`, then open a merge PR `dev` -> `master`.
-- Official theme store release (maintainers): bump `packs/<id>/theme.json` `version` + `packs/release.json` (`packages` and `targets`), verify `python dev.py check-themes --base origin/themes` passes, then open a PR targeting `themes`.
+- Extension theme release (maintainers): bump `packs/<id>/theme.json` `version` + `packs/release.json` (`packages` and `targets`), verify `python dev.py check-themes --base origin/themes` passes, then open a PR targeting `themes`.
 - Security vulnerabilities must be reported privately via [SECURITY.md](SECURITY.md).
 - By submitting a pull request you agree to license your contribution under the [MIT License](LICENSE).

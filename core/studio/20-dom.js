@@ -769,7 +769,7 @@
     const customJsNoticeText = createEl(
       'span',
       '',
-      '「自定义脚本」当前已关闭，已安装的扩展主题仅生效配色，动态背景暂未启用'
+      '「自定义脚本」当前已关闭，已安装的拓展主题仅生效配色，动态背景暂未启用'
     );
     customJsNotice.appendChild(customJsNoticeText);
     const customJsEnableBtn = createEl('button', 'ag-st-text-btn', '开启自定义脚本');
@@ -783,15 +783,15 @@
     renderGalleryLoading(grid);
     galleryPanel.appendChild(grid);
 
-    // Official Theme Store section (async GitHub Release catalog, isolated from built-ins & user/themes)
+    // Extension Theme Store section (async GitHub Release catalog, isolated from built-ins & user/themes)
     const storeSec = createEl('section', 'ag-st-store-sec');
     storeSec.id = 'ag-st-store-sec';
-    storeSec.setAttribute('aria-label', '官方扩展主题');
+    storeSec.setAttribute('aria-label', '拓展主题');
 
     const storeHead = createEl('div', 'ag-st-store-head');
     const storeHeadLeft = createEl('div', 'ag-st-store-head-left');
-    storeHeadLeft.appendChild(createEl('h2', 'ag-st-store-title', '官方扩展主题'));
-    const storeSummary = createEl('span', 'ag-st-store-summary', '官方主题 · 按需下载');
+    storeHeadLeft.appendChild(createEl('h2', 'ag-st-store-title', '拓展主题'));
+    const storeSummary = createEl('span', 'ag-st-store-summary', '按需下载');
     storeSummary.id = 'ag-st-store-summary';
     storeHeadLeft.appendChild(storeSummary);
     storeHead.appendChild(storeHeadLeft);

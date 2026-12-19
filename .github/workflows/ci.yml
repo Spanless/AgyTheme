@@ -81,7 +81,7 @@ jobs:
         shell: bash
         run: python3 dev.py package --no-sign --out "$RUNNER_TEMP/pkg-check"
 
-      - name: Rehearse official theme packages
+      - name: Rehearse extension theme packages
         if: steps.classify.outputs.run_package == 'true'
         shell: bash
         run: python3 dev.py package-themes --out "$RUNNER_TEMP/theme-pkg-check"

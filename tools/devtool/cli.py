@@ -62,18 +62,18 @@ def _build_parser() -> argparse.ArgumentParser:
     p_rel.add_argument("--archive", action="store_true", help="Archive published zips to target/release or DEVELOP_ARTIFACT_ROOT")
     p_rel.add_argument("--jobs", type=int, default=0, help="Parallel Go cross-build workers")
 
-    p_chk_themes = sub.add_parser("check-themes", help="Validate official theme packs, release.json, SemVer bumps, and release targets")
+    p_chk_themes = sub.add_parser("check-themes", help="Validate extension theme packs, release.json, SemVer bumps, and release targets")
     p_chk_themes.add_argument("--base", default="", help="Git base revision to diff packs/ against (e.g. origin/themes)")
     p_chk_themes.add_argument("--packs", default="", help="Comma-separated pack IDs overriding packs/release.json targets")
     p_chk_themes.add_argument("--allow-same-version", action="store_true", help="Allow targeting unchanged versions for manual recovery")
 
-    p_pkg_themes = sub.add_parser("package-themes", help="Package official external themes under packs/ into zips + themes-catalog.json")
+    p_pkg_themes = sub.add_parser("package-themes", help="Package extension themes under packs/ into zips + themes-catalog.json")
     p_pkg_themes.add_argument("--out", default="", help="Output directory for theme zips, themes-catalog.json, and SHA256SUMS")
     p_pkg_themes.add_argument("--tag", default="", help="Target GitHub Release tag recorded in catalog metadata (default: packs/release.json tag)")
     p_pkg_themes.add_argument("--packs", default="", help="Comma-separated pack IDs to package as zips")
     p_pkg_themes.add_argument("--only-targets", action="store_true", help="Package only packs listed in packs/release.json targets")
 
-    p_rel_themes = sub.add_parser("release-themes", help="Build and publish targeted official themes to rolling GitHub Release tag (non-latest)")
+    p_rel_themes = sub.add_parser("release-themes", help="Build and publish targeted extension themes to rolling GitHub Release tag (non-latest)")
     p_rel_themes.add_argument("--tag", default="", help="Rolling GitHub Release tag for the theme store (default: packs/release.json tag)")
     p_rel_themes.add_argument("--packs", default="", help="Comma-separated pack IDs to package and upload")
     p_rel_themes.add_argument("--out", default="", help="Output staging directory")

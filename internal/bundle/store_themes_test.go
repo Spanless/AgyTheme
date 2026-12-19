@@ -77,7 +77,7 @@ func TestStoreThemesPrecedenceSafeModeBoundariesAndRevisionInvariants(t *testing
 	storeDir := filepath.Join(tmp, "store", "themes")
 	userDir := filepath.Join(tmp, "user", "themes")
 
-	officialFiles := sampleValidThemeFiles("celadon", "官方青瓷")
+	officialFiles := sampleValidThemeFiles("celadon", "拓展青瓷")
 	writeThemeFolder(t, storeDir, "celadon", officialFiles)
 
 	// 1. Shared session toggle cycle (true -> false -> true) and blocked-scene revision updates while customJs=false
@@ -148,7 +148,7 @@ func TestStoreThemesPrecedenceSafeModeBoundariesAndRevisionInvariants(t *testing
 	if err := shared.MoveToTrash(filepath.Join(userDir, "celadon")); err != nil {
 		t.Fatalf("trash user override: %v", err)
 	}
-	if pRestored, ok := srcOn.FindExactThemePack("celadon"); !ok || pRestored.Manifest.Source != "official" || pRestored.Manifest.Name != "官方青瓷" {
+	if pRestored, ok := srcOn.FindExactThemePack("celadon"); !ok || pRestored.Manifest.Source != "official" || pRestored.Manifest.Name != "拓展青瓷" {
 		t.Fatalf("removing user override must restore official pack, got %+v", pRestored.Manifest)
 	}
 

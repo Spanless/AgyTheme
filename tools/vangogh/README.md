@@ -1,6 +1,6 @@
 # 梵高主题构建管线（`tools/vangogh`）
 
-用于离线组装官方扩展主题包 `packs/vangogh/hook.js`（内嵌浅/深色两幅 AVIF 画作、无损 WebP 笔触流场图与 Living Painting WebGL2 引擎）。
+用于离线组装拓展主题包 `packs/vangogh/hook.js`（内嵌浅/深色两幅 AVIF 画作、无损 WebP 笔触流场图与 Living Painting WebGL2 引擎）。
 
 ## 画作与输入源（公有领域）
 
@@ -33,4 +33,4 @@ python tools/vangogh/assemble_living.py
 ## 展廊预览图与体积上限
 
 - **商城静态预览图**：`packs/vangogh/preview-light.webp` 与 `packs/vangogh/preview-dark.webp`（`480×300` RGB WebP，单张上限 `<= 128 KB`，由 `python dev.py package-themes` 校验并内联入 `themes-catalog.json`）。
-- **单文件体积约束**：官方扩展主题包（`<data>/store/themes/<id>/`）单文件硬上限为 **6 MiB**（用户本地热插拔包 `<data>/user/themes/<id>/` 为 2 MiB）；`assemble_living.py` 默认将 `packs/vangogh/hook.js` 控制在 **< 2 MiB**（约 1.84 MiB）以兼顾快速下载与双端复用。
+- **单文件体积约束**：拓展主题包（`<data>/store/themes/<id>/`）单文件硬上限为 **6 MiB**（用户本地热插拔包 `<data>/user/themes/<id>/` 为 2 MiB）；`assemble_living.py` 默认将 `packs/vangogh/hook.js` 控制在 **< 2 MiB**（约 1.84 MiB）以兼顾快速下载与双端复用。

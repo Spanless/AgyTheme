@@ -1,4 +1,4 @@
-name: Official Theme Store Release
+name: Extension Theme Store Release
 
 # Independent rolling GitHub Release (`themes-catalog`) published from the dedicated `themes` peer branch.
 # Decoupled from `master` app binary releases; never marks `--latest` so `/releases/latest` stays isolated.
@@ -106,7 +106,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Package & publish official themes catalog
+      - name: Package & publish extension themes catalog
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

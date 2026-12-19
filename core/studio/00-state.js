@@ -1,4 +1,4 @@
-  // AgyTheme Studio — Wide Editorial Exhibition Gallery & Control Panel (Official MCP App)
+  // AgyTheme Studio — Wide Editorial Exhibition Gallery & Control Panel (MCP App)
   // Real WebGL2/Canvas2D scene rendering via a single shared offscreen WebGL2 context.
 
   const st = {
@@ -209,7 +209,7 @@
     { key: 'metrics', feature: 'metrics', label: '实时用量' },
     { key: 'zoomShortcuts', feature: 'fixes', label: '快捷键缩放' },
     { key: 'customCss', feature: '', label: '自定义样式' },
-    { key: 'customJs', feature: '', label: '自定义脚本', hint: '加载 user/custom.js 以及外置主题（含官方扩展与自定义主题）的动态背景脚本。' }
+    { key: 'customJs', feature: '', label: '自定义脚本', hint: '加载 user/custom.js 以及外置主题（含拓展主题与自定义主题）的动态背景脚本。' }
   ];
 
   const mcpSdk =
@@ -427,7 +427,7 @@
       }
     }
     if (hasOfficial && hasUser) return '主题包';
-    if (hasOfficial) return '扩展主题';
+    if (hasOfficial) return '拓展主题';
     return '自定义主题';
   }
 
