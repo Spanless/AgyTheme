@@ -875,7 +875,7 @@
   }
 }
 
-/* Official Theme Store & Card Extension Controls (Borderless Tonal Hierarchy) */
+/* Extension Theme Store & Card Controls (Borderless Tonal Hierarchy) */
 
 .ag-st-card-source.is-official {
   background: color-mix(in srgb, var(--st-accent) 14%, transparent);

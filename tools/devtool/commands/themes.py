@@ -1,4 +1,4 @@
-"""Official external theme-pack gate, selective packager & rolling GitHub Release publisher (`check-themes` / `package-themes` / `release-themes`)."""
+"""Extension theme-pack gate, selective packager & rolling GitHub Release publisher (`check-themes` / `package-themes` / `release-themes`)."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from devtool.context import (
 )
 
 DEFAULT_THEME_CATALOG_TAG = "themes-catalog"
-THEME_RELEASE_TITLE = "AgyTheme Official Theme Store"
+THEME_RELEASE_TITLE = "AgyTheme Extension Themes"
 RELEASE_MANIFEST_NAME = "release.json"
 CATALOG_FILENAME = "themes-catalog.json"
 SUMS_FILENAME = "SHA256SUMS"
@@ -615,7 +615,7 @@ def build_theme_packages(
     packs: Optional[Sequence[str]] = None,
     only_targets: bool = False,
 ) -> ThemePackagesResult:
-    """Package official external themes under `packs/` into zip bundles + themes-catalog.json + SHA256SUMS."""
+    """Package extension themes under `packs/` into zip bundles + themes-catalog.json + SHA256SUMS."""
     src_root = (packs_dir or (ctx.root / "packs")).resolve()
     rel_manifest, inspected = _inspect_all_packs(ctx, src_root)
     effective_tag = validate_release_tag(tag if tag else rel_manifest.tag)
@@ -682,7 +682,7 @@ def run_check_themes_command(
     allow_same_version: bool = False,
 ) -> int:
     pack_filter = parse_pack_filter(packs)
-    with timed_step("Verify official theme packs & release targets"):
+    with timed_step("Verify extension theme packs & release targets"):
         rel = check_themes(
             ctx,
             base=base,
@@ -704,7 +704,7 @@ def run_package_themes_command(
     only_targets: bool = False,
 ) -> int:
     pack_filter = parse_pack_filter(packs)
-    with timed_step("Package official theme packs"):
+    with timed_step("Package extension theme packs"):
         res = build_theme_packages(
             ctx,
             out_dir=out_dir,
@@ -815,7 +815,7 @@ def _format_size_bytes(size_bytes: int) -> str:
 def format_theme_release_notes(themes: Sequence[Dict[str, Any]]) -> str:
     """Render formal Markdown release notes for the rolling themes-catalog GitHub Release."""
     lines = [
-        "Official downloadable theme packs for **AgyTheme**, distributed via the rolling "
+        "Downloadable extension theme packs for **AgyTheme**, distributed via the rolling "
         "`themes-catalog` release channel and decoupled from main application binary releases.",
         "",
         "| Theme | ID | Version | Package | Size | SHA-256 |",
@@ -832,7 +832,7 @@ def format_theme_release_notes(themes: Sequence[Dict[str, Any]]) -> str:
     lines.extend(
         [
             "",
-            "> Install, update, or uninstall official packs on demand via **AgyTheme Studio → 主题 → 官方扩展主题** "
+            "> Install, update, or uninstall extension packs on demand via **AgyTheme Studio → 主题 → 拓展主题** "
             "into `<data>/store/themes/<id>/` (verified with constant-time SHA-256). Published with `--latest=false` "
             "so main app binary releases (`/releases/latest`) remain completely unaffected.",
         ]

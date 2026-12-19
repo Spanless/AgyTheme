@@ -597,7 +597,7 @@ func (s *Store) enrichThemes(themes []CatalogTheme) []CatalogTheme {
 	return out
 }
 
-// FetchCatalog returns the official theme store catalog enriched with live local installation status.
+// FetchCatalog returns the extension theme catalog enriched with live local installation status.
 // Uses memory + disk cache within CacheTTL unless force is true, and degrades gracefully to stale cache offline.
 func (s *Store) FetchCatalog(ctx context.Context, force bool) CatalogResult {
 	memCat, memAt := s.cachedCatalogWithTime()
@@ -713,7 +713,7 @@ func validateCatalogDownloadEntry(entry *CatalogTheme) error {
 	return nil
 }
 
-// Install downloads, SHA-256 verifies, validates, and atomically installs an official theme into <RootDir>/store/themes/<id>.
+// Install downloads, SHA-256 verifies, validates, and atomically installs an extension theme into <RootDir>/store/themes/<id>.
 func (s *Store) Install(ctx context.Context, themeID string) (InstallResult, error) {
 	id := strings.TrimSpace(themeID)
 	if !bundle.IsValidThemeID(id) {
@@ -765,7 +765,7 @@ func (s *Store) Install(ctx context.Context, themeID string) (InstallResult, err
 	}
 
 	if err := os.MkdirAll(s.ThemesDir(), 0o700); err != nil {
-		return InstallResult{}, fmt.Errorf("创建官方主题目录失败: %w", err)
+		return InstallResult{}, fmt.Errorf("创建拓展主题目录失败: %w", err)
 	}
 
 	stagingDir, err := os.MkdirTemp(s.ThemesDir(), ".staging-"+id+"-")
@@ -945,7 +945,7 @@ func extractThemeZipFiles(files []*zip.File, dstDir, themeID string) error {
 	return nil
 }
 
-// Uninstall moves an installed official theme directory from <RootDir>/store/themes/<id> into the OS Recycle Bin.
+// Uninstall moves an installed extension theme directory from <RootDir>/store/themes/<id> into the OS Recycle Bin.
 // Never touches built-in themes or <RootDir>/user/themes/.
 func (s *Store) Uninstall(themeID string) error {
 	return s.UninstallWithHook(themeID, nil)
@@ -984,7 +984,7 @@ func (s *Store) UninstallSourceWithHook(themeID, source string, afterTrash func(
 			return fmt.Errorf("内置主题 %q 不可卸载", id)
 		}
 		baseDir = s.ThemesDir()
-		missingLabel = "官方扩展主题"
+		missingLabel = "拓展主题"
 	case "user":
 		baseDir = s.UserThemesDir()
 		missingLabel = "自定义主题"

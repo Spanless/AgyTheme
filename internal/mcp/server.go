@@ -553,7 +553,7 @@ func (s *Server) handleToolsList() map[string]any {
 		},
 		{
 			"name":        "studio_store_catalog",
-			"description": "Fetch the official downloadable theme catalog from GitHub Releases (with local cache and offline fallback).",
+			"description": "Fetch the downloadable extension theme catalog from GitHub Releases (with local cache and offline fallback).",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -564,7 +564,7 @@ func (s *Server) handleToolsList() map[string]any {
 		},
 		{
 			"name":        "studio_store_install",
-			"description": "Download, SHA-256 verify, validate, and install an official theme pack into the isolated store/themes directory.",
+			"description": "Download, SHA-256 verify, validate, and install an extension theme pack into the isolated store/themes directory.",
 			"inputSchema": map[string]any{
 				"type":     "object",
 				"required": []string{"id"},
@@ -576,7 +576,7 @@ func (s *Server) handleToolsList() map[string]any {
 		},
 		{
 			"name":        "studio_store_uninstall",
-			"description": "Move an installed external theme pack (official in store/themes or custom in user/themes) into the OS Recycle Bin.",
+			"description": "Move an installed external theme pack (extension in store/themes or custom in user/themes) into the OS Recycle Bin.",
 			"inputSchema": map[string]any{
 				"type":     "object",
 				"required": []string{"id"},
@@ -880,7 +880,7 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 			"settings":   snap.Settings,
 			"themeCss":   snap.ThemeCSS,
 			"previewCss": snap.PreviewCSS,
-		}, false, fmt.Sprintf("Installed official theme %s (%s)", inst.ID, inst.Version)), nil, nil
+		}, false, fmt.Sprintf("Installed extension theme %s (%s)", inst.ID, inst.Version)), nil, nil
 
 	case "studio_store_uninstall":
 		var args struct {

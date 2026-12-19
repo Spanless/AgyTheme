@@ -347,7 +347,7 @@
     if (t && t.source === 'official') {
       const ver = t.version ? String(t.version).trim().replace(/^v/i, '') : '';
       idxWrap.appendChild(
-        createEl('span', 'ag-st-card-source is-official', '官方扩展' + (ver ? ' · v' + ver : ''))
+        createEl('span', 'ag-st-card-source is-official', '拓展' + (ver ? ' · v' + ver : ''))
       );
     } else if (t && t.source === 'user') {
       idxWrap.appendChild(createEl('span', 'ag-st-card-source', '自定义'));
@@ -617,7 +617,7 @@
   }
 
   // ============================================================
-  // Official Theme Store Section (Lazy GitHub Release Catalog)
+  // Extension Theme Store Section (Lazy GitHub Release Catalog)
   // ============================================================
 
   function formatPackBytes(bytes) {
@@ -687,7 +687,7 @@
 
     const top = createEl('div', 'ag-st-card-top');
     const metaWrap = createEl('div', 'ag-st-card-meta');
-    metaWrap.appendChild(createEl('span', 'ag-st-card-source is-official', '官方扩展'));
+    metaWrap.appendChild(createEl('span', 'ag-st-card-source is-official', '拓展'));
     if (metaLabel) {
       metaWrap.appendChild(createEl('span', 'ag-st-store-meta', metaLabel));
     }
@@ -816,7 +816,7 @@
 
     if (summaryEl) {
       if (st.storeLoading) {
-        summaryEl.textContent = st.storeLoaded ? '正在刷新官方扩展清单…' : '正在获取官方扩展清单…';
+        summaryEl.textContent = st.storeLoaded ? '正在刷新拓展主题清单…' : '正在获取拓展主题清单…';
       } else if (downloadable.length > 0) {
         summaryEl.textContent =
           downloadable.length +
@@ -827,14 +827,14 @@
         if (updatableCount > 0) {
           summaryEl.textContent = updatableCount + ' 款已安装主题可更新' + (st.storeStale ? ' · 离线' : '');
         } else {
-          summaryEl.textContent = '全部官方扩展主题均已安装' + (st.storeStale ? ' · 离线' : '');
+          summaryEl.textContent = '全部拓展主题均已安装' + (st.storeStale ? ' · 离线' : '');
         }
       } else if (st.storeLoaded) {
-        summaryEl.textContent = '当前暂无可下载的官方扩展主题';
+        summaryEl.textContent = '当前暂无可下载的拓展主题';
       } else if (st.storeError) {
         summaryEl.textContent = '暂时离线 · 不影响已安装主题';
       } else {
-        summaryEl.textContent = '官方主题 · 按需下载';
+        summaryEl.textContent = '按需下载';
       }
     }
 
@@ -844,7 +844,7 @@
       const sp = createEl('span', 'ag-st-spinner');
       sp.setAttribute('aria-hidden', 'true');
       statusEl.appendChild(sp);
-      statusEl.appendChild(createEl('span', '', '正在获取官方扩展主题…'));
+      statusEl.appendChild(createEl('span', '', '正在获取拓展主题…'));
     } else if (st.storeStale && st.storeError) {
       statusEl.hidden = false;
       statusEl.appendChild(createEl('span', '', '当前处于离线缓存模式'));
@@ -968,7 +968,7 @@
           if (st.storeStale) {
             showToast('远端暂不可达，当前显示本地缓存清单', false);
           } else {
-            showToast('已刷新官方扩展主题', false);
+            showToast('已刷新拓展主题', false);
           }
         }
       })

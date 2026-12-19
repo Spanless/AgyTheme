@@ -28,7 +28,7 @@
 | :--- | :--- | :--- | :--- |
 | `enabled` | `boolean` | `true` | 全局总开关；设为 `false` 会干净卸载宿主全部注入样式、场景与监听并还原原生 UI，同时 `/api/themes/css` 同步停止输出主题样式并清空 `X-AgyTheme-Theme` / `X-AgyTheme-Preset` 响应头，使右侧「用量统计」Dock（`AUX_PANE`）立即卸载主题外观恢复默认（MCP App Studio 仍独立可用，此时在展廊选中主题会标记为「已选 · 待启用」待重新开启后生效） |
 | `channel` | `string` | `"auto"` | 目标渠道：`"auto"`（自动探测）\| `"stable"` \| `"insiders"` |
-| `theme` | `string` | `"washi"` | 当前主题包 ID：内置 `"washi"` \| `"eclipse"` \| `"monolith"` \| `"classic"`，或已安装的官方扩展主题（`<data>/store/themes/<id>/`）与个人自定义主题（`<data>/user/themes/<id>/`）ID（优先级 `builtin < official < user`，未知 ID 自动回退 `"classic"`） |
+| `theme` | `string` | `"washi"` | 当前主题包 ID：内置 `"washi"` \| `"eclipse"` \| `"monolith"` \| `"classic"`，或已安装的拓展主题（`<data>/store/themes/<id>/`）与个人自定义主题（`<data>/user/themes/<id>/`）ID（优先级 `builtin < official < user`，未知 ID 自动回退 `"classic"`） |
 | `preset` | `string` | `"light"` | 初始明暗回退风味：`"light"` \| `"dark"`（窗口就绪后自动跟随 Antigravity 外观模式） |
 | `dynamicBackground` | `boolean` | `true` | 主页实时 WebGL2 动画画布开关；设为 `false` 仅暂停主页动态画布，仍保留侧边栏/底壳静态场景画（`--ag-scene-art`） |
 | `sceneResolution` | `string` | `"native"` | 主页动态场景渲染分辨率档位：`"low"` \| `"medium"` \| `"high"` \| `"native"`（原生，默认）；修改后走轻量热补即时生效 |
@@ -45,12 +45,12 @@
 
 | 模块键 | 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `theme` | `true` | 主题包、Worker WebGL2 动态背景与双色掩码图标（**AgyTheme Studio** 作为官方 MCP App `global` 入口由 `mcp_config.json` + `agytheme mcp` 独立承载，无论此开关、安装功能组或 CDP 状态如何始终可用） |
+| `theme` | `true` | 主题包、Worker WebGL2 动态背景与双色掩码图标（**AgyTheme Studio** 作为原生 MCP App `global` 入口由 `mcp_config.json` + `agytheme mcp` 独立承载，无论此开关、安装功能组或 CDP 状态如何始终可用） |
 | `i18n` | `true` | 中文界面翻译引擎（3,800+ 词条，覆盖 Antigravity 2.39.0 节日点缀、`Paid Pro` 与上下文推理强度子菜单 `低`/`中`/`高`/`极高`；模型名保持英文） |
-| `metrics` | `true` | 输入框底部实时状态栏（悬停预览耗时瀑布，点击展开明细卡片常驻对比）与官方 Sidecar `AUX_PANE`「用量统计」面板（通过 Antigravity 原生侧边栏 `+` / 标签菜单打开） |
+| `metrics` | `true` | 输入框底部实时状态栏（悬停预览耗时瀑布，点击展开明细卡片常驻对比）与原生 Sidecar `AUX_PANE`「用量统计」面板（通过 Antigravity 原生侧边栏 `+` / 标签菜单打开） |
 | `zoomShortcuts` | `true` | 补齐 `Cmd/Ctrl + - / = / 0` 缩放快捷键（通过 `--only`/`--without fixes` 控制安装） |
 | `customCss` | `true` | 是否加载 `<data>/user/custom.css` |
-| `customJs` | `true` | **双端门控**：控制是否加载 `<data>/user/custom.js`（Host）以及外置与官方扩展主题 `<data>/{store,user}/themes/<id>/hook.js`（**同时约束 Host 主窗口与 AgyTheme Studio WebGL2 预览**；关闭时 Studio 会立即停用并清理外置/官方扩展主题的 `hook.js` 及 GPU/Canvas 资源，同时完整保留主题的配色、样式与图标） |
+| `customJs` | `true` | **双端门控**：控制是否加载 `<data>/user/custom.js`（Host）以及外置与拓展主题 `<data>/{store,user}/themes/<id>/hook.js`（**同时约束 Host 主窗口与 AgyTheme Studio WebGL2 预览**；关闭时 Studio 会立即停用并清理外置/拓展主题的 `hook.js` 及 GPU/Canvas 资源，同时完整保留主题的配色、样式与图标） |
 | `nativeThemeYield` *(可选高级)* | 未设置（等价 `true`） | 检测到 Antigravity 官方插件主题时，宿主默认清空 `ag-theme-tokens` 与 `ag-theme-pack` 样式槽位、移除 `data-ag-theme` 并卸载动态场景（置 `data-ag-native-theme="active"`）；设为 `false` 可强制保留 AgyTheme 主题层（此键在 `install` 升级时保留） |
 | `cdpAutoRelaunch` *(兼容旧配置)* | 未设置 | 仅在未设置顶层 `autoRelaunch` 与旧 `launchMode` 时作为迁移回退读取；建议直接使用顶层 `autoRelaunch` 或在 Studio 设置页切换 |
 
@@ -365,7 +365,7 @@ html[data-ag-theme] #ag-live-metrics-pill {
 
 ## 7. 热重载生效分级与冷安装外置主题监听速查
 
-- **冷安装目录自动就绪与实时监听**：`agytheme install` 在首次安装时自动创建 `<data>/user/` 与 `<data>/user/themes/`（权限 `0700`）；侧车/守护进程启动时亦会在启动监听前确保目录就绪。三平台原生 FS Watcher（Windows 对 `user/`、`user/themes/` 与 `store/themes/` 启用子树 `FindFirstChangeNotification` 并避开 `store/cache/` 下载缓存、macOS `kqueue` 与 Linux `inotify` 动态注册新建或更新的主题包目录，~30 ms 防抖）自动监听个人外置主题与官方商城主题的增删改，并配定时轮询兜底（未附着 2.5 s / 已附着 12.5 s）。
+- **冷安装目录自动就绪与实时监听**：`agytheme install` 在首次安装时自动创建 `<data>/user/` 与 `<data>/user/themes/`（权限 `0700`）；侧车/守护进程启动时亦会在启动监听前确保目录就绪。三平台原生 FS Watcher（Windows 对 `user/`、`user/themes/` 与 `store/themes/` 启用子树 `FindFirstChangeNotification` 并避开 `store/cache/` 下载缓存、macOS `kqueue` 与 Linux `inotify` 动态注册新建或更新的主题包目录，~30 ms 防抖）自动监听个人外置主题与拓展主题的增删改，并配定时轮询兜底（未附着 2.5 s / 已附着 12.5 s）。
 - **Studio 自动同步** 可见时每 1.5 秒通过 `studio_sync_themes` 检查变化，按来源与内容版本更新 CSS 和动态脚本。隐藏时暂停轮询，恢复可见时立即检查。宿主、Swarm 和 Dock 使用同一批次发布的产物，各自按内容判断是否更新。解析失败时，各进程独立保留最近一次通过校验的主题，修复后自动恢复。
 
 | 变更级别 | 涵盖项 | 生效方式与体感 |
