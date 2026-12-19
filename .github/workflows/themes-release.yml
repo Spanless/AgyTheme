@@ -1,0 +1,125 @@
+name: Extension Theme Store Release
+
+# Independent rolling GitHub Release (`themes-catalog`) published from the dedicated `themes` peer branch.
+# Decoupled from `master` app binary releases; never marks `--latest` so `/releases/latest` stays isolated.
+on:
+  pull_request:
+    branches: [themes]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [themes]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Rolling release tag for the theme catalog
+        type: string
+        default: themes-catalog
+      packs:
+        description: Optional comma-separated pack IDs to publish (defaults to packs/release.json targets)
+        type: string
+        default: ""
+      dry_run:
+        description: Dry run only (validate & package without publishing)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: themes-release-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  themes-gate:
+    name: themes-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Verify repo hygiene & syntax
+        shell: bash
+        run: python3 dev.py check --require-node
+
+      - name: Verify theme packs, SemVer bumps & release targets
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          INPUT_PACKS: ${{ inputs.packs }}
+        run: |
+          ARGS=()
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            if git rev-parse --verify --quiet "origin/themes^{commit}" >/dev/null; then
+              ARGS+=(--base "origin/themes")
+            fi
+          elif [ "$EVENT_NAME" = "push" ]; then
+            if [ -n "$PUSH_BEFORE" ] && ! [[ "$PUSH_BEFORE" =~ ^0+$ ]] && git rev-parse --verify --quiet "${PUSH_BEFORE}^{commit}" >/dev/null; then
+              ARGS+=(--base "$PUSH_BEFORE")
+            fi
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            ARGS+=(--allow-same-version)
+            if git rev-parse --verify --quiet "origin/themes^{commit}" >/dev/null; then
+              ARGS+=(--base "origin/themes")
+            fi
+          fi
+          if [ -n "$INPUT_PACKS" ]; then
+            ARGS+=(--packs "$INPUT_PACKS")
+          fi
+          python3 dev.py check-themes ${ARGS[@]+"${ARGS[@]}"}
+
+      - name: Rehearse selective theme packaging
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PACKS: ${{ inputs.packs }}
+        run: |
+          PKG_ARGS=(--out "$RUNNER_TEMP/theme-pkg-gate")
+          if [ -n "$INPUT_TAG" ]; then
+            PKG_ARGS+=(--tag "$INPUT_TAG")
+          fi
+          if [ -n "$INPUT_PACKS" ]; then
+            PKG_ARGS+=(--packs "$INPUT_PACKS")
+          else
+            PKG_ARGS+=(--only-targets)
+          fi
+          python3 dev.py package-themes ${PKG_ARGS[@]+"${PKG_ARGS[@]}"}
+
+  publish-themes:
+    name: publish-themes
+    needs: [themes-gate]
+    if: >-
+      ${{ !cancelled() &&
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+          needs.themes-gate.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Package & publish extension themes catalog
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PACKS: ${{ inputs.packs }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          TAG="${INPUT_TAG:-themes-catalog}"
+          ARGS=(--tag "$TAG" --out "$RUNNER_TEMP/theme-packages")
+          if [ -n "$INPUT_PACKS" ]; then
+            ARGS+=(--packs "$INPUT_PACKS")
+          fi
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          python3 dev.py release-themes ${ARGS[@]+"${ARGS[@]}"}

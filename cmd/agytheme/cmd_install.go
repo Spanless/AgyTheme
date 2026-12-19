@@ -65,7 +65,7 @@ func installBinary(dst, prev string) (any, error) {
 				return nil, nil
 			}
 		}
-		if err := os.Remove(prev); err != nil && !os.IsNotExist(err) {
+		if err := shared.MoveToTrash(prev); err != nil || shared.FileExists(prev) {
 			_ = os.Rename(prev, fmt.Sprintf("%s.%d.old", prev, time.Now().Unix()))
 		}
 		if err := os.Rename(dst, prev); err != nil {
@@ -209,24 +209,38 @@ func runInstall(args cliArgs) {
 	}
 
 	userDir := filepath.Join(targetDir, "user")
-	_ = os.MkdirAll(userDir, 0o700)
-	_ = os.MkdirAll(filepath.Join(userDir, "themes"), 0o700)
-	_ = fs.WalkDir(agytheme.UserFS, "user", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+	if err := os.MkdirAll(userDir, 0o700); err != nil {
+		fatalf("[ERROR] Cannot create %s: %v", userDir, err)
+	}
+	userThemesDir := filepath.Join(userDir, "themes")
+	if err := os.MkdirAll(userThemesDir, 0o700); err != nil {
+		fatalf("[ERROR] Cannot create %s: %v", userThemesDir, err)
+	}
+	if err := fs.WalkDir(agytheme.UserFS, "user", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
 			return nil
 		}
 		dst := filepath.Join(userDir, filepath.Base(p))
 		if syncUser || !shared.FileExists(dst) {
-			if data, err := agytheme.UserFS.ReadFile(p); err == nil {
-				perm := os.FileMode(0o644)
-				if filepath.Base(p) == "config.json" {
-					perm = 0o600
-				}
-				_ = os.WriteFile(dst, data, perm)
+			data, err := agytheme.UserFS.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			perm := os.FileMode(0o644)
+			if filepath.Base(p) == "config.json" {
+				perm = 0o600
+			}
+			if err := installer.WriteFileAtomic(dst, data, perm); err != nil {
+				return err
 			}
 		}
 		return nil
-	})
+	}); err != nil {
+		fatalf("[ERROR] Cannot seed %s: %v", userDir, err)
+	}
 
 	installed := map[string]bool{}
 	for _, id := range bundle.FeatureIDs() {
@@ -268,7 +282,10 @@ func runInstall(args cliArgs) {
 		argvStatus = []installer.ArgvResult{}
 		state.ArgvManaged = map[string]string{}
 	}
-	_ = installer.WriteFileAtomic(filepath.Join(targetDir, "state.json"), shared.MarshalPretty(state, "  "), 0o644)
+	statePath := filepath.Join(targetDir, "state.json")
+	if err := installer.WriteFileAtomic(statePath, shared.MarshalPretty(state, "  "), 0o644); err != nil {
+		fatalf("[ERROR] Cannot write %s: %v", statePath, err)
+	}
 
 	var launcherInfo map[string]any
 	if withLauncher || installer.FindCdpLauncher(chStr) != "" {
@@ -547,14 +564,19 @@ func purgeRuntimeFiles() bool {
 		if entries, err := os.ReadDir(rtDir); err == nil {
 			for _, e := range entries {
 				name := e.Name()
-				if strings.HasPrefix(name, "agytheme-") && os.Remove(filepath.Join(rtDir, name)) == nil {
-					removed = true
+				if strings.HasPrefix(name, "agytheme-") {
+					p := filepath.Join(rtDir, name)
+					if shared.MoveToTrash(p) == nil && !shared.FileExists(p) {
+						removed = true
+					}
 				}
 			}
 		}
 		// Remove RuntimeDir only when empty so unrelated files are never deleted.
-		if os.Remove(rtDir) == nil {
-			removed = true
+		if remaining, err := os.ReadDir(rtDir); err == nil && len(remaining) == 0 {
+			if shared.MoveToTrash(rtDir) == nil && !shared.FileExists(rtDir) {
+				removed = true
+			}
 		}
 	}
 	return removed
@@ -565,7 +587,7 @@ func cleanEphemeralDataDir(dir string) []string {
 		return nil
 	}
 	var locked []string
-	for _, sub := range []string{"logs", "run", "state.json"} {
+	for _, sub := range []string{"logs", "run", "data", "state.json", "cache", filepath.Join("store", "cache")} {
 		p := filepath.Join(dir, sub)
 		if !shared.FileExists(p) {
 			continue
@@ -575,7 +597,9 @@ func cleanEphemeralDataDir(dir string) []string {
 		}
 	}
 	// Remove dir only if empty (e.g. when user/ does not exist).
-	_ = os.Remove(dir)
+	if remaining, err := os.ReadDir(dir); err == nil && len(remaining) == 0 {
+		_ = shared.MoveToTrash(dir)
+	}
 	return locked
 }
 

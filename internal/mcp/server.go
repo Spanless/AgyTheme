@@ -397,7 +397,7 @@ func (s *Server) handleToolsList() map[string]any {
 				"properties": map[string]any{
 					"tab": map[string]any{
 						"type":        "string",
-						"enum":        []string{"gallery", "settings"},
+						"enum":        []string{"gallery", "stats", "settings", "changelog"},
 						"description": "Optional initial tab to open.",
 					},
 				},
@@ -508,6 +508,17 @@ func (s *Server) handleToolsList() map[string]any {
 			"_meta":       appOnlyMeta,
 		},
 		{
+			"name":        "studio_releases",
+			"description": "List AgyTheme release history and bilingual release notes merged across GitHub Releases and embedded CHANGELOG.md.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"force": map[string]any{"type": "boolean"},
+				},
+			},
+			"_meta": appOnlyMeta,
+		},
+		{
 			"name":        "studio_rollback",
 			"description": "Restore the previous AgyTheme binary backup and refresh plugin metadata.",
 			"inputSchema": emptySchema,
@@ -540,6 +551,70 @@ func (s *Server) handleToolsList() map[string]any {
 			"inputSchema": emptySchema,
 			"_meta":       appOnlyMeta,
 		},
+		{
+			"name":        "studio_store_catalog",
+			"description": "Fetch the downloadable extension theme catalog from GitHub Releases (with local cache and offline fallback).",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"force": map[string]any{"type": "boolean"},
+				},
+			},
+			"_meta": appOnlyMeta,
+		},
+		{
+			"name":        "studio_store_install",
+			"description": "Download, SHA-256 verify, validate, and install an extension theme pack into the isolated store/themes directory.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"id"},
+				"properties": map[string]any{
+					"id": map[string]any{"type": "string"},
+				},
+			},
+			"_meta": appOnlyMeta,
+		},
+		{
+			"name":        "studio_store_uninstall",
+			"description": "Move an installed external theme pack (extension in store/themes or custom in user/themes) into the OS Recycle Bin.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"id"},
+				"properties": map[string]any{
+					"id": map[string]any{"type": "string"},
+					"source": map[string]any{
+						"type": "string",
+						"enum": []string{"official", "user"},
+					},
+					"known": map[string]any{
+						"type":                 "object",
+						"additionalProperties": map[string]any{"type": "string"},
+					},
+				},
+			},
+			"_meta": appOnlyMeta,
+		},
+		{
+			"name":        "studio_token_stats",
+			"description": "Scan local Antigravity conversation history and return token usage dashboard statistics.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"mode": map[string]any{
+						"type":        "string",
+						"enum":        []string{"", "cached", "incremental", "full"},
+						"description": "Refresh mode: cached, incremental (default), or full rescan.",
+					},
+				},
+			},
+			"_meta": appOnlyMeta,
+		},
+		{
+			"name":        "studio_token_clear_retained",
+			"description": "Clear retained token history from deleted Antigravity conversation databases.",
+			"inputSchema": emptySchema,
+			"_meta":       appOnlyMeta,
+		},
 	}
 	return map[string]any{"tools": tools}
 }
@@ -558,6 +633,29 @@ func structuredToolResult(data any, isError bool, textOverride string) callToolR
 		StructuredContent: data,
 		IsError:           isError,
 	}
+}
+
+func collectStudioHooks(snap pane.StudioSnapshot, known map[string]string) map[string]string {
+	return collectStudioHooksForTheme(snap, "", known)
+}
+
+func collectStudioHooksForTheme(snap pane.StudioSnapshot, onlyID string, known map[string]string) map[string]string {
+	hooks := map[string]string{}
+	allowExternalJS := snap.Settings.Config.Modules["customJs"]
+	for _, pack := range snap.Packs {
+		m := pack.Manifest
+		if onlyID != "" && m.ID != onlyID {
+			continue
+		}
+		if !m.HasScene || m.HookRevision == "" || (known != nil && known[m.ID] == m.Source+":"+m.HookRevision) {
+			continue
+		}
+		if m.Source != "builtin" && !allowExternalJS {
+			continue
+		}
+		hooks[m.ID] = pack.HookJS
+	}
+	return hooks
 }
 
 func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()) {
@@ -582,8 +680,13 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 			_ = json.Unmarshal(p.Arguments, &args)
 		}
 		tab := "gallery"
-		if strings.TrimSpace(args.Tab) == "settings" {
+		switch strings.TrimSpace(args.Tab) {
+		case "settings":
 			tab = "settings"
+		case "stats":
+			tab = "stats"
+		case "changelog":
+			tab = "changelog"
 		}
 		snap := api.ReadStudioSnapshot()
 		payload := map[string]any{
@@ -640,17 +743,7 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		if !changed {
 			return structuredToolResult(map[string]string{"cursor": snap.Cursor}, false, "unchanged"), nil, nil
 		}
-		hooks := map[string]string{}
-		for _, pack := range snap.Packs {
-			m := pack.Manifest
-			if !m.HasScene || m.HookRevision == "" || args.Known[m.ID] == m.Source+":"+m.HookRevision {
-				continue
-			}
-			if m.Source == "user" && !snap.Settings.Config.Modules["customJs"] {
-				continue
-			}
-			hooks[m.ID] = pack.HookJS
-		}
+		hooks := collectStudioHooks(snap, args.Known)
 		// No script source in tool text or in the generic settings endpoint.
 		return structuredToolResult(map[string]any{
 			"cursor": snap.Cursor, "hooks": hooks, "settings": snap.Settings, "themeCss": snap.ThemeCSS, "previewCss": snap.PreviewCSS,
@@ -691,6 +784,20 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		}
 		st := api.Updater.Status()
 		return structuredToolResult(st, false, ""), nil, s.afterUpdateStatus(st)
+
+	case "studio_releases":
+		var args struct {
+			Force bool `json:"force"`
+		}
+		if len(p.Arguments) > 0 {
+			if err := json.Unmarshal(p.Arguments, &args); err != nil {
+				return nil, &rpcError{Code: -32602, Message: "Invalid params: " + err.Error()}, nil
+			}
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		res := api.ListReleases(ctx, args.Force)
+		return structuredToolResult(res, false, "Studio release history"), nil, nil
 
 	case "studio_rollback":
 		if api.Updater == nil {
@@ -735,6 +842,96 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 			return structuredToolResult(map[string]any{"ok": false, "path": p, "error": err.Error()}, true, ""), nil, nil
 		}
 		return structuredToolResult(map[string]any{"ok": true, "path": p}, false, ""), nil, nil
+
+	case "studio_store_catalog":
+		var args struct {
+			Force bool `json:"force"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &args)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		res := api.StoreCatalog(ctx, args.Force)
+		return structuredToolResult(res, false, "Studio theme store catalog"), nil, nil
+
+	case "studio_store_install":
+		var args struct {
+			ID    string            `json:"id"`
+			Known map[string]string `json:"known"`
+		}
+		if len(p.Arguments) == 0 || json.Unmarshal(p.Arguments, &args) != nil || strings.TrimSpace(args.ID) == "" {
+			return structuredToolResult(map[string]any{"ok": false, "error": "缺少主题 ID"}, true, ""), nil, nil
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 95*time.Second)
+		defer cancel()
+		inst, snap, cat, err := api.InstallStoreTheme(ctx, args.ID)
+		if err != nil {
+			return structuredToolResult(map[string]any{"ok": false, "id": args.ID, "error": err.Error(), "catalog": cat}, true, ""), nil, nil
+		}
+		hooks := collectStudioHooksForTheme(snap, inst.ID, args.Known)
+		return structuredToolResult(map[string]any{
+			"ok":         true,
+			"id":         inst.ID,
+			"version":    inst.Version,
+			"catalog":    cat,
+			"cursor":     snap.Cursor,
+			"hooks":      hooks,
+			"settings":   snap.Settings,
+			"themeCss":   snap.ThemeCSS,
+			"previewCss": snap.PreviewCSS,
+		}, false, fmt.Sprintf("Installed extension theme %s (%s)", inst.ID, inst.Version)), nil, nil
+
+	case "studio_store_uninstall":
+		var args struct {
+			ID     string            `json:"id"`
+			Source string            `json:"source"`
+			Known  map[string]string `json:"known"`
+		}
+		if len(p.Arguments) == 0 || json.Unmarshal(p.Arguments, &args) != nil || strings.TrimSpace(args.ID) == "" {
+			return structuredToolResult(map[string]any{"ok": false, "error": "缺少主题 ID"}, true, ""), nil, nil
+		}
+		id := strings.TrimSpace(args.ID)
+		src := strings.TrimSpace(args.Source)
+		if src == "" {
+			src = "official"
+		}
+		snap, cat, err := api.UninstallExternalTheme(id, src)
+		if err != nil {
+			return structuredToolResult(map[string]any{"ok": false, "id": id, "source": src, "error": err.Error(), "catalog": cat}, true, ""), nil, nil
+		}
+		hooks := collectStudioHooksForTheme(snap, id, args.Known)
+		return structuredToolResult(map[string]any{
+			"ok":         true,
+			"id":         id,
+			"source":     src,
+			"catalog":    cat,
+			"cursor":     snap.Cursor,
+			"hooks":      hooks,
+			"settings":   snap.Settings,
+			"themeCss":   snap.ThemeCSS,
+			"previewCss": snap.PreviewCSS,
+		}, false, fmt.Sprintf("Uninstalled %s theme %s", src, id)), nil, nil
+
+	case "studio_token_stats":
+		var args struct {
+			Mode string `json:"mode"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &args)
+		}
+		data, err := api.TokenDashboard(args.Mode)
+		if err != nil {
+			return structuredToolResult(map[string]any{"error": err.Error()}, true, ""), nil, nil
+		}
+		return structuredToolResult(data, false, "Token usage statistics"), nil, nil
+
+	case "studio_token_clear_retained":
+		data, err := api.TokenClearRetained()
+		if err != nil {
+			return structuredToolResult(map[string]any{"error": err.Error()}, true, ""), nil, nil
+		}
+		return structuredToolResult(data, false, "Cleared retained token statistics"), nil, nil
 
 	default:
 		return nil, &rpcError{Code: -32602, Message: "Unknown tool: " + p.Name}, nil

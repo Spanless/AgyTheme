@@ -19,6 +19,7 @@ import (
 	"github.com/Spanless/AgyTheme/internal/mcp"
 	"github.com/Spanless/AgyTheme/internal/pane"
 	"github.com/Spanless/AgyTheme/internal/shared"
+	"github.com/Spanless/AgyTheme/internal/store"
 	"github.com/Spanless/AgyTheme/internal/updater"
 )
 
@@ -146,6 +147,12 @@ func runSidecar(args cliArgs) {
 }
 
 func runMCP(args cliArgs) {
+	if err := serveMCP(args); err != nil {
+		fatalf("[ERROR] mcp server: %v", err)
+	}
+}
+
+func serveMCP(args cliArgs) error {
 	rootDir := resolveRoot(args.get("--root", ""))
 	src := resolveSource(args.get("--core-dir", ""))
 	plugin := pluginDir()
@@ -170,14 +177,14 @@ func runMCP(args cliArgs) {
 	api := &pane.API{
 		RootDir: rootDir,
 		Source:  src,
+		Store:   store.New(store.Config{RootDir: rootDir}),
 		Updater: upd,
 		Doctor: func() pane.DoctorStatus {
 			return fastMCPDoctorStatus(rootDir)
 		},
 	}
-	if err := mcp.ServeStdio(os.Stdin, os.Stdout, mcp.NewServer(api, studioPage)); err != nil {
-		fatalf("[ERROR] mcp server: %v", err)
-	}
+	defer func() { _ = api.Close() }()
+	return mcp.ServeStdio(os.Stdin, os.Stdout, mcp.NewServer(api, studioPage))
 }
 
 func hasAllowedCDPTarget(targets []shared.CdpTarget, allowed []string) bool {

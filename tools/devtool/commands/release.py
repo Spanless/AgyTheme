@@ -85,6 +85,11 @@ def _publish_assets(
     dry_run: bool,
     blocked: List[str],
 ) -> int:
+    if notes_file is None or (not notes_file.is_file() and not (dry_run and blocked)):
+        raise DevError(f"Release notes file extracted from CHANGELOG.md is required for {tag}.")
+    if notes_file.is_file() and not notes_file.read_text(encoding="utf-8").strip():
+        raise DevError(f"Release notes file extracted from CHANGELOG.md is empty for {tag}.")
+
     is_prerelease = "-" in version
     create_cmd = [
         "gh",
@@ -99,11 +104,9 @@ def _publish_assets(
         head,
         "--title",
         tag,
+        "--notes-file",
+        str(notes_file),
     ]
-    if notes_file is not None and notes_file.is_file():
-        create_cmd.extend(["--notes-file", str(notes_file)])
-    else:
-        create_cmd.append("--generate-notes")
     if is_prerelease:
         create_cmd.append("--prerelease")
 
@@ -121,7 +124,9 @@ def _publish_assets(
     if dry_run:
         names = ", ".join(a.name for a in assets)
         print("Dry run: would execute:")
-        print(f"  gh release create {tag} [{names}] --repo {repo} --draft --target {head}")
+        print(
+            f"  gh release create {tag} [{names}] --repo {repo} --draft --target {head} --notes-file {notes_file}"
+        )
         print(f"  {' '.join(edit_cmd)}")
         if blocked:
             print(f"DRY_RUN_BLOCKED: a real release would stop at {len(blocked)} gate(s) above.")
@@ -215,8 +220,8 @@ def run_release_command(
         print(f"  {v}")
     if not ver_result.ok:
         stop_gate(f"Version {version} is not ready to release; bump assets.go on dev and merge to master first.")
-
-    effective_notes = notes_path if notes_path.is_file() else None
+    elif not notes_path.is_file():
+        stop_gate(f"Release notes file extracted from CHANGELOG.md is required for {tag}.")
 
     if publish_only:
         if assets_dir is None:
@@ -227,7 +232,7 @@ def run_release_command(
             tag=tag,
             version=version,
             head=head,
-            notes_file=effective_notes,
+            notes_file=notes_path,
             assets=asset_paths,
             dry_run=dry_run,
             blocked=blocked,
@@ -275,7 +280,7 @@ def run_release_command(
         tag=tag,
         version=version,
         head=head,
-        notes_file=effective_notes,
+        notes_file=notes_path,
         assets=asset_paths,
         dry_run=dry_run,
         blocked=blocked,

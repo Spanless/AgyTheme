@@ -110,3 +110,48 @@ func TestTerminateDaemonPidRefusesNonAgyThemeProcess(t *testing.T) {
 	case <-time.After(150 * time.Millisecond):
 	}
 }
+
+func TestCompareVersionAndSemVerInvariants(t *testing.T) {
+	cases := []struct {
+		candidate string
+		baseline  string
+		wantCmp   int
+		wantNewer bool
+		wantSame  bool
+	}{
+		{"1.3.0", "1.2.0", 1, true, false},
+		{"1.2.0", "1.3.0", -1, false, false},
+		{"1.3.0", "1.3.0", 0, false, true},
+		{"v1.3.0", "V1.3.0", 0, false, true},
+		{"V1.2.0", "1.3.0", -1, false, false},
+		{"1.3.0-beta.1", "1.3.0", -1, false, false},
+		{"1.3.0", "1.3.0-beta.1", 1, true, false},
+		{"1.3.0-rc.1", "1.3.0-rc.2", -1, false, false},
+		{"1.3.0-rc.2", "1.3.0-rc.1", 1, true, false},
+		{"1.3.0-alpha.10", "1.3.0-alpha.2", 1, true, false},
+		{"1.3.0-1", "1.3.0-alpha", -1, false, false},
+		{"1.3.0+build1", "1.3.1", -1, false, false},
+		{"1.3.0+build2", "1.3.0+build1", 0, false, true},
+		{"1.3.0-beta.1+sha.abc", "1.3.0-beta.1+sha.def", 0, false, true},
+		// Malformed versions must fail closed
+		{"", "1.3.0", 0, false, false},
+		{"1.3.0", "", 0, false, false},
+		{"1.3", "1.2.0", 0, false, false},
+		{"1.3.0.1", "1.2.0", 0, false, false},
+		{"vv1.3.0", "1.2.0", 0, false, false},
+		{"1.3.0-", "1.2.0", 0, false, false},
+		{"1.3.0+", "1.2.0", 0, false, false},
+		{"invalid", "invalid", 0, false, false},
+	}
+	for _, tc := range cases {
+		if got := CompareVersion(tc.candidate, tc.baseline); got != tc.wantCmp {
+			t.Errorf("CompareVersion(%q, %q) = %d, want %d", tc.candidate, tc.baseline, got, tc.wantCmp)
+		}
+		if got := IsNewerVersion(tc.candidate, tc.baseline); got != tc.wantNewer {
+			t.Errorf("IsNewerVersion(%q, %q) = %v, want %v", tc.candidate, tc.baseline, got, tc.wantNewer)
+		}
+		if got := SameVersion(tc.candidate, tc.baseline); got != tc.wantSame {
+			t.Errorf("SameVersion(%q, %q) = %v, want %v", tc.candidate, tc.baseline, got, tc.wantSame)
+		}
+	}
+}

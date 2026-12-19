@@ -15,6 +15,23 @@
       noticeSettingsBtn.addEventListener('click', () => setTab('settings'));
     }
 
+    const customJsEnableBtn = dom.customJsEnableBtn || byId('ag-st-customjs-enable-btn');
+    if (customJsEnableBtn) {
+      customJsEnableBtn.addEventListener('click', () => {
+        if (!st.settingsLoaded) return;
+        saveSettingsPatch({ modules: { customJs: true } }).then((ok) => {
+          if (ok) showToast('已开启「自定义脚本」，动态背景即将生效', false);
+        });
+      });
+    }
+
+    const storeRefreshBtn = dom.storeRefreshBtn || byId('ag-st-store-refresh');
+    if (storeRefreshBtn) {
+      storeRefreshBtn.addEventListener('click', () => {
+        loadStoreCatalog(true);
+      });
+    }
+
     const errorsDirBtn = dom.themeErrorsDirBtn || byId('ag-st-errors-dir-btn');
     if (errorsDirBtn) {
       errorsDirBtn.addEventListener('click', () => {
@@ -278,52 +295,17 @@
     if (updBtn) {
       updBtn.addEventListener('click', () => {
         if (st.applyingUpdate || st.checkingUpdate || st.rollingBack || updBtn.disabled) return;
-        st.userCheckedUpdate = true;
         const u = (st.settings && st.settings.update) || {};
         if (u.updateAvailable && u.latestVersion) {
-          st.applyingUpdate = true;
-          renderSettings();
-          callBackend('studio_update_apply', {})
-            .then((next) => {
-              st.applyingUpdate = false;
-              if (!st.settings) st.settings = {};
-              st.settings.update = next;
-              renderSettings();
-              const phase = next && next.phase;
-              if (phase === 'downloading' || phase === 'verifying' || phase === 'installing' || phase === 'restarting') {
-                startUpdatePoll();
-              } else if (phase === 'done') {
-                scheduleReloadSettings(2200);
-              }
-            })
-            .catch((err) => {
-              st.applyingUpdate = false;
-              if (!st.settings) st.settings = {};
-              st.settings.update = Object.assign({}, u, { phase: 'error', error: (err && err.message) || '更新失败' });
-              renderSettings();
-            });
-          return;
+          triggerUpdateApply();
+        } else {
+          triggerUpdateCheck(true);
         }
-        st.checkingUpdate = true;
-        if (!st.settings) st.settings = {};
-        st.settings.update = Object.assign({}, u, { phase: 'checking', error: '' });
-        renderUpdateSection();
-        callBackend('studio_update_check', {})
-          .then((next) => {
-            st.checkingUpdate = false;
-            st.settings.update = next;
-            renderUpdateSection();
-            const phase = next && next.phase;
-            if (phase === 'downloading' || phase === 'verifying' || phase === 'installing' || phase === 'restarting') {
-              startUpdatePoll();
-            }
-          })
-          .catch((err) => {
-            st.checkingUpdate = false;
-            st.settings.update = Object.assign({}, u, { phase: 'idle', error: (err && err.message) || '检查更新失败' });
-            renderUpdateSection();
-          });
       });
+    }
+
+    if (typeof bindChangelogEvents === 'function') {
+      bindChangelogEvents();
     }
 
     const rbBtn = byId('ag-st-rb-btn');
@@ -564,38 +546,59 @@
     st.resResizeTimer = setTimeout(() => {
       st.resResizeTimer = 0;
       syncSceneResolutionUi(currentUiSceneResolution());
+      if (typeof StatsDashboard === 'object' && StatsDashboard) {
+        StatsDashboard.onResize();
+      }
     }, 120);
   }
 
   function onWindowFocus() {
     studioSync.refresh();
+    if (typeof StatsDashboard === 'object' && StatsDashboard) {
+      StatsDashboard.onFocus();
+    }
   }
 
   function onDocumentVisibilityChange() {
-    if (!document.hidden) studioSync.refresh();
+    if (st.disposed) return;
     if (document.hidden) {
       StudioSceneEngine.stopHover();
-    } else {
-      if (st.galleryDirty && st.tab === 'gallery') {
-        st.galleryDirty = false;
-        try { renderGallery(); } catch (e) {}
+      if (typeof cancelLazyStoreCatalog === 'function') {
+        cancelLazyStoreCatalog();
       }
+      return;
+    }
+    studioSync.refresh();
+    if (st.tab === 'gallery') {
+      if (st.galleryDirty) {
+        st.galleryDirty = false;
+        try {
+          renderGallery();
+        } catch (e) {}
+      }
+      if (st.bootReady && typeof scheduleLazyStoreCatalog === 'function') {
+        scheduleLazyStoreCatalog();
+      }
+    } else if (st.tab === 'changelog' && typeof ensureReleasesLoaded === 'function') {
+      ensureReleasesLoaded();
     }
   }
 
   function scheduleInitialDoctor() {
-    if (st.initialDoctorScheduled || st.doctor || st.doctorInFlight || !mcpConnected) return;
+    if (st.disposed || st.initialDoctorScheduled || st.doctor || st.doctorInFlight || !mcpConnected) return;
     st.initialDoctorScheduled = true;
     const trigger = () => {
+      st.initialDoctorRaf = 0;
+      if (st.disposed) return;
       st.initialDoctorTimer = setTimeout(() => {
         st.initialDoctorTimer = 0;
-        if (!st.doctor && !st.doctorInFlight && mcpConnected) {
+        if (!st.disposed && !st.doctor && !st.doctorInFlight && mcpConnected) {
           loadDoctor(false);
         }
       }, 160);
     };
     if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(trigger);
+      st.initialDoctorRaf = requestAnimationFrame(trigger);
     } else {
       trigger();
     }
@@ -606,6 +609,7 @@
       clearTimeout(st.bootWaitTimer);
       st.bootWaitTimer = 0;
     }
+    if (st.disposed) return;
     const wasDeferred = st.bootGalleryDeferred;
     st.bootReady = true;
     st.bootGalleryDeferred = false;
@@ -617,6 +621,12 @@
         st.galleryDirty = false;
         renderGallery();
       }
+    }
+    if (typeof scheduleLazyStoreCatalog === 'function') {
+      scheduleLazyStoreCatalog();
+    }
+    if (typeof schedulePassiveReleasesCheck === 'function') {
+      schedulePassiveReleasesCheck();
     }
     scheduleInitialDoctor();
   }
@@ -640,12 +650,27 @@
   }
 
   function cleanupStudio() {
+    if (st.disposed) return;
+    st.disposed = true;
     stopUpdatePoll();
     clearBackdropSaveTimers();
     closeBackdropPreview(true);
+    if (typeof cancelLazyStoreCatalog === 'function') {
+      cancelLazyStoreCatalog();
+    }
+    if (typeof cancelPassiveReleasesCheck === 'function') {
+      cancelPassiveReleasesCheck();
+    }
+    if (typeof closeUpdateModal === 'function') {
+      closeUpdateModal();
+    }
     if (st.accentRaf && typeof cancelAnimationFrame === 'function') {
       try { cancelAnimationFrame(st.accentRaf); } catch (e) {}
       st.accentRaf = 0;
+    }
+    if (st.initialDoctorRaf && typeof cancelAnimationFrame === 'function') {
+      try { cancelAnimationFrame(st.initialDoctorRaf); } catch (e) {}
+      st.initialDoctorRaf = 0;
     }
     if (st.toastTimer) {
       clearTimeout(st.toastTimer);
@@ -662,6 +687,10 @@
     if (st.rollbackTimer) {
       clearTimeout(st.rollbackTimer);
       st.rollbackTimer = 0;
+    }
+    if (st.storeUninstallTimer) {
+      clearTimeout(st.storeUninstallTimer);
+      st.storeUninstallTimer = 0;
     }
     if (st.doctorCheckNoticeTimer) {
       clearTimeout(st.doctorCheckNoticeTimer);
@@ -692,16 +721,27 @@
       try { window.removeEventListener('resize', onWindowResize); } catch (e) {}
       try { window.removeEventListener('resize', onPreviewWindowResize); } catch (e) {}
       try { window.removeEventListener('keydown', onPreviewKeyDown); } catch (e) {}
+      if (typeof onUpdateModalKeyDown === 'function') {
+        try { window.removeEventListener('keydown', onUpdateModalKeyDown); } catch (e) {}
+      }
       try { window.removeEventListener('pointerup', onPreviewPointerEnd); } catch (e) {}
       try { window.removeEventListener('pointercancel', onPreviewPointerEnd); } catch (e) {}
       try { window.removeEventListener('focus', onWindowFocus); } catch (e) {}
+      try { window.removeEventListener('pagehide', cleanupStudio); } catch (e) {}
+      try { window.removeEventListener('beforeunload', cleanupStudio); } catch (e) {}
     }
     studioSync.stop();
+    if (typeof StatsDashboard === 'object' && StatsDashboard) {
+      StatsDashboard.dispose();
+    }
     StudioSceneEngine.dispose();
   }
   window.addEventListener('resize', onWindowResize);
   window.addEventListener('resize', onPreviewWindowResize, { passive: true });
   window.addEventListener('keydown', onPreviewKeyDown);
+  if (typeof onUpdateModalKeyDown === 'function') {
+    window.addEventListener('keydown', onUpdateModalKeyDown);
+  }
   window.addEventListener('pointerup', onPreviewPointerEnd, { passive: true });
   window.addEventListener('pointercancel', onPreviewPointerEnd, { passive: true });
   window.addEventListener('focus', onWindowFocus);
@@ -727,7 +767,7 @@
       (versionMeta &&
         typeof versionMeta.getAttribute === 'function' &&
         String(versionMeta.getAttribute('content') || '').trim()) ||
-      '0.4.1';
+      '0.4.2';
     const app = new mcpSdk.App({ name: 'AgyTheme Studio', version: studioVersion }, {}, { autoResize: false });
     mcpApp = app;
 
@@ -762,10 +802,17 @@
 
     const connectTask = (async () => {
       await app.connect();
+      if (st.disposed) return;
       mcpConnected = true;
       studioSync.start();
       const ctx = typeof app.getHostContext === 'function' ? app.getHostContext() : null;
       applyMcpHostContext(ctx);
+      if (st.bootReady && typeof scheduleLazyStoreCatalog === 'function') {
+        scheduleLazyStoreCatalog();
+      }
+      if (st.bootReady && typeof schedulePassiveReleasesCheck === 'function') {
+        schedulePassiveReleasesCheck();
+      }
     })();
     mcpConnectPromise = connectTask;
 
@@ -783,10 +830,17 @@
     }
 
     flushDeferredBootGallery();
+    if (st.tab === 'stats' && mcpConnected && typeof StatsDashboard === 'object' && StatsDashboard) {
+      StatsDashboard.onTabActive();
+    }
+    if (st.tab === 'changelog' && mcpConnected && typeof ensureReleasesLoaded === 'function') {
+      ensureReleasesLoaded();
+    }
 
     if (!mcpHydrated) {
       mcpFallbackTimer = setTimeout(() => {
         mcpFallbackTimer = 0;
+        if (st.disposed) return;
         if (!st.settingsLoaded) loadSettings();
         if (!st.doctor) loadDoctor(false);
       }, 120);
@@ -808,13 +862,21 @@
     } catch (e) {
       window.__AG_STUDIO_BOOT__ = null;
     }
+    if (
+      boot.tab === 'gallery' ||
+      boot.tab === 'stats' ||
+      boot.tab === 'settings' ||
+      boot.tab === 'changelog'
+    ) {
+      setTab(boot.tab, true);
+    }
     if (boot.settings && typeof boot.settings === 'object') {
       st.lastSettingsAt = Date.now();
       applySettingsData(
         boot.settings,
         false,
-        typeof boot.themeCss === 'string' ? boot.themeCss : '',
-        typeof boot.previewCss === 'string' ? boot.previewCss : ''
+        typeof boot.themeCss === 'string' ? boot.themeCss : undefined,
+        typeof boot.previewCss === 'string' ? boot.previewCss : undefined
       );
       if (st.bootGalleryDeferred && !st.bootWaitTimer) {
         st.bootWaitTimer = setTimeout(flushDeferredBootGallery, 60);

@@ -28,7 +28,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_check.add_argument("--staged", action="store_true", help="Check staged changes (pre-commit hook)")
     p_check.add_argument("--base", default="", help="Compare changed files against git revision")
     p_check.add_argument("--version", dest="version_only", action="store_true", help="Run release version gate only")
-    p_check.add_argument("--notes-out", default="", help="Write extracted CHANGELOG.md release notes if present")
+    p_check.add_argument("--notes-out", default="", help="Write extracted CHANGELOG.md release notes")
     p_check.add_argument("--only", action="append", default=[], help="Run specific check(s) only")
     p_check.add_argument("--require-node", action="store_true", help="Fail if node is missing for JS syntax check")
 
@@ -61,6 +61,23 @@ def _build_parser() -> argparse.ArgumentParser:
     p_rel.add_argument("--assets-dir", default="", help="Directory containing the 3 platform zips and SHA256SUMS")
     p_rel.add_argument("--archive", action="store_true", help="Archive published zips to target/release or DEVELOP_ARTIFACT_ROOT")
     p_rel.add_argument("--jobs", type=int, default=0, help="Parallel Go cross-build workers")
+
+    p_chk_themes = sub.add_parser("check-themes", help="Validate extension theme packs, release.json, SemVer bumps, and release targets")
+    p_chk_themes.add_argument("--base", default="", help="Git base revision to diff packs/ against (e.g. origin/themes)")
+    p_chk_themes.add_argument("--packs", default="", help="Comma-separated pack IDs overriding packs/release.json targets")
+    p_chk_themes.add_argument("--allow-same-version", action="store_true", help="Allow targeting unchanged versions for manual recovery")
+
+    p_pkg_themes = sub.add_parser("package-themes", help="Package extension themes under packs/ into zips + themes-catalog.json")
+    p_pkg_themes.add_argument("--out", default="", help="Output directory for theme zips, themes-catalog.json, and SHA256SUMS")
+    p_pkg_themes.add_argument("--tag", default="", help="Target GitHub Release tag recorded in catalog metadata (default: packs/release.json tag)")
+    p_pkg_themes.add_argument("--packs", default="", help="Comma-separated pack IDs to package as zips")
+    p_pkg_themes.add_argument("--only-targets", action="store_true", help="Package only packs listed in packs/release.json targets")
+
+    p_rel_themes = sub.add_parser("release-themes", help="Build and publish targeted extension themes to rolling GitHub Release tag (non-latest)")
+    p_rel_themes.add_argument("--tag", default="", help="Rolling GitHub Release tag for the theme store (default: packs/release.json tag)")
+    p_rel_themes.add_argument("--packs", default="", help="Comma-separated pack IDs to package and upload")
+    p_rel_themes.add_argument("--out", default="", help="Output staging directory")
+    p_rel_themes.add_argument("--dry-run", action="store_true", help="Build packages and preview gh release commands without publishing")
 
     sub.add_parser("test-tools", help="Run Python unit tests for tools/devtool")
 
@@ -138,6 +155,38 @@ def _dispatch(ctx: DevContext, args: argparse.Namespace) -> int:
             jobs=args.jobs,
         )
 
+    if cmd == "check-themes":
+        from devtool.commands.themes import run_check_themes_command
+
+        return run_check_themes_command(
+            ctx,
+            base=args.base,
+            packs=args.packs,
+            allow_same_version=args.allow_same_version,
+        )
+
+    if cmd == "package-themes":
+        from devtool.commands.themes import run_package_themes_command
+
+        return run_package_themes_command(
+            ctx,
+            out_dir=Path(args.out) if args.out else None,
+            tag=args.tag,
+            packs=args.packs,
+            only_targets=args.only_targets,
+        )
+
+    if cmd == "release-themes":
+        from devtool.commands.themes import run_release_themes_command
+
+        return run_release_themes_command(
+            ctx,
+            tag=args.tag,
+            packs=args.packs,
+            dry_run=args.dry_run,
+            out_dir=Path(args.out) if args.out else None,
+        )
+
     if cmd == "test-tools":
         from devtool.commands.ci import run_devtool_tests
 
@@ -146,7 +195,19 @@ def _dispatch(ctx: DevContext, args: argparse.Namespace) -> int:
     return 2
 
 
+def _configure_utf8_stdio() -> None:
+    """Ensure UTF-8 stdout/stderr on Windows pipes/codepages without breaking non-reconfigurable streams."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
+
+
 def main(argv: Sequence[str], repo_root: Path) -> int:
+    _configure_utf8_stdio()
     parser = _build_parser()
     if not argv or argv[0] in ("help", "-h", "--help"):
         parser.print_help()

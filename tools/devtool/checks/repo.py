@@ -15,6 +15,7 @@ ALLOWED_ROOT_ENTRIES: Set[str] = {
     "cmd/",
     "core/",
     "internal/",
+    "packs/",
     "references/",
     "schemas/",
     "tests/",
@@ -44,7 +45,7 @@ ALLOWED_ROOT_ENTRIES: Set[str] = {
 _ALLOWED_ROOT_LOWER = {item.lower() for item in ALLOWED_ROOT_ENTRIES}
 
 _BINARY_EXTS = {
-    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".icns", ".bmp",
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".ico", ".icns", ".bmp",
     ".ttf", ".ttc", ".otf", ".woff", ".woff2", ".eot",
     ".zip", ".tar", ".gz", ".xz", ".7z", ".pdf",
     ".exe", ".dll", ".so", ".dylib", ".a", ".o", ".obj", ".pyc", ".pyo",
@@ -69,6 +70,26 @@ _PERSONAL_PATH_PATTERNS = (
     re.compile(r"[A-Za-z]:[/\\]Users[/\\]([A-Za-z0-9._-]+)[/\\]"),
 )
 
+MAX_TRACKED_FILE_BYTES = 5 * 1024 * 1024
+
+_SAFE_SECRET_PLACEHOLDERS = (
+    "your_",
+    "your-",
+    "example",
+    "placeholder",
+    "replace",
+    "changeme",
+    "change_me",
+    "dummy",
+    "sample",
+    "redacted",
+    "xxxx",
+    "****",
+    "<",
+    "${",
+    "$",
+)
+
 _SECRET_PATTERNS = (
     (re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"), "private key block"),
     (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"), "GitHub token"),
@@ -76,7 +97,22 @@ _SECRET_PATTERNS = (
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "AWS access key ID"),
     (re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{24,}\b"), "API secret key"),
     (re.compile(r"\bAIza[0-9A-Za-z\-_]{35}\b"), "Google API key"),
+    (re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"), "Slack token"),
+    (re.compile(r"\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b"), "Stripe live key"),
+    (
+        re.compile(
+            r"""(?i)\b(?:api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|private[_-]?key|db[_-]?password|password)\b\s*[:=]\s*["']([^"'\s]{16,})["']"""
+        ),
+        "hardcoded credential assignment",
+    ),
 )
+
+
+def _is_placeholder_secret(value: str) -> bool:
+    low = value.lower().strip()
+    if any(token in low for token in _SAFE_SECRET_PLACEHOLDERS):
+        return True
+    return len(set(low)) <= 3
 
 _FENCE_RE = re.compile(r"^[ \t]*```.*?^[ \t]*```[^\n]*$", re.MULTILINE | re.DOTALL)
 _LINK_RE = re.compile(r"\]\(([^)\s]+)\)")
@@ -136,10 +172,19 @@ def run_repo_check(index: RepoIndex, *, changed_files: Optional[Sequence[str]] =
             f"{entry}  [root] unexpected root entry (move scratch to .dev/ or update tools/devtool/checks/repo.py)"
         )
 
-    # 2. Forbidden tracked files & tracked symlinks
+    # 2. Forbidden tracked files, >5 MiB tracked blobs, & tracked symlinks
     for rel in index.tracked_files():
         if _FORBIDDEN_TRACKED_RE.search(rel) and not _ALLOWED_ENV_RE.search(rel):
             violations.append(f"{rel}  [forbidden] sensitive, cache, or local dev file must not be tracked")
+        tracked_path = index.root / rel
+        if tracked_path.is_file():
+            size_bytes = tracked_path.stat().st_size
+            if size_bytes > MAX_TRACKED_FILE_BYTES:
+                size_mb = size_bytes / (1024 * 1024)
+                limit_mb = MAX_TRACKED_FILE_BYTES / (1024 * 1024)
+                violations.append(
+                    f"{rel}  [large-file] tracked file size ({size_mb:.2f} MiB) exceeds {limit_mb:.1f} MiB limit"
+                )
     for rel in index.tracked_symlinks():
         violations.append(f"{rel}  [link] tracked symbolic link is forbidden")
 
@@ -175,7 +220,11 @@ def run_repo_check(index: RepoIndex, *, changed_files: Optional[Sequence[str]] =
             if personal_hit:
                 break
             for sec_re, label in _SECRET_PATTERNS:
-                if sec_re.search(line):
+                m_sec = sec_re.search(line)
+                if m_sec:
+                    captured = m_sec.group(1) if m_sec.lastindex else m_sec.group(0)
+                    if _is_placeholder_secret(captured):
+                        continue
                     violations.append(f"{rel}:{lineno}  [secret] potential {label} detected")
                     break
 

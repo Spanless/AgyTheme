@@ -79,6 +79,7 @@ func TestSessionRejectsPartialThemeAndRevokesScripts(t *testing.T) {
 	root := t.TempDir()
 	files := sampleValidThemeFiles("classic", "custom")
 	dir := writeThemeFolder(t, root, "classic", files)
+	builtinCount := len(EmbeddedSource().DiscoverThemes())
 	src := EmbeddedSource().WithUserThemes(root, false)
 	first, ok := src.FindExactThemePack("classic")
 	if !ok || first.Manifest.Source != "user" || first.HookJS == "" {
@@ -90,7 +91,7 @@ func TestSessionRejectsPartialThemeAndRevokesScripts(t *testing.T) {
 	}
 	update("hook.js", "return (")
 	packs, issues := src.DiscoverThemesWithErrors()
-	if len(issues) != 1 || !strings.Contains(issues[0].Error, "hook.js") || len(packs) != 4 {
+	if len(issues) != 1 || !strings.Contains(issues[0].Error, "hook.js") || len(packs) != builtinCount {
 		t.Fatalf("isolation: %v", issues)
 	}
 	retained, _ := src.FindExactThemePack("classic")

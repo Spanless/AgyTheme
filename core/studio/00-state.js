@@ -1,4 +1,4 @@
-  // AgyTheme Studio — Wide Editorial Exhibition Gallery & Control Panel (Official MCP App)
+  // AgyTheme Studio — Wide Editorial Exhibition Gallery & Control Panel (MCP App)
   // Real WebGL2/Canvas2D scene rendering via a single shared offscreen WebGL2 context.
 
   const st = {
@@ -16,8 +16,10 @@
     bootReady: false,
     bootGalleryDeferred: false,
     bootWaitTimer: 0,
+    initialDoctorRaf: 0,
     initialDoctorTimer: 0,
     initialDoctorScheduled: false,
+    disposed: false,
     settings: null,
     settingsLoaded: false,
     settingsSaveSeq: 0,
@@ -64,7 +66,31 @@
     previewAnchorEl: null,
     previewHideTimer: 0,
     previewFadeTimer: 0,
-    previewRaf: 0
+    previewRaf: 0,
+    storeCatalog: [],
+    storeLoaded: false,
+    storeLoading: false,
+    storeError: '',
+    storeStale: false,
+    storeLazyRaf: 0,
+    storeLazyTimer: 0,
+    storeMutationSeq: 0,
+    storeBusyIds: Object.create(null),
+    storeUninstallConfirmId: '',
+    storeUninstallTimer: 0,
+    storeCardModes: Object.create(null),
+    releases: [],
+    releasesLoaded: false,
+    releasesLoading: false,
+    releasesError: '',
+    releasesStale: false,
+    releasesCachedAt: 0,
+    releasesReqSeq: 0,
+    passiveReleasesTimer: 0,
+    passiveReleasesScheduled: false,
+    updModalOpen: false,
+    updModalNotesSig: '',
+    updModalFocusPrev: null
   };
 
   const BACKDROP_STYLE_ITEMS = [
@@ -183,7 +209,7 @@
     { key: 'metrics', feature: 'metrics', label: '实时用量' },
     { key: 'zoomShortcuts', feature: 'fixes', label: '快捷键缩放' },
     { key: 'customCss', feature: '', label: '自定义样式' },
-    { key: 'customJs', feature: '', label: '自定义脚本', hint: '加载 user/custom.js 自定义脚本。' }
+    { key: 'customJs', feature: '', label: '自定义脚本', hint: '加载 user/custom.js 以及外置主题（含拓展主题与自定义主题）的动态背景脚本。' }
   ];
 
   const mcpSdk =
@@ -270,7 +296,17 @@
       (toolName === 'studio_update_status' ||
         toolName === 'studio_update_check' ||
         toolName === 'studio_update_apply');
-    if ((res && res.isError) || (dataErr && !isUpdaterStatus)) {
+    const isStaleCatalog =
+      toolName === 'studio_store_catalog' &&
+      data &&
+      data.stale === true &&
+      Array.isArray(data.themes);
+    const isStaleReleases =
+      toolName === 'studio_releases' &&
+      data &&
+      Array.isArray(data.releases) &&
+      (data.stale === true || data.releases.length > 0);
+    if ((res && res.isError) || (dataErr && !isUpdaterStatus && !isStaleCatalog && !isStaleReleases)) {
       const err = new Error(dataErr || rawText || '请求失败');
       err.data = data;
       throw err;
@@ -279,6 +315,7 @@
   }
 
   function showToast(msg, isErr) {
+    if (st.disposed) return;
     const el = byId('ag-st-toast');
     if (!el || !msg) return;
     if (st.toastTimer) clearTimeout(st.toastTimer);
@@ -293,6 +330,23 @@
   function fmtVer(v) {
     const s = String(v || '').trim().replace(/^v/i, '');
     return s ? 'v' + s : 'v--';
+  }
+
+  function readBootMetaVersion() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return '';
+    const m = document.querySelector('meta[name="ag-version"]');
+    return m && typeof m.getAttribute === 'function' ? String(m.getAttribute('content') || '').trim() : '';
+  }
+
+  function resolveStudioCurrentVersion() {
+    const s = st.settings;
+    const u = (s && s.update) || {};
+    return (
+      (typeof u.currentVersion === 'string' && u.currentVersion.trim()) ||
+      (s && typeof s.version === 'string' && s.version.trim()) ||
+      readBootMetaVersion() ||
+      ''
+    );
   }
 
   function hashString(str) {
@@ -358,6 +412,43 @@
     return lum > 0.58;
   }
 
+  function hasBusyStoreOps() {
+    return Boolean(st.storeBusyIds && Object.keys(st.storeBusyIds).length > 0);
+  }
+
+  function resolveThemeErrorsNoun(errs) {
+    let hasOfficial = false;
+    let hasUser = false;
+    if (Array.isArray(errs)) {
+      for (let i = 0; i < errs.length; i++) {
+        const src = errs[i] && errs[i].source;
+        if (src === 'official') hasOfficial = true;
+        else hasUser = true;
+      }
+    }
+    if (hasOfficial && hasUser) return '主题包';
+    if (hasOfficial) return '拓展主题';
+    return '自定义主题';
+  }
+
+  function resolveOfficialUpdateVersion(t) {
+    if (!t || t.source !== 'official' || !t.id || !Array.isArray(st.storeCatalog)) return '';
+    for (let i = 0; i < st.storeCatalog.length; i++) {
+      const entry = st.storeCatalog[i];
+      if (
+        entry &&
+        entry.id === t.id &&
+        entry.status === 'update_available' &&
+        typeof entry.version === 'string' &&
+        entry.version.trim() &&
+        (!t.version || entry.version !== t.version)
+      ) {
+        return entry.version.trim();
+      }
+    }
+    return '';
+  }
+
   const dom = {
     tabBtns: [],
     themeNotice: null,
@@ -366,8 +457,43 @@
     themeErrorsTitle: null,
     themeErrorsList: null,
     themeErrorsDirBtn: null,
+    customJsNotice: null,
+    customJsEnableBtn: null,
+    storeSec: null,
+    storeSummary: null,
+    storeStatus: null,
+    storeGrid: null,
+    storeRefreshBtn: null,
     galleryPanel: null,
+    statsPanel: null,
     settingsPanel: null,
+    changelogPanel: null,
+    topRight: null,
+    topVerBtn: null,
+    topUpdBtn: null,
+    topUpdDot: null,
+    topUpdText: null,
+    topCheckBtn: null,
+    topCheckLabel: null,
+    clMetaPill: null,
+    clRefreshBtn: null,
+    clRefreshLabel: null,
+    clList: null,
+    updModal: null,
+    updModalDialog: null,
+    updModalTag: null,
+    updModalTitle: null,
+    updModalDate: null,
+    updModalCloseBtn: null,
+    updModalBody: null,
+    updModalNotes: null,
+    updModalProgWrap: null,
+    updModalProgBar: null,
+    updModalProgMsg: null,
+    updModalProgPct: null,
+    updModalAllBtn: null,
+    updModalLaterBtn: null,
+    updModalApplyBtn: null,
     secDisplay: null,
     secMods: null,
     scroller: null,

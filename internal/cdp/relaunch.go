@@ -512,7 +512,7 @@ func writeRelaunchGuard(path string, g RelaunchGuard) error {
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
+		_ = shared.MoveToTrash(tmp)
 		return err
 	}
 	return nil

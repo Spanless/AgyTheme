@@ -128,7 +128,7 @@
 | `preview.greetingSlot`、`preview.composerSlot` | 在清单中声明预览装饰的位置、大小、背景或图像。可引用 `var(--sk-crest-bg)`，参见 [印象厚涂](../core/themes/monolith/theme.json)。 |
 | `hook.js` | 宿主生命周期和 Studio 的动态场景。仅使用可信脚本。 |
 
-外置包每个文件上限 2 MiB，禁止符号链接、`@import`、`:has()`、`</style`、未闭合块/注释/字符串以及协议相对（`//`）或除 `data:` 外的任意 URI 协议。样式中禁止声明 `--ag-*`、`--sk-*`、`--st-*` 及宿主原生变量（`--background`、`--foreground`、`--color-*`、`--onyx-*`、`--vscode-*` 等），`icons.css` 的 `--ag-ico-*` 掩码槽除外。只需调整个人宿主样式时可使用 [用户定制](customization.md)。
+个人外置包（`<data>/user/themes/<id>/`）每个文件上限 **2 MiB**，拓展主题包（`<data>/store/themes/<id>/`）每个文件上限 **6 MiB**；两者统一禁止符号链接、`@import`、`:has()`、`</style`、未闭合块/注释/字符串以及协议相对（`//`）或除 `data:` 外的任意 URI 协议。样式中禁止声明 `--ag-*`、`--sk-*`、`--st-*` 及宿主原生变量（`--background`、`--foreground`、`--color-*`、`--onyx-*`、`--vscode-*` 等），`icons.css` 的 `--ag-ico-*` 掩码槽除外。只需调整个人宿主样式时可使用 [用户定制](customization.md)。
 
 Sidecar 在同一批次发布宿主、Dock 和 Swarm 产物。各端按自己使用的内容计算版本。只改 `telemetry.css` 时，宿主通知 Dock 获取该版本的样式，宿主和 Swarm 保持运行。只改 `base.css` 时，Swarm 保持运行。共享数据色同时供宿主用量浮窗和 Dock 使用，修改后两端都会更新。
 
@@ -136,8 +136,8 @@ Studio 可见时每 1.5 秒通过应用专用 `studio_sync_themes` 检查变化�
 
 - 解析失败、配色校验失败或脚本有语法错误时，当前进程保留该主题最近一次通过校验的版本。Studio 展廊和设置显示错误。修复文件后自动重试。
 - 历史只保存在内存。独立启动的 MCP、Sidecar 或诊断命令没有其他进程的历史。首次加载失败会隔离该包。旧格式包不会运行脚本。
-- 有效外置包覆盖同 ID 的内置主题。移除外置目录后恢复同名内置主题，找不到已选主题时使用 Classic。
-- 关闭 `modules.customJs` 会清理外置脚本和场景，保留合法样式和图标。安全模式跳过外置包。只在信任脚本时开启执行权限，语法检查无法验证脚本行为。
+- **三层覆盖优先级（`builtin < official < user`）**：拓展主题包（`<data>/store/themes/<id>/`）禁止与四套内置主题重名（无法覆盖 `builtin`）；有效个人外置包（`<data>/user/themes/<id>/`）可覆盖同 ID 的 `official` 或 `builtin` 主题，移除个人外置目录后自动恢复下层同名 `official` 或 `builtin` 主题，找不到已选主题时回退 Classic。
+- 关闭 `modules.customJs` 会同时清理 `store/themes/` 与 `user/themes/` 的外置脚本和动态场景，保留合法样式和图标。安全模式（`--safe-mode`）同时跳过 `user/` 与 `store/themes/`。只在信任脚本时开启执行权限，语法检查无法验证脚本行为。
 
 ## 5. 双色 CSS `mask-image` 图标系统（`icons.css`）
 
@@ -182,9 +182,20 @@ Studio 可见时每 1.5 秒通过应用专用 `studio_sync_themes` 检查变化�
 
 ---
 
-## 7. 发布前验证
+## 7. 拓展主题（`packs/` 与 `themes` 分支）及发布前验证
+
+仓库内置以外的拓展主题（如 `packs/vangogh/`）源码位于顶层 `packs/<id>/`，通过与 `master` 平级解耦的 **`themes`** 分支独立分发至滚动 GitHub Release `themes-catalog`：
+
+- **包内结构与清单**：遵循相同文件夹契约（`theme.json` 必须显式声明严格 `X.Y.Z` SemVer `version` 且不得与 `core/themes/*` 重名），可额外提供展廊静态预览图 `preview-light.{webp,png,jpg}` 与 `preview-dark.{webp,png,jpg}`（建议 `480×300` RGB WebP，单张 `<= 128 KB`，不打入主题 zip，仅以 `data:` URI 写入 `themes-catalog.json`）。
+- **显式发版清单与变更门禁（`packs/release.json`）**：所有拓展主题包须登记在 `packs/release.json` 的 `packages` 映射中且版本号与 `theme.json` 完全一致；修改或新增任何 `packs/<id>/` 时，必须递增其 SemVer `version` 并将其 ID 列入 `packs/release.json` 的 `targets`（`python dev.py check-themes --base origin/themes` 自动检测 git diff 并拦截未升版或漏填 `targets` 的改动）。
+- **本地打包与演练命令**：
+  - `python dev.py check-themes [--base origin/themes]`：校验 `packs/release.json`、所有包清单/预览图、确定性 zip 与版本递增门禁；
+  - `python dev.py package-themes [--only-targets] [--packs id1,id2]`：打包指定或 `targets` 目标 zip 并生成完整 `themes-catalog.json` + `SHA256SUMS`；
+  - `python dev.py release-themes --dry-run`：演练增量上传、未变更在线包 SHA-256 一致性核验与旧版 `theme-*.zip` 清理。
+
+发布前通用验证清单：
 
 1. 在一个空目录中试装，检查明暗模式、发送按钮、输入框、菜单、侧栏和 Dock。切回 Classic，确认图标、画布和装饰已清理。
 2. 保持 Studio 打开，分别修改遥测样式、动态场景和配色。检查旧请求没有覆盖新版本，主题与预览模式保持不变。
 3. 制造一次无效的脚本保存，再修复，检查错误提示与场景恢复。关闭用户脚本后确认两端都已清理资源。
-4. 修改引擎或内置主题时运行 `go test -race ./...`、`go vet ./...` 和 `node --test tests/theme-sync.test.mjs`。
+4. 修改引擎、内置主题或 `packs/` 拓展主题时运行 `python dev.py check --require-node`、`python dev.py check-themes`、`go test -race ./...`、`go vet ./...` 和 `node --test tests/theme-sync.test.mjs`。

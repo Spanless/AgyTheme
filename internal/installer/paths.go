@@ -88,7 +88,9 @@ func MigrateLegacyDataDir(targetDir string) (bool, error) {
 	_ = shared.MoveToTrash(filepath.Join(legacy, "logs"))
 	_ = shared.MoveToTrash(filepath.Join(legacy, "run"))
 	// Remove legacy root only when empty so unrelated or conflicting user files are never deleted.
-	_ = os.Remove(legacy)
+	if remaining, err := os.ReadDir(legacy); err == nil && len(remaining) == 0 {
+		_ = shared.MoveToTrash(legacy)
+	}
 	return migrated, nil
 }
 
@@ -218,8 +220,11 @@ func CleanupPluginBin(binDir string) []string {
 		} else if strings.HasPrefix(name, "."+binaryBaseName) {
 			isManaged = strings.HasSuffix(name, ".new") || strings.HasSuffix(name, ".tmp")
 		}
-		if isManaged && os.Remove(filepath.Join(binDir, name)) == nil {
-			removed = append(removed, name)
+		if isManaged {
+			p := filepath.Join(binDir, name)
+			if shared.MoveToTrash(p) == nil && !shared.FileExists(p) {
+				removed = append(removed, name)
+			}
 		}
 	}
 	return removed

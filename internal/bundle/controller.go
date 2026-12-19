@@ -310,7 +310,9 @@ func (c *Controller) TeardownScript() string {
 	return head + "\n})(" + string(bootJSON) + ");\n"
 }
 
-func (c *Controller) UserThemesDir() string { return filepath.Join(c.UserDir(), "themes") }
+func (c *Controller) UserThemesDir() string  { return filepath.Join(c.UserDir(), "themes") }
+func (c *Controller) StoreDir() string       { return filepath.Join(c.opts.RootDir, "store") }
+func (c *Controller) StoreThemesDir() string { return filepath.Join(c.StoreDir(), "themes") }
 
 // DockUpdateJS is small and deterministic, so unchanged notifications can be skipped.
 func (c *Controller) DockUpdateJS() string {
@@ -648,8 +650,10 @@ func (c *Controller) RebuildDiff() RuntimeChanges {
 	safe := c.opts.Cli.SafeMode
 	userDir := c.UserDir()
 	userThemesDir := ""
+	storeThemesDir := ""
 	if !safe {
 		userThemesDir = c.UserThemesDir()
+		storeThemesDir = c.StoreThemesDir()
 	}
 	userFiles := []string{}
 	if !safe {
@@ -666,6 +670,9 @@ func (c *Controller) RebuildDiff() RuntimeChanges {
 		userSigs = append(userSigs, fileSig(f))
 	}
 	userSigs = append(userSigs, fileSig(statePath))
+	if storeThemesDir != "" {
+		userSigs = append(userSigs, src.WithStoreThemes(storeThemesDir).storeThemesSig())
+	}
 	if userThemesDir != "" {
 		userSigs = append(userSigs, src.WithUserThemes(userThemesDir, false).userThemesSig())
 	}
@@ -731,7 +738,7 @@ func (c *Controller) RebuildDiff() RuntimeChanges {
 		}
 	}
 
-	effectiveSrc := src.WithUserThemes(userThemesDir, safe || cfgCorrupt || !Truthy(modules["customJs"]))
+	effectiveSrc := src.WithStoreThemes(storeThemesDir).WithUserThemes(userThemesDir, safe || cfgCorrupt || !Truthy(modules["customJs"]))
 	embedded := effectiveSrc.isEmbedded()
 	var hasBaseCSSFile, hasI18nFiles, hasMetricsFile, hasGuardsFile bool
 	if embedded {

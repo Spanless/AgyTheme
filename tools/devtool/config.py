@@ -68,27 +68,50 @@ class DevConfig:
         return bool(self.windows_sign_pfx_b64 and self.windows_sign_pfx_password)
 
 
+def _machine_workflow_env_path(
+    environ: Mapping[str, str],
+    home: Optional[Path] = None,
+) -> Path:
+    if home is None:
+        xdg = environ.get("XDG_CONFIG_HOME", "").strip()
+        if xdg:
+            return Path(os.path.expanduser(xdg)).resolve() / "span-development-workflow" / "workflow.env"
+    base_home = (home or Path.home()).expanduser().resolve()
+    return base_home / ".config" / "span-development-workflow" / "workflow.env"
+
+
 def load_config(
     checkout_root: Path,
     main_root: Path,
     *,
     environ: Optional[Mapping[str, str]] = None,
+    home: Optional[Path] = None,
 ) -> DevConfig:
     """Load merged configuration without mutating host environment."""
     env_source: Mapping[str, str] = os.environ if environ is None else environ
     merged: Dict[str, str] = dict(env_source)
 
-    candidates: List[Path] = [checkout_root / ".env"]
+    candidates: List[Path] = [
+        checkout_root / ".env",
+        checkout_root / ".dev" / "workflow.env",
+    ]
     if main_root != checkout_root:
         candidates.append(main_root / ".env")
+        candidates.append(main_root / ".dev" / "workflow.env")
+    candidates.append(_machine_workflow_env_path(env_source, home=home))
 
     loaded_files: List[Path] = []
+    seen_files: set[Path] = set()
     for candidate in candidates:
         if not candidate.is_file():
             continue
+        resolved = candidate.resolve()
+        if resolved in seen_files:
+            continue
+        seen_files.add(resolved)
         loaded_files.append(candidate)
         for key, value in parse_dotenv(candidate).items():
-            if not merged.get(key):
+            if value and not merged.get(key):
                 merged[key] = value
 
     def get(key: str, default: str = "") -> str:

@@ -309,11 +309,27 @@ class DevContext:
             path.mkdir(parents=True, exist_ok=True)
         return path
 
+    def go_bin_dir(self) -> Path:
+        if self.config.cache_root and not self.config.in_ci:
+            cache_root = resolve_user_path(self.main_root, self.config.cache_root)
+            path = cache_root / "workspaces" / SLUG / "go" / self.checkout.name / "bin"
+            path.mkdir(parents=True, exist_ok=True)
+            return path
+        return self.dev_dir("tmp", "go-bin", create=True)
+
+    def package_work_dir(self, tag: str) -> Path:
+        if self.config.cache_root and not self.config.in_ci:
+            cache_root = resolve_user_path(self.main_root, self.config.cache_root)
+            path = cache_root / "workspaces" / SLUG / "staging" / self.checkout.name / f"_work-{tag}"
+            path.mkdir(parents=True, exist_ok=True)
+            return path
+        return self.dev_dir("tmp", "package-work", tag, create=True)
+
     def staging_dir(self, tag: str) -> Path:
         if self.config.cache_root and not self.config.in_ci:
             cache_root = resolve_user_path(self.main_root, self.config.cache_root)
             return cache_root / "workspaces" / SLUG / "staging" / self.checkout.name / tag
-        return (self.root / "target" / "staging" / tag).resolve()
+        return (self.root / ".dev" / "tmp" / "staging" / tag).resolve()
 
     def archive_dir(self, version: str) -> Path:
         if self.config.artifact_root and not self.config.in_ci:

@@ -9,11 +9,36 @@
     return '';
   }
 
+  const SAFE_STORE_PREVIEW_RE = /^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/=\s]+$/i;
+
+  function sanitizePreviewCssValue(raw) {
+    if (typeof raw !== 'string') return '';
+    const s = raw.trim();
+    if (!s || s.length > 32768) return '';
+    if (/[;{}\r\n\\]|\/\*/.test(s)) return '';
+    if (/\b(?:image-set|-webkit-image-set|expression)\s*\(/i.test(s)) return '';
+    const urlRe = /url\s*\(\s*(['"]?)(.*?)\1\s*\)/gi;
+    let m;
+    while ((m = urlRe.exec(s)) !== null) {
+      const target = String(m[2] || '').trim();
+      if (!/^data:image\/(?:webp|png|jpeg|gif|svg\+xml)[;,]/i.test(target)) {
+        return '';
+      }
+    }
+    if (/url\s*\(/i.test(s.replace(urlRe, ''))) return '';
+    return s;
+  }
+
   function resolveStageBackdrop(t, modeKey) {
-    const modeBg = t && t.stageFallback && typeof t.stageFallback[modeKey] === 'string' ? t.stageFallback[modeKey].trim() : '';
+    const modeBg =
+      t && t.stageFallback && typeof t.stageFallback[modeKey] === 'string'
+        ? sanitizePreviewCssValue(t.stageFallback[modeKey])
+        : '';
     if (modeBg) return modeBg;
     const sw = t && t.swatches && Array.isArray(t.swatches[modeKey]) ? t.swatches[modeKey] : [];
-    if (sw.length >= 2) return 'linear-gradient(145deg, ' + sw[0] + ' 0%, ' + sw[1] + ' 100%)';
+    const c0 = sanitizePreviewCssValue(sw[0]);
+    const c1 = sanitizePreviewCssValue(sw[1]);
+    if (c0 && c1) return 'linear-gradient(145deg, ' + c0 + ' 0%, ' + c1 + ' 100%)';
     return modeKey === 'dark' ? '#15161A' : '#F4F5F7';
   }
 
@@ -53,18 +78,20 @@
         modeOverride && typeof modeOverride[key] === 'string' && modeOverride[key].trim()
           ? modeOverride[key]
           : slot[key];
-      if (typeof val === 'string' && val.trim()) {
-        el.style[prop] = val.trim();
+      const safeVal = sanitizePreviewCssValue(val);
+      if (safeVal) {
+        el.style[prop] = safeVal;
         applied = true;
       } else {
         el.style[prop] = '';
       }
     }
     const image = (modeOverride && modeOverride.image) || slot.image;
+    const safeImage = sanitizePreviewCssValue(image);
     // Clearing backgroundImage after setting the shorthand also erases a
     // gradient supplied via the slot background (notably the paint ridge).
-    if (typeof image === 'string' && image.trim()) {
-      el.style.backgroundImage = image.trim();
+    if (safeImage) {
+      el.style.backgroundImage = safeImage;
       applied = true;
     } else if (isComposerSlot && !el.style.background) {
       el.style.backgroundImage = 'var(--sk-crest-image, none)';
@@ -100,14 +127,26 @@
       return;
     }
     const sw = themeObj.swatches && Array.isArray(themeObj.swatches[mode]) ? themeObj.swatches[mode] : [];
-    const accent = (themeObj.accent && themeObj.accent[mode]) || sw[3] || '';
-    if (sw[0]) stageEl.style.setProperty('--sk-shell', sw[0]);
-    if (sw[1]) stageEl.style.setProperty('--sk-bg', sw[1]);
-    if (sw[2]) stageEl.style.setProperty('--sk-composer', sw[2]);
+    const c0 = sanitizePreviewCssValue(sw[0]);
+    const c1 = sanitizePreviewCssValue(sw[1]);
+    const c2 = sanitizePreviewCssValue(sw[2]);
+    const c3 = sanitizePreviewCssValue(sw[3]);
+    const accent = sanitizePreviewCssValue(themeObj.accent && themeObj.accent[mode]) || c3;
+    const canRemove = typeof stageEl.style.removeProperty === 'function';
+    if (c0) stageEl.style.setProperty('--sk-shell', c0);
+    else if (canRemove) stageEl.style.removeProperty('--sk-shell');
+    if (c1) stageEl.style.setProperty('--sk-bg', c1);
+    else if (canRemove) stageEl.style.removeProperty('--sk-bg');
+    if (c2) stageEl.style.setProperty('--sk-composer', c2);
+    else if (canRemove) stageEl.style.removeProperty('--sk-composer');
     if (accent) {
       stageEl.style.setProperty('--sk-accent', accent);
       stageEl.style.setProperty('--sk-send-bg', accent);
       stageEl.style.setProperty('--sk-send-fg', isLightColor(accent) ? '#111318' : '#FFFFFF');
+    } else if (canRemove) {
+      stageEl.style.removeProperty('--sk-accent');
+      stageEl.style.removeProperty('--sk-send-bg');
+      stageEl.style.removeProperty('--sk-send-fg');
     }
   }
 
@@ -305,12 +344,65 @@
     const idxWrap = createEl('div', 'ag-st-card-meta');
     const idxLabel = (index + 1 < 10 ? '0' : '') + (index + 1);
     idxWrap.appendChild(createEl('span', 'ag-st-card-idx', idxLabel));
-    if (t && t.source === 'user') {
+    if (t && t.source === 'official') {
+      const ver = t.version ? String(t.version).trim().replace(/^v/i, '') : '';
+      idxWrap.appendChild(
+        createEl('span', 'ag-st-card-source is-official', '拓展' + (ver ? ' · v' + ver : ''))
+      );
+    } else if (t && t.source === 'user') {
       idxWrap.appendChild(createEl('span', 'ag-st-card-source', '自定义'));
+    }
+    if (t && t.hasBlockedScene) {
+      idxWrap.appendChild(createEl('span', 'ag-st-card-blocked', '动态背景未启用'));
     }
     top.appendChild(idxWrap);
 
-    const stateSlot = createEl('div', 'ag-st-card-state');
+    const isOfficial = Boolean(t && t.source === 'official');
+    const isUser = Boolean(t && t.source === 'user');
+    const isExternal = isOfficial || isUser;
+    const stateSlot = createEl('div', 'ag-st-card-state' + (isExternal ? ' has-actions' : ''));
+    if (isExternal) {
+      const extSource = isUser ? 'user' : 'official';
+      const confirmKey = extSource + ':' + id;
+      const actions = createEl('div', 'ag-st-card-actions');
+      actions.addEventListener('click', (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      });
+      const busy = st.storeBusyIds[confirmKey] || st.storeBusyIds[id] || '';
+      if (isOfficial) {
+        const updateVer = resolveOfficialUpdateVersion(t);
+        if (updateVer) {
+          const updBtn = createEl(
+            'button',
+            'ag-st-card-action is-accent',
+            busy === 'updating' ? '更新中…' : '更新 v' + updateVer
+          );
+          updBtn.type = 'button';
+          updBtn.setAttribute('data-card-action', 'update');
+          updBtn.disabled = Boolean(busy);
+          updBtn.addEventListener('click', (e) => {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+            installStoreTheme(id, true);
+          });
+          actions.appendChild(updBtn);
+        }
+      }
+      const confirming = st.storeUninstallConfirmId === confirmKey;
+      const rmBtn = createEl(
+        'button',
+        'ag-st-card-action is-danger' + (confirming ? ' is-confirm' : ''),
+        busy === 'uninstalling' ? '卸载中…' : confirming ? '确认卸载' : '卸载'
+      );
+      rmBtn.type = 'button';
+      rmBtn.setAttribute('data-card-action', 'uninstall');
+      rmBtn.disabled = Boolean(busy);
+      rmBtn.addEventListener('click', (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        requestUninstallExternalTheme(id, extSource);
+      });
+      actions.appendChild(rmBtn);
+      stateSlot.appendChild(actions);
+    }
     const activeBadge = createEl('span', 'ag-st-card-active');
     activeBadge.appendChild(createEl('i'));
     activeBadge.appendChild(createEl('span', '', '使用中'));
@@ -477,7 +569,8 @@
     const focused = document.activeElement;
     const oldCard = focused && focused.closest && focused.closest('[data-theme-id]');
     const focusId = oldCard && oldCard.getAttribute('data-theme-id');
-    const focusMode = oldCard && focused.getAttribute('data-thumb-mode');
+    const focusMode = oldCard && focused.getAttribute ? focused.getAttribute('data-thumb-mode') : null;
+    const focusAction = oldCard && focused.getAttribute ? focused.getAttribute('data-card-action') : null;
     StudioSceneEngine.stopHover();
     StudioSceneEngine.resetSubscribers();
     st.galleryLoading = false;
@@ -487,6 +580,7 @@
       st.themesSig = '';
       grid.appendChild(createEl('div', 'ag-st-empty', '暂无主题'));
       syncThemeNotice();
+      renderStoreSection();
       return;
     }
     st.themesSig = themesSignature(st.themes);
@@ -504,10 +598,541 @@
     }
     if (focusId) {
       const card = Array.from(grid.children).find((el) => el.getAttribute('data-theme-id') === focusId);
-      const target = card && focusMode ? card.querySelector('[data-thumb-mode="' + focusMode + '"]') : card;
-      if (target) target.focus({ preventScroll: true });
+      let target = null;
+      if (card && (focusAction === 'update' || focusAction === 'uninstall')) {
+        target = card.querySelector('[data-card-action="' + focusAction + '"]:not(:disabled)');
+      }
+      if (!target && card && (focusMode === 'light' || focusMode === 'dark')) {
+        target = card.querySelector('[data-thumb-mode="' + focusMode + '"]');
+      }
+      if (!target) {
+        target = card;
+      }
+      if (target && typeof target.focus === 'function') {
+        target.focus({ preventScroll: true });
+      }
     }
     syncThemeNotice();
+    renderStoreSection();
+  }
+
+  // ============================================================
+  // Extension Theme Store Section (Lazy GitHub Release Catalog)
+  // ============================================================
+
+  function formatPackBytes(bytes) {
+    const n = Number(bytes) || 0;
+    if (n <= 0) return '';
+    if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + ' MB';
+    return Math.max(1, Math.round(n / 1024)) + ' KB';
+  }
+
+  function resolveStorePreviewSrc(item, modeKey) {
+    if (!item || typeof item !== 'object') return '';
+    const raw =
+      modeKey === 'dark'
+        ? typeof item.previewDark === 'string'
+          ? item.previewDark.trim()
+          : ''
+        : typeof item.previewLight === 'string'
+          ? item.previewLight.trim()
+          : '';
+    if (!raw || raw.length > 262144) return '';
+    return SAFE_STORE_PREVIEW_RE.test(raw) ? raw : '';
+  }
+
+  function renderStoreCard(item) {
+    const id = String(item.id || '');
+    const cardMode = st.storeCardModes[id] === 'dark' || st.storeCardModes[id] === 'light' ? st.storeCardModes[id] : st.mode;
+    st.storeCardModes[id] = cardMode;
+
+    const displayName = (typeof item.name === 'string' && item.name.trim()) || id;
+    const desc = (typeof item.description === 'string' && item.description.trim()) || '';
+    const busy = st.storeBusyIds[id] || '';
+    const sizeLabel = formatPackBytes(item.sizeBytes);
+    const metaLabel = (item.version ? 'v' + item.version : '') + (item.version && sizeLabel ? ' · ' : '') + sizeLabel;
+
+    const card = createEl('article', 'ag-st-card ag-st-store-card');
+    card.setAttribute('data-store-theme-id', id);
+
+    // Left 16:10 artwork preview stage with miniature Antigravity UI skeleton
+    const stage = createEl('div', 'ag-st-stage');
+    stage.setAttribute('data-scene-theme', id);
+    stage.setAttribute('data-scene-mode', cardMode);
+    stage.style.setProperty('--st-stage-fallback', resolveStageBackdrop(item, cardMode));
+    applyCustomStageFallbackVars(stage, item, cardMode);
+
+    const previewImg = createEl('img', 'ag-st-stage-img');
+    previewImg.alt = displayName + ' 预览';
+    previewImg.decoding = 'async';
+    previewImg.addEventListener('error', () => {
+      previewImg.hidden = true;
+      previewImg.removeAttribute('src');
+    });
+    const initSrc = resolveStorePreviewSrc(item, cardMode);
+    if (initSrc) {
+      previewImg.hidden = false;
+      previewImg.src = initSrc;
+    } else {
+      previewImg.hidden = true;
+      previewImg.removeAttribute('src');
+    }
+    stage.appendChild(previewImg);
+
+    const skel = buildStageSkeleton(item, cardMode);
+    stage.appendChild(skel);
+
+    // Right metadata + Download action + Light/Dark preview thumbnails
+    const body = createEl('div', 'ag-st-card-body');
+
+    const top = createEl('div', 'ag-st-card-top');
+    const metaWrap = createEl('div', 'ag-st-card-meta');
+    metaWrap.appendChild(createEl('span', 'ag-st-card-source is-official', '拓展'));
+    if (metaLabel) {
+      metaWrap.appendChild(createEl('span', 'ag-st-store-meta', metaLabel));
+    }
+    top.appendChild(metaWrap);
+
+    const dlBtn = createEl('button', 'ag-st-store-btn' + (busy ? ' is-busy' : ''));
+    dlBtn.type = 'button';
+    dlBtn.disabled = Boolean(busy);
+    if (busy) {
+      const sp = createEl('span', 'ag-st-spinner');
+      sp.setAttribute('aria-hidden', 'true');
+      dlBtn.appendChild(sp);
+      dlBtn.appendChild(createEl('span', '', '下载校验中…'));
+    } else {
+      dlBtn.textContent = '下载安装';
+    }
+    dlBtn.addEventListener('click', (e) => {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      installStoreTheme(id, false);
+    });
+    top.appendChild(dlBtn);
+    body.appendChild(top);
+
+    const copy = createEl('div', 'ag-st-card-copy');
+    copy.appendChild(createEl('h2', 'ag-st-card-name', displayName));
+    const subEl = createEl('div', 'ag-st-card-sub', resolveCardSubtitle(item, cardMode));
+    copy.appendChild(subEl);
+    if (desc) {
+      copy.appendChild(createEl('p', 'ag-st-card-desc', desc));
+    }
+    body.appendChild(copy);
+
+    const thumbs = createEl('div', 'ag-st-thumbs');
+    const thumbBtns = [];
+    function setStoreCardMode(nextMode) {
+      const m = nextMode === 'dark' ? 'dark' : 'light';
+      if (st.storeCardModes[id] === m) return;
+      st.storeCardModes[id] = m;
+      stage.setAttribute('data-scene-mode', m);
+      stage.style.setProperty('--st-stage-fallback', resolveStageBackdrop(item, m));
+      applyCustomStageFallbackVars(stage, item, m);
+      if (skel && typeof skel.__agSyncSlots === 'function') skel.__agSyncSlots(m);
+      subEl.textContent = resolveCardSubtitle(item, m);
+      const nextSrc = resolveStorePreviewSrc(item, m);
+      if (nextSrc) {
+        previewImg.hidden = false;
+        previewImg.src = nextSrc;
+      } else {
+        previewImg.hidden = true;
+        previewImg.removeAttribute('src');
+      }
+      for (let k = 0; k < thumbBtns.length; k++) {
+        const on = thumbBtns[k].getAttribute('data-thumb-mode') === m;
+        thumbBtns[k].classList.toggle('is-selected', on);
+        thumbBtns[k].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+
+    const modeSpecs = [
+      { key: 'light', label: '浅色' },
+      { key: 'dark', label: '深色' }
+    ];
+    for (let mIdx = 0; mIdx < modeSpecs.length; mIdx++) {
+      const ms = modeSpecs[mIdx];
+      const on = cardMode === ms.key;
+      const tb = createEl('button', 'ag-st-thumb' + (on ? ' is-selected' : ''));
+      tb.type = 'button';
+      tb.setAttribute('data-thumb-mode', ms.key);
+      tb.setAttribute('aria-pressed', on ? 'true' : 'false');
+      tb.setAttribute('aria-label', displayName + ' ' + ms.label + '预览');
+      tb.style.setProperty('--st-thumb-bg', resolveStageBackdrop(item, ms.key));
+      const tSrc = resolveStorePreviewSrc(item, ms.key);
+      if (tSrc) {
+        const tim = createEl('img', 'ag-st-thumb-img');
+        tim.alt = '';
+        tim.decoding = 'async';
+        tim.setAttribute('aria-hidden', 'true');
+        tim.addEventListener('error', () => {
+          tim.hidden = true;
+          tim.removeAttribute('src');
+        });
+        tim.src = tSrc;
+        tb.appendChild(tim);
+      }
+      tb.appendChild(createEl('span', 'ag-st-thumb-tag', ms.label));
+      tb.addEventListener('click', (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        setStoreCardMode(ms.key);
+      });
+      thumbBtns.push(tb);
+      thumbs.appendChild(tb);
+    }
+
+    body.appendChild(thumbs);
+    card.appendChild(stage);
+    card.appendChild(body);
+    return card;
+  }
+
+  function renderStoreSection() {
+    const sec = dom.storeSec || byId('ag-st-store-sec');
+    const grid = dom.storeGrid || byId('ag-st-store-grid');
+    const statusEl = dom.storeStatus || byId('ag-st-store-status');
+    const summaryEl = dom.storeSummary || byId('ag-st-store-summary');
+    const refreshBtn = dom.storeRefreshBtn || byId('ag-st-store-refresh');
+    if (!sec || !grid || !statusEl) return;
+
+    if (refreshBtn) {
+      refreshBtn.disabled = Boolean(st.storeLoading);
+      refreshBtn.textContent = st.storeLoading ? '刷新中…' : '刷新';
+      refreshBtn.setAttribute('aria-busy', st.storeLoading ? 'true' : 'false');
+    }
+
+    const installedIds = Object.create(null);
+    if (Array.isArray(st.themes)) {
+      for (let i = 0; i < st.themes.length; i++) {
+        if (st.themes[i] && st.themes[i].id) installedIds[st.themes[i].id] = st.themes[i].source || 'builtin';
+      }
+    }
+
+    const catalog = Array.isArray(st.storeCatalog) ? st.storeCatalog : [];
+    const downloadable = catalog.filter(
+      (item) => item && item.id && item.status !== 'builtin' && !installedIds[item.id]
+    );
+    const updatableCount = catalog.filter((item) => item && item.status === 'update_available').length;
+
+    if (summaryEl) {
+      if (st.storeLoading) {
+        summaryEl.textContent = st.storeLoaded ? '正在刷新拓展主题清单…' : '正在获取拓展主题清单…';
+      } else if (downloadable.length > 0) {
+        summaryEl.textContent =
+          downloadable.length +
+          ' 款可下载' +
+          (updatableCount > 0 ? ' · ' + updatableCount + ' 款可更新' : '') +
+          (st.storeStale ? ' · 离线' : '');
+      } else if (st.storeLoaded && catalog.length > 0) {
+        if (updatableCount > 0) {
+          summaryEl.textContent = updatableCount + ' 款已安装主题可更新' + (st.storeStale ? ' · 离线' : '');
+        } else {
+          summaryEl.textContent = '全部拓展主题均已安装' + (st.storeStale ? ' · 离线' : '');
+        }
+      } else if (st.storeLoaded) {
+        summaryEl.textContent = '当前暂无可下载的拓展主题';
+      } else if (st.storeError) {
+        summaryEl.textContent = '暂时离线 · 不影响已安装主题';
+      } else {
+        summaryEl.textContent = '按需下载';
+      }
+    }
+
+    statusEl.textContent = '';
+    if (st.storeLoading && !st.storeLoaded && downloadable.length === 0) {
+      statusEl.hidden = false;
+      const sp = createEl('span', 'ag-st-spinner');
+      sp.setAttribute('aria-hidden', 'true');
+      statusEl.appendChild(sp);
+      statusEl.appendChild(createEl('span', '', '正在获取拓展主题…'));
+    } else if (st.storeStale && st.storeError) {
+      statusEl.hidden = false;
+      statusEl.appendChild(createEl('span', '', '当前处于离线缓存模式'));
+      const retryBtn = createEl('button', 'ag-st-text-btn', '重试');
+      retryBtn.type = 'button';
+      retryBtn.addEventListener('click', () => loadStoreCatalog(true));
+      statusEl.appendChild(retryBtn);
+    } else if (st.storeError) {
+      statusEl.hidden = false;
+      statusEl.appendChild(createEl('span', '', st.storeError));
+      const retryBtn = createEl('button', 'ag-st-text-btn', '重试');
+      retryBtn.type = 'button';
+      retryBtn.addEventListener('click', () => loadStoreCatalog(true));
+      statusEl.appendChild(retryBtn);
+    } else {
+      statusEl.hidden = true;
+    }
+
+    grid.textContent = '';
+    if (downloadable.length === 0) {
+      grid.hidden = true;
+      return;
+    }
+    grid.hidden = false;
+    const frag = typeof document.createDocumentFragment === 'function' ? document.createDocumentFragment() : null;
+    for (let i = 0; i < downloadable.length; i++) {
+      const card = renderStoreCard(downloadable[i]);
+      if (frag) frag.appendChild(card);
+      else grid.appendChild(card);
+    }
+    if (frag) grid.appendChild(frag);
+  }
+
+  function refreshGalleryOrDefer() {
+    st.themesSig = '';
+    if (!st.bootReady && mcpSdk) {
+      st.bootGalleryDeferred = true;
+    } else if ((typeof document !== 'undefined' && document.hidden) || st.tab !== 'gallery') {
+      st.galleryDirty = true;
+      renderStoreSection();
+    } else {
+      st.galleryDirty = false;
+      renderGallery();
+    }
+  }
+
+  function cancelLazyStoreCatalog() {
+    if (st.storeLazyRaf && typeof cancelAnimationFrame === 'function') {
+      try {
+        cancelAnimationFrame(st.storeLazyRaf);
+      } catch (e) {}
+      st.storeLazyRaf = 0;
+    }
+    if (st.storeLazyTimer) {
+      clearTimeout(st.storeLazyTimer);
+      st.storeLazyTimer = 0;
+    }
+  }
+
+  function canAutoLoadStoreCatalog() {
+    return Boolean(
+      mcpConnected &&
+      !st.disposed &&
+      !(typeof document !== 'undefined' && document.hidden) &&
+      st.tab === 'gallery' &&
+      !st.storeLoaded &&
+      !st.storeLoading
+    );
+  }
+
+  function scheduleLazyStoreCatalog() {
+    if (!canAutoLoadStoreCatalog()) return;
+    if (st.storeLazyRaf || st.storeLazyTimer) return;
+    const armTimer = () => {
+      st.storeLazyRaf = 0;
+      if (!canAutoLoadStoreCatalog()) return;
+      st.storeLazyTimer = setTimeout(() => {
+        st.storeLazyTimer = 0;
+        if (!canAutoLoadStoreCatalog()) return;
+        loadStoreCatalog(false);
+      }, 120);
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      st.storeLazyRaf = requestAnimationFrame(armTimer);
+    } else {
+      armTimer();
+    }
+  }
+
+  function loadStoreCatalog(force) {
+    cancelLazyStoreCatalog();
+    if (!mcpConnected || st.disposed || st.storeLoading) return Promise.resolve();
+    const manual = Boolean(force);
+    st.storeLoading = true;
+    if (manual) st.storeError = '';
+    renderStoreSection();
+    return callBackend('studio_store_catalog', { force: manual })
+      .then((res) => {
+        st.storeLoading = false;
+        if (st.disposed) return;
+        st.storeLoaded = true;
+        if (res && Array.isArray(res.themes)) {
+          st.storeCatalog = res.themes;
+        }
+        st.storeStale = Boolean(res && res.stale);
+        st.storeError = (res && typeof res.error === 'string' && res.error.trim()) || '';
+        const hasThemes = Array.isArray(st.themes) && st.themes.length > 0;
+        const nextSig = hasThemes ? themesSignature(st.themes) : '';
+        if (hasThemes && nextSig !== st.themesSig) {
+          if ((typeof document !== 'undefined' && document.hidden) || st.tab !== 'gallery') {
+            st.galleryDirty = true;
+            renderStoreSection();
+          } else {
+            st.galleryDirty = false;
+            renderGallery();
+          }
+        } else {
+          renderStoreSection();
+        }
+        if (manual) {
+          if (st.storeStale) {
+            showToast('远端暂不可达，当前显示本地缓存清单', false);
+          } else {
+            showToast('已刷新拓展主题', false);
+          }
+        }
+      })
+      .catch((err) => {
+        st.storeLoading = false;
+        if (st.disposed) return;
+        st.storeError = (err && err.message) || '无法连接主题市场';
+        if (st.storeLoaded && Array.isArray(st.storeCatalog) && st.storeCatalog.length > 0) {
+          st.storeStale = true;
+        }
+        renderStoreSection();
+        if (manual) {
+          showToast(st.storeError, true);
+        }
+      });
+  }
+
+  function installStoreTheme(id, isUpdate) {
+    if (!id || st.disposed || st.storeBusyIds[id] || st.storeBusyIds['official:' + id] || st.storeBusyIds['user:' + id]) {
+      return;
+    }
+    st.storeBusyIds[id] = isUpdate ? 'updating' : 'installing';
+    if (isUpdate) {
+      refreshGalleryOrDefer();
+    } else {
+      renderStoreSection();
+    }
+    callBackend('studio_store_install', { id })
+      .then((res) => {
+        delete st.storeBusyIds[id];
+        if (st.disposed) return;
+        if (res && res.catalog && Array.isArray(res.catalog.themes)) {
+          st.storeCatalog = res.catalog.themes;
+          st.storeLoaded = true;
+          st.storeStale = false;
+          st.storeError = '';
+        }
+        st.storeMutationSeq = (st.storeMutationSeq || 0) + 1;
+        const savingNow = Boolean(st.pendingSaveCount > 0 || st.themeSaving);
+        st.themesSig = '';
+        let ingested = false;
+        if (typeof studioSync === 'object' && studioSync && typeof studioSync.ingestPayload === 'function') {
+          ingested = studioSync.ingestPayload(res, {
+            keepActiveTheme: Boolean(st.themeSaving),
+            preserveOptimisticConfig: savingNow
+          });
+        } else if (res && res.settings) {
+          applySettingsData({ ...res.settings, cursor: res.cursor || '' }, Boolean(st.themeSaving), res.themeCss, res.previewCss);
+          ingested = true;
+        }
+        if (!ingested) {
+          refreshGalleryOrDefer();
+        }
+        const installedTheme = Array.isArray(st.themes) ? st.themes.find((t) => t && t.id === id) : null;
+        const name = (installedTheme && installedTheme.name) || id;
+        if (installedTheme && installedTheme.hasBlockedScene) {
+          showToast((isUpdate ? '已更新「' : '已安装「') + name + '」（开启「自定义脚本」可启用动态背景）', false);
+        } else {
+          showToast(isUpdate ? '已更新「' + name + '」' : '已安装「' + name + '」，点击卡片即可切换', false);
+        }
+      })
+      .catch((err) => {
+        delete st.storeBusyIds[id];
+        if (st.disposed) return;
+        if (isUpdate) {
+          refreshGalleryOrDefer();
+        } else {
+          renderStoreSection();
+        }
+        showToast((err && err.message) || (isUpdate ? '更新主题失败' : '下载安装失败'), true);
+      });
+  }
+
+  function requestUninstallExternalTheme(id, source) {
+    if (!id || st.disposed || st.storeBusyIds[id] || st.storeBusyIds['official:' + id] || st.storeBusyIds['user:' + id]) {
+      return;
+    }
+    const extSource = source === 'user' ? 'user' : 'official';
+    const confirmKey = extSource + ':' + id;
+    if (st.storeUninstallConfirmId !== confirmKey) {
+      st.storeUninstallConfirmId = confirmKey;
+      if (st.storeUninstallTimer) clearTimeout(st.storeUninstallTimer);
+      st.storeUninstallTimer = setTimeout(() => {
+        st.storeUninstallTimer = 0;
+        if (st.disposed) return;
+        if (st.storeUninstallConfirmId === confirmKey) {
+          st.storeUninstallConfirmId = '';
+          refreshGalleryOrDefer();
+          syncThemeNotice();
+        }
+      }, 3500);
+      refreshGalleryOrDefer();
+      syncThemeNotice();
+      return;
+    }
+    if (st.storeUninstallTimer) {
+      clearTimeout(st.storeUninstallTimer);
+      st.storeUninstallTimer = 0;
+    }
+    st.storeUninstallConfirmId = '';
+    st.storeBusyIds[confirmKey] = 'uninstalling';
+    refreshGalleryOrDefer();
+    syncThemeNotice();
+    const hadSourceCard =
+      Array.isArray(st.themes) &&
+      st.themes.some((x) => x && x.id === id && x.source === extSource);
+    const prevName = hadSourceCard ? findThemeDisplayName(id) : id;
+    callBackend('studio_store_uninstall', {
+      id,
+      source: extSource,
+      known: Object.assign({}, studioHookKeys)
+    })
+      .then((res) => {
+        delete st.storeBusyIds[confirmKey];
+        if (st.disposed) return;
+        if (res && res.catalog && Array.isArray(res.catalog.themes)) {
+          st.storeCatalog = res.catalog.themes;
+        }
+        st.storeMutationSeq = (st.storeMutationSeq || 0) + 1;
+        if (
+          st.themeSaving &&
+          (st.activeTheme === id ||
+            st.committedTheme === id ||
+            (st.settings && st.settings.config && st.settings.config.theme === id))
+        ) {
+          ++st.themeReqSeq;
+          st.themeSaving = false;
+        }
+        const savingNow = Boolean(st.pendingSaveCount > 0 || st.themeSaving);
+        st.themesSig = '';
+        let ingested = false;
+        if (typeof studioSync === 'object' && studioSync && typeof studioSync.ingestPayload === 'function') {
+          ingested = studioSync.ingestPayload(res, {
+            keepActiveTheme: Boolean(st.themeSaving),
+            preserveOptimisticConfig: savingNow,
+            resetThemeIfId: id
+          });
+        } else if (res && res.settings) {
+          applySettingsData({ ...res.settings, cursor: res.cursor || '' }, Boolean(st.themeSaving), res.themeCss, res.previewCss);
+          ingested = true;
+        }
+        if (!ingested) {
+          refreshGalleryOrDefer();
+        }
+        syncThemeNotice();
+        const restoredUnderlying =
+          extSource === 'user' &&
+          hadSourceCard &&
+          Array.isArray(st.themes) &&
+          st.themes.some((x) => x && x.id === id);
+        showToast(
+          restoredUnderlying
+            ? '已卸载自定义「' + prevName + '」，已恢复原主题'
+            : '已卸载「' + prevName + '」',
+          false
+        );
+      })
+      .catch((err) => {
+        delete st.storeBusyIds[confirmKey];
+        if (st.disposed) return;
+        refreshGalleryOrDefer();
+        syncThemeNotice();
+        showToast((err && err.message) || '卸载失败', true);
+      });
   }
 
   function syncGalleryActiveState() {
@@ -527,7 +1152,9 @@
       card.setAttribute('aria-pressed', on || queued ? 'true' : 'false');
     }
     syncThemeNotice();
+    renderStoreSection();
   }
+
 
   function isStudioThemeEnabled(data) {
     const s = data && typeof data === 'object' ? data : st.settings;
@@ -539,7 +1166,15 @@
   }
 
   function selectTheme(id) {
-    if (!id) return;
+    if (
+      !id ||
+      st.disposed ||
+      st.storeBusyIds[id] === 'uninstalling' ||
+      st.storeBusyIds['official:' + id] === 'uninstalling' ||
+      st.storeBusyIds['user:' + id] === 'uninstalling'
+    ) {
+      return;
+    }
     const prevTheme = st.committedTheme || st.activeTheme || '';
     const prevActiveTheme = st.activeTheme || '';
     const styleEl = document.getElementById('ag-theme-pack');
@@ -568,10 +1203,21 @@
     const seq = ++st.themeReqSeq;
     const saveSeq = ++st.settingsSaveSeq;
     const run = () => {
-      if (seq !== st.themeReqSeq) return;
+      if (st.disposed || seq !== st.themeReqSeq) return;
+      const storeSeq = st.storeMutationSeq || 0;
       return callBackend('studio_save_settings', { theme: id })
-        .then((data) => {
-          if (seq !== st.themeReqSeq) return;
+        .then((raw) => {
+          if (st.disposed || seq !== st.themeReqSeq) return;
+          const storeChanged = storeSeq !== (st.storeMutationSeq || 0);
+          let data = raw;
+          if (storeChanged && data && typeof data === 'object') {
+            data = Object.assign({}, data, {
+              themes: st.themes,
+              themeErrors: (st.settings && st.settings.themeErrors) || data.themeErrors,
+              cursor: ''
+            });
+            delete data.previewCss;
+          }
           const resolvedTheme =
             (data && data.config && typeof data.config.theme === 'string' && data.config.theme.trim()) || id;
           st.committedTheme = resolvedTheme;
@@ -613,7 +1259,7 @@
           }
         })
         .catch((err) => {
-          if (seq !== st.themeReqSeq) return;
+          if (st.disposed || seq !== st.themeReqSeq) return;
           const rollbackTheme = prevTheme;
           st.committedTheme = rollbackTheme;
           if (st.settings && st.settings.config) {
@@ -644,6 +1290,11 @@
         });
     };
     st.settingsSaveQueue = st.settingsSaveQueue.then(run, run).finally(() => {
-      if (seq === st.themeReqSeq) st.themeSaving = false;
+      if (seq === st.themeReqSeq) {
+        st.themeSaving = false;
+        if (!st.disposed && st.pendingSaveCount === 0 && !hasBusyStoreOps()) {
+          studioSync.refresh();
+        }
+      }
     });
   }

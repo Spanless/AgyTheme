@@ -526,15 +526,17 @@ func TestFloatingSurfaceOpenSlotsCompileAndValidate(t *testing.T) {
 
 func TestRepoForbidsPermanentDeleteCommands(t *testing.T) {
 	root := repoRoot(t)
+	osRemoveRe := regexp.MustCompile(`\bos\.Remove\s*\(`)
 	banned := []*regexp.Regexp{
 		regexp.MustCompile(`\brm\s+-[a-zA-Z]*[rf]`),
 		regexp.MustCompile(`(?i)\bRemove-Item\b`),
 		regexp.MustCompile(`\bos\.RemoveAll\s*\(`),
+		osRemoveRe,
 		regexp.MustCompile(`\bshutil\.rmtree\s*\(`),
 	}
 	scanTargets := []string{
-		"cmd", "internal", "scripts", "references",
-		"README.md", "SKILL.md", "SECURITY.md",
+		"cmd", "internal", "tools", "packs", "scripts", "references",
+		"dev.py", "README.md", "SKILL.md", "SECURITY.md",
 	}
 	for _, rel := range scanTargets {
 		target := filepath.Join(root, rel)
@@ -548,11 +550,21 @@ func TestRepoForbidsPermanentDeleteCommands(t *testing.T) {
 			}
 			data, err := os.ReadFile(p)
 			if err != nil {
+				if os.IsNotExist(err) {
+					return
+				}
 				t.Fatalf("read %s: %v", p, err)
 			}
+			if bytes.IndexByte(data, 0) >= 0 {
+				return
+			}
+			relPath, _ := filepath.Rel(root, p)
+			normRel := filepath.ToSlash(relPath)
 			for _, re := range banned {
+				if re == osRemoveRe && normRel == "internal/shared/trash_linux.go" {
+					continue
+				}
 				if re.Match(data) {
-					relPath, _ := filepath.Rel(root, p)
 					t.Errorf("%s matched forbidden permanent-delete pattern %s (must use OS Trash)", relPath, re)
 				}
 			}

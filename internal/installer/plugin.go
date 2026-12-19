@@ -80,11 +80,7 @@ func WriteMCPConfig(pluginDir, bin, dataDir string) (string, error) {
 }
 
 func RemoveMCPConfig(pluginDir string) error {
-	err := os.Remove(MCPConfigFile(pluginDir))
-	if os.IsNotExist(err) {
-		return nil
-	}
-	return err
+	return shared.MoveToTrash(MCPConfigFile(pluginDir))
 }
 
 // RefreshMCPServer asks the running Antigravity LanguageServer to restart the AgyTheme Studio MCP server.
@@ -112,7 +108,7 @@ func PluginManifest(version string) []byte {
 	m.Set("name", PluginName)
 	m.Set("displayName", "AgyTheme")
 	m.Set("version", version)
-	m.Set("description", "四套浅 / 深色主题包（宣墨 / 星空 / 印象厚涂 / 原生纯净，含 WebGL2 动态场景）、AgyTheme Studio、中文界面与实时用量统计。随 Antigravity 启动和退出，不常驻后台。")
+	m.Set("description", "四套浅 / 深色主题包（宣墨 / 星空 / 印象厚涂 / 原生纯净，含 WebGL2 动态场景）+ 拓展主题按需下载、AgyTheme Studio、中文界面与实时用量统计。随 Antigravity 启动和退出，不常驻后台。")
 	m.Set("author", map[string]any{"name": "Spanless", "url": "https://github.com/Spanless"})
 	m.Set("homepage", "https://github.com/Spanless/AgyTheme")
 	m.Set("repository", "https://github.com/Spanless/AgyTheme")
@@ -122,9 +118,9 @@ func PluginManifest(version string) []byte {
 
 const pluginReadme = `# AgyTheme
 
-Four light/dark theme packs with live WebGL2 scenes (宣墨 / 星空 / 印象厚涂 / 原生纯净), left-sidebar AgyTheme Studio, Chinese UI, and live usage telemetry for Google Antigravity.
+Four built-in light/dark theme packs with live WebGL2 scenes (宣墨 / 星空 / 印象厚涂 / 原生纯净), downloadable extension theme packs in **AgyTheme Studio**, Chinese UI, and live usage telemetry for Google Antigravity.
 
-- Themes: ` + "`washi`" + ` (default), ` + "`eclipse`" + `, ` + "`monolith`" + `, ` + "`classic`" + ` — switchable live in **AgyTheme Studio**
+- Built-in themes: ` + "`washi`" + ` (default), ` + "`eclipse`" + `, ` + "`monolith`" + `, ` + "`classic`" + ` — plus downloadable extension packs (e.g. ` + "`vangogh`" + `) in **AgyTheme Studio**
 - Skill guide: ` + "`skills/agytheme/SKILL.md`" + ` (or ` + "`SKILL.md`" + ` in release zip)
 - Install / reconfigure: ` + "`bin/agytheme install`" + ` (or ` + "`bin/agytheme-<os>-<arch> install`" + ` from release zip)
 - Verify: ` + "`bin/agytheme doctor`" + ` / ` + "`bin/agytheme verify`" + `
@@ -201,7 +197,7 @@ func syncSkillRefs(pluginDir string, refsFS fs.FS) error {
 			continue
 		}
 		if _, keep := refs[e.Name()]; !keep {
-			if err := os.Remove(filepath.Join(refsDir, e.Name())); err != nil && !os.IsNotExist(err) {
+			if err := shared.MoveToTrash(filepath.Join(refsDir, e.Name())); err != nil {
 				return err
 			}
 		}
@@ -250,7 +246,7 @@ func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
 	cleanup := true
 	defer func() {
 		if cleanup {
-			_ = os.Remove(tmp)
+			_ = shared.MoveToTrash(tmp)
 		}
 	}()
 	if _, err := f.Write(data); err != nil {

@@ -24,6 +24,7 @@ import (
 	"github.com/Spanless/AgyTheme/internal/metrics"
 	"github.com/Spanless/AgyTheme/internal/pane"
 	"github.com/Spanless/AgyTheme/internal/shared"
+	"github.com/Spanless/AgyTheme/internal/store"
 	"github.com/Spanless/AgyTheme/internal/updater"
 )
 
@@ -329,6 +330,12 @@ func waitForPidLock(pidFile string, stop <-chan os.Signal, backoffs []time.Durat
 }
 
 func Run(opts Options) {
+	if code := runDaemon(opts); code != 0 {
+		os.Exit(code)
+	}
+}
+
+func runDaemon(opts Options) int {
 	paneNote := ""
 
 	syncNow := make(chan struct{}, 1)
@@ -359,6 +366,7 @@ func Run(opts Options) {
 		paneAPI = &pane.API{
 			RootDir: opts.RootDir,
 			Source:  opts.Source,
+			Store:   store.New(store.Config{RootDir: opts.RootDir}),
 			Metrics: func(cid string) (*metrics.Payload, bool) {
 				m := mgrPtr.Load()
 				if m == nil {
@@ -384,6 +392,7 @@ func Run(opts Options) {
 				return m.SubscribeMetrics()
 			},
 		}
+		defer func() { _ = paneAPI.Close() }()
 	}
 	// Install the snapshot provider before opening the HTTP listener. A cold
 	// request may arrive before the daemon acquires its PID lock.
@@ -412,31 +421,35 @@ func Run(opts Options) {
 		mgr.LogTrim = func() { TrimLogFileIfOversized(logPath, 0, 0) }
 	}
 
-	var release func()
+	var sigs chan os.Signal
 	if !opts.Cli.RunOnce {
-		sigs := make(chan os.Signal, 1)
+		sigs = make(chan os.Signal, 1)
 		signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
+		defer signal.Stop(sigs)
+		var release func()
 		if opts.Sidecar {
-			release = WaitForPidLock(opts.Cli.Channel, sigs)
+			var ok bool
+			release, ok = waitForPidLock(PidFile(opts.Cli.Channel), sigs, []time.Duration{
+				100 * time.Millisecond,
+				200 * time.Millisecond,
+				500 * time.Millisecond,
+				1 * time.Second,
+				5 * time.Second,
+			})
+			if !ok {
+				mgr.CloseAll()
+				return 0
+			}
 		} else {
 			var lockErr error
 			release, lockErr = AcquirePidLock(opts.Cli.Channel)
 			if lockErr != nil {
 				fmt.Fprintf(os.Stderr, "[Daemon] %v\n", lockErr)
 				mgr.CloseAll()
-				os.Exit(1)
+				return 1
 			}
 		}
-		go func() {
-			<-sigs
-			if shouldTeardownOnExit(opts.Sidecar, pluginDir) {
-				mgr.TeardownAll(1500 * time.Millisecond)
-			} else {
-				mgr.CloseAll()
-			}
-			release()
-			os.Exit(0)
-		}()
+		defer release()
 	}
 	if mgr.LogTrim != nil {
 		mgr.LogTrim()
@@ -462,7 +475,10 @@ func Run(opts Options) {
 		if userDir := ctrl.UserDir(); userDir != "" {
 			_ = os.MkdirAll(userDir, 0o700)
 		}
-		stopWatch, watching = startConfigWatcher([]string{ctrl.UserDir(), opts.RootDir}, func() {
+		if storeThemesDir := ctrl.StoreThemesDir(); storeThemesDir != "" {
+			_ = os.MkdirAll(storeThemesDir, 0o700)
+		}
+		stopWatch, watching = startConfigWatcher([]string{ctrl.UserDir(), ctrl.StoreThemesDir(), opts.RootDir}, func() {
 			select {
 			case syncNow <- struct{}{}:
 			default:
@@ -474,7 +490,20 @@ func Run(opts Options) {
 	mgr.Sync()
 	if opts.Cli.RunOnce {
 		mgr.CloseAll()
-		return
+		return 0
+	}
+	shutdown := func() int {
+		if shouldTeardownOnExit(opts.Sidecar, pluginDir) {
+			mgr.TeardownAll(1500 * time.Millisecond)
+		} else {
+			mgr.CloseAll()
+		}
+		return 0
+	}
+	select {
+	case <-sigs:
+		return shutdown()
+	default:
 	}
 	if opts.Sidecar && installer.PathsEqual(installer.DefaultTargetDir(), opts.RootDir) {
 		if legacy := installer.LegacyTargetDir(); legacy != "" && shared.FileExists(legacy) {
@@ -488,7 +517,9 @@ func Run(opts Options) {
 		}
 	}
 	if upd != nil {
-		go RunAutoUpdateLoop(context.Background(), opts.RootDir, upd, 5*time.Second, UpdateCheckInterval)
+		autoCtx, cancelAuto := context.WithCancel(context.Background())
+		defer cancelAuto()
+		go RunAutoUpdateLoop(autoCtx, opts.RootDir, upd, 5*time.Second, UpdateCheckInterval)
 	}
 
 	// Watch DevToolsActivePort parent directories only while detached so Antigravity launches attach immediately without noise during normal use.
@@ -567,6 +598,8 @@ func Run(opts Options) {
 	}
 	for {
 		select {
+		case <-sigs:
+			return shutdown()
 		case <-ticker.C:
 			mgr.Sync()
 			adjustInterval()

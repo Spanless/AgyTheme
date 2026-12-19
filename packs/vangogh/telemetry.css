@@ -1,0 +1,14 @@
+/* 梵高 (vangogh) — Telemetry Dock Pigment Rim */
+
+html[data-ag-theme="vangogh"] #ag-telemetry-dock::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-image: var(--theme-dock-rule);
+  opacity: 0.92;
+  pointer-events: none;
+  z-index: 6;
+}

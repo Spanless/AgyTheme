@@ -8,10 +8,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Local `go build ./cmd/agytheme` binary at repo root
-/agytheme
-/agytheme.exe
-
 # Local optional secrets & signing certificates
 .env
 .env.*

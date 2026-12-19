@@ -22,8 +22,14 @@
           renderGallery();
         }
       }
+      if (typeof renderStoreSection === 'function') {
+        renderStoreSection();
+      }
       if (typeof renderThemeBackdropSection === 'function') {
         renderThemeBackdropSection();
+      }
+      if (typeof StatsDashboard === 'object' && StatsDashboard) {
+        StatsDashboard.onThemeChanged();
       }
     }
   }
@@ -59,6 +65,9 @@
     }
     if (styleEl && styleEl.textContent !== css) {
       styleEl.textContent = css;
+      if (typeof StatsDashboard === 'object' && StatsDashboard) {
+        StatsDashboard.onThemeChanged();
+      }
     }
   }
 
@@ -124,6 +133,7 @@
     st.themeCssPendingId = id;
     callBackend('studio_get_theme_css', { theme: id })
       .then((res) => {
+        if (st.disposed) return;
         const css = res && typeof res.css === 'string' ? res.css : typeof res === 'string' ? res : '';
         const resolved = res && typeof res.theme === 'string' && res.theme.trim() ? res.theme.trim() : id;
         if (typeof css === 'string' && css.trim() && !isHostCraftCss(css)) {
@@ -152,7 +162,7 @@
         }
       })
       .catch(() => {
-        if (seq !== st.themeCssReqSeq || st.activeTheme !== id) return;
+        if (st.disposed || seq !== st.themeCssReqSeq || st.activeTheme !== id) return;
         if (safeFallback) {
           setThemePackStyle(safeFallback);
         }
@@ -168,6 +178,17 @@
     if (st.rollbackTimer) {
       clearTimeout(st.rollbackTimer);
       st.rollbackTimer = 0;
+    }
+    const hadUninstallConfirm = Boolean(st.storeUninstallConfirmId);
+    st.storeUninstallConfirmId = '';
+    if (st.storeUninstallTimer) {
+      clearTimeout(st.storeUninstallTimer);
+      st.storeUninstallTimer = 0;
+    }
+    if (hadUninstallConfirm) {
+      st.themesSig = '';
+      st.galleryDirty = true;
+      syncThemeNotice();
     }
   }
 
@@ -188,9 +209,28 @@
   }
 
   function setTab(nextTab, skipRefresh) {
-    const tab = nextTab === 'settings' ? 'settings' : 'gallery';
+    const tab =
+      nextTab === 'settings'
+        ? 'settings'
+        : nextTab === 'stats'
+          ? 'stats'
+          : nextTab === 'changelog'
+            ? 'changelog'
+            : 'gallery';
+    const prevTab = st.tab;
     st.tab = tab;
-    if (tab !== 'gallery') StudioSceneEngine.stopHover();
+    if (prevTab !== tab) {
+      clearConfirmTimers();
+    }
+    if (tab !== 'gallery') {
+      StudioSceneEngine.stopHover();
+      if (typeof cancelLazyStoreCatalog === 'function') {
+        cancelLazyStoreCatalog();
+      }
+    }
+    if (tab !== 'stats' && typeof StatsDashboard === 'object' && StatsDashboard && typeof StatsDashboard.onTabInactive === 'function') {
+      StatsDashboard.onTabInactive();
+    }
     if (tab !== 'settings' && typeof closeBackdropPreview === 'function') {
       closeBackdropPreview(true);
     }
@@ -205,19 +245,38 @@
     }
 
     const galleryPanel = dom.galleryPanel || byId('ag-st-panel-gallery');
+    const statsPanel = dom.statsPanel || byId('ag-st-panel-stats');
     const settingsPanel = dom.settingsPanel || byId('ag-st-panel-settings');
+    const changelogPanel = dom.changelogPanel || byId('ag-st-panel-changelog');
     const onGallery = tab === 'gallery';
+    const onStats = tab === 'stats';
     const onSettings = tab === 'settings';
+    const onChangelog = tab === 'changelog';
+    const appEl = byId('ag-studio-app');
+    if (appEl) appEl.classList.toggle('is-tab-stats', onStats);
 
     if (galleryPanel) {
       galleryPanel.hidden = !onGallery;
       galleryPanel.style.display = onGallery ? '' : 'none';
       galleryPanel.classList.toggle('is-active', onGallery);
     }
+    if (statsPanel) {
+      statsPanel.hidden = !onStats;
+      statsPanel.style.display = onStats ? '' : 'none';
+      statsPanel.classList.toggle('is-active', onStats);
+    }
     if (settingsPanel) {
       settingsPanel.hidden = !onSettings;
       settingsPanel.style.display = onSettings ? '' : 'none';
       settingsPanel.classList.toggle('is-active', onSettings);
+    }
+    if (changelogPanel) {
+      changelogPanel.hidden = !onChangelog;
+      changelogPanel.style.display = onChangelog ? '' : 'none';
+      changelogPanel.classList.toggle('is-active', onChangelog);
+    }
+    if (typeof renderTopbarUpdate === 'function') {
+      renderTopbarUpdate();
     }
 
     try {
@@ -234,17 +293,34 @@
       } else {
         StudioSceneEngine.resumeQueue();
       }
+      if (st.bootReady && typeof scheduleLazyStoreCatalog === 'function') {
+        scheduleLazyStoreCatalog();
+      }
       if (!skipRefresh) {
         studioSync.refresh();
       }
     }
+    if (onStats && !skipRefresh) {
+      if (typeof StatsDashboard === 'object' && StatsDashboard) {
+        StatsDashboard.onTabActive();
+      }
+    }
     if (onSettings) {
-      clearConfirmTimers();
       try {
         renderSettings();
       } catch (e) {}
       if (!skipRefresh) {
         scheduleSafeRefresh();
+      }
+    }
+    if (onChangelog) {
+      if (typeof renderChangelogPanel === 'function') {
+        try {
+          renderChangelogPanel();
+        } catch (e) {}
+      }
+      if (!skipRefresh && typeof ensureReleasesLoaded === 'function') {
+        ensureReleasesLoaded();
       }
     }
   }
@@ -296,6 +372,12 @@
       }
       notice.hidden = !(themeOff || (st.settingsLoaded && cdpDisconnected));
     }
+    const cjsNotice = dom.customJsNotice || byId('ag-st-customjs-notice');
+    if (cjsNotice) {
+      const customJsOff = Boolean(s && s.config && s.config.modules && s.config.modules.customJs === false);
+      const hasBlocked = Array.isArray(st.themes) && st.themes.some((t) => t && t.hasBlockedScene);
+      cjsNotice.hidden = !(st.settingsLoaded && customJsOff && hasBlocked);
+    }
     const errBanner = dom.themeErrorsBanner || byId('ag-st-theme-errors');
     if (errBanner) {
       const errs = s && Array.isArray(s.themeErrors) ? s.themeErrors : [];
@@ -304,15 +386,41 @@
       } else {
         errBanner.hidden = false;
         if (dom.themeErrorsTitle) {
-          dom.themeErrorsTitle.textContent =
-            errs.length === 1 ? '1 个自定义主题加载失败' : errs.length + ' 个自定义主题加载失败';
+          const noun = resolveThemeErrorsNoun(errs);
+          dom.themeErrorsTitle.textContent = errs.length + ' 个' + noun + '加载失败';
         }
         if (dom.themeErrorsList) {
           clearChildren(dom.themeErrorsList);
           for (let i = 0; i < errs.length; i++) {
             const item = errs[i] || {};
-            const line = (item.id ? String(item.id) + '：' : '') + (item.error ? String(item.error) : '格式无效');
-            dom.themeErrorsList.appendChild(createEl('div', 'ag-st-notice-item', line));
+            const errId = item.id ? String(item.id).trim() : '';
+            const errSrc = item.source === 'user' || item.source === 'official' ? item.source : '';
+            const line = (errId ? errId + '：' : '') + (item.error ? String(item.error) : '格式无效');
+            const canRm =
+              Boolean(errSrc) &&
+              /^[a-z0-9][a-z0-9_-]{0,63}$/.test(errId) &&
+              typeof requestUninstallExternalTheme === 'function';
+            if (!canRm) {
+              dom.themeErrorsList.appendChild(createEl('div', 'ag-st-notice-item', line));
+              continue;
+            }
+            const row = createEl('div', 'ag-st-notice-item has-action');
+            row.appendChild(createEl('span', 'ag-st-notice-text', line));
+            const confirmKey = errSrc + ':' + errId;
+            const busy = st.storeBusyIds[confirmKey] || '';
+            const confirming = st.storeUninstallConfirmId === confirmKey;
+            const rmBtn = createEl(
+              'button',
+              'ag-st-text-btn is-inline-rm' + (confirming ? ' is-confirm' : ''),
+              busy === 'uninstalling' ? '卸载中…' : confirming ? '确认卸载' : '卸载'
+            );
+            rmBtn.type = 'button';
+            rmBtn.disabled = Boolean(busy);
+            rmBtn.addEventListener('click', () => {
+              requestUninstallExternalTheme(errId, errSrc);
+            });
+            row.appendChild(rmBtn);
+            dom.themeErrorsList.appendChild(row);
           }
         }
       }
@@ -582,6 +690,13 @@
     tabGallery.setAttribute('aria-controls', 'ag-st-panel-gallery');
     tabGallery.appendChild(createEl('span', '', '主题'));
 
+    const tabStats = createEl('button', 'ag-st-tab');
+    tabStats.type = 'button';
+    tabStats.setAttribute('role', 'tab');
+    tabStats.setAttribute('data-tab', 'stats');
+    tabStats.setAttribute('aria-controls', 'ag-st-panel-stats');
+    tabStats.appendChild(createEl('span', '', '统计'));
+
     const tabSettings = createEl('button', 'ag-st-tab');
     tabSettings.type = 'button';
     tabSettings.setAttribute('role', 'tab');
@@ -592,10 +707,22 @@
     updDot.id = 'ag-st-upd-dot';
     tabSettings.appendChild(updDot);
 
+    const tabChangelog = createEl('button', 'ag-st-tab');
+    tabChangelog.type = 'button';
+    tabChangelog.setAttribute('role', 'tab');
+    tabChangelog.setAttribute('data-tab', 'changelog');
+    tabChangelog.setAttribute('aria-controls', 'ag-st-panel-changelog');
+    tabChangelog.appendChild(createEl('span', '', '更新日志'));
+
     tabs.appendChild(tabGallery);
+    tabs.appendChild(tabStats);
     tabs.appendChild(tabSettings);
+    tabs.appendChild(tabChangelog);
 
     topInner.appendChild(tabs);
+    if (typeof mountTopbarRight === 'function') {
+      mountTopbarRight(topInner);
+    }
     topbar.appendChild(topInner);
 
     const scroller = createEl('div', 'ag-st-scroll');
@@ -624,24 +751,79 @@
     themeErrorsBanner.id = 'ag-st-theme-errors';
     themeErrorsBanner.setAttribute('role', 'alert');
     themeErrorsBanner.hidden = true;
-    const themeErrorsBody = createEl('div', 'ag-st-notice-body');
+    const themeErrorsHead = createEl('div', 'ag-st-notice-head');
     const themeErrorsTitle = createEl('div', 'ag-st-notice-title', '');
-    const themeErrorsList = createEl('div', 'ag-st-notice-list');
-    themeErrorsBody.appendChild(themeErrorsTitle);
-    themeErrorsBody.appendChild(themeErrorsList);
     const themeErrorsDirBtn = createEl('button', 'ag-st-text-btn', '打开主题目录');
     themeErrorsDirBtn.id = 'ag-st-errors-dir-btn';
     themeErrorsDirBtn.type = 'button';
-    themeErrorsBanner.appendChild(themeErrorsBody);
-    themeErrorsBanner.appendChild(themeErrorsDirBtn);
+    themeErrorsHead.appendChild(themeErrorsTitle);
+    themeErrorsHead.appendChild(themeErrorsDirBtn);
+    const themeErrorsList = createEl('div', 'ag-st-notice-list');
+    themeErrorsBanner.appendChild(themeErrorsHead);
+    themeErrorsBanner.appendChild(themeErrorsList);
     galleryPanel.appendChild(themeErrorsBanner);
+
+    const customJsNotice = createEl('div', 'ag-st-notice');
+    customJsNotice.id = 'ag-st-customjs-notice';
+    customJsNotice.hidden = true;
+    const customJsNoticeText = createEl(
+      'span',
+      '',
+      '「自定义脚本」当前已关闭，已安装的拓展主题仅生效配色，动态背景暂未启用'
+    );
+    customJsNotice.appendChild(customJsNoticeText);
+    const customJsEnableBtn = createEl('button', 'ag-st-text-btn', '开启自定义脚本');
+    customJsEnableBtn.id = 'ag-st-customjs-enable-btn';
+    customJsEnableBtn.type = 'button';
+    customJsNotice.appendChild(customJsEnableBtn);
+    galleryPanel.appendChild(customJsNotice);
 
     const grid = createEl('div', 'ag-st-grid');
     grid.id = 'ag-st-grid';
     renderGalleryLoading(grid);
     galleryPanel.appendChild(grid);
 
-    // Panel 2: Control Panel Settings
+    // Extension Theme Store section (async GitHub Release catalog, isolated from built-ins & user/themes)
+    const storeSec = createEl('section', 'ag-st-store-sec');
+    storeSec.id = 'ag-st-store-sec';
+    storeSec.setAttribute('aria-label', '拓展主题');
+
+    const storeHead = createEl('div', 'ag-st-store-head');
+    const storeHeadLeft = createEl('div', 'ag-st-store-head-left');
+    storeHeadLeft.appendChild(createEl('h2', 'ag-st-store-title', '拓展主题'));
+    const storeSummary = createEl('span', 'ag-st-store-summary', '按需下载');
+    storeSummary.id = 'ag-st-store-summary';
+    storeHeadLeft.appendChild(storeSummary);
+    storeHead.appendChild(storeHeadLeft);
+
+    const storeRefreshBtn = createEl('button', 'ag-st-store-refresh', '刷新');
+    storeRefreshBtn.id = 'ag-st-store-refresh';
+    storeRefreshBtn.type = 'button';
+    storeRefreshBtn.setAttribute('aria-busy', 'false');
+    storeHead.appendChild(storeRefreshBtn);
+    storeSec.appendChild(storeHead);
+
+    const storeStatus = createEl('div', 'ag-st-store-status');
+    storeStatus.id = 'ag-st-store-status';
+    storeStatus.setAttribute('role', 'status');
+    storeStatus.setAttribute('aria-live', 'polite');
+    storeStatus.hidden = true;
+    storeSec.appendChild(storeStatus);
+
+    const storeGrid = createEl('div', 'ag-st-grid ag-st-store-grid');
+    storeGrid.id = 'ag-st-store-grid';
+    storeSec.appendChild(storeGrid);
+
+    galleryPanel.appendChild(storeSec);
+
+    // Panel 2: Token Usage Statistics Dashboard
+    const statsPanel = createEl('section', 'ag-st-panel');
+    statsPanel.id = 'ag-st-panel-stats';
+    statsPanel.setAttribute('role', 'tabpanel');
+    statsPanel.setAttribute('aria-label', '统计');
+    statsPanel.hidden = true;
+
+    // Panel 3: Control Panel Settings
     const settingsPanel = createEl('section', 'ag-st-panel');
     settingsPanel.id = 'ag-st-panel-settings';
     settingsPanel.setAttribute('role', 'tabpanel');
@@ -1213,8 +1395,16 @@
     setGrid.appendChild(secSys);
     settingsPanel.appendChild(setGrid);
 
+    const changelogPanel = createEl('section', 'ag-st-panel');
+    changelogPanel.id = 'ag-st-panel-changelog';
+    changelogPanel.setAttribute('role', 'tabpanel');
+    changelogPanel.setAttribute('aria-label', '更新日志');
+    changelogPanel.hidden = true;
+
     main.appendChild(galleryPanel);
+    main.appendChild(statsPanel);
     main.appendChild(settingsPanel);
+    main.appendChild(changelogPanel);
     scroller.appendChild(main);
 
     // Floating Large Real-Time Backdrop Preview Card (GPU-identical PRESENT_FS compositor + mini Chat UI)
@@ -1342,10 +1532,13 @@
     app.appendChild(topbar);
     app.appendChild(scroller);
     app.appendChild(previewCard);
+    if (typeof mountUpdateModal === 'function') {
+      mountUpdateModal(app);
+    }
     app.appendChild(toast);
     document.body.appendChild(app);
 
-    dom.tabBtns = [tabGallery, tabSettings];
+    dom.tabBtns = [tabGallery, tabStats, tabSettings, tabChangelog];
     dom.themeNotice = themeNotice;
     dom.themeNoticeText = themeNoticeText;
     dom.themeErrorsBanner = themeErrorsBanner;
@@ -1353,7 +1546,9 @@
     dom.themeErrorsList = themeErrorsList;
     dom.themeErrorsDirBtn = themeErrorsDirBtn;
     dom.galleryPanel = galleryPanel;
+    dom.statsPanel = statsPanel;
     dom.settingsPanel = settingsPanel;
+    dom.changelogPanel = changelogPanel;
     dom.secTheme = secTheme;
     dom.themeSecTitle = themeSecTitle;
     dom.themePreviewBtn = themePreviewBtn;
@@ -1382,6 +1577,13 @@
     dom.secMods = secMods;
     dom.scroller = scroller;
     dom.grid = grid;
+    dom.customJsNotice = customJsNotice;
+    dom.customJsEnableBtn = customJsEnableBtn;
+    dom.storeSec = storeSec;
+    dom.storeSummary = storeSummary;
+    dom.storeStatus = storeStatus;
+    dom.storeGrid = storeGrid;
+    dom.storeRefreshBtn = storeRefreshBtn;
     dom.segRows = [];
     document.querySelectorAll('[data-set-seg]').forEach((seg) => {
       dom.segRows.push({
@@ -1438,6 +1640,12 @@
     dom.dirNote = dirNote;
     dom.toastEl = toast;
 
+    if (typeof StatsDashboard === 'object' && StatsDashboard) {
+      StatsDashboard.mount(statsPanel);
+    }
+    if (typeof mountChangelogPanel === 'function') {
+      mountChangelogPanel(changelogPanel);
+    }
     bindEvents();
     renderSettings();
   }

@@ -17,17 +17,26 @@ import (
 
 // Copies of a Source share successful snapshots for this process only.
 type themeSession struct {
-	mu   sync.Mutex
-	dir  string
-	good map[string]ThemePack
+	mu        sync.Mutex
+	dir       string
+	good      map[string]ThemePack
+	storeDir  string
+	storeGood map[string]ThemePack
 }
 
 type Source struct {
-	session       *themeSession
-	FS            fs.FS
-	Dir           string
-	UserThemesDir string
-	DisableUserJS bool
+	session        *themeSession
+	FS             fs.FS
+	Dir            string
+	StoreThemesDir string
+	UserThemesDir  string
+	DisableUserJS  bool
+}
+
+// WithStoreThemes returns a shallow copy of Source that overlays downloaded official themes from dir.
+func (s Source) WithStoreThemes(dir string) Source {
+	s.StoreThemesDir = strings.TrimSpace(dir)
+	return s
 }
 
 // WithUserThemes returns a shallow copy of Source that overlays drop-in themes from dir.
@@ -37,12 +46,16 @@ func (s Source) WithUserThemes(dir string, disableUserJS bool) Source {
 	return s
 }
 
+func (s Source) hasStoreThemesDir() bool {
+	return strings.TrimSpace(s.StoreThemesDir) != ""
+}
+
 func (s Source) hasUserThemesDir() bool {
 	return strings.TrimSpace(s.UserThemesDir) != ""
 }
 
 func (s Source) isEmbeddedThemesOnly() bool {
-	return s.isEmbedded() && !s.hasUserThemesDir()
+	return s.isEmbedded() && !s.hasUserThemesDir() && !s.hasStoreThemesDir()
 }
 
 var (
@@ -156,14 +169,25 @@ func (s Source) sig(names []string) string {
 			parts = append(parts, fileSig(filepath.Join(s.Dir, filepath.FromSlash(n))))
 		}
 	}
+	if s.hasStoreThemesDir() {
+		parts = append(parts, "st:"+s.externalThemesSig(s.StoreThemesDir))
+	}
 	if s.hasUserThemesDir() {
-		parts = append(parts, "ut:"+s.userThemesSig())
+		parts = append(parts, "ut:"+s.externalThemesSig(s.UserThemesDir))
 	}
 	return strings.Join(parts, "|")
 }
 
 func (s Source) userThemesSig() string {
-	dir := strings.TrimSpace(s.UserThemesDir)
+	return s.externalThemesSig(s.UserThemesDir)
+}
+
+func (s Source) storeThemesSig() string {
+	return s.externalThemesSig(s.StoreThemesDir)
+}
+
+func (s Source) externalThemesSig(rawDir string) string {
+	dir := strings.TrimSpace(rawDir)
 	if dir == "" {
 		return ""
 	}

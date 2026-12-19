@@ -4,8 +4,9 @@ Issues and pull requests are welcome in English or Chinese.
 
 - **Branches**:
   - `dev` is the default integration branch. Branch off `dev` (e.g. `feat/*`, `fix/*`, `docs/*`) and open PRs targeting `dev` (squash-merged; CI checks run automatically).
-  - `master` is the release branch and only accepts merge PRs from `dev`. Merging `dev` into `master` automatically builds and publishes the 3 platform zips (`darwin-universal`, `windows-universal`, `linux-universal`) + `SHA256SUMS` as a GitHub Release `vX.Y.Z`.
-  - No direct or force pushes to `dev` or `master`.
+  - `master` is the app binary release branch and only accepts merge PRs from `dev`. Merging `dev` into `master` automatically builds and publishes the 3 platform zips (`darwin-universal`, `windows-universal`, `linux-universal`) + `SHA256SUMS` as a GitHub Release `vX.Y.Z`.
+  - `themes` is the dedicated peer distribution branch for downloadable extension theme packs under `packs/`, completely decoupled from `master` and `assets.go`. PRs targeting `themes` require both `ci` and `themes-gate`; merging to `themes` selectively packages targeted packs and updates the rolling `themes-catalog` GitHub Release (`--latest=false`).
+  - No direct or force pushes to `dev`, `master`, or `themes`.
 - **Commits & PR titles**: Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat|fix|perf|refactor|docs|test|build|chore(scope): summary`).
 - **Zero-config local toolchain** (Python 3.10+ stdlib only, Go, optional Node.js):
 
@@ -15,9 +16,20 @@ python dev.py check --changed   # Static hygiene, JSON/JS/Python syntax, ruleset
 python dev.py test              # Go vet, Go tests, Node behavioral tests
 python dev.py ci                # Full local CI (includes cross-OS go vet)
 python dev.py package --no-sign # Rehearse 3-platform zip packaging locally
+python dev.py check-themes      # Verify packs/, packs/release.json, SemVer bumps & targets
+python dev.py package-themes    # Rehearse extension theme pack zips + themes-catalog.json
 ```
 
 - Enable opt-in local Git hooks with `git config core.hooksPath .githooks`.
-- Release preparation (maintainers): bump `var Version` in `assets.go` on `dev`, verify `python dev.py check --version` prints `VERSION_OK`, then open a merge PR `dev` -> `master`.
+- **Changelog & release notes standard (`CHANGELOG.md`)**:
+  - Root [CHANGELOG.md](CHANGELOG.md) (`# Changelog / 更新日志`) is mandatory and embedded into the binary; `python dev.py check --version` enforces it and `python dev.py release` publishes `--notes-file` extracted directly from `## [X.Y.Z]` (never falling back to `--generate-notes` or raw GitHub `## What's Changed` / `**Full Changelog**:` dumps).
+  - Use `## [X.Y.Z] - YYYY-MM-DD` version headings (leave no pending items under `## [Unreleased]` when releasing) and bilingual category headings: `### 新增 / Added`, `### 修复 / Fixed` (plus `### 调整 / Changed` or `### 移除 / Removed` only when needed).
+  - Write each bullet as a concise Chinese + English two-line pair stating **only** user-visible additions or fixes in plain, crisp sentences—no internal technical jargon, no architectural implementation explanations, and no marketing or self-praise adjectives:
+    ```markdown
+    - 简短一句话说明新增了什么功能或修复了什么问题
+      Concise one-sentence summary of what was added or fixed.
+    ```
+- App release preparation (maintainers): add the `## [X.Y.Z] - YYYY-MM-DD` bilingual section in `CHANGELOG.md`, bump `var Version` in `assets.go` on `dev`, verify `python dev.py check --version` prints `VERSION_OK`, then open a merge PR `dev` -> `master`.
+- Extension theme release (maintainers): bump `packs/<id>/theme.json` `version` + `packs/release.json` (`packages` and `targets`), verify `python dev.py check-themes --base origin/themes` passes, then open a PR targeting `themes`.
 - Security vulnerabilities must be reported privately via [SECURITY.md](SECURITY.md).
 - By submitting a pull request you agree to license your contribution under the [MIT License](LICENSE).
