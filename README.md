@@ -40,10 +40,11 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（统一主题引�
 
 ## 交互与统计
 
-- **AgyTheme Studio（官方 MCP App）**：通过 `mcp_config.json` 注册为 Antigravity 左侧边栏官方 `global` 入口「AgyTheme」（由 `agytheme mcp` 承载，不依赖 CDP 注入，未连调试端口或关闭 `modules.theme` 时同样可用），分为三栏：
+- **AgyTheme Studio（官方 MCP App）**：通过 `mcp_config.json` 注册为 Antigravity 左侧边栏官方 `global` 入口「AgyTheme」（由 `agytheme mcp` 承载，不依赖 CDP 注入，未连调试端口或关闭 `modules.theme` 时同样可用），顶栏右侧集成当前版本标识、新版本被动提示与更新说明弹窗及手动「检查更新」按钮，分为四栏：
   - **主题** 支持预览内置、官方扩展（`store/themes/`）与个人外置（`user/themes/`）主题的 WebGL2 场景，单独切换每张卡片的浅色和深色；进入本页时按需懒加载官方扩展主题清单（配手动「刷新」按钮、一键安装/升级/两步确认卸载）。展廊顶部显示加载错误，支持直接打开主题目录。
   - **统计**：只读增量扫描本机 Antigravity 历史对话并在插件数据目录 `<data>/data/token-usage.db` 维护汇总缓存，提供三项核心指标（消耗总量 / 折合费用 / 缓存命中率）、按模型/构成双视角趋势图（拖拽放大与双击复位）、模型消耗排行（含趋势微图与悬停明细卡片）、四色 Token 构成与效率及 52 周活跃日历；模型费率内置并在首次使用时自动释出至 `<data>/user/models.json` 供自由编辑并热重载重算。
   - **设置**：集中管理顶部统一「启动与开关」控制（总开关同步控制宿主与用量统计 Dock 主题样式、自动重启与带参数快捷方式）、**当前主题**（按主题独立配置动态渲染与鼠标交互、对话背景透出方式 `关闭 / 全区模糊 / 边缘渐透 / 通透沉浸`、顶栏/正文/两侧留白透明度与模糊滑块、宣墨「对话区隐藏诗词」及悬浮实时 GPU 预览窗）、**显示**（状态栏精简 / 详细、缓存口径单步 / 整场、场景分辨率与画质）、**功能**（全部 6 个已安装模块热启停：`theme`、`i18n`、`metrics`、`zoomShortcuts`、`customCss`、`customJs`——其中 `customJs` 同时门控 Host 与 Studio 的官方扩展及个人外置 `hook.js`）与**系统**（静默更新开关、在线检查与一键更新、版本回滚、CDP 连接检测、配置与主题目录一键打开及外置主题校验错误提示）。
+  - **更新日志**：按需拉取并本地缓存（`<data>/cache/releases.json`）GitHub Releases 版本历史，与编译期内嵌的 `CHANGELOG.md` 合并展示中英对照版本更新日志，支持离线回退与一键在线升级。
 
 ![AgyTheme Studio 主题展廊与控制设置](assets/studio.png)
 
@@ -76,7 +77,7 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（统一主题引�
 查看 https://github.com/Spanless/AgyTheme ，按照项目说明结合我的需求进行选择性安装。
 ```
 
-如只需部分功能可追加说明（例如「仅安装中文界面与用量统计」）；安装后可通过左侧边栏 AgyTheme Studio「设置」页、`agytheme update` 或开启 `autoUpdate` 在线升级，个人配置会自动保留。
+如只需部分功能可追加说明（例如「仅安装中文界面与用量统计」）；安装后可通过左侧边栏 AgyTheme Studio（顶栏「检查更新」/ 新版本弹窗、「更新日志」或「设置」页）、`agytheme update` 或开启 `autoUpdate` 在线升级，个人配置会自动保留。
 
 <details>
 <summary>手动下载安装（离线或命令行）</summary>
@@ -149,7 +150,7 @@ agytheme\bin\agytheme-windows-amd64.exe install
 | `agytheme install [--only <list>] [--without <list>]` | 安装或按需重配插件、Sidecar、`mcp_config.json` 与功能模块（支持 `--channel`、`--preset`、`--with-launcher`、`--legacy-argv`、`--sync-user` 等；默认不改动系统原有快捷方式与 `argv.json`，可在 Studio 设置按需创建带参数快捷方式或开启自动重启） |
 | `agytheme doctor` / `agytheme verify [--safe-mode]` | 检查安装、Sidecar、MCP 与注入状态，或执行单次注入校验（`--safe-mode` 忽略 `user/` 与 `store/themes/` 扩展内容） |
 | `agytheme update [--check]` / `agytheme rollback` | 检查并在线升级 GitHub 最新版本（自动校验 SHA-256），或回退到上一版本 |
-| `agytheme uninstall [--purge]` | 停止 sidecar、清理 `mcp_config.json`、内存恢复原界面、移除独立快捷方式与历史 `argv.json`/快捷方式残留、清理日志/锁/统计缓存/状态/商城缓存与插件目录（默认保留 `user/` 与已安装的 `store/themes/`，`--purge` 连同整个数据目录一并删除） |
+| `agytheme uninstall [--purge]` | 停止 sidecar、清理 `mcp_config.json`、内存恢复原界面、移除独立快捷方式与历史 `argv.json`/快捷方式残留、清理日志/锁/统计缓存/状态/更新日志缓存（`cache/`）/商城缓存（`store/cache/`）与插件目录（默认保留 `user/` 与已安装的 `store/themes/`，`--purge` 连同整个数据目录一并删除） |
 | `agytheme version` | 输出当前版本号（别名 `--version` / `-v`） |
 
 插件启停：`agy plugin disable agytheme` / `agy plugin enable agytheme`。
@@ -158,10 +159,10 @@ agytheme\bin\agytheme-windows-amd64.exe install
 
 ```text
 cmd/agytheme/       模块化 CLI 命令（入口、daemon/sidecar/mcp、install/update/rollback/uninstall、doctor/verify）
-internal/           Bundle（开放槽位 palette 校验/编译器、traits 引擎、三层主题加载器与分阶段 CDP）、Store（官方扩展主题清单缓存、SHA-256 校验安装与回退）、Tokens（本地历史对话只读增量统计）、Daemon（三平台监听 user/、user/themes/ 与 store/themes/）、CDP、ConnectRPC、MCP App（18 工具）、Sidecar Pane、更新与安装器（Go）
+internal/           Bundle（开放槽位 palette 校验/编译器、traits 引擎、三层主题加载器与分阶段 CDP）、Store（官方扩展主题清单缓存、SHA-256 校验安装与回退）、Tokens（本地历史对话只读增量统计）、Daemon（三平台监听 user/、user/themes/ 与 store/themes/）、CDP、ConnectRPC、MCP App（19 工具）、Sidecar Pane、更新与安装器（Go）
 core/runtime/       页面注入脚本、adoptedStyleSheets 管理与 Worker OffscreenCanvas Layer-0 三阶段 GPU 合成/场景引擎
 core/pane/          侧边栏「用量统计」AUX_PANE 页面脚本与全变量化样式
-core/studio/        AgyTheme Studio MCP App 模块化样式与脚本（状态、WebGL2 预览、画廊与按需懒加载主题商城、统计、设置、启动）
+core/studio/        AgyTheme Studio MCP App 模块化样式与脚本（状态、WebGL2 预览、画廊与按需懒加载主题商城、统计、设置、顶栏版本更新提示弹窗与更新日志、启动）
 core/styles/        全端无边框色块骨架（含 @scope 弹窗/控件与 Portal 浮层）、Layer-1 透明画透层、双色掩码图标引擎与遥测样式
 core/themes/        四套内置主题包（washi / eclipse / monolith / classic）
 packs/              官方扩展主题包源码（如 vangogh）与显式发版清单 packs/release.json
@@ -170,6 +171,7 @@ schemas/            主题契约 JSON Schema（theme.schema.json / palette.schem
 user/               默认配置模板
 references/         运行时定制、外置/官方扩展主题开发与排障参考手册
 tools/              devtool 统一 CI/打包/发版工具链与官方扩展主题离线资产构建管线（如 tools/vangogh/）
+CHANGELOG.md        精简中英对照版本更新日志（编译期内嵌并作为 GitHub Release 说明唯一来源）
 dev.py              纯 Python 3 标准库统一开发、CI、三端二进制打包与官方主题包发版入口
 ```
 
@@ -195,7 +197,7 @@ go build -o ./agytheme ./cmd/agytheme
 分支治理与自动发版（详见 [CONTRIBUTING.md](CONTRIBUTING.md)）：
 
 - **`dev`（默认分支）**：日常开发与 PR 集成；从 `dev` 拉特性分支提 PR（squash 合并），自动运行 `ci` 检查。
-- **`master`（主程序发版分支）**：仅接受来自 `dev` 的 merge PR；发版前在 `dev` 更新 `assets.go` 中的 `Version` 并确认 `python dev.py check --version` 通过，合并到 `master` 后由 GitHub Actions 自动并行编译 6 端二进制、打包三端压缩包（`darwin-universal` / `windows-universal` / `linux-universal`）与 `SHA256SUMS` 并原子发布 GitHub Release `vX.Y.Z`。
+- **`master`（主程序发版分支）**：仅接受来自 `dev` 的 merge PR；发版前在 `dev` 的 `CHANGELOG.md` 中补齐精简中英对照的 `## [X.Y.Z] - YYYY-MM-DD` 章节、更新 `assets.go` 中的 `Version` 并确认 `python dev.py check --version` 通过，合并到 `master` 后由 GitHub Actions 自动并行编译 6 端二进制、打包三端压缩包（`darwin-universal` / `windows-universal` / `linux-universal`）与 `SHA256SUMS`，直接从 `CHANGELOG.md` 提取对应版本说明（`--notes-file`，绝不使用未经整理的 GitHub 自动生成提交/PR 列表）原子发布 GitHub Release `vX.Y.Z`。
 - **`themes`（官方扩展主题独立分发分支，与 `master` 平级解耦）**：受 `themes-branch` 规则集保护（强制 PR + `ci` 与 `themes-gate` 状态检查，完全不耦合 `assets.go` 版本号）；当 `packs/<id>/` 有改动时，`check-themes --base origin/themes` 自动强制校验该包 `theme.json` SemVer 递增且显式列入 `packs/release.json` 的 `targets`，合并至 `themes` 后仅增量打包并上传目标主题 zip，滚动更新 `themes-catalog` Release（`--latest=false`，隔离主程序 `/releases/latest`）并自动清理旧版 zip。
 - 可选 Windows Authenticode 签名：在 GitHub `release` 环境或本地 `.env`（见 [.env.example](.env.example)）配置 `WINDOWS_SIGN_PFX_BASE64` / `WINDOWS_SIGN_PFX_PASSWORD` / `WINDOWS_SIGN_TIMESTAMP_URL`；未配置时自动以无签名发布，零强制外部依赖。
 - 修改现有主题或新增主题包的端到端流程见 [references/theme-authoring.md](references/theme-authoring.md)。

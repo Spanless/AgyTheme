@@ -345,7 +345,10 @@
     const idxLabel = (index + 1 < 10 ? '0' : '') + (index + 1);
     idxWrap.appendChild(createEl('span', 'ag-st-card-idx', idxLabel));
     if (t && t.source === 'official') {
-      idxWrap.appendChild(createEl('span', 'ag-st-card-source is-official', '官方扩展'));
+      const ver = t.version ? String(t.version).trim().replace(/^v/i, '') : '';
+      idxWrap.appendChild(
+        createEl('span', 'ag-st-card-source is-official', '官方扩展' + (ver ? ' · v' + ver : ''))
+      );
     } else if (t && t.source === 'user') {
       idxWrap.appendChild(createEl('span', 'ag-st-card-source', '自定义'));
     }
@@ -803,17 +806,23 @@
     const downloadable = catalog.filter(
       (item) => item && item.id && item.status !== 'builtin' && !installedIds[item.id]
     );
+    const updatableCount = catalog.filter((item) => item && item.status === 'update_available').length;
 
     if (summaryEl) {
       if (st.storeLoading) {
         summaryEl.textContent = st.storeLoaded ? '正在刷新官方扩展清单…' : '正在获取官方扩展清单…';
       } else if (downloadable.length > 0) {
         summaryEl.textContent =
-          downloadable.length + (st.storeStale ? ' 款可下载（缓存清单）' : ' 款可下载');
+          downloadable.length +
+          ' 款可下载' +
+          (updatableCount > 0 ? ' · ' + updatableCount + ' 款可更新' : '') +
+          (st.storeStale ? ' · 离线' : '');
       } else if (st.storeLoaded && catalog.length > 0) {
-        summaryEl.textContent = st.storeStale
-          ? '全部官方扩展主题均已安装（缓存清单）'
-          : '全部官方扩展主题均已安装';
+        if (updatableCount > 0) {
+          summaryEl.textContent = updatableCount + ' 款已安装主题可更新' + (st.storeStale ? ' · 离线' : '');
+        } else {
+          summaryEl.textContent = '全部官方扩展主题均已安装' + (st.storeStale ? ' · 离线' : '');
+        }
       } else if (st.storeLoaded) {
         summaryEl.textContent = '当前暂无可下载的官方扩展主题';
       } else if (st.storeError) {
@@ -832,7 +841,7 @@
       statusEl.appendChild(createEl('span', '', '正在获取官方扩展主题…'));
     } else if (st.storeStale && st.storeError) {
       statusEl.hidden = false;
-      statusEl.appendChild(createEl('span', '', '当前显示本地缓存清单（' + st.storeError + '）'));
+      statusEl.appendChild(createEl('span', '', '当前处于离线缓存模式'));
       const retryBtn = createEl('button', 'ag-st-text-btn', '重试');
       retryBtn.type = 'button';
       retryBtn.addEventListener('click', () => loadStoreCatalog(true));

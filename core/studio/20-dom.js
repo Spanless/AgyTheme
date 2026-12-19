@@ -208,7 +208,14 @@
   }
 
   function setTab(nextTab, skipRefresh) {
-    const tab = nextTab === 'settings' ? 'settings' : nextTab === 'stats' ? 'stats' : 'gallery';
+    const tab =
+      nextTab === 'settings'
+        ? 'settings'
+        : nextTab === 'stats'
+          ? 'stats'
+          : nextTab === 'changelog'
+            ? 'changelog'
+            : 'gallery';
     const prevTab = st.tab;
     st.tab = tab;
     if (prevTab !== tab) {
@@ -239,9 +246,11 @@
     const galleryPanel = dom.galleryPanel || byId('ag-st-panel-gallery');
     const statsPanel = dom.statsPanel || byId('ag-st-panel-stats');
     const settingsPanel = dom.settingsPanel || byId('ag-st-panel-settings');
+    const changelogPanel = dom.changelogPanel || byId('ag-st-panel-changelog');
     const onGallery = tab === 'gallery';
     const onStats = tab === 'stats';
     const onSettings = tab === 'settings';
+    const onChangelog = tab === 'changelog';
     const appEl = byId('ag-studio-app');
     if (appEl) appEl.classList.toggle('is-tab-stats', onStats);
 
@@ -259,6 +268,14 @@
       settingsPanel.hidden = !onSettings;
       settingsPanel.style.display = onSettings ? '' : 'none';
       settingsPanel.classList.toggle('is-active', onSettings);
+    }
+    if (changelogPanel) {
+      changelogPanel.hidden = !onChangelog;
+      changelogPanel.style.display = onChangelog ? '' : 'none';
+      changelogPanel.classList.toggle('is-active', onChangelog);
+    }
+    if (typeof renderTopbarUpdate === 'function') {
+      renderTopbarUpdate();
     }
 
     try {
@@ -293,6 +310,16 @@
       } catch (e) {}
       if (!skipRefresh) {
         scheduleSafeRefresh();
+      }
+    }
+    if (onChangelog) {
+      if (typeof renderChangelogPanel === 'function') {
+        try {
+          renderChangelogPanel();
+        } catch (e) {}
+      }
+      if (!skipRefresh && typeof ensureReleasesLoaded === 'function') {
+        ensureReleasesLoaded();
       }
     }
   }
@@ -653,11 +680,22 @@
     updDot.id = 'ag-st-upd-dot';
     tabSettings.appendChild(updDot);
 
+    const tabChangelog = createEl('button', 'ag-st-tab');
+    tabChangelog.type = 'button';
+    tabChangelog.setAttribute('role', 'tab');
+    tabChangelog.setAttribute('data-tab', 'changelog');
+    tabChangelog.setAttribute('aria-controls', 'ag-st-panel-changelog');
+    tabChangelog.appendChild(createEl('span', '', '更新日志'));
+
     tabs.appendChild(tabGallery);
     tabs.appendChild(tabStats);
     tabs.appendChild(tabSettings);
+    tabs.appendChild(tabChangelog);
 
     topInner.appendChild(tabs);
+    if (typeof mountTopbarRight === 'function') {
+      mountTopbarRight(topInner);
+    }
     topbar.appendChild(topInner);
 
     const scroller = createEl('div', 'ag-st-scroll');
@@ -1330,9 +1368,16 @@
     setGrid.appendChild(secSys);
     settingsPanel.appendChild(setGrid);
 
+    const changelogPanel = createEl('section', 'ag-st-panel');
+    changelogPanel.id = 'ag-st-panel-changelog';
+    changelogPanel.setAttribute('role', 'tabpanel');
+    changelogPanel.setAttribute('aria-label', '更新日志');
+    changelogPanel.hidden = true;
+
     main.appendChild(galleryPanel);
     main.appendChild(statsPanel);
     main.appendChild(settingsPanel);
+    main.appendChild(changelogPanel);
     scroller.appendChild(main);
 
     // Floating Large Real-Time Backdrop Preview Card (GPU-identical PRESENT_FS compositor + mini Chat UI)
@@ -1460,10 +1505,13 @@
     app.appendChild(topbar);
     app.appendChild(scroller);
     app.appendChild(previewCard);
+    if (typeof mountUpdateModal === 'function') {
+      mountUpdateModal(app);
+    }
     app.appendChild(toast);
     document.body.appendChild(app);
 
-    dom.tabBtns = [tabGallery, tabStats, tabSettings];
+    dom.tabBtns = [tabGallery, tabStats, tabSettings, tabChangelog];
     dom.themeNotice = themeNotice;
     dom.themeNoticeText = themeNoticeText;
     dom.themeErrorsBanner = themeErrorsBanner;
@@ -1473,6 +1521,7 @@
     dom.galleryPanel = galleryPanel;
     dom.statsPanel = statsPanel;
     dom.settingsPanel = settingsPanel;
+    dom.changelogPanel = changelogPanel;
     dom.secTheme = secTheme;
     dom.themeSecTitle = themeSecTitle;
     dom.themePreviewBtn = themePreviewBtn;
@@ -1566,6 +1615,9 @@
 
     if (typeof StatsDashboard === 'object' && StatsDashboard) {
       StatsDashboard.mount(statsPanel);
+    }
+    if (typeof mountChangelogPanel === 'function') {
+      mountChangelogPanel(changelogPanel);
     }
     bindEvents();
     renderSettings();

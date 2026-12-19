@@ -28,7 +28,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_check.add_argument("--staged", action="store_true", help="Check staged changes (pre-commit hook)")
     p_check.add_argument("--base", default="", help="Compare changed files against git revision")
     p_check.add_argument("--version", dest="version_only", action="store_true", help="Run release version gate only")
-    p_check.add_argument("--notes-out", default="", help="Write extracted CHANGELOG.md release notes if present")
+    p_check.add_argument("--notes-out", default="", help="Write extracted CHANGELOG.md release notes")
     p_check.add_argument("--only", action="append", default=[], help="Run specific check(s) only")
     p_check.add_argument("--require-node", action="store_true", help="Fail if node is missing for JS syntax check")
 

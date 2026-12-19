@@ -7,14 +7,19 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	agytheme "github.com/Spanless/AgyTheme"
 	"github.com/Spanless/AgyTheme/internal/bundle"
 	"github.com/Spanless/AgyTheme/internal/shared"
 )
@@ -345,5 +350,324 @@ func TestApplyFailureRollsBackCompletelyAndPreservesPrevAcrossRetry(t *testing.T
 				t.Fatal("stale reference should be pruned after successful retry")
 			}
 		})
+	}
+}
+
+func TestListReleasesMergeFilteringOfflineFallbackAndStartApply(t *testing.T) {
+	redirectTrashToTemp(t)
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+
+	baseEmbedded := ParseChangelog(agytheme.EmbeddedChangelog, "")
+	if len(baseEmbedded) < 2 {
+		t.Fatalf("expected at least 2 embedded changelog entries, got %d", len(baseEmbedded))
+	}
+	curVer := baseEmbedded[0].Version
+	curEmbBody := baseEmbedded[0].Body
+	prevVer := baseEmbedded[1].Version
+	prevEmbBody := baseEmbedded[1].Body
+	if curEmbBody == "" || prevEmbBody == "" {
+		t.Fatalf("expected non-empty embedded changelog bodies for %s and %s", curVer, prevVer)
+	}
+
+	pluginDir := t.TempDir()
+	rootDir := t.TempDir()
+	binPath := filepath.Join(pluginDir, "bin", "agytheme")
+	if err := os.MkdirAll(filepath.Dir(binPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(binPath, []byte("binary-current"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	zipBytes, zipHash := buildReleaseZip(t, map[string]string{
+		"agytheme/bin/agytheme-darwin-arm64": "binary-v9910",
+		"agytheme/plugin.json":               `{"name":"agytheme","version":"99.1.0"}`,
+		"agytheme/SKILL.md":                  "# AgyTheme v99.1.0",
+	})
+	assetName := "AgyTheme-99.1.0-darwin-universal.zip"
+	sumsBody := zipHash + "  " + assetName + "\n"
+	v991Body := "- Synthetic newer release note\n  Synthetic newer release detail."
+
+	var releasesHits atomic.Int32
+	var latestHits atomic.Int32
+	var failNetwork atomic.Bool
+	const etagVal = `W/"rel-9910"`
+
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if failNetwork.Load() {
+			http.Error(w, "upstream down", http.StatusServiceUnavailable)
+			return
+		}
+		switch {
+		case r.URL.Path == "/releases":
+			releasesHits.Add(1)
+			if r.Header.Get("If-None-Match") == etagVal {
+				w.Header().Set("ETag", etagVal)
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
+			w.Header().Set("ETag", etagVal)
+			w.Header().Set("Content-Type", "application/json")
+			payload := []map[string]any{
+				{
+					"tag_name":     "themes-catalog",
+					"published_at": "2026-12-19T00:00:00Z",
+					"html_url":     srv.URL + "/releases/tag/themes-catalog",
+					"body":         "Rolling theme store release",
+				},
+				{
+					"tag_name":     "v99.3.0",
+					"draft":        true,
+					"published_at": "2026-12-20T00:00:00Z",
+					"html_url":     srv.URL + "/releases/tag/v99.3.0",
+					"body":         "- Draft release",
+				},
+				{
+					"tag_name":     "v99.2.0-beta.1",
+					"prerelease":   true,
+					"published_at": "2026-12-19T12:00:00Z",
+					"html_url":     srv.URL + "/releases/tag/v99.2.0-beta.1",
+					"body":         "- Prerelease build",
+				},
+				{
+					"tag_name":     "v99.1.0",
+					"published_at": "2026-12-19T08:00:00Z",
+					"html_url":     srv.URL + "/releases/tag/v99.1.0",
+					"body":         v991Body,
+					"assets": []map[string]string{
+						{"name": assetName, "browser_download_url": srv.URL + "/download/v99.1.0/" + assetName},
+						{"name": "SHA256SUMS", "browser_download_url": srv.URL + "/download/v99.1.0/SHA256SUMS"},
+					},
+				},
+				{
+					"tag_name":     "v" + curVer,
+					"published_at": "2026-12-14T10:00:00Z",
+					"html_url":     srv.URL + "/releases/tag/v" + curVer,
+					"body":         "## What's Changed\n* fix: something by @user in #5\n\n**Full Changelog**: https://github.com/Spanless/AgyTheme/compare/v" + prevVer + "...v" + curVer,
+				},
+				{
+					"tag_name":     "v" + prevVer,
+					"published_at": "2026-12-14T02:00:00Z",
+					"html_url":     srv.URL + "/releases/tag/v" + prevVer,
+					"body":         "",
+				},
+			}
+			if err := json.NewEncoder(w).Encode(payload); err != nil {
+				t.Errorf("encode /releases: %v", err)
+			}
+		case r.URL.Path == "/releases/latest":
+			latestHits.Add(1)
+			w.Header().Set("Content-Type", "application/json")
+			if err := json.NewEncoder(w).Encode(map[string]any{
+				"tag_name":     "v99.1.0",
+				"published_at": "2026-12-19T08:00:00Z",
+				"html_url":     srv.URL + "/releases/tag/v99.1.0",
+				"body":         v991Body,
+				"assets": []map[string]string{
+					{"name": assetName, "browser_download_url": srv.URL + "/download/v99.1.0/" + assetName},
+					{"name": "SHA256SUMS", "browser_download_url": srv.URL + "/download/v99.1.0/SHA256SUMS"},
+				},
+			}); err != nil {
+				t.Errorf("encode /releases/latest: %v", err)
+			}
+		case r.URL.Path == "/download/v99.1.0/"+assetName:
+			if _, err := w.Write(zipBytes); err != nil {
+				t.Errorf("write zip: %v", err)
+			}
+		case r.URL.Path == "/download/v99.1.0/SHA256SUMS":
+			if _, err := w.Write([]byte(sumsBody)); err != nil {
+				t.Errorf("write sums: %v", err)
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	t.Setenv("AGYTHEME_API_BASE_URL", srv.URL)
+	u := New(Config{
+		CurrentVersion: curVer,
+		PluginDir:      pluginDir,
+		RootDir:        rootDir,
+		GOOS:           "darwin",
+		GOARCH:         "arm64",
+		PostSwap:       func(string, string) {},
+	})
+
+	res := u.ListReleases(context.Background(), false)
+	if res.Stale || res.Error != "" || !res.UpdateAvailable || res.LatestVersion != "99.1.0" || res.CurrentVersion != curVer {
+		t.Fatalf("unexpected ListReleases header: %+v", res)
+	}
+	wantOrder := make([]string, 0, 2+len(baseEmbedded))
+	wantOrder = append(wantOrder, "99.2.0-beta.1", "99.1.0")
+	for _, emb := range baseEmbedded {
+		wantOrder = append(wantOrder, emb.Version)
+	}
+	if len(res.Releases) != len(wantOrder) {
+		t.Fatalf("got %d releases (%+v), want %v", len(res.Releases), res.Releases, wantOrder)
+	}
+	for i, wantVer := range wantOrder {
+		got := res.Releases[i]
+		if got.Version != wantVer || got.Tag != "v"+wantVer {
+			t.Fatalf("release[%d] = (%s, %s), want %s", i, got.Version, got.Tag, wantVer)
+		}
+		if got.Tag == "themes-catalog" {
+			t.Fatal("themes-catalog must never appear in ListReleases")
+		}
+	}
+	if !res.Releases[0].Prerelease || res.Releases[0].IsNewer {
+		t.Fatalf("prerelease v99.2.0-beta.1 flags wrong: %+v", res.Releases[0])
+	}
+	if !res.Releases[1].IsNewer || res.Releases[1].IsCurrent || res.Releases[1].Body != v991Body {
+		t.Fatalf("v99.1.0 entry mismatch: %+v", res.Releases[1])
+	}
+	if !res.Releases[2].IsCurrent || res.Releases[2].IsNewer ||
+		strings.Contains(res.Releases[2].Body, "What's Changed") ||
+		strings.Contains(res.Releases[2].Body, "Full Changelog") ||
+		res.Releases[2].Body != curEmbBody ||
+		res.Releases[2].PublishedAt != "2026-12-14T10:00:00Z" {
+		t.Fatalf("current release %s should use curated embedded body + remote timestamp: %+v", curVer, res.Releases[2])
+	}
+	if res.Releases[3].Body != prevEmbBody {
+		t.Fatalf("previous release %s empty remote body should fall back to embedded body: %+v", prevVer, res.Releases[3])
+	}
+
+	st := u.Status()
+	if !st.UpdateAvailable || st.LatestVersion != "99.1.0" || st.ReleaseBody != v991Body || st.PublishedAt != "2026-12-19T08:00:00Z" {
+		t.Fatalf("Status not synced from ListReleases: %+v", st)
+	}
+
+	if cachedHit := u.ListReleases(context.Background(), false); cachedHit.Stale || releasesHits.Load() != 1 {
+		t.Fatalf("expected fresh TTL cache hit (1 network call), got hits=%d res=%+v", releasesHits.Load(), cachedHit)
+	}
+	reval := u.ListReleases(context.Background(), true)
+	if releasesHits.Load() != 2 || reval.Stale || reval.LatestVersion != "99.1.0" {
+		t.Fatalf("expected ETag 304 revalidation, hits=%d res=%+v", releasesHits.Load(), reval)
+	}
+
+	failNetwork.Store(true)
+	staleCached := u.ListReleases(context.Background(), true)
+	if !staleCached.Stale || staleCached.Error == "" || len(staleCached.Releases) != len(wantOrder) || staleCached.LatestVersion != "99.1.0" {
+		t.Fatalf("expected stale cached+embedded fallback, got %+v", staleCached)
+	}
+	uOfflineCold := New(Config{
+		CurrentVersion: curVer,
+		PluginDir:      t.TempDir(),
+		RootDir:        t.TempDir(),
+		APIBaseURL:     srv.URL,
+		HTTPClient: &http.Client{
+			Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+				return nil, errors.New("dial error")
+			}),
+		},
+	})
+	wantEmbeddedCount := len(ParseChangelog(agytheme.EmbeddedChangelog, curVer))
+	staleCold := uOfflineCold.ListReleases(context.Background(), true)
+	if !staleCold.Stale || staleCold.Error == "" || len(staleCold.Releases) != wantEmbeddedCount || staleCold.Releases[0].Version != curVer {
+		t.Fatalf("expected cold offline fallback to return %d embedded releases, got %+v", wantEmbeddedCount, staleCold)
+	}
+
+	failNetwork.Store(false)
+	u.StartApply()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		curSt := u.Status()
+		if curSt.Phase == "done" || curSt.Phase == "error" {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	doneSt := u.Status()
+	if doneSt.Phase != "done" || doneSt.CurrentVersion != "99.1.0" || doneSt.UpdateAvailable {
+		t.Fatalf("StartApply after ListReleases failed: %+v", doneSt)
+	}
+	if latestHits.Load() != 0 {
+		t.Fatalf("StartApply should reuse assets resolved by ListReleases without calling /releases/latest, got %d calls", latestHits.Load())
+	}
+	if got, err := os.ReadFile(binPath); err != nil || string(got) != "binary-v9910" {
+		t.Fatalf("expected binary-v9910 after StartApply, got %q (err=%v)", string(got), err)
+	}
+}
+
+func TestCheckPopulatesReleaseBodyAndGuardsEnvAPIBaseURL(t *testing.T) {
+	baseEmbedded := ParseChangelog(agytheme.EmbeddedChangelog, "")
+	if len(baseEmbedded) == 0 || baseEmbedded[0].Body == "" {
+		t.Fatalf("expected non-empty embedded changelog baseline, got %+v", baseEmbedded)
+	}
+	curVer := baseEmbedded[0].Version
+	embBody := baseEmbedded[0].Body
+
+	v991Body := "- Synthetic release note\n  Synthetic release summary."
+	uCheck := New(Config{
+		CurrentVersion: curVer,
+		PluginDir:      t.TempDir(),
+		RootDir:        t.TempDir(),
+		GOOS:           "darwin",
+		GOARCH:         "arm64",
+		HTTPClient: &http.Client{
+			Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				b, err := json.Marshal(map[string]any{
+					"tag_name":     "v99.1.0",
+					"published_at": "2026-12-19T08:00:00Z",
+					"html_url":     "https://github.com/Spanless/AgyTheme/releases/tag/v99.1.0",
+					"body":         v991Body,
+				})
+				if err != nil {
+					return nil, err
+				}
+				return makeResponse(http.StatusOK, b, "application/json"), nil
+			}),
+		},
+	})
+	chk := uCheck.Check(context.Background())
+	if chk.Status != "update_available" || chk.LatestVersion != "99.1.0" || chk.ReleaseBody != v991Body || chk.PublishedAt != "2026-12-19T08:00:00Z" || chk.ReleaseNote == "" {
+		t.Fatalf("Check missing ReleaseBody/PublishedAt: %+v", chk)
+	}
+	if st := uCheck.Status(); st.ReleaseBody != v991Body || st.PublishedAt != "2026-12-19T08:00:00Z" {
+		t.Fatalf("Status missing ReleaseBody/PublishedAt after Check: %+v", st)
+	}
+
+	uLegacy := New(Config{
+		CurrentVersion: curVer,
+		PluginDir:      t.TempDir(),
+		RootDir:        t.TempDir(),
+		HTTPClient: &http.Client{
+			Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				b, err := json.Marshal(map[string]any{
+					"tag_name": "v" + curVer,
+					"html_url": "https://github.com/Spanless/AgyTheme/releases/tag/v" + curVer,
+					"body":     "## What's Changed\n**Full Changelog**: https://github.com/Spanless/AgyTheme/compare/v0.1.0...v" + curVer,
+				})
+				if err != nil {
+					return nil, err
+				}
+				return makeResponse(http.StatusOK, b, "application/json"), nil
+			}),
+		},
+	})
+	legacyChk := uLegacy.Check(context.Background())
+	if strings.Contains(legacyChk.ReleaseBody, "What's Changed") || strings.Contains(legacyChk.ReleaseBody, "Full Changelog") || legacyChk.ReleaseBody != embBody {
+		t.Fatalf("Check should replace legacy auto-dump with embedded body, got %q", legacyChk.ReleaseBody)
+	}
+
+	t.Setenv("AGYTHEME_API_BASE_URL", "https://evil.example.com/repos/Spanless/AgyTheme")
+	var contacted atomic.Bool
+	uEvil := New(Config{
+		CurrentVersion: curVer,
+		PluginDir:      t.TempDir(),
+		RootDir:        t.TempDir(),
+		HTTPClient: &http.Client{
+			Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				contacted.Store(true)
+				return makeResponse(http.StatusOK, []byte(`{}`), "application/json"), nil
+			}),
+		},
+	})
+	if evilChk := uEvil.Check(context.Background()); evilChk.Status != "error" || evilChk.Error != "更新源地址无效" || contacted.Load() {
+		t.Fatalf("untrusted AGYTHEME_API_BASE_URL Check must fail closed with Chinese user message and zero network contact: %+v (contacted=%v)", evilChk, contacted.Load())
+	}
+	if evilRel := uEvil.ListReleases(context.Background(), true); !evilRel.Stale || evilRel.Error != "更新源地址无效" || contacted.Load() {
+		t.Fatalf("untrusted AGYTHEME_API_BASE_URL ListReleases must fail closed with Chinese user message and zero network contact: %+v (contacted=%v)", evilRel, contacted.Load())
 	}
 }

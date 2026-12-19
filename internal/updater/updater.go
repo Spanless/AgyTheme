@@ -58,6 +58,8 @@ func AcquireUpdateLock() (*shared.InstanceLock, error) {
 
 const (
 	DefaultAPIBaseURL = "https://api.github.com/repos/Spanless/AgyTheme"
+	releasesCacheTTL  = 10 * time.Minute
+	maxReleasesBytes  = 4 << 20
 	maxZipBytes       = 128 << 20
 	maxSumsBytes      = 1 << 20
 	maxEntryBytes     = 64 << 20
@@ -79,6 +81,8 @@ type CheckResult struct {
 	UpdateAvailable bool   `json:"updateAvailable"`
 	Status          string `json:"status"` // up_to_date | update_available | no_release | error
 	ReleaseNote     string `json:"releaseNote,omitempty"`
+	ReleaseBody     string `json:"releaseBody,omitempty"`
+	PublishedAt     string `json:"publishedAt,omitempty"`
 	ReleaseURL      string `json:"releaseUrl,omitempty"`
 	AssetName       string `json:"assetName,omitempty"`
 	AssetURL        string `json:"-"`
@@ -97,8 +101,31 @@ type Status struct {
 	UpdateAvailable bool   `json:"updateAvailable"`
 	CheckStatus     string `json:"checkStatus,omitempty"`
 	ReleaseNote     string `json:"releaseNote,omitempty"`
+	ReleaseBody     string `json:"releaseBody,omitempty"`
+	PublishedAt     string `json:"publishedAt,omitempty"`
 	ReleaseURL      string `json:"releaseUrl,omitempty"`
 	CheckedAt       int64  `json:"checkedAt,omitempty"`
+}
+
+type ReleaseEntry struct {
+	Version     string `json:"version"`               // normalized SemVer without 'v', e.g. "0.4.1"
+	Tag         string `json:"tag"`                   // e.g. "v0.4.1"
+	PublishedAt string `json:"publishedAt,omitempty"` // YYYY-MM-DD or RFC3339
+	Body        string `json:"body"`
+	ReleaseURL  string `json:"releaseUrl,omitempty"`
+	Prerelease  bool   `json:"prerelease,omitempty"`
+	IsCurrent   bool   `json:"isCurrent,omitempty"`
+	IsNewer     bool   `json:"isNewer,omitempty"`
+}
+
+type ReleasesResult struct {
+	CurrentVersion  string         `json:"currentVersion"`
+	LatestVersion   string         `json:"latestVersion,omitempty"`
+	UpdateAvailable bool           `json:"updateAvailable"`
+	Releases        []ReleaseEntry `json:"releases"`
+	Stale           bool           `json:"stale,omitempty"`
+	CachedAt        int64          `json:"cachedAt,omitempty"`
+	Error           string         `json:"error,omitempty"`
 }
 
 type RollbackResult struct {
@@ -121,7 +148,9 @@ type Config struct {
 
 type Updater struct {
 	cfg            Config
+	envOverride    bool
 	mu             sync.Mutex
+	releasesMu     sync.Mutex
 	last           *CheckResult
 	status         Status
 	applying       bool
@@ -144,11 +173,19 @@ func New(cfg Config) *Updater {
 	if cfg.GOARCH == "" {
 		cfg.GOARCH = runtime.GOARCH
 	}
-	if cfg.APIBaseURL == "" {
-		cfg.APIBaseURL = DefaultAPIBaseURL
+	envOverride := false
+	if strings.TrimSpace(cfg.APIBaseURL) == "" {
+		if envURL := strings.TrimSpace(os.Getenv("AGYTHEME_API_BASE_URL")); envURL != "" {
+			cfg.APIBaseURL = envURL
+			envOverride = true
+		} else {
+			cfg.APIBaseURL = DefaultAPIBaseURL
+		}
 	}
+	cfg.APIBaseURL = strings.TrimSpace(cfg.APIBaseURL)
 	u := &Updater{
-		cfg: cfg,
+		cfg:         cfg,
+		envOverride: envOverride,
 		status: Status{
 			Phase:          "idle",
 			CurrentVersion: normalizeVer(cfg.CurrentVersion),
@@ -207,6 +244,11 @@ func (u *Updater) client() *http.Client {
 		if len(via) >= 10 {
 			return errors.New("too many redirects")
 		}
+		for _, prev := range via {
+			if strings.EqualFold(prev.URL.Scheme, "https") && !strings.EqualFold(req.URL.Scheme, "https") {
+				return errors.New("https to http redirect rejected")
+			}
+		}
 		return u.validateURL(req.URL.String())
 	}
 	return &clone
@@ -217,17 +259,29 @@ func (u *Updater) validateURL(raw string) error {
 	if err != nil {
 		return fmt.Errorf("invalid url: %w", err)
 	}
-	customBase, _ := url.Parse(u.cfg.APIBaseURL)
-	if customBase != nil && customBase.Host != "" && strings.EqualFold(parsed.Host, customBase.Host) {
-		if parsed.Scheme == "https" || (customBase.Scheme == "http" && parsed.Scheme == "http") {
-			return nil
-		}
-		return fmt.Errorf("unsupported scheme %q", parsed.Scheme)
+	if parsed.User != nil {
+		return errors.New("url credentials rejected")
 	}
-	if parsed.Scheme != "https" {
+	scheme := strings.ToLower(parsed.Scheme)
+	host := strings.ToLower(parsed.Hostname())
+	if host == "" {
+		return errors.New("missing url host")
+	}
+	customBase, baseErr := url.Parse(u.cfg.APIBaseURL)
+	if baseErr == nil && customBase != nil && customBase.User == nil && customBase.Host != "" && strings.EqualFold(parsed.Host, customBase.Host) {
+		if !u.envOverride || shared.IsLoopbackHost(host) {
+			if scheme == "https" || (strings.EqualFold(customBase.Scheme, "http") && scheme == "http") {
+				return nil
+			}
+			return fmt.Errorf("unsupported scheme %q", parsed.Scheme)
+		}
+	}
+	if scheme != "https" {
 		return fmt.Errorf("non-https download url rejected: %s", parsed.Scheme)
 	}
-	host := strings.ToLower(parsed.Hostname())
+	if port := parsed.Port(); port != "" && port != "443" {
+		return fmt.Errorf("untrusted port %q", port)
+	}
 	for _, allowed := range defaultAllowedHosts {
 		if host == allowed {
 			return nil
@@ -237,10 +291,13 @@ func (u *Updater) validateURL(raw string) error {
 }
 
 type ghRelease struct {
-	TagName string    `json:"tag_name"`
-	Body    string    `json:"body"`
-	HTMLURL string    `json:"html_url"`
-	Assets  []ghAsset `json:"assets"`
+	TagName     string    `json:"tag_name"`
+	Body        string    `json:"body"`
+	HTMLURL     string    `json:"html_url"`
+	PublishedAt string    `json:"published_at"`
+	Draft       bool      `json:"draft"`
+	Prerelease  bool      `json:"prerelease"`
+	Assets      []ghAsset `json:"assets"`
 }
 
 type ghAsset struct {
@@ -261,9 +318,12 @@ func (u *Updater) Check(ctx context.Context) CheckResult {
 	u.mu.Unlock()
 
 	endpoint := strings.TrimRight(u.cfg.APIBaseURL, "/") + "/releases/latest"
+	if err := u.validateURL(endpoint); err != nil {
+		return u.finishCheck(CheckResult{CurrentVersion: cur, Status: "error", CheckedAt: now, Error: "更新源地址无效"})
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return u.finishCheck(CheckResult{CurrentVersion: cur, Status: "error", CheckedAt: now, Error: err.Error()})
+		return u.finishCheck(CheckResult{CurrentVersion: cur, Status: "error", CheckedAt: now, Error: "更新源地址无效"})
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "AgyTheme/"+cur)
@@ -293,7 +353,7 @@ func (u *Updater) Check(ctx context.Context) CheckResult {
 	if latest == "" {
 		return u.finishCheck(CheckResult{CurrentVersion: cur, Status: "no_release", CheckedAt: now})
 	}
-	if !semverRe.MatchString(latest) {
+	if !isStrictSemVer(latest) {
 		return u.finishCheck(CheckResult{CurrentVersion: cur, Status: "error", CheckedAt: now, Error: "版本标签格式无效"})
 	}
 
@@ -303,13 +363,21 @@ func (u *Updater) Check(ctx context.Context) CheckResult {
 	if avail {
 		status = "update_available"
 	}
+	embBody, embPubAt := lookupEmbeddedRelease(agytheme.EmbeddedChangelog, latest)
+	releaseBody := resolveReleaseBody(rel.Body, embBody)
+	pubAt := strings.TrimSpace(rel.PublishedAt)
+	if pubAt == "" {
+		pubAt = embPubAt
+	}
 	return u.finishCheck(CheckResult{
 		CurrentVersion:  cur,
 		LatestVersion:   latest,
 		UpdateAvailable: avail,
 		Status:          status,
-		ReleaseNote:     summarizeReleaseBody(rel.Body),
-		ReleaseURL:      rel.HTMLURL,
+		ReleaseNote:     summarizeReleaseBody(releaseBody),
+		ReleaseBody:     releaseBody,
+		PublishedAt:     pubAt,
+		ReleaseURL:      u.sanitizeReleaseURL(rel.HTMLURL),
 		AssetName:       assetName,
 		AssetURL:        assetURL,
 		SumsURL:         sumsURL,
@@ -366,6 +434,8 @@ func (u *Updater) finishCheck(res CheckResult) CheckResult {
 		u.status.UpdateAvailable = res.UpdateAvailable
 		u.status.CheckStatus = res.Status
 		u.status.ReleaseNote = res.ReleaseNote
+		u.status.ReleaseBody = res.ReleaseBody
+		u.status.PublishedAt = res.PublishedAt
 		u.status.ReleaseURL = res.ReleaseURL
 		u.status.CheckedAt = res.CheckedAt
 	}
@@ -528,6 +598,7 @@ func (u *Updater) runApply(ctx context.Context) error {
 	u.mu.Lock()
 	u.applying = false
 	u.rolledBackFrom = ""
+	u.last = nil
 	u.cfg.CurrentVersion = rel.LatestVersion
 	u.status.Phase = "done"
 	u.status.Percent = 100
@@ -1136,6 +1207,9 @@ func (u *Updater) swapStateVersions(restoredBin string) (string, string) {
 }
 
 func (u *Updater) downloadFile(ctx context.Context, rawURL, dst string, limit int64, onProgress func(done, total int64)) error {
+	if err := u.validateURL(rawURL); err != nil {
+		return err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return err
@@ -1186,6 +1260,9 @@ func (u *Updater) downloadFile(ctx context.Context, rawURL, dst string, limit in
 }
 
 func (u *Updater) downloadBytes(ctx context.Context, rawURL string, limit int64) ([]byte, error) {
+	if err := u.validateURL(rawURL); err != nil {
+		return nil, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
@@ -1306,4 +1383,469 @@ func normalizeVer(v string) string {
 
 func CompareVersion(a, b string) int {
 	return shared.CompareVersion(a, b)
+}
+
+func isStrictSemVer(ver string) bool {
+	return ver != "" && semverRe.MatchString(ver) && shared.IsValidSemVer(ver)
+}
+
+func isSemVerPrerelease(ver string) bool {
+	return strings.Contains(ver, "-")
+}
+
+func isLegacyAutoDumpBody(body string) bool {
+	trimmed := strings.TrimSpace(body)
+	if trimmed == "" {
+		return true
+	}
+	return strings.Contains(trimmed, "**Full Changelog**:") || strings.Contains(trimmed, "## What's Changed")
+}
+
+func resolveReleaseBody(remoteBody, embeddedBody string) string {
+	remote := strings.TrimSpace(remoteBody)
+	embedded := strings.TrimSpace(embeddedBody)
+	if embedded != "" && isLegacyAutoDumpBody(remote) {
+		return embedded
+	}
+	if remote != "" {
+		return remote
+	}
+	return embedded
+}
+
+func parseChangelogDate(afterBracket string) string {
+	s := strings.TrimSpace(afterBracket)
+	s = strings.TrimLeft(s, "-–— \t")
+	s = strings.TrimSpace(s)
+	if strings.HasPrefix(s, "(") && strings.HasSuffix(s, ")") {
+		s = strings.TrimSpace(s[1 : len(s)-1])
+	}
+	return s
+}
+
+// ParseChangelog returns descending SemVer releases while ignoring non-SemVer headings such as [Unreleased].
+func ParseChangelog(markdown []byte, currentVer string) []ReleaseEntry {
+	cur := normalizeVer(currentVer)
+	if !isStrictSemVer(cur) {
+		cur = ""
+	}
+	text := strings.ReplaceAll(string(markdown), "\r\n", "\n")
+	lines := strings.Split(text, "\n")
+
+	out := make([]ReleaseEntry, 0)
+	seen := make(map[string]bool)
+	var current *ReleaseEntry
+	var buf []string
+
+	flush := func() {
+		if current == nil {
+			buf = buf[:0]
+			return
+		}
+		current.Body = strings.TrimSpace(strings.Join(buf, "\n"))
+		if !seen[current.Version] {
+			seen[current.Version] = true
+			out = append(out, *current)
+		}
+		current = nil
+		buf = buf[:0]
+	}
+
+	for _, line := range lines {
+		if strings.HasPrefix(line, "## [") {
+			flush()
+			rest := line[len("## ["):]
+			closeIdx := strings.IndexByte(rest, ']')
+			if closeIdx < 0 {
+				continue
+			}
+			ver := normalizeVer(rest[:closeIdx])
+			if !isStrictSemVer(ver) {
+				continue
+			}
+			pre := isSemVerPrerelease(ver)
+			current = &ReleaseEntry{
+				Version:     ver,
+				Tag:         "v" + ver,
+				PublishedAt: parseChangelogDate(rest[closeIdx+1:]),
+				Prerelease:  pre,
+				IsCurrent:   cur != "" && ver == cur,
+				IsNewer:     cur != "" && !pre && shared.CompareVersion(ver, cur) > 0,
+			}
+			continue
+		}
+		if current != nil {
+			buf = append(buf, line)
+		}
+	}
+	flush()
+
+	sort.SliceStable(out, func(i, j int) bool {
+		return shared.CompareVersion(out[i].Version, out[j].Version) > 0
+	})
+	return out
+}
+
+func lookupEmbeddedRelease(markdown []byte, targetVer string) (body, publishedAt string) {
+	norm := normalizeVer(targetVer)
+	if !isStrictSemVer(norm) {
+		return "", ""
+	}
+	for _, entry := range ParseChangelog(markdown, "") {
+		if entry.Version == norm {
+			return entry.Body, entry.PublishedAt
+		}
+	}
+	return "", ""
+}
+
+func (u *Updater) sanitizeReleaseURL(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	if err := u.validateURL(trimmed); err != nil {
+		return ""
+	}
+	return trimmed
+}
+
+type diskReleasesCache struct {
+	SchemaVersion int         `json:"schemaVersion"`
+	CachedAt      int64       `json:"cachedAt"`
+	ETag          string      `json:"etag,omitempty"`
+	Releases      []ghRelease `json:"releases"`
+}
+
+func (u *Updater) releasesCachePath() string {
+	if strings.TrimSpace(u.cfg.RootDir) == "" {
+		return ""
+	}
+	return filepath.Join(u.cfg.RootDir, "cache", "releases.json")
+}
+
+func isReleasesCacheFresh(cachedAt, now int64) bool {
+	if cachedAt <= 0 || now < cachedAt {
+		return false
+	}
+	return time.Duration(now-cachedAt)*time.Second < releasesCacheTTL
+}
+
+func (u *Updater) filterRemoteReleases(raw []ghRelease) []ghRelease {
+	out := make([]ghRelease, 0, len(raw))
+	seen := make(map[string]bool, len(raw))
+	for _, rel := range raw {
+		if rel.Draft {
+			continue
+		}
+		ver := normalizeVer(rel.TagName)
+		if !isStrictSemVer(ver) || seen[ver] {
+			continue
+		}
+		seen[ver] = true
+		rel.TagName = "v" + ver
+		rel.HTMLURL = u.sanitizeReleaseURL(rel.HTMLURL)
+		rel.PublishedAt = strings.TrimSpace(rel.PublishedAt)
+		rel.Prerelease = rel.Prerelease || isSemVerPrerelease(ver)
+		out = append(out, rel)
+	}
+	return out
+}
+
+func (u *Updater) loadReleasesCache() *diskReleasesCache {
+	p := u.releasesCachePath()
+	if p == "" {
+		return nil
+	}
+	var dc diskReleasesCache
+	if !shared.ReadJSONFile(p, &dc) || dc.SchemaVersion != 1 || dc.CachedAt <= 0 {
+		return nil
+	}
+	dc.Releases = u.filterRemoteReleases(dc.Releases)
+	return &dc
+}
+
+func (u *Updater) saveReleasesCache(dc diskReleasesCache) {
+	p := u.releasesCachePath()
+	if p == "" {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return
+	}
+	dc.SchemaVersion = 1
+	raw, err := json.MarshalIndent(dc, "", "  ")
+	if err != nil {
+		return
+	}
+	_ = installer.WriteFileAtomic(p, append(raw, '\n'), 0o600)
+}
+
+func (u *Updater) mergeReleases(cur string, embedded []ReleaseEntry, remote []ghRelease) ([]ReleaseEntry, string, bool, *ghRelease) {
+	validCur := normalizeVer(cur)
+	if !isStrictSemVer(validCur) {
+		validCur = ""
+	}
+	byVer := make(map[string]ReleaseEntry, len(embedded)+len(remote))
+	for _, emb := range embedded {
+		byVer[emb.Version] = emb
+	}
+
+	var latestStableRemote *ghRelease
+	var latestStableVer string
+	for i := range remote {
+		rel := remote[i]
+		if rel.Draft {
+			continue
+		}
+		ver := normalizeVer(rel.TagName)
+		if !isStrictSemVer(ver) {
+			continue
+		}
+		pre := rel.Prerelease || isSemVerPrerelease(ver)
+		emb, hasEmb := byVer[ver]
+		pubAt := strings.TrimSpace(rel.PublishedAt)
+		if pubAt == "" && hasEmb {
+			pubAt = emb.PublishedAt
+		}
+		relURL := u.sanitizeReleaseURL(rel.HTMLURL)
+		if relURL == "" && hasEmb {
+			relURL = emb.ReleaseURL
+		}
+		var embBody string
+		if hasEmb {
+			embBody = emb.Body
+		}
+		byVer[ver] = ReleaseEntry{
+			Version:     ver,
+			Tag:         "v" + ver,
+			PublishedAt: pubAt,
+			Body:        resolveReleaseBody(rel.Body, embBody),
+			ReleaseURL:  relURL,
+			Prerelease:  pre,
+		}
+		if !pre && (latestStableRemote == nil || shared.CompareVersion(ver, latestStableVer) > 0) {
+			cp := rel
+			latestStableRemote = &cp
+			latestStableVer = ver
+		}
+	}
+
+	merged := make([]ReleaseEntry, 0, len(byVer))
+	for _, entry := range byVer {
+		entry.IsCurrent = validCur != "" && entry.Version == validCur
+		entry.IsNewer = validCur != "" && !entry.Prerelease && shared.CompareVersion(entry.Version, validCur) > 0
+		merged = append(merged, entry)
+	}
+	sort.SliceStable(merged, func(i, j int) bool {
+		return shared.CompareVersion(merged[i].Version, merged[j].Version) > 0
+	})
+
+	var latestVer string
+	for _, entry := range merged {
+		if !entry.Prerelease {
+			latestVer = entry.Version
+			break
+		}
+	}
+	updateAvail := latestVer != "" && validCur != "" && shared.CompareVersion(latestVer, validCur) > 0
+	return merged, latestVer, updateAvail, latestStableRemote
+}
+
+func (u *Updater) syncStatusFromReleases(checkedAt int64, merged []ReleaseEntry, latestStableRemote *ghRelease, isFreshRemote bool) {
+	if latestStableRemote == nil {
+		return
+	}
+	remoteVer := normalizeVer(latestStableRemote.TagName)
+	if !isStrictSemVer(remoteVer) {
+		return
+	}
+
+	var matched ReleaseEntry
+	found := false
+	for _, entry := range merged {
+		if entry.Version == remoteVer {
+			matched = entry
+			found = true
+			break
+		}
+	}
+	body := matched.Body
+	pubAt := matched.PublishedAt
+	relURL := matched.ReleaseURL
+	if !found {
+		embBody, embPub := lookupEmbeddedRelease(agytheme.EmbeddedChangelog, remoteVer)
+		body = resolveReleaseBody(latestStableRemote.Body, embBody)
+		pubAt = strings.TrimSpace(latestStableRemote.PublishedAt)
+		if pubAt == "" {
+			pubAt = embPub
+		}
+		relURL = u.sanitizeReleaseURL(latestStableRemote.HTMLURL)
+	}
+
+	assetName, assetURL, sumsURL := pickReleaseAssets(latestStableRemote.Assets, remoteVer, u.cfg.GOOS)
+
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if !isFreshRemote && u.status.CheckedAt > checkedAt {
+		return
+	}
+	cur := normalizeVer(u.cfg.CurrentVersion)
+	avail := cur != "" && shared.CompareVersion(remoteVer, cur) > 0
+	chkStatus := "up_to_date"
+	if avail {
+		chkStatus = "update_available"
+	}
+	if assetURL == "" && u.last != nil && u.last.LatestVersion == remoteVer {
+		assetName = u.last.AssetName
+		assetURL = u.last.AssetURL
+		sumsURL = u.last.SumsURL
+	}
+	chk := CheckResult{
+		CurrentVersion:  cur,
+		LatestVersion:   remoteVer,
+		UpdateAvailable: avail,
+		Status:          chkStatus,
+		ReleaseNote:     summarizeReleaseBody(body),
+		ReleaseBody:     body,
+		PublishedAt:     pubAt,
+		ReleaseURL:      relURL,
+		AssetName:       assetName,
+		AssetURL:        assetURL,
+		SumsURL:         sumsURL,
+		CheckedAt:       checkedAt,
+	}
+	u.last = &chk
+	if !u.applying {
+		if u.status.Phase != "done" || avail {
+			u.status.Phase = "idle"
+			u.status.Percent = 0
+			u.status.Message = ""
+		}
+		u.status.Error = ""
+		u.status.CurrentVersion = cur
+		u.status.LatestVersion = chk.LatestVersion
+		u.status.UpdateAvailable = chk.UpdateAvailable
+		u.status.CheckStatus = chk.Status
+		u.status.ReleaseNote = chk.ReleaseNote
+		u.status.ReleaseBody = chk.ReleaseBody
+		u.status.PublishedAt = chk.PublishedAt
+		u.status.ReleaseURL = chk.ReleaseURL
+		u.status.CheckedAt = chk.CheckedAt
+	}
+}
+
+// ListReleases merges cached/live GitHub SemVer releases with embedded CHANGELOG.md, excluding drafts and rolling non-SemVer tags.
+func (u *Updater) ListReleases(ctx context.Context, force bool) ReleasesResult {
+	u.releasesMu.Lock()
+	defer u.releasesMu.Unlock()
+
+	cur := u.currentVersion()
+	now := time.Now().Unix()
+	embedded := ParseChangelog(agytheme.EmbeddedChangelog, cur)
+	cache := u.loadReleasesCache()
+
+	if !force && cache != nil && isReleasesCacheFresh(cache.CachedAt, now) {
+		merged, latestVer, updateAvail, latestStable := u.mergeReleases(cur, embedded, cache.Releases)
+		u.syncStatusFromReleases(cache.CachedAt, merged, latestStable, false)
+		return ReleasesResult{
+			CurrentVersion:  cur,
+			LatestVersion:   latestVer,
+			UpdateAvailable: updateAvail,
+			Releases:        merged,
+			CachedAt:        cache.CachedAt,
+		}
+	}
+
+	fallback := func(errMsg string) ReleasesResult {
+		var cachedRemote []ghRelease
+		var cachedAt int64
+		if cache != nil {
+			cachedRemote = cache.Releases
+			cachedAt = cache.CachedAt
+		}
+		merged, latestVer, updateAvail, _ := u.mergeReleases(cur, embedded, cachedRemote)
+		return ReleasesResult{
+			CurrentVersion:  cur,
+			LatestVersion:   latestVer,
+			UpdateAvailable: updateAvail,
+			Releases:        merged,
+			Stale:           true,
+			CachedAt:        cachedAt,
+			Error:           errMsg,
+		}
+	}
+
+	endpoint := strings.TrimRight(u.cfg.APIBaseURL, "/") + "/releases?per_page=30"
+	if err := u.validateURL(endpoint); err != nil {
+		return fallback("更新源地址无效")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return fallback("更新源地址无效")
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "AgyTheme/"+cur)
+	if cache != nil && cache.ETag != "" {
+		req.Header.Set("If-None-Match", cache.ETag)
+	}
+
+	resp, err := u.client().Do(req)
+	if err != nil {
+		return fallback("网络请求失败")
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusNotModified && cache != nil {
+		if etag := strings.TrimSpace(resp.Header.Get("ETag")); etag != "" {
+			cache.ETag = etag
+		}
+		cache.CachedAt = now
+		u.saveReleasesCache(*cache)
+		merged, latestVer, updateAvail, latestStable := u.mergeReleases(cur, embedded, cache.Releases)
+		u.syncStatusFromReleases(now, merged, latestStable, true)
+		return ReleasesResult{
+			CurrentVersion:  cur,
+			LatestVersion:   latestVer,
+			UpdateAvailable: updateAvail,
+			Releases:        merged,
+			CachedAt:        now,
+		}
+	}
+	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
+		return fallback("请求受限，请稍后重试")
+	}
+	if resp.StatusCode != http.StatusOK {
+		return fallback(fmt.Sprintf("获取更新日志失败 (HTTP %d)", resp.StatusCode))
+	}
+
+	rawBody, err := io.ReadAll(io.LimitReader(resp.Body, maxReleasesBytes+1))
+	if err != nil {
+		return fallback("读取更新日志失败")
+	}
+	if len(rawBody) > maxReleasesBytes {
+		return fallback("更新日志响应超出体积上限")
+	}
+
+	var rawReleases []ghRelease
+	if err := json.Unmarshal(rawBody, &rawReleases); err != nil {
+		return fallback("解析更新日志失败")
+	}
+
+	filtered := u.filterRemoteReleases(rawReleases)
+	u.saveReleasesCache(diskReleasesCache{
+		SchemaVersion: 1,
+		CachedAt:      now,
+		ETag:          strings.TrimSpace(resp.Header.Get("ETag")),
+		Releases:      filtered,
+	})
+	merged, latestVer, updateAvail, latestStable := u.mergeReleases(cur, embedded, filtered)
+	u.syncStatusFromReleases(now, merged, latestStable, true)
+	return ReleasesResult{
+		CurrentVersion:  cur,
+		LatestVersion:   latestVer,
+		UpdateAvailable: updateAvail,
+		Releases:        merged,
+		CachedAt:        now,
+	}
 }

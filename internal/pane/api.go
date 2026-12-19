@@ -1214,6 +1214,27 @@ func (a *API) StoreCatalog(ctx context.Context, force bool) store.CatalogResult 
 	return st.FetchCatalog(ctx, force)
 }
 
+func (a *API) ListReleases(ctx context.Context, force bool) updater.ReleasesResult {
+	if a.Updater != nil {
+		return a.Updater.ListReleases(ctx, force)
+	}
+	cur := shared.NormalizeVersion(agytheme.Version)
+	entries := updater.ParseChangelog(agytheme.EmbeddedChangelog, cur)
+	var latest string
+	for _, e := range entries {
+		if !e.Prerelease {
+			latest = e.Version
+			break
+		}
+	}
+	return updater.ReleasesResult{
+		CurrentVersion:  cur,
+		LatestVersion:   latest,
+		UpdateAvailable: latest != "" && cur != "" && shared.CompareVersion(latest, cur) > 0,
+		Releases:        entries,
+	}
+}
+
 func (a *API) InstallStoreTheme(ctx context.Context, themeID string) (store.InstallResult, StudioSnapshot, store.CatalogResult, error) {
 	st := a.ThemeStore()
 	if st == nil {

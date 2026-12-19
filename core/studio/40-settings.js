@@ -5,7 +5,7 @@
   function renderUpdateSection() {
     const s = st.settings;
     const u = (s && s.update) || {};
-    const cur = fmtVer(u.currentVersion || (s && s.version) || '');
+    const cur = fmtVer(resolveStudioCurrentVersion());
     const latest = fmtVer(u.latestVersion || '');
     const phase = u.phase || 'idle';
     const busy = phase === 'downloading' || phase === 'verifying' || phase === 'installing' || phase === 'restarting';
@@ -13,6 +13,9 @@
 
     const tabDot = dom.updDot || byId('ag-st-upd-dot');
     if (tabDot) tabDot.classList.toggle('is-on', avail && phase !== 'done');
+    if (typeof syncExternalUpdateViews === 'function') {
+      syncExternalUpdateViews();
+    }
 
     const verDot = dom.verDot || byId('ag-st-ver-dot');
     const verEl = dom.verEl || byId('ag-st-ver');
@@ -61,7 +64,11 @@
       if (hasErr) {
         setInlineNote(noteEl, u.error || u.message || '更新失败，请重试', 'err');
       } else {
-        setInlineNote(noteEl, u.releaseNote || '发现新版本', 'warn');
+        const summary =
+          u.releaseNote ||
+          (typeof extractFirstSummaryLine === 'function' ? extractFirstSummaryLine(u.releaseBody) : '') ||
+          '发现新版本';
+        setInlineNote(noteEl, summary, 'warn');
       }
       btn.className = 'ag-st-btn is-primary';
       btn.disabled = st.rollingBack;
@@ -949,6 +956,27 @@
 
   function applySettingsData(data, keepActiveTheme, extraThemeCss, extraPreviewCss) {
     if (!data || typeof data !== 'object' || st.disposed) return;
+    const prevU = st.settings && st.settings.update;
+    const nextU = data.update;
+    if (prevU && typeof prevU === 'object') {
+      const prevChecked = Number(prevU.checkedAt) || 0;
+      const nextChecked = (nextU && Number(nextU.checkedAt)) || 0;
+      if (!nextU || (prevChecked > 0 && nextChecked === 0 && nextU.phase !== 'done')) {
+        data = Object.assign({}, data, { update: prevU });
+      } else if (
+        nextU.latestVersion &&
+        nextU.latestVersion === prevU.latestVersion &&
+        (!nextU.releaseBody || !nextU.publishedAt)
+      ) {
+        data = Object.assign({}, data, {
+          update: Object.assign({}, nextU, {
+            releaseBody: nextU.releaseBody || prevU.releaseBody || '',
+            publishedAt: nextU.publishedAt || prevU.publishedAt || '',
+            releaseUrl: nextU.releaseUrl || prevU.releaseUrl || ''
+          })
+        });
+      }
+    }
     st.settings = data;
     st.settingsLoaded = true;
     const hasExtraPreview = typeof extraPreviewCss === 'string';
@@ -1124,7 +1152,12 @@
     } else if (payload.doctor) {
       renderSettings();
     }
-    if (payload.tab === 'gallery' || payload.tab === 'stats' || payload.tab === 'settings') {
+    if (
+      payload.tab === 'gallery' ||
+      payload.tab === 'stats' ||
+      payload.tab === 'settings' ||
+      payload.tab === 'changelog'
+    ) {
       setTab(payload.tab, true);
     }
     if (mcpConnected) {
@@ -1132,6 +1165,9 @@
       if (!st.doctor && st.tab === 'settings') loadDoctor(false);
       if (st.tab === 'stats' && typeof StatsDashboard === 'object' && StatsDashboard) {
         StatsDashboard.onTabActive();
+      }
+      if (st.tab === 'changelog' && typeof ensureReleasesLoaded === 'function') {
+        ensureReleasesLoaded();
       }
     }
   }

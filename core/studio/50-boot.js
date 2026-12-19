@@ -295,52 +295,17 @@
     if (updBtn) {
       updBtn.addEventListener('click', () => {
         if (st.applyingUpdate || st.checkingUpdate || st.rollingBack || updBtn.disabled) return;
-        st.userCheckedUpdate = true;
         const u = (st.settings && st.settings.update) || {};
         if (u.updateAvailable && u.latestVersion) {
-          st.applyingUpdate = true;
-          renderSettings();
-          callBackend('studio_update_apply', {})
-            .then((next) => {
-              st.applyingUpdate = false;
-              if (!st.settings) st.settings = {};
-              st.settings.update = next;
-              renderSettings();
-              const phase = next && next.phase;
-              if (phase === 'downloading' || phase === 'verifying' || phase === 'installing' || phase === 'restarting') {
-                startUpdatePoll();
-              } else if (phase === 'done') {
-                scheduleReloadSettings(2200);
-              }
-            })
-            .catch((err) => {
-              st.applyingUpdate = false;
-              if (!st.settings) st.settings = {};
-              st.settings.update = Object.assign({}, u, { phase: 'error', error: (err && err.message) || '更新失败' });
-              renderSettings();
-            });
-          return;
+          triggerUpdateApply();
+        } else {
+          triggerUpdateCheck(true);
         }
-        st.checkingUpdate = true;
-        if (!st.settings) st.settings = {};
-        st.settings.update = Object.assign({}, u, { phase: 'checking', error: '' });
-        renderUpdateSection();
-        callBackend('studio_update_check', {})
-          .then((next) => {
-            st.checkingUpdate = false;
-            st.settings.update = next;
-            renderUpdateSection();
-            const phase = next && next.phase;
-            if (phase === 'downloading' || phase === 'verifying' || phase === 'installing' || phase === 'restarting') {
-              startUpdatePoll();
-            }
-          })
-          .catch((err) => {
-            st.checkingUpdate = false;
-            st.settings.update = Object.assign({}, u, { phase: 'idle', error: (err && err.message) || '检查更新失败' });
-            renderUpdateSection();
-          });
       });
+    }
+
+    if (typeof bindChangelogEvents === 'function') {
+      bindChangelogEvents();
     }
 
     const rbBtn = byId('ag-st-rb-btn');
@@ -614,6 +579,8 @@
       if (st.bootReady && typeof scheduleLazyStoreCatalog === 'function') {
         scheduleLazyStoreCatalog();
       }
+    } else if (st.tab === 'changelog' && typeof ensureReleasesLoaded === 'function') {
+      ensureReleasesLoaded();
     }
   }
 
@@ -658,6 +625,9 @@
     if (typeof scheduleLazyStoreCatalog === 'function') {
       scheduleLazyStoreCatalog();
     }
+    if (typeof schedulePassiveReleasesCheck === 'function') {
+      schedulePassiveReleasesCheck();
+    }
     scheduleInitialDoctor();
   }
 
@@ -687,6 +657,12 @@
     closeBackdropPreview(true);
     if (typeof cancelLazyStoreCatalog === 'function') {
       cancelLazyStoreCatalog();
+    }
+    if (typeof cancelPassiveReleasesCheck === 'function') {
+      cancelPassiveReleasesCheck();
+    }
+    if (typeof closeUpdateModal === 'function') {
+      closeUpdateModal();
     }
     if (st.accentRaf && typeof cancelAnimationFrame === 'function') {
       try { cancelAnimationFrame(st.accentRaf); } catch (e) {}
@@ -745,6 +721,9 @@
       try { window.removeEventListener('resize', onWindowResize); } catch (e) {}
       try { window.removeEventListener('resize', onPreviewWindowResize); } catch (e) {}
       try { window.removeEventListener('keydown', onPreviewKeyDown); } catch (e) {}
+      if (typeof onUpdateModalKeyDown === 'function') {
+        try { window.removeEventListener('keydown', onUpdateModalKeyDown); } catch (e) {}
+      }
       try { window.removeEventListener('pointerup', onPreviewPointerEnd); } catch (e) {}
       try { window.removeEventListener('pointercancel', onPreviewPointerEnd); } catch (e) {}
       try { window.removeEventListener('focus', onWindowFocus); } catch (e) {}
@@ -760,6 +739,9 @@
   window.addEventListener('resize', onWindowResize);
   window.addEventListener('resize', onPreviewWindowResize, { passive: true });
   window.addEventListener('keydown', onPreviewKeyDown);
+  if (typeof onUpdateModalKeyDown === 'function') {
+    window.addEventListener('keydown', onUpdateModalKeyDown);
+  }
   window.addEventListener('pointerup', onPreviewPointerEnd, { passive: true });
   window.addEventListener('pointercancel', onPreviewPointerEnd, { passive: true });
   window.addEventListener('focus', onWindowFocus);
@@ -828,6 +810,9 @@
       if (st.bootReady && typeof scheduleLazyStoreCatalog === 'function') {
         scheduleLazyStoreCatalog();
       }
+      if (st.bootReady && typeof schedulePassiveReleasesCheck === 'function') {
+        schedulePassiveReleasesCheck();
+      }
     })();
     mcpConnectPromise = connectTask;
 
@@ -847,6 +832,9 @@
     flushDeferredBootGallery();
     if (st.tab === 'stats' && mcpConnected && typeof StatsDashboard === 'object' && StatsDashboard) {
       StatsDashboard.onTabActive();
+    }
+    if (st.tab === 'changelog' && mcpConnected && typeof ensureReleasesLoaded === 'function') {
+      ensureReleasesLoaded();
     }
 
     if (!mcpHydrated) {
@@ -874,7 +862,12 @@
     } catch (e) {
       window.__AG_STUDIO_BOOT__ = null;
     }
-    if (boot.tab === 'gallery' || boot.tab === 'settings') {
+    if (
+      boot.tab === 'gallery' ||
+      boot.tab === 'stats' ||
+      boot.tab === 'settings' ||
+      boot.tab === 'changelog'
+    ) {
       setTab(boot.tab, true);
     }
     if (boot.settings && typeof boot.settings === 'object') {
