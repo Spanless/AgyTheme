@@ -76,6 +76,17 @@ func validatePreviewSlot(id, slotName string, s *PreviewSlotSpec) error {
 	return nil
 }
 
+// ValidateCSSValue checks that a standalone CSS declaration value contains no block/rule
+// delimiters, dangling escapes, </style tags, or external URLs.
+func ValidateCSSValue(val string) error {
+	return scanThemeCSS(val, true, nil)
+}
+
+// ValidatePreviewSlot validates all CSS fields on a Studio preview ornament slot.
+func ValidatePreviewSlot(id, slotName string, s *PreviewSlotSpec) error {
+	return validatePreviewSlot(id, slotName, s)
+}
+
 type ManifestSpec struct {
 	Schema         string            `json:"$schema,omitempty"`
 	ID             string            `json:"id"`
@@ -110,10 +121,11 @@ type ThemeManifest struct {
 	HookRevision string                 `json:"hookRevision,omitempty"`
 	Accent       ThemeAccent            `json:"accent"`
 	Swatches     ThemeSwatches          `json:"swatches"`
-	Source       string                 `json:"source,omitempty"`      // "builtin" | "user"
-	HasIconPack  bool                   `json:"hasIconPack,omitempty"` // true when icons.css defines --ag-ico-*
-	HasScene     bool                   `json:"hasScene,omitempty"`    // true when hook.js provides a live scene
-	HasBackdrop  bool                   `json:"hasBackdrop,omitempty"` // true when theme provides a live scene or static wallpaper
+	Source          string                 `json:"source,omitempty"`          // "builtin" | "official" | "user"
+	HasIconPack     bool                   `json:"hasIconPack,omitempty"`     // true when icons.css defines --ag-ico-*
+	HasScene        bool                   `json:"hasScene,omitempty"`        // true when hook.js provides a live scene
+	HasBlockedScene bool                   `json:"hasBlockedScene,omitempty"` // true when hook.js exists on disk but customJs is disabled
+	HasBackdrop     bool                   `json:"hasBackdrop,omitempty"`     // true when theme provides a live scene or static wallpaper
 	Backdrop     *ThemeBackdropManifest `json:"backdrop,omitempty"`
 	Borderless   bool                   `json:"borderless,omitempty"` // true when traits.borderStyle == "borderless"
 }
@@ -230,6 +242,10 @@ func populateManifestDerived(m *ThemeManifest, pal *ThemePalette, iconsCSS, hook
 }
 
 func compilePack(dirID, source string, disableJS bool, readFile func(string) (string, error)) (*ThemePack, error) {
+	return compilePackWithBlocked(dirID, source, disableJS, false, readFile)
+}
+
+func compilePackWithBlocked(dirID, source string, disableJS, hasBlockedScene bool, readFile func(string) (string, error)) (*ThemePack, error) {
 	rawManifest, err := readFile("theme.json")
 	if err != nil {
 		return nil, fmt.Errorf("read theme.json: %w", err)
@@ -338,6 +354,7 @@ func compilePack(dirID, source string, disableJS bool, readFile func(string) (st
 	}
 	pal := resolved.Palette
 	populateManifestDerived(&m, &pal, rawIcons, rawHook, source)
+	m.HasBlockedScene = hasBlockedScene
 	pack := &ThemePack{
 		Manifest:        m,
 		Palette:         &pal,
@@ -468,11 +485,37 @@ func (s Source) discoverThemes(publish bool) ([]ThemePack, []ThemeLoadError) {
 	} else {
 		base, issues = s.discoverThemesUncached()
 	}
-	if !s.hasUserThemesDir() {
+	if !s.hasStoreThemesDir() && !s.hasUserThemesDir() {
 		return base, issues
 	}
-	userPacks, errs := s.readUserThemes(publish)
-	return mergeThemePacks(base, userPacks), append(issues, errs...)
+	merged := base
+	if s.hasStoreThemesDir() {
+		builtinIDs := make(map[string]bool, len(base))
+		for _, p := range base {
+			builtinIDs[p.Manifest.ID] = true
+		}
+		storePacks, errs := s.readExternalThemes(s.StoreThemesDir, "official", publish)
+		issues = append(issues, errs...)
+		allowed := make([]ThemePack, 0, len(storePacks))
+		for _, p := range storePacks {
+			if builtinIDs[p.Manifest.ID] {
+				issues = append(issues, ThemeLoadError{
+					ID:     p.Manifest.ID,
+					Source: "official",
+					Error:  fmt.Sprintf("official pack %q cannot override built-in theme", p.Manifest.ID),
+				})
+				continue
+			}
+			allowed = append(allowed, p)
+		}
+		merged = mergeThemePacks(merged, allowed)
+	}
+	if s.hasUserThemesDir() {
+		userPacks, errs := s.readExternalThemes(s.UserThemesDir, "user", publish)
+		merged = mergeThemePacks(merged, userPacks)
+		issues = append(issues, errs...)
+	}
+	return merged, issues
 }
 
 func (s Source) DiscoverThemes() []ThemePack {

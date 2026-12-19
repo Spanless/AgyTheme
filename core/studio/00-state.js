@@ -16,8 +16,10 @@
     bootReady: false,
     bootGalleryDeferred: false,
     bootWaitTimer: 0,
+    initialDoctorRaf: 0,
     initialDoctorTimer: 0,
     initialDoctorScheduled: false,
+    disposed: false,
     settings: null,
     settingsLoaded: false,
     settingsSaveSeq: 0,
@@ -64,7 +66,19 @@
     previewAnchorEl: null,
     previewHideTimer: 0,
     previewFadeTimer: 0,
-    previewRaf: 0
+    previewRaf: 0,
+    storeCatalog: [],
+    storeLoaded: false,
+    storeLoading: false,
+    storeError: '',
+    storeStale: false,
+    storeLazyRaf: 0,
+    storeLazyTimer: 0,
+    storeMutationSeq: 0,
+    storeBusyIds: Object.create(null),
+    storeUninstallConfirmId: '',
+    storeUninstallTimer: 0,
+    storeCardModes: Object.create(null)
   };
 
   const BACKDROP_STYLE_ITEMS = [
@@ -183,7 +197,7 @@
     { key: 'metrics', feature: 'metrics', label: '实时用量' },
     { key: 'zoomShortcuts', feature: 'fixes', label: '快捷键缩放' },
     { key: 'customCss', feature: '', label: '自定义样式' },
-    { key: 'customJs', feature: '', label: '自定义脚本', hint: '加载 user/custom.js 自定义脚本。' }
+    { key: 'customJs', feature: '', label: '自定义脚本', hint: '加载 user/custom.js 以及外置主题（含官方扩展与自定义主题）的动态背景脚本。' }
   ];
 
   const mcpSdk =
@@ -270,7 +284,12 @@
       (toolName === 'studio_update_status' ||
         toolName === 'studio_update_check' ||
         toolName === 'studio_update_apply');
-    if ((res && res.isError) || (dataErr && !isUpdaterStatus)) {
+    const isStaleCatalog =
+      toolName === 'studio_store_catalog' &&
+      data &&
+      data.stale === true &&
+      Array.isArray(data.themes);
+    if ((res && res.isError) || (dataErr && !isUpdaterStatus && !isStaleCatalog)) {
       const err = new Error(dataErr || rawText || '请求失败');
       err.data = data;
       throw err;
@@ -279,6 +298,7 @@
   }
 
   function showToast(msg, isErr) {
+    if (st.disposed) return;
     const el = byId('ag-st-toast');
     if (!el || !msg) return;
     if (st.toastTimer) clearTimeout(st.toastTimer);
@@ -358,6 +378,43 @@
     return lum > 0.58;
   }
 
+  function hasBusyStoreOps() {
+    return Boolean(st.storeBusyIds && Object.keys(st.storeBusyIds).length > 0);
+  }
+
+  function resolveThemeErrorsNoun(errs) {
+    let hasOfficial = false;
+    let hasUser = false;
+    if (Array.isArray(errs)) {
+      for (let i = 0; i < errs.length; i++) {
+        const src = errs[i] && errs[i].source;
+        if (src === 'official') hasOfficial = true;
+        else hasUser = true;
+      }
+    }
+    if (hasOfficial && hasUser) return '主题包';
+    if (hasOfficial) return '扩展主题';
+    return '自定义主题';
+  }
+
+  function resolveOfficialUpdateVersion(t) {
+    if (!t || t.source !== 'official' || !t.id || !Array.isArray(st.storeCatalog)) return '';
+    for (let i = 0; i < st.storeCatalog.length; i++) {
+      const entry = st.storeCatalog[i];
+      if (
+        entry &&
+        entry.id === t.id &&
+        entry.status === 'update_available' &&
+        typeof entry.version === 'string' &&
+        entry.version.trim() &&
+        (!t.version || entry.version !== t.version)
+      ) {
+        return entry.version.trim();
+      }
+    }
+    return '';
+  }
+
   const dom = {
     tabBtns: [],
     themeNotice: null,
@@ -366,6 +423,13 @@
     themeErrorsTitle: null,
     themeErrorsList: null,
     themeErrorsDirBtn: null,
+    customJsNotice: null,
+    customJsEnableBtn: null,
+    storeSec: null,
+    storeSummary: null,
+    storeStatus: null,
+    storeGrid: null,
+    storeRefreshBtn: null,
     galleryPanel: null,
     statsPanel: null,
     settingsPanel: null,

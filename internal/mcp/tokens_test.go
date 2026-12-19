@@ -79,7 +79,7 @@ func TestStudioTokenDashboardTools(t *testing.T) {
 	for _, tl := range toolsRes.Tools {
 		toolNames[tl.Name] = true
 	}
-	if len(toolsRes.Tools) != 15 || !toolNames["studio_token_stats"] || !toolNames["studio_token_clear_retained"] {
+	if len(toolsRes.Tools) != 18 || !toolNames["studio_token_stats"] || !toolNames["studio_token_clear_retained"] {
 		t.Fatalf("unexpected tools/list (%d): %v", len(toolsRes.Tools), toolNames)
 	}
 

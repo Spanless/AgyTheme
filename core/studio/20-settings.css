@@ -958,6 +958,10 @@
   cursor: default;
 }
 
+.ag-st-text-btn[hidden] {
+  display: none;
+}
+
 .ag-st-text-btn.is-confirm {
   color: var(--st-warn-fg);
   background-color: color-mix(in srgb, var(--st-warn) 14%, transparent);

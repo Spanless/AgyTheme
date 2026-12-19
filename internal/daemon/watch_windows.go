@@ -45,14 +45,14 @@ func startConfigWatcher(dirs []string, onChange func(), _ ...string) (func(), bo
 			if watched[dir] || len(handles) >= maxWaitObjects {
 				continue
 			}
-			fi, statErr := os.Stat(dir)
-			if statErr != nil || !fi.IsDir() {
+			fi, statErr := os.Lstat(dir)
+			if statErr != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
 				continue
 			}
-			// Watch user/ recursively so drop-in user/themes/<id>/* edits wake Sync immediately,
-			// while keeping rootDir non-recursive so logs/sidecar.log writes never cause wake loops.
+			// Watch user/ and store/themes/ recursively so drop-in theme edits wake Sync immediately,
+			// while keeping rootDir non-recursive so logs/sidecar.log and store/cache/ writes never cause wake storms.
 			base := strings.ToLower(filepath.Base(filepath.Clean(dir)))
-			watchSubtree := base == "user" || base == "themes"
+			watchSubtree := base == "user" || base == "themes" || base == "store"
 			h, fErr := windows.FindFirstChangeNotification(dir, watchSubtree, notifyMask)
 			if fErr != nil || h == windows.InvalidHandle {
 				continue

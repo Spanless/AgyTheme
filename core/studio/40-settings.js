@@ -907,7 +907,8 @@
           const rec = e || {};
           return (rec.id ? String(rec.id) + ': ' : '') + (rec.error ? String(rec.error) : '格式无效');
         });
-        const prefix = errs.length > 1 ? errs.length + ' 个自定义主题加载失败 · ' : '自定义主题加载失败 · ';
+        const noun = resolveThemeErrorsNoun(errs);
+        const prefix = errs.length > 1 ? errs.length + ' 个' + noun + '加载失败 · ' : noun + '加载失败 · ';
         setInlineNote(dirNote, prefix + items.join('；'), 'warn');
       } else {
         setInlineNote(dirNote, '', '');
@@ -919,7 +920,17 @@
   }
 
   function themeItemSignature(t) {
-    return t ? t.id + ':' + t.revision : '';
+    return t
+      ? t.id +
+          ':' +
+          (t.source || '') +
+          ':' +
+          (t.hasBlockedScene ? 'B' : '') +
+          ':' +
+          t.revision +
+          ':' +
+          resolveOfficialUpdateVersion(t)
+      : '';
   }
 
   function themesSignature(list) {
@@ -937,10 +948,10 @@
   }
 
   function applySettingsData(data, keepActiveTheme, extraThemeCss, extraPreviewCss) {
-    if (!data || typeof data !== 'object') return;
+    if (!data || typeof data !== 'object' || st.disposed) return;
     st.settings = data;
     st.settingsLoaded = true;
-    const hasExtraPreview = typeof extraPreviewCss === 'string' && extraPreviewCss.trim() !== '';
+    const hasExtraPreview = typeof extraPreviewCss === 'string';
     const hasDataPreview = typeof data.previewCss === 'string';
     if (hasExtraPreview) {
       setPreviewTokensStyle(extraPreviewCss);
@@ -1066,11 +1077,11 @@
           ? payload.settings.themeCss
           : '';
     const incomingPreviewCss =
-      typeof payload.previewCss === 'string' && payload.previewCss.trim()
+      typeof payload.previewCss === 'string'
         ? payload.previewCss
         : payload.settings && typeof payload.settings.previewCss === 'string'
           ? payload.settings.previewCss
-          : '';
+          : undefined;
     if (payload.settings && typeof payload.settings === 'object') {
       const settingsObj =
         (!Array.isArray(payload.settings.themes) || payload.settings.themes.length === 0) && extractedThemes.length > 0
@@ -1079,7 +1090,7 @@
       st.lastSettingsAt = Date.now();
       applySettingsData(settingsObj, false, incomingCss, incomingPreviewCss);
     } else if (extractedThemes.length > 0) {
-      if (incomingPreviewCss) {
+      if (typeof incomingPreviewCss === 'string') {
         setPreviewTokensStyle(incomingPreviewCss);
       }
       st.themes = extractedThemes;
@@ -1101,7 +1112,11 @@
       }
       if (!st.bootReady && mcpSdk) {
         st.bootGalleryDeferred = true;
+      } else if (document.hidden || st.tab !== 'gallery') {
+        st.galleryDirty = true;
+        syncGalleryActiveState();
       } else {
+        st.galleryDirty = false;
         st.themesSig = themesSignature(st.themes);
         renderGallery();
       }
@@ -1122,20 +1137,31 @@
   }
 
   function loadSettings() {
-    if (st.settingsInFlight || st.themeSaving || st.pendingSaveCount) return Promise.resolve();
+    if (st.disposed || st.settingsInFlight || st.themeSaving || st.pendingSaveCount || hasBusyStoreOps()) {
+      return Promise.resolve();
+    }
     st.settingsInFlight = true;
     if (st.themes.length === 0 && !st.galleryLoading) {
       renderGalleryLoading();
     }
     const saveSeqAtStart = st.settingsSaveSeq;
+    const storeSeqAtStart = st.storeMutationSeq || 0;
     return callBackend('studio_get_settings', {})
       .then((data) => {
+        if (st.disposed) return;
         st.lastSettingsAt = Date.now();
-        if (st.settingsSaveSeq === saveSeqAtStart) {
+        if (
+          st.settingsSaveSeq === saveSeqAtStart &&
+          (st.storeMutationSeq || 0) === storeSeqAtStart &&
+          !st.themeSaving &&
+          !st.pendingSaveCount &&
+          !hasBusyStoreOps()
+        ) {
           applySettingsData(data, false);
         }
       })
       .catch((err) => {
+        if (st.disposed) return;
         if (st.themes.length === 0) {
           renderGalleryEmpty('未连接到本地服务');
         } else {
@@ -1148,6 +1174,7 @@
   }
 
   function loadDoctor(fromUser) {
+    if (st.disposed) return Promise.resolve();
     if (fromUser) {
       st.userCheckedDoctor = true;
       if (st.doctorCheckNoticeTimer) {
@@ -1161,11 +1188,13 @@
     st.doctorInFlight = true;
     return callBackend('studio_doctor', {})
       .then((data) => {
+        if (st.disposed) return;
         st.lastDoctorAt = Date.now();
         st.doctor = data;
         renderSettings();
         if (fromUser && data && data.ok && data.cdpReachable !== false) {
           st.doctorCheckNoticeTimer = setTimeout(() => {
+            if (st.disposed) return;
             st.userCheckedDoctor = false;
             st.doctorCheckNoticeTimer = 0;
             renderSettings();
@@ -1173,6 +1202,7 @@
         }
       })
       .catch((err) => {
+        if (st.disposed) return;
         const summary =
           err && err.message ? err.message : '本地服务连接中断';
         st.doctor = { ok: false, summary };
@@ -1212,8 +1242,26 @@
     return next;
   }
 
+  function needsImmediateThemeSync() {
+    const customJsOn = !(
+      st.settings &&
+      st.settings.config &&
+      st.settings.config.modules &&
+      st.settings.config.modules.customJs === false
+    );
+    if (!Array.isArray(st.themes)) return false;
+    for (let i = 0; i < st.themes.length; i++) {
+      const t = st.themes[i];
+      if (!t || !t.id || !t.hasScene || !t.hookRevision) continue;
+      if (!customJsOn && t.source !== 'builtin') continue;
+      const expectedKey = (t.source || '') + ':' + t.hookRevision;
+      if (studioHookKeys[t.id] !== expectedKey) return true;
+    }
+    return false;
+  }
+
   function saveSettingsPatch(patch) {
-    if (!st.settingsLoaded) return Promise.resolve();
+    if (!st.settingsLoaded || st.disposed) return Promise.resolve();
     const prevConfig = cloneConfig(st.settings && st.settings.config);
     if (st.pendingSaveCount === 0) {
       st.optimisticBaseConfig = prevConfig;
@@ -1224,11 +1272,26 @@
     }
     renderSettings();
     const seq = ++st.settingsSaveSeq;
-    const run = () =>
-      callBackend('studio_save_settings', patch)
-        .then((data) => {
+    const touchedCustomJs = Boolean(
+      patch && patch.modules && Object.prototype.hasOwnProperty.call(patch.modules, 'customJs')
+    );
+    const run = () => {
+      const storeSeq = st.storeMutationSeq || 0;
+      return callBackend('studio_save_settings', patch)
+        .then((raw) => {
           st.pendingSaveCount = Math.max(0, st.pendingSaveCount - 1);
+          if (st.disposed) return false;
           st.lastSettingsAt = Date.now();
+          const storeChanged = storeSeq !== (st.storeMutationSeq || 0);
+          let data = raw;
+          if (storeChanged && data && typeof data === 'object') {
+            data = Object.assign({}, data, {
+              themes: st.themes,
+              themeErrors: (st.settings && st.settings.themeErrors) || data.themeErrors,
+              cursor: ''
+            });
+            delete data.previewCss;
+          }
           if (data && typeof data === 'object') {
             const cfgTheme =
               data.config && typeof data.config.theme === 'string' ? data.config.theme.trim() : '';
@@ -1241,6 +1304,14 @@
               const keepCfg = cloneConfig(st.settings && st.settings.config);
               st.settings = Object.assign({}, data, { config: keepCfg });
             }
+          }
+          if (
+            st.pendingSaveCount === 0 &&
+            !st.themeSaving &&
+            !hasBusyStoreOps() &&
+            (touchedCustomJs || storeChanged || needsImmediateThemeSync())
+          ) {
+            studioSync.refresh();
           }
           if (seq !== st.settingsSaveSeq) return true;
           if (patch && typeof patch.enabled === 'boolean') {
@@ -1255,6 +1326,7 @@
         })
         .catch((err) => {
           st.pendingSaveCount = Math.max(0, st.pendingSaveCount - 1);
+          if (st.disposed) return false;
           showToast((err && err.message) || '保存失败', true);
           if (seq !== st.settingsSaveSeq) return false;
           const rollbackCfg = cloneConfig(st.optimisticBaseConfig || prevConfig);
@@ -1269,8 +1341,12 @@
           }
           renderSettings();
           syncGalleryActiveState();
+          if (st.pendingSaveCount === 0 && !st.themeSaving && !hasBusyStoreOps() && needsImmediateThemeSync()) {
+            studioSync.refresh();
+          }
           return false;
         });
+    };
     st.settingsSaveQueue = st.settingsSaveQueue.then(run, run);
     return st.settingsSaveQueue;
   }

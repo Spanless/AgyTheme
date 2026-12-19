@@ -1,6 +1,7 @@
 package pane
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +21,7 @@ import (
 	"github.com/Spanless/AgyTheme/internal/installer"
 	"github.com/Spanless/AgyTheme/internal/metrics"
 	"github.com/Spanless/AgyTheme/internal/shared"
+	"github.com/Spanless/AgyTheme/internal/store"
 	"github.com/Spanless/AgyTheme/internal/tokens"
 	"github.com/Spanless/AgyTheme/internal/updater"
 )
@@ -46,6 +48,7 @@ type API struct {
 	PublishedTheme   func(string) (bundle.ThemePack, string, bool)
 	RootDir          string
 	Source           bundle.Source
+	Store            *store.Store
 	Updater          *updater.Updater
 	OnConfigChanged  func()
 	Doctor           func() DoctorStatus
@@ -62,6 +65,7 @@ type API struct {
 	MaxStreams       int
 
 	cfgMu    sync.RWMutex
+	storeMu  sync.Mutex
 	watchMu  sync.Mutex
 	streamMu sync.Mutex
 	streams  []*sseStream
@@ -97,6 +101,7 @@ type SettingsView struct {
 	ThemeHashes       map[string]string       `json:"themeHashes,omitempty"`
 	ThemeErrors       []bundle.ThemeLoadError `json:"themeErrors,omitempty"`
 	UserThemesDir     string                  `json:"userThemesDir,omitempty"`
+	StoreThemesDir    string                  `json:"storeThemesDir,omitempty"`
 	InstalledFeatures map[string]bool         `json:"installedFeatures"`
 	Update            updater.Status          `json:"update"`
 }
@@ -170,12 +175,10 @@ func (c loadedConfig) cursorBytes() []byte {
 	return c.bytes
 }
 
-func (a *API) readConfigBytes() ([]byte, bool, error) {
+func (a *API) readConfigBytesUnlocked() ([]byte, bool, error) {
 	if strings.TrimSpace(a.RootDir) == "" {
 		return nil, false, nil
 	}
-	a.cfgMu.RLock()
-	defer a.cfgMu.RUnlock()
 	data, err := os.ReadFile(filepath.Join(a.RootDir, "user", "config.json"))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -184,6 +187,12 @@ func (a *API) readConfigBytes() ([]byte, bool, error) {
 		return nil, true, err
 	}
 	return data, true, nil
+}
+
+func (a *API) readConfigBytes() ([]byte, bool, error) {
+	a.cfgMu.RLock()
+	defer a.cfgMu.RUnlock()
+	return a.readConfigBytesUnlocked()
 }
 
 func decodeConfig(data []byte) (map[string]any, bool) {
@@ -197,8 +206,8 @@ func decodeConfig(data []byte) (map[string]any, bool) {
 	return raw, true
 }
 
-func (a *API) loadConfig() loadedConfig {
-	data, exists, err := a.readConfigBytes()
+func (a *API) loadConfigUnlocked() loadedConfig {
+	data, exists, err := a.readConfigBytesUnlocked()
 	if !exists {
 		return loadedConfig{raw: map[string]any{}, state: configMissing}
 	}
@@ -212,17 +221,33 @@ func (a *API) loadConfig() loadedConfig {
 	return loadedConfig{raw: raw, bytes: data, state: configValid}
 }
 
+func (a *API) loadConfig() loadedConfig {
+	a.cfgMu.RLock()
+	defer a.cfgMu.RUnlock()
+	return a.loadConfigUnlocked()
+}
+
+func lookupConfigMapValue(raw any, key string) (any, bool) {
+	switch m := raw.(type) {
+	case map[string]any:
+		v, ok := m[key]
+		return v, ok
+	case *shared.OrderedMap:
+		return m.Get(key)
+	default:
+		return nil, false
+	}
+}
+
 func customJSEnabledFromGetter(get func(string) (any, bool)) bool {
 	if rawMods, ok := get("modules"); ok {
-		switch m := rawMods.(type) {
-		case map[string]any:
-			if v, exists := m["customJs"]; exists {
-				return bundle.Truthy(v)
-			}
-		case *shared.OrderedMap:
-			if v, exists := m.Get("customJs"); exists {
-				return bundle.Truthy(v)
-			}
+		if v, exists := lookupConfigMapValue(rawMods, "customJs"); exists {
+			return bundle.Truthy(v)
+		}
+	}
+	if rawFeats, ok := get("features"); ok {
+		if v, exists := lookupConfigMapValue(rawFeats, "customJs"); exists {
+			return bundle.Truthy(v)
 		}
 	}
 	return true
@@ -237,9 +262,12 @@ func (a *API) themeSourceForCustomJS(customJSEnabled bool) bundle.Source {
 	if src.FS == nil {
 		src = bundle.EmbeddedSource()
 	}
+	if strings.TrimSpace(src.StoreThemesDir) == "" && strings.TrimSpace(a.RootDir) != "" {
+		src = src.WithStoreThemes(filepath.Join(a.RootDir, "store", "themes"))
+	}
 	if strings.TrimSpace(src.UserThemesDir) == "" && strings.TrimSpace(a.RootDir) != "" {
 		src = src.WithUserThemes(filepath.Join(a.RootDir, "user", "themes"), !customJSEnabled)
-	} else if strings.TrimSpace(src.UserThemesDir) != "" && !customJSEnabled {
+	} else if !customJSEnabled {
 		src.DisableUserJS = true
 	}
 	return src
@@ -304,13 +332,17 @@ func (a *API) ReadStudioSnapshot() StudioSnapshot {
 // ReadStudioSnapshotSince checks the cursor before discovery so edits made
 // during compilation remain visible to the next poll.
 func (a *API) ReadStudioSnapshotSince(known string) (StudioSnapshot, bool) {
-	cfg := a.loadConfig()
+	a.cfgMu.RLock()
+	cfg := a.loadConfigUnlocked()
 	src := a.themeSourceForCustomJS(cfg.customJSEnabled())
 	cursor := src.ThemeCursor(cfg.cursorBytes())
 	if known == cursor {
+		a.cfgMu.RUnlock()
 		return StudioSnapshot{Cursor: cursor}, false
 	}
 	packs, themeErrs := src.DiscoverThemesWithErrors()
+	a.cfgMu.RUnlock()
+
 	settings := a.buildSettingsViewWithPacks(cfg.get, cfg.corrupt(), packs, themeErrs)
 	_, activePack := resolvePackInSlice(settings.Config.Theme, packs)
 	return StudioSnapshot{
@@ -561,9 +593,11 @@ func (a *API) ReadAutoUpdate() bool {
 }
 
 func (a *API) ReadThemes() ThemesView {
-	cfg := a.loadConfig()
+	a.cfgMu.RLock()
+	cfg := a.loadConfigUnlocked()
 	src := a.themeSourceForCustomJS(cfg.customJSEnabled())
 	manifests, errs := src.ThemeManifestsWithErrors()
+	a.cfgMu.RUnlock()
 	rawTheme, _ := cfg.raw["theme"].(string)
 	return ThemesView{
 		Active:      bundle.ResolveThemeIDFromManifests(rawTheme, manifests),
@@ -577,13 +611,15 @@ func (a *API) ReadThemeCSSResolved(requested, scope string) (string, string) {
 	return id, css
 }
 func (a *API) ReadThemeAsset(requested, scope string) (string, string, string) {
-	cfg := a.loadConfig()
+	a.cfgMu.RLock()
+	cfg := a.loadConfigUnlocked()
 	want := strings.TrimSpace(requested)
 	if want == "" {
 		want, _ = cfg.raw["theme"].(string)
 	}
 	src := a.themeSourceForCustomJS(cfg.customJSEnabled())
 	packs := src.DiscoverThemes()
+	a.cfgMu.RUnlock()
 	resolved, pack := resolvePackInSlice(want, packs)
 	if pack == nil {
 		return "", "", ""
@@ -598,9 +634,11 @@ func (a *API) ReadThemeCSS(requested, scope string) string {
 }
 
 func (a *API) ReadSettings() SettingsView {
-	cfg := a.loadConfig()
+	a.cfgMu.RLock()
+	cfg := a.loadConfigUnlocked()
 	src := a.themeSourceForCustomJS(cfg.customJSEnabled())
 	packs, themeErrs := src.DiscoverThemesWithErrors()
+	a.cfgMu.RUnlock()
 	return a.buildSettingsViewWithPacks(cfg.get, cfg.corrupt(), packs, themeErrs)
 }
 
@@ -683,31 +721,33 @@ func (a *API) buildSettingsViewWithPacks(get func(string) (any, bool), corrupt b
 	for _, k := range bundle.ModuleKeys {
 		mods[k] = true
 	}
-	if corrupt {
-		mods["customJs"] = false
+	if rawFeats, ok := get("features"); ok {
+		for _, k := range bundle.ModuleKeys {
+			if v, exists := lookupConfigMapValue(rawFeats, k); exists {
+				mods[k] = bundle.Truthy(v)
+			}
+		}
 	}
 	rawModsMap := map[string]any{}
 	if rawMods, ok := get("modules"); ok {
 		switch m := rawMods.(type) {
 		case map[string]any:
 			rawModsMap = m
-			for _, k := range bundle.ModuleKeys {
-				if v, exists := m[k]; exists {
-					mods[k] = bundle.Truthy(v)
-				}
-			}
 		case *shared.OrderedMap:
 			for _, k := range m.Keys() {
 				if v, exists := m.Get(k); exists {
 					rawModsMap[k] = v
 				}
 			}
-			for _, k := range bundle.ModuleKeys {
-				if v, exists := m.Get(k); exists {
-					mods[k] = bundle.Truthy(v)
-				}
+		}
+		for _, k := range bundle.ModuleKeys {
+			if v, exists := lookupConfigMapValue(rawMods, k); exists {
+				mods[k] = bundle.Truthy(v)
 			}
 		}
+	}
+	if corrupt {
+		mods["customJs"] = false
 	}
 
 	plat := a.platform()
@@ -743,8 +783,10 @@ func (a *API) buildSettingsViewWithPacks(get func(string) (any, bool), corrupt b
 	}
 
 	userThemesDir := ""
+	storeThemesDir := ""
 	if strings.TrimSpace(a.RootDir) != "" {
 		userThemesDir = filepath.Join(a.RootDir, "user", "themes")
+		storeThemesDir = filepath.Join(a.RootDir, "store", "themes")
 	}
 	return SettingsView{
 		Version:           ver,
@@ -770,6 +812,7 @@ func (a *API) buildSettingsViewWithPacks(get func(string) (any, bool), corrupt b
 		ThemeHashes:       themeHashes,
 		ThemeErrors:       themeErrs,
 		UserThemesDir:     userThemesDir,
+		StoreThemesDir:    storeThemesDir,
 		InstalledFeatures: features,
 		Update:            updStatus,
 	}
@@ -831,18 +874,6 @@ func (a *API) saveSettingsInternal(patch SettingsPatch, includePreview bool) (St
 		}
 	}
 
-	if patch.Theme != nil {
-		want := strings.TrimSpace(*patch.Theme)
-		allowed := a.userCustomJSEnabled()
-		if v, ok := patch.Modules["customJs"]; ok {
-			allowed = v
-		}
-		if !a.themeSourceForCustomJS(allowed).CanSelectTheme(want) {
-			return StudioSnapshot{}, settingsValidationError{"无效的 theme 值"}
-		}
-		*patch.Theme = want
-	}
-
 	cfgPath := filepath.Join(a.RootDir, "user", "config.json")
 	if err := os.MkdirAll(filepath.Dir(cfgPath), 0o700); err != nil {
 		return StudioSnapshot{}, err
@@ -855,7 +886,17 @@ func (a *API) saveSettingsInternal(patch SettingsPatch, includePreview bool) (St
 		return StudioSnapshot{}, fmt.Errorf("无法读取或解析 user/config.json，已取消保存以防止配置丢失：%w", err)
 	}
 	if patch.Theme != nil {
-		doc.Set("theme", *patch.Theme)
+		want := strings.TrimSpace(*patch.Theme)
+		allowed := customJSEnabledFromGetter(doc.Get)
+		if v, ok := patch.Modules["customJs"]; ok {
+			allowed = v
+		}
+		if !a.themeSourceForCustomJS(allowed).CanSelectTheme(want) {
+			a.cfgMu.Unlock()
+			return StudioSnapshot{}, settingsValidationError{"无效的 theme 值"}
+		}
+		*patch.Theme = want
+		doc.Set("theme", want)
 	}
 	if patch.TelemetryLayout != nil {
 		doc.Set("telemetryLayout", *patch.TelemetryLayout)
@@ -932,11 +973,16 @@ func (a *API) saveSettingsInternal(patch SettingsPatch, includePreview bool) (St
 	err := installer.WriteFileAtomic(cfgPath, config, 0o600)
 	finalCustomJS := customJSEnabledFromGetter(doc.Get)
 	src := a.themeSourceForCustomJS(finalCustomJS)
-	// Bind the cursor to the saved configuration before releasing the writer
-	// lock. An edit during discovery must remain visible on the next poll.
+	// Bind the cursor and pack discovery to the saved configuration before releasing
+	// the writer lock so concurrent uninstalls/polls observe a single atomic state.
 	cursor := ""
-	if err == nil && includePreview {
-		cursor = src.ThemeCursor(config)
+	var packs []bundle.ThemePack
+	var themeErrs []bundle.ThemeLoadError
+	if err == nil {
+		if includePreview {
+			cursor = src.ThemeCursor(config)
+		}
+		packs, themeErrs = src.DiscoverThemesWithErrors()
 	}
 	a.cfgMu.Unlock()
 	if err != nil {
@@ -949,7 +995,6 @@ func (a *API) saveSettingsInternal(patch SettingsPatch, includePreview bool) (St
 		a.Updater.MaybeAutoApplyCached()
 	}
 
-	packs, themeErrs := src.DiscoverThemesWithErrors()
 	settings := a.buildSettingsViewWithPacks(doc.Get, false, packs, themeErrs)
 	snap := StudioSnapshot{
 		Cursor:   cursor,
@@ -1146,6 +1191,86 @@ func (a *API) handleMetricsStream(w http.ResponseWriter, r *http.Request) {
 			flusher.Flush()
 		}
 	}
+}
+
+func (a *API) ThemeStore() *store.Store {
+	a.storeMu.Lock()
+	defer a.storeMu.Unlock()
+	if a.Store == nil {
+		if strings.TrimSpace(a.RootDir) == "" {
+			return nil
+		}
+		a.Store = store.New(store.Config{RootDir: a.RootDir})
+	}
+	a.Store.SetSwapLocker(&a.cfgMu)
+	return a.Store
+}
+
+func (a *API) StoreCatalog(ctx context.Context, force bool) store.CatalogResult {
+	st := a.ThemeStore()
+	if st == nil {
+		return store.CatalogResult{Themes: []store.CatalogTheme{}, Error: "主题市场未初始化"}
+	}
+	return st.FetchCatalog(ctx, force)
+}
+
+func (a *API) InstallStoreTheme(ctx context.Context, themeID string) (store.InstallResult, StudioSnapshot, store.CatalogResult, error) {
+	st := a.ThemeStore()
+	if st == nil {
+		return store.InstallResult{}, StudioSnapshot{}, store.CatalogResult{}, errors.New("主题市场未初始化")
+	}
+	res, err := st.Install(ctx, themeID)
+	if err != nil {
+		return store.InstallResult{}, StudioSnapshot{}, st.CachedCatalogSnapshot(), err
+	}
+	if a.OnConfigChanged != nil {
+		a.OnConfigChanged()
+	}
+	snap := a.ReadStudioSnapshot()
+	cat := st.CachedCatalogSnapshot()
+	return res, snap, cat, nil
+}
+
+func (a *API) UninstallStoreTheme(themeID string) (StudioSnapshot, store.CatalogResult, error) {
+	st := a.ThemeStore()
+	if st == nil {
+		return StudioSnapshot{}, store.CatalogResult{}, errors.New("主题市场未初始化")
+	}
+	id := strings.TrimSpace(themeID)
+	err := st.UninstallWithHook(id, func() error {
+		// SwapLocker (a.cfgMu) is held across trash + config check so concurrent SaveSettings
+		// or ReadStudioSnapshotSince cannot clobber a newer theme or observe transient fallback.
+		if strings.TrimSpace(a.RootDir) == "" {
+			return nil
+		}
+		cfgPath := filepath.Join(a.RootDir, "user", "config.json")
+		doc := shared.NewOrderedMap()
+		exists, rErr := shared.ReadJSONFileStrict(cfgPath, doc)
+		if !exists || rErr != nil {
+			return nil
+		}
+		cur, ok := doc.Get("theme")
+		curStr, isStr := cur.(string)
+		if !ok || !isStr || strings.TrimSpace(curStr) != id {
+			return nil
+		}
+		customJS := customJSEnabledFromGetter(doc.Get)
+		if a.themeSourceForCustomJS(customJS).CanSelectTheme(id) {
+			return nil
+		}
+		doc.Set("theme", bundle.DefaultTheme)
+		config := shared.MarshalPretty(doc, "  ")
+		return installer.WriteFileAtomic(cfgPath, config, 0o600)
+	})
+	if err != nil {
+		return StudioSnapshot{}, st.CachedCatalogSnapshot(), err
+	}
+	if a.OnConfigChanged != nil {
+		a.OnConfigChanged()
+	}
+	snap := a.ReadStudioSnapshot()
+	cat := st.CachedCatalogSnapshot()
+	return snap, cat, nil
 }
 
 func openFolderInOS(dir string) error {

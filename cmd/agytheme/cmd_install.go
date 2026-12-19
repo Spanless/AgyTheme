@@ -565,7 +565,7 @@ func cleanEphemeralDataDir(dir string) []string {
 		return nil
 	}
 	var locked []string
-	for _, sub := range []string{"logs", "run", "data", "state.json"} {
+	for _, sub := range []string{"logs", "run", "data", "state.json", filepath.Join("store", "cache")} {
 		p := filepath.Join(dir, sub)
 		if !shared.FileExists(p) {
 			continue

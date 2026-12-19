@@ -533,8 +533,8 @@ func TestRepoForbidsPermanentDeleteCommands(t *testing.T) {
 		regexp.MustCompile(`\bshutil\.rmtree\s*\(`),
 	}
 	scanTargets := []string{
-		"cmd", "internal", "scripts", "references",
-		"README.md", "SKILL.md", "SECURITY.md",
+		"cmd", "internal", "tools", "packs", "scripts", "references",
+		"dev.py", "README.md", "SKILL.md", "SECURITY.md",
 	}
 	for _, rel := range scanTargets {
 		target := filepath.Join(root, rel)
@@ -548,7 +548,13 @@ func TestRepoForbidsPermanentDeleteCommands(t *testing.T) {
 			}
 			data, err := os.ReadFile(p)
 			if err != nil {
+				if os.IsNotExist(err) {
+					return
+				}
 				t.Fatalf("read %s: %v", p, err)
+			}
+			if bytes.IndexByte(data, 0) >= 0 {
+				return
 			}
 			for _, re := range banned {
 				if re.Match(data) {

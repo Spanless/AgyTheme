@@ -265,9 +265,9 @@
       }
     }
 
-    function isUserThemeId(themeId) {
+    function isExternalThemeId(themeId) {
       const t = findThemeObj(themeId);
-      return Boolean(t && t.source === 'user');
+      return Boolean(t && t.source && t.source !== 'builtin');
     }
 
     function syncSpecMode(themeId, mode, spec) {
@@ -280,7 +280,7 @@
 
     function getSpec(themeId, mode) {
       if (!themeId) return null;
-      if (!customJsEnabled && isUserThemeId(themeId)) {
+      if (!customJsEnabled && isExternalThemeId(themeId)) {
         return null;
       }
       if (Object.prototype.hasOwnProperty.call(specs, themeId)) {
@@ -1828,7 +1828,7 @@
       let changed = false;
       for (let i = 0; i < st.themes.length; i++) {
         const t = st.themes[i];
-        if (t && t.id && t.source === 'user') {
+        if (t && t.id && t.source && t.source !== 'builtin') {
           invalidate(t.id);
           changed = true;
         }

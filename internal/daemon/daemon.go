@@ -24,6 +24,7 @@ import (
 	"github.com/Spanless/AgyTheme/internal/metrics"
 	"github.com/Spanless/AgyTheme/internal/pane"
 	"github.com/Spanless/AgyTheme/internal/shared"
+	"github.com/Spanless/AgyTheme/internal/store"
 	"github.com/Spanless/AgyTheme/internal/updater"
 )
 
@@ -359,6 +360,7 @@ func Run(opts Options) {
 		paneAPI = &pane.API{
 			RootDir: opts.RootDir,
 			Source:  opts.Source,
+			Store:   store.New(store.Config{RootDir: opts.RootDir}),
 			Metrics: func(cid string) (*metrics.Payload, bool) {
 				m := mgrPtr.Load()
 				if m == nil {
@@ -462,7 +464,10 @@ func Run(opts Options) {
 		if userDir := ctrl.UserDir(); userDir != "" {
 			_ = os.MkdirAll(userDir, 0o700)
 		}
-		stopWatch, watching = startConfigWatcher([]string{ctrl.UserDir(), opts.RootDir}, func() {
+		if storeThemesDir := ctrl.StoreThemesDir(); storeThemesDir != "" {
+			_ = os.MkdirAll(storeThemesDir, 0o700)
+		}
+		stopWatch, watching = startConfigWatcher([]string{ctrl.UserDir(), ctrl.StoreThemesDir(), opts.RootDir}, func() {
 			select {
 			case syncNow <- struct{}{}:
 			default:

@@ -19,6 +19,7 @@ import (
 	"github.com/Spanless/AgyTheme/internal/mcp"
 	"github.com/Spanless/AgyTheme/internal/pane"
 	"github.com/Spanless/AgyTheme/internal/shared"
+	"github.com/Spanless/AgyTheme/internal/store"
 	"github.com/Spanless/AgyTheme/internal/updater"
 )
 
@@ -170,6 +171,7 @@ func runMCP(args cliArgs) {
 	api := &pane.API{
 		RootDir: rootDir,
 		Source:  src,
+		Store:   store.New(store.Config{RootDir: rootDir}),
 		Updater: upd,
 		Doctor: func() pane.DoctorStatus {
 			return fastMCPDoctorStatus(rootDir)

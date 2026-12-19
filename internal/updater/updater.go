@@ -18,7 +18,6 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -298,7 +297,7 @@ func (u *Updater) Check(ctx context.Context) CheckResult {
 		return u.finishCheck(CheckResult{CurrentVersion: cur, Status: "error", CheckedAt: now, Error: "版本标签格式无效"})
 	}
 
-	avail := CompareVersion(latest, cur) > 0
+	avail := shared.CompareVersion(latest, cur) > 0
 	assetName, assetURL, sumsURL := pickReleaseAssets(rel.Assets, latest, u.cfg.GOOS)
 	status := "up_to_date"
 	if avail {
@@ -1302,104 +1301,9 @@ func summarizeReleaseBody(body string) string {
 }
 
 func normalizeVer(v string) string {
-	v = strings.TrimSpace(v)
-	v = strings.TrimPrefix(v, "v")
-	v = strings.TrimPrefix(v, "V")
-	return v
+	return shared.NormalizeVersion(v)
 }
 
 func CompareVersion(a, b string) int {
-	pa, preA := splitVer(a)
-	pb, preB := splitVer(b)
-	for i := 0; i < 3; i++ {
-		if pa[i] != pb[i] {
-			if pa[i] > pb[i] {
-				return 1
-			}
-			return -1
-		}
-	}
-	if preA == preB {
-		return 0
-	}
-	if preA == "" {
-		return 1
-	}
-	if preB == "" {
-		return -1
-	}
-	return comparePrerelease(preA, preB)
-}
-
-func isASCIIUint(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
-}
-
-func comparePrerelease(a, b string) int {
-	pa := strings.Split(a, ".")
-	pb := strings.Split(b, ".")
-	n := len(pa)
-	if len(pb) < n {
-		n = len(pb)
-	}
-	for i := 0; i < n; i++ {
-		ia, ib := pa[i], pb[i]
-		if ia == ib {
-			continue
-		}
-		na, nb := isASCIIUint(ia), isASCIIUint(ib)
-		switch {
-		case na && nb:
-			va, errA := strconv.ParseUint(ia, 10, 64)
-			vb, errB := strconv.ParseUint(ib, 10, 64)
-			if errA == nil && errB == nil {
-				if va > vb {
-					return 1
-				}
-				if va < vb {
-					return -1
-				}
-				continue
-			}
-		case na && !nb:
-			return -1
-		case !na && nb:
-			return 1
-		}
-		if ia > ib {
-			return 1
-		}
-		return -1
-	}
-	if len(pa) > len(pb) {
-		return 1
-	}
-	if len(pa) < len(pb) {
-		return -1
-	}
-	return 0
-}
-
-func splitVer(v string) ([3]int, string) {
-	v = normalizeVer(v)
-	var pre string
-	if idx := strings.IndexByte(v, '-'); idx >= 0 {
-		pre = v[idx+1:]
-		v = v[:idx]
-	}
-	var out [3]int
-	parts := strings.Split(v, ".")
-	for i := 0; i < len(parts) && i < 3; i++ {
-		n, _ := strconv.Atoi(parts[i])
-		out[i] = n
-	}
-	return out, pre
+	return shared.CompareVersion(a, b)
 }

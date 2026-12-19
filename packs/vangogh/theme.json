@@ -1,0 +1,33 @@
+{
+  "id": "vangogh",
+  "name": "梵高",
+  "subtitle": "星月夜 · 麦田群鸦 — 活的油画",
+  "sceneSubtitle": {
+    "light": "麦田群鸦 (1890) · 鸦群飞起",
+    "dark": "星月夜 (1889) · 原作笔触流动"
+  },
+  "stageFallback": {
+    "light": "linear-gradient(180deg, #3F74C2 0%, #7DAEDF 40%, #E2BE45 44%, #C9963A 100%)",
+    "dark": "linear-gradient(145deg, #0C1A38 0%, #10182A 54%, #1B2B4B 100%)"
+  },
+  "description": "普鲁士夜蓝与奥维尔麦金四阶无框色块层级；深色取《星月夜》(1889) 厚涂原作展开广角星野，漩涡星云沿笔触流场回旋、丝柏随夜风摇曳；浅色取《麦田群鸦》(1890) 明朗晴空与金黄麦浪，田间稻草人静立、群鸦迎风振翅滑翔；二十一枚厚涂笔触双色图标与矿物颜料遥测仪表。",
+  "order": 5,
+  "version": "1.0.0",
+  "preview": {
+    "greetingSlot": {
+      "width": "5px",
+      "height": "5px",
+      "borderRadius": "50%",
+      "background": "var(--sk-accent)"
+    },
+    "composerSlot": {
+      "top": "0",
+      "left": "9px",
+      "right": "9px",
+      "height": "2.5px",
+      "borderRadius": "0 0 2px 2px",
+      "background": "var(--sk-crest-bg)",
+      "opacity": "0.94"
+    }
+  }
+}

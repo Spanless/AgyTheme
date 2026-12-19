@@ -40,7 +40,19 @@ func openThemeRoot(dir string) (*os.Root, []fs.DirEntry, error) {
 	return root, entries, nil
 }
 
-func readThemeFile(root *os.Root, name string) (string, error) {
+const (
+	userThemeFileLimit     = 2 * 1024 * 1024
+	officialThemeFileLimit = 6 * 1024 * 1024
+)
+
+func themeFileLimit(source string) int64 {
+	if source == "official" {
+		return officialThemeFileLimit
+	}
+	return userThemeFileLimit
+}
+
+func readThemeFile(root *os.Root, name string, limit int64) (string, error) {
 	fi, err := root.Lstat(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
@@ -54,7 +66,6 @@ func readThemeFile(root *os.Root, name string) (string, error) {
 	if !fi.Mode().IsRegular() {
 		return "", fmt.Errorf("%q is not a regular file", name)
 	}
-	const limit = 2 * 1024 * 1024
 	if fi.Size() > limit {
 		return "", fmt.Errorf("file %q exceeds %d bytes limit", name, limit)
 	}
@@ -74,23 +85,34 @@ func readThemeFile(root *os.Root, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if len(b) > limit {
+	if int64(len(b)) > limit {
 		return "", fmt.Errorf("file %q exceeds %d bytes limit", name, limit)
 	}
 	return string(b), nil
 }
 
-func readUserThemePackDir(root *os.Root, dirID string, disableJS bool, previous ThemePack) (*ThemePack, error) {
+func hasLiveSceneHookFile(root *os.Root, limit int64) bool {
+	raw, err := readThemeFile(root, "hook.js", limit)
+	if err != nil {
+		return false
+	}
+	trimmed := strings.TrimSpace(raw)
+	return trimmed != "" && strings.Contains(trimmed, "createLiveScene")
+}
+
+func readExternalThemePackDir(root *os.Root, dirID, sourceName string, disableJS bool, previous ThemePack) (*ThemePack, error) {
 	// Compile exactly the bytes we fingerprint. Avoid parsing every unchanged
 	// palette and JS program each time a different theme or preference changes.
+	limit := themeFileLimit(sourceName)
 	files := make(map[string]string, len(themePackFiles))
+	hasBlockedHook := disableJS && hasLiveSceneHookFile(root, limit)
 	h := sha256.New()
-	fmt.Fprintf(h, "js:%t;", !disableJS)
+	fmt.Fprintf(h, "src:%s;js:%t;blocked:%t;", sourceName, !disableJS, hasBlockedHook)
 	for _, name := range themePackFiles {
 		if disableJS && name == "hook.js" {
 			continue
 		}
-		raw, err := readThemeFile(root, name)
+		raw, err := readThemeFile(root, name, limit)
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", name, err)
 		}
@@ -103,7 +125,7 @@ func readUserThemePackDir(root *os.Root, dirID string, disableJS bool, previous 
 	if previous.inputHash == hash {
 		return &previous, nil
 	}
-	pack, err := compilePack(dirID, "user", disableJS, func(name string) (string, error) { return files[name], nil })
+	pack, err := compilePackWithBlocked(dirID, sourceName, disableJS, hasBlockedHook, func(name string) (string, error) { return files[name], nil })
 	if err != nil {
 		return nil, err
 	}
@@ -111,14 +133,30 @@ func readUserThemePackDir(root *os.Root, dirID string, disableJS bool, previous 
 	return pack, nil
 }
 
+// ValidatePackDir validates a theme directory on disk (including hook.js syntax) before atomic store installation.
+func ValidatePackDir(dir, expectedID, sourceName string) (*ThemePack, error) {
+	if !isValidThemeID(expectedID) {
+		return nil, fmt.Errorf("invalid theme id %q", expectedID)
+	}
+	root, _, err := openThemeRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return readExternalThemePackDir(root, expectedID, sourceName, false, ThemePack{})
+}
+
 func withoutHook(p ThemePack) ThemePack {
 	if p.HookJS != "" {
+		hadScene := p.Manifest.HasScene || strings.Contains(p.HookJS, "createLiveScene")
 		p.inputHash = [32]byte{}
 		p.HookJS = ""
 		p.Manifest.HookRevision = ""
 		p.Manifest.HasScene = false
+		p.Manifest.HasBlockedScene = hadScene
 		if p.Palette != nil {
 			populateManifestDerived(&p.Manifest, p.Palette, p.IconsCSS, "", p.Manifest.Source)
+			p.Manifest.HasBlockedScene = hadScene
 		} else {
 			p.Manifest.HasBackdrop = false
 			p.Manifest.Backdrop = nil
@@ -129,13 +167,21 @@ func withoutHook(p ThemePack) ThemePack {
 }
 
 func (s Source) readUserThemes(publish bool) ([]ThemePack, []ThemeLoadError) {
-	dir := strings.TrimSpace(s.UserThemesDir)
+	return s.readExternalThemes(s.UserThemesDir, "user", publish)
+}
+
+func (s Source) readExternalThemes(rawDir, sourceName string, publish bool) ([]ThemePack, []ThemeLoadError) {
+	dir := strings.TrimSpace(rawDir)
 	var prev map[string]ThemePack
 	session := s.session
 	if session != nil {
 		session.mu.Lock()
 		defer session.mu.Unlock()
-		if session.dir == dir {
+		if sourceName == "official" {
+			if session.storeDir == dir {
+				prev = session.storeGood
+			}
+		} else if session.dir == dir {
 			prev = session.good
 		}
 	}
@@ -146,7 +192,7 @@ func (s Source) readUserThemes(publish bool) ([]ThemePack, []ThemeLoadError) {
 		// Only a confirmed deletion drops the catalog. Transient directory
 		// errors still respect a newly revoked customJs permission.
 		if !errors.Is(err, fs.ErrNotExist) {
-			issues = append(issues, ThemeLoadError{Source: "user", Error: fmt.Sprintf("read themes directory: %v", err)})
+			issues = append(issues, ThemeLoadError{Source: sourceName, Error: fmt.Sprintf("read themes directory: %v", err)})
 			for id, p := range prev {
 				if s.DisableUserJS {
 					p = withoutHook(p)
@@ -162,20 +208,20 @@ func (s Source) readUserThemes(publish bool) ([]ThemePack, []ThemeLoadError) {
 				continue
 			}
 			if entry.Type()&os.ModeSymlink != 0 {
-				issues = append(issues, ThemeLoadError{ID: id, Source: "user", Error: "symlink theme folders are not allowed"})
+				issues = append(issues, ThemeLoadError{ID: id, Source: sourceName, Error: "symlink theme folders are not allowed"})
 				continue
 			}
 			if !entry.IsDir() {
 				continue
 			}
 			if !isValidThemeID(id) {
-				issues = append(issues, ThemeLoadError{ID: id, Source: "user", Error: fmt.Sprintf("invalid theme folder name %q (allowed: letters, digits, -, _)", id)})
+				issues = append(issues, ThemeLoadError{ID: id, Source: sourceName, Error: fmt.Sprintf("invalid theme folder name %q (allowed: letters, digits, -, _)", id)})
 				continue
 			}
 			old, ok := prev[id]
-			pack, err := s.loadUserPack(root, id, old, ok)
+			pack, err := s.loadExternalPack(root, id, sourceName, old, ok)
 			if err != nil {
-				issues = append(issues, ThemeLoadError{ID: id, Source: "user", Error: err.Error()})
+				issues = append(issues, ThemeLoadError{ID: id, Source: sourceName, Error: err.Error()})
 			}
 			if pack != nil {
 				next[id] = *pack
@@ -183,7 +229,11 @@ func (s Source) readUserThemes(publish bool) ([]ThemePack, []ThemeLoadError) {
 		}
 	}
 	if publish && session != nil {
-		session.dir, session.good = dir, next
+		if sourceName == "official" {
+			session.storeDir, session.storeGood = dir, next
+		} else {
+			session.dir, session.good = dir, next
+		}
 	}
 	packs := make([]ThemePack, 0, len(next))
 	for _, p := range next {
@@ -193,7 +243,7 @@ func (s Source) readUserThemes(publish bool) ([]ThemePack, []ThemeLoadError) {
 	return packs, issues
 }
 
-func (s Source) loadUserPack(parent *os.Root, id string, old ThemePack, hasOld bool) (*ThemePack, error) {
+func (s Source) loadExternalPack(parent *os.Root, id, sourceName string, old ThemePack, hasOld bool) (*ThemePack, error) {
 	fi, err := parent.Lstat(id)
 	if err == nil && (!fi.IsDir() || fi.Mode()&os.ModeSymlink != 0) {
 		return nil, fmt.Errorf("theme directory replaced by a symlink or file")
@@ -208,7 +258,7 @@ func (s Source) loadUserPack(parent *os.Root, id string, old ThemePack, hasOld b
 		if statErr != nil || !os.SameFile(fi, actual) {
 			return nil, errors.New("theme directory changed while opening")
 		}
-		pack, loadErr := readUserThemePackDir(root, id, s.DisableUserJS, old)
+		pack, loadErr := readExternalThemePackDir(root, id, sourceName, s.DisableUserJS, old)
 		if loadErr == nil || errors.Is(loadErr, errUnsupportedPalette) {
 			return pack, loadErr
 		}
@@ -216,6 +266,7 @@ func (s Source) loadUserPack(parent *os.Root, id string, old ThemePack, hasOld b
 		hook, hookErr := root.Lstat("hook.js")
 		if errors.Is(hookErr, fs.ErrNotExist) || (hookErr == nil && !hook.Mode().IsRegular()) {
 			old = withoutHook(old)
+			old.Manifest.HasBlockedScene = false
 		}
 	} else if errors.Is(err, fs.ErrNotExist) {
 		return nil, err

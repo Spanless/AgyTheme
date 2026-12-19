@@ -29,7 +29,7 @@
       for (const id of Object.keys(studioHookKeys)) {
         const next = data.themes.find((t) => t.id === id);
         // Retain a same-source factory until its replacement is registered.
-        if (!next || !key(next) || !studioHookKeys[id].startsWith(next.source + ':') || (next.source === 'user' && !allowed)) {
+        if (!next || !key(next) || !studioHookKeys[id].startsWith(next.source + ':') || (next.source !== 'builtin' && !allowed)) {
           StudioSceneEngine.invalidate(id);
           delete THEME_HOOKS[id];
           delete studioHookKeys[id];
@@ -57,8 +57,79 @@
       return Boolean(st.backdropSaveTimers && Object.keys(st.backdropSaveTimers).length > 0);
     }
 
+    function hasPendingStoreOps() {
+      return typeof hasBusyStoreOps === 'function'
+        ? hasBusyStoreOps()
+        : Boolean(st.storeBusyIds && Object.keys(st.storeBusyIds).length > 0);
+    }
+
+    function ingestPayload(update, opts) {
+      if (stopped || st.disposed || !update || !update.settings) return false;
+      ++epoch;
+      const data = update.settings;
+      const keepActive = Boolean(opts && opts.keepActiveTheme);
+      const preserveConfig = Boolean(
+        opts &&
+        opts.preserveOptimisticConfig &&
+        st.settings &&
+        st.settings.config &&
+        typeof cloneConfig === 'function'
+      );
+      let effectiveConfig = data.config;
+      if (preserveConfig) {
+        const mergedCfg = cloneConfig(st.settings.config);
+        if (opts.resetThemeIfId && mergedCfg.theme === opts.resetThemeIfId && data.config && data.config.theme) {
+          mergedCfg.theme = data.config.theme;
+        }
+        effectiveConfig = mergedCfg;
+      }
+      const allowed = Boolean(effectiveConfig && effectiveConfig.modules && effectiveConfig.modules.customJs === true);
+      const changed = [];
+      let failed = '';
+      for (const t of data.themes || []) {
+        if (!key(t) || studioHookKeys[t.id] === key(t) || (!allowed && t.source !== 'builtin')) continue;
+        const body = update.hooks && update.hooks[t.id];
+        if (typeof body !== 'string') {
+          failed = t.name + ' · 缺少场景脚本';
+          continue;
+        }
+        try {
+          changed.push([t, register(body)]);
+        } catch (e) {
+          failed = t.name + ' · ' + e.message;
+        }
+      }
+      for (const [t, factory] of changed) {
+        StudioSceneEngine.invalidate(t.id);
+        THEME_HOOKS[t.id] = factory;
+        studioHookKeys[t.id] = key(t);
+      }
+      if (changed.length) st.themesSig = '';
+      const nextData = Object.assign({}, data, {
+        config: effectiveConfig,
+        cursor: preserveConfig ? '' : (update.cursor || '')
+      });
+      applySettingsData(nextData, keepActive, update.themeCss, update.previewCss);
+      if (failed && !warned) showToast(failed, true);
+      warned = Boolean(failed);
+      return true;
+    }
+
     async function refresh() {
-      if (stopped || document.hidden || !mcpConnected || inFlight || st.themeSaving || st.pendingSaveCount || st.settingsInFlight || hasPendingBackdropTimers()) return;
+      if (
+        stopped ||
+        st.disposed ||
+        document.hidden ||
+        !mcpConnected ||
+        inFlight ||
+        st.themeSaving ||
+        st.pendingSaveCount ||
+        st.settingsInFlight ||
+        hasPendingBackdropTimers() ||
+        hasPendingStoreOps()
+      ) {
+        return;
+      }
       inFlight = true;
       const seq = epoch;
       const save = st.settingsSaveSeq;
@@ -67,41 +138,28 @@
           name: 'studio_sync_themes',
           arguments: { cursor, known: Object.assign({}, studioHookKeys) }
         });
-        if (stopped || seq !== epoch || save !== st.settingsSaveSeq || st.themeSaving || st.pendingSaveCount || st.settingsInFlight || hasPendingBackdropTimers()) return;
+        if (
+          stopped ||
+          st.disposed ||
+          seq !== epoch ||
+          save !== st.settingsSaveSeq ||
+          st.themeSaving ||
+          st.pendingSaveCount ||
+          st.settingsInFlight ||
+          hasPendingBackdropTimers() ||
+          hasPendingStoreOps()
+        ) {
+          return;
+        }
         const update = reply && reply.structuredContent;
         if (!update || reply.isError || !update.cursor) throw new Error('主题同步失败');
         if (!update.settings) {
           warned = false;
           return;
         }
-        const data = update.settings;
-        const allowed = data.config.modules.customJs === true;
-        const changed = [];
-        let failed = '';
-        for (const t of data.themes) {
-          if (!key(t) || studioHookKeys[t.id] === key(t) || (!allowed && t.source === 'user')) continue;
-          const body = update.hooks && update.hooks[t.id];
-          if (typeof body !== 'string') {
-            failed = t.name + ' · 缺少场景脚本';
-            continue;
-          }
-          try {
-            changed.push([t, register(body)]);
-          } catch (e) {
-            failed = t.name + ' · ' + e.message;
-          }
-        }
-        for (const [t, factory] of changed) {
-          StudioSceneEngine.invalidate(t.id);
-          THEME_HOOKS[t.id] = factory;
-          studioHookKeys[t.id] = key(t);
-        }
-        if (changed.length) st.themesSig = '';
-        applySettingsData({ ...data, cursor: update.cursor }, false, update.themeCss, update.previewCss);
-        if (failed && !warned) showToast(failed, true);
-        warned = Boolean(failed);
+        ingestPayload(update);
       } catch (e) {
-        if (stopped || seq !== epoch || save !== st.settingsSaveSeq) return;
+        if (stopped || st.disposed || seq !== epoch || save !== st.settingsSaveSeq) return;
         if (!warned) showToast('主题同步失败，正在重试', true);
         warned = true;
       } finally {
@@ -110,6 +168,7 @@
     }
     return {
       reconcile,
+      ingestPayload,
       refresh,
       start() {
         if (timer || stopped) return;

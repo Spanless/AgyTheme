@@ -1,0 +1,46 @@
+/* 梵高 (vangogh) — Editorial Markdown Brushwork Craft */
+
+@scope (html[data-ag-theme="vangogh"] [data-markdown-root], html[data-ag-theme="vangogh"] .prose, html[data-ag-theme="vangogh"] .markdown) to (.monaco-editor, .xterm, [role="dialog"]) {
+  :scope :is(h1, h2) {
+    border-bottom: none;
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    background-size: 100% 1.5px;
+  }
+
+  :scope h1 {
+    padding-bottom: 0.42em;
+    background-image: linear-gradient(90deg, var(--theme-brush-accent) 0%, var(--ag-heading-rule) 36%, transparent 88%);
+  }
+
+  :scope h2 {
+    padding-bottom: 0.30em;
+    background-image: linear-gradient(90deg, var(--ag-heading-rule) 0%, transparent 78%);
+  }
+
+  :scope hr {
+    position: relative;
+    margin: 1.5em 0;
+    overflow: visible;
+    background: linear-gradient(90deg, transparent 0%, var(--ag-hr-line) 24%, var(--ag-hr-line) calc(50% - 8px), transparent calc(50% - 8px), transparent calc(50% + 8px), var(--ag-hr-line) calc(50% + 8px), var(--ag-hr-line) 76%, transparent 100%);
+  }
+
+  :scope hr::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background-color: var(--theme-brush-accent);
+    pointer-events: none;
+  }
+
+  :scope :is(thead th, .md-table-frame thead th) {
+    border-bottom: 1px solid var(--ag-table-rule-strong);
+    font-size: 0.8em;
+    color: var(--muted-foreground);
+  }
+}
