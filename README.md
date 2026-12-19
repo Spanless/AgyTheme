@@ -40,8 +40,9 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（统一主题引�
 
 ## 交互与统计
 
-- **AgyTheme Studio（官方 MCP App）**：通过 `mcp_config.json` 注册为 Antigravity 左侧边栏官方 `global` 入口「AgyTheme」（由 `agytheme mcp` 承载，不依赖 CDP 注入，未连调试端口或关闭 `modules.theme` 时同样可用），分为两栏：
+- **AgyTheme Studio（官方 MCP App）**：通过 `mcp_config.json` 注册为 Antigravity 左侧边栏官方 `global` 入口「AgyTheme」（由 `agytheme mcp` 承载，不依赖 CDP 注入，未连调试端口或关闭 `modules.theme` 时同样可用），分为三栏：
   - **主题** 支持预览内置、官方扩展（`store/themes/`）与个人外置（`user/themes/`）主题的 WebGL2 场景，单独切换每张卡片的浅色和深色；进入本页时按需懒加载官方扩展主题清单（配手动「刷新」按钮、一键安装/升级/两步确认卸载）。展廊顶部显示加载错误，支持直接打开主题目录。
+  - **统计**：只读增量扫描本机 Antigravity 历史对话并在插件数据目录 `<data>/data/token-usage.db` 维护汇总缓存，提供三项核心指标（消耗总量 / 折合费用 / 缓存命中率）、按模型/构成双视角趋势图（拖拽放大与双击复位）、模型消耗排行（含趋势微图与悬停明细卡片）、四色 Token 构成与效率及 52 周活跃日历；模型费率内置并在首次使用时自动释出至 `<data>/user/models.json` 供自由编辑并热重载重算。
   - **设置**：集中管理顶部统一「启动与开关」控制（总开关同步控制宿主与用量统计 Dock 主题样式、自动重启与带参数快捷方式）、**当前主题**（按主题独立配置动态渲染与鼠标交互、对话背景透出方式 `关闭 / 全区模糊 / 边缘渐透 / 通透沉浸`、顶栏/正文/两侧留白透明度与模糊滑块、宣墨「对话区隐藏诗词」及悬浮实时 GPU 预览窗）、**显示**（状态栏精简 / 详细、缓存口径单步 / 整场、场景分辨率与画质）、**功能**（全部 6 个已安装模块热启停：`theme`、`i18n`、`metrics`、`zoomShortcuts`、`customCss`、`customJs`——其中 `customJs` 同时门控 Host 与 Studio 的官方扩展及个人外置 `hook.js`）与**系统**（静默更新开关、在线检查与一键更新、版本回滚、CDP 连接检测、配置与主题目录一键打开及外置主题校验错误提示）。
 
 ![AgyTheme Studio 主题展廊与控制设置](assets/studio.png)
@@ -113,7 +114,7 @@ agytheme\bin\agytheme-windows-amd64.exe install
 | 手册 | 适用场景 |
 | :--- | :--- |
 | [SKILL.md](SKILL.md) | 安装、在线更新、回滚、卸载与完整 CLI 参数参考（同时作为 AI 助手与已安装插件内嵌的 Skill） |
-| [references/customization.md](references/customization.md) | **运行时定制**：`config.json` 完整字段、`themeVars` 变量覆盖、`custom.css` / `custom.js` / `i18n.override.json` 实战模板与热重载分级 |
+| [references/customization.md](references/customization.md) | **运行时定制**：`config.json` 完整字段、`models.json` 模型费率、`themeVars` 变量覆盖、`custom.css` / `custom.js` / `i18n.override.json` 实战模板与热重载分级 |
 | [references/theme-authoring.md](references/theme-authoring.md) | **外置主题热插拔与主题包开发**：`<data>/user/themes/<id>/` 文件夹契约、`schemas/*.schema.json` 开放插槽、WCAG AA 校验、双色掩码图标、WebGL2 `hook.js` 与内置主题开发 |
 | [references/troubleshooting.md](references/troubleshooting.md) | **排障与参考**：故障决策树、macOS / Windows / Linux 路径总表、环境变量清单、MCP App / Sidecar / ConnectRPC 接口与安全边界 |
 
@@ -148,7 +149,7 @@ agytheme\bin\agytheme-windows-amd64.exe install
 | `agytheme install [--only <list>] [--without <list>]` | 安装或按需重配插件、Sidecar、`mcp_config.json` 与功能模块（支持 `--channel`、`--preset`、`--with-launcher`、`--legacy-argv`、`--sync-user` 等；默认不改动系统原有快捷方式与 `argv.json`，可在 Studio 设置按需创建带参数快捷方式或开启自动重启） |
 | `agytheme doctor` / `agytheme verify [--safe-mode]` | 检查安装、Sidecar、MCP 与注入状态，或执行单次注入校验（`--safe-mode` 忽略 `user/` 与 `store/themes/` 扩展内容） |
 | `agytheme update [--check]` / `agytheme rollback` | 检查并在线升级 GitHub 最新版本（自动校验 SHA-256），或回退到上一版本 |
-| `agytheme uninstall [--purge]` | 停止 sidecar、清理 `mcp_config.json`、内存恢复原界面、移除独立快捷方式与历史 `argv.json`/快捷方式残留、清理日志/锁/状态/商城缓存与插件目录（默认保留 `user/` 与已安装的 `store/themes/`，`--purge` 连同整个数据目录一并删除） |
+| `agytheme uninstall [--purge]` | 停止 sidecar、清理 `mcp_config.json`、内存恢复原界面、移除独立快捷方式与历史 `argv.json`/快捷方式残留、清理日志/锁/统计缓存/状态/商城缓存与插件目录（默认保留 `user/` 与已安装的 `store/themes/`，`--purge` 连同整个数据目录一并删除） |
 | `agytheme version` | 输出当前版本号（别名 `--version` / `-v`） |
 
 插件启停：`agy plugin disable agytheme` / `agy plugin enable agytheme`。
@@ -157,10 +158,10 @@ agytheme\bin\agytheme-windows-amd64.exe install
 
 ```text
 cmd/agytheme/       模块化 CLI 命令（入口、daemon/sidecar/mcp、install/update/rollback/uninstall、doctor/verify）
-internal/           Bundle（开放槽位 palette 校验/编译器、traits 引擎、三层主题加载器与分阶段 CDP）、Store（官方扩展主题清单缓存、SHA-256 校验安装与回退）、Daemon（三平台监听 user/、user/themes/ 与 store/themes/）、CDP、ConnectRPC、MCP App（16 工具）、Sidecar Pane、更新与安装器（Go）
+internal/           Bundle（开放槽位 palette 校验/编译器、traits 引擎、三层主题加载器与分阶段 CDP）、Store（官方扩展主题清单缓存、SHA-256 校验安装与回退）、Tokens（本地历史对话只读增量统计）、Daemon（三平台监听 user/、user/themes/ 与 store/themes/）、CDP、ConnectRPC、MCP App（18 工具）、Sidecar Pane、更新与安装器（Go）
 core/runtime/       页面注入脚本、adoptedStyleSheets 管理与 Worker OffscreenCanvas Layer-0 三阶段 GPU 合成/场景引擎
 core/pane/          侧边栏「用量统计」AUX_PANE 页面脚本与全变量化样式
-core/studio/        AgyTheme Studio MCP App 模块化样式与脚本（状态、WebGL2 预览、画廊与按需懒加载主题商城、设置、启动）
+core/studio/        AgyTheme Studio MCP App 模块化样式与脚本（状态、WebGL2 预览、画廊与按需懒加载主题商城、统计、设置、启动）
 core/styles/        全端无边框色块骨架（含 @scope 弹窗/控件与 Portal 浮层）、Layer-1 透明画透层、双色掩码图标引擎与遥测样式
 core/themes/        四套内置主题包（washi / eclipse / monolith / classic）
 packs/              官方扩展主题包源码（如 vangogh）与显式发版清单 packs/release.json

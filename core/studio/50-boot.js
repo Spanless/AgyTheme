@@ -581,11 +581,17 @@
     st.resResizeTimer = setTimeout(() => {
       st.resResizeTimer = 0;
       syncSceneResolutionUi(currentUiSceneResolution());
+      if (typeof StatsDashboard === 'object' && StatsDashboard) {
+        StatsDashboard.onResize();
+      }
     }, 120);
   }
 
   function onWindowFocus() {
     studioSync.refresh();
+    if (typeof StatsDashboard === 'object' && StatsDashboard) {
+      StatsDashboard.onFocus();
+    }
   }
 
   function onDocumentVisibilityChange() {
@@ -746,6 +752,9 @@
       try { window.removeEventListener('beforeunload', cleanupStudio); } catch (e) {}
     }
     studioSync.stop();
+    if (typeof StatsDashboard === 'object' && StatsDashboard) {
+      StatsDashboard.dispose();
+    }
     StudioSceneEngine.dispose();
   }
   window.addEventListener('resize', onWindowResize);
@@ -836,6 +845,9 @@
     }
 
     flushDeferredBootGallery();
+    if (st.tab === 'stats' && mcpConnected && typeof StatsDashboard === 'object' && StatsDashboard) {
+      StatsDashboard.onTabActive();
+    }
 
     if (!mcpHydrated) {
       mcpFallbackTimer = setTimeout(() => {

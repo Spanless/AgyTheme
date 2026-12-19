@@ -1124,12 +1124,15 @@
     } else if (payload.doctor) {
       renderSettings();
     }
-    if (payload.tab === 'gallery' || payload.tab === 'settings') {
+    if (payload.tab === 'gallery' || payload.tab === 'stats' || payload.tab === 'settings') {
       setTab(payload.tab, true);
     }
     if (mcpConnected) {
       if (!st.settingsLoaded) loadSettings();
       if (!st.doctor && st.tab === 'settings') loadDoctor(false);
+      if (st.tab === 'stats' && typeof StatsDashboard === 'object' && StatsDashboard) {
+        StatsDashboard.onTabActive();
+      }
     }
   }
 

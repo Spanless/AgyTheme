@@ -397,7 +397,7 @@ func (s *Server) handleToolsList() map[string]any {
 				"properties": map[string]any{
 					"tab": map[string]any{
 						"type":        "string",
-						"enum":        []string{"gallery", "settings"},
+						"enum":        []string{"gallery", "stats", "settings"},
 						"description": "Optional initial tab to open.",
 					},
 				},
@@ -575,6 +575,27 @@ func (s *Server) handleToolsList() map[string]any {
 			},
 			"_meta": appOnlyMeta,
 		},
+		{
+			"name":        "studio_token_stats",
+			"description": "Scan local Antigravity conversation history and return token usage dashboard statistics.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"mode": map[string]any{
+						"type":        "string",
+						"enum":        []string{"", "cached", "incremental", "full"},
+						"description": "Refresh mode: cached, incremental (default), or full rescan.",
+					},
+				},
+			},
+			"_meta": appOnlyMeta,
+		},
+		{
+			"name":        "studio_token_clear_retained",
+			"description": "Clear retained token history from deleted Antigravity conversation databases.",
+			"inputSchema": emptySchema,
+			"_meta":       appOnlyMeta,
+		},
 	}
 	return map[string]any{"tools": tools}
 }
@@ -640,8 +661,11 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 			_ = json.Unmarshal(p.Arguments, &args)
 		}
 		tab := "gallery"
-		if strings.TrimSpace(args.Tab) == "settings" {
+		switch strings.TrimSpace(args.Tab) {
+		case "settings":
 			tab = "settings"
+		case "stats":
+			tab = "stats"
 		}
 		snap := api.ReadStudioSnapshot()
 		payload := map[string]any{
@@ -844,6 +868,26 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 			"themeCss":   snap.ThemeCSS,
 			"previewCss": snap.PreviewCSS,
 		}, false, fmt.Sprintf("Uninstalled official theme %s", args.ID)), nil, nil
+
+	case "studio_token_stats":
+		var args struct {
+			Mode string `json:"mode"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &args)
+		}
+		data, err := api.TokenDashboard(args.Mode)
+		if err != nil {
+			return structuredToolResult(map[string]any{"error": err.Error()}, true, ""), nil, nil
+		}
+		return structuredToolResult(data, false, "Token usage statistics"), nil, nil
+
+	case "studio_token_clear_retained":
+		data, err := api.TokenClearRetained()
+		if err != nil {
+			return structuredToolResult(map[string]any{"error": err.Error()}, true, ""), nil, nil
+		}
+		return structuredToolResult(data, false, "Cleared retained token statistics"), nil, nil
 
 	default:
 		return nil, &rpcError{Code: -32602, Message: "Unknown tool: " + p.Name}, nil

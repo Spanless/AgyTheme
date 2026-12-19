@@ -8,8 +8,11 @@ var Version = "0.4.1"
 //go:embed core
 var CoreFS embed.FS
 
-//go:embed user/config.json user/custom.css user/custom.js user/i18n.override.json
+//go:embed user/config.json user/custom.css user/custom.js user/i18n.override.json user/models.json
 var UserFS embed.FS
+
+//go:embed user/models.json
+var DefaultModelsJSON []byte
 
 //go:embed SKILL.md
 var PluginSkill []byte

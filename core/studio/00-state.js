@@ -431,6 +431,7 @@
     storeGrid: null,
     storeRefreshBtn: null,
     galleryPanel: null,
+    statsPanel: null,
     settingsPanel: null,
     secDisplay: null,
     secMods: null,

@@ -22,6 +22,7 @@ import (
 	"github.com/Spanless/AgyTheme/internal/metrics"
 	"github.com/Spanless/AgyTheme/internal/shared"
 	"github.com/Spanless/AgyTheme/internal/store"
+	"github.com/Spanless/AgyTheme/internal/tokens"
 	"github.com/Spanless/AgyTheme/internal/updater"
 )
 
@@ -56,6 +57,7 @@ type API struct {
 	CreateLauncherFn func(channel string) (string, error)
 	FindLauncher     func(channel string) string
 	RevealLauncherFn func(path string) error
+	TokenRoots       []string
 	Metrics          func(cid string) (*metrics.Payload, bool)
 	WatchCid         func(cid string)
 	SetPaneWatched   func(cids []string)
@@ -67,6 +69,9 @@ type API struct {
 	watchMu  sync.Mutex
 	streamMu sync.Mutex
 	streams  []*sseStream
+	tokenMu     sync.Mutex
+	tokenClosed bool
+	tokenSvc    *tokens.Service
 }
 
 var ErrInvalidSettings = errors.New("invalid settings patch")
@@ -466,6 +471,52 @@ func (a *API) DoctorStatus() DoctorStatus {
 
 func (a *API) OpenUserDir() (string, error) {
 	return a.OpenUserSubdir("")
+}
+
+func (a *API) Close() error {
+	a.tokenMu.Lock()
+	a.tokenClosed = true
+	svc := a.tokenSvc
+	a.tokenSvc = nil
+	a.tokenMu.Unlock()
+	if svc != nil {
+		return svc.Close()
+	}
+	return nil
+}
+
+func (a *API) tokenService() (*tokens.Service, error) {
+	if strings.TrimSpace(a.RootDir) == "" {
+		return nil, tokens.ErrRootDirUnset
+	}
+	a.tokenMu.Lock()
+	defer a.tokenMu.Unlock()
+	if a.tokenClosed {
+		return nil, tokens.ErrServiceClosed
+	}
+	if a.tokenSvc == nil {
+		a.tokenSvc = tokens.NewService(tokens.ServiceOptions{
+			RootDir: a.RootDir,
+			Roots:   a.TokenRoots,
+		})
+	}
+	return a.tokenSvc, nil
+}
+
+func (a *API) TokenDashboard(mode string) (*tokens.DashboardData, error) {
+	svc, err := a.tokenService()
+	if err != nil {
+		return nil, err
+	}
+	return svc.Dashboard(mode)
+}
+
+func (a *API) TokenClearRetained() (*tokens.DashboardData, error) {
+	svc, err := a.tokenService()
+	if err != nil {
+		return nil, err
+	}
+	return svc.ClearRetained()
 }
 
 func (a *API) OpenUserSubdir(sub string) (string, error) {

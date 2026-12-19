@@ -28,6 +28,9 @@
       if (typeof renderThemeBackdropSection === 'function') {
         renderThemeBackdropSection();
       }
+      if (typeof StatsDashboard === 'object' && StatsDashboard) {
+        StatsDashboard.onThemeChanged();
+      }
     }
   }
 
@@ -62,6 +65,9 @@
     }
     if (styleEl && styleEl.textContent !== css) {
       styleEl.textContent = css;
+      if (typeof StatsDashboard === 'object' && StatsDashboard) {
+        StatsDashboard.onThemeChanged();
+      }
     }
   }
 
@@ -202,7 +208,7 @@
   }
 
   function setTab(nextTab, skipRefresh) {
-    const tab = nextTab === 'settings' ? 'settings' : 'gallery';
+    const tab = nextTab === 'settings' ? 'settings' : nextTab === 'stats' ? 'stats' : 'gallery';
     const prevTab = st.tab;
     st.tab = tab;
     if (prevTab !== tab) {
@@ -213,6 +219,9 @@
       if (typeof cancelLazyStoreCatalog === 'function') {
         cancelLazyStoreCatalog();
       }
+    }
+    if (tab !== 'stats' && typeof StatsDashboard === 'object' && StatsDashboard && typeof StatsDashboard.onTabInactive === 'function') {
+      StatsDashboard.onTabInactive();
     }
     if (tab !== 'settings' && typeof closeBackdropPreview === 'function') {
       closeBackdropPreview(true);
@@ -228,14 +237,23 @@
     }
 
     const galleryPanel = dom.galleryPanel || byId('ag-st-panel-gallery');
+    const statsPanel = dom.statsPanel || byId('ag-st-panel-stats');
     const settingsPanel = dom.settingsPanel || byId('ag-st-panel-settings');
     const onGallery = tab === 'gallery';
+    const onStats = tab === 'stats';
     const onSettings = tab === 'settings';
+    const appEl = byId('ag-studio-app');
+    if (appEl) appEl.classList.toggle('is-tab-stats', onStats);
 
     if (galleryPanel) {
       galleryPanel.hidden = !onGallery;
       galleryPanel.style.display = onGallery ? '' : 'none';
       galleryPanel.classList.toggle('is-active', onGallery);
+    }
+    if (statsPanel) {
+      statsPanel.hidden = !onStats;
+      statsPanel.style.display = onStats ? '' : 'none';
+      statsPanel.classList.toggle('is-active', onStats);
     }
     if (settingsPanel) {
       settingsPanel.hidden = !onSettings;
@@ -262,6 +280,11 @@
       }
       if (!skipRefresh) {
         studioSync.refresh();
+      }
+    }
+    if (onStats && !skipRefresh) {
+      if (typeof StatsDashboard === 'object' && StatsDashboard) {
+        StatsDashboard.onTabActive();
       }
     }
     if (onSettings) {
@@ -613,6 +636,13 @@
     tabGallery.setAttribute('aria-controls', 'ag-st-panel-gallery');
     tabGallery.appendChild(createEl('span', '', '主题'));
 
+    const tabStats = createEl('button', 'ag-st-tab');
+    tabStats.type = 'button';
+    tabStats.setAttribute('role', 'tab');
+    tabStats.setAttribute('data-tab', 'stats');
+    tabStats.setAttribute('aria-controls', 'ag-st-panel-stats');
+    tabStats.appendChild(createEl('span', '', '统计'));
+
     const tabSettings = createEl('button', 'ag-st-tab');
     tabSettings.type = 'button';
     tabSettings.setAttribute('role', 'tab');
@@ -624,6 +654,7 @@
     tabSettings.appendChild(updDot);
 
     tabs.appendChild(tabGallery);
+    tabs.appendChild(tabStats);
     tabs.appendChild(tabSettings);
 
     topInner.appendChild(tabs);
@@ -720,7 +751,14 @@
 
     galleryPanel.appendChild(storeSec);
 
-    // Panel 2: Control Panel Settings
+    // Panel 2: Token Usage Statistics Dashboard
+    const statsPanel = createEl('section', 'ag-st-panel');
+    statsPanel.id = 'ag-st-panel-stats';
+    statsPanel.setAttribute('role', 'tabpanel');
+    statsPanel.setAttribute('aria-label', '统计');
+    statsPanel.hidden = true;
+
+    // Panel 3: Control Panel Settings
     const settingsPanel = createEl('section', 'ag-st-panel');
     settingsPanel.id = 'ag-st-panel-settings';
     settingsPanel.setAttribute('role', 'tabpanel');
@@ -1293,6 +1331,7 @@
     settingsPanel.appendChild(setGrid);
 
     main.appendChild(galleryPanel);
+    main.appendChild(statsPanel);
     main.appendChild(settingsPanel);
     scroller.appendChild(main);
 
@@ -1424,7 +1463,7 @@
     app.appendChild(toast);
     document.body.appendChild(app);
 
-    dom.tabBtns = [tabGallery, tabSettings];
+    dom.tabBtns = [tabGallery, tabStats, tabSettings];
     dom.themeNotice = themeNotice;
     dom.themeNoticeText = themeNoticeText;
     dom.themeErrorsBanner = themeErrorsBanner;
@@ -1432,6 +1471,7 @@
     dom.themeErrorsList = themeErrorsList;
     dom.themeErrorsDirBtn = themeErrorsDirBtn;
     dom.galleryPanel = galleryPanel;
+    dom.statsPanel = statsPanel;
     dom.settingsPanel = settingsPanel;
     dom.secTheme = secTheme;
     dom.themeSecTitle = themeSecTitle;
@@ -1524,6 +1564,9 @@
     dom.dirNote = dirNote;
     dom.toastEl = toast;
 
+    if (typeof StatsDashboard === 'object' && StatsDashboard) {
+      StatsDashboard.mount(statsPanel);
+    }
     bindEvents();
     renderSettings();
   }
