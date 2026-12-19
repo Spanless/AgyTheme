@@ -37,6 +37,8 @@ func TestStudioTokenDashboardTools(t *testing.T) {
 		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"studio_token_clear_retained","arguments":{}}}`,
 		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"studio_token_stats","arguments":{"mode":"incremental"}}}`,
 		`{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"studio_token_clear_retained","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"open_studio","arguments":{"tab":"changelog"}}}`,
+		`{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"studio_releases","arguments":{"force":false}}}`,
 	}
 
 	var out bytes.Buffer
@@ -79,11 +81,11 @@ func TestStudioTokenDashboardTools(t *testing.T) {
 	for _, tl := range toolsRes.Tools {
 		toolNames[tl.Name] = true
 	}
-	if len(toolsRes.Tools) != 18 || !toolNames["studio_token_stats"] || !toolNames["studio_token_clear_retained"] {
+	if len(toolsRes.Tools) != 19 || !toolNames["studio_token_stats"] || !toolNames["studio_token_clear_retained"] || !toolNames["studio_releases"] {
 		t.Fatalf("unexpected tools/list (%d): %v", len(toolsRes.Tools), toolNames)
 	}
 
-	for id := 2; id <= 8; id++ {
+	for id := 2; id <= 10; id++ {
 		var res struct {
 			IsError           bool           `json:"isError"`
 			StructuredContent map[string]any `json:"structuredContent"`
@@ -96,6 +98,15 @@ func TestStudioTokenDashboardTools(t *testing.T) {
 		}
 		if id == 2 && res.StructuredContent["tab"] != "stats" {
 			t.Fatalf("expected open_studio tab=stats, got %v", res.StructuredContent["tab"])
+		}
+		if id == 9 && res.StructuredContent["tab"] != "changelog" {
+			t.Fatalf("expected open_studio tab=changelog, got %v", res.StructuredContent["tab"])
+		}
+		if id == 10 {
+			rels, ok := res.StructuredContent["releases"].([]any)
+			if !ok || len(rels) < 6 {
+				t.Fatalf("expected studio_releases embedded releases, got %+v", res.StructuredContent)
+			}
 		}
 	}
 

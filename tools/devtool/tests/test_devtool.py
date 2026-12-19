@@ -14,7 +14,7 @@ from devtool.checks.syntax import run_syntax_check
 from devtool.checks.version import parse_remote_vtags, run_version_check, validate_master_pr_source
 from devtool.commands.ci import classify_run, is_docs_only, touches_packaging_paths
 from devtool.commands.package import expected_zip_names, pack_zip, validate_platform_zip
-from devtool.commands.release import verify_release_assets
+from devtool.commands.release import _publish_assets, verify_release_assets
 from devtool.commands.themes import (
     build_theme_packages,
     build_theme_release_commands,
@@ -180,7 +180,7 @@ class ClassifyAndReleaseGateTests(unittest.TestCase):
             with self.assertRaises(DevError):
                 verify_release_assets(out_dir, version)
 
-            # Repo hygiene (personal paths + >5 MiB cap) and concatenated Studio IIFE collision check
+            # Repo hygiene (personal paths + >5 MiB cap), mandatory bilingual CHANGELOG.md gate, and Studio IIFE check
             repo = tmp_path / "repo"
             repo.mkdir()
             _init_git_repo(repo)
@@ -189,7 +189,60 @@ class ClassifyAndReleaseGateTests(unittest.TestCase):
             (repo / "README.md").write_text(f"Path: {bad_path}\n", encoding="utf-8")
             subprocess.run(["git", "add", "assets.go", "README.md"], cwd=str(repo), check=True)
             self.assertFalse(run_repo_check(RepoIndex(repo)).ok)
-            self.assertTrue(run_version_check(RepoIndex(repo), check_origin_tags=False).ok)
+
+            missing_cl = run_version_check(RepoIndex(repo), check_origin_tags=False)
+            self.assertFalse(missing_cl.ok)
+            self.assertIn("CHANGELOG.md: file is required", missing_cl.violations)
+
+            for invalid_cl in (
+                "# Changelog\n\n## [Unreleased]\n### 新增 / Added\n- 待发布功能\n  Pending feature.\n\n## [0.4.0] - 2026-12-14\n### 新增 / Added\n- 新增主题切换\n  Added theme switching.\n",
+                "# Changelog\n\n## [0.3.2] - 2026-12-06\n### 新增 / Added\n- 旧版本记录\n  Older entry.\n",
+                "# Changelog\n\n## [0.4.0] - 2026-12-14\n### Added\n- 新增主题切换\n  Added theme switching.\n",
+                "# Changelog\n\n## [0.4.0] - 2026-12-14\n### 新增 / Added\n- 只有中文没有英文说明\n",
+                "# Changelog\n\n## [0.4.0] - 2026-12-14\n### 新增 / Added\n- English only without Chinese text.\n",
+                "# Changelog\n\n## [0.4.0] - 2026-12-14\n## What's Changed\n- 新增主题切换\n  Added theme switching.\n",
+                "# Changelog\n\n## [0.4.0] - 2026-12-14\n### 新增 / Added\n- 新增主题切换\n  Added theme switching.\n**Full Changelog**: https://github.com/Spanless/AgyTheme/compare/v0.3.2...v0.4.0\n",
+            ):
+                (repo / "CHANGELOG.md").write_text(invalid_cl, encoding="utf-8")
+                self.assertFalse(run_version_check(RepoIndex(repo), check_origin_tags=False).ok)
+
+            valid_cl = (
+                "# Changelog / 更新日志\n\n"
+                "## [0.4.0] - 2026-12-14\n\n"
+                "### 新增 / Added\n\n"
+                "- 支持在个人主题目录放入自定义主题包并在 Studio 中实时切换\n"
+                "  Added drop-in custom theme support in the user themes folder with live switching in Studio.\n"
+            )
+            (repo / "CHANGELOG.md").write_text(valid_cl, encoding="utf-8")
+            notes_out = tmp_path / "notes-0.4.0.md"
+            ok_cl = run_version_check(RepoIndex(repo), notes_out=notes_out, check_origin_tags=False)
+            self.assertTrue(ok_cl.ok, ok_cl.violations)
+            self.assertIn("### 新增 / Added", notes_out.read_text(encoding="utf-8"))
+
+            with self.assertRaises(DevError):
+                _publish_assets(
+                    repo="Spanless/AgyTheme",
+                    tag="v0.4.0",
+                    version="0.4.0",
+                    head="1" * 40,
+                    notes_file=None,
+                    assets=[notes_out],
+                    dry_run=True,
+                    blocked=[],
+                )
+            self.assertEqual(
+                _publish_assets(
+                    repo="Spanless/AgyTheme",
+                    tag="v0.4.0",
+                    version="0.4.0",
+                    head="1" * 40,
+                    notes_file=notes_out,
+                    assets=[notes_out],
+                    dry_run=True,
+                    blocked=[],
+                ),
+                0,
+            )
 
             (repo / "README.md").write_text("# Clean\n", encoding="utf-8")
             (repo / "assets").mkdir()
