@@ -30,7 +30,7 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（统一主题引�
 - **统一主题引擎 v2** 提供基础色、交互状态、组件覆写和独立艺术层。宿主、Swarm、Studio 和用量统计共用同一份解析结果。旧格式需按[迁移指南](references/theme-authoring.md)转换。
 - **全端无边框色块层级（Borderless Tonal Hierarchy）**：跨全部四套主题的 Host 工作台、原生设置弹窗、浮层菜单/Tooltip、Telemetry Dock 与 Studio 全面摒弃 `1px` 轮廓边框、左侧竖线与实线聚焦框，统一通过经校准的 CIE `ΔL*` 色块阶梯、柔焦色块（`--ag-focus-bg`）与柔和阴影建立清晰层次；配合两级校验模型（通用安全护栏保证外置主题轻量易写 + 严格 CI 守卫保障内置主题 `ΔL*`/WCAG/1:1 Schema 对齐）。
 - **外置与拓展主题热更新** 支持从 Studio 按需安装拓展主题至 `<data>/store/themes/<id>/`（单文件上限 6 MiB）或将个人主题放进 `<data>/user/themes/<id>/`（单文件上限 2 MiB，优先级 `builtin < official < user`）。已打开的 Studio 与宿主会自动监听并更新样式和动态场景。保存出错时，各进程保留本次运行中最近的有效主题，修复后自动恢复。移除 `user` 覆盖包会恢复同名 `official` 或内置主题。
-- **双色 CSS `mask-image` 图标与 Antigravity 2.39.0 适配**：任意提供完整 21 枚 `--ag-ico-*` 掩码 `icons.css` 的主题自动激活双色着墨引擎，并实时响应按钮属性变化（置顶、本地/远程、权限护盾、插件导航、发送/停止）且跳过加载旋转图标；内置中文词典同步覆盖 Antigravity 2.39.0 新文案（节日点缀、动态倒计时、`Paid Pro`、上下文「推理强度」子菜单与紧凑分段按钮精简译文）。
+- **双色 CSS `mask-image` 图标与 Antigravity 2.42 适配**：任意提供完整 21 枚 `--ag-ico-*` 掩码 `icons.css` 的主题自动激活双色着墨引擎，兼容 Antigravity 2.42 内联 Material SVG 与旧版 Lucide 图标，并实时响应按钮状态变化且跳过加载旋转图标；同步适配多分屏画布透传与多会话遥测、辅助面板悬浮输入框隔离、`toggle-group` / 焦点环无边框层级与 `--cta` 语义令牌；内置中文词典（3,900+ 词条）在检测到官方中文界面时自动让位。
 - **统一 Layer-0 全窗口 WebGL2 合成器**：独立 Worker `OffscreenCanvas` 渲染单张持久化全窗口画布（环境受限时自动回退主线程 WebGL2），经三阶段 GPU 管线（实时场景 → 1/4 分辨率高斯模糊 → SDF 圆角分区合成）统一呈现主页实景、顶栏/侧栏毛玻璃、侧栏画透与**对话页边缘渐透阅读区**（`关闭 / 全区模糊 / 边缘渐透 / 通透沉浸`，全程零 CSS `backdrop-filter`）；支持按主题独立开关动态播放与鼠标交互，静置时零 GPU 占用。
 - **分阶段 CDP 与 `adoptedStyleSheets`**：通过首帧防闪烁短脚本 + 零闪烁懒加载主题块 + 5 槽位 `document.adoptedStyleSheets`（含自动拆分 `custom.css` 顶层 `@import`）管理样式，Swarm 插件子窗口仅加载轻量 Token 包。
 
@@ -63,8 +63,8 @@ Google Antigravity 插件：四套独立浅 / 深色主题包（统一主题引�
 | 模块 | 内容 |
 | :--- | :--- |
 | `theme` | 宣墨（默认）/ 星空 / 印象厚涂 / 原生纯净四套主题包、统一 Layer-0 全窗口 WebGL2 合成器（动态主页、毛玻璃侧栏与边缘渐透对话区）、双色 `mask-image` 定制图标 |
-| `i18n` | 中文界面（3,800+ 内置词条，适配 Antigravity 2.39.0 节日点缀与上下文推理强度子菜单；模型名保持英文） |
-| `metrics` | 输入框底部状态栏（悬停瀑布与点击展开明细）与原生侧边栏「用量统计」面板 |
+| `i18n` | 中文界面（3,900+ 内置词条，适配 Antigravity 2.42 与上下文推理强度子菜单；模型名保持英文，检测到官方中文界面时自动让位） |
+| `metrics` | 输入框底部状态栏（支持多分屏多会话与悬浮输入框、悬停瀑布与点击展开明细）与原生侧边栏「用量统计」面板 |
 | `fixes` | `Cmd/Ctrl + - / = / 0` 缩放快捷键 |
 
 > **AgyTheme Studio** 作为原生 MCP App 入口独立运行，不受 `--only`/`--without` 模块开关或 `modules.theme` 停用影响。

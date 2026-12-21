@@ -172,6 +172,12 @@
     }
     window.__ag_cleanup_fns = [];
     window.__ag_zoom_keydown_fn = null;
+    if (window.__ag_teardown_chrome_raf && typeof window.cancelAnimationFrame === 'function') {
+      try {
+        window.cancelAnimationFrame(window.__ag_teardown_chrome_raf);
+      } catch (e) {}
+      window.__ag_teardown_chrome_raf = 0;
+    }
     if (window.__ag_dcl_handler) {
       try {
         window.removeEventListener('DOMContentLoaded', window.__ag_dcl_handler);
@@ -232,15 +238,16 @@
   }
   const origTextMap = window.__ag_orig_text_map;
 
-  function restoreAllTranslations(root = document.body) {
+  function restoreAllTranslations(root = document.body, opts) {
     if (!root) return;
+    const preserveCommittedDom = Boolean(opts && opts.preserveCommittedDom);
     try {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
         const node = walker.currentNode;
         const rec = origTextMap.get(node);
         if (rec) {
-          if (node.nodeValue === rec.lastVal) {
+          if (!preserveCommittedDom && node.nodeValue === rec.lastVal) {
             node.nodeValue = rec.origRaw;
           }
           origTextMap.delete(node);
@@ -259,11 +266,13 @@
           const origAttr = 'data-ag-orig-' + attr;
           const lastAttr = origAttr + '-last';
           if (el.hasAttribute(origAttr) || el.hasAttribute(lastAttr)) {
-            const savedOrig = el.getAttribute(origAttr);
-            const savedLast = el.getAttribute(lastAttr);
-            const cur = el.getAttribute(attr);
-            if (savedOrig !== null && (savedLast === null || cur === savedLast)) {
-              el.setAttribute(attr, savedOrig);
+            if (!preserveCommittedDom) {
+              const savedOrig = el.getAttribute(origAttr);
+              const savedLast = el.getAttribute(lastAttr);
+              const cur = el.getAttribute(attr);
+              if (savedOrig !== null && (savedLast === null || cur === savedLast)) {
+                el.setAttribute(attr, savedOrig);
+              }
             }
             el.removeAttribute(origAttr);
             el.removeAttribute(lastAttr);
@@ -626,18 +635,11 @@
     if (decls.length === 0) {
       clearStyleSlot('ag-user-theme-vars');
     } else {
+      const gated = 'html[data-ag-os][data-ag-theme]:not([data-ag-native-theme="active"])';
       const selectors = [
-        ':root',
-        'html[data-ag-os]',
-        'html[data-ag-os]:is([data-ag-os], [data-ag-theme][data-ag-wallpaper][data-ag-page-type][data-ag-theme-mode])',
-        'html[data-ag-os]:is([data-ag-os], [data-ag-theme][data-ag-theme-mode]) body:is(body, [data-agy-theme][data-newux-theme="onyx"]:not(.dark):not(.theme-dark))',
-        'html[data-ag-os][data-ag-theme] body[data-agy-theme][data-newux-theme="onyx"]:not(.dark):not(.theme-dark)',
-        'html[data-ag-os][data-ag-theme][data-ag-theme-mode="light"] body[data-agy-theme][data-newux-theme="onyx"]:not(.dark):not(.theme-dark)',
-        'html[data-ag-os][data-ag-theme] body[data-agy-theme][data-newux-theme="onyx"].dark',
-        'html[data-ag-os][data-ag-theme] body[data-agy-theme][data-newux-theme="onyx"].theme-dark',
-        'html[data-ag-os][data-ag-theme][data-ag-theme-mode="dark"] body[data-agy-theme][data-newux-theme="onyx"]',
-        'html[data-ag-os][data-ag-theme][data-ag-theme-mode="dark"] body[data-agy-theme][data-newux-theme="onyx"].dark',
-        'html[data-ag-os][data-ag-theme][data-ag-theme-mode="dark"] body[data-agy-theme][data-newux-theme="onyx"].theme-dark'
+        gated + ':is([data-ag-os], [data-ag-theme][data-ag-wallpaper][data-ag-page-type][data-ag-theme-mode])',
+        gated +
+          ':is([data-ag-os], [data-ag-theme][data-ag-theme-mode]) body:is(body, [data-agy-theme]:not(.dark):not(.theme-dark):not(.dark-theme), [data-agy-theme][data-newux-theme="onyx"]:not(.dark):not(.theme-dark))'
       ].join(', ');
       setStyleSlot('ag-user-theme-vars', `${selectors} { ${decls.join(' ')} }`);
     }
@@ -783,6 +785,126 @@
     return prefersDarkScheme() ? 'dark' : 'light';
   }
 
+  function resolveTeardownHex6(raw, cs) {
+    const parseLit = (s) => {
+      if (!s) return '';
+      if (/^#[0-9a-fA-F]{6}$/.test(s)) return s.toUpperCase();
+      const h3 = s.match(/^#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$/);
+      if (h3) return ('#' + h3[1] + h3[1] + h3[2] + h3[2] + h3[3] + h3[3]).toUpperCase();
+      const h8 = s.match(/^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})$/);
+      if (h8) return parseInt(h8[2], 16) < 255 ? '' : ('#' + h8[1]).toUpperCase();
+      const h4 = s.match(/^#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$/);
+      if (h4) return parseInt(h4[4] + h4[4], 16) < 255 ? '' : ('#' + h4[1] + h4[1] + h4[2] + h4[2] + h4[3] + h4[3]).toUpperCase();
+      const rgb = s.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i);
+      if (rgb) {
+        if (rgb[4] !== undefined) {
+          const a = rgb[4].endsWith('%') ? parseFloat(rgb[4]) / 100 : parseFloat(rgb[4]);
+          if (!Number.isFinite(a) || a < 1) return '';
+        }
+        const h2 = (v) => Math.max(0, Math.min(255, Math.round(Number(v)))).toString(16).padStart(2, '0');
+        return ('#' + h2(rgb[1]) + h2(rgb[2]) + h2(rgb[3])).toUpperCase();
+      }
+      return '';
+    };
+    let cur = String(raw || '').trim();
+    for (let depth = 0; depth < 3 && cur; depth++) {
+      const hit = parseLit(cur);
+      if (hit) return hit;
+      const vm = cur.match(/^var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,\s*(.+?))?\s*\)$/);
+      if (!vm) break;
+      const resolved = cs && typeof cs.getPropertyValue === 'function' ? cs.getPropertyValue(vm[1]).trim() : '';
+      cur = resolved || (vm[2] ? vm[2].trim() : '');
+    }
+    return parseLit(cur);
+  }
+
+  function toTeardownTransparentColor(raw, isDark) {
+    const s = String(raw || '').trim();
+    if (s.charAt(0) === '#') {
+      const hex = s.slice(1);
+      if (hex.length === 3 || hex.length === 4) {
+        const r = parseInt(hex[0] + hex[0], 16);
+        const g = parseInt(hex[1] + hex[1], 16);
+        const b = parseInt(hex[2] + hex[2], 16);
+        if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+          return 'rgba(' + r + ', ' + g + ', ' + b + ', 0)';
+        }
+      } else if (hex.length === 6 || hex.length === 8) {
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+          return 'rgba(' + r + ', ' + g + ', ' + b + ', 0)';
+        }
+      }
+    }
+    const m = s.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)/i);
+    if (m) {
+      const r = Math.round(Number(m[1]));
+      const g = Math.round(Number(m[2]));
+      const b = Math.round(Number(m[3]));
+      if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+        return 'rgba(' + r + ', ' + g + ', ' + b + ', 0)';
+      }
+    }
+    return isDark ? 'rgba(0, 0, 0, 0)' : 'rgba(255, 255, 255, 0)';
+  }
+
+  function restoreNativeWindowChrome() {
+    if (IS_SWARM_PLUGIN_FRAME) return;
+    const apply = () => {
+      try {
+        const isDark = detectHostThemeMode() === 'dark';
+        const target = document.body || document.documentElement;
+        const gcs =
+          typeof window.getComputedStyle === 'function'
+            ? window.getComputedStyle
+            : typeof getComputedStyle === 'function'
+            ? getComputedStyle
+            : null;
+        const cs = target && gcs ? gcs(target) : null;
+        const rootCs = document.documentElement && document.documentElement !== target && gcs ? gcs(document.documentElement) : cs;
+        if (window.electronNative?.customWindowControls !== true && typeof window.electronNative?.setTitleBarOverlay === 'function') {
+          const sidebarBg = (cs && cs.getPropertyValue('--sidebar').trim()) || (isDark ? '#141416' : '#F3F4F6');
+          const fgColor = (cs && cs.getPropertyValue('--foreground').trim()) || (isDark ? '#F2F3F5' : '#111214');
+          const res = window.electronNative.setTitleBarOverlay({
+            color: toTeardownTransparentColor(sidebarBg, isDark),
+            symbolColor: fgColor
+          });
+          if (res && typeof res.catch === 'function') res.catch(() => {});
+        }
+        const wcv = window.electronNative?.wcvBrowser;
+        if (wcv && typeof wcv.setThemeColor === 'function') {
+          const hasBodyHole = Boolean(
+            document.body && typeof document.body.hasAttribute === 'function' && document.body.hasAttribute('data-has-browser-hole')
+          );
+          const bgHex =
+            (cs && resolveTeardownHex6(cs.getPropertyValue('--background'), cs)) ||
+            (rootCs && resolveTeardownHex6(rootCs.getPropertyValue('--background'), rootCs)) ||
+            (!hasBodyHole && cs ? resolveTeardownHex6(cs.backgroundColor, cs) : '') ||
+            (!hasBodyHole && rootCs ? resolveTeardownHex6(rootCs.backgroundColor, rootCs) : '') ||
+            (isDark ? '#070708' : '#FFFFFF');
+          if (bgHex) {
+            const wcvRes = wcv.setThemeColor(bgHex);
+            if (wcvRes && typeof wcvRes.catch === 'function') wcvRes.catch(() => {});
+          }
+        }
+      } catch (e) {}
+    };
+    if (typeof window.requestAnimationFrame === 'function' && !document.hidden) {
+      if (window.__ag_teardown_chrome_raf && typeof window.cancelAnimationFrame === 'function') {
+        try { window.cancelAnimationFrame(window.__ag_teardown_chrome_raf); } catch (e) {}
+      }
+      window.__ag_teardown_chrome_raf = window.requestAnimationFrame(() => {
+        window.__ag_teardown_chrome_raf = 0;
+        if (window.__ag_style_ready) return;
+        apply();
+      });
+    } else {
+      apply();
+    }
+  }
+
   function teardownAll() {
     runRegisteredCleanups();
     unmountActiveThemeHook();
@@ -790,10 +912,41 @@
       try { window.removeEventListener('message', window.__ag_theme_msg_fn); } catch (e) {}
       window.__ag_theme_msg_fn = null;
     }
+    if (window.__ag_pane_states && typeof window.__ag_pane_states === 'object') {
+      try {
+        const keys = Object.keys(window.__ag_pane_states);
+        for (let i = 0; i < keys.length; i++) {
+          const ps = window.__ag_pane_states[keys[i]];
+          if (ps && ps.ro && typeof ps.ro.disconnect === 'function') {
+            try { ps.ro.disconnect(); } catch (e) {}
+          }
+          if (ps && ps.roRaf && typeof window.cancelAnimationFrame === 'function') {
+            try { window.cancelAnimationFrame(ps.roRaf); } catch (e) {}
+          }
+        }
+      } catch (e) {}
+    }
+    if (window.__ag_pane_route_raf && typeof window.cancelAnimationFrame === 'function') {
+      try { window.cancelAnimationFrame(window.__ag_pane_route_raf); } catch (e) {}
+      window.__ag_pane_route_raf = null;
+    }
+    if (window.__ag_route_check_timer) {
+      try { clearTimeout(window.__ag_route_check_timer); } catch (e) {}
+      window.__ag_route_check_timer = null;
+    }
+    if (window.__ag_tt_show_timer) {
+      try { clearTimeout(window.__ag_tt_show_timer); } catch (e) {}
+      window.__ag_tt_show_timer = null;
+    }
+    if (window.__ag_tt_hide_timer) {
+      try { clearTimeout(window.__ag_tt_hide_timer); } catch (e) {}
+      window.__ag_tt_hide_timer = null;
+    }
     clearAllStyleSlots();
     for (const id of [
       'ag-live-metrics-pill',
       'ag-side-metrics-pill',
+      'ag-floating-metrics-pill',
       'ag-live-metrics-tooltip',
       'ag-pill-measure-host'
     ]) {
@@ -828,6 +981,10 @@
     if (window.__ag_theme_mode_observer) {
       try { window.__ag_theme_mode_observer.disconnect(); } catch (e) {}
       window.__ag_theme_mode_observer = null;
+    }
+    if (window.__ag_theme_wallpaper_observer) {
+      try { window.__ag_theme_wallpaper_observer.disconnect(); } catch (e) {}
+      window.__ag_theme_wallpaper_observer = null;
     }
     if (!IS_SWARM_PLUGIN_FRAME && typeof document.querySelectorAll === 'function') {
       try {
@@ -876,6 +1033,17 @@
     window.__ag_get_watched_cascade_ids = null;
     window.__ag_last_metrics = null;
     window.__ag_metrics_by_cid = null;
+    window.__ag_watched_cascade_id = '';
+    window.__ag_last_watched_sig = '';
+    window.__ag_tt_owner_pane = '';
+    window.__ag_tt_pinned = false;
+    window.__ag_tt_pending_pane = '';
+    window.__ag_visible_since = 0;
+    window.__ag_last_daemon_hb = 0;
+    window.__ag_last_boot_preset = null;
+    window.__ag_host_theme_mode = null;
+    window.__ag_theme_rev = 0;
+    window.__agSceneWorkerBlocked = false;
     window.__ag_native_theme_active = false;
     window.__ag_native_i18n_active = false;
     window.__ag_backdrop_prefs = null;
@@ -886,6 +1054,7 @@
       'data-ag-theme',
       'data-ag-preset',
       'data-ag-theme-mode',
+      'data-ag-theme-switching',
       'data-ag-native-theme',
       'data-ag-native-i18n',
       'data-ag-icon-pack',
@@ -919,6 +1088,7 @@
     } catch (e) {}
     clearHookManagedVars();
     restoreAllTranslations(document.body);
+    restoreNativeWindowChrome();
     window.__ag_patch_version = PATCH_VERSION + '-disabled';
   }
 
@@ -1000,7 +1170,7 @@
     window.__ag_native_theme_active = false;
     window.__ag_backdrop_prefs = null;
     applyThemeVars({});
-    for (const attr of ['data-ag-theme', 'data-ag-preset', 'data-ag-theme-mode', 'data-ag-native-theme', 'data-ag-icon-pack', 'data-ag-custom-font-size', 'data-ag-dynamic-bg', 'data-ag-scene-res', 'data-ag-scene-quality', 'data-ag-wallpaper', 'data-ag-canvas-stage', 'data-ag-view', 'data-ag-backdrop-style', 'data-ag-clean-chat', 'data-ag-chrome-blur', 'data-ag-has-hole']) {
+    for (const attr of ['data-ag-theme', 'data-ag-preset', 'data-ag-theme-mode', 'data-ag-theme-switching', 'data-ag-native-theme', 'data-ag-icon-pack', 'data-ag-custom-font-size', 'data-ag-dynamic-bg', 'data-ag-scene-res', 'data-ag-scene-quality', 'data-ag-wallpaper', 'data-ag-canvas-stage', 'data-ag-view', 'data-ag-backdrop-style', 'data-ag-clean-chat', 'data-ag-chrome-blur', 'data-ag-has-hole']) {
       document.documentElement.removeAttribute(attr);
     }
     for (const v of [

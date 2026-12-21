@@ -20,7 +20,7 @@
 
 ## 2. `user/config.json` 全量字段参考
 
-`install` 升级时默认保留 `<data>/user/` 全部用户文件（并在 `config.json` 中合并保留已有可选模块键如 `nativeThemeYield`）；仅传入 `--sync-user` 时会将 `<data>/user/` 重置为默认模板。
+`install` 升级时默认保留 `<data>/user/` 全部用户文件（并在 `config.json` 中合并保留已有可选模块键如 `nativeThemeYield`、`nativeI18nYield`）；仅传入 `--sync-user` 时会将 `<data>/user/` 重置为默认模板。
 
 ### 2.1 常规配置项
 
@@ -29,8 +29,9 @@
 | `enabled` | `boolean` | `true` | 全局总开关；设为 `false` 会干净卸载宿主全部注入样式、场景与监听并还原原生 UI，同时 `/api/themes/css` 同步停止输出主题样式并清空 `X-AgyTheme-Theme` / `X-AgyTheme-Preset` 响应头，使右侧「用量统计」Dock（`AUX_PANE`）立即卸载主题外观恢复默认（MCP App Studio 仍独立可用，此时在展廊选中主题会标记为「已选 · 待启用」待重新开启后生效） |
 | `channel` | `string` | `"auto"` | 目标渠道：`"auto"`（自动探测）\| `"stable"` \| `"insiders"` |
 | `theme` | `string` | `"washi"` | 当前主题包 ID：内置 `"washi"` \| `"eclipse"` \| `"monolith"` \| `"classic"`，或已安装的拓展主题（`<data>/store/themes/<id>/`）与个人自定义主题（`<data>/user/themes/<id>/`）ID（优先级 `builtin < official < user`，未知 ID 自动回退 `"classic"`） |
+| `themeSettings` | `object` | `{}` | 按主题 ID 独立覆写动态渲染、鼠标交互、对话背景透出方式（关闭 / 全区模糊 / 边缘渐透 / 通透沉浸）、顶栏/正文/留白透明度、模糊强度与宣墨「对话区隐藏诗词」等参数；修改后走轻量热补即时生效 |
 | `preset` | `string` | `"light"` | 初始明暗回退风味：`"light"` \| `"dark"`（窗口就绪后自动跟随 Antigravity 外观模式） |
-| `dynamicBackground` | `boolean` | `true` | 主页实时 WebGL2 动画画布开关；设为 `false` 仅暂停主页动态画布，仍保留侧边栏/底壳静态场景画（`--ag-scene-art`） |
+| `dynamicBackground` | `boolean` | `true` | 全局 Layer-0 全窗口 WebGL2 动态背景开关；设为 `false` 后暂停动态动画并定格为静态画面（支持静态壁纸 `--ag-static-wallpaper` 或定格帧），静置时不占 GPU；修改后走轻量热补即时生效 |
 | `sceneResolution` | `string` | `"native"` | 主页动态场景渲染分辨率档位：`"low"` \| `"medium"` \| `"high"` \| `"native"`（原生，默认）；修改后走轻量热补即时生效 |
 | `sceneQuality` | `string` | `"high"` | 主页动态场景画质与纹理预算档位：`"low"` \| `"medium"` \| `"high"`（推荐，默认）\| `"ultra"`（极致）；修改后走轻量热补即时生效 |
 | `telemetryLayout` | `string` | `"compact"` | 输入框状态栏信息密度：`"compact"`（精简）\| `"detailed"`（详细） |
@@ -46,12 +47,13 @@
 | 模块键 | 默认值 | 说明 |
 | :--- | :--- | :--- |
 | `theme` | `true` | 主题包、Worker WebGL2 动态背景与双色掩码图标（**AgyTheme Studio** 作为原生 MCP App `global` 入口由 `mcp_config.json` + `agytheme mcp` 独立承载，无论此开关、安装功能组或 CDP 状态如何始终可用） |
-| `i18n` | `true` | 中文界面翻译引擎（3,800+ 词条，覆盖 Antigravity 2.39.0 节日点缀、`Paid Pro` 与上下文推理强度子菜单 `低`/`中`/`高`/`极高`；模型名保持英文） |
-| `metrics` | `true` | 输入框底部实时状态栏（悬停预览耗时瀑布，点击展开明细卡片常驻对比）与原生 Sidecar `AUX_PANE`「用量统计」面板（通过 Antigravity 原生侧边栏 `+` / 标签菜单打开） |
+| `i18n` | `true` | 中文界面翻译引擎（3,900+ 词条，适配 Antigravity 2.42 界面与上下文推理强度子菜单 `低`/`中`/`高`/`极高`；模型名保持英文；检测到官方中文界面时默认自动让位） |
+| `metrics` | `true` | 输入框底部实时状态栏（支持多分屏多会话与展开态悬浮输入框独立胶囊；悬停预览耗时瀑布，点击展开明细卡片常驻对比）与原生 Sidecar `AUX_PANE`「用量统计」面板（通过 Antigravity 原生侧边栏 `+` / 标签菜单打开） |
 | `zoomShortcuts` | `true` | 补齐 `Cmd/Ctrl + - / = / 0` 缩放快捷键（通过 `--only`/`--without fixes` 控制安装） |
 | `customCss` | `true` | 是否加载 `<data>/user/custom.css` |
 | `customJs` | `true` | **双端门控**：控制是否加载 `<data>/user/custom.js`（Host）以及外置与拓展主题 `<data>/{store,user}/themes/<id>/hook.js`（**同时约束 Host 主窗口与 AgyTheme Studio WebGL2 预览**；关闭时 Studio 会立即停用并清理外置/拓展主题的 `hook.js` 及 GPU/Canvas 资源，同时完整保留主题的配色、样式与图标） |
-| `nativeThemeYield` *(可选高级)* | 未设置（等价 `true`） | 检测到 Antigravity 官方插件主题时，宿主默认清空 `ag-theme-tokens` 与 `ag-theme-pack` 样式槽位、移除 `data-ag-theme` 并卸载动态场景（置 `data-ag-native-theme="active"`）；设为 `false` 可强制保留 AgyTheme 主题层（此键在 `install` 升级时保留） |
+| `nativeThemeYield` *(可选高级)* | 未设置（等价 `true`） | 检测到 Antigravity 官方插件主题（如 `[data-plugin-theme-wallpaper]` 或 `nativeStorage` 中的非内置主题预设）时，宿主默认清空 `ag-theme-tokens` 与 `ag-theme-pack` 样式槽位、移除 `data-ag-theme` 并卸载动态场景（置 `data-ag-native-theme="active"`）；设为 `false` 可强制保留 AgyTheme 主题层（此键在 `install` 升级时保留） |
+| `nativeI18nYield` *(可选高级)* | 未设置（等价 `true`） | 检测到 Antigravity 官方已启用中文界面（`chrome.i18n.getUILanguage()`、`<html lang="zh*">` 或原生中文界面控件）时，自动跳过并卸载 AgyTheme 内置汉化；设为 `false` 可强制保留 AgyTheme 译文（此键在 `install` 升级时保留） |
 | `cdpAutoRelaunch` *(兼容旧配置)* | 未设置 | 仅在未设置顶层 `autoRelaunch` 与旧 `launchMode` 时作为迁移回退读取；建议直接使用顶层 `autoRelaunch` 或在 Studio 设置页切换 |
 
 ### 2.2 高阶配置项
@@ -100,8 +102,8 @@
 
 `core/runtime/00-head.js` 中的 `applyThemeVars` 会将 `config.json` 的 `themeVars` 编译写入 Slot 4（`ag-user-theme-vars`）样式槽位（键必须以 `--` 开头，值为空时忽略，值中的 `;`、`{`、`}` 会被自动清除）：
 
-1. **权重高于编译后主题 Token**：`applyThemeVars` 在 `html` 侧最高达到 `(0,5,1)`、在 `body` 侧覆盖 `body[data-agy-theme][data-newux-theme="onyx"]` 浅/深色选择器最高达到 `(0,7,2)` 并附带 `!important`，可稳定覆盖 `palette.json` 编译输出的 `modeSelectors` 变量；且由于 37 项宿主颜色变量已通过 `--color-<name>: var(--<name>) !important` 自动镜像为 Tailwind v4 别名，覆盖基础变量（如 `--background`、`--primary`）会同步联动对应的 `--color-*` 工具类。
-2. **全部 `--*` 键跨明暗全局生效**：`themeVars` 中的每个键（包括 `--ag-*` 以及 53 项原生宿主变量）都会同时作用于浅色与深色两种模式。
+1. **权重高于编译后主题 Token**：`applyThemeVars` 在 `html` 侧最高达到 `(0,5,1)`、在 `body` 侧覆盖 `body[data-agy-theme]` 浅/深色选择器（并兼容旧版 `[data-newux-theme="onyx"]`）且附带 `!important`，可稳定覆盖 `palette.json` 编译输出的 `nativeModeSelectors` 变量；且由于 39 项宿主颜色变量已通过 `--color-<name>: var(--<name>) !important` 自动镜像为 Tailwind v4 别名，覆盖基础变量（如 `--background`、`--primary`、`--cta`）会同步联动对应的 `--color-*` 工具类。
+2. **全部 `--*` 键跨明暗全局生效**：`themeVars` 中的每个键（包括 `--ag-*` 以及 55 项原生宿主变量）都会同时作用于浅色与深色两种模式。
 
 > **常见陷阱**：如果你在 `themeVars` 中写 `"--background": "#FFFFFF"`，它在深色模式下同样会把背景强制覆盖成纯白！
 > - **适合放 `themeVars` 的变量**：与明暗无关的排版/尺寸/圆角变量（如 `--ag-chat-font-size`、`--font-sans`、`--font-mono`、`--ag-radius-card`、`--ag-composer-outer-radius`），或单色固定偏好（如双色图标统一着墨色 `--ag-icon-accent`）。
@@ -123,9 +125,9 @@
 
 | 分组 | 规范变量名 | 用途 |
 | :--- | :--- | :--- |
-| **53 项原生宿主变量（核心）** | `--background`, `--content`, `--shell`, `--shell-canvas`, `--sidebar`, `--sidebar-secondary`, `--sidebar-muted`, `--sidebar-accent`, `--card`, `--popover`, `--glass`, `--muted`, `--accent`, `--input` | 主画布、外壳、侧边栏、卡片、浮层与表单控件底色（37 项颜色变量自动镜像 `--color-*`） |
+| **55 项原生宿主变量（核心）** | `--background`, `--content`, `--shell`, `--shell-canvas`, `--sidebar`, `--sidebar-secondary`, `--sidebar-muted`, `--sidebar-accent`, `--card`, `--popover`, `--glass`, `--muted`, `--accent`, `--input` | 主画布、外壳、侧边栏、卡片、浮层与表单控件底色（39 项颜色变量自动镜像 `--color-*`） |
 | | `--foreground`, `--secondary-foreground`, `--muted-foreground`, `--placeholder`, `--card-foreground`, `--popover-foreground`, `--sidebar-foreground`, `--sidebar-accent-foreground`, `--accent-foreground`, `--code-foreground` | 主文本、次文本、弱化文本、占位符、卡片/侧栏/浮层与代码文字 |
-| | `--primary`, `--primary-foreground`, `--sidebar-primary`, `--sidebar-primary-foreground`, `--secondary`, `--destructive`, `--destructive-foreground`, `--border`, `--ring`, `--glass-border`, `--scrim`, `--link`, `--success`, `--warning`, `--error` | 品牌主色、危险操作色、边框、无框聚焦环（`--ring: transparent`）、遮罩、链接与状态语义色 |
+| | `--primary`, `--primary-foreground`, `--cta`, `--cta-foreground`, `--sidebar-primary`, `--sidebar-primary-foreground`, `--secondary`, `--destructive`, `--destructive-foreground`, `--border`, `--ring`, `--glass-border`, `--scrim`, `--link`, `--success`, `--warning`, `--error` | 品牌主色与主行动色、危险操作色、边框、无框聚焦环（`--ring: transparent`）、遮罩、链接与状态语义色 |
 | **排版与圆角** | `--font-sans`, `--font-mono`, `--ag-chat-font-size`, `--ag-font-display` | 无衬线/等宽字体、正文专用字号、展示标题字体 |
 | | `--ag-radius`, `--ag-radius-card`, `--ag-radius-menu`, `--ag-radius-btn`, `--ag-radius-row`, `--ag-composer-outer-radius`, `--ag-send-radius` | 全局/卡片/浮层菜单/按钮/列表行/输入框/发送钮圆角 |
 | **强调、图标与细线** | `--ag-accent`, `--ag-icon-accent`, `--ag-hairline`, `--ag-hairline-strong`, `--ag-focus-bg` | 主题强调色、双色掩码图标强调色、克制细线与无边框色块聚焦底色 |
@@ -134,7 +136,7 @@
 | | `--ag-switch-track-bg`, `--ag-switch-thumb-bg`, `--ag-switch-checked-bg`, `--ag-slider-track-bg`, `--ag-slider-fill-bg` | 开关轨道/滑钮与范围滑块 |
 | **输入框（Composer）** | `--ag-composer-card-bg`, `--ag-composer-outer-border`, `--ag-composer-focus-border`, `--ag-composer-card-shadow`, `--ag-composer-card-focus-shadow` | 单层悬浮输入框岛体背景与聚焦阴影 |
 | | `--ag-composer-top-bg`, `--ag-composer-ctrl-fg`, `--ag-composer-ctrl-hover-bg`, `--ag-composer-ctrl-hover-fg` | 输入框顶部栏背景与控制按钮前景色/悬停态 |
-| | `--ag-send-btn-bg`, `--ag-send-btn-bg-solid`, `--ag-send-btn-bg-image`, `--ag-send-btn-fg`, `--ag-send-btn-hover-bg`, `--ag-send-btn-border`, `--ag-send-btn-shadow`, `--ag-cancel-btn-bg`, `--ag-cancel-btn-fg`, `--ag-cancel-btn-hover-bg`, `--ag-cancel-btn-hover-fg` | 发送与停止按钮 |
+| | `--ag-send-btn-bg`, `--ag-send-btn-fg`, `--ag-send-btn-hover-bg`, `--ag-send-btn-border`, `--ag-send-btn-shadow`, `--ag-cancel-btn-bg`, `--ag-cancel-btn-fg`, `--ag-cancel-btn-hover-bg`, `--ag-cancel-btn-hover-fg` | 发送与停止按钮 |
 | **侧边栏、菜单与提示** | `--ag-sidebar-selected-bg`, `--ag-sidebar-selected-fg`, `--ag-sidebar-hover-bg`, `--ag-sidebar-raised-bg`, `--ag-sidebar-raised-hover-bg` | 侧边栏选中态、悬停与抬升按钮背景 |
 | | `--ag-subbtn-bg`, `--ag-subbtn-hover-bg`, `--ag-menu-bg`, `--ag-menu-border`, `--ag-menu-shadow`, `--ag-menu-backdrop`, `--ag-menu-hover-bg`, `--ag-menu-selected-bg`, `--ag-menu-item-fg`, `--ag-tooltip-bg`, `--ag-tooltip-shadow` | 浮层菜单（区分悬停与选中态）、辅助按钮与独立紧凑 Tooltip |
 | **正文、气泡与滚动条** | `--ag-prose-fg`, `--ag-heading-fg`, `--ag-strong-fg`, `--ag-heading-rule`, `--ag-blockquote-bg`, `--ag-quote-fg`, `--ag-md-quote-font`, `--ag-md-quote-style`, `--ag-codeblock-bg`, `--ag-codeblock-header-bg`, `--ag-pre-shadow`, `--ag-inline-code-bg`, `--ag-inline-code-fg`, `--ag-link-underline`, `--ag-link-hover`, `--ag-md-link-style`, `--ag-hr-line`, `--ag-table-border`, `--ag-table-rule-strong`, `--ag-table-head-bg`, `--ag-table-row-hover`, `--ag-md-th-weight`, `--ag-md-cell-padding`, `--ag-md-th-transform`, `--ag-md-th-tracking` | Markdown 正文、引用、代码块（含顶栏条）、行内代码、链接与表格排版 |
@@ -151,7 +153,7 @@
 运行时通过 `document.adoptedStyleSheets`（受管于 `window.__ag_style_sheets`，不支持 `adoptedStyleSheets` 的环境自动回退同名 `<style id="...">` 标签）严格维持以下 5 层顺序（越靠后优先级越高）：
 
 1. `agytheme-style` — 基础结构、全端无边框色块骨架（含 `@scope` 弹窗控件与浮层 Portal）、场景画透层、双色掩码图标引擎与遥测样式（`00-base.css`、`10-theme-skeleton.css`、`20-scene-art.css`、`25-icons.css`、`30-telemetry.css`）
-2. `ag-theme-tokens` — 当前主题包由 `palette.json` 编译生成的全部明暗 Token（53 项宿主变量 + 37 项 Tailwind v4 `--color-*` 别名 + `--ag-*` 弹窗/控件/浮层/图标/遥测/场景变量）
+2. `ag-theme-tokens` — 当前主题包由 `palette.json` 编译生成的全部明暗 Token（55 项宿主变量 + 39 项 Tailwind v4 `--color-*` 别名 + `--ag-*` 弹窗/控件/浮层/图标/遥测/场景变量）
 3. `ag-theme-pack` — 当前主题包的引擎 Traits、Tier 3 工艺样式与双色掩码图标（`HostTraitsCSS` + `base.css` + `icons.css`，不含 `telemetry.css`）
 4. `ag-user-theme-vars` — `config.json` 中 `themeVars` 生成的高权重变量表（稳定覆盖 `ag-theme-tokens`）
 5. `ag-user-custom-style` — **`user/custom.css`（用户层最高优先级）**；若顶部包含 `@import` 规则，运行时会自动将其拆分到伴生 `<style id="ag-user-custom-style-imports">` 节点，其余规则仍留在 Slot 5 `adoptedStyleSheets` 中，避免 `CSSStyleSheet.replaceSync()` 忽略 `@import`
@@ -197,8 +199,8 @@ html[data-ag-page-type="plugin"] body {
   --ag-radius-card: 8px !important;
 }
 
-/* 5. 微调输入框状态栏文字透明度（宿主侧 #ag-live-metrics-pill） */
-html[data-ag-theme] #ag-live-metrics-pill {
+/* 5. 微调输入框状态栏文字透明度（.ag-live-metrics-pill 覆盖主窗格、分屏窗格与悬浮输入框胶囊） */
+html[data-ag-theme] .ag-live-metrics-pill {
   opacity: 0.92;
 }
 ```
@@ -370,7 +372,7 @@ html[data-ag-theme] #ag-live-metrics-pill {
 
 | 变更级别 | 涵盖项 | 生效方式与体感 |
 | :--- | :--- | :--- |
-| **轻量实时热补**（零重注入） | `theme`、`telemetryLayout`、`telemetryCacheMode`、`dynamicBackground`、`sceneResolution`、`sceneQuality` | 仅向已附着窗口发送轻量增量补丁（若目标主题未加载则先持有当前界面并通过 `pendingThemeId` 拉取 `ThemeChunkJS` / `ThemeTokenChunkJS` 后原子切换，零 FOUC 闪烁），不重建 bundle、不中断 `custom.js` |
+| **轻量实时热补**（零重注入） | `theme`、`themeSettings`、`telemetryLayout`、`telemetryCacheMode`、`dynamicBackground`、`sceneResolution`、`sceneQuality` | 仅向已附着窗口发送轻量增量补丁（若目标主题未加载则先持有当前界面并通过 `pendingThemeId` 拉取 `ThemeChunkJS` / `ThemeTokenChunkJS` 后原子切换，零 FOUC 闪烁），不重建 bundle、不中断 `custom.js` |
 | **下一轮后端生效**（无前端重注入） | `channel`、`contextLimit`、`fallbackContextLimit`、`portFile`、`fallbackPort`、`allowedOrigins`、`autoUpdate` | 守护循环下一轮立即生效；无需重注页面脚本 |
 | **按主题产物更新** | `{store,user}/themes/<id>/*` | 单改 `telemetry.css` 只刷新 Dock，单改 `base.css` 只重载宿主。共享配色会更新使用这些颜色的各端。场景脚本更新影响宿主与 Studio。 |
 | **结构性重注入** | `enabled`、`preset`、`modules.*`、`themeVars`、`selectors`、`user/custom.css`、`user/custom.js`、`user/i18n.override.json`、`state.json` | 触发旧 `onCleanup` 与按主题归属追踪的 `hook` disposer 回调并重新编译注入 runtime bundle，毫秒～亚秒级完成（`enabled: false` 同时关闭 Dock `/api/themes/css` 主题输出） |
