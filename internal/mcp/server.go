@@ -605,6 +605,10 @@ func (s *Server) handleToolsList() map[string]any {
 						"enum":        []string{"", "cached", "incremental", "full"},
 						"description": "Refresh mode: cached, incremental (default), or full rescan.",
 					},
+					"cursor": map[string]any{
+						"type":        "string",
+						"description": "Optional dashboard cursor; returns {cursor, unchanged: true} when no statistics changed.",
+					},
 				},
 			},
 			"_meta": appOnlyMeta,
@@ -915,16 +919,21 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 
 	case "studio_token_stats":
 		var args struct {
-			Mode string `json:"mode"`
+			Mode   string `json:"mode"`
+			Cursor string `json:"cursor"`
 		}
 		if len(p.Arguments) > 0 {
 			_ = json.Unmarshal(p.Arguments, &args)
 		}
-		data, err := api.TokenDashboard(args.Mode)
+		data, err := api.TokenDashboardSince(args.Mode, args.Cursor)
 		if err != nil {
 			return structuredToolResult(map[string]any{"error": err.Error()}, true, ""), nil, nil
 		}
-		return structuredToolResult(data, false, "Token usage statistics"), nil, nil
+		summary := "Token usage statistics"
+		if data != nil && data.Unchanged {
+			summary = "unchanged"
+		}
+		return structuredToolResult(data, false, summary), nil, nil
 
 	case "studio_token_clear_retained":
 		data, err := api.TokenClearRetained()

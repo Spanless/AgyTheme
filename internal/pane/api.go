@@ -504,11 +504,15 @@ func (a *API) tokenService() (*tokens.Service, error) {
 }
 
 func (a *API) TokenDashboard(mode string) (*tokens.DashboardData, error) {
+	return a.TokenDashboardSince(mode, "")
+}
+
+func (a *API) TokenDashboardSince(mode, cursor string) (*tokens.DashboardData, error) {
 	svc, err := a.tokenService()
 	if err != nil {
 		return nil, err
 	}
-	return svc.Dashboard(mode)
+	return svc.DashboardSince(mode, cursor)
 }
 
 func (a *API) TokenClearRetained() (*tokens.DashboardData, error) {

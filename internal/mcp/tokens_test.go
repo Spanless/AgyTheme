@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -14,6 +15,8 @@ import (
 	"github.com/Spanless/AgyTheme/internal/pane"
 	"github.com/Spanless/AgyTheme/internal/updater"
 )
+
+func strconvQuote(s string) string { return strconv.Quote(s) }
 
 func TestStudioTokenDashboardTools(t *testing.T) {
 	root := t.TempDir()
@@ -116,6 +119,54 @@ func TestStudioTokenDashboardTools(t *testing.T) {
 				t.Fatalf("expected %d studio_releases embedded releases, got %+v", wantCount, res.StructuredContent)
 			}
 		}
+	}
+
+	callSingle := func(req string) map[string]any {
+		t.Helper()
+		var buf bytes.Buffer
+		if err := mcp.ServeStdio(strings.NewReader(req+"\n"), &buf, srv); err != nil {
+			t.Fatalf("ServeStdio(%s): %v", req, err)
+		}
+		var env rpcEnvelope
+		if err := json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &env); err != nil || env.Error != nil {
+			t.Fatalf("single rpc failed: err=%v rpcErr=%+v raw=%s", err, env.Error, buf.String())
+		}
+		var res struct {
+			IsError           bool           `json:"isError"`
+			StructuredContent map[string]any `json:"structuredContent"`
+		}
+		if err := json.Unmarshal(env.Result, &res); err != nil || res.IsError {
+			t.Fatalf("unmarshal single result: err=%v isError=%v sc=%+v", err, res.IsError, res.StructuredContent)
+		}
+		return res.StructuredContent
+	}
+
+	baseStats := callSingle(`{"jsonrpc":"2.0","id":20,"method":"tools/call","params":{"name":"studio_token_stats","arguments":{"mode":"incremental"}}}`)
+	settledCursor, _ := baseStats["cursor"].(string)
+	if settledCursor == "" || baseStats["unchanged"] == true {
+		t.Fatalf("expected non-empty settled cursor, got %+v", baseStats)
+	}
+
+	sameCursorRes := callSingle(`{"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"studio_token_stats","arguments":{"mode":"incremental","cursor":` + strconvQuote(settledCursor) + `}}}`)
+	if sameCursorRes["unchanged"] != true || sameCursorRes["cursor"] != settledCursor {
+		t.Fatalf("expected unchanged=true for matching cursor, got %+v", sameCursorRes)
+	}
+
+	fullRes := callSingle(`{"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"studio_token_stats","arguments":{"mode":"full","cursor":` + strconvQuote(settledCursor) + `}}}`)
+	if fullRes["unchanged"] == true {
+		t.Fatalf("expected full mode to bypass unchanged shortcut, got %+v", fullRes)
+	}
+	if _, ok := fullRes["dailyTrends"].([]any); !ok {
+		t.Fatalf("expected dailyTrends array on full response, got %+v", fullRes)
+	}
+
+	clearedRes := callSingle(`{"jsonrpc":"2.0","id":23,"method":"tools/call","params":{"name":"studio_token_clear_retained","arguments":{}}}`)
+	if nextCur, _ := clearedRes["cursor"].(string); nextCur == "" || nextCur == settledCursor {
+		t.Fatalf("expected clear_retained to advance cursor from %q, got %+v", settledCursor, clearedRes)
+	}
+	staleCursorRes := callSingle(`{"jsonrpc":"2.0","id":24,"method":"tools/call","params":{"name":"studio_token_stats","arguments":{"mode":"incremental","cursor":` + strconvQuote(settledCursor) + `}}}`)
+	if staleCursorRes["unchanged"] == true {
+		t.Fatalf("expected stale pre-clear cursor to refresh, got %+v", staleCursorRes)
 	}
 
 	if _, err := os.Stat(filepath.Join(root, "data", "token-usage.db")); err != nil {

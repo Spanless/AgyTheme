@@ -2,6 +2,7 @@ package tokens
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -42,9 +43,24 @@ func openStoreDB(path string) (*sql.DB, error) {
 	return conn, nil
 }
 
+func companionJournalExists(path string) bool {
+	for _, suffix := range []string{"-wal", "-shm", "-journal"} {
+		if _, err := os.Stat(path + suffix); err == nil || !errors.Is(err, os.ErrNotExist) {
+			return true
+		}
+	}
+	return false
+}
+
 // External Antigravity DBs must open strictly read-only without mutating journal mode or creating missing files.
+// Closed WAL databases (with no active -wal/-shm/-journal companion) use immutable=1 so SQLite never leaves
+// orphan 0-byte -wal / 32KB -shm files in conversations/.
 func openReadOnlyDB(path string) (*sql.DB, error) {
-	dsn := sqliteFileURI(path) + "?mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(5000)&_pragma=cache_size(-8000)&_pragma=temp_store(MEMORY)"
+	flags := "?mode=ro"
+	if !companionJournalExists(path) {
+		flags += "&immutable=1"
+	}
+	dsn := sqliteFileURI(path) + flags + "&_pragma=query_only(1)&_pragma=busy_timeout(5000)&_pragma=cache_size(-8000)&_pragma=temp_store(MEMORY)"
 	conn, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
