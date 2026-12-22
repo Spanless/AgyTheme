@@ -1,29 +1,23 @@
 /* 宣墨 (Washi) — Tier 3 Bespoke Song Woodblock Craft & Ink-Plum Composer Crest */
 
-/* Pure CSS 108x36 Ink-Plum Crest anchored above the composer top-right edge */
-html[data-ag-theme="washi"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer) {
+/* Pure CSS 108x36 Ink-Plum Crest anchored above the composer top-right edge (symmetric overflow & ::after suppression on floating, nested, browser-hole, and plugin composers) */
+html[data-ag-theme="washi"]:not([data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-page-type="plugin"]) body:not([data-has-browser-hole="true"], [data-has-three-layer-browser-hole="true"], [data-has-drawer-browser-hole="true"]) :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer):not(.agy-floating-composer-pill, .agy-floating-composer-expanded, .agy-floating-composer-expanded *, [data-testid="aux-pane-floating-composer"], [data-testid="aux-pane-floating-composer"] *, [data-has-browser-hole="true"], [data-has-browser-hole="true"] *, :where(#antigravity\.agentSidePanelInputBox)[id] .surface-composer) {
   overflow: visible !important;
-}
 
-html[data-ag-theme="washi"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer)::after {
-  content: "";
-  position: absolute;
-  top: -26px;
-  right: -2px;
-  width: 108px;
-  height: 36px;
-  pointer-events: none;
-  z-index: 4;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: 108px 36px;
-  background-image: var(--ag-composer-crest-image);
-}
-
-html[data-ag-theme="washi"] :where(#antigravity\.agentSidePanelInputBox)[id] .surface-composer::after,
-html[data-ag-theme="washi"]:is([data-has-browser-hole="true"], [data-ag-has-hole="true"], [data-ag-page-type="plugin"]) :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer)::after,
-html[data-ag-theme="washi"] body[data-has-browser-hole="true"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer)::after {
-  content: none !important;
+  &::after {
+    content: "";
+    position: absolute;
+    top: -26px;
+    right: -2px;
+    width: 108px;
+    height: 36px;
+    pointer-events: none;
+    z-index: 4;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 108px 36px;
+    background-image: var(--ag-composer-crest-image);
+  }
 }
 
 /* Carved Vermilion Seal Accent next to Home Greeting */

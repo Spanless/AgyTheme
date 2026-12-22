@@ -1,9 +1,9 @@
 /* CSS-First Dual-Tone Alpha Mask Icon Engine (Chromium 133+ @scope + CSS Nesting, zero DOM child mutation)
    Gated on html[data-ag-icon-pack="on"] (set by 20-theme-sync.js only after Slot 3 mounts --ag-ico-* masks). */
 
-@scope (html[data-ag-icon-pack="on"]:not([data-ag-native-theme="active"]) :is(.bg-sidebar, aside, header, #antigravity\.agentSidePanelInputBox)) to (
+@scope (html[data-ag-icon-pack="on"]:not([data-ag-native-theme="active"]) :is(.bg-sidebar, aside:not([data-testid="feed-details"], [data-testid="media-modal-side-panel"]), header, #antigravity\.agentSidePanelInputBox)) to (
   [role="dialog"], [role="alertdialog"], [data-base-ui-portal], [data-floating-ui-portal], [data-radix-popper-content-wrapper],
-  [data-testid="model-selector-panel"],
+  [data-testid="model-selector-panel"], [data-testid="feed-details"], [data-testid="media-modal-side-panel"],
   [data-markdown-root], .prose, .markdown, [data-testid="user-message-content"],
   [data-lexical-editor="true"], .monaco-editor, .monaco-diff-editor, .xterm,
   [role="menu"], [role="listbox"], [role="option"], [role="menuitem"],
@@ -15,43 +15,52 @@
   [data-testid*="tool-call"], [data-testid*="tool-card"], [data-testid*="diff-card"],
   [data-testid*="file-change"], [data-testid*="review-card"], [data-testid*="diff-viewer"]
 ) {
-  /* 1. Map stable Lucide classes & semantic data-ag-icon fallbacks to --ag-icon-mask */
+  /* 1. Map stable Lucide classes, single-SVG 2.42+ testids & semantic data-ag-icon tags to --ag-icon-mask */
   svg:is(.lucide-panel-left, .lucide-sidebar-left, [data-ag-icon="sidebar-toggle"]) { --ag-icon-mask: var(--ag-ico-sidebar-toggle); }
+  [data-testid="toggle-aux-sidebar"] svg,
   svg:is(.lucide-panel-right, .lucide-sidebar-right, [data-ag-icon="panel-right"]) { --ag-icon-mask: var(--ag-ico-panel-right); }
   :scope:is(.bg-sidebar, aside, header) svg.lucide-arrow-left:not([data-testid="conversation-row-sidebar"] *),
   svg[data-ag-icon="nav-back"] { --ag-icon-mask: var(--ag-ico-nav-back); }
   :scope:is(.bg-sidebar, aside, header) svg.lucide-arrow-right:not([data-testid="conversation-row-sidebar"] *),
   svg[data-ag-icon="nav-forward"] { --ag-icon-mask: var(--ag-ico-nav-forward); }
+  [data-testid="sidebar-search-button"] svg,
   svg:is(.lucide-search, [data-ag-icon="search"]):not([data-testid="conversation-row-sidebar"] *) { --ag-icon-mask: var(--ag-ico-search); }
+  [data-testid="new-conversation-button"] svg,
   svg:is(.lucide-square-pen, .lucide-pen-square, .lucide-message-square-plus, [data-ag-icon="new-chat"]):not([data-testid="conversation-row-sidebar"] *) { --ag-icon-mask: var(--ag-ico-new-chat); }
   a[href="/automations"] svg:is(.lucide-clock, .lucide-timer, .lucide-alarm-clock, .lucide-workflow),
+  [data-testid="automations-button"] svg,
   svg[data-ag-icon="automation"] { --ag-icon-mask: var(--ag-ico-automation); }
   :is(a[href="/skills"], a[href="/customizations"]) svg:is(.lucide-sparkles, .lucide-wand-sparkles, .lucide-puzzle, .lucide-blocks),
+  [data-testid="plugins-button"] svg,
   svg[data-ag-icon="skills"] { --ag-icon-mask: var(--ag-ico-skills); }
   svg[data-ag-icon="studio"] { --ag-icon-mask: var(--ag-ico-studio); }
   svg:is(.lucide-folder:not(.lucide-folder-open), .lucide-folder-closed, [data-ag-icon="folder"]):not([data-testid="conversation-row-sidebar"] *) { --ag-icon-mask: var(--ag-ico-folder); }
   :scope:is(.bg-sidebar, aside) svg:is(.lucide-list-filter, .lucide-filter, .lucide-sliders-horizontal):not([data-testid="conversation-row-sidebar"] *),
+  [data-testid="customize-sidebar-button"] svg,
   svg[data-ag-icon="filter"] { --ag-icon-mask: var(--ag-ico-filter); }
-  svg:is(.lucide-pin:not(.lucide-pin-off), [data-ag-icon="pin"]):not([aria-label*="unpin" i] *, [data-ag-orig-aria-label*="unpin" i] *, [aria-label*="取消置顶"] *, [aria-label*="取消固定"] *, [data-ag-orig-aria-label*="取消置顶"] *, [data-ag-orig-aria-label*="取消固定"] *) { --ag-icon-mask: var(--ag-ico-pin); }
+  svg:is(.lucide-pin:not(.lucide-pin-off), [data-testid="conversation-pinned-icon"], [data-testid="conversation-pinned-indicator"], [data-testid="sidebar-agent-thread-pinned-icon"], [data-ag-icon="pin"]):not([aria-label*="unpin" i] *, [data-ag-orig-aria-label*="unpin" i] *, [aria-label*="取消置顶"] *, [aria-label*="取消固定"] *, [data-ag-orig-aria-label*="取消置顶"] *, [data-ag-orig-aria-label*="取消固定"] *) { --ag-icon-mask: var(--ag-ico-pin); }
+  [data-testid="settings-button"] svg,
   svg:is(.lucide-settings, .lucide-cog, [data-ag-icon="settings"]):not([data-testid="conversation-row-sidebar"] *) { --ag-icon-mask: var(--ag-ico-settings); }
   svg:is(.lucide-ellipsis:not(.lucide-ellipsis-vertical), .lucide-more-horizontal:not(.lucide-more-vertical), [data-ag-icon="more"]) { --ag-icon-mask: var(--ag-ico-more); }
   svg[data-ag-icon="local"] { --ag-icon-mask: var(--ag-ico-local); }
   :scope:where(#antigravity\.agentSidePanelInputBox)[id] svg:is(.lucide-git-branch, .lucide-git-fork),
   svg[data-ag-icon="branch"] { --ag-icon-mask: var(--ag-ico-branch); }
   :scope:where(#antigravity\.agentSidePanelInputBox)[id] svg:is(.lucide-plus, .lucide-paperclip),
+  :is(button[data-testid="add-context-button"], button[data-testid="chat-composer-attach"]) svg,
   svg[data-ag-icon="attach"] { --ag-icon-mask: var(--ag-ico-attach); }
   svg[data-ag-icon="shield"] { --ag-icon-mask: var(--ag-ico-shield); }
   :scope:where(#antigravity\.agentSidePanelInputBox)[id] svg:is(.lucide-mic, .lucide-microphone),
   svg[data-ag-icon="mic"] { --ag-icon-mask: var(--ag-ico-mic); }
-  :is(button[data-testid="send-button"], .agy-send-button) svg:not(.opacity-0),
+  :is(button[data-testid="send-button"], button[data-testid="side-question-reply-send"], .agy-send-button) svg:not(.opacity-0),
   svg[data-ag-icon="send"] { --ag-icon-mask: var(--ag-ico-send); }
   :scope:where(#antigravity\.agentSidePanelInputBox)[id] svg:is(.lucide-circle-stop, .lucide-square-stop),
-  button[data-testid="input-cancel-button"] svg:not(.opacity-0),
+  :is(button[data-testid="input-cancel-button"], button[data-testid="running-row-stop"], button[data-testid="side-question-stop-button"], button[data-testid="side-question-tab-stop"], .agy-stop-button) svg:not(.opacity-0),
   svg[data-ag-icon="stop"] { --ag-icon-mask: var(--ag-ico-stop); }
 
   /* 2. Set --ag-icon-fill tone without touching unthemed SVGs (only masked icons read --ag-icon-fill) */
   :is(
-    svg:is(.lucide-square-pen, .lucide-pen-square, .lucide-message-square-plus, .lucide-pin:not(.lucide-pin-off), [data-ag-icon="new-chat"], [data-ag-icon="automation"], [data-ag-icon="skills"], [data-ag-icon="pin"]),
+    svg:is(.lucide-square-pen, .lucide-pen-square, .lucide-message-square-plus, .lucide-pin:not(.lucide-pin-off), [data-testid="conversation-pinned-icon"], [data-testid="conversation-pinned-indicator"], [data-testid="sidebar-agent-thread-pinned-icon"], [data-ag-icon="new-chat"], [data-ag-icon="automation"], [data-ag-icon="skills"], [data-ag-icon="pin"]),
+    :is([data-testid="new-conversation-button"], [data-testid="automations-button"], [data-testid="plugins-button"]) svg,
     :is(button, a, [role="button"]):is(:hover, :focus-visible, [data-selected="true"], [data-active="true"], [aria-selected="true"], [aria-current="page"]) svg
   ) {
     --ag-icon-fill: linear-gradient(135deg, currentColor 18%, var(--ag-icon-accent, currentColor) 100%);
@@ -64,8 +73,13 @@
   :scope:where(#antigravity\.agentSidePanelInputBox)[id] svg:is(.lucide-circle-stop, .lucide-square-stop),
   :is(
     button[data-testid="send-button"] svg,
+    button[data-testid="side-question-reply-send"] svg,
     .agy-send-button svg,
     button[data-testid="input-cancel-button"] svg,
+    button[data-testid="running-row-stop"] svg,
+    button[data-testid="side-question-stop-button"] svg,
+    button[data-testid="side-question-tab-stop"] svg,
+    .agy-stop-button svg,
     svg[data-ag-icon="send"],
     svg[data-ag-icon="stop"],
     :is(button, a, [role="button"]):is(:disabled, [aria-disabled="true"], [data-disabled]) svg
@@ -78,6 +92,7 @@
     .lucide-panel-left, .lucide-sidebar-left, .lucide-panel-right, .lucide-sidebar-right,
     .lucide-ellipsis:not(.lucide-ellipsis-vertical), .lucide-more-horizontal:not(.lucide-more-vertical),
     .lucide-pin:not(.lucide-pin-off),
+    [data-testid="conversation-pinned-icon"], [data-testid="conversation-pinned-indicator"], [data-testid="sidebar-agent-thread-pinned-icon"],
     [data-ag-icon="sidebar-toggle"], [data-ag-icon="nav-back"], [data-ag-icon="nav-forward"],
     [data-ag-icon="search"], [data-ag-icon="new-chat"], [data-ag-icon="automation"],
     [data-ag-icon="skills"], [data-ag-icon="studio"], [data-ag-icon="folder"],
@@ -89,7 +104,14 @@
   svg:is(.lucide-search, .lucide-square-pen, .lucide-pen-square, .lucide-message-square-plus, .lucide-folder:not(.lucide-folder-open), .lucide-folder-closed, .lucide-settings, .lucide-cog):not([data-testid="conversation-row-sidebar"] *, .animate-spin, .lucide-loader, .lucide-loader-2, .lucide-loader-circle, [data-ag-icon-ignore], [data-ag-icon-ignore] *, [data-ag-scene-bg] *, #ag-live-metrics-pill *, .ag-live-metrics-pill *),
   a[href="/automations"] svg:is(.lucide-clock, .lucide-timer, .lucide-alarm-clock, .lucide-workflow):not(.animate-spin, .lucide-loader, .lucide-loader-2, .lucide-loader-circle, [data-ag-icon-ignore], [data-ag-icon-ignore] *),
   :is(a[href="/skills"], a[href="/customizations"]) svg:is(.lucide-sparkles, .lucide-wand-sparkles, .lucide-puzzle, .lucide-blocks):not(.animate-spin, .lucide-loader, .lucide-loader-2, .lucide-loader-circle, [data-ag-icon-ignore], [data-ag-icon-ignore] *),
-  :is(button[data-testid="send-button"], .agy-send-button, button[data-testid="input-cancel-button"]) svg:not(.opacity-0, .animate-spin, .lucide-loader, .lucide-loader-2, .lucide-loader-circle, [data-ag-icon-ignore]) {
+  :is(
+    [data-testid="toggle-aux-sidebar"], [data-testid="sidebar-search-button"],
+    [data-testid="new-conversation-button"], [data-testid="automations-button"], [data-testid="plugins-button"],
+    [data-testid="customize-sidebar-button"], [data-testid="settings-button"],
+    button[data-testid="add-context-button"], button[data-testid="chat-composer-attach"],
+    button[data-testid="send-button"], button[data-testid="side-question-reply-send"], .agy-send-button,
+    button[data-testid="input-cancel-button"], button[data-testid="running-row-stop"], button[data-testid="side-question-stop-button"], button[data-testid="side-question-tab-stop"], .agy-stop-button
+  ) svg:not(.opacity-0, .animate-spin, .lucide-loader, .lucide-loader-2, .lucide-loader-circle, [data-ag-icon-ignore], [data-ag-icon-ignore] *) {
     -webkit-mask-image: var(--ag-icon-mask) !important;
     mask-image: var(--ag-icon-mask) !important;
     -webkit-mask-size: contain !important;
@@ -174,7 +196,7 @@ html[data-ag-icon-pack="on"]:not([data-ag-native-theme="active"]) {
     --ag-icon-fill: currentColor !important;
   }
 
-  & svg[data-ag-icon]:not([data-ag-icon="hero-logo"], .animate-spin, .lucide-loader, .lucide-loader-2, .lucide-loader-circle, [data-ag-icon-ignore], [data-ag-icon-ignore] *) {
+  & svg[data-ag-icon]:not([data-ag-icon="hero-logo"], .animate-spin, .lucide-loader, .lucide-loader-2, .lucide-loader-circle, .lucide-chevron-down, .lucide-chevron-up, .lucide-chevrons-up-down, [data-ag-icon-ignore], [data-ag-icon-ignore] *, [data-ag-scene-bg] *, #ag-live-metrics-pill *, .ag-live-metrics-pill *, [aria-label*="unpin" i] *, [data-ag-orig-aria-label*="unpin" i] *, [aria-label*="取消置顶"] *, [aria-label*="取消固定"] *, [data-ag-orig-aria-label*="取消置顶"] *, [data-ag-orig-aria-label*="取消固定"] *) {
     -webkit-mask-image: var(--ag-icon-mask) !important;
     mask-image: var(--ag-icon-mask) !important;
     -webkit-mask-size: contain !important;

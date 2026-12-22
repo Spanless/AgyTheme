@@ -15,7 +15,7 @@ func (r ResolvedTheme) SwarmTokenCSS() string {
 		d.optional("--ag-scrollbar-radius", m.Controls.ScrollbarRadius)
 		d.optional("--ag-scrollbar-thumb-active", m.Controls.ScrollbarActive)
 		d.extensions(m)
-		return fmt.Sprintf("%s {\n%s\n}", nativeModeSelectors(r.ID, mode, false), d.join())
+		return fmt.Sprintf("%s {\n%s\n}", nativeModeSelectors(r.ID, mode), d.join())
 	}
 	return joinCSS(block("light", r.Palette.Light), block("dark", r.Palette.Dark))
 }

@@ -187,6 +187,10 @@
     try { window.__ag_theme_mode_observer.disconnect(); } catch (e) {}
     window.__ag_theme_mode_observer = null;
   }
+  if (window.__ag_theme_wallpaper_observer) {
+    try { window.__ag_theme_wallpaper_observer.disconnect(); } catch (e) {}
+    window.__ag_theme_wallpaper_observer = null;
+  }
   if (window.__ag_theme_msg_fn) {
     try { window.removeEventListener('message', window.__ag_theme_msg_fn); } catch (e) {}
     window.__ag_theme_msg_fn = null;
@@ -219,7 +223,97 @@
     return typeof v === 'string' && v.trim().length > 0;
   }
 
-  function detectOfficialPluginTheme() {
+  const OFFICIAL_BUILTIN_PRESETS = {
+    light: Object.assign(Object.create(null), {
+      '': true,
+      default: true,
+      'default light': true,
+      'legacy light': true,
+      custom: true,
+      light: true,
+      system: true,
+      auto: true,
+      onyx: true,
+      'onyx light': true,
+      catppuccin: true,
+      everforest: true,
+      'gruvbox material': true,
+      'one light': true,
+      'solarized light': true
+    }),
+    dark: Object.assign(Object.create(null), {
+      '': true,
+      default: true,
+      'default dark': true,
+      'legacy dark': true,
+      custom: true,
+      dark: true,
+      system: true,
+      auto: true,
+      onyx: true,
+      'onyx dark': true,
+      catppuccin: true,
+      dracula: true,
+      everforest: true,
+      'gruvbox material': true,
+      monokai: true,
+      nord: true,
+      'one dark pro': true,
+      'tokyo night': true,
+      'solarized dark': true,
+      vesper: true
+    })
+  };
+  let nativeStorageCache = null;
+  let nativeStorageLoaded = false;
+  let nativeStorageActive = true;
+  let lastPluginWallpaperPresent = false;
+  let bodyWallpaperObserved = false;
+
+  function hasNativeStorageApi() {
+    return Boolean(
+      !IS_SWARM_PLUGIN_FRAME &&
+        typeof window !== 'undefined' &&
+        window.nativeStorage &&
+        typeof window.nativeStorage.getItems === 'function'
+    );
+  }
+
+  function readHostThemeStorage(key) {
+    if (IS_SWARM_PLUGIN_FRAME) return null;
+    if (hasNativeStorageApi()) {
+      if (!nativeStorageLoaded || !nativeStorageCache) return null;
+      const v = nativeStorageCache[key];
+      return typeof v === 'string' ? v : null;
+    }
+    try {
+      const raw =
+        typeof Storage !== 'undefined' && Storage.prototype && typeof Storage.prototype.getItem === 'function'
+          ? Storage.prototype.getItem.call(localStorage, key)
+          : typeof localStorage !== 'undefined'
+          ? localStorage.getItem(key)
+          : null;
+      return typeof raw === 'string' ? raw : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function isOfficialBuiltinPreset(mode, name) {
+    const key = String(name || '').trim().toLowerCase();
+    const map = mode === PRESETS.DARK ? OFFICIAL_BUILTIN_PRESETS.dark : OFFICIAL_BUILTIN_PRESETS.light;
+    return Boolean(map[key]);
+  }
+
+  function hasPluginWallpaperInDom() {
+    try {
+      return Boolean(typeof document.querySelector === 'function' && document.querySelector('[data-plugin-theme-wallpaper]'));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function detectOfficialPluginTheme(modeHint) {
     try {
       const root = document.documentElement;
       const body = document.body;
@@ -235,13 +329,26 @@
         if (document.querySelector('style[data-plugin-theme], style[data-ag-official-theme]')) {
           return true;
         }
+        const hasWp = Boolean(document.querySelector('[data-plugin-theme-wallpaper]'));
+        lastPluginWallpaperPresent = hasWp;
+        if (hasWp) {
+          return true;
+        }
+      }
+      if (!IS_SWARM_PLUGIN_FRAME) {
+        const mode = modeHint === PRESETS.DARK || modeHint === PRESETS.LIGHT ? modeHint : detectThemeMode();
+        const presetRaw = readHostThemeStorage('theme-preset-' + mode);
+        const preset = typeof presetRaw === 'string' ? presetRaw.trim() : '';
+        if (preset) {
+          return !isOfficialBuiltinPreset(mode, preset);
+        }
       }
     } catch (e) {}
     return false;
   }
 
-  function isNativeThemeYieldActive() {
-    return MODULES.nativeThemeYield !== false && detectOfficialPluginTheme();
+  function isNativeThemeYieldActive(modeHint) {
+    return MODULES.nativeThemeYield !== false && detectOfficialPluginTheme(modeHint);
   }
 
   function detectExplicitThemeMode() {
@@ -312,7 +419,7 @@
       };
     }
     const id = resolveThemeId(overrideId || activeThemeId);
-    const nativeYield = isNativeThemeYieldActive();
+    const nativeYield = isNativeThemeYieldActive(mode);
     // Dock loads its own scoped CSS from the published snapshot.
     return {
       type: 'agytheme:theme',
@@ -408,17 +515,78 @@
     return isDark ? 'rgba(0, 0, 0, 0)' : 'rgba(255, 255, 255, 0)';
   }
 
+  function parseOpaqueColorLiteral(cur) {
+    if (!cur) return '';
+    if (/^#[0-9a-fA-F]{6}$/.test(cur)) return cur.toUpperCase();
+    const h3 = cur.match(/^#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$/);
+    if (h3) {
+      return ('#' + h3[1] + h3[1] + h3[2] + h3[2] + h3[3] + h3[3]).toUpperCase();
+    }
+    const h8 = cur.match(/^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})$/);
+    if (h8) {
+      if (parseInt(h8[2], 16) < 255) return '';
+      return ('#' + h8[1]).toUpperCase();
+    }
+    const h4 = cur.match(/^#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$/);
+    if (h4) {
+      if (parseInt(h4[4] + h4[4], 16) < 255) return '';
+      return ('#' + h4[1] + h4[1] + h4[2] + h4[2] + h4[3] + h4[3]).toUpperCase();
+    }
+    const rgb = cur.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i);
+    if (rgb) {
+      if (rgb[4] !== undefined) {
+        const a = rgb[4].endsWith('%') ? parseFloat(rgb[4]) / 100 : parseFloat(rgb[4]);
+        if (!Number.isFinite(a) || a < 1) return '';
+      }
+      const h2 = (v) => Math.max(0, Math.min(255, Math.round(Number(v)))).toString(16).padStart(2, '0');
+      return ('#' + h2(rgb[1]) + h2(rgb[2]) + h2(rgb[3])).toUpperCase();
+    }
+    return '';
+  }
+
+  function toHex6Color(raw, cs) {
+    let cur = String(raw || '').trim();
+    for (let depth = 0; depth < 3 && cur; depth++) {
+      const direct = parseOpaqueColorLiteral(cur);
+      if (direct) return direct;
+      const vm = cur.match(/^var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,\s*(.+?))?\s*\)$/);
+      if (!vm) break;
+      const resolved = cs && typeof cs.getPropertyValue === 'function' ? cs.getPropertyValue(vm[1]).trim() : '';
+      cur = resolved || (vm[2] ? vm[2].trim() : '');
+    }
+    return parseOpaqueColorLiteral(cur);
+  }
+
   function applyTitleBarOverlay(isDark) {
     if (IS_SWARM_PLUGIN_FRAME) return;
     try {
-      const cs = getComputedStyle(document.body || document.documentElement);
-      const sidebarBg = cs.getPropertyValue('--sidebar').trim() || (isDark ? '#141416' : '#F3F4F6');
-      const fgColor = cs.getPropertyValue('--foreground').trim() || (isDark ? '#F2F3F5' : '#111214');
-      const res = window.electronNative?.setTitleBarOverlay?.({
-        color: toTransparentTitleBarColor(sidebarBg, isDark),
-        symbolColor: fgColor
-      });
-      if (res && typeof res.catch === 'function') res.catch(() => {});
+      const target = document.body || document.documentElement;
+      const cs = getComputedStyle(target);
+      if (window.electronNative?.customWindowControls !== true) {
+        const sidebarBg = cs.getPropertyValue('--sidebar').trim() || (isDark ? '#141416' : '#F3F4F6');
+        const fgColor = cs.getPropertyValue('--foreground').trim() || (isDark ? '#F2F3F5' : '#111214');
+        const res = window.electronNative?.setTitleBarOverlay?.({
+          color: toTransparentTitleBarColor(sidebarBg, isDark),
+          symbolColor: fgColor
+        });
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      }
+      const wcv = window.electronNative?.wcvBrowser;
+      if (wcv && typeof wcv.setThemeColor === 'function') {
+        const rootCs = document.documentElement && document.documentElement !== target ? getComputedStyle(document.documentElement) : cs;
+        const hasBodyHole = Boolean(
+          document.body && typeof document.body.hasAttribute === 'function' && document.body.hasAttribute('data-has-browser-hole')
+        );
+        const bgHex =
+          toHex6Color(cs.getPropertyValue('--background'), cs) ||
+          toHex6Color(rootCs.getPropertyValue('--background'), rootCs) ||
+          (!hasBodyHole ? toHex6Color(cs.backgroundColor, cs) || toHex6Color(rootCs.backgroundColor, rootCs) : '') ||
+          (isDark ? '#070708' : '#FFFFFF');
+        if (bgHex) {
+          const wcvRes = wcv.setThemeColor(bgHex);
+          if (wcvRes && typeof wcvRes.catch === 'function') wcvRes.catch(() => {});
+        }
+      }
       if (document.body) titleBarSynced = true;
     } catch (e) {}
   }
@@ -633,6 +801,7 @@
         } catch (e) {}
       }
       if (!IS_SWARM_PLUGIN_FRAME && (!themeOffSynced || modeChanged || forceBroadcast)) {
+        syncTitleBarOverlay(mode === 'dark');
         broadcastThemeToFrames(null, '', mode);
       }
       if (document.body) {
@@ -646,7 +815,7 @@
       const explicitMode = detectExplicitThemeMode();
       const mode = explicitMode || PRESETS.LIGHT;
       const shouldWriteModeAttrs = Boolean(document.body || explicitMode !== null);
-      const nativeYield = isNativeThemeYieldActive();
+      const nativeYield = isNativeThemeYieldActive(mode);
 
       const prevTheme = document.documentElement.getAttribute('data-ag-theme');
       const prevPreset = document.documentElement.getAttribute('data-ag-preset');
@@ -817,6 +986,12 @@
           headObserved = true;
         } catch (e) {}
       }
+      if (window.__ag_theme_wallpaper_observer && document.body && !bodyWallpaperObserved) {
+        try {
+          window.__ag_theme_wallpaper_observer.observe(document.body, { childList: true, subtree: true });
+          bodyWallpaperObserved = true;
+        } catch (e) {}
+      }
       themeSyncedWithBody = true;
     } else if (isNativeThemeYieldActive()) {
       unmountActiveThemeHook();
@@ -914,8 +1089,58 @@
   let _onThemeStorage = null;
   let _onThemeChangeEvent = null;
   let _onColorSchemeChange = null;
+  let _onThemeRouteChange = null;
+  let _onWallpaperVisibility = null;
+  let _unsubNativeStorage = null;
+  let wallpaperCheckTimer = null;
+  let wallpaperCheckRaf = 0;
   let colorSchemeMql = null;
   let _onThemeOffDcl = null;
+
+  function nodeHasPluginWallpaper(list) {
+    if (!list || !list.length) return false;
+    for (let i = 0; i < list.length; i++) {
+      const n = list[i];
+      if (n && n.nodeType === 1 && typeof n.hasAttribute === 'function' && n.hasAttribute('data-plugin-theme-wallpaper')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function scheduleWallpaperRecheck(immediate) {
+    if (document.hidden || IS_SWARM_PLUGIN_FRAME || MODULES.nativeThemeYield === false) return;
+    if (immediate) {
+      if (wallpaperCheckTimer) {
+        try { clearTimeout(wallpaperCheckTimer); } catch (e) {}
+        wallpaperCheckTimer = null;
+      }
+      if (wallpaperCheckRaf) return;
+      const run = () => {
+        wallpaperCheckRaf = 0;
+        const present = hasPluginWallpaperInDom();
+        if (present !== lastPluginWallpaperPresent) {
+          lastPluginWallpaperPresent = present;
+          if (typeof window.__ag_sync_preset_fn === 'function') window.__ag_sync_preset_fn();
+        }
+      };
+      if (typeof window.requestAnimationFrame === 'function') {
+        wallpaperCheckRaf = window.requestAnimationFrame(run);
+      } else {
+        run();
+      }
+      return;
+    }
+    if (wallpaperCheckTimer || wallpaperCheckRaf) return;
+    wallpaperCheckTimer = setTimeout(() => {
+      wallpaperCheckTimer = null;
+      const present = hasPluginWallpaperInDom();
+      if (present !== lastPluginWallpaperPresent) {
+        lastPluginWallpaperPresent = present;
+        if (typeof window.__ag_sync_preset_fn === 'function') window.__ag_sync_preset_fn();
+      }
+    }, 150);
+  }
 
   if (watchMode) {
     if (typeof MutationObserver !== 'undefined') {
@@ -1014,6 +1239,64 @@
           headObserved = true;
         }
         window.__ag_theme_mode_observer = modeObs;
+
+        if (themeEnabled && MODULES.nativeThemeYield !== false && !IS_SWARM_PLUGIN_FRAME) {
+          const WP_QUIET_SELECTOR =
+            '[data-markdown-root], .prose, .monaco-editor, .xterm, [data-testid="conversation-list-sidebar"], [role="dialog"], [data-base-ui-portal]';
+          const isWpQuietTarget = (target) => {
+            if (!target || target.nodeType !== 1 || typeof target.closest !== 'function') return false;
+            try {
+              return Boolean(target.closest(WP_QUIET_SELECTOR));
+            } catch (e) {
+              return false;
+            }
+          };
+          const wpObs = new MutationObserver((records) => {
+            if (document.hidden || wallpaperCheckRaf) return;
+            let directHit = false;
+            let hasContainerEl = false;
+            if (Array.isArray(records)) {
+              for (let i = 0; i < records.length; i++) {
+                const r = records[i];
+                if (!r) continue;
+                if (nodeHasPluginWallpaper(r.addedNodes) || nodeHasPluginWallpaper(r.removedNodes)) {
+                  directHit = true;
+                  break;
+                }
+                if (isWpQuietTarget(r.target)) continue;
+                if (!wallpaperCheckTimer && !hasContainerEl) {
+                  const hasWrap = (list) => {
+                    if (!list) return false;
+                    for (let j = 0; j < list.length; j++) {
+                      const n = list[j];
+                      if (!n || n.nodeType !== 1 || !n.firstElementChild) continue;
+                      if (typeof n.matches === 'function') {
+                        try {
+                          if (n.matches(WP_QUIET_SELECTOR)) continue;
+                        } catch (e) {}
+                      }
+                      return true;
+                    }
+                    return false;
+                  };
+                  if (hasWrap(r.addedNodes) || hasWrap(r.removedNodes)) {
+                    hasContainerEl = true;
+                  }
+                }
+              }
+            }
+            if (directHit) {
+              scheduleWallpaperRecheck(true);
+            } else if (hasContainerEl) {
+              scheduleWallpaperRecheck(false);
+            }
+          });
+          if (document.body) {
+            wpObs.observe(document.body, { childList: true, subtree: true });
+            bodyWallpaperObserved = true;
+          }
+          window.__ag_theme_wallpaper_observer = wpObs;
+        }
       } catch (e) {}
     }
 
@@ -1039,6 +1322,82 @@
         window.__ag_sync_preset_fn();
       }
     };
+    if (themeEnabled && MODULES.nativeThemeYield !== false && !IS_SWARM_PLUGIN_FRAME) {
+      _onThemeRouteChange = () => {
+        if (typeof window.__ag_sync_preset_fn === 'function') {
+          window.__ag_sync_preset_fn();
+        }
+        scheduleWallpaperRecheck(true);
+      };
+      _onWallpaperVisibility = () => {
+        if (!document.hidden) {
+          scheduleWallpaperRecheck(true);
+        }
+      };
+      try {
+        window.addEventListener('agytheme:route-change', _onThemeRouteChange, { passive: true });
+        window.addEventListener('popstate', _onThemeRouteChange, { passive: true });
+        if (typeof document.addEventListener === 'function') {
+          document.addEventListener('visibilitychange', _onWallpaperVisibility, { passive: true });
+        }
+      } catch (e) {}
+
+      if (hasNativeStorageApi()) {
+        const watchedNativeKeys = {
+          'theme-preset-light': true,
+          'theme-preset-dark': true
+        };
+        const touchedKeys = Object.create(null);
+        const applyInitialItems = (items, shouldSync) => {
+          if (!nativeStorageActive) return;
+          if (!nativeStorageCache) nativeStorageCache = Object.create(null);
+          if (items && typeof items === 'object') {
+            for (const k in watchedNativeKeys) {
+              if (touchedKeys[k]) continue;
+              if (typeof items[k] === 'string') nativeStorageCache[k] = items[k];
+              else delete nativeStorageCache[k];
+            }
+          }
+          nativeStorageLoaded = true;
+          if (shouldSync && typeof window.__ag_sync_preset_fn === 'function') {
+            window.__ag_sync_preset_fn();
+          }
+        };
+        if (typeof window.nativeStorage.onChanged === 'function') {
+          try {
+            const unsub = window.nativeStorage.onChanged((changes) => {
+              if (!nativeStorageActive || !changes || typeof changes !== 'object') return;
+              let hit = false;
+              if (!nativeStorageCache) nativeStorageCache = Object.create(null);
+              for (const k in watchedNativeKeys) {
+                if (Object.prototype.hasOwnProperty.call(changes, k)) {
+                  const val = changes[k];
+                  if (typeof val === 'string') nativeStorageCache[k] = val;
+                  else delete nativeStorageCache[k];
+                  touchedKeys[k] = true;
+                  hit = true;
+                }
+              }
+              if (hit) {
+                nativeStorageLoaded = true;
+                if (typeof window.__ag_sync_preset_fn === 'function') {
+                  window.__ag_sync_preset_fn();
+                }
+              }
+            });
+            if (typeof unsub === 'function') _unsubNativeStorage = unsub;
+          } catch (e) {}
+        }
+        try {
+          const initP = window.nativeStorage.getItems();
+          if (initP && typeof initP.then === 'function') {
+            initP.then((items) => applyInitialItems(items, true)).catch(() => {});
+          } else if (initP && typeof initP === 'object') {
+            applyInitialItems(initP, false);
+          }
+        } catch (e) {}
+      }
+    }
     try {
       window.addEventListener('storage', _onThemeStorage, { passive: true });
       window.addEventListener('themechange', _onThemeChangeEvent, { passive: true });
@@ -1098,6 +1457,36 @@
   if (Array.isArray(window.__ag_cleanup_fns)) {
     window.__ag_cleanup_fns.push(() => {
       clearThemeSwitching();
+      nativeStorageActive = false;
+      if (wallpaperCheckTimer) {
+        try { clearTimeout(wallpaperCheckTimer); } catch (e) {}
+        wallpaperCheckTimer = null;
+      }
+      if (wallpaperCheckRaf && typeof window.cancelAnimationFrame === 'function') {
+        try { window.cancelAnimationFrame(wallpaperCheckRaf); } catch (e) {}
+        wallpaperCheckRaf = 0;
+      }
+      if (_unsubNativeStorage) {
+        try { _unsubNativeStorage(); } catch (e) {}
+        _unsubNativeStorage = null;
+      }
+      if (_onThemeRouteChange) {
+        try { window.removeEventListener('agytheme:route-change', _onThemeRouteChange); } catch (e) {}
+        try { window.removeEventListener('popstate', _onThemeRouteChange); } catch (e) {}
+        _onThemeRouteChange = null;
+      }
+      if (_onWallpaperVisibility) {
+        try {
+          if (typeof document.removeEventListener === 'function') {
+            document.removeEventListener('visibilitychange', _onWallpaperVisibility);
+          }
+        } catch (e) {}
+        _onWallpaperVisibility = null;
+      }
+      if (window.__ag_theme_wallpaper_observer) {
+        try { window.__ag_theme_wallpaper_observer.disconnect(); } catch (e) {}
+        window.__ag_theme_wallpaper_observer = null;
+      }
       if (titleBarRaf && typeof window.cancelAnimationFrame === 'function') {
         try { window.cancelAnimationFrame(titleBarRaf); } catch (e) {}
         titleBarRaf = 0;

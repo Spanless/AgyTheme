@@ -72,8 +72,19 @@ html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin
     background-image: none !important;
   }
 
+  /* Split-pane tiling over Layer-0 canvas: clear official opaque pane gradient, splitter band, and corner/rim shadows while keeping bottom terminal readable and respecting prefers-reduced-transparency (Layer 0 itself paints solid uBgColor on non-Home panes when backdrop-style="off"). */
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) [data-split-panes] .agy-sheet[data-sheet-inset] :is([data-tiling-pane], [data-tiling-pane] > [data-pane-id]):not([data-has-browser-hole="true"]),
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) [data-split-panes] .agy-sheet[data-sheet-inset] [data-testid="tiling-splitter"] > [data-splitter-band] {
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) [data-split-panes] .agy-sheet[data-sheet-inset] :is([data-tiling-pane], [data-main-content-body] > [data-testid="bottom-terminal-panel"], [data-testid="tiling-splitter"] > [data-splitter-band])::after {
+    box-shadow: none !important;
+  }
+
   /* ---- Universal Translucent Sub-Containers & Borderless Tonal Cards over Wallpaper ---- */
-  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-backdrop-style="off"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.bg-background, .bg-content, [class*="bg-background/"]):not([data-has-browser-hole="true"], [role="dialog"], [role="dialog"] *, [role="alertdialog"], [role="alertdialog"] *, [data-base-ui-portal], [data-base-ui-portal] *, [data-floating-ui-portal], [data-floating-ui-portal] *, [data-radix-popper-content-wrapper], [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"], [data-testid="model-selector-panel"] *, [data-select-popup], [data-select-popup] *, [data-menu-popup], [data-menu-popup] *, [data-popover-popup], [data-popover-popup] *, [data-hover-card-popup], [data-hover-card-popup] *, [data-tooltip-popup], [data-tooltip-popup] *, [data-radix-menu-content], [data-radix-menu-content] *, [data-radix-popover-content], [data-radix-popover-content] *, [role="menu"], [role="menu"] *, [role="listbox"], [role="listbox"] *, [role="tooltip"], [role="tooltip"] *, .compact-tooltip, .compact-tooltip *, .bg-popover, .bg-popover *, .agy-overlay, .agy-overlay *, .surface-opaque, .surface-opaque *, .agy-fastpick, .agy-fastpick *, .quick-input-widget, .quick-input-widget *, .toast-viewport, .toast-viewport *, .metrics-tooltip, .metrics-tooltip *, .monaco-editor, .monaco-editor *, .xterm, .xterm *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *, .sticky.top-0.bg-background *, button, a, .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"]) {
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-backdrop-style="off"], [data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.bg-background, .bg-content, [class*="bg-background/"]):not([data-has-browser-hole="true"], [role="dialog"], [role="dialog"] *, [role="alertdialog"], [role="alertdialog"] *, [data-base-ui-portal], [data-base-ui-portal] *, [data-floating-ui-portal], [data-floating-ui-portal] *, [data-radix-popper-content-wrapper], [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"], [data-testid="model-selector-panel"] *, [data-select-popup], [data-select-popup] *, [data-menu-popup], [data-menu-popup] *, [data-popover-popup], [data-popover-popup] *, [data-hover-card-popup], [data-hover-card-popup] *, [data-tooltip-popup], [data-tooltip-popup] *, [data-radix-menu-content], [data-radix-menu-content] *, [data-radix-popover-content], [data-radix-popover-content] *, [role="menu"], [role="menu"] *, [role="listbox"], [role="listbox"] *, [role="tooltip"], [role="tooltip"] *, .compact-tooltip, .compact-tooltip *, .bg-popover, .bg-popover *, .agy-overlay, .agy-overlay *, .surface-opaque, .surface-opaque *, .agy-fastpick, .agy-fastpick *, .quick-input-widget, .quick-input-widget *, .toast-viewport, .toast-viewport *, .metrics-tooltip, .metrics-tooltip *, .monaco-editor, .monaco-editor *, .xterm, .xterm *, [data-testid="bottom-terminal-panel"], [data-testid="bottom-terminal-panel"] *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *, .sticky.top-0.bg-background *, button, a, .sticky, [style*="position: sticky"], [style*="position:sticky"], .fixed, [style*="position: fixed"], [style*="position:fixed"], .absolute, [style*="position: absolute"], [style*="position:absolute"]) {
     background-color: transparent !important;
   }
 
@@ -177,7 +188,7 @@ html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin
     [role="menu"], [role="listbox"], [role="tooltip"], .compact-tooltip, .metrics-tooltip,
     .bg-popover, .agy-overlay, .surface-opaque, .agy-fastpick, .quick-input-widget,
     .toast-viewport, [role="status"], [role="alert"],
-    .monaco-editor, .xterm
+    .monaco-editor, .xterm, [data-testid="bottom-terminal-panel"]
   ) {
     --secondary: var(--ag-solid-secondary, color-mix(in srgb, var(--foreground) 8%, var(--background)));
     --color-secondary: var(--ag-solid-secondary, color-mix(in srgb, var(--foreground) 8%, var(--background)));
@@ -327,7 +338,7 @@ html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin
     [role="menu"], [role="listbox"], [role="tooltip"], .compact-tooltip, .metrics-tooltip,
     .bg-popover, .agy-overlay, .surface-opaque, .agy-fastpick, .quick-input-widget,
     .toast-viewport, [role="status"], [role="alert"],
-    .monaco-editor, .xterm
+    .monaco-editor, .xterm, [data-testid="bottom-terminal-panel"]
   ) {
     --sidebar-muted: var(--ag-solid-muted, color-mix(in srgb, var(--foreground) 5%, var(--background)));
     --color-sidebar-muted: var(--ag-solid-muted, color-mix(in srgb, var(--foreground) 5%, var(--background)));
@@ -340,7 +351,7 @@ html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin
 
 /* Accessibility: honor prefers-reduced-transparency with solid surfaces (sidebar is already solid via 10-theme-skeleton.css). */
 @media (prefers-reduced-transparency: reduce) {
-  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"], [data-browser-hole]:not([data-browser-hole="false"])) {
+  html[data-ag-theme][data-ag-canvas-stage="ready"]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"], [data-browser-hole]:not([data-browser-hole="false"]), [data-split-panes] .agy-sheet[data-sheet-inset] [data-main-content-body]) {
     background-color: var(--background) !important;
     background-image: none !important;
   }

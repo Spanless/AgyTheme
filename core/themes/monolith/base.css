@@ -1,7 +1,7 @@
 /* 印象厚涂 (Monolith) — Tier 3 Bespoke Impasto Composer Rim & Minimal Atelier Table Divider */
 
 /* Bristle-Brush Impasto Top Rim on Single-Slab Composer (concentric with outer composer radius) */
-html[data-ag-theme="monolith"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer)::before {
+html[data-ag-theme="monolith"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer:not(.agy-floating-composer-pill))::before {
   content: "";
   position: absolute;
   top: 0;
@@ -21,16 +21,20 @@ html[data-ag-theme="monolith"] :where(#antigravity\.agentSidePanelInputBox)[id] 
   content: none !important;
 }
 
-@scope (html[data-ag-theme="monolith"] :where(#antigravity\.agentSidePanelInputBox)[id], html[data-ag-theme="monolith"] .surface-composer) to (
+@scope (html[data-ag-theme="monolith"] :where(#antigravity\.agentSidePanelInputBox)[id], html[data-ag-theme="monolith"] .surface-composer:not(.agy-floating-composer-pill)) to (
   [role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"],
   [data-select-popup], [data-menu-popup], [data-popover-popup],
   [data-hover-card-popup], [data-tooltip-popup], [data-floating-ui-portal],
   [data-radix-popper-content-wrapper],
   .bg-popover, .agy-overlay, .bottom-full, [class*="bottom-full"], [data-lexical-editor="true"]
 ) {
-  :scope > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden="true"], [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) {
+  :scope:not(.agy-floating-composer-expanded, .agy-floating-composer-expanded *) > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden="true"], [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) {
     padding-top: 9px !important;
   }
+}
+
+html[data-ag-theme="monolith"] .agy-floating-composer-expanded .agy-floating-composer-shelf-wrap[data-open="true"] {
+  padding-top: 9px !important;
 }
 
 /* Minimal Atelier Markdown editorial table header divider */

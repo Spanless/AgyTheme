@@ -83,15 +83,21 @@ def run_test_command(
 
     if not skip_node:
         node = shutil.which("node")
-        test_file = ctx.root / "tests" / "theme-sync.test.mjs"
-        if test_file.is_file():
+        tests_dir = ctx.root / "tests"
+        test_files = sorted(p for p in tests_dir.glob("*.test.mjs") if p.is_file()) if tests_dir.is_dir() else []
+        if not test_files:
+            if require_node:
+                raise DevError("No tests/*.test.mjs files found (--require-node).")
+            print("   [skip] no tests/*.test.mjs files found")
+        else:
+            labels = ", ".join(p.relative_to(ctx.root).as_posix() for p in test_files)
             if not node:
                 if require_node:
-                    raise DevError("`node` is required (--require-node) to run tests/theme-sync.test.mjs.")
-                print("   [skip] node not found; skipping tests/theme-sync.test.mjs")
+                    raise DevError(f"`node` is required (--require-node) to run {labels}.")
+                print(f"   [skip] node not found; skipping {labels}")
             else:
-                with timed_step("node --test tests/theme-sync.test.mjs"):
-                    run_cmd([node, "--test", str(test_file)], cwd=ctx.root)
+                with timed_step(f"node --test {labels}"):
+                    run_cmd([node, "--test", *[str(p) for p in test_files]], cwd=ctx.root)
 
     if vuln:
         if not shutil.which("go"):

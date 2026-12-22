@@ -166,9 +166,9 @@
     const immutableTextExclCache = new WeakMap();
     const immutableContainerExclCache = new WeakMap();
     const identifierContainerCache = new WeakMap();
-    const untranslatedTextCache = new WeakMap();
-    const untranslatedRunCache = new WeakMap();
-    const groupedParentsMap = new WeakMap();
+    let untranslatedTextCache = new WeakMap();
+    let untranslatedRunCache = new WeakMap();
+    let groupedParentsMap = new WeakMap();
 
     const RE_HAS_CJK = /[\u4e00-\u9fa5]/;
     const RE_PURE_ALPHA = /^\s*[a-zA-Z]+\s*$/;
@@ -3042,32 +3042,93 @@
     let fallbackTimer = null;
 
     const NATIVE_I18N_YIELD_ENABLED = MODULES.nativeI18nYield !== false;
-    const RE_NATIVE_ZH_LANG = /^zh(?:-|$)/i;
+    const RE_NATIVE_ZH_LANG = /^zh(?:[-_]|$)/i;
     const RE_NATIVE_DATE_ONLY = /^[\d\s\-/:.,·•年月日光时分秒上午下午星期周昨天今天明天]+$/;
     const NATIVE_ZH_CHROME_SELECTOR =
-      'textarea[placeholder], input[placeholder], button[aria-label], nav button, nav [role="tab"], aside button, header button, [role="tablist"] [role="tab"], [role="dialog"] h1, [role="dialog"] h2';
+      'textarea[placeholder], input[placeholder], button[aria-label], nav button, nav [role="tab"], aside button, [data-testid="sidebar-navigation-items"] a, [data-testid="sidebar-navigation-items"] button, header button, [role="tablist"] [role="tab"], [role="dialog"] h1, [role="dialog"] h2';
     const NATIVE_ZH_IGNORE_SELECTOR =
-      '[data-testid="conversation-row-sidebar"], [data-testid="conversation-row-history"], [data-testid="home-greeting"], [data-testid="home-splash-content"], #ag-live-metrics-pill, #ag-live-metrics-tooltip';
+      '[data-testid="conversation-row-sidebar"], [data-testid="conversation-row-history"], [data-testid="home-greeting"], [data-testid="home-splash-content"], [data-testid="feed-details"], [data-testid="conversation-navigator"], #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip';
+    const NATIVE_ZH_REPROBE_DELAYS = [120, 280];
     let nativeZhYielded = false;
     let nativeZhConfirmedEn = false;
     let nativeZhProbeCount = 0;
     let nativeZhLangObserver = null;
+    let nativeZhReprobeTimer = null;
+    let nativeZhReprobeStep = 0;
+    let nativeZhEngineActive = true;
+
+    function detectNativeZhLocale() {
+      try {
+        const uiLang =
+          typeof window !== 'undefined' &&
+          window.chrome &&
+          window.chrome.i18n &&
+          typeof window.chrome.i18n.getUILanguage === 'function'
+            ? String(window.chrome.i18n.getUILanguage() || '').trim()
+            : '';
+        if (uiLang && RE_NATIVE_ZH_LANG.test(uiLang)) return uiLang;
+      } catch (e) {}
+      return '';
+    }
+
+    function readRootLocaleAttr() {
+      const rootEl = document.documentElement;
+      if (!rootEl || typeof rootEl.getAttribute !== 'function') return '';
+      return String(rootEl.getAttribute('lang') || rootEl.getAttribute('data-locale') || '').trim();
+    }
 
     function hasNativeZhLangAttr() {
-      const rootEl = document.documentElement;
-      if (!rootEl || typeof rootEl.getAttribute !== 'function') return false;
-      const lang = String(rootEl.getAttribute('lang') || rootEl.getAttribute('data-locale') || '').trim();
-      return RE_NATIVE_ZH_LANG.test(lang);
+      if (detectNativeZhLocale()) return true;
+      return RE_NATIVE_ZH_LANG.test(readRootLocaleAttr());
+    }
+
+    function hasExplicitNonZhLangAttr() {
+      const lang = readRootLocaleAttr();
+      return Boolean(lang && !RE_NATIVE_ZH_LANG.test(lang));
+    }
+
+    function clearNativeZhReprobeTimer() {
+      if (nativeZhReprobeTimer) {
+        try { clearTimeout(nativeZhReprobeTimer); } catch (e) {}
+        nativeZhReprobeTimer = null;
+      }
+      nativeZhReprobeStep = 0;
+    }
+
+    function collectProbeTextNodes(rootNode, out, depth) {
+      if (!rootNode || !rootNode.childNodes || depth > 4 || out.length >= 12) return;
+      for (let c = 0; c < rootNode.childNodes.length && out.length < 12; c++) {
+        const cn = rootNode.childNodes[c];
+        if (!cn) continue;
+        if (cn.nodeType === 3) {
+          out.push(cn);
+        } else if (cn.nodeType === 1) {
+          const tag = cn.tagName;
+          if (tag === 'svg' || tag === 'SVG' || FAST_REJECT_TAGS[tag]) continue;
+          if (cn.matches && safeMatches(cn, EXCLUDE_SELECTOR, TEXT_IMMUTABLE_EXCLUDE_SELECTOR)) continue;
+          if (cn.matches && cn.matches(NATIVE_ZH_IGNORE_SELECTOR)) continue;
+          if (isInIdentifierContainer(cn)) continue;
+          collectProbeTextNodes(cn, out, depth + 1);
+        }
+      }
     }
 
     function probeNativeChineseUi() {
-      if (!NATIVE_I18N_YIELD_ENABLED || !document.body || typeof document.body.querySelectorAll !== 'function') {
-        return { shouldYield: false, confirmedEn: false };
+      if (!NATIVE_I18N_YIELD_ENABLED) {
+        return { shouldYield: false, confirmedEn: false, nativeZh: 0, enHits: 0, rawEnHits: 0, zhLang: false, byLocaleApi: false };
+      }
+      if (detectNativeZhLocale()) {
+        return { shouldYield: true, confirmedEn: false, nativeZh: 0, enHits: 0, rawEnHits: 0, zhLang: true, byLocaleApi: true };
+      }
+      if (!document.body || typeof document.body.querySelectorAll !== 'function') {
+        return { shouldYield: false, confirmedEn: false, nativeZh: 0, enHits: 0, rawEnHits: 0, zhLang: hasNativeZhLangAttr(), byLocaleApi: false };
       }
       const zhLang = hasNativeZhLangAttr();
       const nodes = document.body.querySelectorAll(NATIVE_ZH_CHROME_SELECTOR);
       const seenZh = new Set();
       const seenEn = new Set();
+      const seenRawEn = new Set();
+      let overwrittenWithZh = 0;
       const maxCheck = nodes.length > 48 ? 48 : nodes.length;
       for (let i = 0; i < maxCheck; i++) {
         const el = nodes[i];
@@ -3079,42 +3140,68 @@
           const attr = attrs[a];
           const val = el.getAttribute && el.getAttribute(attr);
           if (!val) continue;
+          const origAttr = 'data-ag-orig-' + attr;
+          const lastVal = el.getAttribute(origAttr + '-last');
+          if (lastVal === val) {
+            const orig = String(el.getAttribute(origAttr) || '').trim();
+            if (orig && typeof lookupDict(orig) === 'string') {
+              seenEn.add(orig);
+            }
+            continue;
+          }
           const trimmed = val.trim();
           if (!trimmed || trimmed.length > 48) continue;
-          if (el.getAttribute('data-ag-orig-' + attr + '-last') === val) continue;
           if (RE_HAS_CJK.test(trimmed)) {
-            if (!RE_NATIVE_DATE_ONLY.test(trimmed)) seenZh.add(trimmed);
+            if (!RE_NATIVE_DATE_ONLY.test(trimmed)) {
+              seenZh.add(trimmed);
+              if (lastVal !== null) overwrittenWithZh++;
+            }
           } else if (typeof lookupDict(trimmed) === 'string') {
             seenEn.add(trimmed);
+            seenRawEn.add(trimmed);
           }
         }
         if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA' && el.childNodes) {
-          for (let c = 0; c < el.childNodes.length; c++) {
-            const cn = el.childNodes[c];
-            if (!cn || cn.nodeType !== 3) continue;
+          const textNodes = [];
+          collectProbeTextNodes(el, textNodes, 0);
+          for (let c = 0; c < textNodes.length; c++) {
+            const cn = textNodes[c];
             const rec = origTextMap.get(cn);
-            if (rec && rec.lastVal === cn.nodeValue) continue;
+            if (rec && rec.lastVal === cn.nodeValue) {
+              const orig = String(rec.origRaw || '').trim();
+              if (orig && typeof lookupDict(orig) === 'string') {
+                seenEn.add(orig);
+              }
+              continue;
+            }
             const trimmed = String(cn.nodeValue || '').trim();
             if (!trimmed || trimmed.length > 48) continue;
             if (RE_HAS_CJK.test(trimmed)) {
-              if (!RE_NATIVE_DATE_ONLY.test(trimmed)) seenZh.add(trimmed);
+              if (!RE_NATIVE_DATE_ONLY.test(trimmed)) {
+                seenZh.add(trimmed);
+                if (rec) overwrittenWithZh++;
+              }
             } else if (typeof lookupDict(trimmed) === 'string') {
               seenEn.add(trimmed);
+              seenRawEn.add(trimmed);
             }
           }
         }
       }
       const nativeZh = seenZh.size;
       const enHits = seenEn.size;
+      const rawEnHits = seenRawEn.size;
       const shouldYield =
-        (zhLang && nativeZh >= 2 && nativeZh >= enHits) ||
+        (zhLang && ((nativeZh >= 2 && nativeZh >= enHits) || (overwrittenWithZh >= 1 && rawEnHits === 0))) ||
         (nativeZh >= 6 && enHits <= 2) ||
         (nativeZh >= 8 && nativeZh >= enHits * 3);
       const confirmedEn = !zhLang && enHits >= 8 && nativeZh === 0;
-      return { shouldYield, confirmedEn };
+      return { shouldYield, confirmedEn, nativeZh, enHits, rawEnHits, zhLang, byLocaleApi: false };
     }
 
-    function enterNativeZhYield() {
+    function enterNativeZhYield(opts) {
+      const preserveCommittedDom = Boolean(opts && opts.preserveCommittedDom);
+      clearNativeZhReprobeTimer();
       nativeZhYielded = true;
       window.__ag_native_i18n_active = true;
       try {
@@ -3137,7 +3224,10 @@
       }
       window.__ag_i18n_observer = null;
       if (document.body && window.__ag_i18n_applied) {
-        restoreAllTranslations(document.body);
+        restoreAllTranslations(document.body, { preserveCommittedDom });
+        groupedParentsMap = new WeakMap();
+        untranslatedTextCache = new WeakMap();
+        untranslatedRunCache = new WeakMap();
       }
     }
 
@@ -3149,7 +3239,7 @@
       nativeZhProbeCount++;
       const res = probeNativeChineseUi();
       if (res.shouldYield) {
-        enterNativeZhYield();
+        enterNativeZhYield({ preserveCommittedDom: Boolean(res.nativeZh > 0 || window.__ag_i18n_applied) });
         return true;
       }
       if (res.confirmedEn) {
@@ -3207,6 +3297,8 @@
     scanBodyFn = scanAndTranslate;
     if (document.body) {
       scanAndTranslate(document.body);
+    } else if (NATIVE_I18N_YIELD_ENABLED && detectNativeZhLocale()) {
+      enterNativeZhYield({ preserveCommittedDom: true });
     }
 
     function markFullRescanPending() {
@@ -3497,22 +3589,56 @@
       }
     }
 
+    function exitNativeZhYield() {
+      clearNativeZhReprobeTimer();
+      nativeZhYielded = false;
+      nativeZhConfirmedEn = false;
+      nativeZhProbeCount = 0;
+      window.__ag_native_i18n_active = false;
+      try {
+        if (document.documentElement) document.documentElement.removeAttribute('data-ag-native-i18n');
+      } catch (e) {}
+      attachI18nObserver();
+      if (document.body) scanAndTranslate(document.body);
+    }
+
+    function scheduleNativeZhReprobe() {
+      if (!nativeZhEngineActive || !nativeZhYielded || typeof setTimeout !== 'function') return;
+      if (nativeZhReprobeTimer || nativeZhReprobeStep >= NATIVE_ZH_REPROBE_DELAYS.length) return;
+      const delay = NATIVE_ZH_REPROBE_DELAYS[nativeZhReprobeStep++];
+      nativeZhReprobeTimer = setTimeout(() => {
+        nativeZhReprobeTimer = null;
+        if (!nativeZhEngineActive || !nativeZhYielded) return;
+        if (detectNativeZhLocale() || !hasExplicitNonZhLangAttr()) {
+          clearNativeZhReprobeTimer();
+          return;
+        }
+        nativeZhConfirmedEn = false;
+        nativeZhProbeCount = 0;
+        const res = probeNativeChineseUi();
+        if (!res.shouldYield) {
+          exitNativeZhYield();
+        } else {
+          scheduleNativeZhReprobe();
+        }
+      }, delay);
+    }
+
     if (NATIVE_I18N_YIELD_ENABLED && typeof MutationObserver !== 'undefined' && document.documentElement) {
       try {
         nativeZhLangObserver = new MutationObserver(() => {
+          clearNativeZhReprobeTimer();
           nativeZhConfirmedEn = false;
           nativeZhProbeCount = 0;
           const res = probeNativeChineseUi();
           if (res.shouldYield) {
-            if (!nativeZhYielded) enterNativeZhYield();
+            if (!nativeZhYielded) {
+              enterNativeZhYield({ preserveCommittedDom: Boolean(res.nativeZh > 0 || window.__ag_i18n_applied) });
+            } else if (!detectNativeZhLocale() && hasExplicitNonZhLangAttr()) {
+              scheduleNativeZhReprobe();
+            }
           } else if (nativeZhYielded) {
-            nativeZhYielded = false;
-            window.__ag_native_i18n_active = false;
-            try {
-              if (document.documentElement) document.documentElement.removeAttribute('data-ag-native-i18n');
-            } catch (e) {}
-            attachI18nObserver();
-            if (document.body) scanAndTranslate(document.body);
+            exitNativeZhYield();
           }
         });
         nativeZhLangObserver.observe(document.documentElement, {
@@ -3532,6 +3658,8 @@
 
     if (Array.isArray(window.__ag_cleanup_fns)) {
       window.__ag_cleanup_fns.push(() => {
+        nativeZhEngineActive = false;
+        clearNativeZhReprobeTimer();
         dirtyRoots.clear();
         dirtyAttrs.clear();
         fullRescanPending = false;

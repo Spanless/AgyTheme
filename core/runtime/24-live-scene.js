@@ -192,6 +192,7 @@
     let observedSide = null;
     let observedHole0 = null;
     let observedHole1 = null;
+    let observedTiles = [];
     let anchorIo = null;
     let observedAnchors = [];
     let resizeHandler = null;
@@ -220,6 +221,7 @@
     let lastPointerPost = 0;
     let cachedMainEl = null;
     let cachedMainRadius = 12;
+    let cachedMainKey = -1;
     let cachedSideEl = null;
     let cachedSideRadius = 12;
 
@@ -533,17 +535,41 @@
       return false;
     }
 
-    function findVisibleHoleLeaves() {
+    const HOLE_HIDDEN_ANCESTOR_SELECTOR =
+      '[data-split-overlaid="true"], [data-ending-style], [data-closed], [data-state="closed"], [data-side-panel-open="false"], [data-aux-pane-open="false"], [inert], [aria-hidden="true"]';
+
+    function findVisibleHoleLeaves(hostEl) {
       const bodyEl = getBody();
       const out = [];
       const seen = new Set();
+      let hostLeft = 0;
+      let hostTop = 0;
+      let viewW = (win && win.innerWidth) || 1280;
+      let viewH = (win && win.innerHeight) || 800;
+      if (hostEl && typeof hostEl.getBoundingClientRect === 'function') {
+        try {
+          const hr = hostEl.getBoundingClientRect();
+          if (hr) {
+            hostLeft = hr.left;
+            hostTop = hr.top;
+            if (hr.width > 0) viewW = hr.width;
+            if (hr.height > 0) viewH = hr.height;
+          }
+        } catch (e) {}
+      }
+      viewW = Math.max(1, viewW);
+      viewH = Math.max(1, viewH);
       function addCandidate(el) {
         if (!el || seen.has(el) || el === bodyEl || el === rootEl) return;
         if (el.classList && (el.classList.contains('agy-shell') || el.classList.contains('agy-inset-shell') || el.classList.contains('agy-sheet'))) return;
+        if (typeof el.closest === 'function' && el.closest(HOLE_HIDDEN_ANCESTOR_SELECTOR)) return;
         if (!isVisible(el)) return;
         try {
           const r = el.getBoundingClientRect();
           if (!r || r.width <= 4 || r.height <= 4) return;
+          const x = r.left - hostLeft;
+          const y = r.top - hostTop;
+          if (x >= viewW - 2 || x + r.width <= 2 || y >= viewH - 2 || y + r.height <= 2) return;
         } catch (e) { return; }
         seen.add(el);
         out.push(el);
@@ -566,8 +592,6 @@
 
     function readInfo() {
       const plugin = !doc || isPluginContext();
-      const holeLeaves = plugin ? [] : findVisibleHoleLeaves();
-      const hole = holeLeaves.length > 0;
       const dialog = !plugin && hasOpenDialog();
       const anchor = plugin ? null : findHomeAnchor();
       const hasConv = !plugin && hasVisibleConversation();
@@ -580,6 +604,8 @@
         null;
       const side = plugin ? null : findVisibleElement('[data-side-panel-body]') || null;
       const liveHost = shell || main;
+      const holeLeaves = plugin ? [] : findVisibleHoleLeaves(liveHost);
+      const hole = holeLeaves.length > 0;
       return { mode, plugin, hole, holeLeaves, dialog, enabled: true, home, view, shell, main, side, liveHost };
     }
 
@@ -596,6 +622,72 @@
         h: Math.max(1, Math.round(h * nextDpr)),
         dpr: nextDpr
       };
+    }
+
+    function parseCssLengthPx(raw, fallback) {
+      const s = String(raw || '').trim();
+      if (!s) return fallback;
+      const m = s.match(/^(-?[\d.]+)\s*(px|rem|em)?$/i);
+      if (!m) return fallback;
+      const n = parseFloat(m[1]);
+      if (!Number.isFinite(n)) return fallback;
+      const unit = (m[2] || 'px').toLowerCase();
+      if (unit === 'rem' || unit === 'em') {
+        let base = 16;
+        try {
+          if (rootEl && win && typeof win.getComputedStyle === 'function') {
+            const fs = parseFloat(win.getComputedStyle(rootEl).fontSize || '16');
+            if (Number.isFinite(fs) && fs > 0) base = fs;
+          }
+        } catch (e) {}
+        return n * base;
+      }
+      return n;
+    }
+
+    function readSplitCardTop(mainEl) {
+      const gcs = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
+      if (!gcs || !mainEl) return 40;
+      try {
+        const topTile =
+          typeof mainEl.querySelector === 'function'
+            ? mainEl.querySelector('[data-tiling-pane="top"]') || mainEl.querySelector('[data-tiling-pane]')
+            : null;
+        const candidates = topTile ? [topTile, mainEl] : [mainEl];
+        for (let i = 0; i < candidates.length; i++) {
+          const cs = gcs(candidates[i]);
+          if (!cs) continue;
+          const px = parseCssLengthPx(cs.getPropertyValue('--split-card-top'), NaN);
+          if (Number.isFinite(px) && px >= 0) return px;
+        }
+        const tcs = gcs(topTile || mainEl);
+        if (tcs) {
+          const tb = parseCssLengthPx(tcs.getPropertyValue('--titlebar-row-height'), NaN);
+          if (Number.isFinite(tb) && tb >= 0) return tb;
+        }
+      } catch (e) {}
+      return 40;
+    }
+
+    function readCardRadiusVar(mainEl, shellEl) {
+      const gcs = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle.bind(win) : null;
+      if (!gcs) return 0;
+      const topTile =
+        mainEl && typeof mainEl.querySelector === 'function'
+          ? mainEl.querySelector('[data-tiling-pane="top"]') || mainEl.querySelector('[data-tiling-pane]')
+          : null;
+      const candidates = [topTile, mainEl, shellEl];
+      for (let i = 0; i < candidates.length; i++) {
+        const el = candidates[i];
+        if (!el) continue;
+        try {
+          const cs = gcs(el);
+          if (!cs) continue;
+          const px = parseCssLengthPx(cs.getPropertyValue('--card-radius'), NaN);
+          if (Number.isFinite(px) && px >= 0) return px;
+        } catch (e) {}
+      }
+      return 0;
     }
 
     function readBorderRadius(el, cachedEl, cachedVal, save) {
@@ -625,8 +717,23 @@
 
       let mainRect = [0, 0, winW, winH];
       let mainRadius = 0;
+      let isSplitPanes = false;
+      let isInsetSplitPanes = false;
       if (info.main && typeof info.main.getBoundingClientRect === 'function') {
         try {
+          const inInsetSheet = Boolean(
+            typeof info.main.closest === 'function' && info.main.closest('.agy-sheet[data-sheet-inset]')
+          );
+          isSplitPanes = Boolean(
+            (typeof info.main.closest === 'function' && info.main.closest('[data-split-panes]:not([data-split-panes="false"])')) ||
+            (typeof info.main.querySelector === 'function' && info.main.querySelector('[data-tiling-pane]'))
+          );
+          isInsetSplitPanes = Boolean(inInsetSheet && isSplitPanes);
+          const nextMainKey = (inInsetSheet ? 1 : 0) | (isSplitPanes ? 2 : 0);
+          if (nextMainKey !== cachedMainKey) {
+            cachedMainEl = null;
+            cachedMainKey = nextMainKey;
+          }
           const mr = info.main.getBoundingClientRect();
           if (mr && mr.width > 4 && mr.height > 4) {
             mainRect = [
@@ -635,7 +742,19 @@
               mr.width,
               mr.height
             ];
+            if (isInsetSplitPanes) {
+              const splitTop = Math.max(0, readSplitCardTop(info.main));
+              mainRect[1] += splitTop;
+              mainRect[3] = Math.max(0, mainRect[3] - splitTop);
+            }
             mainRadius = readBorderRadius(info.main, cachedMainEl, cachedMainRadius, function (e, v) { cachedMainEl = e; cachedMainRadius = v; });
+            if (isInsetSplitPanes && mainRadius <= 0) {
+              const cardRad = readCardRadiusVar(info.main, info.shell);
+              if (cardRad > 0) {
+                mainRadius = cardRad;
+                cachedMainRadius = cardRad;
+              }
+            }
           }
         } catch (e) {}
       }
@@ -658,19 +777,86 @@
       // Measure actual rendered chat content column inside [data-main-content-body].
       let colCx = mainRect[0] + mainRect[2] * 0.5;
       let colHalfW = Math.min(mainRect[2] * 0.5, 408);
-      if (info.view === 'chat' && info.main && typeof info.main.querySelector === 'function') {
+      if (info.view === 'chat' && info.main && (typeof info.main.querySelectorAll === 'function' || typeof info.main.querySelector === 'function')) {
         try {
-          const colEl =
-            info.main.querySelector('.surface-composer') ||
-            info.main.querySelector('[data-markdown-root]') ||
-            info.main.querySelector('[data-testid="conversation-view"]');
-          if (colEl && typeof colEl.getBoundingClientRect === 'function') {
-            const cr = colEl.getBoundingClientRect();
-            if (cr && cr.width >= 240 && cr.width <= mainRect[2] + 4) {
-              colCx = (cr.left - hostLeft) + cr.width * 0.5;
-              // Add 24px breathing margin outside text/composer edges so feather never touches characters.
-              colHalfW = Math.min(mainRect[2] * 0.5, cr.width * 0.5 + 24);
+          const activeEl = doc && doc.activeElement ? doc.activeElement : null;
+          const mainLeft = mainRect[0];
+          const mainRight = mainRect[0] + mainRect[2];
+          const collectChatColStats = function (sel) {
+            const list =
+              typeof info.main.querySelectorAll === 'function'
+                ? info.main.querySelectorAll(sel)
+                : [info.main.querySelector(sel)];
+            if (!list || !list.length) return null;
+            let focusedRect = null;
+            let firstRect = null;
+            let unionL = Infinity;
+            let unionR = -Infinity;
+            let visibleCount = 0;
+            for (let i = 0; i < list.length; i++) {
+              const el = list[i];
+              if (!el || typeof el.getBoundingClientRect !== 'function') continue;
+              if (
+                typeof el.closest === 'function' &&
+                el.closest('[data-testid="aux-pane-floating-composer"], [data-split-overlaid="true"]')
+              ) {
+                continue;
+              }
+              if (!isVisible(el)) continue;
+              const cr = el.getBoundingClientRect();
+              if (!cr || cr.width < 240 || cr.height <= 4 || cr.width > mainRect[2] + 4) continue;
+              const l = cr.left - hostLeft;
+              const r = l + cr.width;
+              if (r <= mainLeft + 4 || l >= mainRight - 4) continue;
+              visibleCount++;
+              if (!firstRect) firstRect = { l, r, w: cr.width };
+              if (activeEl && typeof el.contains === 'function' && (el === activeEl || el.contains(activeEl))) {
+                focusedRect = { l, r, w: cr.width };
+              } else if (!focusedRect && isSplitPanes && activeEl && typeof el.closest === 'function') {
+                const tile = el.closest('[data-tiling-pane]');
+                if (tile && typeof tile.contains === 'function' && tile.contains(activeEl)) {
+                  focusedRect = { l, r, w: cr.width };
+                }
+              }
+              if (l < unionL) unionL = l;
+              if (r > unionR) unionR = r;
             }
+            if (visibleCount === 0) return null;
+            return { visibleCount, focusedRect, firstRect, unionL, unionR };
+          };
+          const finalizeChatCol = function (stats) {
+            if (!stats) return null;
+            if (isSplitPanes && stats.visibleCount > 1 && stats.unionR > stats.unionL) {
+              const clampedL = Math.max(mainLeft, stats.unionL);
+              const clampedR = Math.min(mainRight, stats.unionR);
+              const uw = clampedR - clampedL;
+              if (uw >= 240) {
+                return { cx: clampedL + uw * 0.5, halfW: Math.min(mainRect[2] * 0.5, uw * 0.5 + 24) };
+              }
+            }
+            const chosen = stats.focusedRect || stats.firstRect;
+            return { cx: chosen.l + chosen.w * 0.5, halfW: Math.min(mainRect[2] * 0.5, chosen.w * 0.5 + 24) };
+          };
+          let measuredStats = collectChatColStats('.surface-composer');
+          if (isSplitPanes && measuredStats && measuredStats.visibleCount < 2) {
+            const convStats = collectChatColStats('[data-testid="conversation-view"]');
+            if (convStats && convStats.visibleCount > 1) {
+              measuredStats = {
+                visibleCount: convStats.visibleCount,
+                focusedRect: measuredStats.focusedRect || convStats.focusedRect,
+                firstRect: measuredStats.firstRect || convStats.firstRect,
+                unionL: Math.min(measuredStats.unionL, convStats.unionL),
+                unionR: Math.max(measuredStats.unionR, convStats.unionR)
+              };
+            }
+          }
+          const measured =
+            finalizeChatCol(measuredStats) ||
+            finalizeChatCol(collectChatColStats('[data-markdown-root]')) ||
+            finalizeChatCol(collectChatColStats('[data-testid="conversation-view"]'));
+          if (measured) {
+            colCx = measured.cx;
+            colHalfW = measured.halfW;
           }
         } catch (e) {}
       }
@@ -699,7 +885,7 @@
               rBR = parseFloat(cs.borderBottomRightRadius || '0') || 0;
               rBL = parseFloat(cs.borderBottomLeftRadius || '0') || 0;
             }
-            const pane = el.closest && el.closest('[data-side-panel-body], [data-main-content-body], [data-pane-id]');
+            const pane = el.closest && el.closest('[data-side-panel-body], [data-main-content-body], [data-pane-id], .aux-drawer-popup');
             if (pane && typeof pane.getBoundingClientRect === 'function') {
               const pr = pane.getBoundingClientRect();
               const pcs = gcs(pane);
@@ -723,8 +909,14 @@
       }
 
       const holeSlots = info.holeLeaves || [];
-      const h0 = measureHoleSlot(holeSlots[0]);
-      const h1 = measureHoleSlot(holeSlots[1]);
+      const emptyHole = { rect: [0, 0, 0, 0], rad: [0, 0, 0, 0] };
+      const measuredHoles = [];
+      for (let i = 0; i < holeSlots.length && measuredHoles.length < 2; i++) {
+        const mh = measureHoleSlot(holeSlots[i]);
+        if (mh.rect[2] > 0 && mh.rect[3] > 0) measuredHoles.push(mh);
+      }
+      const h0 = measuredHoles[0] || emptyHole;
+      const h1 = measuredHoles[1] || emptyHole;
 
       return {
         winW,
@@ -2149,6 +2341,47 @@
       }
     }
 
+    function findVisibleTilingPanes(mainEl) {
+      const out = [];
+      if (!mainEl || typeof mainEl.querySelectorAll !== 'function') return out;
+      let list = null;
+      try {
+        list = mainEl.querySelectorAll('[data-tiling-pane]');
+      } catch (e) {
+        return out;
+      }
+      if (!list || !list.length) return out;
+      for (let i = 0; i < list.length && out.length < 4; i++) {
+        const el = list[i];
+        if (!el || el.isConnected === false) continue;
+        if (typeof el.closest === 'function' && el.closest('[data-split-overlaid="true"]')) continue;
+        if (!isVisible(el)) continue;
+        out.push(el);
+      }
+      return out;
+    }
+
+    function syncObservedTiles(nextList) {
+      if (!resizeObserver) {
+        observedTiles = [];
+        return;
+      }
+      const next = Array.isArray(nextList) ? nextList : [];
+      for (let i = 0; i < observedTiles.length; i++) {
+        const prevEl = observedTiles[i];
+        if (prevEl && next.indexOf(prevEl) === -1) {
+          try { resizeObserver.unobserve(prevEl); } catch (e) {}
+        }
+      }
+      for (let i = 0; i < next.length; i++) {
+        const el = next[i];
+        if (el && observedTiles.indexOf(el) === -1) {
+          try { resizeObserver.observe(el); } catch (e) {}
+        }
+      }
+      observedTiles = next;
+    }
+
     function requestSync() {
       if (!mounted || syncRafId !== null) return;
       if (win && typeof win.requestAnimationFrame === 'function') {
@@ -2208,6 +2441,7 @@
         const holeLeaves = info.holeLeaves || [];
         observeTarget(holeLeaves[0] || null, observedHole0, function (v) { observedHole0 = v; });
         observeTarget(holeLeaves[1] || null, observedHole1, function (v) { observedHole1 = v; });
+        syncObservedTiles(info.main ? findVisibleTilingPanes(info.main) : []);
 
         if (rootEl) {
           if (info.hole) {
@@ -2413,7 +2647,32 @@
             const rec = records[i];
             if (!rec) continue;
             const name = rec.attributeName;
-            if (name === 'data-has-browser-hole' || name === 'data-browser-hole' || name === 'data-cascade-id') {
+            if (name === 'data-ending-style' || name === 'data-closed' || name === 'data-state') {
+              const target = rec.target;
+              if (
+                (lastInfoSnap && lastInfoSnap.hole) ||
+                (target && target.classList && target.classList.contains('aux-drawer-popup')) ||
+                (target && typeof target.hasAttribute === 'function' && target.hasAttribute('data-has-browser-hole'))
+              ) {
+                requestSync();
+                return;
+              }
+              continue;
+            }
+            if (
+              name === 'data-has-browser-hole' ||
+              name === 'data-has-three-layer-browser-hole' ||
+              name === 'data-has-drawer-browser-hole' ||
+              name === 'data-browser-hole' ||
+              name === 'data-wcv-three-layer' ||
+              name === 'data-split-overlaid' ||
+              name === 'data-split-panes' ||
+              name === 'data-sheet-inset' ||
+              name === 'data-cascade-id' ||
+              name === 'data-side-panel-open' ||
+              name === 'data-aux-pane-open' ||
+              name === 'inert'
+            ) {
               requestSync();
               return;
             }
@@ -2427,7 +2686,25 @@
           bodyAttrObserver.observe(bodyEl, {
             attributes: true,
             subtree: true,
-            attributeFilter: ['data-has-browser-hole', 'data-browser-hole', 'data-cascade-id', 'hidden', 'aria-hidden']
+            attributeFilter: [
+              'data-has-browser-hole',
+              'data-has-three-layer-browser-hole',
+              'data-has-drawer-browser-hole',
+              'data-browser-hole',
+              'data-wcv-three-layer',
+              'data-split-overlaid',
+              'data-split-panes',
+              'data-sheet-inset',
+              'data-cascade-id',
+              'data-side-panel-open',
+              'data-aux-pane-open',
+              'data-ending-style',
+              'data-closed',
+              'data-state',
+              'inert',
+              'hidden',
+              'aria-hidden'
+            ]
           });
         } catch (e) {}
         if (rootEl) {
@@ -2455,9 +2732,10 @@
         backdropPrefsHandler = onBackdropPrefsEvent;
         pointerHandler = onPointer;
         pointerDownHandler = function (e) {
-          const tgt = e && e.target;
+          const raw = e && e.target;
+          const tgt = raw && raw.nodeType === 3 ? raw.parentElement : raw;
           if (!tgt || typeof tgt.closest !== 'function') return;
-          if (!tgt.closest('[data-split-sash]')) return;
+          if (!tgt.closest('[data-split-sash], [data-testid="tiling-splitter"]')) return;
           isSashDragging = true;
           isResizing = true;
           clearResizeSettleTimer();
@@ -2546,7 +2824,9 @@
       }
       domObserver = bodyAttrObserver = rootAttrObserver = resizeObserver = null;
       observedHost = observedMain = observedSide = observedHole0 = observedHole1 = null;
+      observedTiles = [];
       cachedMainEl = cachedSideEl = null;
+      cachedMainKey = -1;
       lastInfoSnap = null;
       lastPaneGeomSig = '';
       isSashDragging = false;

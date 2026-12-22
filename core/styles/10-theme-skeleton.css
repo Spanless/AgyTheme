@@ -14,7 +14,7 @@ html[data-ag-theme] {
     isolation: isolate !important;
   }
 
-  &:not([data-ag-page-type="plugin"], [data-ag-canvas-stage="ready"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) {
+  &:not([data-ag-page-type="plugin"], [data-ag-canvas-stage="ready"]) :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"], [data-split-panes] .agy-sheet[data-sheet-inset] [data-main-content-body]) {
     background-color: var(--background) !important;
     background-image: none !important;
   }
@@ -76,9 +76,17 @@ html[data-ag-theme] {
     --sash-line: transparent !important;
   }
 
-  & :is(.agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-side-panel-body]):not([data-has-browser-hole="true"])::after,
+  & :is(
+    .agy-sheet[data-sheet-inset] [data-main-content-body],
+    .agy-inset-shell [data-side-panel-body],
+    [data-split-panes] .agy-sheet[data-sheet-inset] [data-main-content-body] > [data-testid="bottom-terminal-panel"]
+  ):not([data-has-browser-hole="true"])::after,
   & [data-hoisted-slot-rim] {
     box-shadow: none !important;
+  }
+
+  & [data-main-content-body] > [data-testid="bottom-terminal-panel"] {
+    border-color: transparent !important;
   }
 
   /* Keep standalone .text-primary high-contrast even when a theme uses a pastel brand.primary button fill. */
@@ -93,8 +101,8 @@ html[data-ag-theme] {
   }
 }
 
-/* (b) Single-Slab Composer Island (@scope excludes nested popups, overlays, and Lexical editor) */
-@scope (html[data-ag-theme] :where(#antigravity\.agentSidePanelInputBox)[id], html[data-ag-theme] .surface-composer) to (
+/* (b) Single-Slab Composer Island (@scope excludes floating collapsed pill, nested popups, overlays, and Lexical editor) */
+@scope (html[data-ag-theme] :where(#antigravity\.agentSidePanelInputBox)[id], html[data-ag-theme] .surface-composer:not(.agy-floating-composer-pill)) to (
   [role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"],
   [data-select-popup], [data-menu-popup], [data-popover-popup],
   [data-hover-card-popup], [data-tooltip-popup], [data-radix-menu-content],
@@ -132,7 +140,7 @@ html[data-ag-theme] {
     outline: none !important;
   }
 
-  :scope > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden="true"], [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) {
+  :scope:not(.agy-floating-composer-expanded, .agy-floating-composer-expanded *) > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden="true"], [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) {
     margin-bottom: 0 !important;
     background-color: var(--ag-composer-top-bg, transparent) !important;
     border: none !important;
@@ -157,7 +165,7 @@ html[data-ag-theme] {
     }
   }
 
-  :scope > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden="true"], [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) + .surface-composer-card {
+  :scope:not(.agy-floating-composer-expanded, .agy-floating-composer-expanded *) > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden="true"], [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) + .surface-composer-card {
     border-top-left-radius: 0 !important;
     border-top-right-radius: 0 !important;
   }
@@ -168,7 +176,7 @@ html[data-ag-theme] {
     box-shadow: none !important;
   }
 
-  button:not([data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"], [data-testid="voice-live-pill"] *, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], [id="ag-live-metrics-pill"] *, .ag-live-metrics-pill *, .opacity-0, [aria-hidden="true"], :empty, [hidden], [class*="bg-primary"], [class*="bg-destructive"]) {
+  :scope:is([id], .surface-composer) button:not([data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"], [data-testid="voice-live-pill"] *, [data-testid="voice-start-button"], [data-testid="input-cancel-button"], [id="ag-live-metrics-pill"] *, .ag-live-metrics-pill *, .opacity-0, [aria-hidden="true"], :empty, [hidden], [class*="bg-primary"], [class*="bg-destructive"]) {
     border-color: transparent !important;
     box-shadow: none !important;
     color: var(--ag-composer-ctrl-fg, var(--secondary-foreground));
@@ -182,7 +190,8 @@ html[data-ag-theme] {
     }
   }
 
-  :scope > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden="true"], [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) button:not(:disabled, [aria-disabled="true"], .opacity-0, [aria-hidden="true"], :empty, [hidden], [class*="bg-primary"], [class*="bg-destructive"]):is(:hover, :focus-visible, [data-state="open"], [data-popup-open], [aria-expanded="true"]) {
+  :scope:not(.agy-floating-composer-expanded, .agy-floating-composer-expanded *) > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden="true"], [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) button:not(:disabled, [aria-disabled="true"], .opacity-0, [aria-hidden="true"], :empty, [hidden], [class*="bg-primary"], [class*="bg-destructive"]):is(:hover, :focus-visible, [data-state="open"], [data-popup-open], [aria-expanded="true"]),
+  :scope .agy-floating-composer-shelf-wrap[data-open="true"] button:not(:disabled, [aria-disabled="true"], .opacity-0, [aria-hidden="true"], :empty, [hidden], [class*="bg-primary"], [class*="bg-destructive"]):is(:hover, :focus-visible, [data-state="open"], [data-popup-open], [aria-expanded="true"]) {
     background-color: var(--ag-composer-ctrl-hover-bg, var(--secondary)) !important;
   }
 
@@ -193,7 +202,7 @@ html[data-ag-theme] {
 }
 
 html[data-ag-theme] {
-  & :where(body[data-agy-theme][data-newux-theme="onyx"]) .surface-composer {
+  & body[data-agy-theme] .surface-composer:not(.agy-floating-composer-pill) {
     padding: 0 !important;
     background: var(--ag-composer-card-bg, var(--card)) !important;
     background-clip: padding-box !important;
@@ -204,14 +213,88 @@ html[data-ag-theme] {
     -webkit-backdrop-filter: none !important;
   }
 
-  & :where(body[data-agy-theme][data-newux-theme="onyx"]) .surface-composer:focus-within {
+  & body[data-agy-theme] .surface-composer:not(.agy-floating-composer-pill):focus-within {
     border: none !important;
     box-shadow: var(--ag-composer-card-focus-shadow, var(--ag-composer-card-shadow, none)) !important;
   }
 
-  & :where(body[data-agy-theme][data-newux-theme="onyx"]) :where(#antigravity\.agentSidePanelInputBox)[id] .surface-composer,
-  & :where(body[data-agy-theme][data-newux-theme="onyx"]) .surface-composer > .surface-composer-card,
-  & :where(body[data-agy-theme][data-newux-theme="onyx"]) .surface-composer:focus-within > .surface-composer-card {
+  & .agy-floating-composer-expanded .surface-composer,
+  & body[data-agy-theme] .agy-floating-composer-expanded .surface-composer {
+    padding: 0 !important;
+    background: var(--ag-composer-card-bg, var(--card)) !important;
+    background-clip: padding-box !important;
+    border: none !important;
+    border-radius: var(--ag-composer-outer-radius, 13px) !important;
+    box-shadow: var(--ag-menu-shadow, var(--ag-composer-card-shadow, none)) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  & .agy-floating-composer-expanded .surface-composer:focus-within,
+  & body[data-agy-theme] .agy-floating-composer-expanded .surface-composer:focus-within {
+    border: none !important;
+    box-shadow: var(--ag-composer-card-focus-shadow, var(--ag-menu-shadow, var(--ag-composer-card-shadow, none))) !important;
+  }
+
+  & .agy-floating-composer-pill.surface-composer,
+  & body[data-agy-theme] .agy-floating-composer-pill.surface-composer {
+    padding: 0 !important;
+    background: var(--ag-composer-card-bg, var(--card)) !important;
+    background-clip: padding-box !important;
+    border: none !important;
+    border-radius: 22px !important;
+    box-shadow: var(--ag-menu-shadow, var(--ag-composer-card-shadow, none)) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    outline: none !important;
+  }
+
+  & .agy-floating-composer-pill.surface-composer[data-has-status="true"],
+  & body[data-agy-theme] .agy-floating-composer-pill.surface-composer[data-has-status="true"] {
+    border-radius: 18px !important;
+  }
+
+  & .agy-floating-composer-pill.surface-composer > .surface-composer-card,
+  & body[data-agy-theme] .agy-floating-composer-pill.surface-composer > .surface-composer-card {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 22px !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    outline: none !important;
+  }
+
+  & .agy-floating-composer-pill.surface-composer[data-has-status="true"] > .surface-composer-card,
+  & body[data-agy-theme] .agy-floating-composer-pill.surface-composer[data-has-status="true"] > .surface-composer-card {
+    border-radius: 0 0 18px 18px !important;
+  }
+
+  & .agy-floating-composer-pill.surface-composer .agy-floating-composer-shelf-wrap[data-open="true"] {
+    background-color: var(--ag-composer-top-bg, transparent) !important;
+    border: none !important;
+    border-radius: 18px 18px 0 0 !important;
+    box-shadow: none !important;
+  }
+
+  & .agy-floating-composer-expanded .agy-floating-composer-shelf-wrap[data-open="true"] {
+    margin-bottom: 0 !important;
+    background-color: var(--ag-composer-top-bg, transparent) !important;
+    border: none !important;
+    border-radius: var(--ag-composer-outer-radius, 13px) var(--ag-composer-outer-radius, 13px) 0 0 !important;
+    box-shadow: none !important;
+  }
+
+  & .agy-floating-composer-status:focus-visible,
+  & body[data-agy-theme] .agy-floating-composer-status:focus-visible:not([data-ag-focus-ring="native"]) {
+    background-color: var(--ag-focus-bg, color-mix(in srgb, var(--ag-accent, var(--primary)) 12%, transparent)) !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+
+  & body[data-agy-theme] :where(#antigravity\.agentSidePanelInputBox)[id] .surface-composer,
+  & body[data-agy-theme] .surface-composer > .surface-composer-card,
+  & body[data-agy-theme] .surface-composer:focus-within > .surface-composer-card {
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
@@ -487,7 +570,7 @@ html[data-ag-theme] {
     border-color: transparent !important;
   }
 
-  :where(aside, .bg-sidebar) :where(div):where(.bg-secondary, .bg-muted, [class*="bg-secondary/"], [class*="bg-muted/"], .border):where(:not([role="tablist"], [role="radiogroup"])) {
+  :where(aside, .bg-sidebar) :where(div):where(.bg-secondary, .bg-muted, [class*="bg-secondary/"], [class*="bg-muted/"], .border):where(:not([role="tablist"], [role="radiogroup"], [data-slot="toggle-group"])) {
     background-color: var(--ag-ctrl-bg, color-mix(in srgb, var(--foreground) 5%, var(--ag-dialog-bg, var(--background)))) !important;
     border-color: transparent !important;
     box-shadow: none !important;
@@ -514,8 +597,8 @@ html[data-ag-theme] {
 
   /* 3. Grouped settings section cards */
   :where(section, div):where(.bg-card, [class*="bg-card/"]):where(:not(
-    [role="tablist"], [role="radiogroup"], [role="switch"], [role="slider"],
-    [role="combobox"], [aria-checked], [aria-pressed], [data-selected], [data-state="checked"],
+    [role="tablist"], [role="radiogroup"], [data-slot="toggle-group"], [role="switch"], [role="slider"],
+    [role="combobox"], [aria-checked], [aria-pressed], [data-pressed], [data-selected], [data-state="checked"],
     .border-primary, [class*="border-primary"]
   )) {
     background-color: var(--ag-dialog-card-bg, var(--card)) !important;
@@ -530,10 +613,10 @@ html[data-ag-theme] {
     select,
     :is(button, label):is(.bg-secondary, .bg-muted, [class*="bg-secondary/"], [class*="bg-muted/"], .border, [class*="border-border"]):not(
       [role="switch"], [role="checkbox"], [role="tab"], [role="radio"],
-      [aria-checked="true"], [aria-pressed="true"], [aria-selected="true"],
+      [aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [data-pressed],
       [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"],
       .border-primary, [class*="border-primary"], [class*="bg-primary"], [class*="bg-destructive"],
-      aside *, nav *, .bg-sidebar *, [role="tablist"] *, [role="radiogroup"] *
+      aside *, nav *, .bg-sidebar *, [role="tablist"] *, [role="radiogroup"] *, [data-slot="toggle-group"] *
     )
   ):where(:not([class*="bg-primary"]:not([class*="bg-primary/"]), [class*="bg-destructive"])) {
     background-color: var(--ag-ctrl-bg, color-mix(in srgb, var(--foreground) 5%, var(--ag-dialog-bg, var(--background)))) !important;
@@ -549,10 +632,10 @@ html[data-ag-theme] {
     select,
     :is(button, label):is(.bg-secondary, .bg-muted, [class*="bg-secondary/"], [class*="bg-muted/"], .border, [class*="border-border"]):not(
       [role="switch"], [role="checkbox"], [role="tab"], [role="radio"],
-      [aria-checked="true"], [aria-pressed="true"], [aria-selected="true"],
+      [aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [data-pressed],
       [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"],
       .border-primary, [class*="border-primary"], [class*="bg-primary"], [class*="bg-destructive"],
-      aside *, nav *, .bg-sidebar *, [role="tablist"] *, [role="radiogroup"] *
+      aside *, nav *, .bg-sidebar *, [role="tablist"] *, [role="radiogroup"] *, [data-slot="toggle-group"] *
     )
   ):where(:not(:disabled, [aria-disabled="true"], [class*="bg-primary"]:not([class*="bg-primary/"]), [class*="bg-destructive"])):where(:hover, [data-state="open"], [data-popup-open], [aria-expanded="true"]) {
     background-color: var(--ag-ctrl-hover-bg, color-mix(in srgb, var(--foreground) 9%, var(--ag-dialog-bg, var(--background)))) !important;
@@ -627,9 +710,10 @@ html[data-ag-theme] {
     --tw-ring-shadow: 0 0 #0000 !important;
   }
 
-  /* 6. Segmented controls (Pattern B recessed trays: tablist, compact radiogroup, p-0.5/p-1 pill trays) */
+  /* 6. Segmented controls (Pattern B recessed trays: tablist, toggle-group, compact radiogroup, p-0.5/p-1 pill trays) */
   :where(
     [role="tablist"],
+    [data-slot="toggle-group"],
     [role="radiogroup"]:not([class*="gap-3"], [class*="gap-4"], .flex-col),
     div:is(.inline-flex, .flex, .inline-grid, .grid):is(.p-0\.5, .p-1, [class*="p-[2px]"], [class*="p-[3px]"]):is(.bg-muted, .bg-secondary, [class*="bg-muted/"], [class*="bg-secondary/"], .border, [class*="border-border"])
   ):where(:not(aside, aside *, nav, nav *, .bg-sidebar, .bg-sidebar *)) {
@@ -640,6 +724,7 @@ html[data-ag-theme] {
 
   :where(
     [role="tablist"],
+    [data-slot="toggle-group"],
     [role="radiogroup"]:not([class*="gap-3"], [class*="gap-4"], .flex-col),
     div:is(.inline-flex, .flex, .inline-grid, .grid):is(.p-0\.5, .p-1, [class*="p-[2px]"], [class*="p-[3px]"]):is(.bg-muted, .bg-secondary, [class*="bg-muted/"], [class*="bg-secondary/"], .border, [class*="border-border"])
   ):where(:not(aside, aside *, nav, nav *, .bg-sidebar, .bg-sidebar *)) > :where(button, [role="tab"], [role="radio"]) {
@@ -652,6 +737,7 @@ html[data-ag-theme] {
 
   :where(
     [role="tablist"],
+    [data-slot="toggle-group"],
     [role="radiogroup"]:not([class*="gap-3"], [class*="gap-4"], .flex-col),
     div:is(.inline-flex, .flex, .inline-grid, .grid):is(.p-0\.5, .p-1, [class*="p-[2px]"], [class*="p-[3px]"]):is(.bg-muted, .bg-secondary, [class*="bg-muted/"], [class*="bg-secondary/"], .border, [class*="border-border"])
   ):where(:not(aside, aside *, nav, nav *, .bg-sidebar, .bg-sidebar *)) > :where(button, [role="tab"], [role="radio"]):where(:not(:disabled, [aria-disabled="true"])):where(:hover) {
@@ -661,10 +747,11 @@ html[data-ag-theme] {
 
   :where(
     [role="tablist"],
+    [data-slot="toggle-group"],
     [role="radiogroup"]:not([class*="gap-3"], [class*="gap-4"], .flex-col),
     div:is(.inline-flex, .flex, .inline-grid, .grid):is(.p-0\.5, .p-1, [class*="p-[2px]"], [class*="p-[3px]"]):is(.bg-muted, .bg-secondary, [class*="bg-muted/"], [class*="bg-secondary/"], .border, [class*="border-border"])
   ):where(:not(aside, aside *, nav, nav *, .bg-sidebar, .bg-sidebar *)) > :where(button, [role="tab"], [role="radio"]):where(
-    [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"],
+    [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [data-pressed],
     [data-state="active"], [data-state="checked"], [data-state="on"],
     [data-selected="true"], [data-active="true"],
     .bg-background, .bg-card, .bg-popover, .bg-secondary, .bg-accent, .shadow-sm, .shadow-xs
@@ -748,15 +835,22 @@ html[data-ag-theme] {
     box-shadow: var(--ag-seg-active-shadow, 0 1px 3px rgba(0, 0, 0, 0.18)) !important;
   }
 
-  /* 10. Borderless tonal keyboard focus */
-  :where(button, a, [role="tab"], [role="radio"], [role="combobox"], [role="switch"], [role="slider"], select):where(:focus-visible) {
+  /* 10. Borderless tonal keyboard focus (specificity (0,5,0) + !important beats official body[data-agy-theme] :focus-visible (0,4,1) !important) */
+  :scope:is([role="dialog"], [role="alertdialog"]) :is(
+    button, a, select, summary, [tabindex],
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"]),
+    textarea,
+    [role="tab"], [role="radio"], [role="combobox"], [role="switch"], [role="slider"]
+  ):focus-visible:not([data-ag-focus-ring="native"]),
+  :scope:is([role="dialog"], [role="alertdialog"]) .focus-within-ring:focus-within:not([data-ag-focus-ring="native"]) {
     outline: none !important;
+    outline-offset: 0 !important;
     --tw-ring-color: transparent !important;
     --tw-ring-shadow: 0 0 #0000 !important;
   }
 
   :where(button, a, [role="tab"], [role="radio"], [role="combobox"], select):where(:not(
-    [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"],
+    [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [data-pressed],
     [data-state="active"], [data-state="checked"], [data-selected="true"],
     [class*="bg-primary"]:not([class*="bg-primary/"]), [class*="bg-destructive"]
   )):where(:focus-visible) {
@@ -778,6 +872,78 @@ html[data-ag-theme] {
     border: none !important;
     border-radius: var(--ag-radius-card, var(--ag-radius, 10px)) !important;
     box-shadow: none !important;
+  }
+
+  & .agy-user-bubble.agy-user-bubble-tinted {
+    background: color-mix(in srgb, var(--ag-accent, var(--primary)) 12%, var(--ag-user-bubble-bg, var(--secondary))) !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  & :is(.agy-agent-bubble, .agy-user-bubble.agy-user-bubble-tinted, .agy-teammate-bubble)::before {
+    content: none !important;
+    display: none !important;
+  }
+
+  & :is(.agy-agent-bubble, .agy-teammate-bubble) {
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  & .agy-takeover-card {
+    background-color: var(--ag-composer-card-bg, var(--card)) !important;
+    border: none !important;
+    box-shadow: var(--ag-composer-card-shadow, none) !important;
+  }
+
+  &:not([data-ag-native-theme="active"]) [data-slot="toggle-group"] {
+    background-color: var(--ag-seg-track-bg, color-mix(in srgb, var(--foreground) 7.5%, var(--background))) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+
+    & > :is(button, [role="radio"], [role="tab"]) {
+      background-color: transparent !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+      color: var(--secondary-foreground);
+      transition: background-color 140ms ease, color 140ms ease, box-shadow 160ms ease;
+
+      &[data-suggested="true"] {
+        background-color: color-mix(in srgb, var(--ag-seg-active-bg, var(--popover)) 58%, transparent) !important;
+        color: var(--foreground) !important;
+      }
+
+      &:not(:disabled, [aria-disabled="true"], [data-pressed], [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-state="on"], [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"]):hover {
+        background-color: var(--ag-ctrl-hover-bg, color-mix(in srgb, var(--foreground) 6%, transparent)) !important;
+        color: var(--foreground) !important;
+      }
+
+      &[data-suggested="true"]:not(:disabled, [aria-disabled="true"], [data-pressed], [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-state="on"], [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"]):hover {
+        background-color: color-mix(in srgb, var(--ag-seg-active-bg, var(--popover)) 78%, transparent) !important;
+        color: var(--foreground) !important;
+      }
+
+      &:not(:disabled, [aria-disabled="true"], [data-pressed], [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-state="on"], [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"]):focus-visible {
+        background-color: var(--ag-focus-bg, color-mix(in srgb, var(--ag-accent, var(--primary)) 12%, transparent)) !important;
+        color: var(--foreground) !important;
+      }
+
+      &:is([data-pressed], [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-state="on"], [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"]) {
+        background-color: var(--ag-seg-active-bg, var(--popover)) !important;
+        color: var(--ag-seg-active-fg, var(--foreground)) !important;
+        border-color: transparent !important;
+        box-shadow: var(--ag-seg-active-shadow, 0 1px 3px rgba(0, 0, 0, 0.09)) !important;
+      }
+    }
+  }
+
+  /* Suppress native 2px solid :focus-visible outlines on toggle-group items outside dialogs (specificity (0,7,2) / (0,6,1) !important beats official (0,4,1) !important) */
+  &:not([data-ag-native-theme="active"]) [data-slot="toggle-group"] > :is(button, [role="radio"], [role="tab"]):focus-visible:not([data-ag-focus-ring="native"]),
+  &:not([data-ag-native-theme="active"]) body[data-agy-theme] [data-slot="toggle-group"] > :is(button, [role="radio"], [role="tab"]):focus-visible:not([data-ag-focus-ring="native"]) {
+    outline: none !important;
+    outline-offset: 0 !important;
+    --tw-ring-color: transparent !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
   }
 
   & .agy-aux-tab {
@@ -825,7 +991,7 @@ html[data-ag-theme] {
     }
   }
 
-  & :where(body[data-agy-theme][data-newux-theme="onyx"]) .agy-sidebar-row[data-selected="true"] {
+  & body[data-agy-theme] .agy-sidebar-row[data-selected="true"] {
     background-color: var(--ag-sidebar-selected-bg, var(--sidebar-secondary)) !important;
     --row-bg: var(--ag-sidebar-selected-bg, var(--sidebar-secondary)) !important;
     border-color: transparent !important;
@@ -997,7 +1163,7 @@ html[data-ag-theme] {
     }
   }
 
-  & :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]):is([aria-checked="true"], [data-checked="true"], [data-checked=""], [aria-selected="true"], [data-selected="true"]) svg.lucide-check:not([data-ag-icon]) {
+  & :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]):is([aria-checked="true"], [data-checked="true"], [data-checked=""], [aria-selected="true"], [data-selected="true"]) :is(svg.lucide-check, [data-testid="menu-item-check"]):not([data-ag-icon]) {
     color: var(--ag-menu-check-color, currentColor) !important;
   }
 

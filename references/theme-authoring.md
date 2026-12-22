@@ -128,7 +128,9 @@
 | `preview.greetingSlot`、`preview.composerSlot` | 在清单中声明预览装饰的位置、大小、背景或图像。可引用 `var(--sk-crest-bg)`，参见 [印象厚涂](../core/themes/monolith/theme.json)。 |
 | `hook.js` | 宿主生命周期和 Studio 的动态场景。仅使用可信脚本。 |
 
-个人外置包（`<data>/user/themes/<id>/`）每个文件上限 **2 MiB**，拓展主题包（`<data>/store/themes/<id>/`）每个文件上限 **6 MiB**；两者统一禁止符号链接、`@import`、`:has()`、`</style`、未闭合块/注释/字符串以及协议相对（`//`）或除 `data:` 外的任意 URI 协议。样式中禁止声明 `--ag-*`、`--sk-*`、`--st-*` 及宿主原生变量（`--background`、`--foreground`、`--color-*`、`--onyx-*`、`--vscode-*` 等），`icons.css` 的 `--ag-ico-*` 掩码槽除外。只需调整个人宿主样式时可使用 [用户定制](customization.md)。
+个人外置包（`<data>/user/themes/<id>/`）每个文件上限 **2 MiB**，拓展主题包（`<data>/store/themes/<id>/`）每个文件上限 **6 MiB**；两者统一禁止符号链接、`@import`、`:has()`、`</style`、未闭合块/注释/字符串以及协议相对（`//`）或除 `data:` 外的任意 URI 协议。样式中禁止声明 `--ag-*`、`--sk-*`、`--st-*` 及宿主原生变量（`--background`、`--foreground`、`--cta`、`--color-*`、`--onyx-*`、`--vscode-*` 等），`icons.css` 的 `--ag-ico-*` 掩码槽除外。只需调整个人宿主样式时可使用 [用户定制](customization.md)。
+
+- **输入框装饰钩子（Antigravity 2.42+）**：若在 `base.css` 中对 `.surface-composer` 挂载 `::before` / `::after` 纹章或圆角规则，须排除折叠态悬浮胶囊（`.surface-composer:not(.agy-floating-composer-pill)`）；通用 `:scope > div:first-child` 顶条或上边距规则还须排除 `.agy-floating-composer-expanded`（避免误伤闭合态抽屉外包层），改用 `.agy-floating-composer-expanded .agy-floating-composer-shelf-wrap[data-open="true"]` 精确命中展开态顶栏；外探型装饰（如 `top < 0`）及其所需的 `overflow: visible` 应仅限定在真正渲染装饰的容器上，并在 `[data-testid="aux-pane-floating-composer"]`、嵌套 `.surface-composer`、插件子页与 `body:is([data-has-browser-hole="true"], [data-has-three-layer-browser-hole="true"], [data-has-drawer-browser-hole="true"])` 浏览器洞状态下隐藏且不放开 `overflow`。勿编写已废弃的 `[data-newux-theme="onyx"]` 选择器，统一通过 `palette.json` 或 `body[data-agy-theme]` 适配。
 
 Sidecar 在同一批次发布宿主、Dock 和 Swarm 产物。各端按自己使用的内容计算版本。只改 `telemetry.css` 时，宿主通知 Dock 获取该版本的样式，宿主和 Swarm 保持运行。只改 `base.css` 时，Swarm 保持运行。共享数据色同时供宿主用量浮窗和 Dock 使用，修改后两端都会更新。
 
@@ -141,7 +143,7 @@ Studio 可见时每 1.5 秒通过应用专用 `studio_sync_themes` 检查变化�
 
 ## 5. 双色 CSS `mask-image` 图标系统（`icons.css`）
 
-图标引擎由 `core/styles/25-icons.css` 与 `core/runtime/22-icon-tagger.js` 驱动，**完全无需修改任何共享文件**：
+图标引擎由 `core/styles/25-icons.css` 与 `core/runtime/22-icon-tagger.js` 驱动，自动兼容 Antigravity 2.42 内联 Material SVG（`viewBox="0 -960 960 960"`）与旧版 Lucide 图标，**完全无需修改任何共享文件**：
 
 - 主题只要提供定义全部 **21 个 `--ag-ico-*` 掩码变量**的 `icons.css`（`ValidateIconsCSS` 自动检查完整性），`20-theme-sync.js` 与 `22-icon-tagger.js` 会根据清单 `hasIconPack` / `data-ag-icon-pack="on"` 自动激活双色着墨管线，切回无图标主题时自动还原。
 - 21 个必需掩码槽位：
@@ -198,4 +200,4 @@ Studio 可见时每 1.5 秒通过应用专用 `studio_sync_themes` 检查变化�
 1. 在一个空目录中试装，检查明暗模式、发送按钮、输入框、菜单、侧栏和 Dock。切回 Classic，确认图标、画布和装饰已清理。
 2. 保持 Studio 打开，分别修改遥测样式、动态场景和配色。检查旧请求没有覆盖新版本，主题与预览模式保持不变。
 3. 制造一次无效的脚本保存，再修复，检查错误提示与场景恢复。关闭用户脚本后确认两端都已清理资源。
-4. 修改引擎、内置主题或 `packs/` 拓展主题时运行 `python dev.py check --require-node`、`python dev.py check-themes`、`go test -race ./...`、`go vet ./...` 和 `node --test tests/theme-sync.test.mjs`。
+4. 修改引擎、内置主题或 `packs/` 拓展主题时运行 `python dev.py check --require-node`、`python dev.py check-themes`（发布拓展主题时加 `--base origin/themes`）与 `python dev.py test`（涵盖 `go vet`、`go test` 与全部 `tests/*.test.mjs`）。

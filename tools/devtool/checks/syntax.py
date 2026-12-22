@@ -154,7 +154,7 @@ def run_syntax_check(
                             f"{rel}  [ruleset] required check {ctx_name!r} does not match any job in .github/workflows/*.yml"
                         )
 
-    # 4. JS syntax check (single Node invocation when available)
+    # 4. JS/MJS syntax check (Node vm.Script for bundles/hooks + node --check for tests/*.mjs)
     need_js = changed_files is None or any(
         f.startswith(("core/", "packs/", "tests/")) and f.endswith((".js", ".mjs")) for f in changed_files
     )
@@ -192,6 +192,7 @@ def run_syntax_check(
                     )
             studio_bundle = [p for p in STUDIO_BUNDLE_ORDER if (index.root / p).is_file()]
             pane_bundle = [p for p in PANE_BUNDLE_ORDER if (index.root / p).is_file()]
+            test_mjs = [index.rel(p) for p in index.files_under("tests", suffixes=(".mjs",)) if p.is_file()]
             spec = {
                 "hooks": hooks,
                 "standalone": standalone,
@@ -199,17 +200,38 @@ def run_syntax_check(
                 "studioBundle": studio_bundle,
                 "paneBundle": pane_bundle,
             }
-            js_checked = len(hooks) + len(standalone) + len(runtime_bundle)
-            proc = run_cmd(
-                [node, "-e", _JS_CHECK_SCRIPT, json.dumps(spec)],
-                cwd=index.root,
-                capture=True,
-                check=False,
-            )
-            if proc.returncode != 0:
-                for line in (proc.stderr or proc.stdout).splitlines():
-                    if line.strip():
-                        violations.append(f"{line.strip()}  [js]")
+            js_checked = len(hooks) + len(standalone) + len(runtime_bundle) + len(test_mjs)
+            if hooks or standalone or runtime_bundle or studio_bundle or pane_bundle:
+                proc = run_cmd(
+                    [node, "-e", _JS_CHECK_SCRIPT, json.dumps(spec)],
+                    cwd=index.root,
+                    capture=True,
+                    check=False,
+                )
+                if proc.returncode != 0:
+                    for line in (proc.stderr or proc.stdout).splitlines():
+                        if line.strip():
+                            violations.append(f"{line.strip()}  [js]")
+            for rel in test_mjs:
+                proc = run_cmd(
+                    [node, "--check", rel],
+                    cwd=index.root,
+                    capture=True,
+                    check=False,
+                )
+                if proc.returncode != 0:
+                    err_lines = [
+                        line.strip()
+                        for line in (proc.stderr or proc.stdout).splitlines()
+                        if line.strip() and not line.lstrip().startswith("at ") and not line.startswith("Node.js ")
+                    ]
+                    loc_match = re.search(r":(\d+)$", err_lines[0]) if err_lines else None
+                    loc = f"{rel}:{loc_match.group(1)}" if loc_match else rel
+                    msg = next(
+                        (line for line in err_lines if "Error:" in line),
+                        err_lines[0] if err_lines else f"exit {proc.returncode}",
+                    )
+                    violations.append(f"{loc}: {msg}  [js]")
 
     ok = len(violations) == 0
     summary = (

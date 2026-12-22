@@ -5,6 +5,7 @@
     for (const staleId of [
       'ag-live-metrics-pill',
       'ag-side-metrics-pill',
+      'ag-floating-metrics-pill',
       'ag-live-metrics-tooltip'
     ]) {
       const staleEl = document.getElementById(staleId);
@@ -42,9 +43,16 @@
     if (!paneStates[key]) {
       paneStates[key] = {
         cid: '',
+        pillId: '',
+        pillEl: null,
+        inputBox: null,
         waitTracker: null,
         rowMode: '',
         layoutSig: '',
+        toolbarDirty: true,
+        toolbarMetrics: null,
+        fitSig: '',
+        fitWidths: null,
         ro: null,
         roObserved: null,
         roObservedLeft: null,
@@ -68,18 +76,154 @@
     }
   }
 
+  function sanitizePaneToken(raw) {
+    return String(raw || '')
+      .trim()
+      .replace(/[^0-9a-zA-Z_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48);
+  }
+
+  function parseRouteCascadeInfo() {
+    const ids = [];
+    let focused = '';
+    let hasRouteSegment = false;
+    let explicitNewFocused = false;
+    try {
+      const loc = window.location;
+      const pathStr = String(loc && loc.pathname ? loc.pathname : '');
+      const searchStr = String(loc && loc.search ? loc.search : '');
+      let params = null;
+      if (searchStr && typeof URLSearchParams === 'function') {
+        try { params = new URLSearchParams(searchStr); } catch (e) {}
+      }
+      let hasNewToken = false;
+      const pushPart = (raw) => {
+        const part = String(raw || '').trim();
+        if (!part) return;
+        if (part === '_new') {
+          hasNewToken = true;
+          return;
+        }
+        if (AG_UUID_RE.test(part) || /^[0-9a-zA-Z_-]{8,}$/.test(part)) {
+          if (!ids.includes(part)) ids.push(part);
+        }
+      };
+      const mRoute = pathStr.match(/\/c\/([^/?#]+)/i);
+      if (mRoute && mRoute[1]) {
+        hasRouteSegment = true;
+        let decoded = mRoute[1];
+        try { decoded = decodeURIComponent(mRoute[1]); } catch (e) {}
+        decoded.split(/[\s+]+/).forEach(pushPart);
+      }
+      if (!hasRouteSegment && ids.length === 0 && params) {
+        const qCid = params.get('cascadeId') || '';
+        if (qCid) qCid.split(/[\s+]+/).forEach(pushPart);
+      }
+      const qFocused = params ? String(params.get('focused') || '').trim() : '';
+      if (qFocused === '_new') {
+        explicitNewFocused = true;
+      } else if (qFocused && ids.includes(qFocused)) {
+        focused = qFocused;
+      } else if (ids.length > 0) {
+        focused = ids[0];
+      } else if (hasNewToken) {
+        explicitNewFocused = true;
+      }
+    } catch (e) {}
+    return { ids, focused, hasRouteSegment, explicitNewFocused };
+  }
+
   function extractCascadeId() {
     try {
-      const pathStr = String(window.location && window.location.pathname ? window.location.pathname : '');
-      const mRoute = pathStr.match(/\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-zA-Z_-]{8,})/i);
-      if (mRoute && mRoute[1]) return mRoute[1];
-      const mainView = document.querySelector('[data-testid="conversation-view"][data-cascade-id]');
-      const viewCid = mainView ? String(mainView.getAttribute('data-cascade-id') || '').trim() : '';
-      if (AG_UUID_RE.test(viewCid)) return viewCid;
-      if (!document.querySelector('[data-testid="home-greeting"], [data-testid="home-splash-content"]')) {
+      const routeInfo = parseRouteCascadeInfo();
+      if (routeInfo.focused) return routeInfo.focused;
+      if (routeInfo.explicitNewFocused) return '';
+      const views = document.querySelectorAll('[data-testid="conversation-view"][data-cascade-id]');
+      let fallbackViewCid = '';
+      for (let i = 0; i < views.length; i++) {
+        const v = views[i];
+        const viewCid = String(v.getAttribute('data-cascade-id') || '').trim();
+        if (!AG_UUID_RE.test(viewCid)) continue;
+        if (!fallbackViewCid) fallbackViewCid = viewCid;
+        const paneEl = v.closest ? v.closest('[data-pane-id]') : null;
+        if (paneEl && !paneEl.hasAttribute('data-pane-unfocused')) {
+          return viewCid;
+        }
+      }
+      if (fallbackViewCid) return fallbackViewCid;
+      if (
+        !routeInfo.hasRouteSegment &&
+        !document.querySelector('[data-testid="home-greeting"], [data-testid="home-splash-content"]')
+      ) {
         const selRow = document.querySelector('[data-testid="conversation-row-sidebar"][data-selected="true"]');
         const selCid = selRow ? selRow.getAttribute('data-cascade-id') || '' : '';
         if (selCid) return selCid;
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function extractViewCascadeId(el, boundaryEl) {
+    try {
+      if (!el) return '';
+      const readValid = (node, attr) => {
+        if (!node || !node.getAttribute) return '';
+        const v = String(node.getAttribute(attr) || '').trim();
+        return AG_UUID_RE.test(v) ? v : '';
+      };
+      const convView = el.closest ? el.closest('[data-testid="conversation-view"]') : null;
+      if (convView && (!boundaryEl || boundaryEl.contains(convView))) {
+        const v1 = readValid(convView, 'data-cascade-id') || readValid(convView, 'data-quotable-pane-cascade-id');
+        if (v1) return v1;
+      }
+      const quotable = el.closest ? el.closest('[data-quotable-pane-cascade-id]') : null;
+      if (quotable && (!boundaryEl || boundaryEl.contains(quotable))) {
+        const v2 = readValid(quotable, 'data-quotable-pane-cascade-id');
+        if (v2) return v2;
+      }
+      const directCid = el.closest ? el.closest('[data-cascade-id]') : null;
+      if (directCid && (!boundaryEl || boundaryEl.contains(directCid))) {
+        const tid = directCid.getAttribute ? directCid.getAttribute('data-testid') || '' : '';
+        if (tid !== 'conversation-row-sidebar' && tid !== 'conversation-row-history') {
+          const v3 = readValid(directCid, 'data-cascade-id');
+          if (v3) return v3;
+        }
+      }
+      if (boundaryEl && boundaryEl.querySelector) {
+        const innerView = boundaryEl.querySelector('[data-testid="conversation-view"][data-cascade-id]');
+        const v4 = readValid(innerView, 'data-cascade-id');
+        if (v4) return v4;
+        const innerQuotable = boundaryEl.querySelector('[data-quotable-pane-cascade-id]');
+        const v5 = readValid(innerQuotable, 'data-quotable-pane-cascade-id');
+        if (v5) return v5;
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function extractFiberCascadeId(inputBox) {
+    try {
+      if (!inputBox || typeof getReactFiber !== 'function') return '';
+      let cur = getReactFiber(inputBox);
+      for (let i = 0; i < 36 && cur; i++, cur = cur.return) {
+        const props = cur.memoizedProps;
+        if (!props || typeof props !== 'object') continue;
+        const direct = props.conversationId || props.cascadeId;
+        if (typeof direct === 'string') {
+          const trimmed = direct.trim();
+          if (AG_UUID_RE.test(trimmed)) return trimmed;
+        }
+        const val = props.value;
+        const asp =
+          val &&
+          ((val.cascadeContext && val.cascadeContext.state && val.cascadeContext.state.agentStateProvider) ||
+            val.agentStateProvider);
+        if (asp && typeof asp.getState === 'function') {
+          const st = asp.getState();
+          const cid = st && st.conversationId ? String(st.conversationId).trim() : '';
+          if (AG_UUID_RE.test(cid)) return cid;
+        }
       }
     } catch (e) {}
     return '';
@@ -95,42 +239,188 @@
     return '';
   }
 
+  function inspectFloatingComposerHost(box) {
+    const floatingHost = box && box.closest ? box.closest('[data-testid="aux-pane-floating-composer"]') : null;
+    if (!floatingHost) return null;
+    if (floatingHost.getAttribute('data-mode') !== 'expanded') {
+      return { host: floatingHost, usable: false };
+    }
+    const presence = floatingHost.closest
+      ? floatingHost.closest('[data-testid="aux-pane-floating-composer-presence"]')
+      : null;
+    if (presence && presence.getAttribute('data-visible') === 'false') {
+      return { host: floatingHost, usable: false };
+    }
+    return { host: floatingHost, usable: true };
+  }
+
+  function isPaneBoxUnfocused(box, tilingPane) {
+    const paneWrapper = box && box.closest ? box.closest('[data-pane-id]') : null;
+    return Boolean(
+      (paneWrapper && paneWrapper.hasAttribute && paneWrapper.hasAttribute('data-pane-unfocused')) ||
+        (tilingPane && tilingPane.hasAttribute && tilingPane.hasAttribute('data-pane-unfocused'))
+    );
+  }
+
   function discoverConversationPanes(preMainCid) {
     const panes = [];
     try {
       const boxes = document.querySelectorAll('[id="' + SELECTORS.inputBoxId + '"]');
-      let mainFound = false;
-      let sideFound = false;
+      const mainBoxes = [];
+      const sideBoxes = [];
+      const floatingBoxes = [];
       for (let i = 0; i < boxes.length; i++) {
         const box = boxes[i];
+        if (box.closest && box.closest('[data-testid="subagent-tab-composer"]')) {
+          continue;
+        }
         const sideContent = box.closest ? box.closest('[data-testid="side-question-tab-content"]') : null;
         const inSide = Boolean(
           sideContent || (box.closest && box.closest('[data-testid="side-question-tab-composer"]'))
         );
         if (inSide) {
-          if (sideFound) continue;
-          sideFound = true;
-          panes.push({
-            key: 'side',
-            pillId: 'ag-side-metrics-pill',
-            inputBox: box,
-            container: sideContent || box.parentElement || document,
-            cid: extractSideCascadeId(sideContent)
-          });
-        } else {
-          if (mainFound) continue;
-          mainFound = true;
-          panes.push({
-            key: 'main',
-            pillId: 'ag-live-metrics-pill',
-            inputBox: box,
-            container: (box.closest && box.closest('[data-testid="conversation-view"]')) || document,
-            cid: typeof preMainCid === 'string' ? preMainCid : extractCascadeId()
-          });
+          sideBoxes.push(box);
+          continue;
         }
+        const floatingHost = box.closest ? box.closest('[data-testid="aux-pane-floating-composer"]') : null;
+        if (floatingHost) {
+          floatingBoxes.push(box);
+          continue;
+        }
+        if (box.closest && box.closest('[data-side-panel-composer]')) {
+          continue;
+        }
+        mainBoxes.push(box);
+      }
+
+      const routeInfo = parseRouteCascadeInfo();
+      const usedKeys = new Set();
+      let hasAnyUnfocusedAttr = false;
+      for (let i = 0; i < mainBoxes.length; i++) {
+        const tp = mainBoxes[i].closest ? mainBoxes[i].closest('[data-tiling-pane]') : null;
+        if (isPaneBoxUnfocused(mainBoxes[i], tp)) {
+          hasAnyUnfocusedAttr = true;
+          break;
+        }
+      }
+
+      let focusedMainCid = '';
+      for (let i = 0; i < mainBoxes.length; i++) {
+        const box = mainBoxes[i];
+        const tilingPane = box.closest ? box.closest('[data-tiling-pane]') : null;
+        const paneWrapper = box.closest ? box.closest('[data-pane-id]') : null;
+        const convView = box.closest ? box.closest('[data-testid="conversation-view"]') : null;
+        const isTiled = Boolean(tilingPane);
+        const isSingleNonTiled = !isTiled && mainBoxes.length === 1;
+
+        let cid = extractViewCascadeId(box, tilingPane || convView || null);
+        if (!cid && isSingleNonTiled) {
+          cid = typeof preMainCid === 'string' ? preMainCid : extractCascadeId();
+        }
+
+        let paneKey;
+        let pillId;
+        if (i === 0) {
+          paneKey = 'main';
+          pillId = 'ag-live-metrics-pill';
+        } else {
+          const rawPaneId =
+            (tilingPane && tilingPane.getAttribute('data-pane-id')) ||
+            (paneWrapper && paneWrapper.getAttribute('data-pane-id')) ||
+            '';
+          const safeId = sanitizePaneToken(rawPaneId) || String(i);
+          paneKey = 'tile-' + safeId;
+          pillId = 'ag-tile-metrics-pill-' + safeId;
+          if (usedKeys.has(paneKey)) {
+            paneKey = 'tile-' + safeId + '-' + i;
+            pillId = 'ag-tile-metrics-pill-' + safeId + '-' + i;
+          }
+        }
+        usedKeys.add(paneKey);
+
+        const isFocused = hasAnyUnfocusedAttr
+          ? !isPaneBoxUnfocused(box, tilingPane)
+          : Boolean((routeInfo.focused && cid && cid === routeInfo.focused) || mainBoxes.length === 1);
+        if (isFocused && cid && !focusedMainCid) {
+          focusedMainCid = cid;
+        }
+
+        panes.push({
+          key: paneKey,
+          pillId,
+          inputBox: box,
+          container: convView || tilingPane || document,
+          cid,
+          kind: isTiled ? 'tile' : 'main',
+          focused: isFocused
+        });
+      }
+
+      if (sideBoxes.length > 0) {
+        const box = sideBoxes[0];
+        const sideContent = box.closest ? box.closest('[data-testid="side-question-tab-content"]') : null;
+        panes.push({
+          key: 'side',
+          pillId: 'ag-side-metrics-pill',
+          inputBox: box,
+          container: sideContent || box.parentElement || document,
+          cid: extractSideCascadeId(sideContent),
+          kind: 'side',
+          focused: false
+        });
+      }
+
+      for (let i = 0; i < floatingBoxes.length; i++) {
+        const box = floatingBoxes[i];
+        const info = inspectFloatingComposerHost(box);
+        if (!info || !info.usable) continue;
+        // Skip cleanly when hideModelSelector is true (no toolbar context / model-selector-trigger).
+        if (!findInputToolbarContext(box)) continue;
+        const floatingCid =
+          extractViewCascadeId(box, info.host) ||
+          extractFiberCascadeId(box) ||
+          focusedMainCid ||
+          (typeof preMainCid === 'string' && preMainCid ? preMainCid : extractCascadeId());
+        if (!floatingCid) continue;
+        panes.push({
+          key: 'floating',
+          pillId: 'ag-floating-metrics-pill',
+          inputBox: box,
+          container: info.host,
+          cid: floatingCid,
+          kind: 'floating',
+          focused: false
+        });
+        break;
       }
     } catch (e) {}
     return panes;
+  }
+
+  function resolvePrimaryCascadeId(panes, fallbackCid) {
+    if (Array.isArray(panes) && panes.length > 0) {
+      let mainPane = null;
+      let focusedPane = null;
+      let firstWithCid = null;
+      let floatingPane = null;
+      for (let i = 0; i < panes.length; i++) {
+        const p = panes[i];
+        if (!p || p.kind === 'side') continue;
+        if (p.kind === 'floating') {
+          if (!floatingPane) floatingPane = p;
+          continue;
+        }
+        if (p.key === 'main') mainPane = p;
+        if (p.focused && !focusedPane) focusedPane = p;
+        if (p.cid && !firstWithCid) firstWithCid = p;
+      }
+      if (focusedPane && focusedPane.cid) return focusedPane.cid;
+      if (mainPane && mainPane.cid) return mainPane.cid;
+      if (firstWithCid && firstWithCid.cid) return firstWithCid.cid;
+      if (floatingPane && floatingPane.cid) return floatingPane.cid;
+      if (mainPane || focusedPane) return '';
+    }
+    return typeof fallbackCid === 'string' ? fallbackCid : extractCascadeId();
   }
 
   function getPaneByKey(paneKey) {
@@ -141,14 +431,30 @@
     return null;
   }
 
-  function getWatchedCascadeIds(preMainCid) {
+  function getWatchedCascadeIds(preMainCid, prePanes) {
     const out = [];
     const add = (id) => {
       const s = String(id || '').trim();
       if (AG_UUID_RE.test(s) && !out.includes(s)) out.push(s);
     };
-    add(typeof preMainCid === 'string' ? preMainCid : extractCascadeId());
+    const panes = Array.isArray(prePanes) ? prePanes : discoverConversationPanes(preMainCid);
+    const primaryCid = resolvePrimaryCascadeId(panes, typeof preMainCid === 'string' ? preMainCid : undefined);
+    add(primaryCid);
+    for (let i = 0; i < panes.length; i++) {
+      add(panes[i].cid);
+    }
+    const routeInfo = parseRouteCascadeInfo();
+    add(routeInfo.focused);
+    for (let i = 0; i < routeInfo.ids.length; i++) {
+      add(routeInfo.ids[i]);
+    }
     try {
+      document.querySelectorAll('[data-testid="conversation-view"][data-cascade-id]').forEach((el) => {
+        add(el.getAttribute('data-cascade-id'));
+      });
+      document.querySelectorAll('[data-quotable-pane-cascade-id]').forEach((el) => {
+        add(el.getAttribute('data-quotable-pane-cascade-id'));
+      });
       document.querySelectorAll('[data-testid="side-question-tab-content"]').forEach((sc) => {
         add(extractSideCascadeId(sc));
       });
@@ -302,6 +608,7 @@
       clearTimeout(window.__ag_tt_show_timer);
       window.__ag_tt_show_timer = null;
     }
+    window.__ag_tt_pending_pane = '';
     if (window.__ag_tt_hide_timer) {
       clearTimeout(window.__ag_tt_hide_timer);
       window.__ag_tt_hide_timer = null;
@@ -376,6 +683,7 @@
     if (!tt && document.body) {
       tt = document.createElement('div');
       tt.id = 'ag-live-metrics-tooltip';
+      tt.className = 'no-focus-agent-input';
       tt.setAttribute('data-mode', 'detail');
       document.body.appendChild(tt);
       tt.addEventListener('mouseenter', () => {
@@ -399,11 +707,12 @@
     return true;
   }
 
-  function hydrateTooltipForPane(paneKey) {
+  function hydrateTooltipForPane(paneKey, prePane) {
     const tt = ensureMetricsTooltipEl();
     if (!tt) return null;
-    const pane = getPaneByKey(paneKey);
-    const cid = pane ? pane.cid : paneKey === 'main' ? extractCascadeId() : '';
+    const pane = prePane !== undefined ? prePane : getPaneByKey(paneKey);
+    if (!pane && paneKey !== 'main') return null;
+    const cid = pane ? pane.cid : extractCascadeId();
     const view = payloadView(cid ? metricsByCid[cid] : null);
     if (!view) return null;
     if (tt.getAttribute('data-mode') !== 'detail') {
@@ -415,7 +724,8 @@
     renderMetricsTooltipContent(tt, view);
     const ps = paneStates[paneKey];
     if (ps && ps.lastSnap) syncTooltipLiveOverlay(tt, ps.lastSnap, null, null);
-    const pill = document.getElementById(pane ? pane.pillId : 'ag-live-metrics-pill');
+    const pillId = pane ? pane.pillId : ps && ps.pillId ? ps.pillId : 'ag-live-metrics-pill';
+    const pill = document.getElementById(pillId);
     return { tt, pane, pill };
   }
 
@@ -440,10 +750,16 @@
     }
     const paneKey = window.__ag_tt_owner_pane || 'main';
     const pane = getPaneByKey(paneKey);
-    const pill = document.getElementById(
-      pane ? pane.pillId : paneKey === 'side' ? 'ag-side-metrics-pill' : 'ag-live-metrics-pill'
-    );
-    if (!pill || pill.isConnected === false || pill.style.display === 'none') {
+    const ps = paneStates[paneKey];
+    const pillId = pane ? pane.pillId : ps && ps.pillId ? ps.pillId : paneKey === 'main' ? 'ag-live-metrics-pill' : '';
+    const pill = pillId ? document.getElementById(pillId) : null;
+    if (
+      !pane ||
+      !pill ||
+      pill.isConnected === false ||
+      pill.style.display === 'none' ||
+      (pane.inputBox && pane.inputBox.closest && pane.inputBox.closest('[data-split-overlaid="true"]'))
+    ) {
       hideMetricsTooltip();
       return;
     }
@@ -491,7 +807,16 @@
   }
 
   function showMetricsTooltip(paneKey, pin) {
-    const res = hydrateTooltipForPane(paneKey);
+    const pane = getPaneByKey(paneKey);
+    if (
+      pane &&
+      pane.inputBox &&
+      (pane.inputBox.isConnected === false ||
+        (pane.inputBox.closest && pane.inputBox.closest('[data-split-overlaid="true"]')))
+    ) {
+      return false;
+    }
+    const res = hydrateTooltipForPane(paneKey, pane);
     if (!res) return false;
     window.__ag_tt_pinned = Boolean(pin);
     if (pin) res.tt.setAttribute('data-pinned', '1');
@@ -525,12 +850,15 @@
       clearTimeout(window.__ag_tt_show_timer);
       window.__ag_tt_show_timer = null;
     }
+    window.__ag_tt_pending_pane = paneKey;
     if (isMetricsTooltipOpen(metricsTooltipEl()) && (window.__ag_tt_owner_pane || 'main') === paneKey) {
+      window.__ag_tt_pending_pane = '';
       showMetricsTooltip(paneKey, false);
       return;
     }
     window.__ag_tt_show_timer = setTimeout(() => {
       window.__ag_tt_show_timer = null;
+      window.__ag_tt_pending_pane = '';
       if (!window.__ag_tt_pinned) showMetricsTooltip(paneKey, false);
     }, TT_SHOW_DELAY_MS);
   }
@@ -540,6 +868,7 @@
       clearTimeout(window.__ag_tt_show_timer);
       window.__ag_tt_show_timer = null;
     }
+    window.__ag_tt_pending_pane = '';
     if (window.__ag_tt_pinned) return;
     if (window.__ag_tt_hide_timer) clearTimeout(window.__ag_tt_hide_timer);
     window.__ag_tt_hide_timer = setTimeout(() => {
@@ -616,20 +945,26 @@
   }
 
   function snapForCid(cid) {
+    let floatingFallback = null;
     for (const k of Object.keys(paneStates)) {
       const ps = paneStates[k];
       if (ps && ps.cid === cid && ps.lastSnap) {
         const s = ps.lastSnap;
-        return {
+        const out = {
           visualState: s.visualState,
           isExecuting: Boolean(s.isExecuting),
           chipText: s.chipText || '',
           noteHtml: s.noteHtml || '',
           noteClass: s.noteClass || ''
         };
+        if (k === 'floating') {
+          if (!floatingFallback) floatingFallback = out;
+          continue;
+        }
+        return out;
       }
     }
-    return null;
+    return floatingFallback;
   }
 
   function postPaneState(frame, force) {
@@ -815,6 +1150,8 @@
     if (!ctx) return null;
     const { row, leftGroup, rightGroup } = ctx;
     const ps = getOrCreatePaneState(paneKey);
+    ps.pillId = pillId;
+    ps.inputBox = inputBox;
 
     let pill = document.getElementById(pillId);
     if (!pill) {
@@ -830,8 +1167,9 @@
       paintPill(pill, cid ? metricsByCid[cid] : null, '');
 
       const onEnter = () => {
+        const curKey = pill.getAttribute('data-ag-pane') || paneKey;
         const tt = metricsTooltipEl();
-        const ownOpen = isMetricsTooltipOpen(tt) && (window.__ag_tt_owner_pane || 'main') === paneKey;
+        const ownOpen = isMetricsTooltipOpen(tt) && (window.__ag_tt_owner_pane || 'main') === curKey;
         if (ownOpen) {
           if (window.__ag_tt_hide_timer) {
             clearTimeout(window.__ag_tt_hide_timer);
@@ -839,8 +1177,9 @@
           }
           return;
         }
-        if (window.__ag_tt_show_timer) return;
-        scheduleShowMetricsTooltip(paneKey);
+        if (window.__ag_tt_show_timer && window.__ag_tt_pending_pane === curKey) return;
+        window.__ag_tt_pending_pane = curKey;
+        scheduleShowMetricsTooltip(curKey);
       };
       pill.addEventListener('mouseenter', onEnter);
 
@@ -851,18 +1190,30 @@
       pill.addEventListener('click', (e) => {
         e.stopPropagation();
         clearMetricsTooltipTimers();
+        const curKey = pill.getAttribute('data-ag-pane') || paneKey;
         const tt = metricsTooltipEl();
         const isOwnPinned =
           window.__ag_tt_pinned &&
           isMetricsTooltipOpen(tt) &&
-          (window.__ag_tt_owner_pane || 'main') === paneKey;
+          (window.__ag_tt_owner_pane || 'main') === curKey;
         if (isOwnPinned) {
           hideMetricsTooltip();
         } else {
-          showMetricsTooltip(paneKey, true);
+          showMetricsTooltip(curKey, true);
         }
       });
+    } else {
+      if (pill.getAttribute('data-ag-pane') !== paneKey) {
+        pill.setAttribute('data-ag-pane', paneKey);
+      }
+      if (pill.isConnected && !inputBox.contains(pill)) {
+        ps.toolbarDirty = true;
+        ps.layoutSig = '';
+      }
     }
+    ps.pillEl = pill;
+    const prevObserved = ps.roObserved;
+    const prevParent = pill.parentElement;
 
     const needReobserve =
       ps.roObserved !== row || ps.roObservedLeft !== leftGroup || ps.roObservedRight !== rightGroup;
@@ -948,7 +1299,7 @@
     }
     const rowMode = below ? 'bottom' : 'middle';
     const sig = mode + ':' + fit + ':' + Math.round(rowWidth / 8) + ':' + Math.round(avail / 8);
-    const rowAttrMismatch = !below && row.getAttribute('data-ag-row-mode') !== 'middle';
+    const rowAttrMismatch = below ? row.hasAttribute('data-ag-row-mode') : row.getAttribute('data-ag-row-mode') !== 'middle';
     const pillAttrMismatch = pill.getAttribute('data-ag-row-mode') !== rowMode || pill.getAttribute('data-ag-fit') !== fit;
 
     if (forceLayout || ps.layoutSig !== sig || rowAttrMismatch || pillAttrMismatch || !pill.isConnected || !inputBox.contains(pill)) {
@@ -968,6 +1319,12 @@
     } else if (pill.parentElement !== row || pill.nextElementSibling !== rightGroup) {
       row.insertBefore(pill, rightGroup);
     }
+    if (prevObserved && prevObserved !== row) {
+      clearRowModeIfEmpty(prevObserved);
+    }
+    if (prevParent && prevParent !== row && prevParent !== prevObserved) {
+      clearRowModeIfEmpty(prevParent);
+    }
 
     if (needReobserve && typeof ResizeObserver !== 'undefined') {
       if (ps.ro) {
@@ -985,9 +1342,9 @@
         ps.roRaf = 0;
         ps.toolbarDirty = true;
         const curPane = getPaneByKey(paneKey);
-        if (!curPane) return;
+        if (!curPane || curPane.inputBox !== inputBox) return;
         const p = document.getElementById(pillId);
-        if (!p || p.style.display === 'none') return;
+        if (!p || p.style.display === 'none' || !inputBox.contains(p)) return;
         ensureMetricsPillForPane(curPane, false, false);
         const tt = metricsTooltipEl();
         if (tt && isMetricsTooltipOpen(tt) && (window.__ag_tt_owner_pane || 'main') === paneKey) {
@@ -1042,38 +1399,122 @@
     return pill;
   }
 
+  function clearRowModeIfEmpty(el) {
+    if (!el || !el.hasAttribute || !el.hasAttribute('data-ag-row-mode')) return;
+    if (!el.querySelector || !el.querySelector('.ag-live-metrics-pill')) {
+      try { el.removeAttribute('data-ag-row-mode'); } catch (e) {}
+    }
+  }
+
+  function clearTooltipIfOwnedBy(paneKey, clearContent) {
+    if ((window.__ag_tt_owner_pane || '') === paneKey) {
+      hideMetricsTooltip();
+      if (clearContent) {
+        const tt = metricsTooltipEl();
+        if (tt) {
+          tt.__agRaw = '';
+          tt.__agView = null;
+          tt.innerHTML = '';
+        }
+      }
+    } else if ((window.__ag_tt_pending_pane || '') === paneKey) {
+      if (window.__ag_tt_show_timer) {
+        clearTimeout(window.__ag_tt_show_timer);
+        window.__ag_tt_show_timer = null;
+      }
+      window.__ag_tt_pending_pane = '';
+    }
+  }
+
+  function teardownPaneState(ps) {
+    if (!ps) return;
+    if (ps.pillId) {
+      const byId = document.getElementById(ps.pillId);
+      if (byId) {
+        const parent = byId.parentElement;
+        try { byId.remove(); } catch (e) {}
+        clearRowModeIfEmpty(parent);
+      }
+    }
+    if (ps.pillEl && ps.pillEl.isConnected) {
+      const parent = ps.pillEl.parentElement;
+      try { ps.pillEl.remove(); } catch (e) {}
+      clearRowModeIfEmpty(parent);
+    }
+    clearRowModeIfEmpty(ps.roObserved);
+    if (ps.ro) {
+      try { ps.ro.disconnect(); } catch (e) {}
+      ps.ro = null;
+    }
+    ps.roObserved = null;
+    ps.roObservedLeft = null;
+    ps.roObservedRight = null;
+    ps.pillEl = null;
+    ps.pillId = '';
+    ps.inputBox = null;
+    if (ps.roRaf && typeof cancelAnimationFrame === 'function') {
+      try { cancelAnimationFrame(ps.roRaf); } catch (e) {}
+      ps.roRaf = 0;
+    }
+    ps.cid = '';
+    ps.waitTracker = null;
+    ps.lastSnap = null;
+    ps.layoutSig = '';
+    ps.rowMode = '';
+    ps.toolbarDirty = true;
+    ps.toolbarMetrics = null;
+    ps.fitSig = '';
+    ps.fitWidths = null;
+  }
+
   function pruneStalePills(activePanes) {
-    const activeKeys = new Set(activePanes.map((p) => p.key));
-    for (const [k, pid] of [['main', 'ag-live-metrics-pill'], ['side', 'ag-side-metrics-pill']]) {
+    const activeKeys = new Set();
+    const activePillIds = new Set();
+    const activeBoxByPillId = new Map();
+    for (let i = 0; i < activePanes.length; i++) {
+      const pane = activePanes[i];
+      activeKeys.add(pane.key);
+      activePillIds.add(pane.pillId);
+      activeBoxByPillId.set(pane.pillId, pane.inputBox);
+      const ps = paneStates[pane.key];
+      if (ps && ps.inputBox && ps.inputBox !== pane.inputBox) {
+        teardownPaneState(ps);
+        clearTooltipIfOwnedBy(pane.key, true);
+      }
+    }
+
+    const trackedKeys = Object.keys(paneStates);
+    for (let i = 0; i < trackedKeys.length; i++) {
+      const k = trackedKeys[i];
       if (activeKeys.has(k)) continue;
-      const stale = document.getElementById(pid);
-      if (stale) stale.remove();
-      const ps = paneStates[k];
-      if (ps) {
-        if (ps.roObserved && ps.roObserved.removeAttribute) {
-          try { ps.roObserved.removeAttribute('data-ag-row-mode'); } catch (e) {}
-        }
-        if (ps.ro) {
-          try { ps.ro.disconnect(); } catch (e) {}
-          ps.ro = null;
-        }
-        ps.roObserved = null;
-        ps.roObservedLeft = null;
-        ps.roObservedRight = null;
-        ps.pillEl = null;
-        if (ps.roRaf && typeof cancelAnimationFrame === 'function') {
-          try { cancelAnimationFrame(ps.roRaf); } catch (e) {}
-          ps.roRaf = 0;
-        }
-        ps.cid = '';
-        ps.waitTracker = null;
-        ps.lastSnap = null;
-        ps.layoutSig = '';
-        ps.rowMode = '';
-      }
-      if ((window.__ag_tt_owner_pane || '') === k) {
-        hideMetricsTooltip();
-      }
+      teardownPaneState(paneStates[k]);
+      delete paneStates[k];
+      clearTooltipIfOwnedBy(k, true);
+    }
+
+    for (const knownId of ['ag-live-metrics-pill', 'ag-side-metrics-pill', 'ag-floating-metrics-pill']) {
+      const stale = document.getElementById(knownId);
+      if (!stale) continue;
+      const expectedBox = activeBoxByPillId.get(knownId);
+      if (expectedBox && expectedBox.contains(stale)) continue;
+      const parent = stale.parentElement;
+      try { stale.remove(); } catch (e) {}
+      clearRowModeIfEmpty(parent);
+    }
+
+    try {
+      document.querySelectorAll('.ag-live-metrics-pill').forEach((el) => {
+        if (el.getAttribute('data-ag-probe') === '1') return;
+        const expectedBox = el.id ? activeBoxByPillId.get(el.id) : null;
+        if (el.id && activePillIds.has(el.id) && expectedBox && expectedBox.contains(el)) return;
+        const parent = el.parentElement;
+        try { el.remove(); } catch (e) {}
+        clearRowModeIfEmpty(parent);
+      });
+    } catch (e) {}
+
+    if (window.__ag_tt_owner_pane && !activeKeys.has(window.__ag_tt_owner_pane)) {
+      hideMetricsTooltip();
     }
   }
 
@@ -1091,6 +1532,10 @@
   function applyPendingWaitVisualsForPane(pane, now, paintedCid, preLive) {
     const { key: paneKey, pillId, inputBox, container, cid: curCid } = pane;
     const ps = getOrCreatePaneState(paneKey);
+    if (ps.inputBox && ps.inputBox !== inputBox) {
+      teardownPaneState(ps);
+      clearTooltipIfOwnedBy(paneKey, true);
+    }
     const m = curCid && metricsByCid[curCid] ? metricsByCid[curCid] : null;
     const st = m && m.status ? m.status : null;
     const live =
@@ -1100,7 +1545,16 @@
         ? readLiveCascadeRuntimeState(curCid, inputBox, container)
         : null;
 
+    if (ps.cid && ps.cid !== curCid) {
+      ps.layoutSig = '';
+      ps.fitSig = '';
+      ps.fitWidths = null;
+      ps.rowMode = '';
+      clearTooltipIfOwnedBy(paneKey, true);
+    }
     ps.cid = curCid;
+    ps.pillId = pillId;
+    ps.inputBox = inputBox;
     const activity = deriveActivity({ st, live });
     const liveMatched = Boolean(live && live.matched);
     const liveProgressLen = liveMatched ? Number(live.activeProgressLen) || 0 : 0;
@@ -1154,9 +1608,16 @@
     const showPill = Boolean(MODULES.metrics && (hasData || hasActiveStatus));
 
     let pill = document.getElementById(pillId);
+    if (pill && (!pill.isConnected || !inputBox.contains(pill))) {
+      const oldParent = pill.parentElement;
+      try { pill.remove(); } catch (e) {}
+      clearRowModeIfEmpty(oldParent);
+      pill = null;
+    }
     if (showPill && !pill) {
       pill = ensureMetricsPillForPane(pane, false, false);
     }
+    if (pill) ps.pillEl = pill;
 
     if (pill) {
       const wasHidden = pill.style.display !== 'inline-flex';
@@ -1165,7 +1626,7 @@
 
       let pillShapeChanged = false;
       if (showPill) {
-        if (!(hasData && paintedCid && curCid === paintedCid)) {
+        if (!(hasData && paintedCid && curCid === paintedCid && pill.hasAttribute('data-ag-has-data'))) {
           const prevShape = readPillShapeSig(pill).sig;
           const fallbackLabel =
             snap.visualState === 'error'
@@ -1222,8 +1683,12 @@
           stateTextChanged = true;
         }
       }
-      if (showPill && (wasHidden || !ps.layoutSig || ps.toolbarDirty || stateTextChanged || pillShapeChanged)) {
+      if (
+        showPill &&
+        (wasHidden || !inputBox.contains(pill) || !ps.layoutSig || ps.toolbarDirty || stateTextChanged || pillShapeChanged)
+      ) {
         pill = ensureMetricsPillForPane(pane, false, false) || pill;
+        if (pill) ps.pillEl = pill;
       }
       const wantTitle = !showPill || hasData ? '' : snap.dotTitle || '';
       if ((pill.getAttribute('title') || '') !== wantTitle) {
@@ -1317,7 +1782,12 @@
     '.bg-sidebar, aside, [data-testid="sidebar"], [data-testid="conversation-row-sidebar"], ' +
     '[role="dialog"], [role="alertdialog"], [data-base-ui-portal], [data-radix-popper-content-wrapper], ' +
     '[data-markdown-root], [data-lexical-editor="true"], .monaco-editor, .monaco-diff-editor, .xterm, .prose, .markdown, ' +
-    '[data-testid="user-message-content"], [data-ag-scene-bg], [data-ag-probe="1"], ' +
+    '[data-turn-content], [data-turn-index], [data-step-index], ' +
+    '[data-testid="user-message-content"], [data-testid="conversation-navigator-turn"], ' +
+    '[data-testid="subagent-tab-composer"], [data-testid="code-block"], ' +
+    '[data-testid*="tool-call"], [data-testid*="tool-card"], [data-testid*="diff-card"], ' +
+    '[data-testid*="file-change"], [data-testid*="review-card"], [data-testid*="diff-viewer"], ' +
+    '[data-ag-scene-bg], [data-ag-probe="1"], ' +
     '#ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-pill-measure-host';
 
   function ensurePaneRouteObserver() {
@@ -1344,14 +1814,50 @@
       skipCache.set(el, res);
       return res;
     };
+    const PANE_NODE_SELECTOR =
+      '[data-testid="side-question-tab-content"], ' +
+      '[data-testid="aux-pane-floating-composer"], ' +
+      '[data-tiling-pane], ' +
+      '[data-testid="conversation-view"], ' +
+      '[data-testid="model-selector-trigger"], ' +
+      '[id="' + SELECTORS.inputBoxId + '"]';
     window.__ag_pane_route_observer = new MutationObserver((mutations) => {
       let hitPane = false;
       for (let i = 0; i < mutations.length; i++) {
         const m = mutations[i];
         if (m.type === 'attributes') {
-          if (m.attributeName === 'data-cascade-id') {
-            hitPane = true;
-            break;
+          const attr = m.attributeName;
+          const t = m.target;
+          if (attr === 'data-cascade-id' || attr === 'data-quotable-pane-cascade-id') {
+            if (!isSkippedTarget(t)) {
+              hitPane = true;
+              break;
+            }
+          } else if (attr === 'data-pane-unfocused') {
+            if (t && t.nodeType === 1 && t.hasAttribute && t.hasAttribute('data-pane-id')) {
+              hitPane = true;
+              break;
+            }
+          } else if (attr === 'data-mode') {
+            if (t && t.nodeType === 1 && t.getAttribute && t.getAttribute('data-testid') === 'aux-pane-floating-composer') {
+              hitPane = true;
+              break;
+            }
+          } else if (attr === 'data-visible') {
+            if (
+              t &&
+              t.nodeType === 1 &&
+              t.getAttribute &&
+              t.getAttribute('data-testid') === 'aux-pane-floating-composer-presence'
+            ) {
+              hitPane = true;
+              break;
+            }
+          } else if (attr === 'data-split-overlaid') {
+            if (t && t.nodeType === 1) {
+              hitPane = true;
+              break;
+            }
           }
           continue;
         }
@@ -1370,8 +1876,13 @@
               tid === 'side-question-tab-content' ||
               tid === 'side-question-tab-composer' ||
               tid === 'side-question-tab-conversation' ||
-              (n.querySelector &&
-                n.querySelector('[data-testid="side-question-tab-content"], [id="' + SELECTORS.inputBoxId + '"]'))
+              tid === 'aux-pane-floating-composer' ||
+              tid === 'aux-pane-floating-composer-host' ||
+              tid === 'aux-pane-floating-composer-presence' ||
+              tid === 'conversation-view' ||
+              tid === 'model-selector-trigger' ||
+              (n.hasAttribute && n.hasAttribute('data-tiling-pane')) ||
+              (n.firstElementChild && n.querySelector && n.querySelector(PANE_NODE_SELECTOR))
             ) {
               hitPane = true;
               return;
@@ -1391,7 +1902,14 @@
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['data-cascade-id']
+        attributeFilter: [
+          'data-cascade-id',
+          'data-quotable-pane-cascade-id',
+          'data-pane-unfocused',
+          'data-mode',
+          'data-visible',
+          'data-split-overlaid'
+        ]
       });
     } catch (e) {}
   }
@@ -1407,7 +1925,7 @@
     for (let i = 0; i < panes.length; i++) {
       const pane = panes[i];
       const pill = document.getElementById(pane.pillId);
-      if (pill && pane.cid && metricsByCid[pane.cid]) {
+      if (pill && pane.inputBox.contains(pill) && pane.cid && metricsByCid[pane.cid]) {
         paintPill(pill, metricsByCid[pane.cid], '');
         ensureMetricsPillForPane(pane, true, true);
       }
@@ -1422,24 +1940,22 @@
     if (!payloadCid) return;
 
     const panes = discoverConversationPanes();
-    let mainCid = '';
+    const primaryCid = resolvePrimaryCascadeId(panes);
     let matchedWatched = false;
     for (let i = 0; i < panes.length; i++) {
-      if (panes[i].key === 'main') mainCid = panes[i].cid || '';
       if (panes[i].cid === payloadCid) matchedWatched = true;
     }
-    if (!mainCid) mainCid = extractCascadeId();
     if (!matchedWatched) {
-      if (payloadCid === mainCid) {
+      if (payloadCid === primaryCid) {
         matchedWatched = true;
       } else {
-        const watched = getWatchedCascadeIds();
+        const watched = getWatchedCascadeIds(primaryCid, panes);
         if (!watched.includes(payloadCid)) return;
       }
     }
 
     storeMetricsPayload(payloadCid, payload);
-    if (payloadCid === mainCid) {
+    if (payloadCid === primaryCid) {
       window.__ag_last_metrics = payload;
     }
     if (!MODULES.metrics) return;
@@ -1460,10 +1976,12 @@
       if (pane.cid !== payloadCid) continue;
       if (!hasView) continue;
       const ps = getOrCreatePaneState(pane.key);
+      ps.pillId = pane.pillId;
+      ps.inputBox = pane.inputBox;
       let pill = ps.pillEl;
-      if (!pill || pill.isConnected === false || pill.id !== pane.pillId) {
+      if (!pill || pill.isConnected === false || pill.id !== pane.pillId || !pane.inputBox.contains(pill)) {
         pill = document.getElementById(pane.pillId);
-        ps.pillEl = pill || null;
+        ps.pillEl = pill && pane.inputBox.contains(pill) ? pill : null;
       }
       const needsMount = !pill || !pill.isConnected || !pane.inputBox.contains(pill);
       const prevFitSig = ps.fitSig || '';
@@ -1473,19 +1991,19 @@
       }
       if (pill && paintPill(pill, payload, '')) {
         const nextFitSig = readPillShapeSig(pill).sig;
-        if (needsMount || ps.toolbarDirty || !ps.layoutSig || prevFitSig !== nextFitSig) {
+        if (needsMount || !pane.inputBox.contains(pill) || ps.toolbarDirty || !ps.layoutSig || prevFitSig !== nextFitSig) {
           pill = ensureMetricsPillForPane(pane, false, false) || pill;
           ps.pillEl = pill || null;
         }
       }
       if (isMetricsTooltipOpen(tt) && (window.__ag_tt_owner_pane || 'main') === pane.key) {
-        const res = hydrateTooltipForPane(pane.key);
+        const res = hydrateTooltipForPane(pane.key, pane);
         if (res && pill) positionMetricsTooltip(pill, res.tt, pane.inputBox);
       }
     }
 
     ensurePaneRouteObserver();
-    applyPendingWaitVisuals(panes, mainCid, hasView ? payloadCid : '', preLiveByKey);
+    applyPendingWaitVisuals(panes, primaryCid, hasView ? payloadCid : '', preLiveByKey);
   };
 
   function currentRouteKey() {
@@ -1517,51 +2035,81 @@
   checkRouteAndMountMetrics = function checkRouteAndMountMetrics() {
     emitRouteChangeIfNeeded();
     if (!MODULES.metrics) return;
-    const mainCid = extractCascadeId();
-    const panes = discoverConversationPanes(mainCid);
+    const routeCid = extractCascadeId();
+    const panes = discoverConversationPanes(routeCid);
     pruneStalePills(panes);
 
-    const watchedIds = getWatchedCascadeIds(mainCid);
-    const watchedSig = watchedIds.join(',');
-    window.__ag_watched_cascade_id = mainCid || '';
+    const primaryCid = resolvePrimaryCascadeId(panes, routeCid);
+    const watchedIds = getWatchedCascadeIds(primaryCid, panes);
+    const watchedList = watchedIds.join(',');
+    const watchedSig = watchedIds.length > 1 ? watchedIds.slice().sort().join(',') : watchedList;
+    window.__ag_watched_cascade_id = primaryCid || '';
+    const nextLastMetrics = primaryCid && metricsByCid[primaryCid] ? metricsByCid[primaryCid] : null;
+    if (window.__ag_last_metrics !== nextLastMetrics) {
+      window.__ag_last_metrics = nextLastMetrics;
+    }
     if (window.__ag_last_watched_sig !== watchedSig) {
       window.__ag_last_watched_sig = watchedSig;
       if (typeof window.__agRequestMetrics === 'function') {
-        try { window.__agRequestMetrics(watchedSig); } catch (e) {}
+        try { window.__agRequestMetrics(watchedList); } catch (e) {}
       }
     }
 
     for (let i = 0; i < panes.length; i++) {
       const pane = panes[i];
       const ps = getOrCreatePaneState(pane.key);
+      ps.pillId = pane.pillId;
+      ps.inputBox = pane.inputBox;
       if (ps.cid !== pane.cid) {
         ps.cid = pane.cid;
         ps.waitTracker = null;
-        if (pane.key === 'main') {
-          window.__ag_last_metrics = pane.cid && metricsByCid[pane.cid] ? metricsByCid[pane.cid] : null;
-        }
-        if ((window.__ag_tt_owner_pane || 'main') === pane.key) {
-          hideMetricsTooltip();
-          const tt = metricsTooltipEl();
-          if (tt) {
-            tt.__agRaw = '';
-            tt.__agView = null;
-            tt.innerHTML = '';
-          }
-        }
+        ps.layoutSig = '';
+        ps.fitSig = '';
+        ps.fitWidths = null;
+        ps.rowMode = '';
+        clearTooltipIfOwnedBy(pane.key, true);
         const pill = document.getElementById(pane.pillId);
-        if (pill) paintPill(pill, pane.cid ? metricsByCid[pane.cid] : null, '');
+        if (pill && pane.inputBox.contains(pill)) {
+          paintPill(pill, pane.cid ? metricsByCid[pane.cid] : null, '');
+        }
       }
       if (pane.cid && payloadView(metricsByCid[pane.cid])) {
-        const curPill = ps.pillEl && ps.pillEl.isConnected ? ps.pillEl : document.getElementById(pane.pillId);
+        const curPill =
+          ps.pillEl && ps.pillEl.isConnected && ps.pillEl.id === pane.pillId
+            ? ps.pillEl
+            : document.getElementById(pane.pillId);
         if (!curPill || !curPill.isConnected || !pane.inputBox.contains(curPill) || !ps.layoutSig || ps.toolbarDirty) {
-          ensureMetricsPillForPane(pane, false, false);
+          const mounted = ensureMetricsPillForPane(pane, false, false);
+          if (mounted) ps.pillEl = mounted;
         }
       }
     }
 
+    const openTt = metricsTooltipEl();
+    if (isMetricsTooltipOpen(openTt) || window.__ag_tt_pinned || window.__ag_tt_show_timer) {
+      const ownerKey =
+        isMetricsTooltipOpen(openTt) || window.__ag_tt_pinned
+          ? window.__ag_tt_owner_pane || 'main'
+          : window.__ag_tt_pending_pane || window.__ag_tt_owner_pane || 'main';
+      let ownerPane = null;
+      for (let i = 0; i < panes.length; i++) {
+        if (panes[i].key === ownerKey) {
+          ownerPane = panes[i];
+          break;
+        }
+      }
+      const ownerBox = ownerPane ? ownerPane.inputBox : null;
+      if (
+        !ownerBox ||
+        ownerBox.isConnected === false ||
+        (ownerBox.closest && ownerBox.closest('[data-split-overlaid="true"]'))
+      ) {
+        hideMetricsTooltip();
+      }
+    }
+
     ensurePaneRouteObserver();
-    applyPendingWaitVisuals(panes, mainCid);
+    applyPendingWaitVisuals(panes, primaryCid);
   };
 
   window.__ag_on_route_change = checkRouteAndMountMetrics;
@@ -1619,13 +2167,18 @@
   };
   const _onEscapeKey = (e) => {
     if (!e || e.key !== 'Escape') return;
+    const tt = metricsTooltipEl();
+    const isVisibleOrPinned = Boolean(window.__ag_tt_pinned || isMetricsTooltipOpen(tt));
     if (
-      !window.__ag_tt_pinned &&
+      !isVisibleOrPinned &&
       !window.__ag_tt_show_timer &&
-      !window.__ag_tt_hide_timer &&
-      !isMetricsTooltipOpen(metricsTooltipEl())
+      !window.__ag_tt_hide_timer
     ) {
       return;
+    }
+    if (isVisibleOrPinned) {
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      if (typeof e.stopPropagation === 'function') e.stopPropagation();
     }
     _closeMetricsTooltip();
   };
@@ -1646,7 +2199,8 @@
   };
 
   window.__ag_tt_pinned = false;
-  window.__ag_tt_owner_pane = 'main';
+  window.__ag_tt_owner_pane = MODULES.metrics ? 'main' : '';
+  window.__ag_tt_pending_pane = '';
   window.__ag_last_watched_sig = '';
 
   window.addEventListener('popstate', _onPopState);
@@ -1664,11 +2218,17 @@
     }, 5000);
     syncLiveProbeTimer();
   } else {
+    window.__ag_watched_cascade_id = '';
+    window.__ag_last_watched_sig = '';
+    window.__ag_tt_owner_pane = '';
+    window.__ag_last_metrics = null;
     try {
       const tt = metricsTooltipEl();
       if (tt) tt.remove();
       document.querySelectorAll('.ag-live-metrics-pill').forEach((el) => el.remove());
       document.querySelectorAll('[data-ag-row-mode]').forEach((el) => el.removeAttribute('data-ag-row-mode'));
+      const measureHost = document.getElementById(PILL_MEASURE_HOST_ID);
+      if (measureHost) measureHost.remove();
     } catch (e) {}
   }
 
@@ -1695,7 +2255,12 @@
       wrappedHistoryPush = null;
       wrappedHistoryReplace = null;
     }
-    for (const staleId of ['ag-live-metrics-pill', 'ag-side-metrics-pill', 'ag-live-metrics-tooltip']) {
+    for (const staleId of [
+      'ag-live-metrics-pill',
+      'ag-side-metrics-pill',
+      'ag-floating-metrics-pill',
+      'ag-live-metrics-tooltip'
+    ]) {
       const staleEl = document.getElementById(staleId);
       if (staleEl) {
         try { staleEl.remove(); } catch (e) {}
@@ -1706,23 +2271,12 @@
       document.querySelectorAll('[data-ag-row-mode]').forEach((el) => el.removeAttribute('data-ag-row-mode'));
     } catch (e) {}
     window.__ag_tt_pinned = false;
+    window.__ag_tt_owner_pane = '';
+    window.__ag_tt_pending_pane = '';
+    window.__ag_watched_cascade_id = '';
+    window.__ag_last_watched_sig = '';
     for (const k of Object.keys(paneStates)) {
-      const ps = paneStates[k];
-      if (!ps) continue;
-      if (ps.ro) {
-        try { ps.ro.disconnect(); } catch (e) {}
-        ps.ro = null;
-      }
-      ps.roObserved = null;
-      ps.roObservedLeft = null;
-      ps.roObservedRight = null;
-      ps.pillEl = null;
-      ps.lastSnap = null;
-      ps.waitTracker = null;
-      if (ps.roRaf && typeof cancelAnimationFrame === 'function') {
-        try { cancelAnimationFrame(ps.roRaf); } catch (e) {}
-        ps.roRaf = 0;
-      }
+      teardownPaneState(paneStates[k]);
       delete paneStates[k];
     }
     if (window.__ag_pane_states === paneStates) {

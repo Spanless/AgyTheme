@@ -864,6 +864,8 @@ func TestNativeTokenAndTailwindV4Emission(t *testing.T) {
 		"--sidebar-accent",
 		"--sidebar-accent-foreground",
 		"--shell-canvas",
+		"--cta",
+		"--cta-foreground",
 	}
 	coreTailwindMirrors := []string{
 		"--background",

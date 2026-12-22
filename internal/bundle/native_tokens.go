@@ -7,14 +7,11 @@ import (
 
 // Both Antigravity documents can redeclare native tokens on body. Keep the
 // Tailwind aliases at the same scope to avoid inheriting a stale root color.
-// Only the main window needs the extra Onyx selectors.
-func nativeModeSelectors(themeID, mode string, onyx bool) string {
+// body[data-agy-theme] already covers both 2.42+ and legacy onyx builds at higher specificity.
+func nativeModeSelectors(themeID, mode string) string {
 	root := fmt.Sprintf(`html[data-ag-theme=%q]`, themeID)
 	explicit := root + fmt.Sprintf(`[data-ag-theme-mode=%q]`, mode)
 	selectors := []string{explicit, explicit + " body", explicit + " body[data-agy-theme]"}
-	if onyx {
-		selectors = append(selectors, explicit+` body[data-agy-theme][data-newux-theme="onyx"]`)
-	}
 
 	// Cover the first paint before the runtime resolves the observed mode.
 	if mode == "dark" {
@@ -24,18 +21,11 @@ func nativeModeSelectors(themeID, mode string, onyx bool) string {
 			body+`:is(body.dark, body.theme-dark, body.dark-theme)`,
 			body+`body:is([data-theme="dark"], [data-agy-theme="dark"])`,
 			body+`body[data-agy-theme]:is(.dark, .theme-dark, .dark-theme)`)
-		if onyx {
-			selectors = append(selectors, parent+` body[data-agy-theme][data-newux-theme="onyx"]`,
-				body+`body[data-agy-theme][data-newux-theme="onyx"]:is(.dark, .theme-dark, .dark-theme)`)
-		}
 	} else {
 		parent := root + `:not([data-ag-theme-mode="dark"], [data-theme="dark"], .dark, .theme-dark, .dark-theme)`
 		light := `:not(.dark, .theme-dark, .dark-theme, [data-theme="dark"], [data-agy-theme="dark"])`
 		selectors = append(selectors, parent, parent+" body"+light, parent+" body[data-agy-theme]"+light,
 			root+`:not([data-ag-theme-mode="dark"]) :is(body.light, body.theme-light)`)
-		if onyx {
-			selectors = append(selectors, parent+` body[data-agy-theme][data-newux-theme="onyx"]`+light)
-		}
 	}
 	return strings.Join(selectors, ",\n")
 }
@@ -92,6 +82,8 @@ func applyNativeTokens(decls *cssDeclList, m ModePalette, dark bool) {
 	setHostColor("--popover-foreground", ink.Foreground)
 	setHostColor("--primary", br.Primary)
 	setHostColor("--primary-foreground", br.PrimaryForeground)
+	setHostColor("--cta", br.Primary)
+	setHostColor("--cta-foreground", br.PrimaryForeground)
 	setHostColor("--secondary", s.Secondary)
 	setHostColor("--muted", s.Muted)
 	setHostColor("--accent", s.Secondary)

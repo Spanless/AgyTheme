@@ -456,7 +456,7 @@ func hostModeBlocks(themeID, mode string, m ModePalette) string {
 
 	decls.extensions(m)
 	var blocks []string
-	blocks = append(blocks, fmt.Sprintf("%s {\n%s\n}", nativeModeSelectors(themeID, mode, true), decls.join()))
+	blocks = append(blocks, fmt.Sprintf("%s {\n%s\n}", nativeModeSelectors(themeID, mode), decls.join()))
 
 	// Mirror telemetry tokens onto telemetry element scopes so they override 30-telemetry.css element-level defaults.
 	blocks = append(blocks, fmt.Sprintf("%s {\n%s\n}", telemetryScopeSelectors(themeID, mode), telDecls.join()))
