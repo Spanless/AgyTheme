@@ -15,13 +15,22 @@
       { key: 'resp', label: '正文输出', colorVar: '--st-tt-resp' }
     ];
 
+    const LIVE_POLL_MS = 2500;
+
     const state = {
       mounted: false,
       loading: false,
       refreshing: false,
+      manualRefreshing: false,
+      queuedManual: false,
       error: '',
       data: null,
+      cursor: '',
+      reqSeq: 0,
       loadedAt: 0,
+      pollTimer: 0,
+      chartDragging: false,
+      pendingRender: false,
       period: '30d',
       customStart: '',
       customEnd: '',
@@ -565,6 +574,14 @@
       return svg;
     }
 
+    function isDataStale(maxAgeMs) {
+      if (!state.data) return true;
+      const now = new Date();
+      if (toIsoDate(now) !== state.data.todayIso) return true;
+      if (typeof state.data.currentHour === 'number' && now.getHours() !== state.data.currentHour) return true;
+      return Date.now() - state.loadedAt >= maxAgeMs;
+    }
+
     function setPeriod(nextPeriod) {
       state.period = nextPeriod;
       if (nextPeriod !== 'custom') {
@@ -576,6 +593,9 @@
       if (ui.rangePop) ui.rangePop.hidden = true;
       syncPeriodUi();
       render();
+      if (mcpConnected && state.data && isDataStale(2000)) {
+        loadStats(true);
+      }
     }
 
     function syncPeriodUi() {
@@ -608,6 +628,9 @@
       if (ui.rangePop) ui.rangePop.hidden = true;
       syncPeriodUi();
       render();
+      if (mcpConnected && state.data && isDataStale(2000)) {
+        loadStats(true);
+      }
     }
 
     function renderKPIs(totals, prevTotals, compare) {
@@ -1111,6 +1134,7 @@
         if (e.pointerType === 'touch' || e.button !== 0 || count < 4) return;
         const idx = idxFromEvent(e);
         drag = { from: idx, to: idx };
+        state.chartDragging = true;
         if (typeof ui.chartWrap.setPointerCapture === 'function') {
           try { ui.chartWrap.setPointerCapture(e.pointerId); } catch (err) {}
         }
@@ -1248,19 +1272,27 @@
         tt.style.top = Math.round(top) + 'px';
       };
 
-      ui.chartWrap.onpointerup = () => {
+      const finishDrag = (applyZoom) => {
         if (!drag) return;
         const s = Math.min(drag.from, drag.to);
         const eIdx = Math.max(drag.from, drag.to);
         drag = null;
-        if (eIdx - s >= 2) {
+        state.chartDragging = false;
+        if (applyZoom && eIdx - s >= 2) {
           const base = activeZoom ? activeZoom.start : 0;
           state.zoom = { key: periodKey, start: base + s, end: base + eIdx };
+          state.pendingRender = false;
+          render();
+        } else if (state.pendingRender) {
+          state.pendingRender = false;
           render();
         } else {
           clearChildren(overlay);
         }
       };
+
+      ui.chartWrap.onpointerup = () => finishDrag(true);
+      ui.chartWrap.onpointercancel = () => finishDrag(false);
 
       ui.chartWrap.onpointerleave = () => {
         if (!drag) {
@@ -1758,28 +1790,36 @@
       tip.style.top = Math.round(top) + 'px';
     }
 
+    function syncRefreshControls() {
+      if (!state.mounted) return;
+      const catWarn = state.data && state.data.catalog && state.data.catalog.warning ? state.data.catalog.warning : '';
+      const noticeMsg = state.error || catWarn;
+      if (ui.errBanner && ui.errText) {
+        if (noticeMsg) {
+          ui.errBanner.hidden = false;
+          ui.errText.textContent = noticeMsg;
+        } else {
+          ui.errBanner.hidden = true;
+        }
+      }
+      const busyVisible = state.loading || state.manualRefreshing;
+      if (ui.refreshIco) {
+        ui.refreshIco.classList.toggle('is-spin', busyVisible);
+      }
+      if (ui.refreshBtn) {
+        ui.refreshBtn.disabled = busyVisible;
+      }
+    }
+
     function render() {
       if (!state.mounted) return;
+      state.chartDragging = false;
+      state.pendingRender = false;
       hideFloatingTips();
       const hasData = Boolean(state.data);
       ui.skelBox.hidden = !(state.loading && !hasData);
       ui.contentBox.hidden = !hasData;
-
-      const catWarn = state.data && state.data.catalog && state.data.catalog.warning ? state.data.catalog.warning : '';
-      const noticeMsg = state.error || catWarn;
-      if (noticeMsg) {
-        ui.errBanner.hidden = false;
-        ui.errText.textContent = noticeMsg;
-      } else {
-        ui.errBanner.hidden = true;
-      }
-
-      if (ui.refreshIco) {
-        ui.refreshIco.classList.toggle('is-spin', state.refreshing || state.loading);
-      }
-      if (ui.refreshBtn) {
-        ui.refreshBtn.disabled = state.refreshing || state.loading;
-      }
+      syncRefreshControls();
 
       if (!hasData) return;
 
@@ -1812,32 +1852,105 @@
       renderTrendChart(resolved.series, mainSum.models, resolved.hourly, periodKey);
     }
 
+    function startLivePoll() {
+      if (state.pollTimer || st.disposed || !state.mounted || st.tab !== 'stats' || document.hidden) return;
+      state.pollTimer = setInterval(() => {
+        if (st.disposed || !state.mounted || st.tab !== 'stats' || document.hidden) {
+          stopLivePoll();
+          return;
+        }
+        if (mcpConnected) {
+          loadStats(true);
+        }
+      }, LIVE_POLL_MS);
+    }
+
+    function stopLivePoll() {
+      if (state.pollTimer) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = 0;
+      }
+    }
+
     function loadStats(silent) {
-      if (state.refreshing) return;
+      if (st.disposed || !mcpConnected) return;
+      if (state.refreshing) {
+        if (!silent) {
+          state.queuedManual = true;
+          state.manualRefreshing = true;
+          state.error = '';
+          syncRefreshControls();
+        }
+        return;
+      }
       const initial = !state.data;
+      const isSilent = Boolean(silent) && !initial;
       if (initial) state.loading = true;
       state.refreshing = true;
-      if (!silent) state.error = '';
-      render();
+      if (!isSilent) {
+        state.manualRefreshing = true;
+        state.error = '';
+      }
+      if (initial) {
+        render();
+      } else if (!isSilent) {
+        syncRefreshControls();
+      }
 
-      callBackend('studio_token_stats', { mode: 'incremental' })
+      const args = { mode: 'incremental' };
+      if (isSilent && state.cursor) {
+        args.cursor = state.cursor;
+      }
+      const seq = ++state.reqSeq;
+
+      callBackend('studio_token_stats', args)
         .then((res) => {
-          state.data = res;
+          if (st.disposed || seq !== state.reqSeq) return;
           state.loadedAt = Date.now();
+          const prevErr = state.error;
           state.error = '';
-          if (!silent && !initial) {
+          if (res && res.unchanged === true) {
+            if (typeof res.cursor === 'string' && res.cursor) {
+              state.cursor = res.cursor;
+            }
+            if (prevErr) syncRefreshControls();
+            return;
+          }
+          if (res && typeof res === 'object') {
+            state.data = res;
+            state.cursor = typeof res.cursor === 'string' ? res.cursor : '';
+          }
+          if (!isSilent && !initial) {
             showToast('统计已刷新', false);
+          }
+          if (isSilent && state.chartDragging) {
+            state.pendingRender = true;
+          } else {
+            render();
           }
         })
         .catch((err) => {
+          if (st.disposed || seq !== state.reqSeq) return;
           const msg = (err && err.message) || '加载统计数据失败';
-          state.error = msg;
-          if (!silent) showToast(msg, true);
+          if (!isSilent || !state.data) {
+            state.error = msg;
+          }
+          if (!isSilent) showToast(msg, true);
+          if (initial || !isSilent) {
+            render();
+          } else {
+            syncRefreshControls();
+          }
         })
         .finally(() => {
           state.loading = false;
           state.refreshing = false;
-          render();
+          state.manualRefreshing = false;
+          syncRefreshControls();
+          if (state.queuedManual && !st.disposed && mcpConnected) {
+            state.queuedManual = false;
+            loadStats(false);
+          }
         });
     }
 
@@ -2362,11 +2475,18 @@
         }
         callBackend('studio_token_clear_retained', {})
           .then((res) => {
+            if (st.disposed) return;
+            state.reqSeq++;
             state.data = res;
+            state.cursor = (res && typeof res.cursor === 'string' && res.cursor) || '';
+            state.loadedAt = Date.now();
             showToast('已清除已删除对话的保留记录', false);
             render();
           })
-          .catch((err) => showToast((err && err.message) || '清除失败', true));
+          .catch((err) => {
+            if (st.disposed) return;
+            showToast((err && err.message) || '清除失败', true);
+          });
       });
       retBox.appendChild(retText);
       retBox.appendChild(retBtn);
@@ -2536,9 +2656,27 @@
       syncPeriodUi();
     }
 
+    function activateStatsView(forceCheck) {
+      if (!state.mounted || st.disposed) return;
+      if (!document.hidden && st.tab === 'stats') {
+        startLivePoll();
+      }
+      if (!state.data) {
+        if (mcpConnected) loadStats(true);
+      } else {
+        scheduleRepaint();
+        if (mcpConnected && (forceCheck || isDataStale(1500))) {
+          loadStats(true);
+        }
+      }
+    }
+
     function onVisChange() {
       if (document.hidden) {
+        stopLivePoll();
         closeAllOverlays();
+      } else if (st.tab === 'stats') {
+        activateStatsView(true);
       } else {
         scheduleRepaint();
       }
@@ -2560,17 +2698,12 @@
     return {
       mount,
       onTabActive() {
-        if (!state.mounted) return;
-        if (!state.data) {
-          loadStats(false);
-        } else {
-          scheduleRepaint();
-          if (Date.now() - state.loadedAt > 30000) {
-            loadStats(true);
-          }
-        }
+        activateStatsView(false);
       },
-      onTabInactive: closeAllOverlays,
+      onTabInactive() {
+        stopLivePoll();
+        closeAllOverlays();
+      },
       onThemeChanged: scheduleRepaint,
       onResize() {
         hideFloatingTips();
@@ -2578,11 +2711,15 @@
         scheduleRepaint();
       },
       onFocus() {
-        if (st.tab === 'stats' && state.data && Date.now() - state.loadedAt > 15000) {
-          loadStats(true);
+        if (st.tab === 'stats' && !document.hidden) {
+          startLivePoll();
+          if (state.data && isDataStale(1500)) {
+            loadStats(true);
+          }
         }
       },
       dispose() {
+        stopLivePoll();
         closeAllOverlays();
         if (state.retainedTimer) clearTimeout(state.retainedTimer);
         if (state.themeRaf && typeof cancelAnimationFrame === 'function') {

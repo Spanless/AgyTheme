@@ -3,10 +3,12 @@ package tokens
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"math"
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -44,6 +46,8 @@ type RetainedSummary struct {
 }
 
 type DashboardData struct {
+	Cursor             string            `json:"cursor,omitempty"`
+	Unchanged          bool              `json:"unchanged,omitempty"`
 	GeneratedAtMs      int64             `json:"generatedAtMs"`
 	TodayISO           string            `json:"todayIso"`
 	CurrentHour        int               `json:"currentHour"`
@@ -157,6 +161,12 @@ func (s *Service) ensureReadyLocked() (*store, *Registry, error) {
 	return s.store, reg, nil
 }
 
+func (s *Service) dashboardCursorLocked(dataSeq uint64, now time.Time, reg *Registry) string {
+	regState := opaqueHash(reg.Fingerprint() + "\x00" + reg.warning + "\x00" + reg.updatedAt + "\x00" + strconv.Itoa(len(reg.overridden)))
+	return fmt.Sprintf("v1:%d:%s:%d:%s:%d:%d",
+		dataSeq, now.Format("2006-01-02"), now.Hour(), regState, s.lastWarnings, s.lastScanned)
+}
+
 func (s *Service) ClearRetained() (*DashboardData, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -171,6 +181,10 @@ func (s *Service) ClearRetained() (*DashboardData, error) {
 }
 
 func (s *Service) Dashboard(mode string) (*DashboardData, error) {
+	return s.DashboardSince(mode, "")
+}
+
+func (s *Service) DashboardSince(mode, knownCursor string) (*DashboardData, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -178,37 +192,58 @@ func (s *Service) Dashboard(mode string) (*DashboardData, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := st.syncMetadata(reg, s.location()); err != nil {
+	metaMutated, err := st.syncMetadata(reg, s.location())
+	if err != nil {
 		return nil, err
 	}
 	norm := strings.ToLower(strings.TrimSpace(mode))
 	shouldScan := norm != "cached" || !s.hasScanned
+	scanMutated := false
 	if shouldScan {
 		full := norm == "full"
-		scanned, warnings, scanErr := s.scanLocked(st, reg, full)
+		scanned, warnings, mutated, scanErr := s.scanLocked(st, reg, full)
 		if scanErr != nil {
 			return nil, scanErr
 		}
 		s.hasScanned = true
 		s.lastScanned = scanned
 		s.lastWarnings = warnings
+		scanMutated = mutated
+	}
+	dataSeq, err := st.getDataSeq()
+	if err != nil {
+		return nil, err
+	}
+	now := s.nowFn().In(s.location())
+	curCursor := s.dashboardCursorLocked(dataSeq, now, reg)
+	if norm != "full" && s.hasScanned && !metaMutated && !scanMutated && knownCursor != "" && knownCursor == curCursor {
+		return &DashboardData{
+			Cursor:        curCursor,
+			Unchanged:     true,
+			GeneratedAtMs: now.UnixMilli(),
+			TodayISO:      now.Format("2006-01-02"),
+			CurrentHour:   now.Hour(),
+			ScanWarnings:  s.lastWarnings,
+			ScannedItems:  s.lastScanned,
+		}, nil
 	}
 	return s.queryDashboardLocked(st, reg)
 }
 
-func (s *Service) scanLocked(st *store, reg *Registry, full bool) (scanned int, warnings int, err error) {
+func (s *Service) scanLocked(st *store, reg *Registry, full bool) (scanned int, warnings int, mutated bool, err error) {
 	discovered, err := discoverAntigravityDBs(s.roots())
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, false, err
 	}
 	stored, err := st.listItems()
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, false, err
 	}
 
 	type readJob struct {
 		db         discoveredDB
 		checkpoint *string
+		wasMissing bool
 	}
 	seen := make(map[string]bool, len(discovered))
 	var write batchWrite
@@ -228,7 +263,7 @@ func (s *Service) scanLocked(st *store, reg *Registry, full bool) (scanned int, 
 		if reusable {
 			cp = prev.Checkpoint
 		}
-		pending = append(pending, readJob{db: item, checkpoint: cp})
+		pending = append(pending, readJob{db: item, checkpoint: cp, wasMissing: known && prev.Missing})
 	}
 	for key, prev := range stored {
 		if !prev.Missing && !seen[key] {
@@ -259,6 +294,7 @@ func (s *Service) scanLocked(st *store, reg *Registry, full bool) (scanned int, 
 				Fingerprint: job.db.Fingerprint,
 				Checkpoint:  read.Checkpoint,
 				Appended:    read.Appended,
+				WasMissing:  job.wasMissing,
 				Events:      prepareEventRows(job.db.Key, read.Events, reg, loc),
 			},
 		}
@@ -277,10 +313,11 @@ func (s *Service) scanLocked(st *store, reg *Registry, full bool) (scanned int, 
 	nowMs := s.nowFn().UnixMilli()
 	if !write.empty() {
 		if err := st.applyBatch(write, nowMs, timezoneSignature(loc), reg.Fingerprint()); err != nil {
-			return 0, warnings, err
+			return 0, warnings, false, err
 		}
+		mutated = true
 	}
-	return len(discovered), warnings, nil
+	return len(discovered), warnings, mutated, nil
 }
 
 func runBoundedPool(n, workers int, fn func(int)) {
@@ -327,6 +364,7 @@ func (s *Service) queryDashboardLocked(st *store, reg *Registry) (*DashboardData
 	todayPrefix := todayISO + "T"
 
 	var (
+		dataSeq        uint64
 		dailyRows      []rollupRecord
 		hourlyRows     []rollupRecord
 		dailySessions  map[string]uint64
@@ -339,6 +377,9 @@ func (s *Service) queryDashboardLocked(st *store, reg *Registry) (*DashboardData
 	day30 := now.AddDate(0, 0, -29).Format("2006-01-02")
 	if err := st.readSnapshot(func(tx *sql.Tx) error {
 		var err error
+		if dataSeq, err = queryDataSeqTx(tx); err != nil {
+			return err
+		}
 		if dailyRows, err = queryRollupTable(tx, "token_daily_rollups", "day", ""); err != nil {
 			return err
 		}
@@ -373,6 +414,7 @@ func (s *Service) queryDashboardLocked(st *store, reg *Registry) (*DashboardData
 	}
 
 	return &DashboardData{
+		Cursor:             s.dashboardCursorLocked(dataSeq, now, reg),
 		GeneratedAtMs:      now.UnixMilli(),
 		TodayISO:           todayISO,
 		CurrentHour:        now.Hour(),

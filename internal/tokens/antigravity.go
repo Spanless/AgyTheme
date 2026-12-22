@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash/fnv"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -74,8 +76,8 @@ func defaultAntigravityRoots() []string {
 		return nil
 	}
 	base := filepath.Join(home, ".gemini")
-	roots := make([]string, 0, 3)
-	for _, name := range []string{"antigravity", "antigravity-cli", "antigravity-ide"} {
+	roots := make([]string, 0, 4)
+	for _, name := range []string{"antigravity", "antigravity-insiders", "antigravity-cli", "antigravity-ide"} {
 		roots = append(roots, filepath.Join(base, name, "conversations"))
 	}
 	return roots
@@ -189,12 +191,49 @@ func discoverAntigravityDBs(roots []string) ([]discoveredDB, error) {
 	return out, nil
 }
 
-// Include companion -wal metadata so active WAL writes invalidate fingerprints before checkpointing.
+func readFileHeaderPrefix(path string, buf []byte) int {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+	n, err := io.ReadFull(f, buf)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return 0
+	}
+	return n
+}
+
+func walHeaderDigest(path string) (uint64, bool) {
+	var walHdr [32]byte
+	var shmHdr [48]byte
+	nWal := readFileHeaderPrefix(path+"-wal", walHdr[:])
+	nShm := readFileHeaderPrefix(path+"-shm", shmHdr[:])
+	if nWal == 0 && nShm == 0 {
+		return 0, false
+	}
+	h := fnv.New64a()
+	if nWal > 0 {
+		_, _ = h.Write(walHdr[:nWal])
+	}
+	_, _ = h.Write([]byte{0xff})
+	if nShm > 0 {
+		_, _ = h.Write(shmHdr[:nShm])
+	}
+	return h.Sum64(), true
+}
+
+// Include non-empty companion -wal metadata plus WAL/SHM commit headers so active WAL writes
+// (including sub-millisecond commits and wrapped pre-allocated WAL frames) invalidate fingerprints
+// immediately while ignoring empty 0-byte orphan -wal files.
 func dbFingerprint(path string, mainInfo os.FileInfo) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "db:%d:%d", mainInfo.Size(), mainInfo.ModTime().UnixNano())
-	if walInfo, err := os.Stat(path + "-wal"); err == nil && walInfo.Mode().IsRegular() {
+	if walInfo, err := os.Stat(path + "-wal"); err == nil && walInfo.Mode().IsRegular() && walInfo.Size() > 0 {
 		fmt.Fprintf(&b, "|wal:%d:%d", walInfo.Size(), walInfo.ModTime().UnixNano())
+		if sig, ok := walHeaderDigest(path); ok {
+			fmt.Fprintf(&b, ":%x", sig)
+		}
 	}
 	return b.String()
 }
@@ -273,27 +312,43 @@ func protoBytesToString(data []byte) (string, bool) {
 }
 
 type parsedGeneration struct {
-	model      string
-	responseID *string
-	stepID     *string
-	usage      Totals
+	model       string
+	responseID  *string
+	stepID      *string
+	stepIndices []int64
+	usage       Totals
 }
 
 func parseGenMetadata(blob []byte) (parsedGeneration, bool) {
 	var chat, stepRaw []byte
+	var stepIndices []int64
 	hasChat, hasStep := false, false
-	visitProto(blob, func(number uint32, wire byte, _ uint64, raw []byte) bool {
-		if wire == 2 {
-			if number == 1 && !hasChat {
-				chat, hasChat = raw, true
-			} else if number == 4 && !hasStep {
-				stepRaw, hasStep = raw, true
+	visitProto(blob, func(number uint32, wire byte, v uint64, raw []byte) bool {
+		switch {
+		case wire == 2 && number == 1 && !hasChat:
+			chat, hasChat = raw, true
+		case wire == 2 && number == 4 && !hasStep:
+			stepRaw, hasStep = raw, true
+		case wire == 0 && number == 3 && v <= math.MaxInt64:
+			stepIndices = append(stepIndices, int64(v))
+		case wire == 2 && number == 3:
+			idx := 0
+			for idx < len(raw) {
+				sv, ok := readVarint(raw, &idx)
+				if !ok {
+					break
+				}
+				if sv <= math.MaxInt64 {
+					stepIndices = append(stepIndices, int64(sv))
+				}
 			}
 		}
-		return !(hasChat && hasStep)
+		return true
 	})
 	if !hasChat {
 		chat = blob
+		stepRaw, hasStep = nil, false
+		stepIndices = nil
 	}
 
 	var usageBytes, model21, model19 []byte
@@ -381,7 +436,8 @@ func parseGenMetadata(blob []byte) (parsedGeneration, bool) {
 	}
 
 	g := parsedGeneration{
-		model: model,
+		model:       model,
+		stepIndices: stepIndices,
 		usage: Totals{
 			InputTokens:           input,
 			CachedInputTokens:     cacheRead,
@@ -445,8 +501,10 @@ func trajectoryCreatedMs(conn *sql.DB) (int64, bool) {
 type stepTimeIndex struct {
 	hasTable   bool
 	hasExact   bool
+	latestMs   int64
 	byResponse map[string]int64
 	byGenIdx   map[int64]int64
+	byStepIdx  map[int64]int64
 	byGroup    map[string]int64
 }
 
@@ -462,31 +520,27 @@ func recordEarlierInt(m map[int64]int64, key int64, ms int64) {
 	}
 }
 
-// Wire mapping on steps.metadata: field 1 timestamp, 9/35 response_id, 20.3 gen_metadata.idx, 12 step group.
-func loadStepTimestamps(conn *sql.DB, neededResp map[string]struct{}, neededGenIdx map[int64]struct{}, neededGroup map[string]struct{}) (stepTimeIndex, error) {
-	out := stepTimeIndex{
-		byResponse: map[string]int64{},
-		byGenIdx:   map[int64]int64{},
-		byGroup:    map[string]int64{},
-	}
-	hasSteps, err := hasSQLiteTable(conn, "steps")
-	if err != nil {
-		return stepTimeIndex{}, err
-	}
-	if !hasSteps {
-		return out, nil
-	}
-	out.hasTable = true
-	rows, err := conn.Query("SELECT metadata FROM steps WHERE metadata IS NOT NULL")
-	if err != nil {
-		return stepTimeIndex{}, err
-	}
+func scanStepRows(
+	rows *sql.Rows,
+	hasStepIdxCol bool,
+	out *stepTimeIndex,
+	neededResp map[string]struct{},
+	neededGenIdx map[int64]struct{},
+	neededStepIdx map[int64]struct{},
+	neededGroup map[string]struct{},
+) error {
 	defer rows.Close()
-
 	for rows.Next() {
+		var stepIdx int64
 		var blob []byte
-		if err := rows.Scan(&blob); err != nil {
-			return stepTimeIndex{}, err
+		if hasStepIdxCol {
+			if err := rows.Scan(&stepIdx, &blob); err != nil {
+				return err
+			}
+		} else {
+			if err := rows.Scan(&blob); err != nil {
+				return err
+			}
 		}
 		var tsRaw, groupRaw, f35Raw, f9RespRaw []byte
 		var genIdx int64
@@ -548,6 +602,14 @@ func loadStepTimestamps(conn *sql.DB, neededResp map[string]struct{}, neededGenI
 		if !ok {
 			continue
 		}
+		if ms > out.latestMs {
+			out.latestMs = ms
+		}
+		if hasStepIdxCol {
+			if _, want := neededStepIdx[stepIdx]; want {
+				recordEarlierInt(out.byStepIdx, stepIdx, ms)
+			}
+		}
 		if hasF9Resp {
 			if id, ok := protoBytesToString(f9RespRaw); ok {
 				if _, want := neededResp[id]; want {
@@ -575,7 +637,93 @@ func loadStepTimestamps(conn *sql.DB, neededResp map[string]struct{}, neededGenI
 			}
 		}
 	}
-	if err := rows.Err(); err != nil {
+	return rows.Err()
+}
+
+type parsedGenRow struct {
+	idx int64
+	gen parsedGeneration
+}
+
+func allRowsExactlyMatched(rows []parsedGenRow, steps stepTimeIndex) bool {
+	for _, r := range rows {
+		if r.gen.responseID != nil {
+			if _, ok := steps.byResponse[*r.gen.responseID]; ok {
+				continue
+			}
+		}
+		if _, ok := steps.byGenIdx[r.idx]; ok {
+			continue
+		}
+		matchedStep := false
+		for _, sidx := range r.gen.stepIndices {
+			if _, ok := steps.byStepIdx[sidx]; ok {
+				matchedStep = true
+				break
+			}
+		}
+		if !matchedStep {
+			return false
+		}
+	}
+	return true
+}
+
+// Wire mapping on steps.metadata: field 1 timestamp, 9/35 response_id, 20.3 gen_metadata.idx, 12 step group,
+// plus primary-key join via GeneratorMetadata.step_indices (field 3) -> steps.idx.
+func loadStepTimestamps(
+	conn *sql.DB,
+	parsedRows []parsedGenRow,
+	incremental bool,
+	neededResp map[string]struct{},
+	neededGenIdx map[int64]struct{},
+	neededStepIdx map[int64]struct{},
+	neededGroup map[string]struct{},
+) (stepTimeIndex, error) {
+	out := stepTimeIndex{
+		byResponse: map[string]int64{},
+		byGenIdx:   map[int64]int64{},
+		byStepIdx:  map[int64]int64{},
+		byGroup:    map[string]int64{},
+	}
+	hasSteps, err := hasSQLiteTable(conn, "steps")
+	if err != nil {
+		return stepTimeIndex{}, err
+	}
+	if !hasSteps {
+		return out, nil
+	}
+	out.hasTable = true
+
+	// Fast O(log N) tail scan on incremental polls when GeneratorMetadata provides step_indices.
+	if incremental && len(neededStepIdx) > 0 {
+		minStep := int64(math.MaxInt64)
+		for sidx := range neededStepIdx {
+			if sidx < minStep {
+				minStep = sidx
+			}
+		}
+		floorIdx := max(minStep-16, 0)
+		if rows, qerr := conn.Query("SELECT idx, metadata FROM steps WHERE metadata IS NOT NULL AND idx >= ?", floorIdx); qerr == nil {
+			if serr := scanStepRows(rows, true, &out, neededResp, neededGenIdx, neededStepIdx, neededGroup); serr != nil {
+				return stepTimeIndex{}, serr
+			}
+			if allRowsExactlyMatched(parsedRows, out) {
+				return out, nil
+			}
+		}
+	}
+
+	rows, err := conn.Query("SELECT idx, metadata FROM steps WHERE metadata IS NOT NULL")
+	hasIdxCol := true
+	if err != nil {
+		hasIdxCol = false
+		rows, err = conn.Query("SELECT metadata FROM steps WHERE metadata IS NOT NULL")
+		if err != nil {
+			return stepTimeIndex{}, err
+		}
+	}
+	if err := scanStepRows(rows, hasIdxCol, &out, neededResp, neededGenIdx, neededStepIdx, neededGroup); err != nil {
 		return stepTimeIndex{}, err
 	}
 	return out, nil
@@ -591,10 +739,13 @@ func hasSQLiteTable(conn *sql.DB, name string) (bool, error) {
 }
 
 type agCheckpoint struct {
-	maxIdx     int64
-	count      int64
-	sumBytes   int64
-	unresolved bool
+	maxIdx       int64
+	count        int64
+	sumBytes     int64
+	settledCount int64
+	settledBytes int64
+	unresolved   bool
+	tailTag      string
 }
 
 func (c agCheckpoint) encode() string {
@@ -602,7 +753,11 @@ func (c agCheckpoint) encode() string {
 	if c.unresolved {
 		u = 1
 	}
-	return fmt.Sprintf("v1:%d:%d:%d:%d", c.maxIdx, c.count, c.sumBytes, u)
+	tag := c.tailTag
+	if tag == "" {
+		tag = "-"
+	}
+	return fmt.Sprintf("v2:%d:%d:%d:%d:%d:%d:%s", c.maxIdx, c.count, c.sumBytes, c.settledCount, c.settledBytes, u, tag)
 }
 
 func parseAGCheckpoint(raw *string) (agCheckpoint, bool) {
@@ -610,17 +765,35 @@ func parseAGCheckpoint(raw *string) (agCheckpoint, bool) {
 		return agCheckpoint{}, false
 	}
 	parts := strings.Split(*raw, ":")
-	if len(parts) != 5 || parts[0] != "v1" {
+	if len(parts) != 8 || parts[0] != "v2" || parts[7] == "" {
 		return agCheckpoint{}, false
 	}
 	maxIdx, e1 := strconv.ParseInt(parts[1], 10, 64)
 	count, e2 := strconv.ParseInt(parts[2], 10, 64)
 	sumBytes, e3 := strconv.ParseInt(parts[3], 10, 64)
-	u, e4 := strconv.Atoi(parts[4])
-	if e1 != nil || e2 != nil || e3 != nil || e4 != nil || (u != 0 && u != 1) {
+	settledCount, e4 := strconv.ParseInt(parts[4], 10, 64)
+	settledBytes, e5 := strconv.ParseInt(parts[5], 10, 64)
+	u, e6 := strconv.Atoi(parts[6])
+	if e1 != nil || e2 != nil || e3 != nil || e4 != nil || e5 != nil || e6 != nil || (u != 0 && u != 1) {
 		return agCheckpoint{}, false
 	}
-	return agCheckpoint{maxIdx: maxIdx, count: count, sumBytes: sumBytes, unresolved: u == 1}, true
+	return agCheckpoint{
+		maxIdx:       maxIdx,
+		count:        count,
+		sumBytes:     sumBytes,
+		settledCount: settledCount,
+		settledBytes: settledBytes,
+		unresolved:   u == 1,
+		tailTag:      parts[7],
+	}, true
+}
+
+func activeWalModifiedMs(path string) (int64, bool) {
+	walInfo, err := os.Stat(path + "-wal")
+	if err != nil || !walInfo.Mode().IsRegular() || walInfo.Size() <= 0 {
+		return 0, false
+	}
+	return walInfo.ModTime().UnixMilli(), true
 }
 
 func fileModifiedMs(path string) (int64, bool) {
@@ -629,10 +802,8 @@ func fileModifiedMs(path string) (int64, bool) {
 		return 0, false
 	}
 	ms := info.ModTime().UnixMilli()
-	if walInfo, werr := os.Stat(path + "-wal"); werr == nil && walInfo.Mode().IsRegular() {
-		if walMs := walInfo.ModTime().UnixMilli(); walMs > ms {
-			ms = walMs
-		}
+	if walMs, ok := activeWalModifiedMs(path); ok && walMs > ms {
+		ms = walMs
 	}
 	return ms, true
 }
@@ -653,43 +824,62 @@ func readAntigravityDB(path string, checkpoint *string) (itemReadResult, error) 
 		return itemReadResult{}, nil
 	}
 
-	var maxIdx, count, sumBytes int64
-	if err := conn.QueryRow(`SELECT COALESCE(MAX(idx), -1), COUNT(*), COALESCE(SUM(octet_length(data)), 0)
-		FROM gen_metadata WHERE data IS NOT NULL`).Scan(&maxIdx, &count, &sumBytes); err != nil {
+	prev, hasPrev := parseAGCheckpoint(checkpoint)
+	prevMax := int64(-1)
+	if hasPrev {
+		prevMax = prev.maxIdx
+	}
+
+	// Compute current total summary, settled prefix summary (idx < maxIdx, immune to Antigravity's
+	// tail-row prompt compaction when row maxIdx+1 is appended), and previous settled prefix in one pass.
+	var maxIdx, count, sumBytes, settledCount, settledBytes, prefixCount, prefixBytes int64
+	if err := conn.QueryRow(`
+		WITH m AS (SELECT COALESCE(MAX(idx), -1) AS max_idx FROM gen_metadata WHERE data IS NOT NULL)
+		SELECT
+			m.max_idx,
+			COUNT(g.idx),
+			COALESCE(SUM(octet_length(g.data)), 0),
+			COALESCE(SUM(CASE WHEN g.idx < m.max_idx THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN g.idx < m.max_idx THEN octet_length(g.data) ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN g.idx < ?1 THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN g.idx < ?1 THEN octet_length(g.data) ELSE 0 END), 0)
+		FROM m
+		LEFT JOIN gen_metadata g ON g.data IS NOT NULL`, prevMax).Scan(
+		&maxIdx, &count, &sumBytes, &settledCount, &settledBytes, &prefixCount, &prefixBytes,
+	); err != nil {
 		return itemReadResult{}, failed
 	}
 
-	prev, hasPrev := parseAGCheckpoint(checkpoint)
+	nextCP := agCheckpoint{
+		maxIdx:       maxIdx,
+		count:        count,
+		sumBytes:     sumBytes,
+		settledCount: settledCount,
+		settledBytes: settledBytes,
+	}
+
 	if hasPrev && !prev.unresolved {
-		if maxIdx == prev.maxIdx && count == prev.count && sumBytes == prev.sumBytes {
+		if maxIdx < 0 && prev.maxIdx < 0 && count == 0 && sumBytes == 0 {
 			next := prev.encode()
 			return itemReadResult{Checkpoint: &next, Appended: true}, nil
 		}
-		if count > prev.count && maxIdx > prev.maxIdx && sumBytes >= prev.sumBytes {
-			var prefixCount, prefixBytes int64
-			if err := conn.QueryRow(`SELECT COUNT(*), COALESCE(SUM(octet_length(data)), 0)
-				FROM gen_metadata WHERE data IS NOT NULL AND idx <= ?`, prev.maxIdx).Scan(&prefixCount, &prefixBytes); err == nil &&
-				prefixCount == prev.count && prefixBytes == prev.sumBytes {
-				return readAntigravityRows(conn, path, &prev.maxIdx, agCheckpoint{
-					maxIdx: maxIdx, count: count, sumBytes: sumBytes,
-				})
-			}
+		if prev.maxIdx >= 0 && maxIdx >= prev.maxIdx && count >= prev.settledCount+1 &&
+			prefixCount == prev.settledCount && prefixBytes == prev.settledBytes {
+			return readAntigravityRows(conn, path, &prev.maxIdx, nextCP, prev.tailTag)
 		}
 	}
 
-	return readAntigravityRows(conn, path, nil, agCheckpoint{
-		maxIdx: maxIdx, count: count, sumBytes: sumBytes,
-	})
+	return readAntigravityRows(conn, path, nil, nextCP, "")
 }
 
-func readAntigravityRows(conn *sql.DB, path string, afterIdx *int64, nextCP agCheckpoint) (itemReadResult, error) {
+func readAntigravityRows(conn *sql.DB, path string, startIdx *int64, nextCP agCheckpoint, prevTailTag string) (itemReadResult, error) {
 	failed := errors.New("failed to read Antigravity conversation database")
 	var (
 		rows *sql.Rows
 		err  error
 	)
-	if afterIdx != nil {
-		rows, err = conn.Query("SELECT idx, data FROM gen_metadata WHERE data IS NOT NULL AND idx > ? ORDER BY idx ASC", *afterIdx)
+	if startIdx != nil {
+		rows, err = conn.Query("SELECT idx, data FROM gen_metadata WHERE data IS NOT NULL AND idx >= ? ORDER BY idx ASC", *startIdx)
 	} else {
 		rows, err = conn.Query("SELECT idx, data FROM gen_metadata WHERE data IS NOT NULL ORDER BY idx ASC")
 	}
@@ -698,13 +888,10 @@ func readAntigravityRows(conn *sql.DB, path string, afterIdx *int64, nextCP agCh
 	}
 	defer rows.Close()
 
-	type parsedRow struct {
-		idx int64
-		gen parsedGeneration
-	}
-	var parsedRows []parsedRow
+	var parsedRows []parsedGenRow
 	neededResp := map[string]struct{}{}
 	neededGenIdx := map[int64]struct{}{}
+	neededStepIdx := map[int64]struct{}{}
 	neededGroup := map[string]struct{}{}
 
 	for rows.Next() {
@@ -717,8 +904,11 @@ func readAntigravityRows(conn *sql.DB, path string, afterIdx *int64, nextCP agCh
 		if !ok {
 			continue
 		}
-		parsedRows = append(parsedRows, parsedRow{idx: idx, gen: parsed})
+		parsedRows = append(parsedRows, parsedGenRow{idx: idx, gen: parsed})
 		neededGenIdx[idx] = struct{}{}
+		for _, sidx := range parsed.stepIndices {
+			neededStepIdx[sidx] = struct{}{}
+		}
 		if parsed.responseID != nil {
 			neededResp[*parsed.responseID] = struct{}{}
 		}
@@ -733,7 +923,7 @@ func readAntigravityRows(conn *sql.DB, path string, afterIdx *int64, nextCP agCh
 
 	var steps stepTimeIndex
 	if len(parsedRows) > 0 {
-		steps, err = loadStepTimestamps(conn, neededResp, neededGenIdx, neededGroup)
+		steps, err = loadStepTimestamps(conn, parsedRows, startIdx != nil, neededResp, neededGenIdx, neededStepIdx, neededGroup)
 		if err != nil {
 			return itemReadResult{}, failed
 		}
@@ -753,9 +943,14 @@ func readAntigravityRows(conn *sql.DB, path string, afterIdx *int64, nextCP agCh
 		return defaultMs, hasDefault
 	}
 
+	activeWalMs, hasActiveWal := activeWalModifiedMs(path)
 	pathHash := opaqueHash(path)
 	events := make([]scannedEvent, 0, len(parsedRows))
 	unresolved := false
+	startTag := "-"
+	nextCP.tailTag = "-"
+	var lastKnownMs int64
+
 	for _, r := range parsedRows {
 		parsed := r.gen
 		var occurred int64
@@ -770,16 +965,36 @@ func readAntigravityRows(conn *sql.DB, path string, afterIdx *int64, nextCP agCh
 				occurred, known, exact = ms, true, true
 			}
 		}
+		if !known && len(parsed.stepIndices) > 0 {
+			for _, sidx := range parsed.stepIndices {
+				if ms, ok := steps.byStepIdx[sidx]; ok && (!known || ms < occurred) {
+					occurred, known, exact = ms, true, true
+				}
+			}
+		}
 		if !known && parsed.stepID != nil {
 			if ms, ok := steps.byGroup[*parsed.stepID]; ok {
 				occurred, known = ms, true
 			}
 		}
-		if steps.hasTable && ((!exact && steps.hasExact) || (!known && (parsed.stepID != nil || parsed.responseID != nil))) {
+		if (steps.hasTable && (!known || (!exact && steps.hasExact))) || (r.idx == nextCP.maxIdx && parsed.responseID == nil) {
 			unresolved = true
 		}
+		if known && occurred > lastKnownMs {
+			lastKnownMs = occurred
+		}
 		if !known {
-			occurred, known = loadDefault()
+			// On resumed multi-day conversations, never backdate new tail generations behind
+			// already-recorded steps/generations or an actively written WAL onto day-1 trajectoryCreatedMs.
+			bestRecent := max(lastKnownMs, steps.latestMs)
+			if bestRecent > 0 && hasActiveWal && activeWalMs > bestRecent {
+				bestRecent = activeWalMs
+			}
+			if bestRecent > 0 {
+				occurred, known = bestRecent, true
+			} else {
+				occurred, known = loadDefault()
+			}
 		}
 		if !known {
 			continue
@@ -787,6 +1002,13 @@ func readAntigravityRows(conn *sql.DB, path string, afterIdx *int64, nextCP agCh
 		key := fmt.Sprintf("idx-%s-%d", pathHash, r.idx)
 		if parsed.responseID != nil {
 			key = "response-" + *parsed.responseID
+		}
+		tag := opaqueHash(key)
+		if startIdx != nil && r.idx == *startIdx {
+			startTag = tag
+		}
+		if r.idx == nextCP.maxIdx {
+			nextCP.tailTag = tag
 		}
 		events = append(events, scannedEvent{
 			Key:          key,
@@ -796,11 +1018,15 @@ func readAntigravityRows(conn *sql.DB, path string, afterIdx *int64, nextCP agCh
 			EventCount:   1,
 		})
 	}
+	if startIdx != nil && startTag != prevTailTag {
+		nextCP.tailTag = ""
+		return readAntigravityRows(conn, path, nil, nextCP, "")
+	}
 	nextCP.unresolved = unresolved
 	encoded := nextCP.encode()
 	return itemReadResult{
 		Events:     events,
 		Checkpoint: &encoded,
-		Appended:   afterIdx != nil,
+		Appended:   startIdx != nil,
 	}, nil
 }

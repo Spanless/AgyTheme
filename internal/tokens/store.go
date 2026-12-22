@@ -6,11 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
 
-const currentSchemaVersion = 1
+const (
+	currentSchemaVersion        = 2
+	maxIncrementalEventKeyBatch = 512
+)
 
 const schemaV1SQL = `
 CREATE TABLE IF NOT EXISTS token_meta (
@@ -54,6 +58,9 @@ CREATE INDEX IF NOT EXISTS idx_token_events_key
 
 CREATE INDEX IF NOT EXISTS idx_token_events_counted
 	ON token_events (counted, day, canonical_model);
+
+CREATE INDEX IF NOT EXISTS idx_token_events_counted_hour
+	ON token_events (counted, hour, canonical_model);
 
 CREATE TABLE IF NOT EXISTS token_daily_rollups (
 	day                     TEXT NOT NULL,
@@ -119,6 +126,7 @@ type itemWrite struct {
 	Fingerprint string
 	Checkpoint  *string
 	Appended    bool
+	WasMissing  bool
 	Events      []eventRow
 }
 
@@ -157,8 +165,15 @@ func initStoreSchema(conn *sql.DB) error {
 		return nil
 	}
 	return withTx(conn, func(tx *sql.Tx) error {
-		if _, err := tx.Exec(schemaV1SQL); err != nil {
-			return err
+		if ver < 1 {
+			if _, err := tx.Exec(schemaV1SQL); err != nil {
+				return err
+			}
+		} else if ver < 2 {
+			if _, err := tx.Exec(`CREATE INDEX IF NOT EXISTS idx_token_events_counted_hour
+				ON token_events (counted, hour, canonical_model)`); err != nil {
+				return err
+			}
 		}
 		_, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", currentSchemaVersion))
 		return err
@@ -216,6 +231,45 @@ func (s *store) getMeta(key string) (string, error) {
 		return "", nil
 	}
 	return val, err
+}
+
+func parseDataSeq(raw string) uint64 {
+	if raw == "" {
+		return 1
+	}
+	v, err := strconv.ParseUint(raw, 10, 64)
+	if err != nil || v == 0 {
+		return 1
+	}
+	return v
+}
+
+func (s *store) getDataSeq() (uint64, error) {
+	raw, err := s.getMeta("data_seq")
+	if err != nil {
+		return 0, err
+	}
+	return parseDataSeq(raw), nil
+}
+
+func queryDataSeqTx(tx *sql.Tx) (uint64, error) {
+	var raw string
+	err := tx.QueryRow("SELECT value FROM token_meta WHERE key = 'data_seq'").Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 1, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return parseDataSeq(raw), nil
+}
+
+func bumpDataSeqTx(tx *sql.Tx) error {
+	cur, err := queryDataSeqTx(tx)
+	if err != nil {
+		return err
+	}
+	return setMetaTx(tx, "data_seq", strconv.FormatUint(satAdd(cur, 1), 10))
 }
 
 func signedI64(v uint64) int64 {
@@ -296,6 +350,75 @@ func (s *store) applyBatch(write batchWrite, nowMs int64, tzSig, modelSig string
 		return nil
 	}
 	return withTx(s.conn, func(tx *sql.Tx) error {
+		affectedEventKeys := map[string]struct{}{}
+		affectedItems := map[string]struct{}{}
+		affectedDays := map[string]struct{}{}
+		affectedHours := map[string]struct{}{}
+		useIncremental := true
+
+		collectItemEvents := func(itemKey string) error {
+			affectedItems[itemKey] = struct{}{}
+			if !useIncremental {
+				return nil
+			}
+			rows, err := tx.Query("SELECT event_key FROM token_events WHERE item_key = ?", itemKey)
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var ek string
+				if err := rows.Scan(&ek); err != nil {
+					return err
+				}
+				affectedEventKeys[ek] = struct{}{}
+				if len(affectedEventKeys) > maxIncrementalEventKeyBatch {
+					useIncremental = false
+					return nil
+				}
+			}
+			return rows.Err()
+		}
+
+		for _, item := range write.Items {
+			affectedItems[item.Key] = struct{}{}
+			if !item.Appended || item.WasMissing {
+				if err := collectItemEvents(item.Key); err != nil {
+					return err
+				}
+			}
+			for _, ev := range item.Events {
+				if useIncremental {
+					affectedEventKeys[ev.EventKey] = struct{}{}
+					if len(affectedEventKeys) > maxIncrementalEventKeyBatch {
+						useIncremental = false
+					}
+				}
+				if ev.Day != "" {
+					affectedDays[ev.Day] = struct{}{}
+				}
+				if ev.Hour != "" {
+					affectedHours[ev.Hour] = struct{}{}
+				}
+			}
+		}
+		for _, k := range write.Present {
+			if err := collectItemEvents(k); err != nil {
+				return err
+			}
+		}
+		for _, k := range write.Missing {
+			if err := collectItemEvents(k); err != nil {
+				return err
+			}
+		}
+
+		if useIncremental && len(affectedEventKeys) > 0 {
+			if err := captureEventBucketsTx(tx, affectedEventKeys, affectedItems, affectedDays, affectedHours); err != nil {
+				return err
+			}
+		}
+
 		upsertItem, err := tx.Prepare(`INSERT INTO token_items (
 			item_key, scanner_version, fingerprint, checkpoint, missing_since_ms, read_at_ms
 		) VALUES (?1, ?2, ?3, ?4, NULL, ?5)
@@ -335,7 +458,15 @@ func (s *store) applyBatch(write batchWrite, nowMs int64, tzSig, modelSig string
 			total_tokens            = excluded.total_tokens,
 			event_count             = excluded.event_count,
 			counted                 = 0
-		WHERE excluded.total_tokens > token_events.total_tokens`)
+		WHERE excluded.total_tokens > token_events.total_tokens
+		   OR (excluded.total_tokens = token_events.total_tokens AND (
+		       excluded.occurred_at_ms <> token_events.occurred_at_ms OR
+		       excluded.day <> token_events.day OR
+		       excluded.hour <> token_events.hour OR
+		       excluded.raw_model <> token_events.raw_model OR
+		       excluded.canonical_model <> token_events.canonical_model OR
+		       excluded.event_count <> token_events.event_count
+		   ))`)
 		if err != nil {
 			return err
 		}
@@ -395,41 +526,220 @@ func (s *store) applyBatch(write batchWrite, nowMs int64, tzSig, modelSig string
 			stmt.Close()
 		}
 
-		if err := rebuildCountedAndRollupsTx(tx); err != nil {
-			return err
+		if useIncremental {
+			if err := reconcileIncrementalRollupsTx(tx, affectedEventKeys, affectedItems, affectedDays, affectedHours); err != nil {
+				return err
+			}
+		} else {
+			if err := rebuildCountedAndRollupsTx(tx); err != nil {
+				return err
+			}
 		}
 		if err := setMetaTx(tx, "timezone", tzSig); err != nil {
 			return err
 		}
-		return setMetaTx(tx, "model_registry", modelSig)
+		if err := setMetaTx(tx, "model_registry", modelSig); err != nil {
+			return err
+		}
+		return bumpDataSeqTx(tx)
 	})
 }
 
-func (s *store) syncMetadata(reg *Registry, loc *time.Location) error {
+func sortedMapKeys(m map[string]struct{}) ([]string, string, []any) {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		if k != "" {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	if len(keys) == 0 {
+		return nil, "", nil
+	}
+	var ph strings.Builder
+	args := make([]any, len(keys))
+	for i, k := range keys {
+		if i > 0 {
+			ph.WriteByte(',')
+		}
+		ph.WriteByte('?')
+		args[i] = k
+	}
+	return keys, ph.String(), args
+}
+
+func captureEventBucketsTx(
+	tx *sql.Tx,
+	eventKeys map[string]struct{},
+	items map[string]struct{},
+	days map[string]struct{},
+	hours map[string]struct{},
+) error {
+	_, ph, args := sortedMapKeys(eventKeys)
+	if len(args) == 0 {
+		return nil
+	}
+	rows, err := tx.Query("SELECT item_key, day, hour FROM token_events WHERE event_key IN ("+ph+")", args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ik, d, h string
+		if err := rows.Scan(&ik, &d, &h); err != nil {
+			return err
+		}
+		if ik != "" {
+			items[ik] = struct{}{}
+		}
+		if d != "" {
+			days[d] = struct{}{}
+		}
+		if h != "" {
+			hours[h] = struct{}{}
+		}
+	}
+	return rows.Err()
+}
+
+func reconcileIncrementalRollupsTx(
+	tx *sql.Tx,
+	eventKeys map[string]struct{},
+	items map[string]struct{},
+	days map[string]struct{},
+	hours map[string]struct{},
+) error {
+	if len(eventKeys) > 0 {
+		if err := captureEventBucketsTx(tx, eventKeys, items, days, hours); err != nil {
+			return err
+		}
+		_, ekPH, ekArgs := sortedMapKeys(eventKeys)
+		if _, err := tx.Exec("UPDATE token_events SET counted = 0 WHERE event_key IN ("+ekPH+") AND counted <> 0", ekArgs...); err != nil {
+			return err
+		}
+		rankSQL := `
+			WITH ranked AS (
+				SELECT e.rowid AS rid,
+				       ROW_NUMBER() OVER (
+				           PARTITION BY e.event_key
+				           ORDER BY (i.missing_since_ms IS NOT NULL) ASC,
+				                    e.total_tokens DESC,
+				                    e.occurred_at_ms ASC,
+				                    e.item_key ASC
+				       ) AS rn
+				FROM token_events AS e
+				JOIN token_items AS i ON i.item_key = e.item_key
+				WHERE e.event_key IN (` + ekPH + `)
+			)
+			UPDATE token_events
+			SET counted = 1
+			WHERE rowid IN (SELECT rid FROM ranked WHERE rn = 1)`
+		if _, err := tx.Exec(rankSQL, ekArgs...); err != nil {
+			return err
+		}
+	}
+
+	if _, itemPH, itemArgs := sortedMapKeys(items); len(itemArgs) > 0 {
+		if _, err := tx.Exec("UPDATE token_items SET counted_rows = 0, counted_tokens = 0, counted_events = 0 WHERE item_key IN ("+itemPH+")", itemArgs...); err != nil {
+			return err
+		}
+		updItemsSQL := `
+			UPDATE token_items
+			SET counted_rows   = agg.rows,
+			    counted_tokens = agg.tokens,
+			    counted_events = agg.events
+			FROM (
+				SELECT item_key,
+				       COUNT(*) AS rows,
+				       SUM(total_tokens) AS tokens,
+				       SUM(event_count) AS events
+				FROM token_events
+				WHERE item_key IN (` + itemPH + `) AND counted = 1
+				GROUP BY item_key
+			) AS agg
+			WHERE token_items.item_key = agg.item_key`
+		if _, err := tx.Exec(updItemsSQL, itemArgs...); err != nil {
+			return err
+		}
+	}
+
+	if _, dayPH, dayArgs := sortedMapKeys(days); len(dayArgs) > 0 {
+		if _, err := tx.Exec("DELETE FROM token_daily_rollups WHERE day IN ("+dayPH+")", dayArgs...); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO token_daily_rollups
+			SELECT day, canonical_model, COUNT(*),
+			       SUM(input_tokens), SUM(cached_input_tokens),
+			       SUM(output_tokens), SUM(reasoning_output_tokens),
+			       SUM(total_tokens), SUM(event_count)
+			FROM token_events
+			WHERE counted = 1 AND day IN (`+dayPH+`)
+			GROUP BY day, canonical_model`, dayArgs...); err != nil {
+			return err
+		}
+		if _, err := tx.Exec("DELETE FROM token_daily_sessions WHERE day IN ("+dayPH+")", dayArgs...); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO token_daily_sessions
+			SELECT DISTINCT day, session_id
+			FROM token_events
+			WHERE counted = 1 AND day IN (`+dayPH+`)`, dayArgs...); err != nil {
+			return err
+		}
+	}
+
+	if _, hourPH, hourArgs := sortedMapKeys(hours); len(hourArgs) > 0 {
+		if _, err := tx.Exec("DELETE FROM token_hourly_rollups WHERE hour IN ("+hourPH+")", hourArgs...); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO token_hourly_rollups
+			SELECT hour, canonical_model, COUNT(*),
+			       SUM(input_tokens), SUM(cached_input_tokens),
+			       SUM(output_tokens), SUM(reasoning_output_tokens),
+			       SUM(total_tokens), SUM(event_count)
+			FROM token_events
+			WHERE counted = 1 AND hour IN (`+hourPH+`)
+			GROUP BY hour, canonical_model`, hourArgs...); err != nil {
+			return err
+		}
+		if _, err := tx.Exec("DELETE FROM token_hourly_sessions WHERE hour IN ("+hourPH+")", hourArgs...); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO token_hourly_sessions
+			SELECT DISTINCT hour, session_id
+			FROM token_events
+			WHERE counted = 1 AND hour IN (`+hourPH+`)`, hourArgs...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *store) syncMetadata(reg *Registry, loc *time.Location) (bool, error) {
 	wantTZ := timezoneSignature(loc)
 	wantReg := reg.Fingerprint()
 	curTZ, err := s.getMeta("timezone")
 	if err != nil {
-		return err
+		return false, err
 	}
 	curReg, err := s.getMeta("model_registry")
 	if err != nil {
-		return err
+		return false, err
 	}
 	tzChanged := curTZ != "" && curTZ != wantTZ
 	regChanged := curReg != "" && curReg != wantReg
 	if !tzChanged && !regChanged {
 		if curTZ == "" || curReg == "" {
-			return withTx(s.conn, func(tx *sql.Tx) error {
+			return false, withTx(s.conn, func(tx *sql.Tx) error {
 				if err := setMetaTx(tx, "timezone", wantTZ); err != nil {
 					return err
 				}
 				return setMetaTx(tx, "model_registry", wantReg)
 			})
 		}
-		return nil
+		return false, nil
 	}
-	return withTx(s.conn, func(tx *sql.Tx) error {
+	err = withTx(s.conn, func(tx *sql.Tx) error {
 		if tzChanged {
 			rows, err := tx.Query("SELECT rowid, occurred_at_ms FROM token_events")
 			if err != nil {
@@ -509,8 +819,12 @@ func (s *store) syncMetadata(reg *Registry, loc *time.Location) error {
 		if err := setMetaTx(tx, "timezone", wantTZ); err != nil {
 			return err
 		}
-		return setMetaTx(tx, "model_registry", wantReg)
+		if err := setMetaTx(tx, "model_registry", wantReg); err != nil {
+			return err
+		}
+		return bumpDataSeqTx(tx)
 	})
+	return err == nil, err
 }
 
 func (s *store) clearRetained() error {
@@ -521,7 +835,10 @@ func (s *store) clearRetained() error {
 		if _, err := tx.Exec(`DELETE FROM token_items WHERE missing_since_ms IS NOT NULL`); err != nil {
 			return err
 		}
-		return rebuildCountedAndRollupsTx(tx)
+		if err := rebuildCountedAndRollupsTx(tx); err != nil {
+			return err
+		}
+		return bumpDataSeqTx(tx)
 	})
 }
 

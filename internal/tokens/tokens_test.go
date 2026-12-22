@@ -95,6 +95,25 @@ func pbStepMetaByGenIdx(ts time.Time, genIdx uint64) []byte {
 	return b
 }
 
+func pbGenBlobWithSteps(model, respID string, stepIndices []uint64, paddingBytes int, system, newIn, cacheRead, text, thinking uint64) []byte {
+	base := pbGenBlob(model, respID, system, newIn, cacheRead, text, thinking)
+	if len(stepIndices) > 0 {
+		var packed []byte
+		for _, idx := range stepIndices {
+			packed = append(packed, pbVarint(idx)...)
+		}
+		base = append(base, pbTagBytes(3, packed)...)
+	}
+	if paddingBytes > 0 {
+		base = append(base, pbTagBytes(99, make([]byte, paddingBytes))...)
+	}
+	return base
+}
+
+func pbStepMetaTimestampOnly(ts time.Time) []byte {
+	return pbTagBytes(1, pbTimestamp(ts))
+}
+
 type fixtureRow struct {
 	idx      int64
 	blob     []byte
@@ -390,5 +409,163 @@ func TestCheckpointResolutionTimezoneAndContainmentInvariants(t *testing.T) {
 	dashCST, err := svcCST.Dashboard("cached")
 	if err != nil || dashCST.TodayISO != "2026-12-18" || len(dashCST.TodayHourlyTrends) != 1 || dashCST.TodayHourlyTrends[0].Key != "2026-12-18T04" {
 		t.Fatalf("timezone re-bucket mismatch: err=%v today=%s hourly=%+v", err, dashCST.TodayISO, dashCST.TodayHourlyTrends)
+	}
+}
+
+func TestMultiDayResumedConversationLiveWALTailCompactionAndCursor(t *testing.T) {
+	redirectTrashForTokensTest(t)
+	loc := time.FixedZone("UTC+8", 8*3600)
+	day1Created := time.Date(2026, 12, 21, 14, 0, 0, 0, loc)
+	day1Turn1 := time.Date(2026, 12, 21, 14, 5, 0, 0, loc)
+	day1Turn2 := time.Date(2026, 12, 21, 21, 40, 0, 0, loc)
+	day2Prompt := time.Date(2026, 12, 22, 10, 10, 0, 0, loc)
+	day2Resolved := time.Date(2026, 12, 22, 11, 25, 0, 0, loc)
+	curNow := time.Date(2026, 12, 22, 11, 30, 0, 0, loc)
+
+	pluginRoot := filepath.Join(t.TempDir(), "plugin_data")
+	convRoot := filepath.Join(t.TempDir(), "conversations")
+	closedDB := filepath.Join(convRoot, "closed-history.db")
+	activeDB := filepath.Join(convRoot, "resumed-session.db")
+
+	writeConversationFixture(t, closedDB, []fixtureRow{
+		{idx: 0, blob: pbGenBlob("Gemini 4 Neon (High)", "resp-closed-0", 0, 80_000, 0, 20_000, 0), stepMeta: pbStepMetaByResp(day1Turn1, "resp-closed-0")},
+	})
+
+	conn := openFixtureDB(t, activeDB)
+	if _, err := conn.Exec(`
+		CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB);
+		CREATE TABLE steps (idx INTEGER PRIMARY KEY, metadata BLOB);
+		CREATE TABLE trajectory_metadata_blob (idx INTEGER PRIMARY KEY, data BLOB);
+	`); err != nil {
+		_ = conn.Close()
+		t.Fatal(err)
+	}
+	_, _ = conn.Exec("INSERT INTO trajectory_metadata_blob (idx, data) VALUES (1, ?)", pbTagBytes(2, pbTimestamp(day1Created)))
+	_, _ = conn.Exec("INSERT INTO gen_metadata (idx, data) VALUES (0, ?)",
+		pbGenBlobWithSteps("Claude Opus 4.6", "resp-d1-0", []uint64{1}, 600, 0, 100_000, 200_000, 30_000, 20_000))
+	_, _ = conn.Exec("INSERT INTO steps (idx, metadata) VALUES (1, ?)", pbStepMetaByResp(day1Turn1, "resp-d1-0"))
+	// Simulate Antigravity keeping the full ~120KB prompt payload on the latest tail row (idx=1).
+	_, _ = conn.Exec("INSERT INTO gen_metadata (idx, data) VALUES (1, ?)",
+		pbGenBlobWithSteps("Claude Opus 4.6", "resp-d1-1", []uint64{2}, 120_000, 0, 150_000, 300_000, 30_000, 20_000))
+	_, _ = conn.Exec("INSERT INTO steps (idx, metadata) VALUES (2, ?)", pbStepMetaByResp(day1Turn2, "resp-d1-1"))
+	_, _ = conn.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
+	_ = conn.Close()
+
+	// Ensure closed WAL DB truly has no companion -wal/-shm files on disk before scan.
+	for _, p := range []string{closedDB + "-wal", closedDB + "-shm"} {
+		if _, err := os.Stat(p); err == nil {
+			if err := shared.MoveToTrash(p); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	svc := tokens.NewService(tokens.ServiceOptions{
+		RootDir: pluginRoot,
+		Roots:   []string{convRoot},
+		Now:     func() time.Time { return curNow },
+		Loc:     loc,
+	})
+	defer svc.Close()
+
+	// Simulate a second open Antigravity IDE window sharing the same SQLite token-usage.db.
+	peerSvc := tokens.NewService(tokens.ServiceOptions{
+		RootDir: pluginRoot,
+		Roots:   []string{convRoot},
+		Now:     func() time.Time { return curNow },
+		Loc:     loc,
+	})
+	defer peerSvc.Close()
+
+	d1, err := svc.Dashboard("incremental")
+	if err != nil {
+		t.Fatalf("initial Dashboard: %v", err)
+	}
+	peerD1, err := peerSvc.Dashboard("incremental")
+	if err != nil || peerD1.Cursor == "" {
+		t.Fatalf("initial peer Dashboard: err=%v cursor=%q", err, peerD1.Cursor)
+	}
+	// Read-only scan of closed WAL DB must never spawn orphan -wal or -shm files on disk.
+	for _, suffix := range []string{"-wal", "-shm"} {
+		if _, err := os.Stat(closedDB + suffix); !os.IsNotExist(err) {
+			t.Fatalf("expected closed WAL DB scan not to create %s, stat err=%v", suffix, err)
+		}
+	}
+	if d1.Cursor == "" || len(d1.TodayHourlyTrends) != 0 || len(d1.DailyTrends) != 1 || d1.DailyTrends[0].Key != "2026-12-21" || d1.DailyTrends[0].Usage.TotalTokens != 950_000 {
+		t.Fatalf("unexpected day-1 state before resume: cursor=%q todayHourly=%+v daily=%+v", d1.Cursor, d1.TodayHourlyTrends, d1.DailyTrends)
+	}
+
+	// Idle incremental poll with matching cursor takes the unchanged fast path on both instances.
+	dIdle, err := svc.DashboardSince("incremental", d1.Cursor)
+	if err != nil || !dIdle.Unchanged || dIdle.Cursor != d1.Cursor {
+		t.Fatalf("expected Unchanged=true on idle poll, got err=%v dash=%+v", err, dIdle)
+	}
+	peerIdle, err := peerSvc.DashboardSince("incremental", peerD1.Cursor)
+	if err != nil || !peerIdle.Unchanged || peerIdle.Cursor != peerD1.Cursor {
+		t.Fatalf("expected Unchanged=true on peer idle poll, got err=%v dash=%+v", err, peerIdle)
+	}
+
+	// Day 2: reopen activeDB with live uncheckpointed WAL (wal_autocheckpoint=0, keep connection open!),
+	// compact row 1 from ~120KB down to ~600B (shrinking total table bytes), insert Day-2 user prompt step (idx=10),
+	// and insert in-flight Day-2 generation row 2 BEFORE step 11 is written.
+	liveConn := openFixtureDB(t, activeDB)
+	defer liveConn.Close()
+	_, _ = liveConn.Exec("PRAGMA wal_autocheckpoint = 0")
+	_, _ = liveConn.Exec("UPDATE gen_metadata SET data = ? WHERE idx = 1",
+		pbGenBlobWithSteps("Claude Opus 4.6", "resp-d1-1", []uint64{2}, 600, 0, 150_000, 300_000, 30_000, 20_000))
+	_, _ = liveConn.Exec("INSERT INTO steps (idx, metadata) VALUES (10, ?)", pbStepMetaTimestampOnly(day2Prompt))
+	_, _ = liveConn.Exec("INSERT INTO gen_metadata (idx, data) VALUES (2, ?)",
+		pbGenBlobWithSteps("Claude Opus 4.6", "resp-d2-0", []uint64{11}, 24_000, 0, 200_000, 400_000, 60_000, 40_000))
+
+	dMid, err := svc.DashboardSince("incremental", d1.Cursor)
+	if err != nil || dMid.Unchanged || dMid.Cursor == d1.Cursor {
+		t.Fatalf("expected live WAL resume to invalidate cursor, got err=%v dash=%+v", err, dMid)
+	}
+	if len(dMid.DailyTrends) != 2 || dMid.DailyTrends[1].Key != "2026-12-22" || dMid.DailyTrends[1].Usage.TotalTokens != 700_000 || dMid.WindowSessions["today"] != 1 {
+		t.Fatalf("resumed conversation tokens missing or backdated from today: daily=%+v win=%+v", dMid.DailyTrends, dMid.WindowSessions)
+	}
+
+	// Second Service process polling after svc already committed the new DB fingerprint must still
+	// detect the persisted data_seq bump and invalidate its stale cursor rather than returning Unchanged=true.
+	peerMid, err := peerSvc.DashboardSince("incremental", peerD1.Cursor)
+	if err != nil || peerMid.Unchanged || peerMid.Cursor == peerD1.Cursor || len(peerMid.DailyTrends) != 2 || peerMid.DailyTrends[1].Usage.TotalTokens != 700_000 {
+		t.Fatalf("expected peer cursor invalidation across processes, got err=%v dash=%+v", err, peerMid)
+	}
+
+	// Step 11 commits with timestamp-only metadata (resolved via GeneratorMetadata.stepIndices=[11] -> steps.idx=11)
+	// in hour 11 without changing total_tokens on row 2; bucket must update from T10 to T11 in place.
+	_, _ = liveConn.Exec("INSERT INTO steps (idx, metadata) VALUES (11, ?)", pbStepMetaTimestampOnly(day2Resolved))
+	dResolved, err := svc.DashboardSince("incremental", dMid.Cursor)
+	if err != nil || dResolved.Unchanged || len(dResolved.TodayHourlyTrends) != 1 || dResolved.TodayHourlyTrends[0].Key != "2026-12-22T11" || dResolved.TodayHourlyTrends[0].Usage.TotalTokens != 700_000 {
+		t.Fatalf("expected stepIndices resolution to move today's bucket to 2026-12-22T11, got err=%v hourly=%+v", err, dResolved.TodayHourlyTrends)
+	}
+
+	// Single-turn retry overwriting the settled tail row (idx=2) in place with a new responseID must
+	// replace resp-d2-0 rather than leaving a stale duplicate event key alongside resp-d2-retry.
+	_, _ = liveConn.Exec("UPDATE gen_metadata SET data = ? WHERE idx = 2",
+		pbGenBlobWithSteps("Claude Opus 4.6", "resp-d2-retry", []uint64{11}, 24_000, 0, 220_000, 430_000, 60_000, 40_000))
+	dResolved, err = svc.DashboardSince("incremental", dResolved.Cursor)
+	if err != nil || dResolved.Unchanged || len(dResolved.TodayHourlyTrends) != 1 || dResolved.TodayHourlyTrends[0].Usage.TotalTokens != 750_000 {
+		t.Fatalf("expected in-place tail responseID replacement to update total to 750000 without stale key duplication, got err=%v hourly=%+v", err, dResolved.TodayHourlyTrends)
+	}
+
+	// Incremental rollups must match a cold full rebuild bit-for-bit.
+	dFull, err := svc.Dashboard("full")
+	if err != nil {
+		t.Fatalf("full Dashboard: %v", err)
+	}
+	if len(dFull.DailyTrends) != len(dResolved.DailyTrends) ||
+		dFull.DailyTrends[0].Usage != dResolved.DailyTrends[0].Usage ||
+		dFull.DailyTrends[1].Usage != dResolved.DailyTrends[1].Usage ||
+		len(dFull.TodayHourlyTrends) != 1 ||
+		dFull.TodayHourlyTrends[0].Key != "2026-12-22T11" {
+		t.Fatalf("incremental vs full mismatch:\ninc=%+v\nfull=%+v", dResolved.DailyTrends, dFull.DailyTrends)
+	}
+
+	// Advancing local clock across midnight invalidates cursor even without DB writes so Today resets cleanly.
+	curNow = time.Date(2026, 12, 23, 0, 5, 0, 0, loc)
+	dNextDay, err := svc.DashboardSince("incremental", dResolved.Cursor)
+	if err != nil || dNextDay.Unchanged || dNextDay.TodayISO != "2026-12-23" || len(dNextDay.TodayHourlyTrends) != 0 || dNextDay.WindowSessions["today"] != 0 {
+		t.Fatalf("expected cross-midnight rollover to invalidate cursor and clear Today, got err=%v dash=%+v", err, dNextDay)
 	}
 }
