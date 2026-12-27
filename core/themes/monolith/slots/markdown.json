@@ -1,0 +1,71 @@
+{
+  "slots": {
+    "markdown.quote": {
+      "fill": "var(--theme-quote)",
+      "radius": "6px",
+      "pad": "10px 20px"
+    },
+    "markdown.codeBlock": {
+      "fill": "var(--theme-code)",
+      "shadow": "none",
+      "radius": "6px"
+    },
+    "markdown.codeHeader": {
+      "fill": "var(--theme-code-head)",
+      "ink": "color-mix(in srgb, var(--foreground) 80%, transparent)",
+      "radius": "6px 6px 0 0"
+    },
+    "markdown.inlineCode": {
+      "shadow": "none",
+      "radius": "5px",
+      "fill": "var(--theme-inline)"
+    },
+    "markdown.image": {
+      "radius": "6px",
+      "shadow": "none"
+    },
+    "markdown.link": {
+      "hover": {
+        "fill": "var(--theme-marker)"
+      }
+    },
+    "markdown.tableRow": {
+      "hover": {
+        "fill": "var(--theme-hover)"
+      }
+    },
+    "markdown.tableRow.even": {
+      "fill": "color-mix(in srgb, var(--foreground) 2.5%, transparent)"
+    },
+    "markdown.heading2": {
+      "pad": "0"
+    },
+    "markdown.table": {
+      "shadow": "none",
+      "radius": "6px"
+    },
+    "markdown.tableHead": {
+      "fill": "var(--theme-head)",
+      "ink": "var(--ag-token-muted)"
+    },
+    "markdown.tableLine": {
+      "fill": "var(--theme-line)"
+    }
+  },
+  "light": {
+    "--theme-code": "linear-gradient(#F0F9F7 0 0)",
+    "--theme-code-head": "linear-gradient(#E3F3EE 0 0)",
+    "--theme-marker": "linear-gradient(rgba(40, 190, 140, .20) 0 0)",
+    "--theme-quote": "linear-gradient(rgba(24, 170, 122, .08) 0 0)",
+    "--theme-inline": "linear-gradient(#E2F4FA 0 0)",
+    "--theme-head": "linear-gradient(#E3F3EE 0 0)"
+  },
+  "dark": {
+    "--theme-code": "linear-gradient(#10140D 0 0)",
+    "--theme-code-head": "linear-gradient(#2A3224 0 0)",
+    "--theme-marker": "linear-gradient(rgba(220, 232, 210, .10) 0 0)",
+    "--theme-quote": "linear-gradient(rgba(220, 232, 210, .055) 0 0)",
+    "--theme-inline": "linear-gradient(#1E2E31 0 0)",
+    "--theme-head": "linear-gradient(#2A3224 0 0)"
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "slots": {
+    "chat.cardLine": {
+      "fill": "var(--theme-line-soft)"
+    },
+    "chat.turnMark": {
+      "fill": "var(--theme-line-strong)",
+      "radius": "2px",
+      "hover": {
+        "fill": "var(--muted-foreground)"
+      },
+      "selected": {
+        "fill": "var(--theme-tick)",
+        "shadow": "none"
+      }
+    },
+    "chat.userBubble": {
+      "fill": "var(--theme-bubble)",
+      "shadow": "var(--theme-near)",
+      "frame": {
+        "image": "var(--theme-rim-3)",
+        "slice": "40",
+        "width": "20px",
+        "outset": "0px",
+        "repeat": "stretch"
+      },
+      "radius": "8px",
+      "pad": "10px 16px"
+    },
+    "chat.card.changes": {
+      "fill": "var(--theme-sheet-3)",
+      "shadow": "var(--theme-edge)",
+      "frame": {
+        "image": "var(--theme-rim-3)",
+        "slice": "40",
+        "width": "20px",
+        "outset": "0px",
+        "repeat": "stretch"
+      }
+    },
+    "chat.selectionBar": {
+      "fill": "var(--theme-menu)",
+      "shadow": "var(--theme-far)",
+      "frame": {
+        "image": "var(--theme-rim-3)",
+        "slice": "40",
+        "width": "20px",
+        "outset": "0px",
+        "repeat": "stretch"
+      }
+    },
+    "chat.listRow": {
+      "hover": {
+        "inkMuted": "color-mix(in srgb, var(--foreground) 90%, transparent)",
+        "fill": "var(--theme-graze)",
+        "shadow": "none"
+      },
+      "active": {
+        "fill": "var(--theme-dim)",
+        "shadow": "none"
+      }
+    },
+    "chat.toolStep": {
+      "hover": {
+        "inkMuted": "color-mix(in srgb, var(--foreground) 90%, transparent)",
+        "fill": "var(--theme-step)",
+        "shadow": "none"
+      },
+      "active": {
+        "fill": "var(--theme-step-down)",
+        "shadow": "none"
+      }
+    },
+    "chat.scrollBottom": {
+      "fill": "var(--theme-menu)",
+      "shadow": "var(--theme-near)",
+      "hover": {
+        "fill": "var(--theme-slip-hot)",
+        "shadow": "var(--theme-near)"
+      },
+      "active": {
+        "fill": "var(--theme-press)",
+        "shadow": "none"
+      }
+    }
+  },
+  "light": {
+    "--theme-bubble": "linear-gradient(100deg, #FBF8FB 0%, #F2EDF4 46%, #E6DFEA 100%) border-box",
+    "--theme-step": "linear-gradient(90deg, rgba(92, 78, 122, 0.045), rgba(92, 78, 122, 0.15)) border-box",
+    "--theme-step-down": "linear-gradient(90deg, rgba(92, 78, 122, 0.15), rgba(92, 78, 122, 0.25)) border-box"
+  },
+  "dark": {
+    "--theme-bubble": "radial-gradient(46% 130px at 13% -18px, rgba(232, 220, 198, 0.05), rgba(190, 196, 212, 0.029) 32%, rgba(150, 166, 200, 0.01) 62%, rgba(150, 166, 200, 0)) border-box, linear-gradient(100deg, #2F343F 0%, #242832 46%, #1B1F27 100%) border-box",
+    "--theme-step": "linear-gradient(90deg, rgba(212, 216, 225, 0.19), rgba(212, 216, 225, 0.1)) border-box",
+    "--theme-step-down": "linear-gradient(rgba(0, 0, 0, 0.55) 0 0)"
+  }
+}

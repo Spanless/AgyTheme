@@ -35,15 +35,22 @@ SUMS_FILENAME = "SHA256SUMS"
 TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 THEME_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 BUILTIN_FALLBACK_IDS: frozenset[str] = frozenset({"washi", "eclipse", "monolith", "classic"})
+SLOT_AREAS: Tuple[str, ...] = (
+    "window", "sidebar", "pane", "home", "composer", "chat", "request", "markdown", "menu", "dialog", "control", "dock", "studio",
+)
 THEME_PACK_FILES: Tuple[str, ...] = (
     "theme.json",
     "palette.json",
+    "slots/shared.json",
+    *(f"slots/{area}.json" for area in SLOT_AREAS),
     "base.css",
     "craft.css",
     "telemetry.css",
     "icons.css",
     "hook.js",
 )
+# Versions before this one refuse a theme.json with minEngine in it, so no theme can ask for less.
+FIRST_ENGINE_WITH_CHECK = "0.5.0"
 MAX_PREVIEW_BYTES = 128 * 1024
 MAX_OFFICIAL_PACK_FILE_BYTES = 6 * 1024 * 1024
 
@@ -68,6 +75,18 @@ class ThemePackageEntry:
 
 
 @dataclass(frozen=True)
+class ThemeCatalog:
+    """The two lists of themes-catalog.json. Clients without minEngine support read `themes` only."""
+
+    themes: Tuple[Dict[str, Any], ...]
+    releases: Tuple[Dict[str, Any], ...]
+
+    @property
+    def entries(self) -> Tuple[Dict[str, Any], ...]:
+        return self.themes + self.releases
+
+
+@dataclass(frozen=True)
 class ThemePackagesResult:
     tag: str
     commit: str
@@ -75,7 +94,7 @@ class ThemePackagesResult:
     catalog_path: Path
     sums_path: Path
     entries: Tuple[ThemePackageEntry, ...]
-    catalog_themes: Tuple[Dict[str, Any], ...]
+    catalog: ThemeCatalog
 
 
 @dataclass(frozen=True)
@@ -186,34 +205,56 @@ def load_release_manifest(packs_root: Path) -> ThemeReleaseManifest:
     )
 
 
-def _extract_mode_palette(palette: Dict[str, Any], mode: str) -> Tuple[str, List[str]]:
-    section = palette.get(mode)
-    if not isinstance(section, dict):
-        return "", []
-    base = section.get("base")
-    if not isinstance(base, dict):
-        return "", []
-    surfaces = base.get("surfaces") if isinstance(base.get("surfaces"), dict) else {}
-    components = section.get("components") if isinstance(section.get("components"), dict) else {}
-    comp_surfaces = components.get("surfaces") if isinstance(components.get("surfaces"), dict) else {}
-    brand = base.get("brand") if isinstance(base.get("brand"), dict) else {}
-    accent = str(brand.get("accent") or brand.get("primary") or "").strip()
-    composer_swatch = (
-        str(comp_surfaces.get("composer") or "").strip()
-        or str(surfaces.get("popover") or "").strip()
-        or str(surfaces.get("card") or "").strip()
+def build_theme_catalog(entries: Sequence[Dict[str, Any]]) -> ThemeCatalog:
+    """Keep the newest version per theme, plus every older one that runs on an AgyTheme the newer ones do not support."""
+
+    def engine(entry: Dict[str, Any]) -> tuple:
+        return semver_key(str(entry.get("minEngine") or "0.0.0"))
+
+    kept: List[Dict[str, Any]] = []
+    for entry in sorted(entries, key=lambda e: semver_key(str(e["version"])), reverse=True):
+        if all(e["id"] != entry["id"] or engine(entry) < engine(e) for e in kept):
+            kept.append(entry)
+    kept.sort(key=lambda e: (int(e.get("order") or 100), str(e["id"])))
+    return ThemeCatalog(
+        themes=tuple(e for e in kept if not e.get("minEngine")),
+        releases=tuple(e for e in kept if e.get("minEngine")),
     )
-    swatches: List[str] = []
-    for raw in (
-        surfaces.get("shell"),
-        surfaces.get("background"),
-        composer_swatch,
+
+
+def _extract_mode_palette(palette: Dict[str, Any], mode: str) -> Tuple[str, List[str]]:
+    """Accent and swatches of a theme that is not installed. A field under `base` wins over the token, as in the engine."""
+
+    def text(*path: str) -> str:
+        node: Any = palette.get(mode)
+        for key in path:
+            node = node.get(key) if isinstance(node, dict) else None
+        return str(node or "").strip()
+
+    accent = (
+        text("base", "brand", "accent")
+        or text("tokens", "accent")
+        or text("base", "brand", "primary")
+        or text("tokens", "primary")
+    )
+    background = text("base", "surfaces", "background") or text("tokens", "background")
+    swatches = (
+        text("base", "surfaces", "shell") or text("tokens", "sidebar") or background,
+        background,
+        text("components", "surfaces", "composer")
+        or text("tokens", "composer")
+        or text("base", "surfaces", "popover")
+        or text("base", "surfaces", "card")
+        or text("tokens", "card"),
         accent,
-    ):
-        val = str(raw or "").strip()
-        if val:
-            swatches.append(val)
-    return accent, swatches
+    )
+    return accent, [value for value in swatches if value]
+
+
+def _unexpected_slot_files(pack_dir: Path) -> List[str]:
+    slots = pack_dir / "slots"
+    found = {f"slots/{p.relative_to(slots).as_posix()}" for p in slots.rglob("*")} if slots.is_dir() else set()
+    return sorted(found - set(THEME_PACK_FILES))
 
 
 def _encode_preview_image(pack_dir: Path, mode: str) -> str:
@@ -269,6 +310,15 @@ def pack_theme_zip(pack_dir: Path, theme_id: str, zip_path: Path) -> List[str]:
         return zf.namelist()
 
 
+def _require_min_engine(manifest: Dict[str, Any], label: str) -> str:
+    need = manifest.get("minEngine")
+    if not isinstance(need, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", need):
+        raise DevError(f"{label} theme.json must declare the oldest AgyTheme it runs on as 'minEngine' X.Y.Z (got {need!r})")
+    if semver_key(need) < semver_key(FIRST_ENGINE_WITH_CHECK):
+        raise DevError(f"{label} theme.json 'minEngine' {need} is below {FIRST_ENGINE_WITH_CHECK}, the first version that reads it")
+    return need
+
+
 def _validate_zip_handle(zf: zipfile.ZipFile, label: str, theme_id: str) -> None:
     allowed = {f"{theme_id}/{name}" for name in THEME_PACK_FILES}
     names = set(zf.namelist())
@@ -285,6 +335,7 @@ def _validate_zip_handle(zf: zipfile.ZipFile, label: str, theme_id: str) -> None
     ver = meta.get("version")
     if not isinstance(ver, str) or ver != ver.strip() or not SEMVER_RE.match(ver):
         raise DevError(f"{label} theme.json has missing or invalid SemVer version: {ver!r}")
+    _require_min_engine(meta, label)
 
 
 def validate_theme_zip_bytes(zip_bytes: bytes, theme_id: str, label: str = "theme.zip") -> None:
@@ -354,6 +405,11 @@ def _inspect_all_packs(ctx: DevContext, src_root: Path) -> Tuple[ThemeReleaseMan
             )
         version = raw_version
 
+        min_engine = _require_min_engine(manifest, f"packs/{theme_id}")
+        unexpected = _unexpected_slot_files(pdir)
+        if unexpected:
+            raise DevError(f"packs/{theme_id} has files AgyTheme does not read: {', '.join(unexpected)}")
+
         if palette.get("version") != 2 or not isinstance(palette.get("light"), dict) or not isinstance(palette.get("dark"), dict):
             raise DevError(f"packs/{theme_id}/palette.json must declare version: 2 with light and dark sections")
 
@@ -384,6 +440,7 @@ def _inspect_all_packs(ctx: DevContext, src_root: Path) -> Tuple[ThemeReleaseMan
             "subtitle": str(manifest.get("subtitle", "")).strip(),
             "description": str(manifest.get("description", "")).strip(),
             "version": version,
+            "minEngine": min_engine,
             "order": order,
             "asset": asset_name,
             "sizeBytes": size_bytes,
@@ -579,7 +636,7 @@ def _write_catalog_and_sums(
     *,
     tag: str,
     commit: str,
-    catalog_themes: Sequence[Dict[str, Any]],
+    themes: ThemeCatalog,
     sum_entries: Sequence[Tuple[str, str]],
 ) -> Tuple[Path, Path]:
     catalog: Dict[str, Any] = {
@@ -589,7 +646,9 @@ def _write_catalog_and_sums(
     }
     if commit:
         catalog["commit"] = commit
-    catalog["themes"] = list(catalog_themes)
+    catalog["themes"] = list(themes.themes)
+    if themes.releases:
+        catalog["releases"] = list(themes.releases)
 
     catalog_path = dest / CATALOG_FILENAME
     catalog_path.write_text(
@@ -649,13 +708,13 @@ def build_theme_packages(
             )
         )
 
-    catalog_themes = tuple(p.metadata for p in inspected)
+    catalog = build_theme_catalog([p.metadata for p in inspected])
     sum_entries = [(e.sha256, e.asset) for e in packaged]
     catalog_path, sums_path = _write_catalog_and_sums(
         dest,
         tag=effective_tag,
         commit=head_sha,
-        catalog_themes=catalog_themes,
+        themes=catalog,
         sum_entries=sum_entries,
     )
     keep_names = {e.asset for e in packaged} | {catalog_path.name, sums_path.name}
@@ -670,7 +729,7 @@ def build_theme_packages(
         catalog_path=catalog_path,
         sums_path=sums_path,
         entries=tuple(packaged),
-        catalog_themes=catalog_themes,
+        catalog=catalog,
     )
 
 
@@ -716,13 +775,13 @@ def run_package_themes_command(
         print(f"   {e.asset} ({e.size_bytes // 1024} KB) sha256={e.sha256[:12]}...")
     print(
         f"   {CATALOG_FILENAME} ({res.catalog_path.stat().st_size // 1024} KB, "
-        f"{len(res.catalog_themes)} catalog theme(s), {len(res.entries)} packaged zip(s))"
+        f"{len(res.catalog.entries)} catalog theme(s), {len(res.entries)} packaged zip(s))"
     )
     print(f"THEME_PACKAGE_OK: {res.out_dir}")
     return 0
 
 
-def _fetch_existing_release_state(repo: str, tag: str) -> Optional[Tuple[Set[str], Dict[str, Dict[str, Any]]]]:
+def _fetch_existing_release_state(repo: str, tag: str) -> Optional[Tuple[Set[str], List[Dict[str, Any]]]]:
     view_proc = run_cmd(
         ["gh", "release", "view", tag, "--repo", repo, "--json", "assets"],
         capture=True,
@@ -742,7 +801,7 @@ def _fetch_existing_release_state(repo: str, tag: str) -> Optional[Tuple[Set[str
         if isinstance(item, dict) and str(item.get("name", "")).strip()
     }
 
-    published_by_id: Dict[str, Dict[str, Any]] = {}
+    published: List[Dict[str, Any]] = []
     if CATALOG_FILENAME in asset_names:
         dl_proc = run_cmd(
             ["gh", "release", "download", tag, "--repo", repo, "--pattern", CATALOG_FILENAME, "--output", "-"],
@@ -755,55 +814,44 @@ def _fetch_existing_release_state(repo: str, tag: str) -> Optional[Tuple[Set[str
             prev_cat = json.loads(dl_proc.stdout)
         except json.JSONDecodeError as exc:
             raise DevError(f"Existing {CATALOG_FILENAME} on {tag} is invalid JSON: {exc}") from exc
-        for entry in (prev_cat.get("themes") if isinstance(prev_cat, dict) else None) or []:
-            if isinstance(entry, dict) and isinstance(entry.get("id"), str) and entry["id"].strip():
-                published_by_id[entry["id"].strip()] = entry
+        if not isinstance(prev_cat, dict):
+            raise DevError(f"Existing {CATALOG_FILENAME} on {tag} must be a JSON object")
+        published = [*(prev_cat.get("themes") or []), *(prev_cat.get("releases") or [])]
 
-    return asset_names, published_by_id
+    return asset_names, published
 
 
 def plan_rolling_release(
     inspected: Sequence[_InspectedPack],
     requested_targets: Set[str],
-    existing_state: Optional[Tuple[Set[str], Dict[str, Dict[str, Any]]]],
-) -> Tuple[List[_InspectedPack], List[Dict[str, Any]], List[str]]:
-    """Compute (packs_to_upload, final_catalog_themes, stale_zip_assets_to_delete)."""
-    if existing_state is None:
-        return list(inspected), [p.metadata for p in inspected], []
-
-    existing_assets, published_by_id = existing_state
+    existing_state: Optional[Tuple[Set[str], List[Dict[str, Any]]]],
+) -> Tuple[List[_InspectedPack], ThemeCatalog, List[str]]:
+    """Compute (packs_to_upload, final_catalog, stale_zip_assets_to_delete)."""
+    existing_assets, published = existing_state or (set(), [])
+    ids = {p.id for p in inspected}
+    entries = {(e["id"], e["version"]): e for e in published if e["id"] in ids and e["asset"] in existing_assets}
     to_upload: List[_InspectedPack] = []
-    final_themes: List[Dict[str, Any]] = []
 
     for p in inspected:
-        if p.id in requested_targets or p.asset not in existing_assets:
+        prev = entries.get((p.id, p.version))
+        if p.id in requested_targets or prev is None:
             to_upload.append(p)
-            final_themes.append(p.metadata)
-            continue
-
-        prev_entry = published_by_id.get(p.id)
-        if prev_entry is None:
-            to_upload.append(p)
-            final_themes.append(p.metadata)
-            continue
-
-        prev_asset = str(prev_entry.get("asset") or "").strip()
-        prev_sha = str(prev_entry.get("sha256") or "").strip().lower()
-        if prev_asset != p.asset or prev_sha != p.sha256.lower():
+            entries[p.id, p.version] = p.metadata
+        elif prev["sha256"].lower() != p.sha256.lower():
             raise DevError(
                 f"Non-targeted pack {p.id!r} ({p.asset}) differs from published catalog "
-                f"(local sha256={p.sha256[:12]}, published asset={prev_asset!r} sha256={prev_sha[:12]}). "
+                f"(local sha256={p.sha256[:12]}, published sha256={prev['sha256'][:12]}). "
                 f"Bump packs/{p.id}/theme.json version and add {p.id!r} to packs/release.json 'targets'."
             )
-        final_themes.append(dict(prev_entry))
 
-    active_assets = {str(t["asset"]) for t in final_themes} | {CATALOG_FILENAME, SUMS_FILENAME}
+    catalog = build_theme_catalog(list(entries.values()))
+    active_assets = {str(t["asset"]) for t in catalog.entries}
     stale_zips = sorted(
         name
         for name in existing_assets
         if name not in active_assets and name.startswith("theme-") and name.endswith(".zip")
     )
-    return to_upload, final_themes, stale_zips
+    return to_upload, catalog, stale_zips
 
 
 def _format_size_bytes(size_bytes: int) -> str:
@@ -818,8 +866,8 @@ def format_theme_release_notes(themes: Sequence[Dict[str, Any]]) -> str:
         "Downloadable extension theme packs for **AgyTheme**, distributed via the rolling "
         "`themes-catalog` release channel and decoupled from main application binary releases.",
         "",
-        "| Theme | ID | Version | Package | Size | SHA-256 |",
-        "| :--- | :--- | :--- | :--- | ---: | :--- |",
+        "| Theme | ID | Version | AgyTheme | Package | Size | SHA-256 |",
+        "| :--- | :--- | :--- | :--- | :--- | ---: | :--- |",
     ]
     for t in themes:
         name = str(t.get("name", "")).strip().replace("|", "\\|")
@@ -828,7 +876,8 @@ def format_theme_release_notes(themes: Sequence[Dict[str, Any]]) -> str:
         asset = str(t.get("asset", "")).strip()
         size_str = _format_size_bytes(int(t.get("sizeBytes") or 0))
         digest = str(t.get("sha256", "")).strip().lower()
-        lines.append(f"| **{name}** | `{tid}` | `v{ver}` | `{asset}` | {size_str} | `{digest}` |")
+        engine = f"{t['minEngine']} or newer" if t.get("minEngine") else f"before {FIRST_ENGINE_WITH_CHECK}"
+        lines.append(f"| **{name}** | `{tid}` | `v{ver}` | {engine} | `{asset}` | {size_str} | `{digest}` |")
     lines.extend(
         [
             "",
@@ -996,10 +1045,10 @@ def run_release_themes_command(
     existing_state = None if dry_run else _fetch_existing_release_state(repo, effective_tag)
     if dry_run:
         to_upload = [p for p in inspected if p.id in requested_targets]
-        final_themes = [p.metadata for p in inspected]
+        catalog = build_theme_catalog([p.metadata for p in inspected])
         stale_zips: List[str] = []
     else:
-        to_upload, final_themes, stale_zips = plan_rolling_release(inspected, requested_targets, existing_state)
+        to_upload, catalog, stale_zips = plan_rolling_release(inspected, requested_targets, existing_state)
 
     uploaded_zips: List[Path] = []
     for p in to_upload:
@@ -1008,19 +1057,19 @@ def run_release_themes_command(
         validate_theme_zip(zp, p.id)
         uploaded_zips.append(zp)
 
-    sum_entries = [(str(t["sha256"]), str(t["asset"])) for t in final_themes]
+    sum_entries = [(str(t["sha256"]), str(t["asset"])) for t in catalog.entries]
     catalog_path, sums_path = _write_catalog_and_sums(
         dest,
         tag=effective_tag,
         commit=head_sha,
-        catalog_themes=final_themes,
+        themes=catalog,
         sum_entries=sum_entries,
     )
 
     upload_assets: List[Path] = uploaded_zips + [catalog_path, sums_path]
     names = ", ".join(a.name for a in upload_assets)
 
-    notes = format_theme_release_notes(final_themes)
+    notes = format_theme_release_notes(catalog.entries)
     notes_file = dest / "RELEASE_NOTES.md"
     notes_file.write_text(notes + "\n", encoding="utf-8", newline="\n")
     keep_names = {a.name for a in upload_assets} | {notes_file.name}
@@ -1038,7 +1087,7 @@ def run_release_themes_command(
         )
         print(
             f"  if release {effective_tag} exists: verify non-targeted sha256 against live {CATALOG_FILENAME}, "
-            f"upload zip(s) first, upload {CATALOG_FILENAME} + {SUMS_FILENAME} second, "
+            f"keep the versions older AgyTheme clients need, upload zip(s) first, upload {CATALOG_FILENAME} + {SUMS_FILENAME} second, "
             f"gh release edit {effective_tag} --draft=false --latest=false, then prune superseded theme-*.zip assets"
         )
         print(f"THEME_RELEASE_DRY_RUN_OK: {effective_tag}")

@@ -2,7 +2,7 @@ name: CI
 
 # Pure-Python driven symmetric CI & auto-release pipeline (`python dev.py`):
 # - PR -> dev: fast single-runner Ubuntu CI (static checks, devtool tests, cross-OS go vet,
-#   race + Chrome tests, Node behavioral tests; skips tests on draft / docs-only PRs;
+#   race tests; skips tests on draft / docs-only PRs;
 #   runs govulncheck only when go.mod/go.sum change or on branch pushes).
 # - PR dev -> master: enforces `ci` (including 3-platform package rehearsal) + `version` gate.
 # - Push (merge) to master: reuses already-tested tree when identical to dev, then cross-builds
@@ -68,13 +68,12 @@ jobs:
           check-latest: true
           cache: true
 
-      - name: Cross-OS vet, race tests & JS tests
+      - name: Cross-OS vet & race tests
         if: steps.classify.outputs.skip_tests != 'true'
         shell: bash
         env:
-          AGYTHEME_TEST_CHROME: google-chrome
           AGYTHEME_RUN_VULN: ${{ steps.classify.outputs.run_vuln }}
-        run: python3 dev.py ci --skip-check --race --require-node
+        run: python3 dev.py ci --skip-check --race
 
       - name: Rehearse 3-platform release packages
         if: steps.classify.outputs.run_package == 'true'

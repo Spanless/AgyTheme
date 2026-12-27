@@ -1,4 +1,5 @@
-/* Token-First Theme Structural Skeleton (Chromium 133+ @scope + CSS Nesting, zero :has(), universal borderless tonal hierarchy) */
+@layer ag-user, ag-theme, ag-slots;
+/* Token-First Theme Structural Skeleton (Chromium 133+ @scope + CSS Nesting, direct-child :has(> ...) only, universal borderless tonal hierarchy) */
 
 /* (a) Ground, Canvas, WebGL2 Scene Layer, Browser-Hole Safe, Sidebar, Aux Tabs & Inset Shell */
 html[data-ag-theme] {
@@ -93,6 +94,67 @@ html[data-ag-theme] {
   &:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) .text-primary:not(.bg-primary) {
     color: var(--ag-accent, var(--primary)) !important;
   }
+}
+
+@layer ag-slots {
+  html[data-ag-theme]:not([data-ag-page-type="plugin"], [data-ag-native-theme="active"]) [data-split-panes]:not([data-split-panes="false"]) .agy-sheet[data-sheet-inset] [data-main-content-body]:not([data-has-browser-hole="true"]):is(::before, ::after) {
+    top: var(--split-card-top, 40px) !important;
+    border-radius: var(--card-radius, 12px) !important;
+  }
+}
+
+/* The host starts the Studio tool before the iframe exists. Keep the native status
+   text available to screen readers and leave errors and other apps untouched. */
+html[data-ag-theme]:not([data-ag-native-theme="active"]) [data-testid="mcp-app-frame-slot"][data-frame-key$=":agytheme_studio/open_studio"][data-visible="true"] {
+  & [data-testid="mcp-app-pane-loading"] > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    animation: none;
+  }
+
+  & [data-testid="mcp-app-pane-loading"],
+  & > div.h-full.w-full[aria-busy="true"] {
+    --ag-launch-ink: var(--ag-accent, var(--primary, currentColor));
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+    }
+    /* The three swatches of assets/plugin/logo.svg, tinted with the live palette. */
+    &::before {
+      width: 64px;
+      height: 64px;
+      margin-top: -10px;
+      background: linear-gradient(110deg, var(--foreground), var(--ag-launch-ink) 62%);
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round'%3E%3Cpath opacity='.46' d='M25.5 13.5H28a5 5 0 0 1 5 5v11' transform='rotate(52 21 44)'/%3E%3Cpath opacity='.78' d='M25.5 13.5H28a5 5 0 0 1 5 5v11' transform='rotate(26 21 44)'/%3E%3Crect x='13' y='13.5' width='20' height='37' rx='5'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    &::after {
+      width: 72px;
+      height: 3px;
+      margin-top: 29px;
+      border-radius: 3px;
+      background: color-mix(in srgb, var(--ag-launch-ink) 14%, transparent);
+      background-image: linear-gradient(90deg, transparent, var(--ag-launch-ink) 50%, transparent);
+      background-repeat: no-repeat;
+      background-size: 64% 100%;
+      background-position: center;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      &::after { animation: ag-studio-launch 1.25s ease-in-out infinite; }
+    }
+  }
+}
+
+@keyframes ag-studio-launch {
+  from { background-position: -180% center; }
+  to { background-position: 280% center; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -190,7 +252,7 @@ html[data-ag-theme] {
     }
   }
 
-  :scope:not(.agy-floating-composer-expanded, .agy-floating-composer-expanded *) > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden="true"], [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) button:not(:disabled, [aria-disabled="true"], .opacity-0, [aria-hidden="true"], :empty, [hidden], [class*="bg-primary"], [class*="bg-destructive"]):is(:hover, :focus-visible, [data-state="open"], [data-popup-open], [aria-expanded="true"]),
+  :scope:not(.agy-floating-composer-expanded, .agy-floating-composer-expanded *) > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) button:not(:disabled, [aria-disabled="true"], .opacity-0, [aria-hidden="true"], :empty, [hidden], [class*="bg-primary"], [class*="bg-destructive"]):is(:hover, :focus-visible, [data-state="open"], [data-popup-open], [aria-expanded="true"]),
   :scope .agy-floating-composer-shelf-wrap[data-open="true"] button:not(:disabled, [aria-disabled="true"], .opacity-0, [aria-hidden="true"], :empty, [hidden], [class*="bg-primary"], [class*="bg-destructive"]):is(:hover, :focus-visible, [data-state="open"], [data-popup-open], [aria-expanded="true"]) {
     background-color: var(--ag-composer-ctrl-hover-bg, var(--secondary)) !important;
   }
@@ -303,7 +365,7 @@ html[data-ag-theme] {
     outline: none !important;
   }
 
-  & :is(:where(button)[data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"]) {
+  & :is(:where(button)[data-testid="send-button"], .agy-send-button, [data-testid="voice-live-pill"]:where(:not(.bg-red-600))) {
     border-radius: var(--ag-send-radius, var(--ag-radius-btn, 8px)) !important;
     transition: background-color 160ms ease, box-shadow 180ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -327,7 +389,7 @@ html[data-ag-theme] {
       }
 
       & :is(span, svg, div) {
-        color: var(--ag-send-btn-fg, var(--primary-foreground)) !important;
+        color: inherit !important;
       }
     }
   }
@@ -402,6 +464,8 @@ html[data-ag-theme] {
     font-family: var(--ag-md-quote-font, var(--font-sans)) !important;
     font-style: var(--ag-md-quote-style, normal);
   }
+  /* A quote is a filled block here, so the bar that the host draws at its side goes. */
+  :scope blockquote::before { content: none; }
   :scope blockquote p {
     font-family: var(--ag-md-quote-font, var(--font-sans)) !important;
   }
@@ -439,7 +503,6 @@ html[data-ag-theme] {
     font-size: 11px !important;
     letter-spacing: 0.06em;
     text-transform: lowercase;
-    opacity: 0.72;
   }
 
   :scope pre > .md-code-surface > .p-3 { padding: 12px 16px !important; }
@@ -546,9 +609,13 @@ html[data-ag-theme] {
   [data-radix-menu-content], [data-radix-popover-content],
   .bg-popover, .agy-overlay
 ) {
-  :scope {
+  /* The quick pick is a surface of its own inside a bare wrapper */
+  :scope:not(.agy-fastpick, .quick-input-widget, :has(> .agy-fastpick, > .quick-input-widget)) {
     background-color: var(--ag-dialog-bg, var(--background)) !important;
     background-image: none !important;
+  }
+
+  :scope {
     border: none !important;
     color: var(--foreground);
     --card-border: transparent;
@@ -582,7 +649,7 @@ html[data-ag-theme] {
     transition: background-color 140ms ease, color 140ms ease;
   }
 
-  :where(aside, nav, .bg-sidebar) :where(button, a, [role="tab"], [role="menuitem"]):where(:not(:disabled, [aria-disabled="true"], [role="switch"], [role="combobox"], [class*="bg-primary"]:not([class*="bg-primary/"]), [class*="bg-destructive"], [aria-selected="true"], [aria-current="page"], [aria-current="true"], [data-active="true"], [data-selected="true"], [data-state="active"], .bg-secondary, .bg-accent)):where(:hover) {
+  :where(aside, nav, .bg-sidebar) :where(button, a, [role="tab"], [role="menuitem"]):where(:not(:disabled, [aria-disabled="true"], [role="switch"], [role="combobox"], [class*="bg-primary"]:not([class*="bg-primary/"]), [class*="bg-destructive"], [aria-selected="true"], [aria-current="page"], [aria-current="true"], [data-active="true"], [data-selected="true"], [data-state="active"], .bg-secondary, .bg-accent, .hover\:underline)):where(:hover) {
     background-color: var(--ag-sidebar-hover-bg, var(--sidebar-muted)) !important;
     border-color: transparent !important;
     box-shadow: none !important;
@@ -608,11 +675,11 @@ html[data-ag-theme] {
 
   /* 4. Decoupled resting form controls: select triggers, search/text inputs, secondary buttons & color-swatch pills */
   :where(
-    [role="combobox"],
-    button[aria-haspopup],
+    [role="combobox"]:not(input.bg-transparent),
+    button[aria-haspopup]:not(.bg-transparent:not(.border), [style*="background"]),
     select,
     :is(button, label):is(.bg-secondary, .bg-muted, [class*="bg-secondary/"], [class*="bg-muted/"], .border, [class*="border-border"]):not(
-      [role="switch"], [role="checkbox"], [role="tab"], [role="radio"],
+      .bg-transparent:not(.border), [style*="background"], [role="switch"], [role="checkbox"], [role="tab"], [role="radio"],
       [aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [data-pressed],
       [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"],
       .border-primary, [class*="border-primary"], [class*="bg-primary"], [class*="bg-destructive"],
@@ -627,11 +694,11 @@ html[data-ag-theme] {
   }
 
   :where(
-    [role="combobox"],
-    button[aria-haspopup],
+    [role="combobox"]:not(input.bg-transparent),
+    button[aria-haspopup]:not(.bg-transparent:not(.border), [style*="background"]),
     select,
     :is(button, label):is(.bg-secondary, .bg-muted, [class*="bg-secondary/"], [class*="bg-muted/"], .border, [class*="border-border"]):not(
-      [role="switch"], [role="checkbox"], [role="tab"], [role="radio"],
+      .bg-transparent:not(.border), [style*="background"], [role="switch"], [role="checkbox"], [role="tab"], [role="radio"],
       [aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [data-pressed],
       [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"],
       .border-primary, [class*="border-primary"], [class*="bg-primary"], [class*="bg-destructive"],
@@ -643,7 +710,8 @@ html[data-ag-theme] {
     box-shadow: none !important;
   }
 
-  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"]), textarea) {
+  /* An input without a color of its own sits in a shell that draws the box, so the shell takes the colors instead. */
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], .bg-transparent:not(.border)), textarea, .agy-field, :is(div, form).border:has(> input.bg-transparent)) {
     background-color: var(--ag-ctrl-bg, color-mix(in srgb, var(--foreground) 5%, var(--ag-dialog-bg, var(--background)))) !important;
     border-color: transparent !important;
     box-shadow: none !important;
@@ -651,11 +719,11 @@ html[data-ag-theme] {
     transition: background-color 140ms ease;
   }
 
-  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], :disabled, [readonly]), textarea:not(:disabled, [readonly])):where(:hover) {
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], :disabled, [readonly], .bg-transparent:not(.border)), textarea:not(:disabled, [readonly]), .agy-field, :is(div, form).border:has(> input.bg-transparent)):where(:hover) {
     background-color: var(--ag-ctrl-hover-bg, color-mix(in srgb, var(--foreground) 9%, var(--ag-dialog-bg, var(--background)))) !important;
   }
 
-  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"]), textarea):where(:focus, :focus-visible) {
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], .bg-transparent:not(.border)), textarea, .agy-field, :is(div, form).border:has(> input.bg-transparent)):where(:focus, :focus-within) {
     background-color: var(--ag-focus-bg, var(--ag-ctrl-hover-bg, var(--secondary))) !important;
     border-color: transparent !important;
     outline: none !important;
@@ -689,10 +757,10 @@ html[data-ag-theme] {
     border-color: transparent !important;
   }
 
+  /* Only classes that stand on their own: focus-visible:ring-primary and hover:border-primary say nothing about being chosen. */
   :where(
-    .border-primary,
-    [class*="border-primary"],
-    [class*="ring-primary"],
+    :is([class^="border-primary"], [class*=" border-primary"], [class^="!border-primary"], [class*=" !border-primary"]),
+    :is([class^="ring-primary"], [class*=" ring-primary"], [class^="!ring-primary"], [class*=" !ring-primary"]),
     :is(button, [role="radio"], [role="option"], [data-choice-card])[class*="bg-primary/"],
     [class*="grid-cols-"] > :is(button, [role="radio"]):is([aria-checked="true"], [aria-pressed="true"], [data-state="checked"], [data-selected="true"]),
     [data-choice-card]:is([aria-checked="true"], [aria-pressed="true"], [data-state="checked"], [data-selected="true"])
@@ -701,9 +769,9 @@ html[data-ag-theme] {
     input[type="checkbox"], input[type="radio"],
     [role="tablist"] *, aside *, nav *, .bg-sidebar *
   )) {
-    background-color: var(--ag-choice-selected-bg, color-mix(in srgb, var(--ag-accent, var(--primary)) 6%, var(--ag-dialog-bg, var(--background)))) !important;
+    background-color: var(--ag-choice-selected-bg, color-mix(in srgb, var(--ag-accent, var(--primary)) 12%, var(--ag-dialog-card-bg, var(--card)))) !important;
     color: var(--ag-choice-selected-fg, var(--foreground)) !important;
-    border: 1px solid var(--ag-choice-selected-border, color-mix(in srgb, var(--ag-accent, var(--primary)) 56%, transparent)) !important;
+    border: 1px solid var(--ag-choice-selected-border, transparent) !important;
     outline: none !important;
     box-shadow: var(--ag-choice-selected-shadow, none) !important;
     --tw-ring-color: transparent !important;
@@ -849,7 +917,7 @@ html[data-ag-theme] {
     --tw-ring-shadow: 0 0 #0000 !important;
   }
 
-  :where(button, a, [role="tab"], [role="radio"], [role="combobox"], select):where(:not(
+  :where(button, a, [role="tab"], [role="radio"], [role="combobox"]:not(input), select):where(:not(
     [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [data-pressed],
     [data-state="active"], [data-state="checked"], [data-selected="true"],
     [class*="bg-primary"]:not([class*="bg-primary/"]), [class*="bg-destructive"]
@@ -865,6 +933,32 @@ html[data-ag-theme] {
 
 /* (e) User Bubble, Sidebar Tonal Rows & Nav, Host Cards, Aux Tabs, Floating Popovers/Tooltips, Scrollbars & Minimal Patches */
 html[data-ag-theme] {
+  /* The host fades text to make it secondary, which leaves too little contrast on a light or painted surface. Such text takes an ink
+     between the secondary and the main one instead. On a solid button, or where a slot sets only the ink, it follows the text around it. */
+  & :is(span, p, label, h1, h2, h3, h4, button, div.rounded-full):is(.opacity-50, .opacity-60, .opacity-70, .opacity-75):not([class*="hover:opacity-"]:is(:hover, .group:hover *), :disabled, .cursor-not-allowed, .pointer-events-none, [data-disabled], [data-disabled] *, [aria-disabled="true"], [aria-disabled="true"] *) {
+    opacity: 1;
+
+    &:not(.text-muted-foreground) { color: var(--ag-ink-faint, color-mix(in srgb, var(--color-muted-foreground, var(--muted-foreground)) 70%, var(--color-foreground, var(--foreground)))); }
+  }
+
+  & :is([class^="text-foreground/"], [class*=" text-foreground/"], [class^="text-muted-foreground/"], [class*=" text-muted-foreground/"]):not(:disabled, [data-disabled] *, [aria-disabled="true"], [aria-disabled="true"] *) {
+    color: var(--ag-ink-faint, var(--color-muted-foreground, var(--muted-foreground)));
+  }
+
+  & :is([class*="bg-primary"], [class*="bg-destructive"], .bg-red-500):not([class*="bg-primary/"], [class*="bg-destructive/"]) {
+    --ag-ink-faint: color-mix(in srgb, currentColor 84%, transparent);
+  }
+
+  /* Native check boxes and radio buttons that the host leaves in the browser's own blue. */
+  & :where(input:is([type="checkbox"], [type="radio"]):not(.accent-primary)) { accent-color: var(--ag-slider-fill-bg, var(--ag-accent, var(--primary))); }
+
+  & :is(.text-red-400, .text-red-500, .text-red-600) { color: var(--ag-token-error); }
+  & :is(.text-green-400, .text-green-500, .text-green-600, .text-emerald-400, .text-emerald-500) { color: var(--ag-token-success); }
+  & :is(.text-yellow-400, .text-yellow-500, .text-yellow-600, .text-amber-400, .text-amber-500, .text-amber-600) { color: var(--ag-token-warning); }
+  & :is(.text-blue-400, .text-blue-500, .text-blue-600) { color: var(--ag-accent); }
+  & .bg-blue-500\/10 { background-color: color-mix(in srgb, var(--ag-accent) 12%, transparent); }
+  & button.bg-\[\#007acc\] { background-color: var(--primary); color: var(--primary-foreground); }
+
   & .agy-user-bubble {
     position: relative;
     z-index: 2;
@@ -937,6 +1031,9 @@ html[data-ag-theme] {
     }
   }
 
+  /* The link that fills a conversation row takes the keyboard focus, so its ring follows the corners of the row. */
+  & .agy-sidebar-row > a:focus-visible { border-radius: inherit; }
+
   /* Suppress native 2px solid :focus-visible outlines on toggle-group items outside dialogs (specificity (0,7,2) / (0,6,1) !important beats official (0,4,1) !important) */
   &:not([data-ag-native-theme="active"]) [data-slot="toggle-group"] > :is(button, [role="radio"], [role="tab"]):focus-visible:not([data-ag-focus-ring="native"]),
   &:not([data-ag-native-theme="active"]) body[data-agy-theme] [data-slot="toggle-group"] > :is(button, [role="radio"], [role="tab"]):focus-visible:not([data-ag-focus-ring="native"]) {
@@ -951,11 +1048,12 @@ html[data-ag-theme] {
     box-shadow: none !important;
     transition: background-color 140ms ease, color 140ms ease;
 
-    &:not([data-active="true"], [data-selected="true"], [aria-selected="true"]):hover {
+    /* The host marks the current tab with .bg-secondary only. */
+    &:not(.bg-secondary, [data-active="true"], [data-selected="true"], [aria-selected="true"]):hover {
       background-color: var(--muted) !important;
     }
 
-    &:is([data-active="true"], [data-selected="true"], [aria-selected="true"]) {
+    &:is(.bg-secondary, [data-active="true"], [data-selected="true"], [aria-selected="true"]) {
       background-color: var(--secondary) !important;
       color: var(--foreground) !important;
     }
@@ -981,13 +1079,12 @@ html[data-ag-theme] {
       border-color: transparent !important;
       border-radius: var(--ag-radius-row, var(--ag-radius, 8px)) !important;
       box-shadow: none !important;
-      font-weight: 500;
       color: var(--ag-sidebar-selected-fg, var(--foreground)) !important;
+      --color-foreground: var(--ag-sidebar-selected-fg, var(--foreground));
+      --color-muted-foreground: color-mix(in srgb, var(--muted-foreground) 45%, var(--ag-sidebar-selected-fg, var(--foreground)));
 
-      & span {
-        font-weight: 500;
-        color: var(--ag-sidebar-selected-fg, var(--foreground)) !important;
-      }
+      /* Only the title is heavier, the project name and the time stay secondary */
+      & .truncate:not(.text-muted-foreground, .text-muted-foreground *) { font-weight: 500; }
     }
   }
 
@@ -1002,7 +1099,7 @@ html[data-ag-theme] {
   & .bg-sidebar:not([role="dialog"] .bg-sidebar, [role="alertdialog"] .bg-sidebar, [data-base-ui-portal] .bg-sidebar, [data-floating-ui-portal] .bg-sidebar, [data-main-content-body] .bg-sidebar, [data-side-panel-body] .bg-sidebar, .bg-popover .bg-sidebar, [role="menu"] .bg-sidebar) {
     & :is(
       .agy-sidebar-raised:not([data-testid="new-conversation-button"]),
-      [data-testid="sidebar-navigation-items"] :is([data-active="true"], [data-selected="true"], [aria-current="page"]):not([data-testid="new-conversation-button"])
+      [data-testid="sidebar-navigation-items"] :is([data-active="true"], [data-selected="true"], [aria-current="page"], .bg-sidebar-secondary):not([data-testid="new-conversation-button"])
     ) {
       background-color: var(--ag-sidebar-selected-bg, var(--sidebar-secondary)) !important;
       border-color: transparent !important;
@@ -1011,7 +1108,7 @@ html[data-ag-theme] {
       color: var(--ag-sidebar-selected-fg, var(--foreground)) !important;
     }
 
-    & [data-testid="sidebar-navigation-items"] :is(a, button):not([data-active="true"], [data-selected="true"], [aria-current="page"], [data-testid="new-conversation-button"]) {
+    & [data-testid="sidebar-navigation-items"] :is(a, button):not([data-active="true"], [data-selected="true"], [aria-current="page"], .bg-sidebar-secondary, [data-testid="new-conversation-button"]) {
       border-color: transparent !important;
       box-shadow: none !important;
       transition: background-color 140ms ease, color 140ms ease;
@@ -1058,6 +1155,10 @@ html[data-ag-theme] {
       border-color: transparent !important;
     }
 
+    /* The card itself has no shape, its header and list bring their own. One radius keeps the three together. */
+    & [data-testid="changed-files-card"] { border-radius: var(--ag-radius-card, 12px); }
+    & [data-testid="changed-files-card-header"]:not(.rounded-t-xl) { border-radius: inherit; }
+
     & [data-testid="changed-files-card-header"] {
       background-color: var(--card) !important;
       border-color: transparent !important;
@@ -1088,6 +1189,13 @@ html[data-ag-theme] {
     }
   }
 
+  /* These two rows fold a run of steps away. The host stretches them over the whole column, which makes hovering a few words light up
+     an empty band. Rows with something at their right end keep their width. */
+  & :is([data-testid="tool-group-collapsible"], [data-testid="worked-for-collapsible"]).w-full {
+    width: fit-content;
+    max-width: 100%;
+  }
+
   & [data-side-panel-body]:not([data-has-browser-hole="true"]) button.border.bg-muted {
     background-color: var(--ag-ctrl-bg, var(--card)) !important;
     border-color: transparent !important;
@@ -1111,12 +1219,12 @@ html[data-ag-theme] {
     [data-radix-popper-content-wrapper] > :is(div, section):not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
     [data-base-ui-portal] > [data-side] > :is(div, section):not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
     [data-base-ui-portal] [data-side] > :is(div, section)[data-side]:not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
-    [data-floating-ui-portal] > div:is([class*="bg-"], [class*="shadow"], [class*="rounded"], [style*="background"], [data-side], [data-placement]):not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"], [data-floating-ui-focus-guard]),
+    [data-floating-ui-portal] > div:is([class*="bg-"], [class*="shadow"], [class*="rounded"], [data-side], [data-placement]):not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"], [data-floating-ui-focus-guard]),
     .bg-popover,
     .agy-overlay,
     .agy-fastpick,
     .quick-input-widget
-  ):where(:not(:empty, .opacity-0, [aria-hidden="true"], [hidden])) {
+  ):where(:not(:empty, .opacity-0, [hidden])) {
     background-color: var(--ag-menu-bg, var(--popover)) !important;
     background-image: none !important;
     border: none !important;
@@ -1130,7 +1238,7 @@ html[data-ag-theme] {
   }
 
   /* Compact tooltips decoupled from large floating menus */
-  & :is([role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip):not(:empty, .opacity-0, [aria-hidden="true"], [hidden]) {
+  & :is([role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip):not(:empty, .opacity-0, [hidden]) {
     background-color: var(--ag-tooltip-bg, var(--ag-menu-bg, var(--popover))) !important;
     background-image: none !important;
     border: none !important;
@@ -1156,7 +1264,8 @@ html[data-ag-theme] {
       box-shadow: none !important;
     }
 
-    &:not([data-disabled], [aria-disabled="true"], :disabled, [class*="bg-primary"], [class*="bg-destructive"]):is([aria-checked="true"], [data-checked="true"], [data-checked=""], [aria-selected="true"], [data-selected="true"]) {
+    /* A row with a switch in it says so with the switch alone. */
+    &:not([data-disabled], [aria-disabled="true"], :disabled, [class*="bg-primary"], [class*="bg-destructive"]):is([aria-checked="true"], [data-checked="true"], [data-checked=""], [aria-selected="true"], [data-selected="true"]):where(:not(:has(> .rounded-full.w-7))) {
       background-color: var(--ag-menu-selected-bg, var(--ag-menu-hover-bg, var(--secondary))) !important;
       border-color: transparent !important;
       box-shadow: none !important;
@@ -1201,7 +1310,7 @@ html[data-ag-theme] {
   & .bg-border { background-color: var(--ag-hairline, var(--border)) !important; }
 }
 
-/* Strip duplicate inner popup shadows/backdrops within the same floating surface while stopping at portal/positioner boundaries so submenus keep their own card surface and shadow. */
+/* A popup inside a popup is one surface: the inner one drops its background, shadow and backdrop so the outer one shows. Portals and positioned elements end the surface, so submenus keep theirs, and sticky headers stay opaque over the rows that slide under them. */
 @scope (
   html[data-ag-theme] :where(
     [role="menu"],
@@ -1216,12 +1325,12 @@ html[data-ag-theme] {
     [data-radix-popper-content-wrapper] > :is(div, section):not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
     [data-base-ui-portal] > [data-side] > :is(div, section):not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
     [data-base-ui-portal] [data-side] > :is(div, section)[data-side]:not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"]),
-    [data-floating-ui-portal] > div:is([class*="bg-"], [class*="shadow"], [class*="rounded"], [style*="background"], [data-side], [data-placement]):not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"], [data-floating-ui-focus-guard]),
+    [data-floating-ui-portal] > div:is([class*="bg-"], [class*="shadow"], [class*="rounded"], [data-side], [data-placement]):not([role="presentation"], [role="dialog"], [role="alertdialog"], [role="tooltip"], [data-tooltip-popup], [data-slot="tooltip-content"], .compact-tooltip, .inset-0, [class*="inset-0"], [data-floating-ui-focus-guard]),
     .bg-popover,
     .agy-overlay,
     .agy-fastpick,
     .quick-input-widget
-  ):where(:not(:empty, .opacity-0, [aria-hidden="true"], [hidden]))
+  ):where(:not(:empty, .opacity-0, [hidden]))
 ) to (
   [data-base-ui-portal],
   [data-floating-ui-portal],
@@ -1236,11 +1345,7 @@ html[data-ag-theme] {
   [data-slot="tooltip-content"],
   .compact-tooltip,
   .fixed,
-  .absolute,
-  [style*="position: fixed"],
-  [style*="position:fixed"],
-  [style*="position: absolute"],
-  [style*="position:absolute"]
+  .absolute
 ) {
   :scope :is(
     [role="listbox"],
@@ -1258,5 +1363,7 @@ html[data-ag-theme] {
     box-shadow: none !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+
+    &:not(.sticky, [style*="position: sticky"], [style*="position:sticky"]) { background-color: transparent !important; }
   }
 }

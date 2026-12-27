@@ -1,0 +1,1914 @@
+{
+  "macros": {
+    "popup": "[role=\"menu\"], [role=\"listbox\"], [role=\"dialog\"], [role=\"alertdialog\"], [data-base-ui-portal], [data-floating-ui-portal], [data-radix-popper-content-wrapper], .bg-popover, .agy-overlay",
+    "inPopup": ":is(${popup}) *",
+    "panes": ":is([data-main-content-body], [data-side-panel-body])",
+    "input": ":where(#antigravity\\.agentSidePanelInputBox)[id]",
+    "composer": ":is(${input}, .surface-composer:not(.agy-floating-composer-pill))",
+    "enabled": ":not(:disabled, [aria-disabled=\"true\"], [data-disabled])",
+    "prose": ":is([data-markdown-root], .prose, .markdown)",
+    "plainCard": ".bg-card:where(.border.border-border:is(.rounded-lg, .rounded-xl):not(button, .absolute, [class*=\"shadow-\"], [class*=\"overflow-\"], [data-testid$=\"-callout\"], [data-testid$=\"-banner\"], [data-testid=\"select-plan-card\"]))",
+    "card": ":is(.agy-card, .artifact-card, .agy-spotlight-card, [data-testid=\"changed-files-card\"], [data-testid=\"step-plan\"], [data-testid=\"remote-automation-chat-card\"], [data-testid]:where([data-testid=\"chat-automation-card\"], [data-testid=\"coordinator-worker-card\"], [data-testid=\"marketplace-bundles-banner\"]), ${plainCard})",
+    "menu": ":is([role=\"menu\"], [role=\"listbox\"], [data-testid=\"model-selector-panel\"], [data-select-popup], [data-menu-popup], [data-popover-popup], [data-hover-card-popup], [data-radix-menu-content], [data-radix-popover-content], .bg-popover, .agy-overlay, .agy-fastpick, .quick-input-widget)",
+    "tooltip": ":is([role=\"tooltip\"], [data-tooltip-popup], [data-slot=\"tooltip-content\"], .compact-tooltip)",
+    "shown": ":not(:empty, .opacity-0, [aria-hidden=\"true\"], [hidden])",
+    "open": ":is(:hover, [data-popup-open], [data-state=\"open\"], [aria-expanded=\"true\"])",
+    "rule": ":is(.h-px, .w-px, .h-\\[1px\\], .w-\\[1px\\]):is(.bg-border, .bg-secondary)",
+    "edge": ":is(:is(.border-t, .border-b, .border-l, .border-r):is(.border-border, [class*=\"border-border/\"]), [class*=\"divide-border\"] > *)",
+    "dialog": ".agy-dialog",
+    "settings": ".settings-modal-container",
+    "overview": ".animate-overview-panel",
+    "docked": "[data-side-panel-docked=\"true\"]",
+    "terminal": "[data-testid=\"bottom-terminal-panel\"]",
+    "request": ".agy-takeover-card",
+    "stFloat": ":is(.ag-st-tip, .ag-st-chart-tt, .ag-st-hm-tip, .ag-st-model-tip, .ag-st-range-pop, .ag-st-modal, .ag-st-toast)",
+    "stFocus": ":is(button, input, [role=\"button\"], [role=\"tab\"], [role=\"switch\"], .ag-st-card, .ag-st-thumb)",
+    "stSkel": ".ag-st-stats-skel *",
+    "stCard": ":is(.ag-st-sec, .ag-st-card-panel, .ag-st-cl-card)",
+    "row": ":is([data-testid=\"conversation-row-sidebar\"], .agy-sidebar-row, [data-testid=\"sidebar-navigation-items\"] :is(a, button))",
+    "rowItem": "${row}:not([data-testid=\"new-conversation-button\"], ${row} *, ${inPopup})",
+    "sidebar": ".agy-inset-shell .bg-sidebar:not(.bg-sidebar *, ${inPopup}, [data-main-content-body] *, [data-side-panel-body] *)",
+    "mainView": ":is([data-testid=\"mcp-app-frame-slot\"], [data-testid=\"sidecar-iframe-slot\"])[data-visible=\"true\"][style*=\"overflow\"]:not(:has(> [data-hoisted-slot-rim]))",
+    "context": "${composer}:not(.agy-floating-composer-expanded, .agy-floating-composer-expanded *) > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden=\"true\"], [hidden], [class*=\"bottom-full\"], [class*=\"absolute\"], [class*=\"fixed\"])",
+    "shelf": ":is(${context}, .agy-floating-composer-shelf-wrap[data-open=\"true\"])",
+    "padStrip": ":is(${context}, .agy-floating-composer-expanded .agy-floating-composer-shelf-wrap[data-open=\"true\"])",
+    "sendBtn": ":is(:where(button)[data-testid=\"send-button\"], .agy-send-button, [data-testid=\"voice-live-pill\"]:where(:not(.bg-red-600)))",
+    "above": ":is(.rounded-2xl.border.bg-card.shadow-md:not([data-testid$=\"-banner\"]), [data-testid]:where([data-testid=\"computer-browser-use-prompt\"]))",
+    "stopBtn": ":is(button[data-testid=\"input-cancel-button\"], .agy-stop-button)",
+    "bar": ":is(.agy-selection-pill, [data-testid]:where([data-testid=\"artifact-update-notice\"], [data-testid=\"media-modal-zoom-controls\"], [data-testid=\"media-zoom-controls\"]), .border.bg-card\\/90:where([data-testid=\"voice-dock\"] *))",
+    "notProse": ":not(.monaco-editor *, .xterm *, [role=\"dialog\"] *)",
+    "picked": ":is([aria-checked=\"true\"], [data-checked=\"true\"], [data-checked=\"\"], [aria-selected=\"true\"], [data-selected=\"true\"], :has([data-testid=\"menu-item-check\"], > .ml-auto > [data-ag-icon=\"check\"], > .ml-auto > svg.lucide-check)):where(:not(:has(> .rounded-full.w-7)))",
+    "comment": "[data-testid]:where([data-testid=\"comment-card\"], [data-testid=\"comment-box\"])",
+    "submenu": "[role=\"menu\"][data-nested]",
+    "dialogBox": ":is(${dialog}, [data-testid=\"voice-picker\"], [data-testid=\"webview-prompt-card\"])",
+    "quotaRing": "[data-testid=\"models-quota-section\"] .rounded-full:has(> svg > [data-testid=\"quota-progress-circle\"])",
+    "on": ":is([aria-selected=\"true\"], [aria-checked=\"true\"], [aria-pressed=\"true\"], [data-state=\"active\"], [data-state=\"checked\"], [data-state=\"on\"], [data-active=\"true\"], [data-selected=\"true\"])",
+    "switch": ":is([role=\"switch\"], [role=\"menuitemcheckbox\"] > .rounded-full.w-7)",
+    "field": ":is(.agy-field, .agy-textarea, .agy-select-trigger, :is(input, textarea).border, :is(div, form).border:has(> input.bg-transparent))",
+    "tag": ":is(span, div):is(.rounded-full.px-1\\.5, .rounded.px-1):is(.bg-secondary, .bg-muted, .bg-border, .bg-sidebar-secondary, [class*=\"bg-secondary/\"], [class*=\"bg-foreground/\"]):not(.agy-pill, [data-testid=\"settings-row-badge\"])",
+    "segment": ":is([role=\"tablist\"], [role=\"radiogroup\"], [data-slot=\"toggle-group\"], nav.agy-pill):is(.bg-muted, .bg-secondary, [class*=\"bg-muted/\"], [class*=\"bg-secondary/\"], .agy-pill)",
+    "solid": ":is(.agy-button:is(.bg-secondary, .bg-muted), button.border.bg-muted, [data-testid=\"diff-view-mode-trigger\"])",
+    "ghost": ".agy-button.bg-transparent${enabled}:not([class*=\"agy-button-icon\"], .agy-button-custom, .text-link)"
+  },
+  "placeGroups": {
+    "control": [
+      { "name": "chat", "at": "[data-main-content-body] *" },
+      { "name": "side", "at": "[data-side-panel-body] *" },
+      { "name": "menu", "at": "${menu} *" },
+      { "name": "dialog", "at": "${dialog} *" },
+      { "name": "settings", "at": "${settings} *" }
+    ],
+    "button": [
+      { "name": "titlebar", "at": ".agy-inset-shell *:not(${panes} *, .bg-sidebar *, ${terminal} *, [data-testid=\"layout-status-bar\"] *)" },
+      { "name": "sidebar", "at": ".agy-inset-shell .bg-sidebar *" },
+      { "name": "terminal", "at": "${terminal} *" },
+      { "name": "chat", "at": "[data-main-content-body] *" },
+      { "name": "side", "at": "[data-side-panel-body] *" },
+      { "name": "request", "at": "${request} *" },
+      { "name": "menu", "at": "${menu} *" },
+      { "name": "dialog", "at": "${dialog} *" },
+      { "name": "settings", "at": "${settings} *" }
+    ],
+    "studioSwitches": [
+      { "name": "power", "at": ".ag-st-sec-master *" },
+      { "name": "theme", "at": ".ag-st-sec-theme *" },
+      { "name": "modules", "at": ".ag-st-sec-modules *" },
+      { "name": "system", "at": ".ag-st-sec-system *" }
+    ]
+  },
+  "closer": [
+    "composer.control",
+    "composer.stop",
+    "chat.scrollBottom",
+    "dialog.navItem",
+    "sidebar.newChat",
+    "sidebar.item",
+    "window.tab",
+    "request.approve"
+  ],
+  "sits": {
+    "window": "page",
+    "sidebar": "sidebar",
+    "pane": "page",
+    "pane.overview": "menu",
+    "home": "page",
+    "composer": "composer",
+    "composer.box": "composer",
+    "composer.shelf": "composer",
+    "composer.card": "menu",
+    "composer.control": "composer",
+    "composer.send": "composer",
+    "composer.stop": "composer",
+    "composer.metrics": "composer",
+    "composer.metricsTip": "tooltip",
+    "chat": "page",
+    "chat.userBubble": "bubble",
+    "chat.card": "card",
+    "chat.selectionBar": "menu",
+    "request": "composer",
+    "markdown": "page",
+    "markdown.codeBlock": "code",
+    "markdown.codeHeader": "code",
+    "menu": "menu",
+    "dialog": "dialog",
+    "dialog.panel": "dialog",
+    "dialog.nav": "dialogNav",
+    "dialog.navItem": "dialogNav",
+    "dialog.card": "dialogCard",
+    "control.tooltip": "tooltip",
+    "control.toast": "menu",
+    "control.field": "field",
+    "control.choice": "dialogCard",
+    "control.segmentItem": "segment",
+    "dock": "card",
+    "dock.page": "page",
+    "dock.card": "card",
+    "dock.header": "page",
+    "dock.segment": "segment",
+    "dock.segmentItem": "segment",
+    "dock.tile": "tooltip",
+    "dock.tooltip": "tooltip",
+    "studio": "section",
+    "studio.page": "page",
+    "studio.topbar": "page",
+    "studio.tabs": "page",
+    "studio.tab": "page",
+    "studio.segmentItem": "segment",
+    "studio.themeCard": "card",
+    "studio.tooltip": "float",
+    "studio.menu": "float",
+    "studio.dialog": "float",
+    "studio.dialogFooter": "float",
+    "studio.toast": "float"
+  },
+  "narrowSits": {
+    "menu": "menu",
+    "sidebar": "sidebar",
+    "chat": "page",
+    "side": "page",
+    "titlebar": "page",
+    "terminal": "page",
+    "request": "composer",
+    "dialog": "dialog",
+    "settings": "dialog"
+  },
+  "tokenPlaces": {
+    "host": [
+      { "name": "page", "sel": "", "containers": [] },
+      { "name": "sidebar", "sel": ".agy-inset-shell .bg-sidebar", "containers": ["sidebar.panel"] },
+      { "name": "card", "sel": ":is(${panes} ${card}, .agy-callout, .agy-tip-card)", "containers": ["chat.card", "chat.notice"] },
+      { "name": "composer", "sel": ":is(${composer}, .agy-takeover-card)", "containers": ["composer.box", "request.card"] },
+      { "name": "bubble", "sel": ".agy-user-bubble", "containers": ["chat.userBubble"] },
+      { "name": "code", "sel": "${prose} pre", "containers": ["markdown.codeBlock"] },
+      { "name": "dialog", "sel": ".agy-dialog", "containers": ["dialog.panel"] },
+      { "name": "dialogNav", "sel": ".agy-dialog :is(aside, .bg-sidebar)", "containers": ["dialog.nav"] },
+      { "name": "dialogCard", "sel": ".agy-dialog ${card}", "containers": ["dialog.card"] },
+      { "name": "field", "sel": ":is(.agy-field, .agy-textarea, .agy-select-trigger)", "containers": ["control.field"] },
+      { "name": "segment", "sel": "", "containers": ["control.segment"] },
+      { "name": "menu", "sel": ":is(${menu}, .agy-toast, ${bar}, ${above}, ${comment})", "containers": ["menu.panel", "control.toast", "chat.selectionBar", "composer.card", "pane.overview"] },
+      { "name": "tooltip", "sel": "${tooltip}", "containers": ["control.tooltip", "composer.metricsTip"] }
+    ],
+    "dock": [
+      { "name": "page", "sel": "", "containers": ["dock.page"] },
+      { "name": "card", "sel": "#ag-telemetry-dock .ag-dk-sec", "containers": ["dock.card"] },
+      { "name": "segment", "sel": "#ag-telemetry-dock .ag-dk-pills", "containers": ["dock.segment"] },
+      { "name": "tooltip", "sel": "#ag-telemetry-hover", "containers": ["dock.tooltip"] }
+    ],
+    "studio": [
+      { "name": "page", "sel": "", "containers": ["studio.page"] },
+      { "name": "section", "sel": ".ag-st-sec", "containers": ["studio.card"] },
+      { "name": "segment", "sel": "", "containers": ["studio.segment"] },
+      { "name": "card", "sel": ":is(.ag-st-card, .ag-st-loading-card, .ag-st-cl-card, .ag-st-card-panel)", "containers": ["studio.themeCard", "studio.card"] },
+      { "name": "float", "sel": "${stFloat}", "containers": ["studio.tooltip", "studio.menu", "studio.dialog", "studio.toast"] }
+    ]
+  },
+  "components": {
+    "bar": "Header, footer, and status bars across host, Usage Dock, and Studio.",
+    "button": "Secondary and outline action buttons.",
+    "buttonDanger": "Destructive action buttons.",
+    "buttonPrimary": "Primary call-to-action buttons, send button, and approval controls.",
+    "card": "Grouped content cards across chat, dialogs, Usage Dock, and Studio.",
+    "composer": "Chat composer island and permission takeover card.",
+    "dialog": "Modal dialog panels in host and Studio.",
+    "field": "Text inputs, textareas, and select triggers.",
+    "heading": "Markdown and Studio section headings.",
+    "iconButton": "Compact icon-only toolbar and control buttons.",
+    "label": "Section headers and timestamp separator labels.",
+    "line": "Structural hairline dividers and split sashes.",
+    "menu": "Floating menus, popovers, quick-pick panels, and floating action bars.",
+    "notice": "Callout notices and status banners.",
+    "page": "Plugin page canvases (Usage Dock and Studio).",
+    "pane": "Main conversation and auxiliary side panel frames.",
+    "progress": "Progress bar and stacked meter tracks.",
+    "progressBar": "Filled progress bar indicators.",
+    "row": "Interactive list rows, navigation items, and collapsible steps.",
+    "rowLine": "Dividers between adjacent table or settings rows.",
+    "scrollbar": "Scrollbar thumbs.",
+    "segment": "Segmented control tracks and tab trays.",
+    "segmentItem": "Individual items inside segmented controls.",
+    "selection": "Highlighted text selection range.",
+    "slider": "Range slider tracks.",
+    "sliderThumb": "Range slider draggable thumbs.",
+    "switch": "Toggle switch tracks.",
+    "switchThumb": "Toggle switch thumbs.",
+    "tab": "Auxiliary pane tabs and Studio navigation tabs.",
+    "tag": "Compact badges, status chips, and pills.",
+    "textButton": "Low-emphasis ghost and breadcrumb buttons.",
+    "tile": "Selectable choice cards and summary tiles.",
+    "toast": "Floating notification toasts.",
+    "tooltip": "Compact hover tooltips and telemetry hover cards."
+  },
+  "areas": [
+    {
+      "name": "window",
+      "slots": [
+        {
+          "name": "window.titlebar",
+          "sel": ".agy-inset-shell",
+          "scope": "shell",
+          "ornament": true,
+          "frameZ": "-1",
+          "ornamentZ": "-1",
+          "box": "inset: 0 0 auto !important; height: var(--titlebar-row-height, 40px) !important;"
+        },
+        {
+          "name": "window.statusBar",
+          "kind": "bar",
+          "sel": "[data-testid=\"layout-status-bar\"]",
+          "scope": "shell"
+        },
+        {
+          "name": "window.terminal",
+          "sel": "${terminal}",
+          "scope": "shell",
+          "ornament": true,
+          "ornamentZ": "1"
+        },
+        {
+          "name": "window.tab",
+          "kind": "tab",
+          "sel": ".agy-aux-tab",
+          "from": "sidebar.item",
+          "frame": "layer",
+          "ornament": true,
+          "clipped": true,
+          "state": {
+            "hover": ":hover",
+            "selected": ":is(.bg-secondary, [data-active=\"true\"], [data-selected=\"true\"], [aria-selected=\"true\"])"
+          }
+        },
+        {
+          "name": "window.breadcrumb",
+          "kind": "textButton",
+          "sel": "[data-testid=\"breadcrumb-segment\"]",
+          "scope": "shell",
+          "state": { "hover": "${open}" }
+        },
+        {
+          "name": "window.appMenu",
+          "kind": "iconButton",
+          "sel": "[data-testid=\"app-logo-menu-trigger\"]",
+          "scope": "shell",
+          "noText": true,
+          "state": { "hover": "${open}" }
+        },
+        {
+          "name": "window.control",
+          "kind": "iconButton",
+          "scope": "shell",
+          "noText": true,
+          "keep": "[data-testid=\"window-control-close\"]:hover > *",
+          "sel": ":is([data-testid=\"window-control-minimize\"], [data-testid=\"window-control-maximize\"], [data-testid=\"window-control-close\"] > *)",
+          "state": {
+            "hover": ":hover",
+            "focus": ":is(:focus-visible, :focus-visible > *)"
+          },
+          "in": [
+            { "name": "minimize", "at": "[data-testid=\"window-control-minimize\"]" },
+            { "name": "maximize", "at": "[data-testid=\"window-control-maximize\"]" },
+            { "name": "close", "at": "[data-testid=\"window-control-close\"] > *" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sidebar",
+      "slots": [
+        {
+          "name": "sidebar.line",
+          "kind": "line",
+          "from": "pane.line",
+          "fillOnly": true,
+          "scope": "shell",
+          "sel": ".agy-inset-shell .bg-sidebar > .h-px"
+        },
+        {
+          "name": "sidebar.panel",
+          "soft": true,
+          "sel": "${sidebar}",
+          "scope": "shell"
+        },
+        {
+          "name": "sidebar.top",
+          "sel": "${sidebar} > :first-child",
+          "scope": "shell",
+          "static": true,
+          "ornament": true
+        },
+        {
+          "name": "sidebar.footer",
+          "sel": "${sidebar} > :last-child:not(.h-px, :first-child)",
+          "scope": "shell",
+          "static": true,
+          "ornament": true
+        },
+        {
+          "name": "sidebar.nav",
+          "sel": ".bg-sidebar [data-testid=\"sidebar-navigation-items\"]:not(${inPopup})",
+          "padded": true
+        },
+        {
+          "name": "sidebar.list",
+          "sel": "[data-testid=\"conversation-list-sidebar\"]:not(${inPopup})"
+        },
+        {
+          "name": "sidebar.label",
+          "kind": "label",
+          "sel": ".bg-sidebar [data-testid=\"section-header\"] > *",
+          "text": ".bg-sidebar [data-testid=\"section-header\"] :is(div, span)"
+        },
+        {
+          "name": "sidebar.newChat",
+          "kind": "button",
+          "sel": ".bg-sidebar [data-testid=\"new-conversation-button\"]:not(${inPopup})",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "state": { "hover": ":hover" }
+        },
+        {
+          "name": "sidebar.item",
+          "soft": true,
+          "kind": "row",
+          "sel": "${rowItem}",
+          "deco": "${rowItem}:not(.agy-button-icon-sm)",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "state": {
+            "hover": ":hover",
+            "focus": ":is(:focus-visible, :has(> :where(a):focus-visible))",
+            "selected": ":is([data-selected=\"true\"], [data-active=\"true\"], [aria-current=\"page\"], .bg-sidebar-secondary)"
+          },
+          "in": [
+            { "name": "nav", "at": "[data-testid=\"sidebar-navigation-items\"] *" },
+            { "name": "chat", "at": "[data-testid=\"conversation-row-sidebar\"]" },
+            { "name": "settings", "at": "[data-testid=\"settings-button\"]" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pane",
+      "slots": [
+        {
+          "name": "pane.line",
+          "kind": "line",
+          "fillOnly": true,
+          "sel": "${rule}:not(${inPopup}, ${dialog} *, .bg-sidebar *, ${card} *, [data-split-sash], [data-testid^=\"terminal-split-divider\"])",
+          "edge": "${panes} ${edge}:not(${inPopup}, ${dialog} *, ${card}, ${card} *, ${composer}, ${composer} *, ${prose} *, button, input, textarea, .monaco-editor *, .xterm *)"
+        },
+        {
+          "name": "pane.split",
+          "kind": "line",
+          "from": "pane.line",
+          "fillOnly": true,
+          "scope": "shell",
+          "sel": ":is([data-split-sash], [data-testid^=\"terminal-split-divider\"])",
+          "state": { "hover": ":is(:hover, :active)" }
+        },
+        {
+          "name": "pane.main",
+          "noText": true,
+          "kind": "pane",
+          "sel": "[data-main-content-body]:not([data-has-browser-hole=\"true\"])",
+          "scope": "shell",
+          "noFill": true,
+          "frame": "layer",
+          "ornament": true,
+          "frameZ": "46",
+          "ornamentZ": "-1",
+          "over": "${mainView}"
+        },
+        {
+          "name": "pane.side",
+          "noText": true,
+          "kind": "pane",
+          "from": "pane.main",
+          "exact": true,
+          "sel": "[data-side-panel-body]:not([data-has-browser-hole=\"true\"])",
+          "scope": "shell",
+          "noFill": true,
+          "frame": "layer",
+          "ornament": true,
+          "frameZ": "46",
+          "ornamentZ": "-1",
+          "over": "[data-hoisted-slot-rim=\"side\"]"
+        },
+        {
+          "name": "pane.overview",
+          "soft": true,
+          "kind": "menu",
+          "from": "menu.panel",
+          "sel": "${overview}",
+          "frame": "layer",
+          "ornament": true,
+          "clipped": true
+        },
+        {
+          "name": "pane.row",
+          "soft": true,
+          "kind": "row",
+          "from": "chat.listRow",
+          "sel": "${panes} button.group.relative.w-full.rounded-lg.border-none.text-left",
+          "state": { "hover": ":hover", "selected": ".bg-secondary" }
+        },
+        {
+          "name": "pane.pageHeader",
+          "sel": "${panes} .sticky.bg-background:not(:has(> .bg-background))"
+        },
+        {
+          "name": "pane.carouselStage",
+          "fillOnly": true,
+          "sel": "[data-testid=\"featured-carousel-stage\"] > .absolute.inset-0.-z-10"
+        },
+        {
+          "name": "pane.carouselTile",
+          "noText": true,
+          "sel": "[data-testid=\"featured-carousel-member-tile\"] > .agy-spotlight-sway-shell",
+          "state": {
+            "hover": ":is(:hover > *)",
+            "selected": ":is([aria-selected=\"true\"] > *)"
+          }
+        },
+        {
+          "name": "pane.diffInsertedLine",
+          "fillOnly": true,
+          "sel": ".bg-diffEditor-insertedLineBackground"
+        },
+        {
+          "name": "pane.diffRemovedLine",
+          "fillOnly": true,
+          "sel": ".bg-diffEditor-removedLineBackground"
+        },
+        {
+          "name": "pane.diffInsertedText",
+          "fillOnly": true,
+          "sel": ".bg-diffEditor-insertedTextBackground"
+        },
+        {
+          "name": "pane.diffRemovedText",
+          "fillOnly": true,
+          "sel": ".bg-diffEditor-removedTextBackground"
+        },
+        {
+          "name": "pane.fileHeader",
+          "soft": true,
+          "from": "markdown.codeHeader",
+          "sel": "${panes} .sticky.bg-background > .bg-background:has(> [data-testid=\"file-diff-accordion-toggle\"])",
+          "state": {
+            "hover": ":hover",
+            "active": ":active:not(:has(button:not([data-testid=\"file-diff-accordion-toggle\"]):active))"
+          }
+        }
+      ]
+    },
+    {
+      "name": "home",
+      "slots": [
+        {
+          "name": "home.greeting",
+          "sel": ":is([data-testid=\"home-greeting\"], [data-testid=\"home-splash-content\"]) :is(h1, h2)",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "padded": true
+        }
+      ]
+    },
+    {
+      "name": "composer",
+      "slots": [
+        {
+          "name": "composer.box",
+          "kind": "composer",
+          "sel": "${composer}:not(${input} *, .surface-composer *)",
+          "frame": "layer",
+          "ornament": true,
+          "padded": true,
+          "ornamentZ": "2",
+          "state": { "focus": ":focus-within" },
+          "inner": ":is(${input} .surface-composer, .surface-composer ${input})",
+          "loose": ":not(.agy-floating-composer-expanded *, [data-testid=\"aux-pane-floating-composer\"] *, body:is([data-has-browser-hole=\"true\"], [data-has-three-layer-browser-hole=\"true\"], [data-has-drawer-browser-hole=\"true\"]) *)",
+          "pad": "${padStrip}",
+          "padBelow": "${composer} > .surface-composer-card"
+        },
+        {
+          "name": "composer.shelf",
+          "soft": true,
+          "sel": "${shelf}"
+        },
+        {
+          "name": "composer.card",
+          "soft": true,
+          "kind": "menu",
+          "from": "menu.panel",
+          "sel": "${above}"
+        },
+        {
+          "name": "composer.control",
+          "kind": "iconButton",
+          "sel": "${composer} button${enabled}:not([data-testid=\"send-button\"], .agy-send-button, [data-testid=\"voice-live-pill\"], [data-testid=\"voice-live-pill\"] *, [data-testid=\"input-cancel-button\"], .agy-stop-button, [id=\"ag-live-metrics-pill\"] *, .opacity-0, [aria-hidden=\"true\"], ${inPopup})",
+          "state": { "hover": "${open}" },
+          "in": [
+            { "name": "attach", "at": "[data-testid=\"add-context-button\"]" },
+            { "name": "model", "at": "[data-testid=\"model-selector-trigger\"]" },
+            { "name": "permissions", "at": "[data-testid=\"permissions-selector-trigger\"]" },
+            { "name": "usage", "at": "[data-testid=\"context-usage-indicator\"]" },
+            { "name": "voice", "at": ":is([data-testid=\"voice-start-button\"], [data-testid=\"chat-composer-mic\"])" }
+          ]
+        },
+        {
+          "name": "composer.attachment",
+          "soft": true,
+          "kind": "card",
+          "from": "chat.card",
+          "sel": ":is([data-testid=\"attached-context-pill\"], [data-testid=\"chat-composer-attachment\"], [data-testid=\"input-attachment\"])"
+        },
+        {
+          "name": "composer.metrics",
+          "sel": ":is(#ag-live-metrics-text, .ag-live-metrics-text)",
+          "state": { "hover": ":hover", "active": ":active" }
+        },
+        {
+          "name": "composer.send",
+          "noText": true,
+          "kind": "buttonPrimary",
+          "sel": "${sendBtn}${enabled}",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "state": { "hover": ":hover", "active": ":active" }
+        },
+        {
+          "name": "composer.stop",
+          "noText": true,
+          "kind": "buttonPrimary",
+          "sel": "${stopBtn}",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "state": { "hover": ":hover", "active": ":active" }
+        },
+        {
+          "name": "composer.metricsTip",
+          "kind": "tooltip",
+          "from": "control.tooltip",
+          "sel": "#ag-live-metrics-tooltip"
+        }
+      ]
+    },
+    {
+      "name": "chat",
+      "slots": [
+        {
+          "name": "chat.cardLine",
+          "kind": "line",
+          "from": "pane.line",
+          "fillOnly": true,
+          "edge": "${panes} ${card} ${edge}:not(${inPopup})",
+          "sel": "${panes} ${card} ${rule}:not(${inPopup})"
+        },
+        {
+          "name": "chat.userBubble",
+          "sel": ".agy-user-bubble",
+          "frame": "layer",
+          "ornament": true,
+          "padded": true,
+          "clipped": true
+        },
+        {
+          "name": "chat.card",
+          "soft": true,
+          "kind": "card",
+          "sel": "${panes} ${card}:not(${card} *, ${inPopup})",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "inner": ":is([data-testid=\"changed-files-card-header\"]:not(:hover), [data-testid=\"changed-files-card\"] .border-t-0.rounded-b-xl):is(& *)",
+          "in": [
+            { "name": "artifact", "at": ".artifact-card" },
+            { "name": "changes", "at": "[data-testid=\"changed-files-card\"]" },
+            { "name": "plan", "at": "[data-testid=\"step-plan\"]" }
+          ]
+        },
+        {
+          "name": "chat.banner",
+          "soft": true,
+          "ownInk": true,
+          "kind": "notice",
+          "from": "chat.notice",
+          "sel": ":is(:is([role=\"status\"], [role=\"alert\"], div)[data-testid$=\"-banner\"], [data-testid=\"auto-locale-butter-bar\"], [data-testid=\"plugin-grant-card\"], [data-testid$=\"-quota-overage-notice\"]):not([class*=\"bg-amber\"], [class*=\"bg-error\"], [class*=\"bg-success\"], [class*=\"bg-warning\"])"
+        },
+        {
+          "name": "chat.listRow",
+          "soft": true,
+          "kind": "row",
+          "from": "chat.toolStep",
+          "sel": ":is(.agy-hover-row, [data-testid=\"plugin-suggested-prompt-row\"])",
+          "state": { "hover": ":hover" }
+        },
+        {
+          "name": "chat.avatar",
+          "ownInk": true,
+          "sel": ".rounded-full.bg-sidebar-secondary.overflow-hidden",
+          "in": [
+            { "name": "account", "at": "[data-testid=\"settings-nav-item-Account\"] > *" }
+          ]
+        },
+        {
+          "name": "chat.toolStep",
+          "soft": true,
+          "kind": "row",
+          "sel": "${panes} .group.min-h-8.select-none:is(.w-full, [data-testid=\"worked-for-collapsible\"]):not(${inPopup})",
+          "state": {
+            "hover": ":is(button:hover, [role=\"button\"]:hover)",
+            "active": ":is(button:active, [role=\"button\"]:active:not(:has(button:active)))"
+          },
+          "in": [
+            { "name": "summary", "at": "[data-testid=\"worked-for-collapsible\"]" }
+          ]
+        },
+        {
+          "name": "chat.timeLabel",
+          "kind": "label",
+          "sel": "${panes} [role=\"separator\"].flex.select-none",
+          "text": "${panes} [role=\"separator\"].flex.select-none span",
+          "static": true,
+          "ornament": true
+        },
+        {
+          "name": "chat.scrollBottom",
+          "noText": true,
+          "kind": "button",
+          "from": "control.button",
+          "sel": ".agy-scroll-bottom",
+          "state": { "hover": ":hover" }
+        },
+        {
+          "name": "chat.notice",
+          "soft": true,
+          "ownInk": true,
+          "kind": "notice",
+          "from": "chat.card",
+          "sel": ":is(.agy-callout, .agy-tip-card, [data-testid$=\"-callout\"]:where(:not([data-testid=\"media-modal-video-callout\"])))",
+          "static": true,
+          "frame": "layer",
+          "ornament": true
+        },
+        {
+          "name": "chat.turnMark",
+          "noText": true,
+          "sel": ":is([data-testid=\"conversation-navigator-turn\"], [data-testid=\"conversation-navigator-group\"]) > span",
+          "state": {
+            "hover": ":is(:hover > *)",
+            "selected": ":is([data-active=\"true\"] > *)"
+          }
+        },
+        {
+          "name": "chat.selectionBar",
+          "kind": "menu",
+          "from": "menu.panel",
+          "sel": "${bar}"
+        }
+      ]
+    },
+    {
+      "name": "request",
+      "slots": [
+        {
+          "name": "request.card",
+          "soft": true,
+          "kind": "composer",
+          "from": "composer.box",
+          "sel": "${request}",
+          "deco": ".agy-takeover-frame",
+          "frame": "layer",
+          "ornament": true
+        },
+        {
+          "name": "request.option",
+          "soft": true,
+          "kind": "row",
+          "sel": ":is([data-decision-row], [data-testid=\"ask-question-option\"])${enabled}",
+          "state": { "hover": ":hover" },
+          "in": [
+            { "name": "allow", "at": "[data-testid^=\"inline-permission-scope-\"]" },
+            { "name": "deny", "at": "[data-testid=\"inline-permission-deny\"]" },
+            { "name": "answer", "at": "[data-testid=\"ask-question-option\"]" }
+          ]
+        },
+        {
+          "name": "request.approve",
+          "kind": "buttonPrimary",
+          "sel": "[data-testid=\"subagent-approve\"]",
+          "state": { "hover": ":hover" }
+        },
+        {
+          "name": "request.reject",
+          "kind": "button",
+          "sel": "[data-testid=\"subagent-deny\"]",
+          "state": { "hover": ":hover" }
+        }
+      ]
+    },
+    {
+      "name": "markdown",
+      "slots": [
+        {
+          "name": "markdown.heading1",
+          "kind": "heading",
+          "sel": "${prose} h1${notProse}",
+          "static": true,
+          "ornament": true,
+          "padded": true
+        },
+        {
+          "name": "markdown.heading2",
+          "kind": "heading",
+          "sel": "${prose} h2${notProse}",
+          "static": true,
+          "ornament": true,
+          "padded": true
+        },
+        {
+          "name": "markdown.heading3",
+          "kind": "heading",
+          "sel": "${prose} h3${notProse}",
+          "static": true,
+          "ornament": true,
+          "padded": true
+        },
+        {
+          "name": "markdown.quote",
+          "sel": "${prose} blockquote${notProse}",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "padded": true
+        },
+        {
+          "name": "markdown.divider",
+          "kind": "line",
+          "from": "pane.line",
+          "fillOnly": true,
+          "sel": "${prose} hr${notProse}",
+          "static": true,
+          "ornament": true
+        },
+        {
+          "name": "markdown.codeBlock",
+          "sel": "${prose} pre${notProse}"
+        },
+        {
+          "name": "markdown.inlineCode",
+          "ownInk": true,
+          "sel": "${prose} code:not(pre code)${notProse}"
+        },
+        {
+          "name": "markdown.image",
+          "noText": true,
+          "noFill": true,
+          "sel": "${prose} img:not(.inline-pill *, .context-scope-mention *)${notProse}"
+        },
+        {
+          "name": "markdown.codeHeader",
+          "sel": "${prose} pre > .md-code-surface > :first-child:not(:only-child)"
+        },
+        {
+          "name": "markdown.link",
+          "ownInk": true,
+          "sel": "${prose} a${notProse}",
+          "state": { "hover": ":hover" }
+        },
+        {
+          "name": "markdown.listMarker",
+          "noText": true,
+          "noFill": true,
+          "sel": "${prose} li::marker"
+        },
+        {
+          "name": "markdown.table",
+          "sel": "${prose} table${notProse}",
+          "static": true,
+          "ornament": true,
+          "ornamentZ": "1"
+        },
+        {
+          "name": "markdown.tableHead",
+          "frame": "none",
+          "sel": "${prose} thead th${notProse}"
+        },
+        {
+          "name": "markdown.tableRow",
+          "frame": "none",
+          "sel": "${prose} tbody td${notProse}",
+          "state": { "hover": ":is(tr:hover > *)" },
+          "inner": "${prose} tbody tr${notProse}",
+          "in": [
+            {
+              "name": "even",
+              "at": "tr:nth-child(even) > *",
+              "inner": "${prose} tbody tr:nth-child(even)${notProse}"
+            }
+          ]
+        },
+        {
+          "name": "markdown.tableLine",
+          "kind": "rowLine",
+          "fillOnly": true,
+          "edge": "${prose} tbody tr:not(:last-child) > td${notProse}",
+          "border": "border-style: solid !important; border-width: 0 0 1px !important; "
+        }
+      ]
+    },
+    {
+      "name": "menu",
+      "slots": [
+        {
+          "name": "menu.line",
+          "kind": "line",
+          "from": "pane.line",
+          "fillOnly": true,
+          "sel": "${menu} :is(.h-px, .w-px).bg-border",
+          "edge": "${menu} ${edge}"
+        },
+        {
+          "name": "menu.panel",
+          "soft": true,
+          "kind": "menu",
+          "sel": ":is(${menu}, ${comment}):not(${menu} *:not(${submenu}), ${tooltip})${shown}",
+          "in": [
+            { "name": "model", "at": "[data-testid=\"model-selector-panel\"], [data-testid=\"model-selector-panel\"] *, :has([data-testid=\"model-selector-panel\"])" },
+            { "name": "mention", "at": "[data-testid=\"chat-mention-menu\"]" },
+            { "name": "quickPick", "at": ":is(.agy-fastpick, .quick-input-widget)" }
+          ]
+        },
+        {
+          "name": "menu.item",
+          "soft": true,
+          "static": true,
+          "kind": "row",
+          "sel": ":is([role=\"menuitem\"], [role=\"menuitemradio\"], [role=\"menuitemcheckbox\"], [role=\"option\"], .agy-overlay-item)${enabled}:not([class*=\"bg-primary\"], [class*=\"bg-destructive\"])",
+          "state": {
+            "hover": ":is(:hover, [data-highlighted], [data-popup-open])",
+            "selected": "${picked}"
+          },
+          "in": [
+            { "name": "model", "at": "[data-testid=\"model-selector-panel\"] *" },
+            { "name": "quickPick", "at": ":is(.agy-fastpick, .quick-input-widget) *" },
+            { "name": "danger", "at": ".text-destructive" }
+          ]
+        },
+        {
+          "name": "menu.label",
+          "kind": "label",
+          "sel": ":is([data-testid=\"menu-section-header\"], [data-testid=\"chat-mention-section-header\"])"
+        }
+      ]
+    },
+    {
+      "name": "dialog",
+      "slots": [
+        {
+          "name": "dialog.backdrop",
+          "fillOnly": true,
+          "sel": "[data-testid=\"modal-backdrop\"]"
+        },
+        {
+          "name": "dialog.quotaRing",
+          "noText": true,
+          "sel": "${quotaRing}",
+          "text": "${quotaRing} > svg > circle:first-child:not([data-testid=\"quota-progress-circle\"])"
+        },
+        {
+          "name": "dialog.line",
+          "kind": "line",
+          "from": "pane.line",
+          "fillOnly": true,
+          "sel": "${dialog} ${rule}",
+          "edge": "${dialog} ${edge}:not(${menu} *)"
+        },
+        {
+          "name": "dialog.panel",
+          "soft": true,
+          "kind": "dialog",
+          "sel": "${dialogBox}",
+          "frame": "layer",
+          "ornament": true,
+          "frameZ": "1",
+          "inner": "& .bg-background.h-full.w-full",
+          "in": [
+            { "name": "settings", "at": ".settings-modal-container" }
+          ]
+        },
+        {
+          "name": "dialog.nav",
+          "soft": true,
+          "from": "sidebar.panel",
+          "sel": "${dialog} :is(aside, .bg-sidebar):not(:is(aside, .bg-sidebar) *)",
+          "sticky": "${dialog} .bg-sidebar .sticky.bg-sidebar"
+        },
+        {
+          "name": "dialog.navDivider",
+          "fillOnly": true,
+          "sel": "${settings} [data-testid=\"settings-sidebar\"]",
+          "static": true,
+          "frameZ": "1",
+          "box": "inset: 0 0 0 auto !important; width: var(--theme-nav-divider-width, 1px) !important;"
+        },
+        {
+          "name": "dialog.navItem",
+          "soft": true,
+          "static": true,
+          "kind": "row",
+          "from": "sidebar.item",
+          "sel": "${dialog} :is(aside, nav, .bg-sidebar) :is(button, a, [role=\"tab\"]):not([role=\"switch\"], .hover\\:underline)${enabled}",
+          "state": {
+            "hover": ":hover",
+            "selected": ":is([aria-selected=\"true\"], [aria-current=\"page\"], [aria-current=\"true\"], [data-active=\"true\"], [data-selected=\"true\"], .bg-secondary)"
+          }
+        },
+        {
+          "name": "dialog.card",
+          "soft": true,
+          "kind": "card",
+          "from": "chat.card",
+          "sel": "${dialog} ${card}:not(${card} *)",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "in": [
+            { "name": "settings", "at": "${settings} *" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control",
+      "slots": [
+        {
+          "name": "control.tooltip",
+          "kind": "tooltip",
+          "from": "menu.panel",
+          "sel": "${tooltip}:not(${tooltip} *)${shown}"
+        },
+        {
+          "name": "control.toast",
+          "soft": true,
+          "kind": "toast",
+          "from": "menu.panel",
+          "sel": ".agy-toast"
+        },
+        {
+          "name": "control.button",
+          "kind": "button",
+          "yieldsCloser": true,
+          "sel": "${solid}${enabled}",
+          "state": { "hover": ":hover" },
+          "in": [{ "group": "button" }]
+        },
+        {
+          "name": "control.buttonPrimary",
+          "kind": "buttonPrimary",
+          "from": "composer.send",
+          "exact": true,
+          "yieldsCloser": true,
+          "sel": "button.bg-primary${enabled}:not([data-testid=\"send-button\"], .agy-send-button, [role=\"switch\"])",
+          "state": { "hover": ":hover" },
+          "in": [{ "group": "button" }]
+        },
+        {
+          "name": "control.iconButton",
+          "noText": true,
+          "kind": "iconButton",
+          "yieldsCloser": true,
+          "sel": "button[class*=\"agy-button-icon\"]${enabled}:not(.bg-primary)",
+          "state": { "hover": "${open}" },
+          "in": [
+            { "group": "button" },
+            { "name": "close", "at": "${dialog} > .absolute" }
+          ]
+        },
+        {
+          "name": "control.buttonOutline",
+          "kind": "button",
+          "yieldsCloser": true,
+          "sel": "${ghost}.border",
+          "state": { "hover": ":hover" },
+          "in": [{ "group": "button" }]
+        },
+        {
+          "name": "control.buttonDanger",
+          "ownInk": true,
+          "kind": "buttonDanger",
+          "sel": ".agy-button.bg-red-500${enabled}",
+          "state": { "hover": ":hover" },
+          "in": [{ "group": "control" }]
+        },
+        {
+          "name": "control.textButton",
+          "kind": "textButton",
+          "yieldsCloser": true,
+          "sel": "${ghost}:not(.border)",
+          "state": { "hover": "${open}" },
+          "in": [{ "group": "button" }]
+        },
+        {
+          "name": "control.pill",
+          "ownInk": true,
+          "kind": "tag",
+          "from": "control.button",
+          "yieldsCloser": true,
+          "sel": ":is(.agy-pill, [data-testid=\"settings-row-badge\"]):not([class*=\"bg-amber\"], [class*=\"bg-error\"], [class*=\"bg-success\"], [role=\"tablist\"], [role=\"radiogroup\"], nav.agy-pill, nav.agy-pill > *)",
+          "state": {
+            "hover": ":is(button:hover)",
+            "focus": ":is(button:focus-visible)",
+            "active": ":is(button:active)"
+          },
+          "in": [{ "group": "control" }]
+        },
+        {
+          "name": "control.tag",
+          "ownInk": true,
+          "kind": "tag",
+          "sel": "${tag}",
+          "in": [
+            { "name": "sidebar", "at": ".agy-inset-shell .bg-sidebar *" },
+            { "group": "control" }
+          ]
+        },
+        {
+          "name": "control.keycap",
+          "sel": ":is(.agy-shortcut-keycap, kbd)"
+        },
+        {
+          "name": "control.segment",
+          "kind": "segment",
+          "yieldsCloser": true,
+          "sel": "${segment}",
+          "in": [{ "group": "control" }]
+        },
+        {
+          "name": "control.segmentItem",
+          "static": true,
+          "kind": "segmentItem",
+          "yieldsCloser": true,
+          "sel": "${segment} > :is(button, a, [role=\"tab\"], [role=\"radio\"])${enabled}",
+          "state": {
+            "hover": ":hover",
+            "selected": ":is(${on}, [aria-current=\"page\"])"
+          },
+          "in": [{ "group": "control" }]
+        },
+        {
+          "name": "control.environmentBorder",
+          "fillOnly": true,
+          "edge": "[data-testid=\"customizations-environment-switcher\"]"
+        },
+        {
+          "name": "control.choice",
+          "soft": true,
+          "kind": "tile",
+          "from": "chat.card",
+          "sel": ":is([role=\"radio\"].border:not(${segment} > *), [data-testid=\"select-plan-card\"])",
+          "state": {
+            "hover": ":hover",
+            "selected": ":is(${on}, :has(> [aria-checked=\"true\"]))"
+          },
+          "inner": "& [data-testid=\"select-plan-row\"] > .bg-background",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "in": [{ "group": "control" }]
+        },
+        {
+          "name": "control.switch",
+          "noText": true,
+          "kind": "switch",
+          "sel": "${switch}",
+          "state": { "selected": ":is(${on}, [aria-checked=\"true\"] > *)" },
+          "in": [{ "group": "control" }]
+        },
+        {
+          "name": "control.switchThumb",
+          "noText": true,
+          "kind": "switchThumb",
+          "sel": "${switch} > span:first-child",
+          "state": { "selected": ":is([aria-checked=\"true\"] > *, [aria-checked=\"true\"] > * > *)" },
+          "in": [{ "group": "control" }]
+        },
+        {
+          "name": "control.checkbox",
+          "noText": true,
+          "sel": "input[type=\"checkbox\"].sr-only + .rounded",
+          "state": { "selected": ":is(input:checked + *)" },
+          "in": [{ "group": "control" }]
+        },
+        {
+          "name": "control.slider",
+          "noText": true,
+          "kind": "slider",
+          "sel": ":is([data-slot=\"slider-track\"], [data-radix-slider-track], input[type=\"range\"])"
+        },
+        {
+          "name": "control.sliderThumb",
+          "noText": true,
+          "kind": "sliderThumb",
+          "sel": "input[type=\"range\"]::-webkit-slider-thumb"
+        },
+        {
+          "name": "control.progress",
+          "noText": true,
+          "kind": "progress",
+          "sel": "[role=\"progressbar\"]"
+        },
+        {
+          "name": "control.progressBar",
+          "noText": true,
+          "kind": "progressBar",
+          "sel": "[role=\"progressbar\"] > div"
+        },
+        {
+          "name": "control.spinner",
+          "noText": true,
+          "noFill": true,
+          "sel": ".animate-spin"
+        },
+        {
+          "name": "control.scrollbar",
+          "noText": true,
+          "kind": "scrollbar",
+          "sel": "::-webkit-scrollbar-thumb",
+          "state": { "hover": ":hover" }
+        },
+        {
+          "name": "control.selection",
+          "ownInk": true,
+          "kind": "selection",
+          "sel": "::selection"
+        },
+        {
+          "name": "control.field",
+          "kind": "field",
+          "yieldsCloser": true,
+          "sel": "${field}:not(.agy-field *)",
+          "state": { "focus": ":is(:focus, :focus-within)" },
+          "in": [{ "group": "control" }]
+        }
+      ]
+    },
+    {
+      "name": "dock",
+      "slots": [
+        {
+          "name": "dock.page",
+          "soft": true,
+          "kind": "page",
+          "sel": "#ag-telemetry-dock",
+          "scope": "dock",
+          "ornament": true,
+          "ornamentZ": "6",
+          "page": "[data-testid=\"sidecar-iframe-slot\"][data-sidecar-id^=\"agytheme/\"]"
+        },
+        {
+          "name": "dock.card",
+          "soft": true,
+          "kind": "card",
+          "sel": "#ag-telemetry-dock .ag-dk-sec",
+          "scope": "dock",
+          "in": [
+            { "name": "context", "at": ".ag-dk-sec-ctx" },
+            { "name": "timeline", "at": ".ag-dk-sec-tl" },
+            { "name": "totals", "at": ".ag-dk-sec-dist" }
+          ]
+        },
+        {
+          "name": "dock.header",
+          "soft": true,
+          "kind": "bar",
+          "sel": "#ag-telemetry-dock .ag-dk-header",
+          "scope": "dock"
+        },
+        {
+          "name": "dock.bar",
+          "noText": true,
+          "kind": "progress",
+          "sel": ":is(#ag-telemetry-dock .ag-dk-cbar, #ag-telemetry-hover .ag-hc-wf)",
+          "scope": "dock",
+          "in": [
+            { "name": "context", "at": ".ag-dk-cbar" },
+            { "name": "tooltip", "at": ".ag-hc-wf" }
+          ]
+        },
+        {
+          "name": "dock.context",
+          "noText": true,
+          "fillOnly": true,
+          "opacity": true,
+          "sel": "#ag-telemetry-dock :is(i.ag-c-ctx-msg, i.ag-c-ctx-tools, i.ag-c-ctx-sys, i.ag-c-ctx-mcp, i.ag-c-ctx-cfg)",
+          "scope": "dock",
+          "in": [
+            { "name": "msg", "at": ".ag-c-ctx-msg" },
+            { "name": "tools", "at": ".ag-c-ctx-tools" },
+            { "name": "sys", "at": ".ag-c-ctx-sys" },
+            { "name": "mcp", "at": ".ag-c-ctx-mcp" },
+            { "name": "cfg", "at": ".ag-c-ctx-cfg" }
+          ]
+        },
+        {
+          "name": "dock.chartLine",
+          "noText": true,
+          "noFill": true,
+          "svg": "line",
+          "opacity": true,
+          "sel": "#ag-telemetry-dock :is(.ag-u-line, .ag-u-single)",
+          "scope": "dock"
+        },
+        {
+          "name": "dock.chartArea",
+          "noText": true,
+          "fillOnly": true,
+          "svg": "area",
+          "opacity": true,
+          "masked": true,
+          "sel": "#ag-telemetry-dock .ag-u-area",
+          "scope": "dock"
+        },
+        {
+          "name": "dock.row",
+          "soft": true,
+          "kind": "row",
+          "sel": "#ag-telemetry-dock :is(.ag-dk-crow, .ag-dk-frow)",
+          "scope": "dock",
+          "state": {
+            "hover": ":hover",
+            "selected": ".is-open",
+            "active": ":active"
+          },
+          "in": [
+            { "name": "category", "at": ".ag-dk-crow" },
+            { "name": "flow", "at": ".ag-dk-frow" }
+          ]
+        },
+        {
+          "name": "dock.segment",
+          "kind": "segment",
+          "sel": "#ag-telemetry-dock [data-ag-slot=\"segment\"]",
+          "scope": "dock",
+          "slide": {
+            "item": "dock.segmentItem",
+            "fill": "var(--ag-dk-pill-active-bg, var(--ag-tt-bg))",
+            "shadow": "var(--ag-dk-pill-active-shadow, var(--ag-tt-pill-shadow))",
+            "radius": "var(--ag-dk-pill-btn-radius, max(0px, calc(var(--ag-dk-pill-radius) - 2px)))",
+            "ink": "var(--ag-tt-ink)"
+          },
+          "in": [{ "marks": ["timeline", "totals"] }]
+        },
+        {
+          "name": "dock.segmentItem",
+          "kind": "segmentItem",
+          "sel": "#ag-telemetry-dock [data-ag-slot=\"segment\"] > button:not(:disabled)",
+          "scope": "dock",
+          "state": {
+            "hover": ":hover",
+            "selected": ".is-active"
+          },
+          "in": [{ "marksIn": ["timeline", "totals"] }]
+        },
+        {
+          "name": "dock.turn",
+          "kind": "segmentItem",
+          "sel": "#ag-telemetry-dock .ag-dk-tseg",
+          "scope": "dock",
+          "state": {
+            "hover": ":hover",
+            "selected": ".is-cur"
+          },
+          "text": "#ag-telemetry-dock .ag-dk-tlbl",
+          "textState": {
+            "hover": ".is-hover",
+            "selected": "[data-cur]"
+          }
+        },
+        {
+          "name": "dock.scrollbar",
+          "noText": true,
+          "kind": "scrollbar",
+          "sel": "#ag-telemetry-dock .ag-dk-tlthumb",
+          "scope": "dock",
+          "state": { "hover": ":is(.ag-dk-tlbar:is(:hover, .is-dragging) > *)" }
+        },
+        {
+          "name": "dock.tile",
+          "kind": "tile",
+          "ownInk": true,
+          "sel": "#ag-telemetry-hover .ag-hc-hint",
+          "scope": "dock"
+        },
+        {
+          "name": "dock.button",
+          "kind": "button",
+          "sel": "#ag-telemetry-dock .ag-dk-pin",
+          "scope": "dock",
+          "state": { "hover": ":hover" }
+        },
+        {
+          "name": "dock.tag",
+          "ownInk": true,
+          "soft": true,
+          "kind": "tag",
+          "sel": "#ag-telemetry-dock .ag-dk-fbadge",
+          "text": "#ag-telemetry-dock .ag-dk-fbadge b",
+          "scope": "dock",
+          "keep": ".is-good, .is-warn",
+          "in": [
+            { "name": "good", "at": ".is-good" },
+            { "name": "warn", "at": ".is-warn" }
+          ]
+        },
+        {
+          "name": "dock.selection",
+          "ownInk": true,
+          "kind": "selection",
+          "sel": "::selection",
+          "scope": "dock"
+        },
+        {
+          "name": "dock.tooltip",
+          "soft": true,
+          "kind": "tooltip",
+          "sel": "#ag-telemetry-hover",
+          "scope": "dock"
+        }
+      ]
+    },
+    {
+      "name": "studio",
+      "slots": [
+        {
+          "name": "studio.page",
+          "kind": "page",
+          "sel": "#ag-studio-app",
+          "scope": "studio",
+          "static": true,
+          "ornament": true,
+          "soft": true,
+          "page": "[data-testid=\"mcp-app-frame-slot\"]:has(iframe[title=\"open_studio\"])"
+        },
+        {
+          "name": "studio.topbar",
+          "kind": "bar",
+          "sel": ".ag-st-topbar",
+          "scope": "studio",
+          "frame": "layer",
+          "ornament": true,
+          "soft": true
+        },
+        {
+          "name": "studio.tabs",
+          "kind": "segment",
+          "sel": "[data-ag-slot=\"tabs\"]",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "slide": {
+            "item": "studio.tab",
+            "fill": "var(--st-pill-bg)",
+            "shadow": "var(--st-pill-shadow)",
+            "radius": "var(--st-radius-pill)",
+            "ink": "var(--st-ink)",
+            "above": ".ag-st-tab-dot"
+          }
+        },
+        {
+          "name": "studio.tab",
+          "kind": "tab",
+          "sel": "[data-ag-slot=\"tabs\"] > button",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "keep": ":disabled",
+          "state": {
+            "hover": ":hover",
+            "selected": ".is-active"
+          },
+          "in": [
+            { "name": "gallery", "at": "[data-tab=\"gallery\"]" },
+            { "name": "stats", "at": "[data-tab=\"stats\"]" },
+            { "name": "settings", "at": "[data-tab=\"settings\"]" },
+            { "name": "changelog", "at": "[data-tab=\"changelog\"]" }
+          ]
+        },
+        {
+          "name": "studio.segment",
+          "kind": "segment",
+          "sel": "[data-ag-slot=\"segment\"]",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "slide": {
+            "item": "studio.segmentItem",
+            "fill": "var(--st-pill-bg)",
+            "shadow": "var(--st-pill-shadow)",
+            "radius": "var(--st-radius-pill)",
+            "ink": "var(--st-ink)"
+          },
+          "in": [
+            { "marks": ["statusBar", "cacheMode", "backdrop", "resolution", "quality", "statsPeriod", "statsView"] }
+          ]
+        },
+        {
+          "name": "studio.segmentItem",
+          "kind": "segmentItem",
+          "sel": "[data-ag-slot=\"segment\"] > button",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "keep": ":disabled",
+          "state": {
+            "hover": ":hover",
+            "selected": ":is(.is-active, .is-on)"
+          },
+          "in": [
+            { "marksIn": ["statusBar", "cacheMode", "backdrop", "resolution", "quality", "statsPeriod", "statsView"] }
+          ]
+        },
+        {
+          "name": "studio.card",
+          "kind": "card",
+          "sel": "${stCard}",
+          "deco": "${stCard}:not(.is-skel, ${stSkel})",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "soft": true,
+          "wide": true,
+          "state": { "selected": ".is-newer" },
+          "in": [
+            { "name": "power", "at": ".ag-st-sec-master" },
+            { "name": "theme", "at": ".ag-st-sec-theme" },
+            { "name": "display", "at": ".ag-st-sec-display" },
+            { "name": "modules", "at": ".ag-st-sec-modules" },
+            { "name": "system", "at": ".ag-st-sec-system" },
+            { "name": "summary", "at": ".ag-st-sec-summary" },
+            { "name": "models", "at": ".ag-st-sec-models" },
+            { "name": "trend", "at": ".ag-st-sec-chart" },
+            { "name": "calendar", "at": ".ag-st-sec-heatmap" },
+            { "name": "release", "at": ".ag-st-cl-card" }
+          ]
+        },
+        {
+          "name": "studio.themeCard",
+          "kind": "card",
+          "from": "studio.card",
+          "exact": true,
+          "sel": ":is(.ag-st-card, .ag-st-loading-card)",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "soft": true,
+          "wide": true,
+          "frameZ": "3",
+          "inner": "& .ag-st-card-body",
+          "state": {
+            "hover": ":hover",
+            "selected": ":is(.is-active, [data-active=\"true\"])"
+          },
+          "in": [
+            { "name": "store", "at": ".ag-st-store-card" }
+          ]
+        },
+        {
+          "name": "studio.thumb",
+          "sel": ".ag-st-thumb",
+          "deco": ".ag-st-thumb:not(.is-loading-art)",
+          "scope": "studio",
+          "noFill": true,
+          "noText": true,
+          "frame": "layer",
+          "frameZ": "1",
+          "state": {
+            "hover": ":hover",
+            "selected": ".is-selected"
+          }
+        },
+        {
+          "name": "studio.row",
+          "kind": "row",
+          "sel": ":is(.ag-st-row, .ag-st-model-row):not(${stSkel})",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "soft": true,
+          "state": { "hover": ":hover" },
+          "in": [
+            { "name": "setting", "at": ".ag-st-row" },
+            { "name": "model", "at": ".ag-st-model-row" }
+          ]
+        },
+        {
+          "name": "studio.tile",
+          "kind": "tile",
+          "sel": ":is(.ag-st-tt-sum, .ag-st-guide, .ag-st-guide-artifact, .ag-st-guide-step, .ag-st-modal-prog):not(${stSkel})",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "soft": true,
+          "keep": ".is-warn, .is-err, .is-done",
+          "in": [
+            { "name": "chartTotal", "at": ".ag-st-tt-sum" },
+            { "name": "guide", "at": ".ag-st-guide" },
+            { "name": "guideFile", "at": ".ag-st-guide-artifact" },
+            { "name": "guideStep", "at": ".ag-st-guide-step" },
+            { "name": "updateProgress", "at": ".ag-st-modal-prog" }
+          ]
+        },
+        {
+          "name": "studio.notice",
+          "ownInk": true,
+          "kind": "notice",
+          "sel": ":is(.ag-st-notice, .ag-st-store-status)",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "soft": true,
+          "keep": ".ag-st-notice",
+          "in": [
+            { "name": "store", "at": ".ag-st-store-status" }
+          ]
+        },
+        {
+          "name": "studio.progress",
+          "noText": true,
+          "kind": "progress",
+          "sel": ":is(.ag-st-model-track, .ag-st-comp-bar, .ag-st-model-tip-bar, .ag-st-modal-prog-track, .ag-st-prog):not(${stSkel})",
+          "scope": "studio",
+          "in": [
+            { "name": "model", "at": ".ag-st-model-track" },
+            { "name": "composition", "at": ".ag-st-comp-bar" },
+            { "name": "tooltip", "at": ".ag-st-model-tip-bar" },
+            { "name": "update", "at": ".ag-st-modal-prog-track, .ag-st-prog" }
+          ]
+        },
+        {
+          "name": "studio.progressBar",
+          "noText": true,
+          "kind": "progressBar",
+          "sel": ":is(.ag-st-modal-prog-bar, .ag-st-prog > i)",
+          "scope": "studio",
+          "keep": ":is(.is-err, .is-done) *"
+        },
+        {
+          "name": "studio.kpis",
+          "sel": ".ag-st-kpi-grid",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "soft": true
+        },
+        {
+          "name": "studio.kpi",
+          "kind": "row",
+          "sel": ".ag-st-kpi:not(${stSkel})",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "soft": true,
+          "state": {
+            "hover": ":hover",
+            "selected": ".is-active",
+            "active": ":active"
+          }
+        },
+        {
+          "name": "studio.button",
+          "kind": "button",
+          "sel": "[data-ag-slot=\"button\"]:not(.is-primary)",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "keep": ":disabled, .is-confirm, .ag-st-stats-btn.is-danger, .is-copied",
+          "state": {
+            "hover": ":hover",
+            "selected": ":is(.is-active, .is-accent)",
+            "active": ":active"
+          },
+          "in": [
+            {
+              "marks": [
+                "topVersion",
+                "topCheck",
+                "checkUpdate",
+                "themesDir",
+                "configDir",
+                "copyFlag",
+                "storeRefresh",
+                "themeUpdate",
+                "themeUninstall",
+                "statsRange",
+                "rangePreset",
+                "rangeReset",
+                "statsRefresh",
+                "clearRetained",
+                "zoomReset",
+                "changelogRefresh",
+                "updateLater"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "studio.updateButton",
+          "kind": "button",
+          "accent": true,
+          "sel": "[data-ag-slot=\"updateButton\"]",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "keep": ".is-err",
+          "state": { "hover": ":hover" }
+        },
+        {
+          "name": "studio.buttonPrimary",
+          "kind": "buttonPrimary",
+          "sel": ":is([data-ag-slot=\"button\"].is-primary, [data-ag-slot=\"buttonPrimary\"])",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "keep": ":disabled, .is-copied",
+          "state": {
+            "hover": ":hover",
+            "active": ":active"
+          },
+          "in": [
+            { "marks": ["checkUpdate", "createShortcut", "revealShortcut", "install", "rangeApply", "applyUpdate", "updateNow"] }
+          ]
+        },
+        {
+          "name": "studio.textButton",
+          "kind": "textButton",
+          "sel": "[data-ag-slot=\"textButton\"]",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "keep": ":disabled, .is-confirm",
+          "state": { "hover": ":hover" },
+          "in": [
+            {
+              "marks": [
+                "openSettings",
+                "openThemesDir",
+                "enableCustomJs",
+                "removeTheme",
+                "shortcutGuide",
+                "revealLauncher",
+                "closeGuide",
+                "resetTheme",
+                "rollback",
+                "recheck",
+                "retry",
+                "legend",
+                "allReleases"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "studio.iconButton",
+          "noText": true,
+          "kind": "iconButton",
+          "sel": "[data-ag-slot=\"iconButton\"]",
+          "scope": "studio",
+          "state": { "hover": ":hover" },
+          "in": [{ "marks": ["hint", "closeDialog"] }]
+        },
+        {
+          "name": "studio.switch",
+          "kind": "switch",
+          "sel": ".ag-st-sw",
+          "scope": "studio",
+          "noText": true,
+          "frame": "layer",
+          "state": { "selected": ".is-on" },
+          "in": [{ "group": "studioSwitches" }]
+        },
+        {
+          "name": "studio.switchThumb",
+          "kind": "switchThumb",
+          "sel": ".ag-st-sw-thumb",
+          "scope": "studio",
+          "noText": true,
+          "state": { "selected": ":is(.is-on > *)" },
+          "in": [{ "group": "studioSwitches" }]
+        },
+        {
+          "name": "studio.slider",
+          "kind": "slider",
+          "sel": ".ag-st-slider",
+          "scope": "studio",
+          "noText": true
+        },
+        {
+          "name": "studio.sliderThumb",
+          "kind": "sliderThumb",
+          "sel": ".ag-st-slider::-webkit-slider-thumb",
+          "scope": "studio",
+          "noText": true
+        },
+        {
+          "name": "studio.tag",
+          "kind": "tag",
+          "sel": ":is(.ag-st-cl-badge, .ag-st-cl-cat, .ag-st-cl-meta, .ag-st-status-pill, .ag-st-model-hit, .ag-st-card-source, .ag-st-card-blocked, .ag-st-card-queued, .ag-st-card-apply, .ag-st-kpi-delta, .ag-st-code-chip, .ag-st-retained, .ag-st-pv-badge)",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "keep": ".ag-st-status-pill, .ag-st-retained, .ag-st-card-blocked, .is-current, .is-newer, .is-pre, .is-added, .is-fixed, .is-removed, .is-good",
+          "in": [
+            { "name": "version", "at": ".ag-st-cl-badge" },
+            { "name": "category", "at": ".ag-st-cl-cat" },
+            { "name": "meta", "at": ".ag-st-cl-meta" },
+            { "name": "status", "at": ".ag-st-status-pill" },
+            { "name": "hitRate", "at": ".ag-st-model-hit" },
+            { "name": "source", "at": ".ag-st-card-source" },
+            { "name": "queued", "at": ".ag-st-card-queued" },
+            { "name": "apply", "at": ".ag-st-card-apply" },
+            { "name": "preview", "at": ".ag-st-pv-badge" },
+            { "name": "delta", "at": ".ag-st-kpi-delta" },
+            { "name": "code", "at": ".ag-st-code-chip" },
+            { "name": "retained", "at": ".ag-st-retained" }
+          ]
+        },
+        {
+          "name": "studio.accentTag",
+          "kind": "tag",
+          "accent": true,
+          "sel": ":is(.ag-st-card-active, .ag-st-upd-tag, .ag-st-pv-param, .ag-st-guide-plat-tag, .ag-st-guide-num)",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "in": [
+            { "name": "active", "at": ".ag-st-card-active" },
+            { "name": "newVersion", "at": ".ag-st-upd-tag" },
+            { "name": "previewValue", "at": ".ag-st-pv-param" },
+            { "name": "platform", "at": ".ag-st-guide-plat-tag" },
+            { "name": "step", "at": ".ag-st-guide-num" }
+          ]
+        },
+        {
+          "name": "studio.thumbTag",
+          "kind": "tag",
+          "accent": true,
+          "sel": ".ag-st-thumb-tag",
+          "scope": "studio",
+          "keep": ".ag-st-thumb:focus-visible > *",
+          "state": { "selected": ":is(.ag-st-card:is(.is-active, [data-active=\"true\"]) .is-selected > *)" }
+        },
+        {
+          "name": "studio.heading",
+          "kind": "heading",
+          "sel": ":is(.ag-st-cl-title, .ag-st-sec-title, .ag-st-card-title, .ag-st-card-name, .ag-st-store-title)",
+          "scope": "studio",
+          "static": true,
+          "ornament": true,
+          "padded": true,
+          "in": [
+            { "name": "release", "at": ".ag-st-cl-title" },
+            { "name": "section", "at": ".ag-st-sec-title" },
+            { "name": "panel", "at": ".ag-st-card-title" },
+            { "name": "theme", "at": ".ag-st-card-name" },
+            { "name": "store", "at": ".ag-st-store-title" }
+          ]
+        },
+        {
+          "name": "studio.field",
+          "kind": "field",
+          "sel": ".ag-st-range-field input",
+          "scope": "studio",
+          "state": { "focus": ":focus" }
+        },
+        {
+          "name": "studio.rowLine",
+          "kind": "rowLine",
+          "fillOnly": true,
+          "scope": "studio",
+          "edge": ":is(.ag-st-row + .ag-st-row:not(:is(.ag-st-sec-master, .ag-st-bd-toggles, .ag-st-mod-grid) > *), .ag-st-model-item + .ag-st-model-item > .ag-st-model-row)",
+          "border": "border-style: solid !important; border-width: 1px 0 0 !important; border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; "
+        },
+        {
+          "name": "studio.selection",
+          "ownInk": true,
+          "kind": "selection",
+          "sel": "::selection",
+          "scope": "studio"
+        },
+        {
+          "name": "studio.heat",
+          "sel": ":is(.ag-st-hm-cell:not(${stSkel}), .ag-st-hm-swatch[data-level])",
+          "scope": "studio",
+          "noText": true
+        },
+        {
+          "name": "studio.heatOn",
+          "sel": ":is(.ag-st-hm-cell, .ag-st-hm-swatch)[data-level]::before",
+          "scope": "studio",
+          "noText": true
+        },
+        {
+          "name": "studio.tooltip",
+          "kind": "tooltip",
+          "sel": ":is(.ag-st-tip, .ag-st-chart-tt, .ag-st-hm-tip, .ag-st-model-tip)",
+          "scope": "studio",
+          "frame": "layer",
+          "ornament": true,
+          "soft": true,
+          "in": [
+            { "name": "hint", "at": ".ag-st-tip" },
+            { "name": "chart", "at": ".ag-st-chart-tt" },
+            { "name": "calendar", "at": ".ag-st-hm-tip" },
+            { "name": "model", "at": ".ag-st-model-tip" }
+          ]
+        },
+        {
+          "name": "studio.menu",
+          "kind": "menu",
+          "from": "studio.tooltip",
+          "exact": true,
+          "sel": ".ag-st-range-pop",
+          "scope": "studio",
+          "frame": "layer",
+          "ornament": true,
+          "soft": true
+        },
+        {
+          "name": "studio.dialog",
+          "kind": "dialog",
+          "from": "studio.menu",
+          "exact": true,
+          "sel": ".ag-st-modal",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "soft": true
+        },
+        {
+          "name": "studio.dialogFooter",
+          "kind": "bar",
+          "sel": ".ag-st-modal-foot",
+          "scope": "studio",
+          "static": true,
+          "frame": "layer",
+          "ornament": true,
+          "soft": true
+        },
+        {
+          "name": "studio.toast",
+          "kind": "toast",
+          "from": "studio.tooltip",
+          "exact": true,
+          "sel": ".ag-st-toast",
+          "scope": "studio",
+          "frame": "layer",
+          "ornament": true,
+          "soft": true,
+          "keep": ".is-err"
+        }
+      ]
+    }
+  ]
+}

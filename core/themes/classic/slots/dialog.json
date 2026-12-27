@@ -1,0 +1,36 @@
+{
+  "slots": {
+    "dialog.nav": {
+      "fill": "linear-gradient(var(--theme-nav) 0 0)"
+    },
+    "dialog.card": {
+      "fill": "var(--theme-rules)",
+      "radius": "0"
+    },
+    "dialog.navDivider": {
+      "fill": "var(--theme-line-soft)"
+    },
+    "dialog.backdrop": {
+      "fill": "var(--theme-veil)"
+    },
+    "dialog.quotaRing": {
+      "fill": "transparent",
+      "ink": "var(--theme-line)"
+    },
+    "dialog.navItem": {
+      "focus": {
+        "shadow": "0 0 3px 2px var(--theme-ring), 0 0 14px 2px color-mix(in srgb, var(--theme-ring) 45%, transparent)"
+      }
+    }
+  },
+  "light": {
+    "--theme-nav": "#FFFFFF",
+    "--theme-veil": "rgba(0, 0, 0, 0.28)",
+    "--theme-rules": "linear-gradient(rgba(10, 10, 10, 0.13) 0 0) left top / 100% 0.6px no-repeat border-box"
+  },
+  "dark": {
+    "--theme-nav": "#000000",
+    "--theme-veil": "rgba(0, 0, 0, 0.74)",
+    "--theme-rules": "linear-gradient(rgba(250, 250, 250, 0.15) 0 0) left top / 100% 0.6px no-repeat border-box"
+  }
+}

@@ -1,8 +1,9 @@
 {
   "schemaVersion": 1,
   "tag": "themes-catalog",
-  "targets": ["vangogh"],
+  "targets": ["vangogh", "dunhuang"],
   "packages": {
-    "vangogh": "1.0.2"
+    "vangogh": "1.1.0",
+    "dunhuang": "1.0.0"
   }
 }

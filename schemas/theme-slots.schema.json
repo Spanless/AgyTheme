@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Spanless/AgyTheme/schemas/theme-slots.schema.json",
+  "title": "AgyTheme Slot File (slots/*.json)",
+  "description": "slots/shared.json holds the components of a theme. Every other file is named after an area and holds the ids that start with that name, such as sidebar.item in slots/sidebar.json. A name is written in one file only.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional JSON Schema reference for editor validation."
+    },
+    "components": {
+      "$ref": "palette.schema.json#/properties/components",
+      "description": "Only in slots/shared.json."
+    },
+    "slots": {
+      "$ref": "palette.schema.json#/properties/slots",
+      "description": "Only ids of the area the file is named after."
+    },
+    "light": {
+      "$ref": "#/$defs/variables",
+      "description": "Variables in light mode."
+    },
+    "dark": {
+      "$ref": "#/$defs/variables",
+      "description": "Variables in dark mode."
+    }
+  },
+  "$defs": {
+    "variables": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^--theme-[A-Za-z0-9_-]+$"
+      },
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "--theme-* variables. Every file of the theme can use them."
+    }
+  }
+}

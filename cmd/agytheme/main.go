@@ -118,6 +118,7 @@ const usage = `AgyTheme CLI Usage (agytheme %s):
   agytheme install    [--channel auto|stable|insiders] [--preset light|dark] [--only theme,i18n,metrics,fixes] [--without <list>] [--with-launcher] [--legacy-argv] [--sync-user] [--target-dir <dir>] [--plugins-dir <dir>]
   agytheme doctor     [--channel auto|stable|insiders] [--target-dir <dir>] [--plugins-dir <dir>]
   agytheme verify     [--safe-mode] [--channel auto|stable|insiders] [--target-dir <dir>]
+  agytheme slots      [<theme id or folder>] [--target-dir <dir>]   (list what a theme fills and what is left to the engine)
   agytheme update     [--check] [--target-dir <dir>] [--plugins-dir <dir>]
   agytheme rollback   [--target-dir <dir>] [--plugins-dir <dir>]
   agytheme uninstall  [--purge] [--target-dir <dir>] [--plugins-dir <dir>]
@@ -182,6 +183,8 @@ func main() {
 		runDoctor(args)
 	case "verify":
 		runVerify(args)
+	case "slots":
+		runSlots(args)
 	case "update":
 		runUpdate(args)
 	case "rollback":

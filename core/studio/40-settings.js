@@ -17,6 +17,13 @@
       syncExternalUpdateViews();
     }
 
+    // An update is the main action of the page, so the shortcut button steps back meanwhile.
+    const shortcutBtn = dom.launcherCreateBtn || byId('ag-st-launcher-create-btn');
+    if (shortcutBtn) {
+      const hasShortcut = Boolean(s && typeof s.launcherPath === 'string' && s.launcherPath.trim());
+      shortcutBtn.classList.toggle('is-primary', !hasShortcut && !avail && !busy && !st.applyingUpdate);
+    }
+
     const verDot = dom.verDot || byId('ag-st-ver-dot');
     const verEl = dom.verEl || byId('ag-st-ver');
     const noteEl = dom.updNote || byId('ag-st-upd-note');
@@ -339,21 +346,8 @@
     chatEdge: { label: '两侧留白透明度', unit: '%', zone: 'wing', invert: true },
     chatFeather: { label: '渐变过渡宽度', unit: '%', zone: 'wing' },
     ambientBlur: { label: '背景模糊度', unit: 'px', zone: 'wing' },
-    edgeReveal: { label: '两侧清晰度', unit: '%', zone: 'wing' },
-    style: { label: '背景透出方式', unit: '', zone: '' },
-    cleanChat: { label: '对话区隐藏前景装饰', unit: '', zone: '' }
+    edgeReveal: { label: '两侧清晰度', unit: '%', zone: 'wing' }
   };
-
-  function clearPreviewHideTimer() {
-    if (st.previewHideTimer) {
-      clearTimeout(st.previewHideTimer);
-      st.previewHideTimer = 0;
-    }
-    if (st.previewFadeTimer) {
-      clearTimeout(st.previewFadeTimer);
-      st.previewFadeTimer = 0;
-    }
-  }
 
   function clearBackdropSaveTimers() {
     if (!st.backdropSaveTimers) return;
@@ -365,107 +359,38 @@
     }
   }
 
-  function closeBackdropPreview(force) {
-    if (!force && st.previewPinned) return;
-    clearPreviewHideTimer();
+  function clearPreviewCueTimer() {
+    if (!st.previewCueTimer) return;
+    clearTimeout(st.previewCueTimer);
+    st.previewCueTimer = 0;
+  }
+
+  // Names the area a control changes on top of the preview, for as long as it is dragged or a moment after a key press.
+  function cueBackdropPreview(field, dragging) {
+    clearPreviewCueTimer();
+    st.previewActiveField = field;
+    st.previewDragging = Boolean(dragging);
+    if (field && !dragging) {
+      st.previewCueTimer = setTimeout(() => cueBackdropPreview('', false), 1100);
+    }
+    scheduleBackdropPreviewRender();
+  }
+
+  function endBackdropPreviewDrag() {
+    if (st.previewDragging) cueBackdropPreview(st.previewActiveField, false);
+  }
+
+  function stopBackdropPreview() {
+    clearPreviewCueTimer();
     if (st.previewRaf && typeof cancelAnimationFrame === 'function') {
       try { cancelAnimationFrame(st.previewRaf); } catch (e) {}
-      st.previewRaf = 0;
     }
-    st.previewOpen = false;
-    st.previewPinned = false;
+    st.previewRaf = 0;
     st.previewDragging = false;
-    st.previewHover = false;
     st.previewActiveField = '';
-    if (dom.previewCard) {
-      dom.previewCard.classList.remove('is-show', 'is-dragging');
-      dom.previewCard.hidden = true;
+    if (typeof StudioSceneEngine === 'object' && StudioSceneEngine && typeof StudioSceneEngine.stopPreview === 'function') {
+      StudioSceneEngine.stopPreview();
     }
-    if (dom.themePreviewBtn) {
-      dom.themePreviewBtn.classList.remove('is-on');
-      dom.themePreviewBtn.setAttribute('aria-pressed', 'false');
-    }
-    if (dom.previewPinBtn) {
-      dom.previewPinBtn.classList.remove('is-on');
-      dom.previewPinBtn.setAttribute('aria-pressed', 'false');
-      dom.previewPinBtn.textContent = '固定';
-    }
-  }
-
-  function scheduleHideBackdropPreview(delayMs) {
-    clearPreviewHideTimer();
-    if (st.previewPinned || st.previewDragging || st.previewHover) return;
-    st.previewHideTimer = setTimeout(() => {
-      st.previewHideTimer = 0;
-      if (st.previewPinned || st.previewDragging || st.previewHover) return;
-      if (!dom.previewCard) return;
-      dom.previewCard.classList.remove('is-show', 'is-dragging');
-      st.previewOpen = false;
-      st.previewActiveField = '';
-      st.previewFadeTimer = setTimeout(() => {
-        st.previewFadeTimer = 0;
-        if (!st.previewOpen && dom.previewCard) dom.previewCard.hidden = true;
-      }, 200);
-    }, delayMs || 1500);
-  }
-
-  function setBackdropPreviewPin(nextPinned) {
-    st.previewPinned = Boolean(nextPinned);
-    if (st.previewPinned) clearPreviewHideTimer();
-    if (dom.themePreviewBtn) {
-      dom.themePreviewBtn.classList.toggle('is-on', st.previewPinned);
-      dom.themePreviewBtn.setAttribute('aria-pressed', st.previewPinned ? 'true' : 'false');
-    }
-    if (dom.previewPinBtn) {
-      dom.previewPinBtn.classList.toggle('is-on', st.previewPinned);
-      dom.previewPinBtn.setAttribute('aria-pressed', st.previewPinned ? 'true' : 'false');
-      dom.previewPinBtn.textContent = st.previewPinned ? '已固定' : '固定';
-    }
-  }
-
-  function positionBackdropPreview(anchorEl) {
-    const card = dom.previewCard;
-    if (!card) return;
-    const vw = window.innerWidth || 1280;
-    const vh = window.innerHeight || 800;
-    const pad = 16;
-    const topPad = vh >= 360 ? 60 : pad;
-    const maxWByH = Math.floor(Math.max(120, vh - topPad - pad - 56) * 16 / 10) + 24;
-    const cardW = Math.max(240, Math.min(680, vw - pad * 2, maxWByH));
-    card.style.width = cardW + 'px';
-    const stageH = Math.round((cardW - 24) * 10 / 16);
-    const cardH = stageH + 56;
-    const target = anchorEl && typeof anchorEl.getBoundingClientRect === 'function'
-      ? anchorEl
-      : (dom.secTheme && typeof dom.secTheme.getBoundingClientRect === 'function' ? dom.secTheme : null);
-    let left = Math.round((vw - cardW) * 0.5);
-    let top = Math.max(topPad, Math.round(topPad + (vh - topPad - pad - cardH) * 0.5));
-    if (target) {
-      const r = target.getBoundingClientRect();
-      const gap = 14;
-      const roomAbove = r.top - topPad;
-      const roomBelow = vh - r.bottom - pad;
-      if (roomAbove >= cardH + gap) {
-        top = Math.round(r.top - cardH - gap);
-      } else if (roomBelow >= cardH + gap) {
-        top = Math.round(r.bottom + gap);
-      } else if (roomAbove >= roomBelow) {
-        top = topPad;
-      } else {
-        top = Math.max(topPad, vh - cardH - pad);
-      }
-      // On very short viewports where vertical placement overlaps the active slider row, nudge horizontally away from the thumb.
-      const overlapsY = top < r.bottom + 4 && top + cardH > r.top - 4;
-      if (overlapsY && vw >= cardW + 300) {
-        const anchorCenterX = r.left + r.width * 0.5;
-        if (anchorCenterX < vw * 0.5) left = Math.round(vw - cardW - pad);
-        else left = pad;
-      } else {
-        left = Math.max(pad, Math.min(vw - cardW - pad, Math.round(r.left + r.width * 0.5 - cardW * 0.5)));
-      }
-    }
-    card.style.left = Math.max(pad, Math.min(Math.max(pad, vw - cardW - pad), left)) + 'px';
-    card.style.top = Math.max(topPad, Math.min(Math.max(topPad, vh - cardH - pad), top)) + 'px';
   }
 
   function readPreviewStageVars(stageEl, manifest, isDark) {
@@ -512,16 +437,13 @@
     return v;
   }
 
-  function renderBackdropPreviewCard() {
+  function renderBackdropPreview() {
     st.previewRaf = 0;
-    if (!st.previewOpen || !dom.previewCard || !dom.previewStage || !dom.previewCanvas) return;
+    if (st.disposed || st.tab !== 'settings' || !dom.previewStage || !dom.previewCanvas) return;
     const manifest = getCurrentThemeManifest();
     const cfg = (st.settings && st.settings.config) || {};
     const resolved = st.settingsLoaded && manifest ? resolveEffectiveBackdrop(manifest, cfg) : null;
-    if (!resolved) {
-      closeBackdropPreview(true);
-      return;
-    }
+    if (!resolved) return;
     const modeKey = st.mode === 'dark' ? 'dark' : 'light';
     const isDark = modeKey === 'dark';
     const v = collectLiveBackdropValues(resolved);
@@ -533,40 +455,20 @@
       applyCustomStageFallbackVars(dom.previewStage, manifest, modeKey);
     }
 
-    if (dom.previewTitle) {
-      dom.previewTitle.textContent = (manifest.name || manifest.id) + ' · ' + (isDark ? '深色' : '浅色');
-    }
-    if (dom.previewStyleBadge) {
-      let badge = v.style;
-      for (let i = 0; i < BACKDROP_STYLE_ITEMS.length; i++) {
-        if (BACKDROP_STYLE_ITEMS[i].val === v.style) {
-          badge = BACKDROP_STYLE_ITEMS[i].badge || BACKDROP_STYLE_ITEMS[i].label;
-          break;
-        }
-      }
-      dom.previewStyleBadge.textContent = badge;
-    }
-
-    const fieldMeta = st.previewActiveField ? BACKDROP_FIELD_LABELS[st.previewActiveField] : null;
+    const cue = BACKDROP_FIELD_LABELS[st.previewActiveField];
     if (dom.previewParamPill) {
-      if (fieldMeta && st.previewActiveField !== 'style' && st.previewActiveField !== 'cleanChat') {
-        const dispVal = fieldMeta.invert ? (100 - v[st.previewActiveField]) : v[st.previewActiveField];
-        dom.previewParamPill.textContent = fieldMeta.label + ' · ' + String(dispVal) + fieldMeta.unit;
-        dom.previewParamPill.hidden = false;
-      } else if (st.previewActiveField === 'cleanChat') {
-        dom.previewParamPill.textContent = (resolved.bd.cleanChatLabel || '对话区隐藏前景装饰') + ' · ' + (v.cleanChat ? '开' : '关');
-        dom.previewParamPill.hidden = false;
-      } else {
-        dom.previewParamPill.hidden = true;
+      if (cue) {
+        const shown = cue.invert ? 100 - v[st.previewActiveField] : v[st.previewActiveField];
+        dom.previewParamPill.textContent = cue.label + ' ' + shown + cue.unit;
       }
+      dom.previewParamPill.classList.toggle('is-hi', Boolean(cue));
     }
-
-    const activeZone = fieldMeta && st.previewDragging ? fieldMeta.zone : '';
     if (dom.previewZones) {
-      dom.previewZones.chrome.classList.toggle('is-hi', activeZone === 'chrome');
-      dom.previewZones.core.classList.toggle('is-hi', activeZone === 'core');
-      dom.previewZones.wingL.classList.toggle('is-hi', activeZone === 'wing');
-      dom.previewZones.wingR.classList.toggle('is-hi', activeZone === 'wing');
+      const zone = cue ? cue.zone : '';
+      dom.previewZones.chrome.classList.toggle('is-hi', zone === 'chrome');
+      dom.previewZones.core.classList.toggle('is-hi', zone === 'core');
+      dom.previewZones.wingL.classList.toggle('is-hi', zone === 'wing');
+      dom.previewZones.wingR.classList.toggle('is-hi', zone === 'wing');
     }
 
     const stageVars = readPreviewStageVars(dom.previewStage, manifest, isDark);
@@ -601,38 +503,19 @@
   }
 
   function scheduleBackdropPreviewRender() {
-    if (!st.previewOpen || st.previewRaf) return;
+    if (st.previewRaf || st.tab !== 'settings') return;
     if (typeof requestAnimationFrame === 'function') {
-      st.previewRaf = requestAnimationFrame(renderBackdropPreviewCard);
+      st.previewRaf = requestAnimationFrame(renderBackdropPreview);
     } else {
-      renderBackdropPreviewCard();
+      renderBackdropPreview();
     }
   }
 
-  function openBackdropPreview(anchorEl, field, opts) {
-    if (!dom.previewCard || st.tab !== 'settings') return;
-    const manifest = getCurrentThemeManifest();
-    const cfg = (st.settings && st.settings.config) || {};
-    if (!st.settingsLoaded || !manifest || !resolveEffectiveBackdrop(manifest, cfg)) return;
-
-    clearPreviewHideTimer();
-    const o = opts || {};
-    st.previewOpen = true;
-    if (typeof o.pinned === 'boolean') setBackdropPreviewPin(o.pinned);
-    if (typeof o.dragging === 'boolean') st.previewDragging = o.dragging;
-    if (field !== undefined) st.previewActiveField = field;
-    if (anchorEl) st.previewAnchorEl = anchorEl;
-
-    dom.previewCard.hidden = false;
-    dom.previewCard.classList.toggle('is-dragging', Boolean(st.previewDragging));
-    positionBackdropPreview(st.previewAnchorEl);
-    requestAnimationFrame(() => {
-      if (st.previewOpen && dom.previewCard) dom.previewCard.classList.add('is-show');
-    });
-    scheduleBackdropPreviewRender();
-    if (o.autoHideMs && !st.previewPinned && !st.previewDragging) {
-      scheduleHideBackdropPreview(o.autoHideMs);
-    }
+  function syncSliderValue(item) {
+    const value = Math.round(Number(item.input.value));
+    const min = Number(item.input.min);
+    item.valSpan.textContent = value + item.unit;
+    item.input.style.setProperty('--st-pos', String((value - min) / (Number(item.input.max) - min || 1)));
   }
 
   function renderThemeBackdropSection() {
@@ -644,20 +527,15 @@
     const resolved = st.settingsLoaded && manifest ? resolveEffectiveBackdrop(manifest, cfg) : null;
     if (!resolved) {
       sec.hidden = true;
-      closeBackdropPreview(true);
+      stopBackdropPreview();
       return;
     }
     sec.hidden = false;
     const masterEnabled = cfg.enabled !== false && !(cfg.modules && cfg.modules.theme === false);
     sec.classList.toggle('is-master-off', !masterEnabled);
 
-    if (dom.themeSecTitle) {
-      const modeTag = st.mode === 'dark' ? '深色' : '浅色';
-      dom.themeSecTitle.textContent = '当前主题 · ' + (manifest.name || manifest.id) + '（' + modeTag + '）';
-    }
-    if (dom.themePreviewBtn) {
-      dom.themePreviewBtn.disabled = !masterEnabled;
-    }
+    if (dom.themeSecTitle) dom.themeSecTitle.textContent = manifest.name || manifest.id;
+    if (dom.themeModeTag) dom.themeModeTag.textContent = st.mode === 'dark' ? '深色' : '浅色';
     if (dom.themeResetBtn) {
       dom.themeResetBtn.hidden = !resolved.hasCustom;
       dom.themeResetBtn.disabled = !masterEnabled;
@@ -723,9 +601,8 @@
         item.input.disabled = muted;
         const isActivelyDragging = Boolean((st.previewDragging && st.previewActiveField === item.field) || st.backdropSaveTimers[item.field]);
         if (!isActivelyDragging) {
-          const disp = item.invert ? (100 - num) : num;
-          item.input.value = String(disp);
-          item.valSpan.textContent = String(disp) + item.unit;
+          item.input.value = String(item.invert ? 100 - num : num);
+          syncSliderValue(item);
         }
       }
     }
@@ -743,9 +620,7 @@
         dom.bdCleanSw.setAttribute('aria-checked', v.cleanChat ? 'true' : 'false');
       }
     }
-    if (st.previewOpen) {
-      scheduleBackdropPreviewRender();
-    }
+    scheduleBackdropPreviewRender();
   }
 
   function renderSettings() {
@@ -801,6 +676,13 @@
 
       syncSceneRowsMuted(masterEnabled);
 
+      if (dom.glassSw) {
+        const on = cfg.liquidGlass === true;
+        dom.glassSw.disabled = false;
+        dom.glassSw.classList.toggle('is-on', on);
+        dom.glassSw.setAttribute('aria-checked', on ? 'true' : 'false');
+      }
+
       const autoSw = dom.autoSw || byId('ag-st-autoupd-sw');
       if (autoSw) {
         const on = Boolean(cfg.autoUpdate);
@@ -842,7 +724,6 @@
       const launcherCreateBtn = dom.launcherCreateBtn || byId('ag-st-launcher-create-btn');
       if (launcherCreateBtn) {
         launcherCreateBtn.disabled = st.creatingLauncher;
-        launcherCreateBtn.classList.toggle('is-primary', !launcherPath);
         launcherCreateBtn.textContent = st.creatingLauncher
           ? '创建中…'
           : launcherPath
@@ -872,6 +753,7 @@
         const sw = dom.modSwByKey[MODULE_ITEMS[i].key];
         if (sw) sw.disabled = true;
       }
+      if (dom.glassSw) dom.glassSw.disabled = true;
       const autoSw = dom.autoSw || byId('ag-st-autoupd-sw');
       if (autoSw) autoSw.disabled = true;
       const masterSw = dom.masterSw || byId('ag-st-master-sw');
@@ -999,6 +881,7 @@
         if (Object.prototype.hasOwnProperty.call(st.themeSigsById, t.id) && st.themeSigsById[t.id] !== sig) {
           // studioSync owns factory replacement and disposal. A CSS revision
           // alone must not dispose a working scene.
+          StudioSceneEngine.forgetPlain(t.id);
           delete st.themeCssCache[t.id];
           themeContentChanged = true;
         }
@@ -1334,7 +1217,7 @@
             if (cfgTheme) st.committedTheme = cfgTheme;
             if (seq === st.settingsSaveSeq) {
               st.optimisticBaseConfig = null;
-              applySettingsData(data, true);
+              applySettingsData(data, Boolean(st.themeSaving));
             } else {
               st.optimisticBaseConfig = cloneConfig(data.config);
               const keepCfg = cloneConfig(st.settings && st.settings.config);

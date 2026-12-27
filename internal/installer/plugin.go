@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -83,15 +84,74 @@ func RemoveMCPConfig(pluginDir string) error {
 	return shared.MoveToTrash(MCPConfigFile(pluginDir))
 }
 
-// RefreshMCPServer asks the running Antigravity LanguageServer to restart the AgyTheme Studio MCP server.
-func RefreshMCPServer() error {
+var refreshMCPRPC = func() error {
 	ls := metrics.NewLSClientFromEnv()
 	if ls == nil {
-		return nil
+		return errors.New("not started by Antigravity")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	return ls.RefreshMCPServer(ctx, MCPServerName)
+}
+
+func mcpBinaryStampFile() string {
+	return filepath.Join(shared.RuntimeDir(), "agytheme-mcp-binary")
+}
+
+func mcpBinaryStamp() (string, error) {
+	bin := PluginBinary(PluginDir(DefaultPluginsDir()))
+	info, err := os.Stat(bin)
+	if err != nil {
+		exe, exeErr := os.Executable()
+		if exeErr != nil {
+			return "", err
+		}
+		info, err = os.Stat(exe)
+		if err != nil {
+			return "", err
+		}
+	}
+	return fmt.Sprintf("%d %d", info.Size(), info.ModTime().UnixNano()), nil
+}
+
+func writeMCPBinaryStamp(stamp string) error {
+	if stamp == "" {
+		return nil
+	}
+	file := mcpBinaryStampFile()
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		return err
+	}
+	return WriteFileAtomic(file, []byte(stamp), 0o600)
+}
+
+// RefreshMCPServer asks the running Antigravity LanguageServer to restart the AgyTheme Studio MCP server.
+// Only processes started by Antigravity know its address, so this fails in an ordinary terminal.
+func RefreshMCPServer() error {
+	if err := refreshMCPRPC(); err != nil {
+		return err
+	}
+	if stamp, err := mcpBinaryStamp(); err == nil {
+		_ = writeMCPBinaryStamp(stamp)
+	}
+	return nil
+}
+
+// RefreshMCPServerOnce restarts the MCP server when this binary replaced the one it was last refreshed for.
+// The sidecar calls it on start, because Antigravity restarts the sidecar after an install from an ordinary
+// terminal but leaves the MCP server running the old binary, which cannot read newer themes.
+func RefreshMCPServerOnce() error {
+	stamp, err := mcpBinaryStamp()
+	if err != nil {
+		return err
+	}
+	if last, err := os.ReadFile(mcpBinaryStampFile()); err == nil && string(last) == stamp {
+		return nil
+	}
+	if err := refreshMCPRPC(); err != nil {
+		return err
+	}
+	return writeMCPBinaryStamp(stamp)
 }
 
 type PluginFiles struct {

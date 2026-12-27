@@ -1,0 +1,39 @@
+{
+  "slots": {
+    "pane.split": {
+      "fill": "transparent",
+      "hover": {
+        "fill": "var(--theme-line-strong)"
+      }
+    },
+    "pane.pageHeader": {
+      "fill": "linear-gradient(color-mix(in srgb, var(--background) 92%, transparent) calc(100% - 28px), transparent)"
+    },
+    "pane.side": {
+      "ornament": {
+        "image": "linear-gradient(var(--theme-line-soft) 0 0)",
+        "at": "left top",
+        "size": "1px 100%",
+        "repeat": "no-repeat"
+      }
+    },
+    "pane.diffInsertedLine": {
+      "fill": "color-mix(in srgb, var(--ag-token-success) 10%, transparent)"
+    },
+    "pane.diffInsertedText": {
+      "fill": "color-mix(in srgb, var(--ag-token-success) 22%, transparent)"
+    },
+    "pane.diffRemovedLine": {
+      "fill": "color-mix(in srgb, var(--ag-token-error) 10%, transparent)"
+    },
+    "pane.diffRemovedText": {
+      "fill": "color-mix(in srgb, var(--ag-token-error) 22%, transparent)"
+    }
+  },
+  "light": {
+    "--theme-line-strong": "rgba(10, 10, 10, 0.85)"
+  },
+  "dark": {
+    "--theme-line-strong": "rgba(250, 250, 250, 0.85)"
+  }
+}

@@ -550,6 +550,20 @@
     );
   }
 
+  // data-ag-slot and data-ag-id let themes style every segment alike or just this one.
+  function dockSegmentHtml(id, groupAttr, itemAttr, current, items) {
+    return (
+      '<div class="ag-dk-pills" data-ag-slot="segment" data-ag-id="' + id + '" ' + groupAttr + '="1">' +
+      items
+        .map(
+          (it) =>
+            '<button type="button" ' + itemAttr + '="' + it[0] + '"' + (it[0] === current ? ' class="is-active"' : '') + '>' + it[1] + '</button>'
+        )
+        .join('') +
+      '</div>'
+    );
+  }
+
   function renderDockDistSectionInner(view, distScope, barRadius, flowSvgW) {
     const v = view || {};
     const turn = v.turn || {};
@@ -599,14 +613,12 @@
       '">缓存 <b>' +
       tmUnitHtml(tmFmtPct(activeHit)) +
       '</b></span>' +
-      '</span><div class="ag-dk-pills" data-ag-distscope="1">' +
-      '<button type="button" data-scope="turn"' +
-      (scope === 'turn' ? ' class="is-active"' : '') +
-      '>本轮</button>' +
-      '<button type="button" data-scope="session"' +
-      (scope === 'session' ? ' class="is-active"' : '') +
-      '>整场</button>' +
-      '</div></div>' +
+      '</span>' +
+      dockSegmentHtml('totals', 'data-ag-distscope', 'data-scope', scope, [
+        ['turn', '本轮'],
+        ['session', '整场']
+      ]) +
+      '</div>' +
       tmFlowDistHtml(scope, activeStats, activeErrors, activeSub, barRadius, flowSvgW)
     );
   }
@@ -704,20 +716,14 @@
       '<section class="ag-dk-sec ag-dk-sec-tl" data-ag-sec="timeline">' +
       '<div class="ag-dk-hd"><span class="ag-dk-twrap"><span class="ag-dk-t">步进时间线</span>' +
       pinChip +
-      '</span><div class="ag-dk-pills" data-ag-barmode="1">' +
-      '<button type="button" data-mode="hit"' +
-      (barMode === 'hit' ? ' class="is-active"' : '') +
-      '>缓存</button>' +
-      '<button type="button" data-mode="ctx"' +
-      (barMode === 'ctx' ? ' class="is-active"' : '') +
-      '>上下文</button>' +
-      '<button type="button" data-mode="dur"' +
-      (barMode === 'dur' ? ' class="is-active"' : '') +
-      '>时间</button>' +
-      '<button type="button" data-mode="out"' +
-      (barMode === 'out' ? ' class="is-active"' : '') +
-      '>输出</button>' +
-      '</div></div>' +
+      '</span>' +
+      dockSegmentHtml('timeline', 'data-ag-barmode', 'data-mode', barMode, [
+        ['hit', '缓存'],
+        ['ctx', '上下文'],
+        ['dur', '时间'],
+        ['out', '输出']
+      ]) +
+      '</div>' +
       '<div class="ag-dk-tlwrap">' +
       '<div class="ag-dk-tlscroll" id="ag-dock-tl-scroll">' +
       '<div class="ag-dk-cbox" id="ag-dock-chart-box"></div>' +

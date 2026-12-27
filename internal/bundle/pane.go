@@ -19,6 +19,7 @@ var (
 		"studio/mcp-app-sdk.js",
 		"runtime/23-live-scene-gl.js",
 		"studio/00-state.js",
+		"studio/05-scene-worker.js",
 		"studio/10-scene-engine.js",
 		"studio/15-theme-sync.js",
 		"studio/20-dom.js",
@@ -77,7 +78,7 @@ func studioSigFiles(src Source, base []string) []string {
 	out := make([]string, 0, len(base)+len(themeFiles))
 	out = append(out, base...)
 	for _, f := range themeFiles {
-		if strings.HasSuffix(f, "/hook.js") || strings.HasSuffix(f, "/palette.json") {
+		if f == slotCatalogFile || strings.HasSuffix(f, "/hook.js") || strings.HasSuffix(f, "/palette.json") || strings.Contains(f, "/slots/") {
 			out = append(out, f)
 		}
 	}

@@ -1,0 +1,39 @@
+{
+  "slots": {
+    "request.card": {
+      "fill": "var(--theme-menu)",
+      "shadow": "var(--theme-far)",
+      "frame": {
+        "image": "var(--theme-rim-desk)",
+        "slice": "48",
+        "width": "24px",
+        "outset": "0px",
+        "repeat": "stretch"
+      },
+      "radius": "10px"
+    },
+    "request.option": {
+      "fill": "var(--theme-plate)",
+      "shadow": "none",
+      "hover": {
+        "inkMuted": "color-mix(in srgb, var(--foreground) 90%, transparent)",
+        "fill": "var(--theme-offer)",
+        "shadow": "none"
+      },
+      "active": {
+        "fill": "var(--theme-dim)",
+        "shadow": "none"
+      },
+      "radius": "7px"
+    },
+    "request.option.allow": {}
+  },
+  "light": {
+    "--theme-offer": "linear-gradient(90deg, rgba(92, 78, 122, 0.06), rgba(92, 78, 122, 0.2)) border-box",
+    "--theme-plate": "linear-gradient(90deg, rgba(92, 78, 122, 0.02), rgba(92, 78, 122, 0.075)) border-box"
+  },
+  "dark": {
+    "--theme-offer": "linear-gradient(90deg, rgba(212, 216, 225, 0), rgba(212, 216, 225, 0.24) min(16px, 12%), rgba(212, 216, 225, 0.1776) max(46%, min(100% - 14px, 88px)), rgba(212, 216, 225, 0)) border-box",
+    "--theme-plate": "linear-gradient(90deg, rgba(212, 216, 225, 0), rgba(212, 216, 225, 0.085) min(16px, 12%), rgba(212, 216, 225, 0.0629) max(46%, min(100% - 14px, 88px)), rgba(212, 216, 225, 0)) border-box"
+  }
+}

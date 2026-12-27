@@ -21,6 +21,8 @@
 | **侧边栏找不到「用量统计」面板** | 检查 `install.sidecarPid`、`install.sidecarConfigured` 与 `config.json` 的 `modules.metrics` | 「用量统计」是原生 Sidecar `AUX_PANE` 视图：请通过 Antigravity 原生侧边栏的 **`+`** 或标签页菜单选择「用量统计」打开；若菜单中无此项，确认 `sidecar.json` 正常且侧车正在运行。 |
 | **改完 `user/` 文件或安装拓展主题后界面错位、白屏或报错** | 运行 `AGY verify --safe-mode`（临时忽略 `<data>/user/` 与 `<data>/store/themes/` 目录做单次注入） | 若 `--safe-mode` 返回 `ok: true`，即可确认是 `<data>/user/` 或拓展主题（`<data>/store/themes/`）引起：<br>1. 校验 `config.json` 与 `i18n.override.json` 是否为合法 JSON；<br>2. 清空 `custom.css` / `custom.js` 或临时切回内置主题逐一排查；<br>3. 如需恢复默认配置，重新运行安装包 `install --sync-user`。 |
 | 外置主题未出现或展廊顶部显示错误 | 查看 Studio 设置中的主题目录与错误信息，或运行 `AGY doctor` | 核对 `palette.json` 的 `version: 2`、目录名与清单 ID。按[迁移指南](theme-authoring.md)改写旧包。已有有效版本时，编辑错误会保留上版效果。 |
+| 主题报错 `unknown field "tokens"`、`"slots"` 或 `"components"` | 运行 `AGY version` | 当前版本早于这些字段，先升级 AgyTheme。刚升级完仍只有 Studio 报错时，说明它还在运行旧程序，重启一次 Antigravity。暂时无法升级时，改用 `base` 和 `base.css` 的写法。 |
+| 主题槽位没有效果，或 `custom.css` 改不动某处装饰 | 运行 `AGY slots <主题 ID 或目录>` | 先看这个 id 的样式来自哪一层，更具体的 id 会盖过组件；写错或当前版本不认识的名字会列为 `[ERROR]` 并提示相近的名字。组件和槽位作用于主窗口、用量统计面板和 Studio，后两者读不到 `base.css` 里定义的变量，要写进 `extensions`。`custom.css` 要覆盖槽位时，把规则放进 `@layer ag-user` 并加 `!important`。 |
 | 外置主题保存后没有刷新 | 检查 `<data>/logs/sidecar.log`、Studio 的连接与错误提示 | 已打开的 Studio 每 1.5 秒检查一次更新。确认 `modules.customJs` 已启用且脚本注册了 `createLiveScene`。修复校验错误后自动重试。 |
 | **Host / Studio / 用量统计面板 浅色 ↔ 深色模式不同步或闪白/闪黑** | 检查 `AGY doctor` 的 `liveWindow.state.themeMode` 与 Antigravity 当前外观设置 | 1. **OS 深色 + Antigravity 显式浅色误判**：当前运行时已统一使用 `detectExplicitHostThemeMode`/`detectHostThemeMode`（监听 `body` 的 `class`、`data-theme`、`data-agy-theme`、`style` 变更并兼容 `html.dark`/`html[data-theme="dark"]`/`body.dark-theme`），当 `body` 存在且无暗色信号时优先判为浅色；若旧版本残留导致异常，升级或重新打开窗口；<br>2. **Studio 首次打开或快速切换明暗**：Studio 已延后首帧画廊渲染至 MCP `app.connect()` 同步宿主上下文（60 ms 兜底）并响应 `onhostcontextchanged`，同时动态场景引擎对快速明暗切换做了竞态中止重调度；若插件帧仍滞后，检查是否受 `user/custom.css` 或 `themeVars`（全局跨明暗生效）强制写死了背景色；<br>3. **总开关关闭时 Dock 未还原**：确认运行的是包含 `/api/themes/css` 总开关门控的版本——当 `enabled: false` 或 `modules.theme: false` 时，`/api/themes/css` 返回空 CSS 且不发送 `X-AgyTheme-Theme`，Dock 会自动清除 `data-ag-theme`。 |
 | **编辑配置/CSS 后热重载未生效** | 检查 `<data>/logs/sidecar.log` 与 `AGY doctor` 的 `liveWindow.state` | 1. 检查 `config.json` 是否存在语法错误（JSON 解析失败会保留旧配置并记日志）；<br>2. 确认 `enabled: true` 以及对应的 `modules.customCss` / `modules.customJs` 为 `true`；<br>3. 若 `themeVars` 未覆盖预期，检查键名是否以 `--` 开头（`applyThemeVars` 权重已高于编译后主题 Token，且所有键跨明暗全局生效；按明暗分色请改用 `user/custom.css`）。 |
@@ -81,7 +83,6 @@
 | `WINDOWS_SIGN_TIMESTAMP_URL` | Authenticode 时间戳服务器（默认 `http://timestamp.digicert.com`） |
 | `DEVELOP_CACHE_ROOT` | 可选 Go 缓存与暂存根目录（留空使用 Go 默认缓存与工作区 `target/staging/`） |
 | `DEVELOP_ARTIFACT_ROOT` | 可选发版压缩包归档根目录（留空归档至工作区 `target/release/`） |
-| `AGYTHEME_TEST_CHROME` | 可选 Chrome/Chromium 可执行路径，启用 `TestSwarmBrowserCascade` 真实 CSS 级联测试 |
 | `GOMODCACHE` / `GOCACHE` | Go 标准模块缓存与编译缓存目录 |
 
 ---

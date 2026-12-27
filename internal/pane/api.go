@@ -82,6 +82,7 @@ type SettingsPatch struct {
 	TelemetryLayout    *string                                  `json:"telemetryLayout"`
 	TelemetryCacheMode *string                                  `json:"telemetryCacheMode"`
 	DynamicBackground  *bool                                    `json:"dynamicBackground"`
+	LiquidGlass        *bool                                    `json:"liquidGlass"`
 	SceneResolution    *string                                  `json:"sceneResolution"`
 	SceneQuality       *string                                  `json:"sceneQuality"`
 	ThemeSettings      map[string]*bundle.ThemeBackdropOverride `json:"themeSettings"`
@@ -124,6 +125,7 @@ type SettingsValues struct {
 	TelemetryLayout    string                                  `json:"telemetryLayout"`
 	TelemetryCacheMode string                                  `json:"telemetryCacheMode"`
 	DynamicBackground  bool                                    `json:"dynamicBackground"`
+	LiquidGlass        bool                                    `json:"liquidGlass"`
 	SceneResolution    string                                  `json:"sceneResolution"`
 	SceneQuality       string                                  `json:"sceneQuality"`
 	ThemeSettings      map[string]bundle.ThemeBackdropOverride `json:"themeSettings"`
@@ -689,6 +691,10 @@ func (a *API) buildSettingsViewWithPacks(get func(string) (any, bool), corrupt b
 			dynamicBackground = b
 		}
 	}
+	liquidGlass := false
+	if v, ok := get("liquidGlass"); ok {
+		liquidGlass, _ = v.(bool)
+	}
 	rawSceneRes := ""
 	if v, ok := get("sceneResolution"); ok {
 		rawSceneRes, _ = v.(string)
@@ -805,6 +811,7 @@ func (a *API) buildSettingsViewWithPacks(get func(string) (any, bool), corrupt b
 			TelemetryLayout:    layout,
 			TelemetryCacheMode: cacheMode,
 			DynamicBackground:  dynamicBackground,
+			LiquidGlass:        liquidGlass,
 			SceneResolution:    sceneResolution,
 			SceneQuality:       sceneQuality,
 			ThemeSettings:      themeSettings,
@@ -910,6 +917,9 @@ func (a *API) saveSettingsInternal(patch SettingsPatch, includePreview bool) (St
 	}
 	if patch.DynamicBackground != nil {
 		doc.Set("dynamicBackground", *patch.DynamicBackground)
+	}
+	if patch.LiquidGlass != nil {
+		doc.Set("liquidGlass", *patch.LiquidGlass)
 	}
 	if patch.SceneResolution != nil {
 		doc.Set("sceneResolution", *patch.SceneResolution)

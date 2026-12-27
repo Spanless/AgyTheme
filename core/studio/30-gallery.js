@@ -96,7 +96,7 @@
     } else if (isComposerSlot && !el.style.background) {
       el.style.backgroundImage = 'var(--sk-crest-image, none)';
     }
-    return applied;
+    return applied || Boolean(slot.light || slot.dark);
   }
 
   function hasCompiledPreviewTokens(themeId) {
@@ -372,12 +372,12 @@
       if (isOfficial) {
         const updateVer = resolveOfficialUpdateVersion(t);
         if (updateVer) {
-          const updBtn = createEl(
+          const updBtn = createButton(
             'button',
+            'themeUpdate',
             'ag-st-card-action is-accent',
             busy === 'updating' ? '更新中…' : '更新 v' + updateVer
           );
-          updBtn.type = 'button';
           updBtn.setAttribute('data-card-action', 'update');
           updBtn.disabled = Boolean(busy);
           updBtn.addEventListener('click', (e) => {
@@ -388,12 +388,12 @@
         }
       }
       const confirming = st.storeUninstallConfirmId === confirmKey;
-      const rmBtn = createEl(
+      const rmBtn = createButton(
         'button',
+        'themeUninstall',
         'ag-st-card-action is-danger' + (confirming ? ' is-confirm' : ''),
         busy === 'uninstalling' ? '卸载中…' : confirming ? '确认卸载' : '卸载'
       );
-      rmBtn.type = 'button';
       rmBtn.setAttribute('data-card-action', 'uninstall');
       rmBtn.disabled = Boolean(busy);
       rmBtn.addEventListener('click', (e) => {
@@ -534,24 +534,13 @@
     grid.setAttribute('aria-busy', 'true');
     grid.textContent = '';
 
-    const wrap = createEl('div', 'ag-st-loading');
-    wrap.setAttribute('role', 'status');
-    wrap.setAttribute('aria-live', 'polite');
-
-    const bar = createEl('div', 'ag-st-loading-bar');
-    const spinner = createEl('span', 'ag-st-spinner');
-    spinner.setAttribute('aria-hidden', 'true');
-    bar.appendChild(spinner);
-    bar.appendChild(createEl('span', 'ag-st-loading-label', '正在加载主题列表…'));
-    wrap.appendChild(bar);
-
     const cards = createEl('div', 'ag-st-loading-cards');
-    cards.setAttribute('aria-hidden', 'true');
+    cards.setAttribute('role', 'status');
+    cards.setAttribute('aria-label', '正在加载主题列表');
     for (let i = 0; i < 3; i++) {
       cards.appendChild(createLoadingCard(i * 140));
     }
-    wrap.appendChild(cards);
-    grid.appendChild(wrap);
+    grid.appendChild(cards);
   }
 
   function renderGalleryEmpty(msg, targetGrid) {
@@ -693,10 +682,12 @@
     }
     top.appendChild(metaWrap);
 
-    const dlBtn = createEl('button', 'ag-st-store-btn' + (busy ? ' is-busy' : ''));
-    dlBtn.type = 'button';
-    dlBtn.disabled = Boolean(busy);
-    if (busy) {
+    const dlBtn = createButton('buttonPrimary', 'install', 'ag-st-store-btn' + (busy ? ' is-busy' : ''));
+    const needsEngine = item.status === 'needs_engine';
+    dlBtn.disabled = Boolean(busy) || needsEngine;
+    if (needsEngine) {
+      dlBtn.textContent = '需要 AgyTheme ' + (item.minEngine || '新版');
+    } else if (busy) {
       const sp = createEl('span', 'ag-st-spinner');
       sp.setAttribute('aria-hidden', 'true');
       dlBtn.appendChild(sp);
@@ -813,14 +804,14 @@
       (item) => item && item.id && item.status !== 'builtin' && !installedIds[item.id]
     );
     const updatableCount = catalog.filter((item) => item && item.status === 'update_available').length;
+    const readyCount = downloadable.filter((item) => item.status !== 'needs_engine').length;
 
     if (summaryEl) {
       if (st.storeLoading) {
         summaryEl.textContent = st.storeLoaded ? '正在刷新拓展主题清单…' : '正在获取拓展主题清单…';
       } else if (downloadable.length > 0) {
         summaryEl.textContent =
-          downloadable.length +
-          ' 款可下载' +
+          (readyCount > 0 ? readyCount + ' 款可下载' : '更新 AgyTheme 后可下载') +
           (updatableCount > 0 ? ' · ' + updatableCount + ' 款可更新' : '') +
           (st.storeStale ? ' · 离线' : '');
       } else if (st.storeLoaded && catalog.length > 0) {
@@ -848,15 +839,13 @@
     } else if (st.storeStale && st.storeError) {
       statusEl.hidden = false;
       statusEl.appendChild(createEl('span', '', '当前处于离线缓存模式'));
-      const retryBtn = createEl('button', 'ag-st-text-btn', '重试');
-      retryBtn.type = 'button';
+      const retryBtn = createButton('textButton', 'retry', 'ag-st-text-btn', '重试');
       retryBtn.addEventListener('click', () => loadStoreCatalog(true));
       statusEl.appendChild(retryBtn);
     } else if (st.storeError) {
       statusEl.hidden = false;
       statusEl.appendChild(createEl('span', '', st.storeError));
-      const retryBtn = createEl('button', 'ag-st-text-btn', '重试');
-      retryBtn.type = 'button';
+      const retryBtn = createButton('textButton', 'retry', 'ag-st-text-btn', '重试');
       retryBtn.addEventListener('click', () => loadStoreCatalog(true));
       statusEl.appendChild(retryBtn);
     } else {
@@ -996,7 +985,10 @@
     } else {
       renderStoreSection();
     }
-    callBackend('studio_store_install', { id })
+    callBackend('studio_store_install', {
+      id,
+      known: Object.assign({}, studioHookKeys)
+    })
       .then((res) => {
         delete st.storeBusyIds[id];
         if (st.disposed) return;
@@ -1178,7 +1170,12 @@
     const prevTheme = st.committedTheme || st.activeTheme || '';
     const prevActiveTheme = st.activeTheme || '';
     const styleEl = document.getElementById('ag-theme-pack');
-    const prevCss = styleEl && typeof styleEl.textContent === 'string' ? styleEl.textContent : '';
+    const prevCss =
+      styleEl && typeof styleEl.__agRawCss === 'string'
+        ? styleEl.__agRawCss
+        : styleEl && typeof styleEl.textContent === 'string'
+          ? styleEl.textContent
+          : '';
     const canApplyVisual = isStudioThemeEnabled();
     if (st.settings && st.settings.config) {
       const nextCfg = cloneConfig(st.settings.config);

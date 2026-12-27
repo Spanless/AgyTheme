@@ -516,6 +516,14 @@ func runDaemon(opts Options) int {
 			}
 		}
 	}
+	if opts.Sidecar {
+		// Delayed so that a Studio tab running an update can still read its final status.
+		time.AfterFunc(3*time.Second, func() {
+			if err := installer.RefreshMCPServerOnce(); err != nil {
+				fmt.Printf("[agytheme] Studio still runs the previous version until Antigravity restarts: %v\n", err)
+			}
+		})
+	}
 	if upd != nil {
 		autoCtx, cancelAuto := context.WithCancel(context.Background())
 		defer cancelAuto()

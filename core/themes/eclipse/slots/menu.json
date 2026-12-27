@@ -1,0 +1,19 @@
+{
+  "slots": {
+    "menu.line": {
+      "fill": "var(--theme-ray-soft)"
+    },
+    "menu.item": {
+      "hover": {
+        "inkMuted": "color-mix(in srgb, var(--foreground) 90%, transparent)",
+        "fill": "var(--theme-graze)",
+        "shadow": "none"
+      },
+      "selected": {
+        "inkMuted": "color-mix(in srgb, var(--foreground) 90%, transparent)",
+        "fill": "var(--theme-ticked)",
+        "shadow": "none"
+      }
+    }
+  }
+}

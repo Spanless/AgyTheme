@@ -217,18 +217,90 @@
     }
   }
 
+  const LARGE_DOCK_DATA_IMAGE_RE =
+    /url\(\s*(?:"(data:image\/[^"]{1025,})"|'(data:image\/[^']{1025,})'|(data:image\/[^)\s'"]{1025,}))\s*\)/g;
+  let lastRawPackCss = null;
+  let activePackBlobUrls = [];
+
+  function revokePackBlobUrls(urls) {
+    const list = urls || activePackBlobUrls;
+    if (!Array.isArray(list) || !list.length) return;
+    for (let i = 0; i < list.length; i++) {
+      try {
+        if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(list[i]);
+      } catch (e) {}
+    }
+    if (!urls) activePackBlobUrls = [];
+  }
+
+  function rewriteDockCssDataUrls(cssText) {
+    if (typeof cssText !== 'string' || cssText.length <= 1024 || cssText.indexOf('data:image/') === -1) {
+      return { css: typeof cssText === 'string' ? cssText : '', urls: [] };
+    }
+    const urls = [];
+    const seen = new Map();
+    const css = cssText.replace(LARGE_DOCK_DATA_IMAGE_RE, (full, dq, sq, bare) => {
+      const raw = dq || sq || bare;
+      let blobUrl = seen.get(raw);
+      if (!blobUrl) {
+        try {
+          const comma = raw.indexOf(',');
+          if (comma < 5 || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || typeof Blob !== 'function') {
+            return full;
+          }
+          const meta = raw.slice(5, comma);
+          const semi = meta.indexOf(';');
+          const mime = (semi >= 0 ? meta.slice(0, semi) : meta) || 'application/octet-stream';
+          const body = raw.slice(comma + 1);
+          let blob;
+          if (/;base64(?:;|$)/i.test(meta)) {
+            if (typeof atob !== 'function') return full;
+            const bin = atob(body);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            blob = new Blob([bytes], { type: mime });
+          } else {
+            blob = new Blob([decodeURIComponent(body)], { type: mime });
+          }
+          blobUrl = URL.createObjectURL(blob);
+          if (!blobUrl) return full;
+          seen.set(raw, blobUrl);
+          urls.push(blobUrl);
+        } catch (e) {
+          return full;
+        }
+      }
+      const q = dq ? '"' : sq ? "'" : '"';
+      return 'url(' + q + blobUrl + q + ')';
+    });
+    return { css, urls };
+  }
+
   function setThemePackStyle(css) {
     if (typeof css !== 'string') return;
     const root = document.documentElement;
     let el = document.getElementById('ag-theme-pack');
+    if (css === lastRawPackCss && (!css || el)) return;
     if (!el && css) {
       el = document.createElement('style');
       el.id = 'ag-theme-pack';
       (document.head || root).appendChild(el);
     }
-    if (el && el.textContent !== css) {
-      el.textContent = css;
+    const prevUrls = activePackBlobUrls;
+    const converted = rewriteDockCssDataUrls(css);
+    lastRawPackCss = css;
+    activePackBlobUrls = converted.urls;
+    if (el && el.textContent !== converted.css) {
+      el.textContent = converted.css;
     }
+    revokePackBlobUrls(prevUrls);
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', () => {
+      lastRawPackCss = null;
+      revokePackBlobUrls();
+    });
   }
 
   function isHostCraftCss(css) {
@@ -368,6 +440,8 @@
       st.modeFromHost = true;
       setTheme(d.mode);
     }
+    // The window behind this page paints the same theme, so a theme may let its scene through here.
+    root.toggleAttribute('data-ag-see-through', Boolean(d.theme && !d.nativeYield));
     if (d.nativeYield) {
       st.activeTheme = '';
       applyResolvedThemeAttr('');
@@ -857,6 +931,51 @@
     return true;
   }
 
+  // The segment stays in the page while everything around it is new. A theme can let its mark slide that way, and the
+  // keyboard focus is not lost.
+  function setDistHtml(sec, html) {
+    const seg = sec.querySelector('[data-ag-distscope]');
+    const next = document.createElement('template');
+    next.innerHTML = html;
+    const twin = next.content.querySelector('[data-ag-distscope]');
+    if (!seg || !twin || seg.children.length !== twin.children.length) {
+      sec.innerHTML = html;
+      sec.__agRaw = html;
+      return;
+    }
+    let oldCheck = seg;
+    let nowCheck = twin;
+    let matchedDepth = true;
+    while (oldCheck && oldCheck !== sec) {
+      if (!nowCheck || !nowCheck.parentNode || !oldCheck.parentNode) {
+        matchedDepth = false;
+        break;
+      }
+      oldCheck = oldCheck.parentNode;
+      nowCheck = nowCheck.parentNode;
+    }
+    if (!matchedDepth || oldCheck !== sec || nowCheck !== next.content) {
+      sec.innerHTML = html;
+      sec.__agRaw = html;
+      return;
+    }
+    try {
+      for (let i = 0; i < seg.children.length; i++) {
+        seg.children[i].classList.toggle('is-active', twin.children[i].classList.contains('is-active'));
+      }
+      for (let old = seg, now = twin; old !== sec; old = old.parentNode, now = now.parentNode) {
+        const fresh = Array.from(now.parentNode.childNodes);
+        const at = fresh.indexOf(now);
+        for (const node of Array.from(old.parentNode.childNodes)) if (node !== old) node.remove();
+        old.before(...fresh.slice(0, at));
+        old.after(...fresh.slice(at + 1));
+      }
+    } catch (e) {
+      sec.innerHTML = html;
+    }
+    sec.__agRaw = html;
+  }
+
   function patchDistSection() {
     const body = byId('ag-dock-body');
     if (!body || !st.view) return false;
@@ -870,10 +989,7 @@
       tokens && tokens.barRadius !== null ? tokens.barRadius : undefined,
       st.flowSvgW
     );
-    if (sec.__agRaw !== html) {
-      sec.__agRaw = html;
-      sec.innerHTML = html;
-    }
+    if (sec.__agRaw !== html) setDistHtml(sec, html);
     return true;
   }
 
@@ -1415,8 +1531,7 @@
       st.flowSvgW = resolveFlowSvgWidth();
       const distHtml = renderDockDistSectionInner(st.view, st.distScope, barRadius, st.flowSvgW);
       if (force || distSec.__agRaw !== distHtml) {
-        distSec.__agRaw = distHtml;
-        distSec.innerHTML = distHtml;
+        setDistHtml(distSec, distHtml);
         anyChanged = true;
       }
     }

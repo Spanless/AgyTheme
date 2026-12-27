@@ -4,9 +4,7 @@
 //         veins that drift in a slow loop and gather toward the hand, a weathered Song double vermilion border,
 //         reverse-bleed calligraphy and carved collector seals.
 //   Light "穿云" — an ink-wash landscape on sunlit Xuan; classical poems in vertical columns drift toward the viewer.
-// Greeting: a cinnabar seal host attribute styled by base.css (the ink-plum composer crest is pure CSS in base.css).
-
-const SEAL_ATTR = 'data-ag-washi-seal-host';
+// The greeting seal and the ink-plum on the composer are slots (slots/home.json, slots/composer.json).
 
 const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
 const rootEl = safeCtx.root || (typeof document !== 'undefined' ? document.documentElement : null);
@@ -14,51 +12,8 @@ const doc = (rootEl && rootEl.ownerDocument) || (typeof document !== 'undefined'
 const win = (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
 const isPlugin = Boolean(safeCtx.isPluginFrame) || Boolean(rootEl && typeof rootEl.getAttribute === 'function' && rootEl.getAttribute('data-ag-page-type') === 'plugin');
 
-let sealHost = null;
 let lastQuietKey = '';
 let sceneApi = null;
-
-function clearSealHost() {
-  if (sealHost) {
-    try { sealHost.removeAttribute(SEAL_ATTR); } catch (e) {}
-    sealHost = null;
-  }
-  try {
-    if (doc && typeof doc.querySelectorAll === 'function') {
-      const stale = doc.querySelectorAll('[' + SEAL_ATTR + ']');
-      for (let i = 0; i < stale.length; i++) {
-        stale[i].removeAttribute(SEAL_ATTR);
-      }
-    }
-  } catch (e) {}
-}
-
-function syncHeroSeal() {
-  if (!isMounted() || isPlugin || !doc || doc.hidden) return;
-  if (sealHost && !sealHost.isConnected) {
-    sealHost = null;
-  }
-  try {
-    const greeting = doc.querySelector('[data-testid="home-greeting"]');
-    if (!greeting) {
-      if (sealHost) clearSealHost();
-      return;
-    }
-    const isHeading = typeof greeting.matches === 'function' && greeting.matches('h1, h2, h3, p, span');
-    const childHeading = isHeading
-      ? greeting
-      : typeof greeting.querySelector === 'function'
-        ? greeting.querySelector('h1, h2')
-        : null;
-    const target = childHeading || greeting;
-    if (!target || sealHost === target) return;
-    if (sealHost) {
-      try { sealHost.removeAttribute(SEAL_ATTR); } catch (e) {}
-    }
-    target.setAttribute(SEAL_ATTR, '1');
-    sealHost = target;
-  } catch (e) {}
-}
 
 function isMounted() {
   return Boolean(sceneApi && sceneApi.isMounted());
@@ -66,7 +21,6 @@ function isMounted() {
 
 function clearExtras() {
   lastQuietKey = '';
-  clearSealHost();
   if (xuanFontTimer && win && typeof win.clearTimeout === 'function') {
     try { win.clearTimeout(xuanFontTimer); } catch (e) {}
   }
@@ -2456,7 +2410,6 @@ return createLiveScene(ctx, {
       pushXuanAtlasToWorker();
       if (info.home) xuanSyncQuiet(info.main);
     }
-    syncHeroSeal();
   },
   onMode: function (nextMode, api) {
     sceneApi = api;

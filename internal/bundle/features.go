@@ -20,13 +20,13 @@ var FeatureGroups = []FeatureGroup{
 		ID:                "theme",
 		ConfigKeys:        []string{"theme"},
 		CoreFiles:         []string{"styles/00-base.css", "runtime/20-theme-sync.js", "runtime/22-icon-tagger.js"},
-		OptionalCoreFiles: []string{"styles/10-theme-skeleton.css", "styles/20-scene-art.css", "styles/25-icons.css", "runtime/23-live-scene-gl.js", "runtime/23-live-scene-worker.js", "runtime/24-live-scene.js"},
-		CorePrefixes:      []string{"themes/"},
+		OptionalCoreFiles: []string{slotCatalogFile, "styles/10-theme-skeleton.css", "styles/20-scene-art.css", "styles/25-icons.css", "runtime/23-live-scene-gl.js", "runtime/23-live-scene-worker.js", "runtime/24-live-scene.js", glassRuntime},
+		CorePrefixes:      []string{"themes/", "slots/"},
 		Aliases:           []string{"theme", "style", "styles", "css", "dark", "light"},
 	},
 	{
 		ID: "i18n", ConfigKeys: []string{"i18n"},
-		CoreFiles: []string{"i18n.json", "runtime/60-i18n-engine.js"},
+		CoreFiles: []string{"i18n.json", "runtime/55-official-i18n.js", "runtime/60-i18n-engine.js"},
 		Aliases:   []string{"i18n", "zh", "cn", "chinese", "locale", "l10n", "translate"},
 	},
 	{

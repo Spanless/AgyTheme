@@ -1,0 +1,19 @@
+{
+  "slots": {
+    "sidebar.line": {
+      "fill": "var(--theme-line-soft)"
+    },
+    "sidebar.newChat": {
+      "fill": "var(--theme-plate)",
+      "shadow": "none",
+      "hover": {
+        "fill": "var(--theme-soft)",
+        "shadow": "none"
+      },
+      "active": {
+        "fill": "var(--theme-press)",
+        "shadow": "none"
+      }
+    }
+  }
+}

@@ -3,7 +3,197 @@
   //   Stage 1: Theme scene shader (or static wallpaper) -> sceneFbo (aspect-clamped [minAspect..maxAspect], frozen during drag)
   //   Stage 2: 1/4-res separable 9-tap Gaussian blur -> blurFbo (0ms skipped when blur=0 or pure Home)
   //   Stage 3: Full-window compositor -> default framebuffer (exact cover UV + SDF rounded panes + adaptive Plan B sanctuary)
-  function agSceneWorkerMain(prepassFactory) {
+  function agSceneWorkerMain(prepassFactory, glFactory, hook) {
+    const core = glFactory();
+    const drawings = new Map();
+    const MAX_PAINTERS = 5;
+    const PAINTER_STALL_MS = 5000;
+    // The drawing that painters are working on: { key, revision, stop }.
+    let painting = null;
+
+    // Runs in a worker of its own and paints the parts it is asked for. Must not close over outer variables.
+    function painterMain(glFactory, hook) {
+      const core = glFactory();
+      self.onmessage = async ({ data: { req, part } }) => {
+        let built = null;
+        try {
+          const scene = hook({ id: req.id, mode: req.mode, isPluginFrame: false, createLiveScene: (_, spec) => spec });
+          const kit = core.createKit({ createElement: () => new OffscreenCanvas(1, 1) });
+          built = scene.build(req.w, req.h, 1, req.mode, Object.assign(kit, req.prefs), part) || {};
+          const { tex, transfer } = await core.sendableTextures(built.tex, scene.premultiplyAlpha, self);
+          self.postMessage({ tex, uni: built.uni }, transfer);
+        } catch (e) {
+          self.postMessage({ error: String(e) });
+        } finally {
+          if (built && built.tex) core.releaseTexSources(built.tex);
+        }
+      };
+    }
+
+    function sceneOf(req) {
+      if (typeof hook !== 'function') throw new Error('page hook');
+      const scene = hook({
+        id: req.id, mode: req.mode, isPluginFrame: false,
+        createLiveScene: (_, spec) => spec
+      });
+      if (!scene || scene.id !== req.id || typeof scene.build !== 'function') throw new Error('page hook');
+      return scene;
+    }
+
+    function dropDrawing(output) {
+      if (!output) return;
+      closeTexDescs(output.tex);
+      output.tex = null;
+      if (gl && output.uploaded) freeTextures(output.uploaded);
+      output.uploaded = null;
+    }
+
+    function keepDrawing(key, output) {
+      drawings.forEach(dropDrawing);
+      drawings.clear();
+      drawings.set(key, output);
+    }
+
+    function paintWhole(scene, req, key) {
+      if (!gl || gl.isContextLost()) throw new Error('gl unavailable');
+      const kit = core.createKit({ createElement: () => new OffscreenCanvas(1, 1) });
+      const raw = scene.build(req.w, req.h, 1, req.mode, Object.assign(kit, req.prefs)) || {};
+      const uploaded = Object.create(null);
+      try {
+        const tex = raw.tex || {};
+        for (const name of Object.keys(tex)) {
+          if (!tex[name]) continue;
+          uploaded[name] = core.uploadTo(gl, vao, livePackHolder, tex[name], Boolean(scene.premultiplyAlpha), self);
+        }
+        gl.flush();
+      } catch (e) {
+        freeTextures(uploaded);
+        throw e;
+      } finally {
+        closeTexDescs(raw.tex);
+        raw.tex = null;
+      }
+      keepDrawing(key, { uploaded, uni: raw.uni || {} });
+    }
+
+    // Leaves two threads to the page and the browser. Below two painters one thread does the whole job as fast.
+    function painterCount(parts) {
+      if (!Array.isArray(parts) || typeof Worker !== 'function') return 0;
+      return Math.min(parts.length, MAX_PAINTERS, (navigator.hardwareConcurrency || 2) - 2);
+    }
+
+    // Several painters share one drawing. done(output) gets null when any of them fails; nothing is left running then.
+    function paintParts(req, parts, count, done) {
+      const waiting = parts.slice();
+      const output = { tex: null, uni: {}, uploaded: Object.create(null) };
+      const painters = [];
+      let left = parts.length;
+      let timer = 0;
+      let url = '';
+      function stop() {
+        clearTimeout(timer);
+        for (const p of painters) p.terminate();
+        painters.length = 0;
+        if (url) URL.revokeObjectURL(url);
+        url = '';
+      }
+      function cancel() {
+        left = -1;
+        stop();
+        dropDrawing(output);
+      }
+      function fail(reason) {
+        if (left < 0) return;
+        cancel();
+        console.warn('[AgyTheme] painting in parts failed, painting the whole scene instead: ' + reason);
+        done(null);
+      }
+      function take(data) {
+        try {
+          if (data.error) throw data.error;
+          const names = Object.keys(data.tex || {});
+          // A theme that catches its own errors comes back with nothing.
+          if (names.length === 0) throw 'a part has no texture';
+          Object.assign(output.uni, data.uni);
+          // Upload each part as it arrives and immediately release its CPU ImageBitmaps.
+          for (const name of names) {
+            output.uploaded[name] = core.uploadTo(gl, vao, livePackHolder, data.tex[name], false, self);
+          }
+          gl.flush();
+        } finally {
+          if (data && data.tex) closeTexDescs(data.tex);
+        }
+      }
+      function next(painter) {
+        clearTimeout(timer);
+        timer = setTimeout(fail, PAINTER_STALL_MS, 'no answer');
+        if (waiting.length) painter.postMessage({ req, part: waiting.shift() });
+      }
+      try {
+        url = URL.createObjectURL(new Blob(['(' + painterMain + ')(' + glFactory + ',\n' + hook + ');'], { type: 'text/javascript' }));
+        for (let i = 0; i < count; i++) {
+          const painter = new Worker(url);
+          painters.push(painter);
+          painter.onerror = painter.onmessageerror = (e) => {
+            if (e.preventDefault) e.preventDefault();
+            fail(e.message || e.type);
+          };
+          painter.onmessage = ({ data }) => {
+            if (left < 0) return closeTexDescs(data && data.tex);
+            try { take(data); } catch (e) { return fail(e); }
+            if (--left) return next(painter);
+            stop();
+            done(output);
+          };
+          next(painter);
+        }
+      } catch (e) {
+        fail(e);
+      }
+      return cancel;
+    }
+
+    function prepareDrawing(req) {
+      const key = req.mode + ':' + req.prefs.qualityName;
+      if (painting && painting.key === key) {
+        painting.revision = req.revision;
+        return;
+      }
+      stopPainting();
+      const answer = (revision, drawing) => self.postMessage({ type: 'prepared', revision, drawing });
+      try {
+        if (!drawings.has(key)) {
+          const scene = sceneOf(req);
+          const count = painterCount(scene.parts);
+          if (count > 1) {
+            const job = painting = { key, revision: req.revision, stop: null };
+            job.stop = paintParts(req, scene.parts, count, (output) => {
+              painting = null;
+              try {
+                if (output) keepDrawing(key, output);
+                else paintWhole(scene, req, key);
+                answer(job.revision, key);
+              } catch (e) {
+                answer(job.revision, null);
+              }
+            });
+            return;
+          }
+          paintWhole(scene, req, key);
+        }
+        answer(req.revision, key);
+      } catch (e) {
+        // The hook needs the page.
+        painting = null;
+        answer(req.revision, null);
+      }
+    }
+
+    function stopPainting() {
+      if (painting && painting.stop) painting.stop();
+      painting = null;
+    }
+
     var canvas = null;
     var gl = null;
     var vao = null;
@@ -12,31 +202,24 @@
     var staticFloatOk = false;
 
     // Stage 1 theme-internal static pass (optional staticFragment + liveFragment)
-    var staticFbo = null;
-    var staticTex = null;
-    var staticW = 0;
-    var staticH = 0;
+    var staticTarget = null;
 
     // Stage 1 scene target (cached in VRAM across drag / static idle / slider moves)
-    var sceneFbo = null;
-    var sceneTex = null;
+    var sceneTarget = null;
     var sceneW = 0;
     var sceneH = 0;
     var sceneDpr = 1;
     var sceneReady = false;
 
     // Stage 2 1/4-res ping-pong blur FBOs
-    var blurFboA = null;
-    var blurTexA = null;
-    var blurFboB = null;
-    var blurTexB = null;
-    var blurW = 0;
-    var blurH = 0;
+    var blurPair = null;
     var blurReady = false;
 
     // Shared programs & textures
     var programs = Object.create(null);
     var staticPrograms = Object.create(null);
+    // Programs that compile for a scene that is not on screen yet, by fragment source.
+    var ahead = new Map();
     var blurProgram = null;
     var presentProgram = null;
     var shaders = Object.create(null);
@@ -98,9 +281,9 @@
       dpr: 1,
       view: 'home',
       mainRect: [0, 0, 1280, 800],
-      mainRadius: 12,
+      mainRad: [12, 12, 12, 12],
       sideRect: [0, 0, 0, 0],
-      sideRadius: 12,
+      sideRad: [0, 0, 0, 0],
       chatCol: [640, 384],
       hole0: [0, 0, 0, 0],
       hole0Rad: [0, 0, 0, 0],
@@ -159,184 +342,101 @@
     }
 
     function closeTexDescs(map) {
-      if (!map) return;
-      for (var k in map) {
-        var d = map[k];
-        if (!d) continue;
-        if (d.bitmap) closeBitmap(d.bitmap);
-        if (Array.isArray(d.bitmaps)) {
-          for (var i = 0; i < d.bitmaps.length; i++) closeBitmap(d.bitmaps[i]);
-        }
-      }
-    }
-
-    function supportsFbo(g) {
-      return Boolean(
-        g &&
-        typeof g.createFramebuffer === 'function' &&
-        typeof g.bindFramebuffer === 'function' &&
-        typeof g.framebufferTexture2D === 'function' &&
-        typeof g.deleteFramebuffer === 'function'
-      );
+      core.releaseTexSources(map);
     }
 
     function hasStaticPass(m, g) {
       var sh = shaders[m];
-      return Boolean(staticFloatOk && sh && sh.staticFrag && supportsFbo(g));
+      return Boolean(staticFloatOk && sh && sh.staticFrag && core.supportsFbo(g));
     }
 
-    function compile(g, type, src) {
-      var s = g.createShader(type);
-      g.shaderSource(s, src);
-      g.compileShader(s);
-      return s;
-    }
-
-    function linkProgram(g, vsSrc, fsSrc) {
-      var p = g.createProgram();
-      var vs = compile(g, g.VERTEX_SHADER, vsSrc);
-      var fs = compile(g, g.FRAGMENT_SHADER, fsSrc);
-      g.attachShader(p, vs);
-      g.attachShader(p, fs);
-      g.bindAttribLocation(p, 0, 'p');
-      g.linkProgram(p);
-      return { p: p, loc: Object.create(null), vs: vs, fs: fs };
-    }
-
-    function programReady(g, entry, ext) {
-      if (!entry) return false;
-      if (!entry.vs) return true;
-      if (ext && !g.getProgramParameter(entry.p, ext.COMPLETION_STATUS_KHR)) return false;
-      var ok = g.getProgramParameter(entry.p, g.LINK_STATUS);
-      var log = '';
-      if (!ok) {
-        log = (g.getShaderParameter(entry.fs, g.COMPILE_STATUS) ? '' : 'shader: ' + g.getShaderInfoLog(entry.fs)) ||
-          (g.getShaderParameter(entry.vs, g.COMPILE_STATUS) ? '' : 'shader: ' + g.getShaderInfoLog(entry.vs)) ||
-          'link: ' + g.getProgramInfoLog(entry.p);
-      }
-      g.deleteShader(entry.vs);
-      g.deleteShader(entry.fs);
-      entry.vs = entry.fs = null;
-      if (!ok) throw new Error('agytheme scene ' + log);
-      return true;
+    function sceneProgram(src) {
+      var entry = ahead.get(src);
+      ahead.delete(src);
+      return entry || core.linkRaw(gl, VS, HEAD + src);
     }
 
     function programFor(m) {
       if (programs[m]) return programs[m];
       var sh = shaders[m];
       var useStatic = hasStaticPass(m, gl);
-      var src = useStatic && sh && sh.liveFrag ? sh.liveFrag : (sh ? sh.frag : '');
-      programs[m] = linkProgram(gl, VS, HEAD + src);
+      programs[m] = sceneProgram(useStatic && sh && sh.liveFrag ? sh.liveFrag : (sh ? sh.frag : ''));
       return programs[m];
     }
 
     function staticProgramFor(m) {
       if (staticPrograms[m]) return staticPrograms[m];
       var sh = shaders[m];
-      staticPrograms[m] = linkProgram(gl, VS, HEAD + (sh ? sh.staticFrag : ''));
+      staticPrograms[m] = sceneProgram(sh ? sh.staticFrag : '');
       return staticPrograms[m];
     }
 
+    // Starts compiling what a scene will need, so that it is ready by the time its textures are. The scene on screen
+    // keeps its own programs until the switch.
+    function compileAhead(m, sh) {
+      var split = staticFloatOk && sh.staticFrag && core.supportsFbo(gl);
+      var want = split ? [sh.liveFrag || sh.frag, sh.staticFrag] : [sh.frag];
+      var old = programs[m] && shaders[m];
+      if (old && old.frag === sh.frag && old.liveFrag === sh.liveFrag && old.staticFrag === sh.staticFrag) return;
+      ahead.forEach(function (entry, src) {
+        if (want.indexOf(src) >= 0) return;
+        core.deleteEntry(gl, entry);
+        ahead.delete(src);
+      });
+      want.forEach(function (src) {
+        if (!ahead.has(src)) ahead.set(src, core.linkRaw(gl, VS, HEAD + src));
+      });
+      (sh.gpuBakes || []).forEach(function (b) {
+        if (b && b.name && b.frag && !bakePrograms[b.name]) linkBake(b);
+      });
+      if (prepass && typeof prepass.warmup === 'function') {
+        try { prepass.warmup(gl, m, cfg.quality); } catch (e) {}
+      }
+      gl.flush();
+    }
+
+    function linkBake(b) {
+      var entry = core.linkRaw(gl, PACK_VS, b.frag);
+      entry.src = b.frag;
+      bakePrograms[b.name] = entry;
+      return entry;
+    }
+
+    function linkCompositor() {
+      if (!blurProgram && BLUR_FS) blurProgram = core.linkRaw(gl, PACK_VS, BLUR_FS);
+      if (!presentProgram && PRESENT_FS) presentProgram = core.linkRaw(gl, PACK_VS, PRESENT_FS);
+    }
+
     function ensureCompositorPrograms() {
-      if (!blurProgram && BLUR_FS) blurProgram = linkProgram(gl, PACK_VS, BLUR_FS);
-      if (!presentProgram && PRESENT_FS) presentProgram = linkProgram(gl, PACK_VS, PRESENT_FS);
-      var blurOk = !blurProgram || programReady(gl, blurProgram, parallelExt);
-      var presOk = !presentProgram || programReady(gl, presentProgram, parallelExt);
+      linkCompositor();
+      var blurOk = !blurProgram || core.programReady(gl, blurProgram, parallelExt);
+      var presOk = !presentProgram || core.programReady(gl, presentProgram, parallelExt);
       return blurOk && presOk;
     }
 
-    function uniformLoc(entry, name) {
-      if (!(name in entry.loc)) entry.loc[name] = gl.getUniformLocation(entry.p, name);
-      return entry.loc[name];
-    }
-
-    function deleteEntry(g, entry) {
-      if (!g || !entry) return;
-      try { g.deleteProgram(entry.p); } catch (e) {}
-      try { if (entry.vs) g.deleteShader(entry.vs); } catch (e) {}
-      try { if (entry.fs) g.deleteShader(entry.fs); } catch (e) {}
-    }
-
-    function freeTextures() {
-      if (gl) {
-        for (var k in textures) {
-          try { gl.deleteTexture(textures[k]); } catch (e) {}
-        }
+    function freeTextures(map) {
+      if (!gl || !map) return;
+      for (var k in map) {
+        try { gl.deleteTexture(map[k]); } catch (e) {}
       }
-      textures = Object.create(null);
     }
 
-    function freeBakeCache() {
-      if (gl) {
-        for (var k in bakeCache) {
-          if (bakeCache[k] && bakeCache[k].tex) {
-            try { gl.deleteTexture(bakeCache[k].tex); } catch (e) {}
-          }
-        }
-        for (var pk in bakePrograms) deleteEntry(gl, bakePrograms[pk]);
-      }
-      bakeCache = Object.create(null);
-      bakePrograms = Object.create(null);
+    function useTextures(map) {
+      if (gl) freeTextures(textures);
+      textures = map || Object.create(null);
     }
 
     function freeStaticFbo() {
-      if (gl) {
-        if (staticTex) { try { gl.deleteTexture(staticTex); } catch (e) {} }
-        if (staticFbo) { try { gl.deleteFramebuffer(staticFbo); } catch (e) {} }
-      }
-      staticTex = null;
-      staticFbo = null;
-      staticW = 0;
-      staticH = 0;
+      core.freeFboTarget(gl, staticTarget);
+      staticTarget = null;
     }
 
     function freeSceneFbo() {
-      if (gl) {
-        if (sceneTex) { try { gl.deleteTexture(sceneTex); } catch (e) {} }
-        if (sceneFbo) { try { gl.deleteFramebuffer(sceneFbo); } catch (e) {} }
-      }
-      sceneTex = null;
-      sceneFbo = null;
+      core.freeFboTarget(gl, sceneTarget);
+      sceneTarget = null;
       sceneW = 0;
       sceneH = 0;
       sceneReady = false;
-    }
-
-    function freeBlurFbos() {
-      if (gl) {
-        if (blurTexA) { try { gl.deleteTexture(blurTexA); } catch (e) {} }
-        if (blurFboA) { try { gl.deleteFramebuffer(blurFboA); } catch (e) {} }
-        if (blurTexB) { try { gl.deleteTexture(blurTexB); } catch (e) {} }
-        if (blurFboB) { try { gl.deleteFramebuffer(blurFboB); } catch (e) {} }
-      }
-      blurTexA = null;
-      blurFboA = null;
-      blurTexB = null;
-      blurFboB = null;
-      blurW = 0;
-      blurH = 0;
-      blurReady = false;
-    }
-
-    function createRgbaTarget(w, h) {
-      var tex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      var fbo = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-      if (typeof gl.checkFramebufferStatus === 'function' && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        try { gl.deleteFramebuffer(fbo); } catch (e) {}
-        try { gl.deleteTexture(tex); } catch (e) {}
-        return null;
-      }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      return { fbo: fbo, tex: tex };
     }
 
     function computeTargetSceneDims() {
@@ -368,20 +468,14 @@
 
     function ensureSceneTarget() {
       var want = computeTargetSceneDims();
-      if (sceneTex && sceneFbo && !needsSceneResize && sceneW === want.w && sceneH === want.h) {
-        sceneDpr = want.dpr;
-        return true;
-      }
-      if (sceneTex && sceneFbo && sceneW === want.w && sceneH === want.h) {
+      if (sceneTarget && sceneW === want.w && sceneH === want.h) {
         sceneDpr = want.dpr;
         needsSceneResize = false;
         return true;
       }
       freeSceneFbo();
-      var res = createRgbaTarget(want.w, want.h);
-      if (!res) return false;
-      sceneFbo = res.fbo;
-      sceneTex = res.tex;
+      sceneTarget = core.createFboTarget(gl, want.w, want.h);
+      if (!sceneTarget) return false;
       sceneW = want.w;
       sceneH = want.h;
       sceneDpr = want.dpr;
@@ -394,129 +488,15 @@
       return true;
     }
 
-    function ensureBlurTargets() {
-      var bw = Math.max(64, Math.round(sceneW * 0.25));
-      var bh = Math.max(64, Math.round(sceneH * 0.25));
-      if (blurTexA && blurTexB && blurW === bw && blurH === bh) return true;
-      freeBlurFbos();
-      var a = createRgbaTarget(bw, bh);
-      var b = a ? createRgbaTarget(bw, bh) : null;
-      if (!a || !b) {
-        if (a) {
-          try { gl.deleteFramebuffer(a.fbo); gl.deleteTexture(a.tex); } catch (e) {}
-        }
-        return false;
-      }
-      blurFboA = a.fbo;
-      blurTexA = a.tex;
-      blurFboB = b.fbo;
-      blurTexB = b.tex;
-      blurW = bw;
-      blurH = bh;
-      blurReady = false;
-      return true;
-    }
-
-    function uploadChannelBitmap(g, bm) {
-      var t = g.createTexture();
-      g.bindTexture(g.TEXTURE_2D, t);
-      g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
-      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-      g.texImage2D(g.TEXTURE_2D, 0, g.R8, g.RED, g.UNSIGNED_BYTE, bm);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
-      return t;
-    }
-
-    function uploadPackedTo(g, quadVao, packHolder, desc) {
-      function fallbackToBaseChannel() {
-        for (var k = 1; k < desc.bitmaps.length; k++) closeBitmap(desc.bitmaps[k]);
-        return uploadDescTo(g, quadVao, packHolder, { kind: 'bitmap', bitmap: desc.bitmaps[0], repeatX: desc.repeatX, repeatY: desc.repeatY });
-      }
-      if (!supportsFbo(g)) return fallbackToBaseChannel();
-      if (!packHolder.entry) {
-        var entry = linkProgram(g, PACK_VS, PACK_FS);
-        var ok = g.getProgramParameter(entry.p, g.LINK_STATUS);
-        g.deleteShader(entry.vs);
-        g.deleteShader(entry.fs);
-        entry.vs = entry.fs = null;
-        if (!ok) {
-          try { g.deleteProgram(entry.p); } catch (e) {}
-          return fallbackToBaseChannel();
-        }
-        packHolder.entry = entry;
-      }
-      var pe = packHolder.entry;
-      var w = Math.max(1, desc.w | 0);
-      var h = Math.max(1, desc.h | 0);
-      var outTex = g.createTexture();
-      g.bindTexture(g.TEXTURE_2D, outTex);
-      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, desc.repeatX ? g.REPEAT : g.CLAMP_TO_EDGE);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, desc.repeatY ? g.REPEAT : g.CLAMP_TO_EDGE);
-      var fbo = g.createFramebuffer();
-      g.bindFramebuffer(g.FRAMEBUFFER, fbo);
-      g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, outTex, 0);
-      if (typeof g.checkFramebufferStatus === 'function' && g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE) {
-        g.bindFramebuffer(g.FRAMEBUFFER, null);
-        try { g.deleteFramebuffer(fbo); } catch (e) {}
-        try { g.deleteTexture(outTex); } catch (e) {}
-        return fallbackToBaseChannel();
-      }
-      var temps = [];
-      for (var i = 0; i < 4; i++) temps.push(uploadChannelBitmap(g, desc.bitmaps[i]));
-      g.viewport(0, 0, w, h);
-      g.useProgram(pe.p);
-      g.bindVertexArray(quadVao);
-      for (var j = 0; j < 4; j++) {
-        g.activeTexture(g.TEXTURE0 + j);
-        g.bindTexture(g.TEXTURE_2D, temps[j]);
-        if (!(('u' + j) in pe.loc)) pe.loc['u' + j] = g.getUniformLocation(pe.p, 'u' + j);
-        g.uniform1i(pe.loc['u' + j], j);
-      }
-      g.drawArrays(g.TRIANGLES, 0, 3);
-      g.bindFramebuffer(g.FRAMEBUFFER, null);
-      g.activeTexture(g.TEXTURE0);
-      try { g.deleteFramebuffer(fbo); } catch (e) {}
-      for (var m = 0; m < temps.length; m++) {
-        try { g.deleteTexture(temps[m]); } catch (e) {}
-      }
-      for (var b = 0; b < desc.bitmaps.length; b++) closeBitmap(desc.bitmaps[b]);
-      return outTex;
-    }
-
-    function uploadDescTo(g, quadVao, packHolder, desc) {
-      if (desc.kind === 'pack') return uploadPackedTo(g, quadVao, packHolder, desc);
-      var t = g.createTexture();
-      g.bindTexture(g.TEXTURE_2D, t);
-      if (desc.kind === 'r16f') {
-        g.texImage2D(g.TEXTURE_2D, 0, g.R16F, desc.w, desc.h, 0, g.RED, g.FLOAT, desc.data);
-      } else if (desc.kind === 'r8') {
-        g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
-        g.texImage2D(g.TEXTURE_2D, 0, g.R8, desc.w, desc.h, 0, g.RED, g.UNSIGNED_BYTE, desc.data);
-        g.pixelStorei(g.UNPACK_ALIGNMENT, 4);
-      } else if (desc.kind === 'bitmap' && desc.bitmap) {
-        g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
-        g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-        g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, desc.bitmap);
-        closeBitmap(desc.bitmap);
-      }
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, desc.repeatX ? g.REPEAT : g.CLAMP_TO_EDGE);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, desc.repeatY ? g.REPEAT : g.CLAMP_TO_EDGE);
-      return t;
-    }
-
     function applyTextures(texMap, nextUni) {
       if (texMap) {
-        freeTextures();
-        for (var k in texMap) {
-          textures[k] = uploadDescTo(gl, vao, livePackHolder, texMap[k]);
+        useTextures(null);
+        try {
+          for (var k in texMap) {
+            if (texMap[k]) textures[k] = core.uploadTo(gl, vao, livePackHolder, texMap[k], false, self);
+          }
+        } finally {
+          closeTexDescs(texMap);
         }
       }
       if (nextUni) uni = nextUni;
@@ -524,61 +504,13 @@
         needsStaticBake = true;
       } else {
         needsStaticBake = false;
-        if (staticTex || staticFbo) freeStaticFbo();
+        freeStaticFbo();
       }
       sceneReady = false;
       sceneDirty = true;
+      blurReady = false;
       blurDirty = true;
       presentDirty = true;
-    }
-
-    // Declarative 1-shot GPU bakes (e.g., Eclipse Light uCloud tileable texture baked once inside the Worker).
-    function ensureGpuBakes(m) {
-      var sh = shaders[m];
-      var list = sh && Array.isArray(sh.gpuBakes) ? sh.gpuBakes : null;
-      if (!list || list.length === 0) return Object.create(null);
-      var out = Object.create(null);
-      for (var i = 0; i < list.length; i++) {
-        var b = list[i];
-        if (!b || !b.name || !b.frag) continue;
-        var bw = Math.max(1, b.w | 0);
-        var bh = Math.max(1, b.h | 0);
-        var key = b.name + ':' + bw + 'x' + bh + ':' + b.frag.length;
-        var hit = bakeCache[key];
-        if (hit && hit.tex) {
-          out[b.name] = hit.tex;
-          continue;
-        }
-        var pe = bakePrograms[b.name];
-        if (!pe || pe.src !== b.frag) {
-          if (pe) deleteEntry(gl, pe);
-          pe = linkProgram(gl, PACK_VS, b.frag);
-          pe.src = b.frag;
-          bakePrograms[b.name] = pe;
-        }
-        if (!programReady(gl, pe, parallelExt)) return false;
-        var tex = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, bw, bh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, b.repeatX ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, b.repeatY ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-        var fbo = gl.createFramebuffer();
-        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-        if (typeof gl.checkFramebufferStatus !== 'function' || gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
-          gl.viewport(0, 0, bw, bh);
-          gl.useProgram(pe.p);
-          gl.bindVertexArray(vao);
-          gl.drawArrays(gl.TRIANGLES, 0, 3);
-        }
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        try { gl.deleteFramebuffer(fbo); } catch (e) {}
-        bakeCache[key] = { tex: tex };
-        out[b.name] = tex;
-      }
-      return out;
     }
 
     function bakeStaticLayer() {
@@ -590,67 +522,32 @@
       var scale = cfg.staticScale > 0 && cfg.staticScale <= 1 ? cfg.staticScale : 1;
       var sw = Math.max(1, Math.round(sceneW * scale));
       var sh = Math.max(1, Math.round(sceneH * scale));
-      if (!staticTex || !staticFbo || staticW !== sw || staticH !== sh) {
-        freeStaticFbo();
-        staticTex = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, staticTex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, sw, sh, 0, gl.RGBA, gl.HALF_FLOAT, null);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        staticFbo = gl.createFramebuffer();
-        gl.bindFramebuffer(gl.FRAMEBUFFER, staticFbo);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, staticTex, 0);
-        if (typeof gl.checkFramebufferStatus === 'function' && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-          staticFloatOk = false;
-          freeStaticFbo();
-          for (var m in programs) {
-            deleteEntry(gl, programs[m]);
-            delete programs[m];
-          }
-          return;
+      var next = core.bakeStaticPass(
+        gl,
+        vao,
+        staticProgramFor(mode),
+        staticTarget,
+        sw,
+        sh,
+        {
+          time: typeof cfg.artTime === 'number' ? cfg.artTime : cfg.timeOffset,
+          dpr: sceneDpr * scale,
+          dark: mode === 'dark',
+          quality: cfg.quality
+        },
+        uni,
+        [textures]
+      );
+      if (!next) {
+        staticFloatOk = false;
+        staticTarget = null;
+        for (var m in programs) {
+          core.deleteEntry(gl, programs[m]);
+          delete programs[m];
         }
-        staticW = sw;
-        staticH = sh;
-      } else {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, staticFbo);
+        return;
       }
-      var entry = staticProgramFor(mode);
-      gl.viewport(0, 0, sw, sh);
-      gl.useProgram(entry.p);
-      gl.bindVertexArray(vao);
-      if (typeof gl.uniform4f === 'function') gl.uniform4f(uniformLoc(entry, 'uView'), 0, 0, 1, 1);
-      gl.uniform2f(uniformLoc(entry, 'uRes'), sw, sh);
-      gl.uniform1f(uniformLoc(entry, 'uTime'), typeof cfg.artTime === 'number' ? cfg.artTime : cfg.timeOffset);
-      gl.uniform1f(uniformLoc(entry, 'uDpr'), sceneDpr * scale);
-      gl.uniform2f(uniformLoc(entry, 'uMouse'), 0.5, 0.5);
-      gl.uniform1f(uniformLoc(entry, 'uAct'), 0);
-      gl.uniform1f(uniformLoc(entry, 'uDark'), mode === 'dark' ? 1 : 0);
-      gl.uniform1f(uniformLoc(entry, 'uQuality'), cfg.quality);
-      for (var k in uni) gl.uniform1f(uniformLoc(entry, k), uni[k]);
-      var unit = 0;
-      for (var tk in textures) {
-        gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, textures[tk]);
-        gl.uniform1i(uniformLoc(entry, tk), unit);
-        unit++;
-      }
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    }
-
-    function mapPointerToScene(px, py) {
-      var winAsp = layout.winW / Math.max(1, layout.winH);
-      var srcAsp = sceneW / Math.max(1, sceneH);
-      var sx = 1;
-      var sy = 1;
-      if (winAsp > srcAsp) sy = srcAsp / winAsp;
-      else sx = winAsp / srcAsp;
-      var ox = clampNum(cfg.focalX * (1 - sx), 0, 1 - sx);
-      var oy = clampNum(cfg.focalY * (1 - sy), 0, 1 - sy);
-      return [ox + px * sx, oy + py * sy];
+      staticTarget = next;
     }
 
     function renderStage1(now) {
@@ -660,16 +557,17 @@
       if (prepass && typeof prepass.warmup === 'function') {
         try { prepass.warmup(gl, mode, cfg.quality); } catch (e) {}
       }
-      var bakedMap = ensureGpuBakes(mode);
+      var gpuList = shaders[mode] && shaders[mode].gpuBakes;
+      var bakedMap = gpuList && gpuList.length ? core.bakeGpuList(gl, vao, gpuList, bakeCache, bakePrograms, parallelExt) : null;
       if (bakedMap === false) return false;
-      var mainReady = programReady(gl, entry, parallelExt);
-      if (bakeEntry && !programReady(gl, bakeEntry, parallelExt)) return false;
+      var mainReady = core.programReady(gl, entry, parallelExt);
+      if (bakeEntry && !core.programReady(gl, bakeEntry, parallelExt)) return false;
       if (!mainReady) return false;
 
       if (needsStaticBake) {
         bakeStaticLayer();
         entry = programFor(mode);
-        if (!programReady(gl, entry, parallelExt)) return false;
+        if (!core.programReady(gl, entry, parallelExt)) return false;
       }
 
       var isDyn = Boolean(prefs.dynamic && !reducedMotion);
@@ -677,7 +575,9 @@
         ? ((now - t0) / 1000 + cfg.timeOffset)
         : (typeof cfg.artTime === 'number' ? cfg.artTime : 24 + cfg.timeOffset);
       var useInt = Boolean(prefs.interactive && !reducedMotion);
-      var mappedPtr = useInt ? mapPointerToScene(ptr.x, ptr.y) : [0.5, 0.5];
+      var mappedPtr = useInt
+        ? core.computeCoverUv(ptr.x, ptr.y, layout.winW / Math.max(1, layout.winH), sceneW / Math.max(1, sceneH), cfg.focalX, cfg.focalY)
+        : [0.5, 0.5];
       var effAct = useInt ? act : 0;
 
       var extra = null;
@@ -697,48 +597,27 @@
         if (extra === false) return false;
       }
 
-      gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sceneTarget.fbo);
       gl.viewport(0, 0, sceneW, sceneH);
       gl.useProgram(entry.p);
       gl.bindVertexArray(vao);
-      if (typeof gl.uniform4f === 'function') gl.uniform4f(uniformLoc(entry, 'uView'), 0, 0, 1, 1);
-      gl.uniform2f(uniformLoc(entry, 'uRes'), sceneW, sceneH);
-      gl.uniform1f(uniformLoc(entry, 'uTime'), time);
-      gl.uniform1f(uniformLoc(entry, 'uDpr'), sceneDpr);
-      gl.uniform2f(uniformLoc(entry, 'uMouse'), mappedPtr[0], mappedPtr[1]);
-      gl.uniform1f(uniformLoc(entry, 'uAct'), effAct);
-      gl.uniform1f(uniformLoc(entry, 'uDark'), mode === 'dark' ? 1 : 0);
-      gl.uniform1f(uniformLoc(entry, 'uQuality'), cfg.quality);
-      for (var k in uni) gl.uniform1f(uniformLoc(entry, k), uni[k]);
-      var unit = 0;
-      for (var tk in textures) {
-        gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, textures[tk]);
-        gl.uniform1i(uniformLoc(entry, tk), unit);
-        unit++;
-      }
-      if (staticTex) {
-        gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, staticTex);
-        gl.uniform1i(uniformLoc(entry, 'uStatic'), unit);
-        unit++;
-      }
-      if (bakedMap) {
-        for (var bk in bakedMap) {
-          gl.activeTexture(gl.TEXTURE0 + unit);
-          gl.bindTexture(gl.TEXTURE_2D, bakedMap[bk]);
-          gl.uniform1i(uniformLoc(entry, bk), unit);
-          unit++;
-        }
-      }
-      if (extra) {
-        for (var ek in extra) {
-          gl.activeTexture(gl.TEXTURE0 + unit);
-          gl.bindTexture(gl.TEXTURE_2D, extra[ek]);
-          gl.uniform1i(uniformLoc(entry, ek), unit);
-          unit++;
-        }
-      }
+      core.bindScenePass(
+        gl,
+        entry,
+        {
+          w: sceneW,
+          h: sceneH,
+          time: time,
+          dpr: sceneDpr,
+          mx: mappedPtr[0],
+          my: mappedPtr[1],
+          act: effAct,
+          dark: mode === 'dark',
+          quality: cfg.quality
+        },
+        uni,
+        [textures, staticTarget ? { uStatic: staticTarget.tex } : null, bakedMap, extra]
+      );
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       sceneReady = true;
@@ -763,54 +642,34 @@
     }
 
     function renderStage2Blur() {
-      if (!sceneReady || !sceneTex) return false;
+      if (!sceneReady || !sceneTarget) return false;
       if (!needsBlurNow()) {
         blurDirty = false;
         return true;
       }
-      if (!blurProgram || !ensureBlurTargets()) return false;
+      if (!blurProgram) return false;
+      var nextPair = core.ensureBlurPair(gl, blurPair, sceneW, sceneH);
+      if (!nextPair) {
+        blurPair = null;
+        blurReady = false;
+        return false;
+      }
+      if (nextPair !== blurPair) {
+        blurPair = nextPair;
+        blurReady = false;
+      }
       var px = effectiveBlurPx();
       if (px <= 0.5) {
         blurDirty = false;
         return true;
       }
-      var iters = px > 26 ? 3 : px > 14 ? 2 : 1;
-      // Normalize blur step relative to 1/4-res blur buffer so visual radius matches CSS px at any DPR.
-      var baseStep = clampNum((px * 0.28) * (blurW / Math.max(320, layout.winW)), 0.55, 3.8);
-      gl.useProgram(blurProgram.p);
-      gl.bindVertexArray(vao);
-      var locSrc = uniformLoc(blurProgram, 'uSrc');
-      var locStep = uniformLoc(blurProgram, 'uStep');
-
-      var srcTex = sceneTex;
-      for (var it = 0; it < iters; it++) {
-        var rMul = it === 0 ? 1.0 : it === 1 ? 1.42 : 1.95;
-        // Horizontal -> blurFboA
-        gl.bindFramebuffer(gl.FRAMEBUFFER, blurFboA);
-        gl.viewport(0, 0, blurW, blurH);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, srcTex);
-        gl.uniform1i(locSrc, 0);
-        gl.uniform2f(locStep, (baseStep * rMul) / blurW, 0);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        // Vertical -> blurFboB
-        gl.bindFramebuffer(gl.FRAMEBUFFER, blurFboB);
-        gl.viewport(0, 0, blurW, blurH);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, blurTexA);
-        gl.uniform1i(locSrc, 0);
-        gl.uniform2f(locStep, 0, (baseStep * rMul) / blurH);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        srcTex = blurTexB;
-      }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      blurReady = true;
+      blurReady = Boolean(core.runSeparableBlur(gl, vao, blurProgram, blurPair, sceneTarget.tex, px, layout.winW));
       blurDirty = false;
-      return true;
+      return blurReady;
     }
 
     function renderStage3Present() {
-      if (!sceneReady || !sceneTex || !presentProgram) return false;
+      if (!sceneReady || !sceneTarget || !presentProgram) return false;
       var cw = layout.cw;
       var ch = layout.ch;
       if (canvas && (needsCanvasResize || canvas.width !== cw || canvas.height !== ch)) {
@@ -818,52 +677,48 @@
         if (canvas.height !== ch) canvas.height = ch;
         needsCanvasResize = false;
       }
-      var useBlur = blurReady && blurTexB && needsBlurNow();
+      var blurTex = blurReady && blurPair && blurPair.b && needsBlurNow() ? blurPair.b.tex : null;
       var styleOff = prefs.style === 'off' ? 1 : 0;
       var effBlur = Math.max(1, effectiveBlurPx());
-      var chromeBlurMix = useBlur && prefs.chromeBlur > 0.5 ? clampNum(prefs.chromeBlur / effBlur, 0, 1) : 0;
-      var paneBlurMix = useBlur && !styleOff && prefs.ambientBlur > 0.5 ? clampNum(prefs.ambientBlur / effBlur, 0, 1) : 0;
+      var chromeBlurMix = blurTex && prefs.chromeBlur > 0.5 ? clampNum(prefs.chromeBlur / effBlur, 0, 1) : 0;
+      var paneBlurMix = blurTex && !styleOff && prefs.ambientBlur > 0.5 ? clampNum(prefs.ambientBlur / effBlur, 0, 1) : 0;
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, cw, ch);
       gl.useProgram(presentProgram.p);
       gl.bindVertexArray(vao);
-
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, sceneTex);
-      gl.uniform1i(uniformLoc(presentProgram, 'uScene'), 0);
-
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, useBlur ? blurTexB : sceneTex);
-      gl.uniform1i(uniformLoc(presentProgram, 'uBlur'), 1);
-
-      gl.uniform2f(uniformLoc(presentProgram, 'uWinSize'), layout.winW, layout.winH);
-      gl.uniform1f(uniformLoc(presentProgram, 'uDpr'), layout.dpr);
-      gl.uniform1f(uniformLoc(presentProgram, 'uSceneAspect'), sceneW / Math.max(1, sceneH));
-      gl.uniform2f(uniformLoc(presentProgram, 'uFocal'), cfg.focalX, cfg.focalY);
-
-      gl.uniform4f(uniformLoc(presentProgram, 'uMainRect'), layout.mainRect[0], layout.mainRect[1], layout.mainRect[2], layout.mainRect[3]);
-      gl.uniform1f(uniformLoc(presentProgram, 'uMainRadius'), layout.mainRadius);
-      gl.uniform4f(uniformLoc(presentProgram, 'uSideRect'), layout.sideRect[0], layout.sideRect[1], layout.sideRect[2], layout.sideRect[3]);
-      gl.uniform1f(uniformLoc(presentProgram, 'uSideRadius'), layout.sideRadius);
-      gl.uniform4f(uniformLoc(presentProgram, 'uChatCol'), layout.chatCol[0], layout.chatCol[1], prefs.chatFeather, prefs.edgeReveal);
-      gl.uniform4f(uniformLoc(presentProgram, 'uViewMix'), chatMix, otherMix, styleOff, chromeBlurMix);
-      gl.uniform4f(uniformLoc(presentProgram, 'uVeilAlpha'), prefs.chrome, prefs.chromeEnd, prefs.chatCore, prefs.chatEdge);
-      gl.uniform1f(uniformLoc(presentProgram, 'uSideAlpha'), prefs.sidePanel);
-      gl.uniform1f(uniformLoc(presentProgram, 'uPaneBlurMix'), paneBlurMix);
-      gl.uniform3f(uniformLoc(presentProgram, 'uBgColor'), prefs.bgColor[0], prefs.bgColor[1], prefs.bgColor[2]);
-      gl.uniform3f(uniformLoc(presentProgram, 'uShellColor'), prefs.shellColor[0], prefs.shellColor[1], prefs.shellColor[2]);
-      gl.uniform4f(uniformLoc(presentProgram, 'uHole0'), layout.hole0[0], layout.hole0[1], layout.hole0[2], layout.hole0[3]);
-      gl.uniform4f(uniformLoc(presentProgram, 'uHole0Rad'), layout.hole0Rad[0], layout.hole0Rad[1], layout.hole0Rad[2], layout.hole0Rad[3]);
-      gl.uniform4f(uniformLoc(presentProgram, 'uHole1'), layout.hole1[0], layout.hole1[1], layout.hole1[2], layout.hole1[3]);
-      gl.uniform4f(uniformLoc(presentProgram, 'uHole1Rad'), layout.hole1Rad[0], layout.hole1Rad[1], layout.hole1Rad[2], layout.hole1Rad[3]);
-
+      core.bindPresentUniforms(gl, presentProgram, sceneTarget.tex, blurTex, {
+        winW: layout.winW,
+        winH: layout.winH,
+        dpr: layout.dpr,
+        sceneAspect: sceneW / Math.max(1, sceneH),
+        focalX: cfg.focalX,
+        focalY: cfg.focalY,
+        mainRect: layout.mainRect,
+        mainRad: layout.mainRad,
+        sideRect: layout.sideRect,
+        sideRad: layout.sideRad,
+        chatCol: layout.chatCol,
+        chatFeather: prefs.chatFeather,
+        edgeReveal: prefs.edgeReveal,
+        viewMix: [chatMix, otherMix, styleOff, chromeBlurMix],
+        veilAlpha: [prefs.chrome, prefs.chromeEnd, prefs.chatCore, prefs.chatEdge],
+        sideAlpha: prefs.sidePanel,
+        paneBlurMix: paneBlurMix,
+        bgColor: prefs.bgColor,
+        shellColor: prefs.shellColor,
+        hole0: layout.hole0,
+        hole0Rad: layout.hole0Rad,
+        hole1: layout.hole1,
+        hole1Rad: layout.hole1Rad
+      });
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.activeTexture(gl.TEXTURE0);
       presentDirty = false;
       drawCount++;
       if (!shown) {
         shown = true;
-        self.postMessage({ type: 'firstFrame', mode: mode, draws: drawCount });
+        self.postMessage({ type: 'firstFrame', mode: mode, revision: frameRevision, draws: drawCount });
       }
       return true;
     }
@@ -872,7 +727,7 @@
       if (!gl || !shaders[mode]) return false;
       if (!ensureCompositorPrograms()) return false;
       // During active window drag, freeze Stage 1 & Stage 2 and re-project cached sceneTex/blurTex in ~0.15ms!
-      if (layout.isResizing && sceneReady && sceneTex) {
+      if (layout.isResizing && sceneReady && sceneTarget) {
         return renderStage3Present();
       }
       if (forceScene || sceneDirty || !sceneReady || needsSceneResize) {
@@ -1023,33 +878,40 @@
       scheduleIdle(cfg.idleMs);
     }
 
-    function loseContext(g) {
-      try {
-        var ext = g && typeof g.getExtension === 'function' ? g.getExtension('WEBGL_lose_context') : null;
-        if (ext) ext.loseContext();
-      } catch (e) {}
-    }
-
     function dispose() {
       disposed = true;
       stopLoop();
+      stopPainting();
+      drawings.forEach(dropDrawing);
+      drawings.clear();
       if (gl) {
         if (prepass && typeof prepass.release === 'function') {
           try { prepass.release(gl); } catch (e) {}
         }
-        freeTextures();
-        freeBakeCache();
-        freeStaticFbo();
-        freeSceneFbo();
-        freeBlurFbos();
-        for (var m in programs) { deleteEntry(gl, programs[m]); delete programs[m]; }
-        for (var sm in staticPrograms) { deleteEntry(gl, staticPrograms[sm]); delete staticPrograms[sm]; }
-        if (blurProgram) { deleteEntry(gl, blurProgram); blurProgram = null; }
-        if (presentProgram) { deleteEntry(gl, presentProgram); presentProgram = null; }
-        if (livePackHolder.entry) { deleteEntry(gl, livePackHolder.entry); livePackHolder.entry = null; }
-        try { if (vbo) gl.deleteBuffer(vbo); } catch (e) {}
-        try { if (vao) gl.deleteVertexArray(vao); } catch (e) {}
-        loseContext(gl);
+        core.disposeGlBag(gl, {
+          textures: textures,
+          bakeCache: bakeCache,
+          bakePrograms: bakePrograms,
+          targets: [staticTarget, sceneTarget],
+          blurPair: blurPair,
+          programs: [programs, staticPrograms],
+          programList: [blurProgram, presentProgram].concat(Array.from(ahead.values())),
+          packHolder: livePackHolder,
+          vbo: vbo,
+          vao: vao,
+          loseContext: true
+        });
+        textures = Object.create(null);
+        bakeCache = Object.create(null);
+        bakePrograms = Object.create(null);
+        ahead.clear();
+        for (var m in programs) delete programs[m];
+        for (var sm in staticPrograms) delete staticPrograms[sm];
+        staticTarget = null;
+        sceneTarget = null;
+        blurPair = null;
+        blurProgram = null;
+        presentProgram = null;
       }
       gl = null;
       canvas = null;
@@ -1071,9 +933,9 @@
       if (typeof l.dpr === 'number' && l.dpr > 0) layout.dpr = l.dpr;
       if (typeof l.view === 'string') layout.view = l.view;
       if (Array.isArray(l.mainRect) && l.mainRect.length === 4) layout.mainRect = l.mainRect;
-      if (typeof l.mainRadius === 'number') layout.mainRadius = l.mainRadius;
+      if (Array.isArray(l.mainRad) && l.mainRad.length === 4) layout.mainRad = l.mainRad;
       if (Array.isArray(l.sideRect) && l.sideRect.length === 4) layout.sideRect = l.sideRect;
-      if (typeof l.sideRadius === 'number') layout.sideRadius = l.sideRadius;
+      if (Array.isArray(l.sideRad) && l.sideRad.length === 4) layout.sideRad = l.sideRad;
       if (Array.isArray(l.chatCol) && l.chatCol.length === 2) layout.chatCol = l.chatCol;
       if (Array.isArray(l.hole0) && l.hole0.length === 4) layout.hole0 = l.hole0;
       if (Array.isArray(l.hole0Rad) && l.hole0Rad.length === 4) layout.hole0Rad = l.hole0Rad;
@@ -1145,6 +1007,22 @@
       presentDirty = true;
     }
 
+    let frameRevision = 0;
+    function applyDrawing(msg) {
+      frameRevision = msg.revision;
+      const drawing = msg.drawing ? drawings.get(msg.drawing) : null;
+      if (!drawing) {
+        applyTextures(msg.textures, msg.uni || {});
+        return;
+      }
+      drawings.delete(msg.drawing);
+      useTextures(drawing.uploaded);
+      drawing.uploaded = null;
+      closeTexDescs(drawing.tex);
+      drawing.tex = null;
+      applyTextures(null, drawing.uni || {});
+    }
+
     self.onmessage = function (ev) {
       var msg = ev && ev.data;
       if (!msg || typeof msg !== 'object') return;
@@ -1157,13 +1035,53 @@
         if (msg.data && msg.data.bitmap) closeBitmap(msg.data.bitmap);
         return;
       }
-      if (msg.type === 'init') {
-        VS = msg.vs || '';
+      // The context opens before the textures are painted, so the shaders can compile in the meantime.
+      if (msg.type === 'open') {
+        VS = msg.vs || core.VS;
         PACK_VS = msg.packVs || VS;
-        HEAD = msg.head || '';
-        PACK_FS = msg.packFs || '';
-        BLUR_FS = msg.blurFs || '';
-        PRESENT_FS = msg.presentFs || '';
+        HEAD = msg.head || core.HEAD;
+        PACK_FS = msg.packFs || core.PACK_FS;
+        BLUR_FS = msg.blurFs || core.BLUR_FS;
+        PRESENT_FS = msg.presentFs || core.PRESENT_FS;
+        cfg.quality = typeof msg.quality === 'number' ? msg.quality : 2;
+        canvas = msg.canvas;
+        try {
+          gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
+        } catch (e) { gl = null; }
+        if (!gl) {
+          self.postMessage({ type: 'error', reason: 'webgl2-unavailable', fatal: true });
+          return;
+        }
+        if (typeof canvas.addEventListener === 'function') {
+          canvas.addEventListener('webglcontextlost', function (e) {
+            try { e.preventDefault(); } catch (err) {}
+            stopLoop();
+            self.postMessage({ type: 'contextLost' });
+          }, false);
+        }
+        var quad = core.createQuadVao(gl);
+        vao = quad.vao;
+        vbo = quad.vbo;
+        try { parallelExt = gl.getExtension('KHR_parallel_shader_compile'); } catch (e) { parallelExt = null; }
+        staticFloatOk = core.supportsStaticFloat(gl);
+        linkCompositor();
+        return;
+      }
+      if (!gl) {
+        closeTexDescs(msg.textures);
+        if (msg.data && msg.data.bitmap) closeBitmap(msg.data.bitmap);
+        return;
+      }
+      if (msg.type === 'warm') {
+        // Only starts the compile. The switch to this mode picks up the finished programs.
+        if (!gl.isContextLost()) compileAhead(msg.mode, msg.shaders);
+        return;
+      }
+      if (msg.type === 'prepare') {
+        prepareDrawing(msg);
+        return;
+      }
+      if (msg.type === 'init') {
         cfg.premultiplyAlpha = Boolean(msg.premultiplyAlpha);
         cfg.staticIdle = Boolean(msg.staticIdle);
         cfg.staticScale = typeof msg.staticScale === 'number' && msg.staticScale > 0 && msg.staticScale <= 1 ? msg.staticScale : 1;
@@ -1180,7 +1098,6 @@
           if (typeof msg.framing.focalX === 'number') cfg.focalX = msg.framing.focalX;
           if (typeof msg.framing.focalY === 'number') cfg.focalY = msg.framing.focalY;
         }
-        canvas = msg.canvas;
         mode = msg.mode === 'dark' ? 'dark' : 'light';
         reducedMotion = Boolean(msg.reducedMotion);
         paused = Boolean(msg.paused);
@@ -1188,43 +1105,11 @@
         applyLayoutMsg(msg.layout);
         applyPrefsMsg(msg.prefs);
         viewInitialized = false;
-        try {
-          gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
-        } catch (e) { gl = null; }
-        if (!gl) {
-          closeTexDescs(msg.textures);
-          self.postMessage({ type: 'error', reason: 'webgl2-unavailable', fatal: true });
-          return;
-        }
-        if (typeof canvas.addEventListener === 'function') {
-          canvas.addEventListener('webglcontextlost', function (e) {
-            try { e.preventDefault(); } catch (err) {}
-            stopLoop();
-            self.postMessage({ type: 'contextLost' });
-          }, false);
-        }
-        vao = gl.createVertexArray();
-        gl.bindVertexArray(vao);
-        vbo = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-        gl.enableVertexAttribArray(0);
-        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-        try { parallelExt = gl.getExtension('KHR_parallel_shader_compile'); } catch (e) { parallelExt = null; }
-        staticFloatOk = false;
-        if (gl.RGBA16F && gl.HALF_FLOAT && supportsFbo(gl)) {
-          try { staticFloatOk = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); } catch (e) { staticFloatOk = false; }
-        }
         needsCanvasResize = true;
         needsSceneResize = true;
-        applyTextures(msg.textures, msg.uni || {});
+        applyDrawing(msg);
         self.postMessage({ type: 'ready' });
         if (!paused) startLoop();
-        return;
-      }
-      if (!gl) {
-        closeTexDescs(msg.textures);
-        if (msg.data && msg.data.bitmap) closeBitmap(msg.data.bitmap);
         return;
       }
       if (msg.type === 'pointer') {
@@ -1281,13 +1166,13 @@
           var shChanged = !prevSh || prevSh.frag !== msg.shaders.frag || prevSh.liveFrag !== msg.shaders.liveFrag || prevSh.staticFrag !== msg.shaders.staticFrag;
           shaders[mode] = msg.shaders;
           if (shChanged) {
-            if (programs[mode]) { deleteEntry(gl, programs[mode]); delete programs[mode]; }
-            if (staticPrograms[mode]) { deleteEntry(gl, staticPrograms[mode]); delete staticPrograms[mode]; }
+            if (programs[mode]) { core.deleteEntry(gl, programs[mode]); delete programs[mode]; }
+            if (staticPrograms[mode]) { core.deleteEntry(gl, staticPrograms[mode]); delete staticPrograms[mode]; }
           }
         }
         shown = false;
         needsSceneResize = true;
-        applyTextures(msg.textures || null, msg.uni || {});
+        applyDrawing(msg);
         lastDraw = 0;
         if (!paused || msg.forceFirstFrame) {
           paused = false;
@@ -1297,7 +1182,9 @@
     };
   }
 
-  function agBuildWorkerSource(prepassFn) {
+  function agBuildWorkerSource(prepassFn, hook) {
     var factorySrc = typeof prepassFn === 'function' ? prepassFn.toString() : 'null';
-    return '(' + agSceneWorkerMain.toString() + ')(' + factorySrc + ');';
+    const args = [factorySrc, AG_SCENE_GL.workerSource()];
+    if (hook) args.push(Function.prototype.toString.call(hook));
+    return '(' + agSceneWorkerMain.toString() + ')(' + args.join(',\n') + ');';
   }

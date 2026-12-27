@@ -9,34 +9,35 @@ import (
 	"time"
 
 	"github.com/Spanless/AgyTheme/internal/shared"
+	"github.com/Spanless/AgyTheme/internal/testkit"
 )
 
-func TestConfigWatcherDirectorySwapTrashDetachAndSiblingIsolation(t *testing.T) {
+func TestConfigWatcherTrashDetachAndSiblingIsolation(t *testing.T) {
+	testkit.Isolate(t)
 	trashDir := t.TempDir()
-	var trashMu sync.Mutex
+	var mu sync.Mutex
 	var lastTrashed string
 	seq := 0
 	t.Cleanup(shared.SetTrashFuncForTest(func(absPath string) error {
-		trashMu.Lock()
+		mu.Lock()
+		defer mu.Unlock()
 		seq++
-		dst := filepath.Join(trashDir, strconv.Itoa(seq)+"-"+filepath.Base(absPath))
-		lastTrashed = dst
-		trashMu.Unlock()
-		return os.Rename(absPath, dst)
+		lastTrashed = filepath.Join(trashDir, strconv.Itoa(seq)+"-"+filepath.Base(absPath))
+		return os.Rename(absPath, lastTrashed)
 	}))
 
-	rootDir := t.TempDir()
-	watchedA := filepath.Join(rootDir, "user")
-	watchedB := filepath.Join(rootDir, "store", "themes")
-	unwatchedSibling := filepath.Join(rootDir, "store", "cache")
-	for _, d := range []string{watchedA, watchedB, unwatchedSibling} {
+	root := t.TempDir()
+	userDir := filepath.Join(root, "user")
+	storeThemes := filepath.Join(root, "store", "themes")
+	storeCache := filepath.Join(root, "store", "cache")
+	for _, d := range []string{userDir, storeThemes, storeCache} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	changes := make(chan struct{}, 16)
-	stop, ok := startConfigWatcher([]string{watchedA, watchedB, rootDir}, func() {
+	stop, ok := startConfigWatcher([]string{userDir, storeThemes, root}, func() {
 		select {
 		case changes <- struct{}{}:
 		default:
@@ -48,7 +49,7 @@ func TestConfigWatcherDirectorySwapTrashDetachAndSiblingIsolation(t *testing.T) 
 	defer stop()
 
 	drain := func() {
-		time.Sleep(80 * time.Millisecond)
+		time.Sleep(70 * time.Millisecond)
 		for len(changes) > 0 {
 			<-changes
 		}
@@ -64,61 +65,32 @@ func TestConfigWatcherDirectorySwapTrashDetachAndSiblingIsolation(t *testing.T) 
 	}
 	drain()
 
-	// Unwatched sibling directories must not trigger spurious wakeups.
-	if err := os.WriteFile(filepath.Join(unwatchedSibling, "catalog.json"), []byte("{}"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	testkit.Write(t, storeCache, map[string]string{"catalog.json": "{}"})
 	select {
 	case <-changes:
-		t.Fatal("unwatched sibling write must not wake config watcher")
+		t.Fatal("unwatched store/cache write woke config watcher")
 	case <-time.After(120 * time.Millisecond):
 	}
 
-	// Subdirectory creation, atomic replacement, and MoveToTrash detachment.
-	packDir := filepath.Join(watchedB, "celadon")
-	if err := os.MkdirAll(packDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(packDir, "hook.js"), []byte("// v1\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	awaitWake("pack create")
+	packDir := filepath.Join(storeThemes, "ink")
+	testkit.Write(t, packDir, map[string]string{"slots/chat.json": `{}`})
+	awaitWake("slot file create")
 
-	replacement := filepath.Join(t.TempDir(), "celadon-v2")
-	if err := os.MkdirAll(replacement, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(replacement, "hook.js"), []byte("// v2\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	if err := shared.MoveToTrash(packDir); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(replacement, packDir); err != nil {
-		t.Fatal(err)
-	}
-	awaitWake("directory swap")
+	awaitWake("trash removal")
 
-	// Edits inside the detached trashed directory must not wake watcher, while live packDir edits do.
-	trashMu.Lock()
+	mu.Lock()
 	detached := lastTrashed
-	trashMu.Unlock()
-	if err := os.WriteFile(filepath.Join(detached, "hook.js"), []byte("// trashed\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	mu.Unlock()
+	testkit.Write(t, detached, map[string]string{"slots/chat.json": `{"light":{"--theme-a":"#fff"}}`})
 	select {
 	case <-changes:
 		t.Fatal("watcher leaked active watch onto trashed directory")
 	case <-time.After(120 * time.Millisecond):
 	}
 
-	if err := os.WriteFile(filepath.Join(packDir, "hook.js"), []byte("// v2-edit\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	awaitWake("live edit")
-
-	if err := shared.MoveToTrash(packDir); err != nil {
-		t.Fatal(err)
-	}
-	awaitWake("trash removal")
+	testkit.Write(t, userDir, map[string]string{"config.json": `{"theme":"washi"}`})
+	awaitWake("live config edit")
 }

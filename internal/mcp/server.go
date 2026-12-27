@@ -429,6 +429,7 @@ func (s *Server) handleToolsList() map[string]any {
 					"telemetryLayout":    map[string]any{"type": "string", "enum": []string{"compact", "detailed"}},
 					"telemetryCacheMode": map[string]any{"type": "string", "enum": []string{"session", "step"}},
 					"dynamicBackground":  map[string]any{"type": "boolean"},
+					"liquidGlass":        map[string]any{"type": "boolean"},
 					"sceneResolution":    map[string]any{"type": "string", "enum": []string{"low", "medium", "high", "native"}},
 					"sceneQuality":       map[string]any{"type": "string", "enum": []string{"low", "medium", "high", "ultra"}},
 					"themeSettings": map[string]any{
@@ -570,6 +571,10 @@ func (s *Server) handleToolsList() map[string]any {
 				"required": []string{"id"},
 				"properties": map[string]any{
 					"id": map[string]any{"type": "string"},
+					"known": map[string]any{
+						"type":                 "object",
+						"additionalProperties": map[string]any{"type": "string"},
+					},
 				},
 			},
 			"_meta": appOnlyMeta,
@@ -640,17 +645,10 @@ func structuredToolResult(data any, isError bool, textOverride string) callToolR
 }
 
 func collectStudioHooks(snap pane.StudioSnapshot, known map[string]string) map[string]string {
-	return collectStudioHooksForTheme(snap, "", known)
-}
-
-func collectStudioHooksForTheme(snap pane.StudioSnapshot, onlyID string, known map[string]string) map[string]string {
 	hooks := map[string]string{}
 	allowExternalJS := snap.Settings.Config.Modules["customJs"]
 	for _, pack := range snap.Packs {
 		m := pack.Manifest
-		if onlyID != "" && m.ID != onlyID {
-			continue
-		}
 		if !m.HasScene || m.HookRevision == "" || (known != nil && known[m.ID] == m.Source+":"+m.HookRevision) {
 			continue
 		}
@@ -873,7 +871,7 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		if err != nil {
 			return structuredToolResult(map[string]any{"ok": false, "id": args.ID, "error": err.Error(), "catalog": cat}, true, ""), nil, nil
 		}
-		hooks := collectStudioHooksForTheme(snap, inst.ID, args.Known)
+		hooks := collectStudioHooks(snap, args.Known)
 		return structuredToolResult(map[string]any{
 			"ok":         true,
 			"id":         inst.ID,
@@ -904,7 +902,7 @@ func (s *Server) handleToolsCall(params json.RawMessage) (any, *rpcError, func()
 		if err != nil {
 			return structuredToolResult(map[string]any{"ok": false, "id": id, "source": src, "error": err.Error(), "catalog": cat}, true, ""), nil, nil
 		}
-		hooks := collectStudioHooksForTheme(snap, id, args.Known)
+		hooks := collectStudioHooks(snap, args.Known)
 		return structuredToolResult(map[string]any{
 			"ok":         true,
 			"id":         id,

@@ -1,0 +1,112 @@
+{
+  "slots": {
+    "markdown.divider": {
+      "fill": "transparent",
+      "ornament": {
+        "image": "var(--theme-lotus)",
+        "at": "center",
+        "size": "208px 32px",
+        "outset": "16px 0"
+      }
+    },
+    "markdown.heading1": {
+      "pad": "0 0 16px",
+      "ornament": {
+        "image": "var(--theme-stroke)",
+        "at": "left bottom 2px",
+        "size": "120px 6px"
+      }
+    },
+    "markdown.heading2": {
+      "pad": "0 0 8px",
+      "ornament": {
+        "image": "var(--theme-thread)",
+        "at": "left bottom",
+        "size": "100% 1px"
+      }
+    },
+    "markdown.heading3": {
+      "pad": "0 0 0 16px",
+      "ornament": {
+        "image": "var(--theme-dot)",
+        "at": "left 0 top 0.62em",
+        "size": "8px 8px"
+      }
+    },
+    "markdown.quote": {
+      "pad": "10px 18px 10px 22px",
+      "radius": "2px",
+      "ornament": {
+        "image": "linear-gradient(var(--theme-gold) 0 0)",
+        "at": "left top",
+        "size": "1.5px 100%"
+      },
+      "fill": "var(--theme-wash)"
+    },
+    "markdown.codeBlock": {
+      "fill": "var(--theme-satin) left top / 96px 96px, var(--theme-tablet)",
+      "radius": "2px",
+      "shadow": "none",
+      "frame": {
+        "image": "var(--theme-fold-edge)",
+        "slice": "14",
+        "width": "7px",
+        "outset": "0px",
+        "repeat": "round"
+      }
+    },
+    "markdown.inlineCode": {
+      "fill": "var(--theme-tray)",
+      "radius": "2px"
+    },
+    "markdown.image": {
+      "radius": "2px",
+      "shadow": "var(--theme-mount)"
+    },
+    "markdown.codeHeader": {
+      "fill": "linear-gradient(var(--theme-line-soft) 0 0) left bottom / 100% 1px no-repeat, var(--theme-tablet-head)",
+      "ink": "var(--theme-ink-gold)"
+    },
+    "markdown.link": {
+      "hover": {
+        "fill": "linear-gradient(0deg, var(--theme-marker) 0 38%, transparent 38%)"
+      }
+    },
+    "markdown.listMarker": {
+      "ink": "var(--theme-gold)"
+    },
+    "markdown.table": {
+      "radius": "0",
+      "ornament": {
+        "image": "linear-gradient(var(--theme-gold) 0 0)",
+        "at": "left top",
+        "size": "100% 1px"
+      }
+    },
+    "markdown.tableHead": {
+      "fill": "linear-gradient(var(--theme-line) 0 0) left bottom / 100% 1px no-repeat",
+      "ink": "var(--theme-ink-gold)"
+    },
+    "markdown.tableRow": {
+      "hover": {
+        "fill": "var(--theme-row-hover)"
+      }
+    }
+  },
+  "light": {
+    "--theme-tray": "linear-gradient(#EFE5D0 0 0)",
+    "--theme-tablet-head": "linear-gradient(rgba(128, 97, 46, 0.07) 0 0)",
+    "--theme-row-hover": "linear-gradient(100deg, rgba(243, 230, 198, 0.78), rgba(240, 226, 190, 0.52))",
+    "--theme-wash": "linear-gradient(90deg, rgba(150, 115, 58, 0.09), rgba(150, 115, 58, 0))",
+    "--theme-marker": "rgba(214, 176, 92, 0.26)",
+    "--theme-stroke": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='6' viewBox='0 0 120 6' %3E%3Cdefs%3E%3Cfilter id='dy' filterUnits='userSpaceOnUse' x='0' y='0' width='120' height='6' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.05 .11' numOctaves='3' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 3.4 0 0 0 -0.80' result='m'/%3E%3CfeComposite in='SourceGraphic' in2='m' operator='in'/%3E%3C/filter%3E%3C/defs%3E%3Cg filter='url%28%23dy%29'%3E%3Cpath d='M.8 3.6C1.4 2 5 1.4 12 1.5C44 1.6 82 2.6 119 3.4C84 4.2 40 4.8 10 4.9C4 4.9 .4 5 .8 3.6z' fill='%236E5430'/%3E%3C/g%3E%3C/svg%3E\")"
+  },
+  "dark": {
+    "--theme-tray": "linear-gradient(#0B141C 0 0)",
+    "--theme-tablet-head": "linear-gradient(rgba(207, 175, 116, 0.05) 0 0)",
+    "--theme-row-hover": "linear-gradient(100deg, rgba(99, 120, 139, 0.24), rgba(99, 120, 139, 0.13))",
+    "--theme-wash": "linear-gradient(90deg, rgba(207, 175, 116, 0.075), rgba(207, 175, 116, 0))",
+    "--theme-marker": "rgba(207, 175, 116, 0.17)",
+    "--theme-stroke": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='6' viewBox='0 0 120 6' %3E%3Cdefs%3E%3Cfilter id='dy' filterUnits='userSpaceOnUse' x='0' y='0' width='120' height='6' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.05 .11' numOctaves='3' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 3.4 0 0 0 -0.80' result='m'/%3E%3CfeComposite in='SourceGraphic' in2='m' operator='in'/%3E%3C/filter%3E%3C/defs%3E%3Cg filter='url%28%23dy%29'%3E%3Cpath d='M.8 3.6C1.4 2 5 1.4 12 1.5C44 1.6 82 2.6 119 3.4C84 4.2 40 4.8 10 4.9C4 4.9 .4 5 .8 3.6z' fill='%23CFAF74'/%3E%3C/g%3E%3C/svg%3E\")"
+  }
+}

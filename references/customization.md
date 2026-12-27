@@ -32,6 +32,7 @@
 | `themeSettings` | `object` | `{}` | 按主题 ID 独立覆写动态渲染、鼠标交互、对话背景透出方式（关闭 / 全区模糊 / 边缘渐透 / 通透沉浸）、顶栏/正文/留白透明度、模糊强度与宣墨「对话区隐藏诗词」等参数；修改后走轻量热补即时生效 |
 | `preset` | `string` | `"light"` | 初始明暗回退风味：`"light"` \| `"dark"`（窗口就绪后自动跟随 Antigravity 外观模式） |
 | `dynamicBackground` | `boolean` | `true` | 全局 Layer-0 全窗口 WebGL2 动态背景开关；设为 `false` 后暂停动态动画并定格为静态画面（支持静态壁纸 `--ag-static-wallpaper` 或定格帧），静置时不占 GPU；修改后走轻量热补即时生效 |
+| `liquidGlass` | `boolean` | `false` | 液态玻璃（**实验功能**，效果以后可能变；**AgyTheme Studio → 设置 → 显示 → 液态玻璃**）。主题不需要为它做任何适配；关闭时不加载任何相关代码。只作用于主窗口，Dock 与 Studio 保持原样。系统开启「减少透明度」或强制颜色时自动停用，帧率不足时自动简化 |
 | `sceneResolution` | `string` | `"native"` | 主页动态场景渲染分辨率档位：`"low"` \| `"medium"` \| `"high"` \| `"native"`（原生，默认）；修改后走轻量热补即时生效 |
 | `sceneQuality` | `string` | `"high"` | 主页动态场景画质与纹理预算档位：`"low"` \| `"medium"` \| `"high"`（推荐，默认）\| `"ultra"`（极致）；修改后走轻量热补即时生效 |
 | `telemetryLayout` | `string` | `"compact"` | 输入框状态栏信息密度：`"compact"`（精简）\| `"detailed"`（详细） |
@@ -47,7 +48,7 @@
 | 模块键 | 默认值 | 说明 |
 | :--- | :--- | :--- |
 | `theme` | `true` | 主题包、Worker WebGL2 动态背景与双色掩码图标（**AgyTheme Studio** 作为原生 MCP App `global` 入口由 `mcp_config.json` + `agytheme mcp` 独立承载，无论此开关、安装功能组或 CDP 状态如何始终可用） |
-| `i18n` | `true` | 中文界面翻译引擎（3,900+ 词条，适配 Antigravity 2.42 界面与上下文推理强度子菜单 `低`/`中`/`高`/`极高`；模型名保持英文；检测到官方中文界面时默认自动让位） |
+| `i18n` | `true` | 中文界面翻译引擎（4,000+ 词条，适配 Antigravity 2.43 界面与上下文推理强度子菜单 `低`/`中`/`高`/`极高`；没收录的文案改用客户端自带的官方中文；模型名保持英文；检测到官方中文界面时默认自动让位） |
 | `metrics` | `true` | 输入框底部实时状态栏（支持多分屏多会话与展开态悬浮输入框独立胶囊；悬停预览耗时瀑布，点击展开明细卡片常驻对比）与原生 Sidecar `AUX_PANE`「用量统计」面板（通过 Antigravity 原生侧边栏 `+` / 标签菜单打开） |
 | `zoomShortcuts` | `true` | 补齐 `Cmd/Ctrl + - / = / 0` 缩放快捷键（通过 `--only`/`--without fixes` 控制安装） |
 | `customCss` | `true` | 是否加载 `<data>/user/custom.css` |
@@ -121,7 +122,7 @@
 
 ### 3.3 规范高频 CSS 变量清单
 
-主题 v2 使用 `base` 定义明暗基础色，`state` 统一交互状态，`components` 调整局部组件，`art` 承载场景装饰。跨界面的改动请参阅[主题编写和迁移指南](theme-authoring.md)。
+主题 v2 使用 `tokens` 按位置定义明暗配色，顶层 `components` 统一同类控件的样式，`slots` 按 id 单独指定某一处；需要更细的控制时，`base` 写全基础色，`state` 统一交互状态，模式内的 `components` 调整局部配色，`art` 承载场景装饰。跨界面的改动请参阅[主题编写和迁移指南](theme-authoring.md)。
 
 | 分组 | 规范变量名 | 用途 |
 | :--- | :--- | :--- |
@@ -154,9 +155,20 @@
 
 1. `agytheme-style` — 基础结构、全端无边框色块骨架（含 `@scope` 弹窗控件与浮层 Portal）、场景画透层、双色掩码图标引擎与遥测样式（`00-base.css`、`10-theme-skeleton.css`、`20-scene-art.css`、`25-icons.css`、`30-telemetry.css`）
 2. `ag-theme-tokens` — 当前主题包由 `palette.json` 编译生成的全部明暗 Token（55 项宿主变量 + 39 项 Tailwind v4 `--color-*` 别名 + `--ag-*` 弹窗/控件/浮层/图标/遥测/场景变量）
-3. `ag-theme-pack` — 当前主题包的引擎 Traits、Tier 3 工艺样式与双色掩码图标（`HostTraitsCSS` + `base.css` + `icons.css`，不含 `telemetry.css`）
+3. `ag-theme-pack` — 当前主题包的引擎 Traits、Tier 3 工艺样式与双色掩码图标（`HostTraitsCSS` + 装饰槽位 + `base.css` + `icons.css`，不含 `telemetry.css`）。引擎声明了三层 CSS 级联 `@layer ag-user, ag-theme, ag-slots;`：装饰槽位（`palette.json` 顶层或 `slots/` 目录里的 `components` 和 `slots`，与这里的 5 层样式表槽位是两回事）编译在 `@layer ag-slots` 里，主题 `base.css` 的局部高优先级覆盖写在 `@layer ag-theme` 里，带 `!important` 时按 `@layer ag-slots < @layer ag-theme < @layer ag-user` 依次覆盖
 4. `ag-user-theme-vars` — `config.json` 中 `themeVars` 生成的高权重变量表（稳定覆盖 `ag-theme-tokens`）
 5. `ag-user-custom-style` — **`user/custom.css`（用户层最高优先级）**；若顶部包含 `@import` 规则，运行时会自动将其拆分到伴生 `<style id="ag-user-custom-style-imports">` 节点，其余规则仍留在 Slot 5 `adoptedStyleSheets` 中，避免 `CSSStyleSheet.replaceSync()` 忽略 `@import`
+
+主题用装饰槽位设置过的属性，直接在 `custom.css` 里写 `!important` 盖不过去。把规则放进引擎预留的 `@layer ag-user`，并保留 `!important`，就能稳定覆盖：
+
+```css
+@layer ag-user {
+  /* 把「印象厚涂」输入框的圆角改大 */
+  html[data-ag-theme="monolith"] .surface-composer { border-radius: 20px !important; }
+}
+```
+
+运行 `agytheme slots <主题 ID>` 可以查看当前主题里每个位置的样式来自哪一层。
 
 ### 4.2 作用边界（必读）
 
@@ -205,7 +217,7 @@ html[data-ag-theme] .ag-live-metrics-pill {
 }
 ```
 
-> 提示：由于主题 Token 规则挂在 `html[data-ag-theme="..."][data-ag-theme-mode="dark"] body[data-agy-theme]` 等高权重选择器上，若自定义规则未覆盖成功，可在变量值后加 `!important` 并保留 `html[data-ag-theme="..."][data-ag-theme-mode="..."] body` 前缀。
+> 提示：由于主题 Token 规则挂在 `html[data-ag-theme="..."][data-ag-theme-mode="dark"] body[data-agy-theme]` 等高权重选择器上，若自定义规则未覆盖成功，可在变量值后加 `!important` 并保留 `html[data-ag-theme="..."][data-ag-theme-mode="..."] body` 前缀。如果改的是主题装饰槽位画出来的效果，请按 4.1 节放进 `@layer ag-user`。
 
 ---
 
@@ -320,6 +332,7 @@ html[data-ag-theme] .ag-live-metrics-pill {
   - **单个英文词严格区分大小写**（如 `"Settings"` 与 `"settings"` 须按实际大小写分别配置）。
 - **动态正则与跳过区域**：
   - 精确词典未命中后，引擎会尝试内置动态模板（如相对时间 `5m ago`、剩余比例 `20% left`、token 计数 `12K of 256K tokens` 等），这类动态正则无法仅靠 `i18n.override.json` 关闭；
+  - 词典和模板都没有、或只译出半句时，引擎会查客户端自带的官方译文清单（`/i18n/en.json` 与 `/i18n/zh-CN.json`，由 `core/runtime/55-official-i18n.js` 在本机读取，不联网），并把术语统一成词典的叫法。`i18n.override.json` 里写了的整句始终优先，映射为它本身即可保持英文；单个英文词不走这一步；
   - 若某块自定义区域或第三方插件 UI 不希望被翻译，可在 `config.json` 的 `selectors.excludeI18n` 中追加 CSS 选择器，或在元素上添加 `data-ag-no-i18n` 属性；
   - 代码块（`code`/`pre`/`.monaco-editor`/`.xterm`）、Markdown 正文、输入框与模型名默认自动排除（`Thinking effort` 推理强度子菜单内的 `Low`/`Medium`/`High`/`Extra High` 会按上下文译为 `低`/`中`/`高`/`极高`）。
 
@@ -375,4 +388,4 @@ html[data-ag-theme] .ag-live-metrics-pill {
 | **轻量实时热补**（零重注入） | `theme`、`themeSettings`、`telemetryLayout`、`telemetryCacheMode`、`dynamicBackground`、`sceneResolution`、`sceneQuality` | 仅向已附着窗口发送轻量增量补丁（若目标主题未加载则先持有当前界面并通过 `pendingThemeId` 拉取 `ThemeChunkJS` / `ThemeTokenChunkJS` 后原子切换，零 FOUC 闪烁），不重建 bundle、不中断 `custom.js` |
 | **下一轮后端生效**（无前端重注入） | `channel`、`contextLimit`、`fallbackContextLimit`、`portFile`、`fallbackPort`、`allowedOrigins`、`autoUpdate` | 守护循环下一轮立即生效；无需重注页面脚本 |
 | **按主题产物更新** | `{store,user}/themes/<id>/*` | 单改 `telemetry.css` 只刷新 Dock，单改 `base.css` 只重载宿主。共享配色会更新使用这些颜色的各端。场景脚本更新影响宿主与 Studio。 |
-| **结构性重注入** | `enabled`、`preset`、`modules.*`、`themeVars`、`selectors`、`user/custom.css`、`user/custom.js`、`user/i18n.override.json`、`state.json` | 触发旧 `onCleanup` 与按主题归属追踪的 `hook` disposer 回调并重新编译注入 runtime bundle，毫秒～亚秒级完成（`enabled: false` 同时关闭 Dock `/api/themes/css` 主题输出） |
+| **结构性重注入** | `enabled`、`preset`、`liquidGlass`、`modules.*`、`themeVars`、`selectors`、`user/custom.css`、`user/custom.js`、`user/i18n.override.json`、`state.json` | 触发旧 `onCleanup` 与按主题归属追踪的 `hook` disposer 回调并重新编译注入 runtime bundle，毫秒～亚秒级完成（`enabled: false` 同时关闭 Dock `/api/themes/css` 主题输出） |

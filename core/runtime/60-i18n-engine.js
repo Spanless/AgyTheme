@@ -163,9 +163,11 @@
       })
       .join(', ');
 
-    const immutableTextExclCache = new WeakMap();
+    let immutableTextExclCache = new WeakMap();
     const immutableContainerExclCache = new WeakMap();
     const identifierContainerCache = new WeakMap();
+    // Text and attributes remember which wording they were settled with; a new value makes the next scan look again.
+    let wordingVersion = PATCH_VERSION;
     let untranslatedTextCache = new WeakMap();
     let untranslatedRunCache = new WeakMap();
     let groupedParentsMap = new WeakMap();
@@ -203,24 +205,9 @@
       'VAR'
     ]);
     const RE_HAS_ALPHA = /[a-zA-Z]/;
-    const RE_REL_TIME = /^(\d+)\s*(s|sec|secs|m|min|mins|h|hr|hrs|d|w|mo|y|yr|yrs)\s+ago$/i;
-    const REL_UNIT_MAP = {
-      s: '秒',
-      sec: '秒',
-      secs: '秒',
-      m: '分钟',
-      min: '分钟',
-      mins: '分钟',
-      h: '小时',
-      hr: '小时',
-      hrs: '小时',
-      d: '天',
-      w: '周',
-      mo: '个月',
-      y: '年',
-      yr: '年',
-      yrs: '年'
-    };
+    const RE_REL_TIME =
+      /^(\d+)\s*(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?|d|days?|w|weeks?|mo|months?|y|yrs?|years?)\s+ago$/i;
+    const RE_REL_TIME_AHEAD = /^in (\d+ (?:second|minute|hour|day|week|month)s?)$/;
     const UNIT_MAP_SHORT = {
       s: '秒',
       sec: '秒',
@@ -247,7 +234,10 @@
       month: '个月',
       months: '个月',
       y: '年',
-      yr: '年'
+      yr: '年',
+      yrs: '年',
+      year: '年',
+      years: '年'
     };
     const NAMED_PERIOD_MAP = { weekly: '每周', daily: '每日', monthly: '每月', hourly: '每小时' };
     const MONTH_SHORT_MAP = {
@@ -415,6 +405,8 @@
     const RE_TITLE_RULES_TOKENS = /^Rules:\s*([\d,]+)\s+tokens$/;
     const RE_SEND_FEEDBACK_AS = /^Send feedback as\s+(.+)$/;
     const RE_GREETING_NAMED = /^([^,]+),\s+([^,.?]+?)([.,])\s+(.+\?)$/;
+    // "Hey Ada, what should we build today?" is the named form of "Hey there, …".
+    const RE_GREETING_HEY = /^Hey\s+([^,.?]+),\s+(.+\?)$/;
     const RE_SHOW_N_MORE = /^Show\s+(\d+)\s+more(?:\s+([^\r\n.…]{1,40}))?(?:\.\.\.|…)?$/i;
     const RE_ARIA_PROJECT = /^Select project(?:, current)?:\s*(.*)$/i;
     const RE_ARIA_LOCATION = /^(?:Where the agent runs, current|Select location(?:, current)?):\s*(.*)$/i;
@@ -671,7 +663,8 @@
     const RE_COORDINATOR_TASKS_DONE = /^Coordinator\s*·\s*(\d+)\s+of\s+(\d+)\s+done$/i;
     const RE_CONFLICTS_WITH = /^Conflicts with\s+"([^\r\n"]{1,160})"(?:\s*\(([^\r\n)]{1,60})\))?$/;
     const RE_COPY_PROJ_WS_NAME = /^Copy\s+(Project|Workspace)\s+Name$/i;
-    const RE_CONFIGURE_DIALOG = /^Configure\s+([^\r\n]{1,80})$/;
+    // Dialog titles such as "Configure GitHub". Sentences need an entry of their own.
+    const RE_CONFIGURE_DIALOG = /^Configure\s+([^\r\n]{0,79}[^\r\n.])$/;
 
     const RE_DAILY_AT = /^Daily at\s+([^\r\n]{1,80})$/;
     const RE_DELETED_COOKIES = /^Deleted cookies for\s+([^\r\n]{1,120})$/;
@@ -841,6 +834,7 @@
     const RE_LABEL_TOKENS = /^(Rules|Skills|MCP|MCP Servers|Hooks|Customizations|Workflows|Plugins):\s*([\d,]+)\s+tokens$/i;
     const RE_STEPS_RANGE_SUFFIX = /^([^\r\n]{1,120})\s+\(Steps\s+(\d+[–-]\d+)\)$/;
 
+    const RE_DURATION_PAIR = /^\d+ (?:day|hour|minute)s?, \d+ (?:hour|minute|second)s?$/;
     const RE_ARIA_VOICE_SPEED = /^Voice speed,\s*([\d.]+x)$/i;
     const RE_ARIA_VOICE_OF = /^([^\r\n,]{1,40}),\s*voice\s+(\d+)\s+of\s+(\d+)$/i;
     const RE_ARIA_ADD_LABEL_FOR = /^Add label for\s+([^\r\n]{1,100})$/;
@@ -1079,6 +1073,8 @@
     function isThinkingEffortMenu(contextEl) {
       if (!contextEl || !contextEl.closest) return false;
       if (contextEl.closest('[data-testid="model-selector-trigger"]')) return false;
+      // 2.43 shows the current level next to each model.
+      if (contextEl.closest('[data-testid="model-selector-effort-group-row"]')) return true;
       const menu = contextEl.closest(
         '[data-testid*="thinking-effort"], [data-testid*="effort-menu"], [data-testid*="effort-option"], [data-testid="model-selector-panel"], [role="menu"], [role="listbox"], [data-menu-popup], [data-select-popup], [data-popover-popup], [data-radix-popper-content-wrapper]'
       );
@@ -1470,7 +1466,25 @@
       return (keepLead ? ' ' : '') + replacement + (keepTrail ? ' ' : '');
     }
 
+    let officialI18n = null;
+    const RE_HALF_TRANSLATED = /[a-z]{2,} [a-z]{2,}/;
+
     function computeTextTranslation(raw, contextEl, skipDict, textNode) {
+      const own = computeOwnTranslation(raw, contextEl, skipDict, textNode);
+      if (!officialI18n || !raw) return own;
+      const trimmed = raw.trim();
+      // A rule that only got part of the sentence gives way to the official one; the dictionary never does.
+      if (typeof own === 'string' && (!RE_HALF_TRANSLATED.test(own) || typeof lookupDict(trimmed) === 'string')) return own;
+      if (!RE_HAS_ALPHA.test(trimmed) || isProtectedIdentifierText(trimmed, contextEl)) return own;
+      // Effort levels stay English next to a model name; only isThinkingEffortMenu decides on them.
+      if (EFFORT_MENU_ITEM_RE.test(trimmed)) return own;
+      const zh = officialI18n.find(trimmed, contextEl, (part) => computeOwnTranslation(part, contextEl, false));
+      if (typeof zh !== 'string') return own;
+      if (RE_CJK_LEADING_PUNCT.test(zh)) return zh + (/\s$/.test(raw) ? ' ' : '');
+      return applyBoundarySpacing(raw, trimmed, zh, textNode);
+    }
+
+    function computeOwnTranslation(raw, contextEl, skipDict, textNode) {
       if (!raw) return null;
       const trimmed = raw.trim();
       if (!trimmed) return null;
@@ -1501,12 +1515,13 @@
 
       // Dynamic template regexes are ^...$-anchored; normalize padded raw strings once so all dynamic rules match.
       if (raw !== trimmed) {
-        const dyn = computeTextTranslation(trimmed, contextEl, true);
+        const dyn = computeOwnTranslation(trimmed, contextEl, true);
         return typeof dyn === 'string' ? raw.replace(trimmed, () => dyn) : null;
       }
 
       if (trimmed.endsWith('?')) {
-        const mGreet = trimmed.match(RE_GREETING_NAMED);
+        const mHey = trimmed.match(RE_GREETING_HEY);
+        const mGreet = mHey ? ['', 'Hey there', mHey[1], ',', mHey[2]] : trimmed.match(RE_GREETING_NAMED);
         const greetBase = mGreet && lookupDict(mGreet[1] + mGreet[3] + ' ' + mGreet[4]);
         if (greetBase) {
           const cut = greetBase.indexOf('，');
@@ -1514,6 +1529,10 @@
           return raw.replace(trimmed, () => zh);
         }
       }
+
+      if (RE_DURATION_PAIR.test(trimmed)) return raw.replace(trimmed, () => formatCompactDurationZh(trimmed));
+      const mAhead = trimmed.match(RE_REL_TIME_AHEAD);
+      if (mAhead) return raw.replace(trimmed, () => formatCompactDurationZh(mAhead[1]) + '后');
 
       const c0 = trimmed.charCodeAt(0);
       if (c0 >= 48 && c0 <= 57) {
@@ -1540,7 +1559,7 @@
         }
         const mRel = trimmed.match(RE_REL_TIME);
         if (mRel) {
-          const unit = REL_UNIT_MAP[mRel[2].toLowerCase()] || mRel[2];
+          const unit = UNIT_MAP_SHORT[mRel[2].toLowerCase()] || mRel[2];
           return raw.replace(trimmed, () => mRel[1] + ' ' + unit + '前');
         }
         if (RE_ATTACHED_COUNT.test(trimmed)) return raw.replace(RE_ATTACHED_COUNT, '$1 个附件');
@@ -2409,7 +2428,7 @@
         const k = nodes[i];
         if (!k || k.parentNode !== parent || k.isConnected === false) return false;
         const r = origTextMap.get(k);
-        if (!r || r.groupMeta !== groupMeta || r.lastVal !== k.nodeValue || r.ver !== PATCH_VERSION) {
+        if (!r || r.groupMeta !== groupMeta || r.lastVal !== k.nodeValue || r.ver !== wordingVersion) {
           return false;
         }
         if (hasSiblingPtrs && i + 1 < nodes.length && k.nextSibling !== nodes[i + 1]) {
@@ -2546,18 +2565,18 @@
       }
       const rawJoined = origs.join('');
       const prevRunMiss = untranslatedRunCache.get(kids[0]);
-      if (prevRunMiss && prevRunMiss.raw === rawJoined && prevRunMiss.ver === PATCH_VERSION && prevRunMiss.len === kids.length) {
+      if (prevRunMiss && prevRunMiss.raw === rawJoined && prevRunMiss.ver === wordingVersion && prevRunMiss.len === kids.length) {
         return null;
       }
       const joined = rawJoined.trim();
       if (!joined || !RE_HAS_ALPHA.test(joined) || isProtectedIdentifierText(joined, parent)) {
-        untranslatedRunCache.set(kids[0], { raw: rawJoined, ver: PATCH_VERSION, len: kids.length });
+        untranslatedRunCache.set(kids[0], { raw: rawJoined, ver: wordingVersion, len: kids.length });
         return null;
       }
       let v = resolveContextualDictTranslation(joined, parent, lookupDict(joined));
       if (typeof v !== 'string') v = computeTextTranslation(joined, parent, true);
       if (typeof v !== 'string') {
-        untranslatedRunCache.set(kids[0], { raw: rawJoined, ver: PATCH_VERSION, len: kids.length });
+        untranslatedRunCache.set(kids[0], { raw: rawJoined, ver: wordingVersion, len: kids.length });
         return null;
       }
       const finalVal =
@@ -2585,16 +2604,16 @@
       if (!currentVal && isIsolated && !(rec && rec.group)) return;
 
       if (isIsolated && !(rec && rec.group)) {
-        if (rec && rec.lastVal === currentVal && rec.ver === PATCH_VERSION) return;
+        if (rec && rec.lastVal === currentVal && rec.ver === wordingVersion) return;
         const uRec = untranslatedTextCache.get(node);
-        if (uRec && uRec.val === currentVal && uRec.ver === PATCH_VERSION) return;
+        if (uRec && uRec.val === currentVal && uRec.ver === wordingVersion) return;
       }
 
       const grp = isIsolated ? null : resolveTextGroup(node);
       if (grp) {
         if (grp.alreadyCurrent) return;
         const parent = node.parentElement;
-        const groupMeta = { nodes: grp.kids.slice(), parent, ver: PATCH_VERSION };
+        const groupMeta = { nodes: grp.kids.slice(), parent, ver: wordingVersion };
         for (let i = 0; i < grp.kids.length; i++) {
           const k = grp.kids[i];
           const prevRec = origTextMap.get(k);
@@ -2612,7 +2631,7 @@
           origTextMap.set(k, {
             origRaw: grp.origs[i],
             lastVal: nextVal,
-            ver: PATCH_VERSION,
+            ver: wordingVersion,
             group: true,
             groupMeta,
             groupIndex: i
@@ -2651,18 +2670,18 @@
       }
       if (!currentVal) return;
 
-      if (rec && rec.lastVal === currentVal && rec.ver === PATCH_VERSION) {
+      if (rec && rec.lastVal === currentVal && rec.ver === wordingVersion) {
         return;
       }
       if (!isIsolated) {
         const uRec = untranslatedTextCache.get(node);
-        if (uRec && uRec.val === currentVal && uRec.ver === PATCH_VERSION) return;
+        if (uRec && uRec.val === currentVal && uRec.ver === wordingVersion) return;
       }
       const origRaw = rec && rec.lastVal === currentVal ? rec.origRaw : currentVal;
 
       const nextVal = computeTextTranslation(origRaw, node.parentElement, false, node);
       if (nextVal !== null) {
-        origTextMap.set(node, { origRaw, lastVal: nextVal, ver: PATCH_VERSION });
+        origTextMap.set(node, { origRaw, lastVal: nextVal, ver: wordingVersion });
         untranslatedTextCache.delete(node);
         if (node.nodeValue !== nextVal) {
           node.nodeValue = nextVal;
@@ -2673,7 +2692,7 @@
           node.nodeValue = origRaw;
           origTextMap.delete(node);
         }
-        untranslatedTextCache.set(node, { val: node.nodeValue, ver: PATCH_VERSION });
+        untranslatedTextCache.set(node, { val: node.nodeValue, ver: wordingVersion });
       }
     }
 
@@ -2691,10 +2710,10 @@
       }
       const savedOrig = el.getAttribute(origDataAttr);
       if (savedOrig === null) {
-        if (el[verProp] === PATCH_VERSION && el[missProp] === cur) return;
+        if (el[verProp] === wordingVersion && el[missProp] === cur) return;
       } else {
         const savedLast = el.getAttribute(lastDataAttr);
-        if (savedLast === cur && el[verProp] === PATCH_VERSION) return;
+        if (savedLast === cur && el[verProp] === wordingVersion) return;
       }
       const savedLast = savedOrig !== null ? el.getAttribute(lastDataAttr) : null;
       const origVal = savedOrig !== null && savedLast === cur ? savedOrig : cur;
@@ -2710,7 +2729,7 @@
       if (typeof nextVal === 'string') {
         if (savedOrig !== origVal) el.setAttribute(origDataAttr, origVal);
         if (savedLast !== nextVal) el.setAttribute(lastDataAttr, nextVal);
-        el[verProp] = PATCH_VERSION;
+        el[verProp] = wordingVersion;
         delete el[missProp];
         if (cur !== nextVal) {
           el.setAttribute(attrName, nextVal);
@@ -2722,7 +2741,7 @@
         }
         if (savedOrig !== null) el.removeAttribute(origDataAttr);
         if (savedLast !== null) el.removeAttribute(lastDataAttr);
-        el[verProp] = PATCH_VERSION;
+        el[verProp] = wordingVersion;
         el[missProp] = savedOrig !== null && savedLast === cur ? savedOrig : cur;
       }
     }
@@ -3487,13 +3506,13 @@
           if (!t) continue;
           const rec = origTextMap.get(t);
           const isSecondaryGroupEmptyWrite = !!(rec && rec.group && rec.groupIndex > 0 && t.nodeValue === '');
-          if (rec && rec.lastVal === t.nodeValue && rec.ver === PATCH_VERSION && !isSecondaryGroupEmptyWrite) continue;
+          if (rec && rec.lastVal === t.nodeValue && rec.ver === wordingVersion && !isSecondaryGroupEmptyWrite) continue;
           if (isSecondaryGroupEmptyWrite) {
             rec.origRaw = '';
             rec.lastVal = null;
           }
           const uRec = untranslatedTextCache.get(t);
-          if (!isSecondaryGroupEmptyWrite && uRec && uRec.val === t.nodeValue && uRec.ver === PATCH_VERSION) continue;
+          if (!isSecondaryGroupEmptyWrite && uRec && uRec.val === t.nodeValue && uRec.ver === wordingVersion) continue;
           const parent = t.parentElement;
           if (!parent) continue;
           if (immutableTextExclCache.get(parent) === true) continue;
@@ -3514,7 +3533,7 @@
           if (el && el.nodeType === 1 && mask) {
             const cur = el.getAttribute(attr);
             const origDataAttr = 'data-ag-orig-' + attr;
-            if (cur !== null && el['__ag_attr_ver_' + attr] === PATCH_VERSION) {
+            if (cur !== null && el['__ag_attr_ver_' + attr] === wordingVersion) {
               if (el.getAttribute(origDataAttr + '-last') === cur || el['__ag_attr_miss_' + attr] === cur) {
                 continue;
               }
@@ -3598,8 +3617,23 @@
       try {
         if (document.documentElement) document.documentElement.removeAttribute('data-ag-native-i18n');
       } catch (e) {}
-      attachI18nObserver();
+      // Scan first: the observer must not see these writes.
       if (document.body) scanAndTranslate(document.body);
+      attachI18nObserver();
+      attachOfficialI18n();
+    }
+
+    function attachOfficialI18n() {
+      if (nativeZhYielded || officialI18n || typeof loadOfficialI18n !== 'function') return;
+      loadOfficialI18n((api) => {
+        if (!nativeZhEngineActive || nativeZhYielded || officialI18n) return;
+        officialI18n = api;
+        wordingVersion = PATCH_VERSION + '+official';
+        immutableTextExclCache = new WeakMap();
+        // Through the queue: only a flush drops the records of its own writes.
+        markFullRescanPending();
+        scheduleFlush();
+      });
     }
 
     function scheduleNativeZhReprobe() {
@@ -3690,6 +3724,7 @@
       window.__ag_i18n_observer.observe(document.body, I18N_OBS_OPTS);
       i18nSyncedWithBody = true;
     }
+    attachOfficialI18n();
   } else if (document.body && window.__ag_i18n_applied) {
     restoreAllTranslations(document.body);
   }

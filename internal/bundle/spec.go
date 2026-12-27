@@ -1,6 +1,7 @@
 package bundle
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,15 +17,16 @@ type PaletteSpec struct {
 	Typography PaletteTypography `json:"typography"`
 	Radius     PaletteRadius     `json:"radius"`
 	Traits     ThemeTraits       `json:"traits,omitempty"`
-	DockStyle  PaletteDockStyle  `json:"dockStyle,omitempty"`
+	Components ComponentMap      `json:"components,omitempty"`
+	Slots      SlotMap           `json:"slots,omitempty"`
 	Light      ModeSpec          `json:"light"`
 	Dark       ModeSpec          `json:"dark"`
 }
 
 type ModeSpec struct {
+	Tokens     *PaletteTokens    `json:"tokens,omitempty"`
 	Base       Foundation        `json:"base"`
 	State      StateTokens       `json:"state,omitempty"`
-	Components ComponentSpec     `json:"components,omitempty"`
 	Art        ArtSpec           `json:"art,omitempty"`
 	Traits     ModeTraits        `json:"traits,omitempty"`
 	Extensions map[string]string `json:"extensions,omitempty"`
@@ -47,37 +49,6 @@ type BaseSurfaces struct {
 	SidebarMuted     string `json:"sidebarMuted"`
 }
 
-type SurfaceOverrides struct {
-	SidebarHover       string `json:"sidebarHover,omitempty"`
-	SidebarSelected    string `json:"sidebarSelected,omitempty"`
-	SidebarRaised      string `json:"sidebarRaised,omitempty"`
-	SidebarRaisedHover string `json:"sidebarRaisedHover,omitempty"`
-	MenuBg             string `json:"menuBg,omitempty"`
-	MenuHover          string `json:"menuHover,omitempty"`
-	MenuSelected       string `json:"menuSelected,omitempty"`
-	TooltipBg          string `json:"tooltipBg,omitempty"`
-	DialogBg           string `json:"dialogBg,omitempty"`
-	DialogSidebar      string `json:"dialogSidebar,omitempty"`
-	DialogCard         string `json:"dialogCard,omitempty"`
-	ControlBg          string `json:"controlBg,omitempty"`
-	ControlHoverBg     string `json:"controlHoverBg,omitempty"`
-	SegTrack           string `json:"segTrack,omitempty"`
-	SegActiveBg        string `json:"segActiveBg,omitempty"`
-	ChoiceBg           string `json:"choiceBg,omitempty"`
-	ChoiceHoverBg      string `json:"choiceHoverBg,omitempty"`
-	ChoiceSelectedBg   string `json:"choiceSelectedBg,omitempty"`
-	Composer           string `json:"composer,omitempty"`
-	ComposerTop        string `json:"composerTop,omitempty"`
-	ComposerCtrlHover  string `json:"composerCtrlHover,omitempty"`
-	CodeBlock          string `json:"codeBlock,omitempty"`
-	CodeBlockHeader    string `json:"codeBlockHeader,omitempty"`
-	UserBubble         string `json:"userBubble,omitempty"`
-	InlineCodeBg       string `json:"inlineCodeBg,omitempty"`
-	BlockquoteBg       string `json:"blockquoteBg,omitempty"`
-	TableHeadBg        string `json:"tableHeadBg,omitempty"`
-	Scrim              string `json:"scrim,omitempty"`
-}
-
 type StateTokens struct {
 	DisabledBg string `json:"disabledBg,omitempty"`
 	DisabledFg string `json:"disabledFg,omitempty"`
@@ -86,27 +57,29 @@ type StateTokens struct {
 	Focus      string `json:"focus,omitempty"`
 }
 
-type ComponentSpec struct {
-	Surfaces  SurfaceOverrides `json:"surfaces,omitempty"`
-	Borders   PaletteBorders   `json:"borders"`
-	Shadows   PaletteShadows   `json:"shadows"`
-	Controls  PaletteControls  `json:"controls,omitempty"`
-	Markdown  PaletteMarkdown  `json:"markdown,omitempty"`
-	Telemetry PaletteTelemetry `json:"telemetry"`
-	Dock      PaletteDock      `json:"dock,omitempty"`
-	Studio    PaletteStudio    `json:"studio,omitempty"`
-}
-
 type ArtSpec struct {
 	Wallpaper string              `json:"wallpaper,omitempty"`
 	Backdrop  PaletteBackdropSpec `json:"backdrop,omitempty"`
-	Crest     PaletteCrest        `json:"crest,omitempty"`
 }
 
 var errUnsupportedPalette = errors.New("unsupported palette.json version")
 
+// paletteReaders take fields out of palette.json that PaletteSpec does not have. Support for an older form is one such
+// reader in a file of its own.
+var paletteReaders []func(palette jsonFields, p *ThemePalette) error
+
+// jsonFields is a JSON object that is taken apart, so that the strict reader only sees what is left.
+type jsonFields map[string]json.RawMessage
+
 // ParsePalette rejects old formats before reading any executable resources.
 func ParsePalette(raw string) (ThemePalette, error) {
+	return parsePaletteIn(defaultCatalog(), raw)
+}
+
+func parsePaletteIn(cat *slotCatalog, raw string) (ThemePalette, error) {
+	if cat == nil {
+		cat = defaultCatalog()
+	}
 	raw = shared.StripUtf8Bom(raw)
 	var header struct{ Version *int }
 	if err := json.Unmarshal([]byte(raw), &header); err != nil {
@@ -118,28 +91,56 @@ func ParsePalette(raw string) (ThemePalette, error) {
 	if *header.Version != PaletteVersion {
 		return ThemePalette{}, fmt.Errorf("%w %d (expected %d), migrate using references/theme-authoring.md", errUnsupportedPalette, *header.Version, PaletteVersion)
 	}
-	var spec PaletteSpec
-	dec := json.NewDecoder(strings.NewReader(raw))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&spec); err != nil {
+	var p ThemePalette
+	var fields jsonFields
+	if err := json.Unmarshal([]byte(raw), &fields); err != nil {
 		return ThemePalette{}, fmt.Errorf("invalid palette.json: %w", err)
 	}
-	return ThemePalette{Version: spec.Version, Typography: spec.Typography, Radius: spec.Radius, Traits: spec.Traits, DockStyle: spec.DockStyle, Light: spec.Light.palette(), Dark: spec.Dark.palette()}, nil
+	for _, read := range paletteReaders {
+		if err := read(fields, &p); err != nil {
+			return ThemePalette{}, fmt.Errorf("invalid palette.json: %w", err)
+		}
+	}
+	var compMap ComponentMap
+	var slotMap SlotMap
+	for key, rawField := range fields {
+		trimmed := bytes.TrimSpace(rawField)
+		switch {
+		case strings.EqualFold(key, "components"):
+			delete(fields, key)
+			if len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
+				if err := compMap.unmarshalWith(rawField, cat); err != nil {
+					return ThemePalette{}, fmt.Errorf("invalid palette.json: %w", err)
+				}
+			}
+		case strings.EqualFold(key, "slots"):
+			delete(fields, key)
+			if len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
+				if err := slotMap.unmarshalWith(rawField, cat); err != nil {
+					return ThemePalette{}, fmt.Errorf("invalid palette.json: %w", err)
+				}
+			}
+		}
+	}
+	rest, err := json.Marshal(fields)
+	if err != nil {
+		return ThemePalette{}, fmt.Errorf("invalid palette.json: %w", err)
+	}
+	var spec PaletteSpec
+	if err := decodeThemeJSON("palette.json", string(rest), &spec); err != nil {
+		return ThemePalette{}, err
+	}
+	p.Version, p.Typography, p.Radius, p.Traits = spec.Version, spec.Typography, spec.Radius, spec.Traits
+	p.Components, p.Slots = compMap, slotMap
+	spec.Light.fill(&p.Light)
+	spec.Dark.fill(&p.Dark)
+	return p, nil
 }
 
-func (m ModeSpec) palette() ModePalette {
-	c, a := m.Components, m.Art
-	specCopy := a.Backdrop
-	return ModePalette{
-		State: m.State, Traits: m.Traits, Extensions: m.Extensions, Ink: m.Base.Ink, Brand: m.Base.Brand,
-		Controls: c.Controls, Markdown: c.Markdown, Telemetry: c.Telemetry, Dock: c.Dock, Studio: c.Studio, Borders: c.Borders, Shadows: c.Shadows,
-		Wallpaper: a.Wallpaper,
-		Backdrop: PaletteBackdrop{
-			Style:           a.Backdrop.Style,
-			HasCleanChatOpt: a.Backdrop.CleanChat != nil,
-			rawSpec:         &specCopy,
-		},
-		Crest:    a.Crest,
-		Surfaces: PaletteSurfaces{BaseSurfaces: m.Base.Surfaces, SurfaceOverrides: c.Surfaces},
-	}
+func (s ModeSpec) fill(m *ModePalette) {
+	m.Tokens, m.State, m.Traits, m.Extensions = s.Tokens, s.State, s.Traits, s.Extensions
+	m.Surfaces.BaseSurfaces, m.Ink, m.Brand = s.Base.Surfaces, s.Base.Ink, s.Base.Brand
+	m.Wallpaper = s.Art.Wallpaper
+	backdrop := s.Art.Backdrop
+	m.Backdrop = PaletteBackdrop{Style: backdrop.Style, HasCleanChatOpt: backdrop.CleanChat != nil, rawSpec: &backdrop}
 }

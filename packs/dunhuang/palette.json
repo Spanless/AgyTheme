@@ -1,0 +1,168 @@
+{
+  "version": 2,
+  "typography": {
+    "display": "'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', STZhongsong, Georgia, serif",
+    "numFont": "'JetBrains Mono', 'SF Mono', ui-monospace, 'Inter', -apple-system, sans-serif",
+    "weightLight": 300,
+    "weightBold": 700
+  },
+  "radius": {
+    "base": "3px",
+    "card": "2px",
+    "menu": "2px",
+    "btn": "2px",
+    "row": "2px",
+    "composer": "0px",
+    "send": "50%",
+    "bar": "2px",
+    "pill": "2px",
+    "studioGallery": "3px",
+    "studioSeg": "2px",
+    "studioPill": "2px"
+  },
+  "traits": {
+    "borderStyle": "borderless"
+  },
+  "light": {
+    "tokens": {
+      "background": "#F9F6F1",
+      "foreground": "#202423",
+      "primary": "#2F6656",
+      "accent": "#2F6656",
+      "success": "#2F5E41",
+      "warning": "#724E1B",
+      "error": "#9B3B36",
+      "sidebar": "#EAE2D7",
+      "card": "#F7F1E7",
+      "composer": "#F0E5CA",
+      "bubble": "#E8EDE8",
+      "code": "#EEEBE6",
+      "field": "#EAE4DA",
+      "menu": "#FDFAF6",
+      "tooltip": "#FDFAF6",
+      "dialog": "#F9F6F1",
+      "dock": "#E7E1D7",
+      "charts": {
+        "cache": "#437464",
+        "fresh": "#846322",
+        "think": "#435F83",
+        "resp": "#904126",
+        "mcp": "#80608D"
+      }
+    },
+    "base": {
+      "ink": {
+        "foreground": "#202423",
+        "secondary": "#424946",
+        "muted": "#4D544F",
+        "placeholder": "#686E69",
+        "code": "#252E2B",
+        "inlineCode": "#83321D",
+        "strong": "#3A2F1C"
+      },
+      "brand": {
+        "primaryForeground": "#FFFFFF",
+        "accentHover": "#234F42",
+        "accentForeground": "#FFFFFF",
+        "iconAccent": "#8A5A3A",
+        "link": "#2C6152",
+        "linkHover": "#1E473B",
+        "selection": "rgba(190, 153, 86, 0.28)",
+        "commentSelection": "rgba(56, 89, 132, 0.16)"
+      }
+    },
+    "state": {
+      "focus": "rgba(40, 90, 79, 0.14)"
+    },
+    "traits": {
+      "sidebarActionStyle": "truncate"
+    },
+    "art": {
+      "backdrop": {
+        "dynamic": true,
+        "interactive": false,
+        "style": "scenic",
+        "chrome": 74,
+        "chromeEnd": 70,
+        "chromeBlur": 3,
+        "chatCore": 91,
+        "chatEdge": 46,
+        "chatFeather": 80,
+        "ambientBlur": 6,
+        "edgeReveal": 100,
+        "sidePanel": 87
+      }
+    }
+  },
+  "dark": {
+    "tokens": {
+      "background": "#0F161D",
+      "foreground": "#ECE6D8",
+      "primary": "#93C6B3",
+      "accent": "#93C6B3",
+      "success": "#82BFA3",
+      "warning": "#D7B87E",
+      "error": "#EAADA7",
+      "sidebar": "#0A1016",
+      "card": "#171F27",
+      "composer": "#1B2630",
+      "bubble": "#262F38",
+      "code": "#0E151B",
+      "field": "#28313A",
+      "menu": "#1C252D",
+      "tooltip": "#303941",
+      "dialog": "#0F161D",
+      "dock": "#0C1217",
+      "charts": {
+        "cache": "#76A996",
+        "fresh": "#C9A96C",
+        "think": "#7D99BB",
+        "resp": "#BF7A5F",
+        "mcp": "#9A88A6"
+      }
+    },
+    "base": {
+      "ink": {
+        "foreground": "#ECE6D8",
+        "secondary": "#C9C5BB",
+        "muted": "#B9B6B2",
+        "placeholder": "#81888E",
+        "code": "#E6DFCE",
+        "inlineCode": "#DFAA8C",
+        "strong": "#DCC08A"
+      },
+      "brand": {
+        "primaryForeground": "#0D1A17",
+        "accentHover": "#A9D6C5",
+        "accentForeground": "#0D1A17",
+        "iconAccent": "#CFAF74",
+        "link": "#8FC0AD",
+        "linkHover": "#B2D8C9",
+        "selection": "rgba(207, 175, 116, 0.24)",
+        "commentSelection": "rgba(113, 182, 165, 0.20)"
+      }
+    },
+    "state": {
+      "focus": "rgba(113, 182, 165, 0.18)"
+    },
+    "traits": {
+      "sidebarActionStyle": "truncate"
+    },
+    "art": {
+      "backdrop": {
+        "dynamic": true,
+        "interactive": false,
+        "style": "scenic",
+        "chrome": 72,
+        "chromeEnd": 68,
+        "chromeBlur": 3,
+        "chatCore": 90,
+        "chatEdge": 44,
+        "chatFeather": 80,
+        "ambientBlur": 6,
+        "edgeReveal": 100,
+        "sidePanel": 89
+      }
+    }
+  }
+}

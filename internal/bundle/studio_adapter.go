@@ -81,7 +81,6 @@ func CompileStudioPreviewTokensFromPacks(packs []ThemePack) string {
 		sbRaised := fmt.Sprintf("color-mix(in srgb, %s %s, transparent)", m.Ink.Foreground, map[string]string{"light": "8%", "dark": "10%"}[mode])
 		sendBg, sendFg := m.Controls.SendBg, m.Controls.SendFg
 		border, hairline := m.Borders.Border, m.Borders.Hairline
-		crestBg, crestImg := m.Crest.Bg, m.Crest.Image
 		b.WriteString(".ag-st-stage[data-scene-theme=\"")
 		b.WriteString(id)
 		b.WriteString("\"][data-scene-mode=\"")
@@ -124,11 +123,8 @@ func CompileStudioPreviewTokensFromPacks(packs []ThemePack) string {
 		if v := normalizePreviewFontDisplay(p.Typography.Display); v != "" {
 			b.WriteString("  --sk-font-display: " + v + ";\n")
 		}
-		if crestBg != "" {
-			b.WriteString("  --sk-crest-bg: " + crestBg + ";\n")
-		}
-		if crestImg != "" {
-			b.WriteString("  --sk-crest-image: " + crestImg + ";\n")
+		for _, v := range m.vars.preview {
+			b.WriteString("  " + v.name + ": " + v.value + ";\n")
 		}
 		b.WriteString("}\n")
 	}
@@ -143,7 +139,13 @@ func CompileStudioPreviewTokensFromPacks(packs []ThemePack) string {
 }
 
 func (r ResolvedTheme) StudioTokenCSS() string {
+	return r.studioTokenCSS(nil)
+}
+
+func (r ResolvedTheme) studioTokenCSS(keep map[string]bool) string {
 	p := r.Palette
+	cat := r.catalog()
+	places := cat.studioPlaces()
 	d := newCSSDeclList(8)
 	d.optional("--ag-font-display", p.Typography.Display)
 	d.set("--ag-radius", p.Radius.Base)
@@ -152,11 +154,20 @@ func (r ResolvedTheme) StudioTokenCSS() string {
 	d.set("--ag-studio-radius-gallery", p.Radius.StudioGallery)
 	d.set("--ag-studio-radius-seg", p.Radius.StudioSeg)
 	d.set("--ag-studio-radius-pill", p.Radius.StudioPill)
-	return r.frameCSS(d, "", studioModeTokens)
+	root := fmt.Sprintf("html[data-ag-theme=%q]", r.ID)
+	return joinCSS(r.frameCSS(d, "", keep, func(decls *cssDeclList, m ModePalette, dark bool) {
+		studioModeTokensIn(cat, decls, m, dark)
+	}),
+		placeCSS([]string{root + `:not([data-ag-theme-mode="dark"])`}, places, p.Light, false),
+		placeCSS([]string{root + `[data-ag-theme-mode="dark"]`}, places, p.Dark, true))
 }
 
-func studioModeTokens(decls *cssDeclList, m ModePalette, dark bool) {
+func studioModeTokensIn(cat *slotCatalog, decls *cssDeclList, m ModePalette, dark bool) {
 	frameControls(decls, m)
+	setTokenVars(decls, m)
+	if places := cat.studioPlaces(); len(places) > 0 {
+		setPlaceVars(decls, places[0], m, dark)
+	}
 	s, ink, bd, br := m.Surfaces, m.Ink, m.Borders, m.Brand
 	setOpt := decls.optional
 	accentSoft := accentTint(m, dark)
@@ -172,8 +183,6 @@ func studioModeTokens(decls *cssDeclList, m ModePalette, dark bool) {
 	// Studio tokens (wired in core/studio/*.css).
 	st := m.Studio
 	decls.set("--ag-studio-bg", s.Background)
-	setOpt("--ag-studio-app-bg", st.AppBg)
-	setOpt("--ag-studio-topbar-bg", st.TopbarBg)
 	decls.set("--ag-studio-surface", st.Surface)
 	decls.set("--ag-studio-card", st.Surface)
 	decls.set("--ag-studio-border", bd.Border)
@@ -189,29 +198,17 @@ func studioModeTokens(decls *cssDeclList, m ModePalette, dark bool) {
 	decls.set("--ag-studio-accent-soft", accentSoft)
 	decls.set("--ag-studio-sw-thumb-bg", st.SwThumbBg)
 	setOpt("--ag-studio-elevated", st.Elevated)
-	setOpt("--ag-studio-elevated-hover", st.ElevatedHover)
-	setOpt("--ag-studio-recessed", st.Recessed)
 	setOpt("--ag-studio-seg-track", st.SegTrack)
-	setOpt("--ag-studio-pill-bg", st.PillBg)
-	setOpt("--ag-studio-pill-shadow", st.PillShadow)
 	setOpt("--ag-studio-hover", st.Hover)
 	setOpt("--ag-studio-hover-block", st.HoverBlock)
-	setOpt("--ag-studio-track", st.Track)
-	setOpt("--ag-studio-btn-bg", st.BtnBg)
-	setOpt("--ag-studio-btn-hover-bg", st.BtnHoverBg)
-	setOpt("--ag-studio-group-shadow", st.GroupShadow)
 	setOpt("--ag-studio-card-bg", st.CardBg)
 	setOpt("--ag-studio-card-active-body", st.CardActiveBody)
-	setOpt("--ag-studio-card-shadow", st.CardShadow)
-	setOpt("--ag-studio-card-hover-shadow", st.CardHoverShadow)
-	setOpt("--ag-studio-card-active-shadow", st.CardActiveShadow)
-	setOpt("--ag-studio-toast-bg", st.ToastBg)
-	setOpt("--ag-studio-toast-err-bg", st.ToastErrBg)
 	tt := m.Telemetry
 	setOpt("--ag-studio-tt-cache", tt.Cache)
 	setOpt("--ag-studio-tt-fresh", tt.Fresh)
 	setOpt("--ag-studio-tt-think", tt.Think)
 	setOpt("--ag-studio-tt-resp", tt.Resp)
 	setOpt("--ag-studio-tt-mcp", tt.MCP)
-
+	decls.vars(m.vars.studio)
+	setSeriesOrder(decls, m)
 }

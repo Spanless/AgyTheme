@@ -1,0 +1,83 @@
+{
+  "slots": {
+    "markdown.quote": {
+      "fill": "var(--theme-quote)",
+      "radius": "4px",
+      "pad": "9px 20px"
+    },
+    "markdown.codeBlock": {
+      "fill": "var(--theme-code)",
+      "shadow": "none",
+      "radius": "8px"
+    },
+    "markdown.codeHeader": {
+      "fill": "var(--theme-code-head)",
+      "ink": "color-mix(in srgb, var(--foreground) 80%, transparent)",
+      "radius": "8px 8px 0 0"
+    },
+    "markdown.inlineCode": {
+      "shadow": "none",
+      "radius": "5px"
+    },
+    "markdown.image": {
+      "radius": "8px",
+      "shadow": "var(--theme-edge)"
+    },
+    "markdown.link": {
+      "hover": {
+        "fill": "var(--theme-marker)"
+      }
+    },
+    "markdown.tableRow": {
+      "hover": {
+        "fill": "var(--theme-hover)"
+      }
+    },
+    "markdown.tableRow.even": {
+      "fill": "color-mix(in srgb, var(--foreground) 2.5%, transparent)"
+    },
+    "markdown.heading1": {
+      "pad": "0 0 12px",
+      "ornament": {
+        "image": "var(--theme-ray)",
+        "at": "left bottom",
+        "size": "100% 1px"
+      }
+    },
+    "markdown.heading2": {
+      "pad": "0 0 7px",
+      "ornament": {
+        "image": "var(--theme-ray-soft)",
+        "at": "left bottom",
+        "size": "100% 1px"
+      }
+    },
+    "markdown.divider": {
+      "fill": "var(--theme-ray)"
+    },
+    "markdown.table": {
+      "shadow": "none"
+    },
+    "markdown.tableHead": {
+      "fill": "linear-gradient(var(--theme-line) 0 0) left bottom / 100% 1px no-repeat, var(--theme-well-soft)",
+      "ink": "var(--ag-token-muted)"
+    },
+    "markdown.tableLine": {
+      "fill": "var(--theme-line-soft)"
+    }
+  },
+  "light": {
+    "--theme-code": "linear-gradient(#F1EDF4 0 0)",
+    "--theme-code-head": "linear-gradient(90deg, rgba(56, 48, 78, 0.14), rgba(56, 48, 78, 0.098) 45%, rgba(56, 48, 78, 0)) left bottom / 100% 1px no-repeat",
+    "--theme-ray": "linear-gradient(90deg, rgba(56, 48, 78, 0.3), rgba(56, 48, 78, 0.21) 45%, rgba(56, 48, 78, 0))",
+    "--theme-marker": "linear-gradient(rgba(214, 132, 48, 0.22) 0 0)",
+    "--theme-quote": "linear-gradient(90deg, rgba(56, 48, 78, 0.075), rgba(56, 48, 78, 0) 80%)"
+  },
+  "dark": {
+    "--theme-code": "linear-gradient(#0C0E13 0 0)",
+    "--theme-code-head": "linear-gradient(90deg, rgba(222, 225, 234, 0.14), rgba(222, 225, 234, 0.098) 45%, rgba(222, 225, 234, 0)) left bottom / 100% 1px no-repeat",
+    "--theme-ray": "linear-gradient(90deg, rgba(222, 225, 234, 0.26), rgba(222, 225, 234, 0.182) 45%, rgba(222, 225, 234, 0))",
+    "--theme-marker": "linear-gradient(rgba(238, 182, 92, 0.22) 0 0)",
+    "--theme-quote": "linear-gradient(90deg, rgba(222, 225, 234, 0.075), rgba(222, 225, 234, 0) 80%)"
+  }
+}

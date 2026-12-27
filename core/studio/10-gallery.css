@@ -32,26 +32,6 @@
   }
 }
 
-.ag-st-loading {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(14px, 1.8vw, 18px);
-  width: 100%;
-}
-
-.ag-st-loading-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  align-self: flex-start;
-  padding: 2px 2px 0;
-  color: var(--st-ink-3);
-  font-size: 12.5px;
-  font-weight: 450;
-  letter-spacing: 0.03em;
-  user-select: none;
-}
-
 .ag-st-spinner {
   display: inline-block;
   width: 14px;
@@ -179,6 +159,7 @@
   pointer-events: none;
 }
 
+.ag-st-pv-stage.is-loading-art::before,
 .ag-st-stage.is-loading-art::before,
 .ag-st-thumb.is-loading-art::before {
   content: "";
@@ -250,6 +231,9 @@
   background-size: cover;
   background-position: center;
   overflow: hidden;
+  /* Makes the rounded corners of the card cut the blur behind the sidebar of the miniature too. The edge itself stays with
+     overflow, which rounds it to whole pixels. */
+  clip-path: inset(-1px);
   user-select: none;
   isolation: isolate;
 }
@@ -615,7 +599,6 @@
   font-size: 11px;
   letter-spacing: 0.14em;
   color: var(--st-ink-3);
-  opacity: 0.68;
   user-select: none;
 }
 

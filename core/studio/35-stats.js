@@ -1,13 +1,6 @@
   const StatsDashboard = (() => {
     const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-    const SERIES_COLOR_VARS = [
-      '--st-accent',
-      '--st-tt-cache',
-      '--st-tt-think',
-      '--st-tt-fresh',
-      '--st-tt-extra',
-      '--st-tt-resp'
-    ];
+    const SERIES_COLOR_VARS = [1, 2, 3, 4, 5, 6].map((n) => '--st-series-' + n);
     const COMP_TYPES = [
       { key: 'cached', label: '缓存读取', colorVar: '--st-tt-cache' },
       { key: 'fresh', label: '新增输入', colorVar: '--st-tt-fresh' },
@@ -44,7 +37,14 @@
       themeRaf: 0,
       resizeObs: null,
       drawnChartSize: '',
-      chartOverlay: null
+      chartOverlay: null,
+      chartCtx: null,
+      chartDrag: null,
+      chartHoverKey: '',
+      chartHoverIdx: -1,
+      activeTipModelId: '',
+      activeTipHmIso: '',
+      hmGridKey: ''
     };
 
     const ui = {
@@ -59,26 +59,48 @@
       skelBox: null,
       contentBox: null,
       kpiGrid: null,
+      kpiCards: null,
       legendList: null,
+      legendItems: Object.create(null),
       chartViewSeg: null,
       zoomResetBtn: null,
       chartAvg: null,
-      chartPeak: null,
+      chartAvgLbl: null,
+      chartAvgVal: null,
       chartWrap: null,
-      insightsEl: null,
+      chartSvg: null,
+      chartDefs: null,
+      chartScene: null,
+      chartEmptyEl: null,
+      chartBound: false,
       modelAside: null,
+      modelAsideText: null,
       modelList: null,
+      modelEmptyEl: null,
+      modelRowsById: Object.create(null),
       compBar: null,
-      compTiles: null,
+      compList: null,
+      compItems: null,
+      compFigs: null,
       retainedBox: null,
       retainedText: null,
+      retLeadEl: null,
+      retValEl: null,
+      retTailEl: null,
       retainedBtn: null,
-      hmStats: null,
+      hmFigs: null,
       hmScroll: null,
+      hmCells: null,
       chartTip: null,
       hmTip: null,
       modelTip: null
     };
+
+    function setText(el, val) {
+      if (!el) return;
+      const s = String(val);
+      if (el.textContent !== s) el.textContent = s;
+    }
 
     function viewportSize() {
       const de = document.documentElement;
@@ -89,6 +111,10 @@
     }
 
     function hideFloatingTips() {
+      state.chartHoverKey = '';
+      state.chartHoverIdx = -1;
+      state.activeTipModelId = '';
+      state.activeTipHmIso = '';
       if (ui.chartTip) ui.chartTip.hidden = true;
       if (ui.hmTip) ui.hmTip.hidden = true;
       if (ui.modelTip) ui.modelTip.hidden = true;
@@ -415,8 +441,7 @@
               resp: 0,
               total: 0,
               calls: 0,
-              usd: 0,
-              spark: []
+              usd: 0
             };
             modelMap[id] = acc;
           }
@@ -452,14 +477,7 @@
       for (const id in modelMap) {
         if (!Object.prototype.hasOwnProperty.call(modelMap, id)) continue;
         const acc = modelMap[id];
-        if (acc.total <= 0) continue;
-        const spark = [];
-        for (let i = 0; i < series.length; i++) {
-          const bm = series[i].byModel[id];
-          spark.push(bm ? (byUsd ? bm.usd : bm.total) : 0);
-        }
-        acc.spark = spark;
-        models.push(acc);
+        if (acc.total > 0) models.push(acc);
       }
       models.sort((a, b) => {
         const diff = byUsd ? b.usd - a.usd : b.total - a.total;
@@ -468,7 +486,7 @@
         return a.name.localeCompare(b.name);
       });
       for (let i = 0; i < models.length; i++) {
-        models[i].colorVar = SERIES_COLOR_VARS[i % SERIES_COLOR_VARS.length];
+        models[i].colorVar = SERIES_COLOR_VARS[i] || '--st-ink-3';
       }
       return { totals, models };
     }
@@ -540,40 +558,6 @@
       return src.total;
     }
 
-    function buildSparkline(values, color) {
-      const w = 60;
-      const h = 20;
-      const svg = svgEl('svg', {
-        class: 'ag-st-model-spark',
-        viewBox: '0 0 ' + w + ' ' + h,
-        preserveAspectRatio: 'none',
-        'aria-hidden': 'true'
-      });
-      if (!values || values.length < 2) return svg;
-      let maxV = 1;
-      for (let i = 0; i < values.length; i++) {
-        if (values[i] > maxV) maxV = values[i];
-      }
-      const pts = [];
-      for (let i = 0; i < values.length; i++) {
-        pts.push({
-          x: (i * w) / (values.length - 1),
-          y: h - 3 - (values[i] / maxV) * (h - 6)
-        });
-      }
-      svg.appendChild(
-        svgEl('path', {
-          d: monotonePath(pts),
-          fill: 'none',
-          stroke: color,
-          'stroke-width': '1.5',
-          'stroke-linecap': 'round',
-          'vector-effect': 'non-scaling-stroke'
-        })
-      );
-      return svg;
-    }
-
     function isDataStale(maxAgeMs) {
       if (!state.data) return true;
       const now = new Date();
@@ -634,7 +618,6 @@
     }
 
     function renderKPIs(totals, prevTotals, compare) {
-      clearChildren(ui.kpiGrid);
       const avgPerM = totals.total > 0 && totals.usd > 0 ? '均价 ' + fmtUsd((totals.usd / totals.total) * 1e6) + '/M' : '按模型费率估算';
       const items = [
         {
@@ -660,25 +643,47 @@
         }
       ];
 
+      if (!ui.kpiCards) {
+        clearChildren(ui.kpiGrid);
+        ui.kpiCards = [];
+        for (let i = 0; i < items.length; i++) {
+          const key = items[i].key;
+          const btn = createEl('button', 'ag-st-kpi');
+          btn.type = 'button';
+          btn.setAttribute('role', 'tab');
+          const labelEl = createEl('span', 'ag-st-kpi-label', '');
+          const line = createEl('span', 'ag-st-kpi-line');
+          const valEl = createEl('span', 'ag-st-kpi-val', '');
+          const deltaEl = createEl('span', 'ag-st-kpi-delta', '');
+          deltaEl.hidden = true;
+          line.appendChild(valEl);
+          line.appendChild(deltaEl);
+          const subEl = createEl('span', 'ag-st-kpi-sub', '');
+          btn.appendChild(labelEl);
+          btn.appendChild(line);
+          btn.appendChild(subEl);
+          btn.addEventListener('click', () => {
+            state.metric = key;
+            render();
+          });
+          ui.kpiGrid.appendChild(btn);
+          ui.kpiCards.push({ btn, labelEl, valEl, deltaEl, subEl });
+        }
+      }
+
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
+        const card = ui.kpiCards[i];
         const active = state.metric === it.key;
-        const btn = createEl('button', 'ag-st-kpi' + (active ? ' is-active' : ''));
-        btn.type = 'button';
-        btn.setAttribute('role', 'tab');
-        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        card.btn.classList.toggle('is-active', active);
+        card.btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        setText(card.labelEl, it.label);
+        setText(card.valEl, fmtMetric(it.val, it.key));
+        setText(card.subEl, it.sub);
 
-        const head = createEl('div', 'ag-st-kpi-head');
-        const lblWrap = createEl('span', 'ag-st-kpi-label-wrap');
-        if (active) {
-          lblWrap.appendChild(createEl('span', 'ag-st-kpi-dot'));
-        }
-        lblWrap.appendChild(createEl('span', 'ag-st-kpi-label', it.label));
-        head.appendChild(lblWrap);
-
+        let deltaText = '';
+        let up = true;
         if (it.prev !== null && prevTotals && prevTotals.total > 0) {
-          let deltaText = '';
-          let up = true;
           if (it.key === 'cache') {
             const diff = it.val - it.prev;
             up = diff >= 0;
@@ -689,26 +694,315 @@
             const abs = Math.abs(pct);
             deltaText = (up ? '↗ ' : '↘ ') + (abs >= 999 ? '>999%' : abs.toFixed(abs < 10 ? 1 : 0) + '%');
           }
-          if (deltaText) {
-            const good = up && it.key === 'cache';
-            const badge = createEl('span', 'ag-st-kpi-delta' + (good ? ' is-good' : ''), deltaText);
-            if (compare) badge.title = '对比' + compare;
-            head.appendChild(badge);
-          }
         }
-
-        btn.appendChild(head);
-        btn.appendChild(createEl('div', 'ag-st-kpi-val', fmtMetric(it.val, it.key)));
-        btn.appendChild(createEl('div', 'ag-st-kpi-sub', it.sub));
-        btn.addEventListener('click', () => {
-          state.metric = it.key;
-          render();
-        });
-        ui.kpiGrid.appendChild(btn);
+        if (deltaText) {
+          const good = up && it.key === 'cache';
+          card.deltaEl.hidden = false;
+          card.deltaEl.className = 'ag-st-kpi-delta' + (good ? ' is-good' : '');
+          setText(card.deltaEl, deltaText);
+          card.deltaEl.title = compare ? '对比' + compare : '';
+        } else {
+          card.deltaEl.hidden = true;
+          card.deltaEl.removeAttribute('title');
+        }
       }
     }
 
-    function renderTrendChart(series, models, hourly, periodKey) {
+    function setChartAvg(label, val) {
+      if (!ui.chartAvg) return;
+      if (!ui.chartAvgLbl || !ui.chartAvgVal) {
+        clearChildren(ui.chartAvg);
+        ui.chartAvgLbl = createEl('span', '', '');
+        ui.chartAvgVal = createEl('b', '', '');
+        ui.chartAvg.appendChild(ui.chartAvgLbl);
+        ui.chartAvg.appendChild(ui.chartAvgVal);
+      }
+      ui.chartAvgLbl.hidden = !label;
+      ui.chartAvgVal.hidden = !val;
+      setText(ui.chartAvgLbl, label);
+      setText(ui.chartAvgVal, val);
+    }
+
+    function syncLegendItems(specs) {
+      const keep = Object.create(null);
+      for (let i = 0; i < specs.length; i++) {
+        const sp = specs[i];
+        keep[sp.key] = true;
+        let rec = ui.legendItems[sp.key];
+        if (!rec || rec.interactive !== sp.interactive) {
+          if (rec && rec.el.parentNode) rec.el.parentNode.removeChild(rec.el);
+          const el = sp.interactive
+            ? createButton('textButton', 'legend', 'ag-st-legend-btn')
+            : createEl('span', 'ag-st-legend-btn');
+          const sw = createEl('span', 'ag-st-swatch');
+          const lbl = createEl('span', sp.interactive ? 'ag-st-legend-name' : '', '');
+          el.appendChild(sw);
+          el.appendChild(lbl);
+          rec = { el, sw, lbl, interactive: sp.interactive, modelId: sp.modelId || '', entryIds: null };
+          if (sp.interactive) {
+            el.addEventListener('click', () => {
+              const id = rec.modelId;
+              const ids = rec.entryIds || [];
+              if (state.hiddenModels[id]) {
+                delete state.hiddenModels[id];
+              } else if (ids.filter((x) => !state.hiddenModels[x]).length > 1) {
+                state.hiddenModels[id] = true;
+              }
+              render();
+            });
+          }
+          ui.legendItems[sp.key] = rec;
+        }
+        rec.modelId = sp.modelId || '';
+        rec.entryIds = sp.entryIds || null;
+        rec.sw.style.background = sp.color;
+        setText(rec.lbl, sp.label);
+        if (sp.interactive) {
+          rec.el.title = sp.label;
+          rec.el.classList.toggle('is-dim', Boolean(sp.hidden));
+          rec.el.setAttribute('aria-pressed', sp.hidden ? 'false' : 'true');
+        }
+        if (ui.legendList.children[i] !== rec.el) {
+          ui.legendList.insertBefore(rec.el, ui.legendList.children[i] || null);
+        }
+      }
+      for (const k in ui.legendItems) {
+        if (!keep[k]) {
+          const old = ui.legendItems[k];
+          if (old && old.el.parentNode) old.el.parentNode.removeChild(old.el);
+          delete ui.legendItems[k];
+        }
+      }
+    }
+
+    function paintChartHover(idx) {
+      const ctx = state.chartCtx;
+      const overlay = state.chartOverlay;
+      if (!ctx || !overlay || idx < 0 || idx >= ctx.count) return;
+      const pt = ctx.visible[idx];
+      const hx = ctx.xAt(idx);
+      state.chartHoverIdx = idx;
+      state.chartHoverKey = pt.key;
+      clearChildren(overlay);
+      overlay.appendChild(
+        svgEl('line', {
+          x1: hx,
+          x2: hx,
+          y1: ctx.PAD.top,
+          y2: ctx.baseY,
+          stroke: 'var(--st-ink-3)',
+          'stroke-opacity': '0.52'
+        })
+      );
+
+      const tt = ui.chartTip;
+      if (!tt) return;
+      clearChildren(tt);
+      tt.appendChild(createEl('div', 'ag-st-tt-head', fmtPointLabel(pt.key)));
+
+      if (ctx.isCache) {
+        const rv = ctx.rates[idx];
+        if (rv !== null) {
+          overlay.appendChild(
+            svgEl('circle', {
+              cx: hx,
+              cy: ctx.yAt(rv),
+              r: '3.8',
+              fill: 'var(--st-elevated)',
+              stroke: 'var(--st-accent)',
+              'stroke-width': '2'
+            })
+          );
+          const r1 = createEl('div', 'ag-st-tt-row');
+          const n1 = createEl('span', 'ag-st-tt-name');
+          const sw = createEl('span', 'ag-st-swatch');
+          sw.style.background = readCssVar('--st-accent', '#1A6AE8');
+          n1.appendChild(sw);
+          n1.appendChild(createEl('span', '', '命中率'));
+          r1.appendChild(n1);
+          r1.appendChild(createEl('b', '', rv.toFixed(1) + '%'));
+          tt.appendChild(r1);
+
+          const r2 = createEl('div', 'ag-st-tt-row');
+          r2.style.color = 'var(--st-ink-3)';
+          r2.appendChild(createEl('span', '', '缓存 / 输入'));
+          r2.appendChild(createEl('span', '', fmtTok(pt.cached) + ' / ' + fmtTok(pt.input)));
+          tt.appendChild(r2);
+        } else {
+          const emptyRow = createEl('div', '', '该时段无调用记录');
+          emptyRow.style.color = 'var(--st-ink-3)';
+          tt.appendChild(emptyRow);
+        }
+      } else {
+        for (let j = ctx.layers.length - 1; j >= 0; j--) {
+          const l = ctx.layers[j];
+          const v = l.values[idx] || 0;
+          if (v <= 0) continue;
+          overlay.appendChild(
+            svgEl('circle', {
+              cx: hx,
+              cy: ctx.yAt(l.tops[idx]),
+              r: '3.4',
+              fill: 'var(--st-elevated)',
+              stroke: l.color,
+              'stroke-width': '2'
+            })
+          );
+          const row = createEl('div', 'ag-st-tt-row');
+          const nameWrap = createEl('span', 'ag-st-tt-name');
+          const sw = createEl('span', 'ag-st-swatch');
+          sw.style.background = l.color;
+          nameWrap.appendChild(sw);
+          nameWrap.appendChild(createEl('span', '', l.label));
+          row.appendChild(nameWrap);
+          row.appendChild(createEl('b', '', fmtMetric(v, state.metric)));
+          tt.appendChild(row);
+        }
+        const sumBox = createEl('div', 'ag-st-tt-sum');
+        const s1 = createEl('div', 'ag-st-tt-row');
+        s1.appendChild(createEl('span', '', '合计'));
+        s1.appendChild(createEl('b', '', fmtMetric(ctx.totals[idx] || 0, state.metric)));
+        sumBox.appendChild(s1);
+
+        const s2 = createEl('div', 'ag-st-tt-row');
+        s2.style.fontSize = '11px';
+        s2.style.color = 'var(--st-ink-3)';
+        if (state.metric === 'tokens') {
+          s2.appendChild(createEl('span', '', '折合费用'));
+          s2.appendChild(createEl('span', '', fmtUsd(pt.usd)));
+        } else {
+          s2.appendChild(createEl('span', '', 'Tokens'));
+          s2.appendChild(createEl('span', '', fmtTok(pt.total)));
+        }
+        sumBox.appendChild(s2);
+        tt.appendChild(sumBox);
+      }
+
+      tt.style.left = '0px';
+      tt.style.top = '0px';
+      tt.hidden = false;
+      const wrapRect = ui.chartWrap.getBoundingClientRect();
+      const { vw, vh } = viewportSize();
+      const tipW = tt.offsetWidth || 228;
+      const tipH = tt.offsetHeight || 120;
+      const cursorX = wrapRect.left + hx;
+      const rawLeft = cursorX + 14 + tipW > vw - 12 ? cursorX - tipW - 14 : cursorX + 14;
+      const left = Math.max(12, Math.min(Math.max(12, vw - tipW - 12), rawLeft));
+      const top = Math.max(12, Math.min(Math.max(12, vh - tipH - 12), wrapRect.top + 8));
+      tt.style.left = Math.round(left) + 'px';
+      tt.style.top = Math.round(top) + 'px';
+    }
+
+    function ensureChartDom() {
+      if (!ui.chartEmptyEl) {
+        ui.chartEmptyEl = createEl('div', 'ag-st-chart-empty', '当前周期暂无用量记录');
+        ui.chartEmptyEl.hidden = true;
+        ui.chartWrap.appendChild(ui.chartEmptyEl);
+      }
+      if (!ui.chartSvg) {
+        const svg = svgEl('svg', { 'aria-hidden': 'true' });
+        const defs = svgEl('defs');
+        const scene = svgEl('g');
+        const overlay = svgEl('g');
+        svg.appendChild(defs);
+        svg.appendChild(scene);
+        svg.appendChild(overlay);
+        ui.chartWrap.appendChild(svg);
+        ui.chartSvg = svg;
+        ui.chartDefs = defs;
+        ui.chartScene = scene;
+        state.chartOverlay = overlay;
+      }
+      if (ui.chartBound) return;
+      ui.chartBound = true;
+
+      const idxFromEvent = (e) => {
+        const ctx = state.chartCtx;
+        if (!ctx || ctx.count <= 1) return 0;
+        const r = ui.chartWrap.getBoundingClientRect();
+        const ratio = (e.clientX - r.left - ctx.PAD.left) / ctx.iW;
+        return Math.max(0, Math.min(ctx.count - 1, Math.round(ratio * (ctx.count - 1))));
+      };
+
+      ui.chartWrap.addEventListener('pointerdown', (e) => {
+        const ctx = state.chartCtx;
+        if (!ctx || e.pointerType === 'touch' || e.button !== 0 || ctx.count < 4) return;
+        const idx = idxFromEvent(e);
+        state.chartDrag = { from: idx, to: idx };
+        state.chartDragging = true;
+        if (typeof ui.chartWrap.setPointerCapture === 'function') {
+          try { ui.chartWrap.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      });
+
+      ui.chartWrap.addEventListener('pointermove', (e) => {
+        const ctx = state.chartCtx;
+        if (!ctx || !state.chartOverlay) return;
+        const idx = idxFromEvent(e);
+        if (state.chartDrag) {
+          state.chartDrag.to = idx;
+          if (ui.chartTip) ui.chartTip.hidden = true;
+          clearChildren(state.chartOverlay);
+          const x1 = ctx.xAt(Math.min(state.chartDrag.from, state.chartDrag.to));
+          const x2 = ctx.xAt(Math.max(state.chartDrag.from, state.chartDrag.to));
+          state.chartOverlay.appendChild(
+            svgEl('rect', {
+              x: x1,
+              y: ctx.PAD.top,
+              width: Math.max(2, x2 - x1),
+              height: ctx.iH,
+              rx: '3',
+              fill: 'var(--st-accent)',
+              'fill-opacity': '0.14'
+            })
+          );
+          return;
+        }
+        paintChartHover(idx);
+      });
+
+      const finishDrag = (applyZoom) => {
+        const drag = state.chartDrag;
+        if (!drag) return;
+        const ctx = state.chartCtx;
+        const s = Math.min(drag.from, drag.to);
+        const eIdx = Math.max(drag.from, drag.to);
+        state.chartDrag = null;
+        state.chartDragging = false;
+        if (applyZoom && ctx && eIdx - s >= 2) {
+          const base = ctx.zoomStart || 0;
+          state.zoom = { key: ctx.periodKey, start: base + s, end: base + eIdx };
+          state.pendingRender = false;
+          render();
+        } else if (state.pendingRender) {
+          state.pendingRender = false;
+          render({ silent: true });
+        } else if (state.chartOverlay) {
+          clearChildren(state.chartOverlay);
+        }
+      };
+
+      ui.chartWrap.addEventListener('pointerup', () => finishDrag(true));
+      ui.chartWrap.addEventListener('pointercancel', () => finishDrag(false));
+
+      ui.chartWrap.addEventListener('pointerleave', () => {
+        if (!state.chartDrag) {
+          state.chartHoverKey = '';
+          state.chartHoverIdx = -1;
+          if (state.chartOverlay) clearChildren(state.chartOverlay);
+          if (ui.chartTip) ui.chartTip.hidden = true;
+        }
+      });
+
+      ui.chartWrap.addEventListener('dblclick', () => {
+        if (state.zoom) {
+          state.zoom = null;
+          render();
+        }
+      });
+    }
+
+    function renderTrendChart(series, models, hourly, periodKey, silent) {
       const activeZoom =
         state.zoom &&
         state.zoom.key === periodKey &&
@@ -733,21 +1027,21 @@
 
       if (activeZoom) {
         ui.zoomResetBtn.hidden = false;
-        ui.zoomResetBtn.textContent = '已放大 ' + visible.length + ' ' + (hourly ? '时' : '天') + ' ×';
+        setText(ui.zoomResetBtn, '已放大 ' + visible.length + ' ' + (hourly ? '时' : '天') + ' ×');
       } else {
         ui.zoomResetBtn.hidden = true;
       }
 
-      clearChildren(ui.legendList);
+      const legendSpecs = [];
       let layers = [];
 
       if (isCache) {
-        const span = createEl('span', 'ag-st-legend-btn');
-        const sw = createEl('span', 'ag-st-swatch');
-        sw.style.background = readCssVar('--st-accent', '#1A6AE8');
-        span.appendChild(sw);
-        span.appendChild(createEl('span', '', '缓存命中率'));
-        ui.legendList.appendChild(span);
+        legendSpecs.push({
+          key: 'cache',
+          label: '缓存命中率',
+          color: readCssVar('--st-accent', '#1A6AE8'),
+          interactive: false
+        });
       } else if (isType) {
         for (let i = 0; i < COMP_TYPES.length; i++) {
           const t = COMP_TYPES[i];
@@ -757,70 +1051,57 @@
             vals.push(visible[j][t.key] || 0);
           }
           layers.push({ key: t.key, label: t.label, color: col, values: vals });
-
-          const pill = createEl('span', 'ag-st-legend-btn');
-          const sw = createEl('span', 'ag-st-swatch');
-          sw.style.background = col;
-          pill.appendChild(sw);
-          pill.appendChild(createEl('span', '', t.label));
-          ui.legendList.appendChild(pill);
+          legendSpecs.push({
+            key: 'type:' + t.key,
+            label: t.label,
+            color: col,
+            interactive: false
+          });
         }
       } else {
-        let grand = 0;
-        for (let i = 0; i < models.length; i++) {
-          grand += state.metric === 'usd' ? models[i].usd : models[i].total;
+        const entries = models.slice(0, SERIES_COLOR_VARS.length).map((m) => ({ id: m.id, name: m.name, colorVar: m.colorVar, ids: [m.id] }));
+        const rest = models.slice(SERIES_COLOR_VARS.length);
+        if (rest.length > 0) {
+          entries.push({ id: '*', name: '其他 ' + rest.length + ' 个', colorVar: '--st-ink-3', ids: rest.map((m) => m.id) });
         }
-        const denom = grand || 1;
-        const shownLegend = models.slice(0, 6);
-        for (let i = 0; i < shownLegend.length; i++) {
-          const m = shownLegend[i];
+        const entryIds = entries.map((x) => x.id);
+        for (let i = 0; i < entries.length; i++) {
+          const m = entries[i];
           const col = readCssVar(m.colorVar, '#666');
           const hidden = Boolean(state.hiddenModels[m.id]);
-          const mv = state.metric === 'usd' ? m.usd : m.total;
-          const pct = Math.round((mv / denom) * 100);
-
-          const btn = createEl('button', 'ag-st-legend-btn' + (hidden ? ' is-dim' : ''));
-          btn.type = 'button';
-          btn.title = m.name;
-          btn.setAttribute('aria-pressed', hidden ? 'false' : 'true');
-          const sw = createEl('span', 'ag-st-swatch');
-          sw.style.background = hidden ? 'var(--st-track)' : col;
-          btn.appendChild(sw);
-          btn.appendChild(createEl('span', 'ag-st-legend-name', m.name));
-          const pctEl = createEl('span', '', pct + '%');
-          pctEl.style.color = 'var(--st-ink-3)';
-          btn.appendChild(pctEl);
-          btn.addEventListener('click', () => {
-            const visibleCount = shownLegend.filter((x) => !state.hiddenModels[x.id]).length;
-            if (state.hiddenModels[m.id]) {
-              delete state.hiddenModels[m.id];
-            } else if (visibleCount > 1) {
-              state.hiddenModels[m.id] = true;
-            }
-            render();
+          legendSpecs.push({
+            key: 'model:' + m.id,
+            modelId: m.id,
+            entryIds,
+            label: m.name,
+            color: hidden ? 'var(--st-track)' : col,
+            hidden,
+            interactive: true
           });
-          ui.legendList.appendChild(btn);
-
           if (!hidden) {
-            const vals = [];
-            for (let j = 0; j < visible.length; j++) {
-              vals.push(metricValOf(visible[j].byModel[m.id], state.metric) || 0);
-            }
+            const vals = visible.map((pt) => m.ids.reduce((sum, id) => sum + (metricValOf(pt.byModel[id], state.metric) || 0), 0));
             layers.push({ key: m.id, label: m.name, color: col, values: vals });
           }
         }
       }
+      syncLegendItems(legendSpecs);
+      ensureChartDom();
 
       if (visible.length === 0) {
         state.drawnChartSize = '';
-        state.chartOverlay = null;
+        state.chartCtx = null;
+        state.chartHoverKey = '';
+        state.chartHoverIdx = -1;
+        if (state.chartOverlay) clearChildren(state.chartOverlay);
         if (ui.chartTip) ui.chartTip.hidden = true;
-        clearChildren(ui.chartWrap);
-        clearChildren(ui.chartAvg);
-        clearChildren(ui.chartPeak);
-        ui.chartWrap.appendChild(createEl('div', 'ag-st-chart-empty', '当前周期暂无用量记录'));
+        if (ui.chartSvg) ui.chartSvg.style.display = 'none';
+        if (ui.chartEmptyEl) ui.chartEmptyEl.hidden = false;
+        setChartAvg('', '');
         return;
       }
+
+      if (ui.chartEmptyEl) ui.chartEmptyEl.hidden = true;
+      if (ui.chartSvg) ui.chartSvg.style.display = '';
 
       const rectW = ui.chartWrap.clientWidth;
       const rectH = ui.chartWrap.clientHeight;
@@ -832,27 +1113,23 @@
         return;
       }
       state.drawnChartSize = W + 'x' + H;
-      clearChildren(ui.chartWrap);
-      const PAD = { left: 4, right: 54, top: 22, bottom: 22 };
+      const PAD = { left: 2, right: 48, top: 24, bottom: 24 };
       const iW = Math.max(1, W - PAD.left - PAD.right);
       const iH = Math.max(1, H - PAD.top - PAD.bottom);
       const baseY = PAD.top + iH;
       const count = visible.length;
       const xAt = (idx) => PAD.left + (count <= 1 ? iW / 2 : (idx * iW) / (count - 1));
 
-      const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true' });
-      const defs = svgEl('defs');
+      ui.chartSvg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      const defs = ui.chartDefs;
+      const scene = ui.chartScene;
+      clearChildren(defs);
+      clearChildren(scene);
 
       const gAccent = svgEl('linearGradient', { id: 'ag-stats-grad-accent', x1: '0', y1: '0', x2: '0', y2: '1' });
       gAccent.appendChild(svgEl('stop', { offset: '0%', 'stop-color': 'var(--st-accent)', 'stop-opacity': '0.20' }));
       gAccent.appendChild(svgEl('stop', { offset: '100%', 'stop-color': 'var(--st-accent)', 'stop-opacity': '0' }));
       defs.appendChild(gAccent);
-
-      const gWash = svgEl('linearGradient', { id: 'ag-stats-grad-wash', x1: '0', y1: '0', x2: '0', y2: '1' });
-      gWash.appendChild(svgEl('stop', { offset: '0%', 'stop-color': 'var(--st-ink)', 'stop-opacity': '0.09' }));
-      gWash.appendChild(svgEl('stop', { offset: '100%', 'stop-color': 'var(--st-ink)', 'stop-opacity': '0' }));
-      defs.appendChild(gWash);
-      svg.appendChild(defs);
 
       let yAt;
       let totals = [];
@@ -876,8 +1153,8 @@
         for (let i = 0; i <= 4; i++) {
           const tv = floor + ((100 - floor) * i) / 4;
           const y = yAt(tv);
-          svg.appendChild(svgEl('line', { x1: PAD.left, x2: W - PAD.right, y1: y, y2: y, stroke: 'var(--st-hairline)' }));
-          svg.appendChild(svgEl('text', { x: W - PAD.right + 8, y: y + 3.5, class: 'ag-st-axis-lbl' }, Math.round(tv) + '%'));
+          scene.appendChild(svgEl('line', { x1: PAD.left, x2: W - PAD.right, y1: y, y2: y, stroke: 'var(--st-hairline)' }));
+          scene.appendChild(svgEl('text', { x: W - PAD.right + 8, y: y + 3.5, class: 'ag-st-axis-lbl' }, Math.round(tv) + '%'));
         }
 
         for (let i = 0; i < activePts.length; i++) {
@@ -888,7 +1165,7 @@
         const accentCol = readCssVar('--st-accent', '#1A6AE8');
         if (activePts.length >= 2) {
           const fullLine = monotonePath(activePts);
-          svg.appendChild(
+          scene.appendChild(
             svgEl('path', {
               d:
                 fullLine +
@@ -914,7 +1191,7 @@
           if (runs.length === 0 || p.idx !== runs[runs.length - 1][runs[runs.length - 1].length - 1].idx + 1) {
             if (runs.length > 0) {
               const prevEnd = runs[runs.length - 1][runs[runs.length - 1].length - 1];
-              svg.appendChild(
+              scene.appendChild(
                 svgEl('line', {
                   x1: prevEnd.x,
                   y1: prevEnd.y,
@@ -937,7 +1214,7 @@
         for (let r = 0; r < runs.length; r++) {
           const run = runs[r];
           if (run.length >= 2) {
-            svg.appendChild(
+            scene.appendChild(
               svgEl('path', {
                 d: monotonePath(run),
                 fill: 'none',
@@ -954,7 +1231,7 @@
           const run = runs[r];
           if (run.length === 1 || showAllDots) {
             for (let k = 0; k < run.length; k++) {
-              svg.appendChild(
+              scene.appendChild(
                 svgEl('circle', {
                   cx: run[k].x,
                   cy: run[k].y,
@@ -969,7 +1246,7 @@
         }
         const avgRate = present.length ? present.reduce((a, b) => a + b, 0) / present.length : 0;
         if (avgRate > 0) {
-          svg.appendChild(
+          scene.appendChild(
             svgEl('line', {
               x1: PAD.left,
               x2: W - PAD.right,
@@ -981,20 +1258,19 @@
             })
           );
         }
-        clearChildren(ui.chartAvg);
-        ui.chartAvg.appendChild(createEl('span', '', '区间均值 '));
-        ui.chartAvg.appendChild(createEl('b', '', avgRate.toFixed(1) + '%'));
-        clearChildren(ui.chartPeak);
+        setChartAvg('区间均值 ', avgRate.toFixed(1) + '%');
       } else {
         let maxVal = 0;
         let sumVal = 0;
+        totals = new Array(count).fill(0);
+        for (let j = 0; j < layers.length; j++) {
+          layers[j].floor = totals;
+          layers[j].tops = totals = totals.map((v, i) => v + (layers[j].values[i] || 0));
+        }
         for (let i = 0; i < count; i++) {
-          let t = 0;
-          for (let j = 0; j < layers.length; j++) t += layers[j].values[i] || 0;
-          totals.push(t);
-          sumVal += t;
-          if (t > maxVal) {
-            maxVal = t;
+          sumVal += totals[i];
+          if (totals[i] > maxVal) {
+            maxVal = totals[i];
             peakIdx = i;
           }
         }
@@ -1005,68 +1281,37 @@
           const tv = step * i;
           const y = yAt(tv);
           const lbl = tv === 0 ? '0' : state.metric === 'tokens' ? fmtTok(tv) : fmtUsd(tv);
-          svg.appendChild(svgEl('line', { x1: PAD.left, x2: W - PAD.right, y1: y, y2: y, stroke: 'var(--st-hairline)' }));
-          svg.appendChild(svgEl('text', { x: W - PAD.right + 8, y: y + 3.5, class: 'ag-st-axis-lbl' }, lbl));
+          scene.appendChild(svgEl('line', { x1: PAD.left, x2: W - PAD.right, y1: y, y2: y, stroke: 'var(--st-hairline)' }));
+          scene.appendChild(svgEl('text', { x: W - PAD.right + 8, y: y + 3.5, class: 'ag-st-axis-lbl' }, lbl));
         }
 
-        const totalPts = [];
-        for (let i = 0; i < count; i++) totalPts.push({ x: xAt(i), y: yAt(totals[i]) });
-        if (totalPts.length >= 2) {
-          const tLine = monotonePath(totalPts);
-          svg.appendChild(
-            svgEl('path', {
-              d:
-                tLine +
-                'L' +
-                totalPts[totalPts.length - 1].x.toFixed(1) +
-                ',' +
-                baseY.toFixed(1) +
-                'L' +
-                totalPts[0].x.toFixed(1) +
-                ',' +
-                baseY.toFixed(1) +
-                'Z',
-              fill: 'url(#ag-stats-grad-wash)',
-              opacity: '1'
-            })
-          );
-          if (layers.length > 1) {
-            svg.appendChild(
-              svgEl('path', {
-                d: tLine,
-                fill: 'none',
-                stroke: 'var(--st-ink)',
-                'stroke-width': '1.2',
-                'stroke-dasharray': '2 3',
-                opacity: '0.28'
-              })
-            );
-          }
-        }
-
-        for (let j = 0; j < layers.length; j++) {
+        // The outline of the pile is the total. Layers go in from the top, so a lower edge covers the empty ones resting on it.
+        const edge = (vals) => vals.map((v, i) => ({ x: xAt(i), y: yAt(v) }));
+        for (let j = layers.length - 1; j >= 0; j--) {
           const l = layers[j];
-          const pts = [];
-          for (let i = 0; i < count; i++) pts.push({ x: xAt(i), y: yAt(l.values[i] || 0) });
-          if (pts.length === 1) {
-            svg.appendChild(svgEl('circle', { cx: pts[0].x, cy: pts[0].y, r: '3.2', fill: l.color, opacity: '0.92' }));
-          } else {
-            svg.appendChild(
-              svgEl('path', {
-                d: monotonePath(pts),
-                fill: 'none',
-                stroke: l.color,
-                'stroke-width': '1.75',
-                'stroke-linecap': 'round',
-                opacity: '0.92'
-              })
-            );
+          if (count === 1) {
+            const h = yAt(l.floor[0]) - yAt(l.tops[0]);
+            if (h > 0) {
+              scene.appendChild(svgEl('rect', { x: xAt(0) - 22, y: yAt(l.tops[0]), width: 44, height: Math.max(1, h - 2), rx: 3, fill: l.color }));
+            }
+            continue;
           }
+          const grad = svgEl('linearGradient', { id: 'ag-stats-layer-' + j, gradientUnits: 'userSpaceOnUse', x1: 0, y1: PAD.top, x2: 0, y2: baseY });
+          grad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': l.color, 'stop-opacity': '0.42' }));
+          grad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': l.color, 'stop-opacity': '0.14' }));
+          defs.appendChild(grad);
+          const line = monotonePath(edge(l.tops));
+          scene.appendChild(
+            svgEl('path', { d: line + 'L' + monotonePath(edge(l.floor).reverse()).slice(1) + 'Z', fill: 'url(#ag-stats-layer-' + j + ')' })
+          );
+          scene.appendChild(
+            svgEl('path', { d: line, fill: 'none', stroke: l.color, 'stroke-width': '1.75', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
+          );
         }
 
         const avgVal = count > 0 ? sumVal / count : 0;
         if (avgVal > 0) {
-          svg.appendChild(
+          scene.appendChild(
             svgEl('line', {
               x1: PAD.left,
               x2: W - PAD.right,
@@ -1082,25 +1327,17 @@
         if (maxVal > 0 && peakIdx >= 0) {
           const px = xAt(peakIdx);
           const py = yAt(maxVal);
-          const anchor = px > W - PAD.right - 48 ? 'end' : px < 48 ? 'start' : 'middle';
-          svg.appendChild(svgEl('circle', { cx: px, cy: py, r: '7', fill: 'var(--st-accent)', 'fill-opacity': '0.14' }));
-          svg.appendChild(
-            svgEl('circle', { cx: px, cy: py, r: '3.2', fill: 'var(--st-elevated)', stroke: 'var(--st-accent)', 'stroke-width': '1.8' })
+          const anchor = px > W - PAD.right - 72 ? 'end' : px < 72 ? 'start' : 'middle';
+          scene.appendChild(
+            svgEl('circle', { cx: px, cy: py, r: '3.6', fill: 'var(--st-elevated)', stroke: 'var(--st-ink)', 'stroke-width': '1.8' })
           );
-          svg.appendChild(
-            svgEl('text', { x: px, y: py - 10, 'text-anchor': anchor, class: 'ag-st-peak-lbl' }, fmtMetric(maxVal, state.metric))
-          );
+          const mark = svgEl('text', { x: px, y: py - 11, 'text-anchor': anchor, class: 'ag-st-peak-lbl' });
+          mark.appendChild(svgEl('tspan', { class: 'ag-st-axis-lbl' }, fmtPointLabel(visible[peakIdx].key) + '  '));
+          mark.appendChild(svgEl('tspan', {}, fmtMetric(maxVal, state.metric)));
+          scene.appendChild(mark);
         }
 
-        clearChildren(ui.chartAvg);
-        ui.chartAvg.appendChild(createEl('span', '', (hourly ? '时均 ' : '日均 ')));
-        ui.chartAvg.appendChild(createEl('b', '', fmtMetric(avgVal, state.metric)));
-
-        clearChildren(ui.chartPeak);
-        if (peakIdx >= 0 && maxVal > 0) {
-          ui.chartPeak.appendChild(createEl('span', '', '峰值 '));
-          ui.chartPeak.appendChild(createEl('b', '', fmtPointLabel(visible[peakIdx].key)));
-        }
+        setChartAvg(hourly ? '时均 ' : '日均 ', fmtMetric(avgVal, state.metric));
       }
 
       const tickCount = Math.min(count, Math.max(2, Math.floor(iW / 86)));
@@ -1110,381 +1347,290 @@
         if (usedTick[idx]) continue;
         usedTick[idx] = true;
         const anchor = count === 1 ? 'middle' : idx === 0 ? 'start' : idx === count - 1 ? 'end' : 'middle';
-        svg.appendChild(
+        scene.appendChild(
           svgEl('text', { x: xAt(idx), y: H - 5, 'text-anchor': anchor, class: 'ag-st-axis-lbl' }, fmtShortKey(visible[idx].key))
         );
       }
 
-      const overlay = svgEl('g');
-      svg.appendChild(overlay);
-      state.chartOverlay = overlay;
-      ui.chartWrap.appendChild(svg);
-      const tt = ui.chartTip;
-      if (tt) tt.hidden = true;
-
-      let drag = null;
-      const idxFromEvent = (e) => {
-        const r = ui.chartWrap.getBoundingClientRect();
-        if (count <= 1) return 0;
-        const ratio = (e.clientX - r.left - PAD.left) / iW;
-        return Math.max(0, Math.min(count - 1, Math.round(ratio * (count - 1))));
+      state.chartCtx = {
+        visible,
+        count,
+        PAD,
+        iW,
+        iH,
+        baseY,
+        xAt,
+        yAt,
+        isCache,
+        rates,
+        layers,
+        totals,
+        periodKey,
+        zoomStart: activeZoom ? activeZoom.start : 0
       };
 
-      ui.chartWrap.onpointerdown = (e) => {
-        if (e.pointerType === 'touch' || e.button !== 0 || count < 4) return;
-        const idx = idxFromEvent(e);
-        drag = { from: idx, to: idx };
-        state.chartDragging = true;
-        if (typeof ui.chartWrap.setPointerCapture === 'function') {
-          try { ui.chartWrap.setPointerCapture(e.pointerId); } catch (err) {}
+      if (silent && !state.chartDrag && ui.chartTip && !ui.chartTip.hidden) {
+        let nextIdx = -1;
+        if (state.chartHoverKey) {
+          for (let i = 0; i < count; i++) {
+            if (visible[i].key === state.chartHoverKey) {
+              nextIdx = i;
+              break;
+            }
+          }
         }
-      };
-
-      ui.chartWrap.onpointermove = (e) => {
-        const idx = idxFromEvent(e);
-        const hx = xAt(idx);
-        clearChildren(overlay);
-        if (drag) {
-          drag.to = idx;
-          if (tt) tt.hidden = true;
-          const x1 = xAt(Math.min(drag.from, drag.to));
-          const x2 = xAt(Math.max(drag.from, drag.to));
-          overlay.appendChild(
-            svgEl('rect', {
-              x: x1,
-              y: PAD.top,
-              width: Math.max(2, x2 - x1),
-              height: iH,
-              rx: '3',
-              fill: 'var(--st-accent)',
-              'fill-opacity': '0.14'
-            })
-          );
+        if (nextIdx < 0 && state.chartHoverIdx >= 0) {
+          nextIdx = Math.min(count - 1, state.chartHoverIdx);
+        }
+        if (nextIdx >= 0) {
+          paintChartHover(nextIdx);
           return;
         }
-
-        const pt = visible[idx];
-        overlay.appendChild(
-          svgEl('line', {
-            x1: hx,
-            x2: hx,
-            y1: PAD.top,
-            y2: baseY,
-            stroke: 'var(--st-ink-3)',
-            'stroke-opacity': '0.52'
-          })
-        );
-
-        if (!tt) return;
-        clearChildren(tt);
-        tt.appendChild(createEl('div', 'ag-st-tt-head', fmtPointLabel(pt.key)));
-
-        if (isCache) {
-          const rv = rates[idx];
-          if (rv !== null) {
-            overlay.appendChild(
-              svgEl('circle', {
-                cx: hx,
-                cy: yAt(rv),
-                r: '3.8',
-                fill: 'var(--st-elevated)',
-                stroke: 'var(--st-accent)',
-                'stroke-width': '2'
-              })
-            );
-            const r1 = createEl('div', 'ag-st-tt-row');
-            const n1 = createEl('span', 'ag-st-tt-name');
-            const sw = createEl('span', 'ag-st-swatch');
-            sw.style.background = readCssVar('--st-accent', '#1A6AE8');
-            n1.appendChild(sw);
-            n1.appendChild(createEl('span', '', '命中率'));
-            r1.appendChild(n1);
-            r1.appendChild(createEl('b', '', rv.toFixed(1) + '%'));
-            tt.appendChild(r1);
-
-            const r2 = createEl('div', 'ag-st-tt-row');
-            r2.style.color = 'var(--st-ink-3)';
-            r2.appendChild(createEl('span', '', '缓存 / 输入'));
-            r2.appendChild(createEl('span', '', fmtTok(pt.cached) + ' / ' + fmtTok(pt.input)));
-            tt.appendChild(r2);
-          } else {
-            const emptyRow = createEl('div', '', '该时段无调用记录');
-            emptyRow.style.color = 'var(--st-ink-3)';
-            tt.appendChild(emptyRow);
-          }
-        } else {
-          for (let j = 0; j < layers.length; j++) {
-            const l = layers[j];
-            const v = l.values[idx] || 0;
-            if (v <= 0) continue;
-            overlay.appendChild(
-              svgEl('circle', {
-                cx: hx,
-                cy: yAt(v),
-                r: '3.4',
-                fill: 'var(--st-elevated)',
-                stroke: l.color,
-                'stroke-width': '2'
-              })
-            );
-            const row = createEl('div', 'ag-st-tt-row');
-            const nameWrap = createEl('span', 'ag-st-tt-name');
-            const sw = createEl('span', 'ag-st-swatch');
-            sw.style.background = l.color;
-            nameWrap.appendChild(sw);
-            nameWrap.appendChild(createEl('span', '', l.label));
-            row.appendChild(nameWrap);
-            row.appendChild(createEl('b', '', fmtMetric(v, state.metric)));
-            tt.appendChild(row);
-          }
-          const sumBox = createEl('div', 'ag-st-tt-sum');
-          const s1 = createEl('div', 'ag-st-tt-row');
-          s1.appendChild(createEl('span', '', '合计'));
-          s1.appendChild(createEl('b', '', fmtMetric(totals[idx] || 0, state.metric)));
-          sumBox.appendChild(s1);
-
-          const s2 = createEl('div', 'ag-st-tt-row');
-          s2.style.fontSize = '11px';
-          s2.style.color = 'var(--st-ink-3)';
-          if (state.metric === 'tokens') {
-            s2.appendChild(createEl('span', '', '折合费用'));
-            s2.appendChild(createEl('span', '', fmtUsd(pt.usd)));
-          } else {
-            s2.appendChild(createEl('span', '', 'Tokens'));
-            s2.appendChild(createEl('span', '', fmtTok(pt.total)));
-          }
-          sumBox.appendChild(s2);
-          tt.appendChild(sumBox);
-        }
-
-        tt.style.left = '0px';
-        tt.style.top = '0px';
-        tt.hidden = false;
-        const wrapRect = ui.chartWrap.getBoundingClientRect();
-        const { vw, vh } = viewportSize();
-        const tipW = tt.offsetWidth || 228;
-        const tipH = tt.offsetHeight || 120;
-        const cursorX = wrapRect.left + hx;
-        const rawLeft = cursorX + 14 + tipW > vw - 12 ? cursorX - tipW - 14 : cursorX + 14;
-        const left = Math.max(12, Math.min(Math.max(12, vw - tipW - 12), rawLeft));
-        const top = Math.max(12, Math.min(Math.max(12, vh - tipH - 12), wrapRect.top + 8));
-        tt.style.left = Math.round(left) + 'px';
-        tt.style.top = Math.round(top) + 'px';
-      };
-
-      const finishDrag = (applyZoom) => {
-        if (!drag) return;
-        const s = Math.min(drag.from, drag.to);
-        const eIdx = Math.max(drag.from, drag.to);
-        drag = null;
-        state.chartDragging = false;
-        if (applyZoom && eIdx - s >= 2) {
-          const base = activeZoom ? activeZoom.start : 0;
-          state.zoom = { key: periodKey, start: base + s, end: base + eIdx };
-          state.pendingRender = false;
-          render();
-        } else if (state.pendingRender) {
-          state.pendingRender = false;
-          render();
-        } else {
-          clearChildren(overlay);
-        }
-      };
-
-      ui.chartWrap.onpointerup = () => finishDrag(true);
-      ui.chartWrap.onpointercancel = () => finishDrag(false);
-
-      ui.chartWrap.onpointerleave = () => {
-        if (!drag) {
-          clearChildren(overlay);
-          if (tt) tt.hidden = true;
-        }
-      };
-
-      ui.chartWrap.ondblclick = () => {
-        if (state.zoom) {
-          state.zoom = null;
-          render();
-        }
-      };
+      }
+      if (!state.chartDrag) {
+        if (state.chartOverlay) clearChildren(state.chartOverlay);
+        if (ui.chartTip) ui.chartTip.hidden = true;
+      }
     }
 
-    function renderInsights(totals, models, visible, hourly) {
-      clearChildren(ui.insightsEl);
-      if (totals.total <= 0) {
-        ui.insightsEl.hidden = true;
-        return;
+    function renderModels(models, silent) {
+      if (!ui.modelAsideText) {
+        clearChildren(ui.modelAside);
+        ui.modelAsideText = createEl('span', '', '');
+        ui.modelAside.appendChild(ui.modelAsideText);
       }
-      ui.insightsEl.hidden = false;
-
-      const pills = [];
-      if (models.length > 0) {
-        const top = models[0];
-        const pct = Math.round((top.total / (totals.total || 1)) * 1000) / 10;
-        const p1 = createEl('div', 'ag-st-insight');
-        p1.appendChild(createEl('span', '', '主力模型 '));
-        p1.appendChild(createEl('b', '', top.name));
-        p1.appendChild(createEl('span', '', ' · 占 '));
-        p1.appendChild(createEl('b', '', pct + '%'));
-        pills.push(p1);
-      }
-
-      const p2 = createEl('div', 'ag-st-insight');
-      p2.appendChild(createEl('span', '', '缓存命中率 '));
-      p2.appendChild(createEl('b', '', totals.cacheRate.toFixed(1) + '%'));
-      p2.appendChild(createEl('span', '', ' · 缓存读 '));
-      p2.appendChild(createEl('b', '', fmtTok(totals.cached)));
-      pills.push(p2);
-
-      let peak = null;
-      for (let i = 0; i < visible.length; i++) {
-        if (visible[i].total > 0 && (!peak || visible[i].total > peak.total)) peak = visible[i];
-      }
-      if (peak) {
-        const p3 = createEl('div', 'ag-st-insight');
-        p3.appendChild(createEl('span', '', '峰值' + (hourly ? '时段 ' : '日 ')));
-        p3.appendChild(createEl('b', '', fmtPointLabel(peak.key)));
-        p3.appendChild(createEl('span', '', ' · '));
-        p3.appendChild(createEl('b', '', fmtTok(peak.total)));
-        pills.push(p3);
-      }
-
-      for (let i = 0; i < pills.length; i++) ui.insightsEl.appendChild(pills[i]);
-    }
-
-    function renderModels(models) {
-      clearChildren(ui.modelAside);
-      clearChildren(ui.modelList);
-      if (ui.modelTip) ui.modelTip.hidden = true;
-
-      ui.modelAside.appendChild(createEl('span', '', models.length + ' 个模型'));
+      setText(ui.modelAsideText, models.length + ' 个');
 
       if (models.length === 0) {
-        ui.modelList.appendChild(createEl('div', 'ag-st-empty-row', '当前周期暂无模型消耗'));
+        for (const id in ui.modelRowsById) {
+          const old = ui.modelRowsById[id];
+          if (old && old.li.parentNode) old.li.parentNode.removeChild(old.li);
+          delete ui.modelRowsById[id];
+        }
+        state.activeTipModelId = '';
+        if (ui.modelTip) ui.modelTip.hidden = true;
+        if (!ui.modelEmptyEl) {
+          ui.modelEmptyEl = createEl('div', 'ag-st-empty-row', '当前周期暂无模型消耗');
+        }
+        if (!ui.modelEmptyEl.parentNode) {
+          ui.modelList.appendChild(ui.modelEmptyEl);
+        }
         return;
       }
 
-      const byUsd = state.metric === 'usd';
-      let maxV = 1;
-      for (let i = 0; i < models.length; i++) {
-        const mv = byUsd ? models[i].usd : models[i].total;
-        if (mv > maxV) maxV = mv;
+      if (ui.modelEmptyEl && ui.modelEmptyEl.parentNode) {
+        ui.modelEmptyEl.parentNode.removeChild(ui.modelEmptyEl);
       }
 
-      const shown = models.slice(0, 8);
-      for (let i = 0; i < shown.length; i++) {
-        const m = shown[i];
+      const prevScrollTop = ui.modelList.scrollTop;
+      const byUsd = state.metric === 'usd';
+      const valOf = (m) => (byUsd ? m.usd : m.total);
+      const grand = models.reduce((sum, m) => sum + valOf(m), 0) || 1;
+      const maxV = valOf(models[0]) || 1;
+      const keep = Object.create(null);
+
+      for (let i = 0; i < models.length; i++) {
+        const m = models[i];
+        keep[m.id] = true;
         const col = readCssVar(m.colorVar, '#666');
-        const mv = byUsd ? m.usd : m.total;
-        const pctW = Math.max(3, (mv / maxV) * 100);
         const hit = m.input > 0 ? Math.round((m.cached / m.input) * 100) : 0;
-        const perM = m.total > 0 && m.usd > 0 ? (m.usd / m.total) * 1e6 : 0;
+        const share = (valOf(m) / grand) * 100;
 
-        const li = createEl('li', 'ag-st-model-item');
-        const rowEl = createEl('div', 'ag-st-model-row');
-        rowEl.tabIndex = 0;
+        let rec = ui.modelRowsById[m.id];
+        if (!rec) {
+          const li = createEl('li', 'ag-st-model-item');
+          const rowEl = createEl('div', 'ag-st-model-row');
+          rowEl.tabIndex = 0;
 
-        rowEl.appendChild(createEl('span', 'ag-st-model-rank', String(i + 1)));
+          const head = createEl('div', 'ag-st-model-line');
+          const sw = createEl('span', 'ag-st-swatch');
+          const nameEl = createEl('span', 'ag-st-model-name', '');
+          const hitEl = createEl('span', 'ag-st-model-hit', '');
+          const headValEl = createEl('b', 'ag-st-model-val', '');
+          head.appendChild(sw);
+          head.appendChild(nameEl);
+          head.appendChild(hitEl);
+          head.appendChild(headValEl);
+          rowEl.appendChild(head);
 
-        const main = createEl('span', 'ag-st-model-main');
-        const head = createEl('span', 'ag-st-model-head');
-        const sw = createEl('span', 'ag-st-swatch');
-        sw.style.background = col;
-        head.appendChild(sw);
-        head.appendChild(createEl('span', 'ag-st-model-name', m.name));
-        head.appendChild(createEl('span', 'ag-st-model-hit', '命中 ' + hit + '%'));
-        main.appendChild(head);
+          const track = createEl('div', 'ag-st-model-track');
+          const fillEl = createEl('div', 'ag-st-model-fill');
+          track.appendChild(fillEl);
+          rowEl.appendChild(track);
 
-        const track = createEl('span', 'ag-st-model-track');
-        const fill = createEl('span', 'ag-st-model-fill');
-        fill.style.width = pctW.toFixed(1) + '%';
-        fill.style.background = col;
-        track.appendChild(fill);
-        main.appendChild(track);
-        rowEl.appendChild(main);
+          const foot = createEl('div', 'ag-st-model-line is-sub');
+          const subLeftEl = createEl('span', '', '');
+          const subValEl = createEl('span', 'ag-st-model-val', '');
+          foot.appendChild(subLeftEl);
+          foot.appendChild(subValEl);
+          rowEl.appendChild(foot);
 
-        rowEl.appendChild(buildSparkline(m.spark, col));
+          rec = { li, rowEl, sw, nameEl, hitEl, headValEl, fillEl, subLeftEl, subValEl, model: m, col };
+          const openTip = () => {
+            state.activeTipModelId = rec.model.id;
+            showModelTip(rec.model, rec.col, rec.rowEl);
+          };
+          const closeTip = () => {
+            if (state.activeTipModelId === rec.model.id) state.activeTipModelId = '';
+            if (ui.modelTip) ui.modelTip.hidden = true;
+          };
+          rowEl.addEventListener('mouseenter', openTip);
+          rowEl.addEventListener('mouseleave', closeTip);
+          rowEl.addEventListener('focus', openTip);
+          rowEl.addEventListener('blur', closeTip);
 
-        const nums = createEl('span', 'ag-st-model-nums');
-        nums.appendChild(createEl('div', 'ag-st-model-primary', byUsd ? fmtUsd(m.usd) : fmtTok(m.total)));
-        const secText = (byUsd ? fmtTok(m.total) : fmtUsd(m.usd)) + (perM > 0 ? ' · ' + fmtUsd(perM) + '/M' : '');
-        nums.appendChild(createEl('div', 'ag-st-model-secondary', secText));
-        rowEl.appendChild(nums);
+          li.appendChild(rowEl);
+          ui.modelRowsById[m.id] = rec;
+        }
 
-        rowEl.addEventListener('mouseenter', (ev) => showModelTip(m, col, ev.currentTarget));
-        rowEl.addEventListener('mouseleave', () => { if (ui.modelTip) ui.modelTip.hidden = true; });
-        rowEl.addEventListener('focus', (ev) => showModelTip(m, col, ev.currentTarget));
-        rowEl.addEventListener('blur', () => { if (ui.modelTip) ui.modelTip.hidden = true; });
+        rec.model = m;
+        rec.col = col;
+        rec.sw.style.background = col;
+        setText(rec.nameEl, m.name);
+        setText(rec.hitEl, '命中 ' + hit + '%');
+        setText(rec.headValEl, byUsd ? fmtUsd(m.usd) : fmtTok(m.total));
+        rec.fillEl.style.width = Math.max(2, (valOf(m) / maxV) * 100).toFixed(1) + '%';
+        rec.fillEl.style.background = col;
+        const perM = m.total > 0 && m.usd > 0 ? ' · ' + fmtUsd((m.usd / m.total) * 1e6) + '/M' : '';
+        setText(rec.subLeftEl, (byUsd ? fmtTok(m.total) : fmtUsd(m.usd)) + perM);
+        setText(rec.subValEl, (share > 0 && share < 1 ? '<1' : Math.round(share)) + '%');
 
-        li.appendChild(rowEl);
-        ui.modelList.appendChild(li);
+        if (ui.modelList.children[i] !== rec.li) {
+          ui.modelList.insertBefore(rec.li, ui.modelList.children[i] || null);
+        }
+      }
+
+      for (const id in ui.modelRowsById) {
+        if (!keep[id]) {
+          const old = ui.modelRowsById[id];
+          if (old && old.li.parentNode) old.li.parentNode.removeChild(old.li);
+          delete ui.modelRowsById[id];
+          if (state.activeTipModelId === id) {
+            state.activeTipModelId = '';
+            if (ui.modelTip) ui.modelTip.hidden = true;
+          }
+        }
+      }
+
+      if (ui.modelList.scrollTop !== prevScrollTop) {
+        ui.modelList.scrollTop = prevScrollTop;
+      }
+
+      if (silent && ui.modelTip && !ui.modelTip.hidden && state.activeTipModelId) {
+        const activeRec = ui.modelRowsById[state.activeTipModelId];
+        if (activeRec) showModelTip(activeRec.model, activeRec.col, activeRec.rowEl);
+        else ui.modelTip.hidden = true;
+      } else if (!silent && ui.modelTip) {
+        ui.modelTip.hidden = true;
+      }
+    }
+
+    // A row of plain figures: [label, value, unit]
+    function renderFigs(box, figs) {
+      let slots = box.__agFigSlots;
+      if (!slots || slots.length !== figs.length) {
+        clearChildren(box);
+        slots = [];
+        for (let i = 0; i < figs.length; i++) {
+          const fig = createEl('div', 'ag-st-fig');
+          const labelEl = createEl('span', 'ag-st-fig-label', '');
+          const valEl = createEl('span', 'ag-st-fig-val');
+          const numNode = document.createTextNode('');
+          const unitEl = createEl('small', '', '');
+          unitEl.hidden = true;
+          valEl.appendChild(numNode);
+          valEl.appendChild(unitEl);
+          fig.appendChild(labelEl);
+          fig.appendChild(valEl);
+          box.appendChild(fig);
+          slots.push({ labelEl, numNode, unitEl });
+        }
+        box.__agFigSlots = slots;
+      }
+      for (let i = 0; i < figs.length; i++) {
+        const s = slots[i];
+        setText(s.labelEl, figs[i][0]);
+        const vStr = String(figs[i][1]);
+        if (s.numNode.nodeValue !== vStr) s.numNode.nodeValue = vStr;
+        const unit = figs[i][2] ? String(figs[i][2]) : '';
+        s.unitEl.hidden = !unit;
+        if (unit) setText(s.unitEl, unit);
       }
     }
 
     function renderComposition(totals, retained) {
-      clearChildren(ui.compBar);
-      clearChildren(ui.compTiles);
+      if (!ui.compItems) {
+        clearChildren(ui.compBar);
+        clearChildren(ui.compList);
+        ui.compItems = [];
+        for (let i = 0; i < COMP_TYPES.length; i++) {
+          const t = COMP_TYPES[i];
+          const seg = createEl('div', 'ag-st-comp-seg');
+          ui.compBar.appendChild(seg);
+
+          const row = createEl('div', 'ag-st-comp-row');
+          const sw = createEl('span', 'ag-st-swatch');
+          const lblEl = createEl('span', '', t.label);
+          const valEl = createEl('b', '', '');
+          const pctEl = createEl('span', 'ag-st-comp-pct', '');
+          row.appendChild(sw);
+          row.appendChild(lblEl);
+          row.appendChild(valEl);
+          row.appendChild(pctEl);
+          ui.compList.appendChild(row);
+          ui.compItems.push({ seg, row, sw, valEl, pctEl });
+        }
+      }
+
       const tot = totals.total || 1;
       for (let i = 0; i < COMP_TYPES.length; i++) {
         const t = COMP_TYPES[i];
+        const item = ui.compItems[i];
         const val = totals[t.key] || 0;
         const pct = (val / tot) * 100;
         const col = readCssVar(t.colorVar, '#666');
 
         if (val > 0) {
-          const seg = createEl('div', 'ag-st-comp-seg');
-          seg.style.width = Math.max(1.5, pct).toFixed(2) + '%';
-          seg.style.background = col;
-          seg.title = t.label + ' ' + fmtExact(val) + ' (' + pct.toFixed(1) + '%)';
-          ui.compBar.appendChild(seg);
+          item.seg.hidden = false;
+          item.seg.style.width = Math.max(1.5, pct).toFixed(2) + '%';
+          item.seg.style.background = col;
+          item.seg.title = t.label + ' ' + fmtExact(val) + ' (' + pct.toFixed(1) + '%)';
+        } else {
+          item.seg.hidden = true;
         }
 
-        const tile = createEl('div', 'ag-st-comp-tile');
-        tile.title = t.label + '：' + fmtExact(val) + ' tokens (' + pct.toFixed(1) + '%)';
-        const th = createEl('div', 'ag-st-comp-tile-head');
-        const lbl = createEl('span', 'ag-st-comp-tile-lbl');
-        const sw = createEl('span', 'ag-st-swatch');
-        sw.style.background = col;
-        lbl.appendChild(sw);
-        lbl.appendChild(createEl('span', '', t.label));
-        th.appendChild(lbl);
-        th.appendChild(createEl('span', 'ag-st-comp-tile-sub', pct.toFixed(1) + '%'));
-        tile.appendChild(th);
-        tile.appendChild(createEl('div', 'ag-st-comp-tile-val', fmtTok(val)));
-        ui.compTiles.appendChild(tile);
+        item.row.title = fmtExact(val) + ' tokens';
+        item.sw.style.background = col;
+        setText(item.valEl, fmtTok(val));
+        setText(item.pctEl, pct.toFixed(1) + '%');
       }
 
-      const avgCall = totals.calls > 0 ? totals.total / totals.calls : 0;
-      const rhythm = [
-        ['活跃对话', String(totals.sessions)],
+      renderFigs(ui.compFigs, [
+        ['活跃对话', fmtExact(totals.sessions)],
         ['模型调用', fmtExact(totals.calls)],
-        ['均次消耗', fmtTok(avgCall)]
-      ];
-      for (let i = 0; i < rhythm.length; i++) {
-        const rTile = createEl('div', 'ag-st-comp-tile is-rhythm');
-        const rh = createEl('div', 'ag-st-comp-tile-head');
-        rh.appendChild(createEl('span', 'ag-st-comp-tile-lbl', rhythm[i][0]));
-        rTile.appendChild(rh);
-        rTile.appendChild(createEl('div', 'ag-st-comp-tile-val', rhythm[i][1]));
-        ui.compTiles.appendChild(rTile);
-      }
+        ['均次消耗', fmtTok(totals.calls > 0 ? totals.total / totals.calls : 0)]
+      ]);
 
       if (retained && retained.totalTokens > 0) {
         ui.retainedBox.hidden = false;
-        clearChildren(ui.retainedText);
-        ui.retainedText.appendChild(createEl('span', '', '含 '));
-        ui.retainedText.appendChild(createEl('b', '', fmtTok(retained.totalTokens)));
-        ui.retainedText.appendChild(createEl('span', '', ' 已删对话'));
-        ui.retainedBtn.textContent = state.retainedConfirm ? '确认清除' : '清除';
+        if (!ui.retValEl) {
+          clearChildren(ui.retainedText);
+          ui.retLeadEl = createEl('span', '', '含 ');
+          ui.retValEl = createEl('b', '', '');
+          ui.retTailEl = createEl('span', '', ' 已删对话');
+          ui.retainedText.appendChild(ui.retLeadEl);
+          ui.retainedText.appendChild(ui.retValEl);
+          ui.retainedText.appendChild(ui.retTailEl);
+        }
+        setText(ui.retValEl, fmtTok(retained.totalTokens));
+        setText(ui.retainedBtn, state.retainedConfirm ? '确认清除' : '清除');
         ui.retainedBtn.className = 'ag-st-stats-btn' + (state.retainedConfirm ? ' is-danger' : '');
       } else {
         ui.retainedBox.hidden = true;
       }
     }
 
-    function renderHeatmap(dailyMap, todayIso) {
-      clearChildren(ui.hmStats);
-      clearChildren(ui.hmScroll);
+    function renderHeatmap(dailyMap, todayIso, silent) {
       const byUsd = state.metric === 'usd';
 
       const days = [];
@@ -1537,96 +1683,111 @@
       const t2 = q(0.55);
       const t3 = q(0.82);
 
-      const statPairs = [
-        ['', String(activeDays), ' 天活跃'],
-        ['最长连续 ', String(bestStreak), ' 天'],
-        ['当前连续 ', String(curStreak), ' 天']
-      ];
-      if (busiestDow >= 0) statPairs.push(['最常用 ', WEEKDAYS[busiestDow], '']);
-      statPairs.push(['过去 1 年共 ', fmtTok(yearTok), ' tokens']);
-      for (let i = 0; i < statPairs.length; i++) {
-        const sp = createEl('span');
-        if (statPairs[i][0]) sp.appendChild(createEl('span', '', statPairs[i][0]));
-        sp.appendChild(createEl('b', '', statPairs[i][1]));
-        if (statPairs[i][2]) sp.appendChild(createEl('span', '', statPairs[i][2]));
-        ui.hmStats.appendChild(sp);
-      }
+      renderFigs(ui.hmFigs, [
+        ['近一年', fmtTok(yearTok)],
+        ['活跃', String(activeDays), '天'],
+        ['当前连续', String(curStreak), '天'],
+        ['最长连续', String(bestStreak), '天'],
+        ['最常用', busiestDow >= 0 ? WEEKDAYS[busiestDow] : '–']
+      ]);
 
-      const accent = readCssVar('--st-accent', '#1A6AE8');
-      const track = readCssVar('--st-track', '#DFE3EC');
-      const levelBg = (lv) =>
-        lv === 0 ? track : 'color-mix(in srgb, ' + accent + ' ' + [0, 24, 48, 74, 100][lv] + '%, ' + track + ')';
-
-      const hmLeg = createEl('span', 'ag-st-hm-legend');
-      hmLeg.appendChild(createEl('span', '', '少'));
-      for (let lv = 0; lv <= 4; lv++) {
-        const sw = createEl('span', 'ag-st-hm-swatch');
-        sw.style.background = levelBg(lv);
-        hmLeg.appendChild(sw);
-      }
-      hmLeg.appendChild(createEl('span', '', '多'));
-      ui.hmStats.appendChild(hmLeg);
-
-      const padded = [];
       const leadEmpty = days[0].dow;
-      for (let i = 0; i < leadEmpty; i++) padded.push(null);
-      for (let i = 0; i < days.length; i++) padded.push(days[i]);
-      const weeks = [];
-      for (let i = 0; i < padded.length; i += 7) weeks.push(padded.slice(i, i + 7));
-      const numW = weeks.length;
+      const numW = Math.ceil((leadEmpty + days.length) / 7);
+      const gridKey = todayIso + ':' + numW + ':' + leadEmpty;
+      const customActive = state.period === 'custom' && state.customStart && state.customEnd;
 
-      const wrap = createEl('div', 'ag-st-hm-wrap');
+      if (state.hmGridKey !== gridKey || !ui.hmCells || ui.hmCells.length !== days.length) {
+        clearChildren(ui.hmScroll);
+        const padded = [];
+        for (let i = 0; i < leadEmpty; i++) padded.push(null);
+        for (let i = 0; i < days.length; i++) padded.push({ dayIdx: i, item: days[i] });
+        const weeks = [];
+        for (let i = 0; i < padded.length; i += 7) weeks.push(padded.slice(i, i + 7));
 
-      const monthsRow = createEl('div', 'ag-st-hm-months');
-      let lastM = -1;
-      let lastWi = -99;
-      for (let wi = 0; wi < numW; wi++) {
-        const first = weeks[wi].find(Boolean);
-        if (!first) continue;
-        const m = Number(first.iso.slice(5, 7));
-        if (m !== lastM) {
-          if (wi - lastWi >= 3 || lastWi < 0) {
+        const wrap = createEl('div', 'ag-st-hm-wrap');
+        const monthsRow = createEl('div', 'ag-st-hm-months');
+        let lastM = -1;
+        let lastWi = -99;
+        for (let wi = 0; wi < weeks.length; wi++) {
+          const firstEntry = weeks[wi].find(Boolean);
+          if (!firstEntry) continue;
+          const m = Number(firstEntry.item.iso.slice(5, 7));
+          if (m !== lastM) {
+            // A month that ends right away gives its place to the next one.
+            if (wi - lastWi < 3 && monthsRow.lastChild) monthsRow.lastChild.remove();
             const sp = createEl('span', '', m + '月');
-            if (wi >= numW - 2) {
-              sp.style.right = '0';
-            } else {
-              sp.style.left = ((wi / numW) * 100).toFixed(2) + '%';
-            }
+            if (wi >= weeks.length - 2) sp.style.right = '0';
+            else sp.style.left = ((wi / weeks.length) * 100).toFixed(2) + '%';
             monthsRow.appendChild(sp);
             lastWi = wi;
+            lastM = m;
           }
-          lastM = m;
+        }
+        wrap.appendChild(monthsRow);
+
+        const grid = createEl('div', 'ag-st-hm-grid');
+        grid.style.gridTemplateColumns = 'repeat(' + weeks.length + ', minmax(0, 1fr))';
+        const cells = new Array(days.length);
+
+        for (let r = 0; r < 7; r++) {
+          for (let wi = 0; wi < weeks.length; wi++) {
+            const entry = weeks[wi][r];
+            if (!entry) {
+              grid.appendChild(createEl('div'));
+              continue;
+            }
+            const cell = createEl('div', 'ag-st-hm-cell');
+            const rec = { cell, item: entry.item, byUsd };
+            cell.addEventListener('mouseenter', () => {
+              state.activeTipHmIso = rec.item.iso;
+              showHeatmapTip(rec.item, rec.byUsd, rec.cell);
+            });
+            cell.addEventListener('mouseleave', () => {
+              if (state.activeTipHmIso === rec.item.iso) state.activeTipHmIso = '';
+              if (ui.hmTip) ui.hmTip.hidden = true;
+            });
+            cells[entry.dayIdx] = rec;
+            grid.appendChild(cell);
+          }
+        }
+        wrap.appendChild(grid);
+        ui.hmScroll.appendChild(wrap);
+        ui.hmCells = cells;
+        state.hmGridKey = gridKey;
+        const rawW = ui.hmScroll.clientWidth;
+        if (rawW > 0 && rawW < 560) {
+          ui.hmScroll.scrollLeft = Math.max(0, 560 - rawW);
         }
       }
-      wrap.appendChild(monthsRow);
 
-      const grid = createEl('div', 'ag-st-hm-grid');
-      grid.style.gridTemplateColumns = 'repeat(' + numW + ', minmax(0, 1fr))';
-
-      const customActive = state.period === 'custom' && state.customStart && state.customEnd;
-      for (let r = 0; r < 7; r++) {
-        for (let wi = 0; wi < numW; wi++) {
-          const item = weeks[wi][r];
-          if (!item) {
-            grid.appendChild(createEl('div'));
-            continue;
-          }
-          const v = byUsd ? item.pt.usd : item.pt.total;
-          const lv = v <= 0 ? 0 : v <= t1 ? 1 : v <= t2 ? 2 : v <= t3 ? 3 : 4;
-          const inRange = !customActive || (item.iso >= state.customStart && item.iso <= state.customEnd);
-          const cell = createEl('div', 'ag-st-hm-cell');
-          cell.style.background = levelBg(lv);
-          cell.style.opacity = inRange ? '1' : '0.24';
-          cell.addEventListener('mouseenter', (ev) => showHeatmapTip(item, byUsd, ev.currentTarget));
-          cell.addEventListener('mouseleave', () => { ui.hmTip.hidden = true; });
-          grid.appendChild(cell);
+      for (let i = 0; i < days.length; i++) {
+        const rec = ui.hmCells[i];
+        const item = days[i];
+        rec.item = item;
+        rec.byUsd = byUsd;
+        const v = byUsd ? item.pt.usd : item.pt.total;
+        const lv = String(v <= 0 ? 0 : v <= t1 ? 1 : v <= t2 ? 2 : v <= t3 ? 3 : 4);
+        if (rec.cell.getAttribute('data-level') !== lv) {
+          rec.cell.setAttribute('data-level', lv);
+        }
+        const op = !customActive || (item.iso >= state.customStart && item.iso <= state.customEnd) ? '1' : '0.24';
+        if (rec.cell.style.opacity !== op) {
+          rec.cell.style.opacity = op;
         }
       }
-      wrap.appendChild(grid);
-      ui.hmScroll.appendChild(wrap);
-      const rawW = ui.hmScroll.clientWidth;
-      if (rawW > 0 && rawW < 560) {
-        ui.hmScroll.scrollLeft = Math.max(0, 560 - rawW);
+
+      if (silent && ui.hmTip && !ui.hmTip.hidden && state.activeTipHmIso) {
+        let activeCell = null;
+        for (let i = 0; i < ui.hmCells.length; i++) {
+          if (ui.hmCells[i].item.iso === state.activeTipHmIso) {
+            activeCell = ui.hmCells[i];
+            break;
+          }
+        }
+        if (activeCell) showHeatmapTip(activeCell.item, activeCell.byUsd, activeCell.cell);
+        else ui.hmTip.hidden = true;
+      } else if (!silent && ui.hmTip) {
+        ui.hmTip.hidden = true;
       }
     }
 
@@ -1802,6 +1963,7 @@
           ui.errBanner.hidden = true;
         }
       }
+      ui.skelBox.hidden = !state.loading || Boolean(state.data);
       const busyVisible = state.loading || state.manualRefreshing;
       if (ui.refreshIco) {
         ui.refreshIco.classList.toggle('is-spin', busyVisible);
@@ -1811,13 +1973,16 @@
       }
     }
 
-    function render() {
+    function render(opts) {
       if (!state.mounted) return;
-      state.chartDragging = false;
+      const silent = Boolean(opts && opts.silent);
       state.pendingRender = false;
-      hideFloatingTips();
+      if (!silent) {
+        state.chartDragging = false;
+        state.chartDrag = null;
+        hideFloatingTips();
+      }
       const hasData = Boolean(state.data);
-      ui.skelBox.hidden = !(state.loading && !hasData);
       ui.contentBox.hidden = !hasData;
       syncRefreshControls();
 
@@ -1843,13 +2008,12 @@
       const mainSum = summarizeSeries(visible, exactSess);
       const prevSum = resolved.prev && !activeZoom ? summarizeSeries(resolved.prev, null).totals : null;
 
-      // Populate sibling cards and insights first so chartWrap measures its settled post-layout height.
+      // Populate the other cards first so chartWrap measures its settled post-layout height.
       renderKPIs(mainSum.totals, prevSum, resolved.compare);
       renderComposition(mainSum.totals, state.data.retained);
-      renderModels(mainSum.models);
-      renderInsights(mainSum.totals, mainSum.models, visible, resolved.hourly);
-      renderHeatmap(resolved.dailyMap, resolved.todayIso);
-      renderTrendChart(resolved.series, mainSum.models, resolved.hourly, periodKey);
+      renderModels(mainSum.models, silent);
+      renderHeatmap(resolved.dailyMap, resolved.todayIso, silent);
+      renderTrendChart(resolved.series, mainSum.models, resolved.hourly, periodKey, silent);
     }
 
     function startLivePoll() {
@@ -1884,8 +2048,9 @@
         return;
       }
       const initial = !state.data;
-      const isSilent = Boolean(silent) && !initial;
-      if (initial) state.loading = true;
+      // After a failed first load the poll tries again behind the message.
+      const isSilent = Boolean(silent) && (!initial || Boolean(state.error));
+      if (initial && !isSilent) state.loading = true;
       state.refreshing = true;
       if (!isSilent) {
         state.manualRefreshing = true;
@@ -1926,7 +2091,7 @@
           if (isSilent && state.chartDragging) {
             state.pendingRender = true;
           } else {
-            render();
+            render({ silent: isSilent && !initial });
           }
         })
         .catch((err) => {
@@ -1983,329 +2148,77 @@
     function buildStatsSkeleton() {
       const skel = createEl('div', 'ag-st-stats-skel ag-st-bento');
       skel.setAttribute('aria-hidden', 'true');
+      let cards = 0;
+      const card = (cls) => {
+        const el = createEl('section', 'ag-st-card-panel ' + cls);
+        el.style.setProperty('--st-skel-delay', cards++ * 110 + 'ms');
+        skel.appendChild(el);
+        return el;
+      };
+      const box = (parent, cls, bones) => {
+        const el = createEl('div', cls);
+        for (let i = 0; i < bones.length; i++) el.appendChild(createStatsBone(bones[i][0], bones[i][1], bones[i][2] || '10px', bones[i][3]));
+        parent.appendChild(el);
+        return el;
+      };
+      const figs = (parent, count) => {
+        const el = createEl('div', 'ag-st-figs');
+        for (let i = 0; i < count; i++) box(el, 'ag-st-fig', [['is-soft is-pill', '46px', '9px'], ['', '38px', '14px', '4px']]);
+        parent.appendChild(el);
+      };
 
-      const sumCard = createEl('section', 'ag-st-card-panel ag-st-sec-summary');
-      sumCard.style.setProperty('--st-skel-delay', '0ms');
-
+      const chartCard = card('ag-st-sec-chart');
       const kpiGrid = createEl('div', 'ag-st-kpi-grid');
-      const kpiSpecs = [
-        { active: true, lblW: '48px', deltaW: '36px', valW: '64%', subW: '76%' },
-        { active: false, lblW: '46px', deltaW: '32px', valW: '56%', subW: '58%' },
-        { active: false, lblW: '54px', deltaW: '32px', valW: '52%', subW: '68%' }
-      ];
-      for (let i = 0; i < kpiSpecs.length; i++) {
-        const ks = kpiSpecs[i];
-        const tile = createEl('div', 'ag-st-kpi' + (ks.active ? ' is-active' : ''));
-        const head = createEl('div', 'ag-st-kpi-head');
-        const lblWrap = createEl('span', 'ag-st-kpi-label-wrap');
-        if (ks.active) {
-          lblWrap.appendChild(createStatsBone('is-strong is-pill', '6px', '6px'));
-        }
-        lblWrap.appendChild(createStatsBone((ks.active ? 'is-strong ' : '') + 'is-pill', ks.lblW, '10px'));
-        head.appendChild(lblWrap);
-        head.appendChild(createStatsBone((ks.active ? '' : 'is-soft ') + 'is-pill', ks.deltaW, '13px'));
-        tile.appendChild(head);
-
-        const valSlot = createEl('div', 'ag-st-kpi-val');
-        valSlot.appendChild(createStatsBone('is-strong', ks.valW, '22px', '5px'));
-        tile.appendChild(valSlot);
-
-        const subSlot = createEl('div', 'ag-st-kpi-sub');
-        subSlot.appendChild(createStatsBone('is-soft is-pill', ks.subW, '9px'));
-        tile.appendChild(subSlot);
-
-        kpiGrid.appendChild(tile);
+      for (let i = 0; i < 3; i++) {
+        box(kpiGrid, 'ag-st-kpi', [['is-soft is-pill', '52px'], [i ? '' : 'is-strong', i ? '84px' : '108px', '26px', '6px'], ['is-soft is-pill', '96px', '9px']]);
       }
-      sumCard.appendChild(kpiGrid);
+      chartCard.appendChild(kpiGrid);
+      box(chartCard, 'ag-st-legend-row', [['is-soft is-pill', '210px'], ['is-soft', '118px', '30px', 'var(--st-radius-seg)']]);
+      const chartWrap = createEl('div', 'ag-st-chart-wrap');
+      const curve = 'M0,76 C70,74 115,62 175,64 C235,66 285,82 350,74 C415,66 465,18 525,22 C560,24 582,42 600,48';
+      const svg = svgEl('svg', { viewBox: '0 0 600 90', preserveAspectRatio: 'none' });
+      svg.appendChild(svgEl('path', { d: curve + ' L600,90 L0,90 Z', fill: 'var(--st-stats-bone-soft)' }));
+      svg.appendChild(
+        svgEl('path', { d: curve, fill: 'none', stroke: 'var(--st-stats-bone-strong)', 'stroke-width': '2', 'vector-effect': 'non-scaling-stroke' })
+      );
+      chartWrap.appendChild(svg);
+      chartCard.appendChild(chartWrap);
 
-      const sumComp = createEl('div', 'ag-st-summary-comp');
-      const compBar = createEl('div', 'ag-st-comp-bar');
-      const segSpecs = [
-        { w: '76%', mod: 'is-strong' },
-        { w: '13%', mod: '' },
-        { w: '7%', mod: 'is-soft' },
-        { w: '4%', mod: 'is-soft' }
-      ];
-      for (let i = 0; i < segSpecs.length; i++) {
-        const seg = createEl(
-          'div',
-          'ag-st-comp-seg ag-st-stats-bone' + (segSpecs[i].mod ? ' ' + segSpecs[i].mod : '')
-        );
-        seg.style.width = segSpecs[i].w;
-        compBar.appendChild(seg);
-      }
-      sumComp.appendChild(compBar);
+      const sumCard = card('ag-st-sec-summary');
+      box(sumCard, 'ag-st-card-head', [['is-strong is-pill', '40px', '12px']]);
+      box(sumCard, 'ag-st-comp-bar', [['is-strong', '56%'], ['', '34%'], ['is-soft', '4%'], ['is-soft', '6%']]);
+      const compList = createEl('div', 'ag-st-comp-list');
+      for (let i = 0; i < COMP_TYPES.length; i++) box(compList, 'ag-st-comp-row', [['', '8px', '8px', '2.5px'], ['is-soft is-pill', '56px'], ['', '50px'], ['is-soft is-pill', '36px']]);
+      sumCard.appendChild(compList);
+      figs(sumCard, 3);
 
-      const compTiles = createEl('div', 'ag-st-comp-tiles');
-      const tileSpecs = [
-        { lblW: '68%', valW: '58%', rhythm: false },
-        { lblW: '64%', valW: '54%', rhythm: false },
-        { lblW: '66%', valW: '48%', rhythm: false },
-        { lblW: '62%', valW: '46%', rhythm: false },
-        { lblW: '58%', valW: '42%', rhythm: true },
-        { lblW: '60%', valW: '50%', rhythm: true },
-        { lblW: '60%', valW: '48%', rhythm: true }
-      ];
-      for (let i = 0; i < tileSpecs.length; i++) {
-        const ts = tileSpecs[i];
-        const ct = createEl('div', 'ag-st-comp-tile' + (ts.rhythm ? ' is-rhythm' : ''));
-        const th = createEl('div', 'ag-st-comp-tile-head');
-        th.appendChild(createStatsBone('is-soft is-pill', ts.lblW, '8px'));
-        ct.appendChild(th);
-        const tv = createEl('div', 'ag-st-comp-tile-val');
-        tv.appendChild(createStatsBone(ts.rhythm ? '' : 'is-strong', ts.valW, '14px', '4px'));
-        ct.appendChild(tv);
-        compTiles.appendChild(ct);
-      }
-      sumComp.appendChild(compTiles);
-      sumCard.appendChild(sumComp);
-      skel.appendChild(sumCard);
-
-      const modCard = createEl('section', 'ag-st-card-panel ag-st-sec-models');
-      modCard.style.setProperty('--st-skel-delay', '110ms');
-
-      const modHead = createEl('div', 'ag-st-card-head');
-      modHead.appendChild(createStatsBone('is-strong is-pill', '58px', '12px'));
-      const modMeta = createEl('div', 'ag-st-card-meta');
-      modMeta.appendChild(createStatsBone('is-soft is-pill', '44px', '10px'));
-      modHead.appendChild(modMeta);
-      modCard.appendChild(modHead);
-
+      const modCard = card('ag-st-sec-models');
+      box(modCard, 'ag-st-card-head', [['is-strong is-pill', '40px', '12px']]);
       const modList = createEl('div', 'ag-st-model-list');
-      const rowSpecs = [
-        {
-          nameW: '56%',
-          nameMod: 'is-strong is-pill',
-          fillW: '88%',
-          fillMod: 'is-strong',
-          valW: '46px',
-          valMod: 'is-strong',
-          costW: '60px',
-          wave: 'M1,15 C14,14 22,10 32,11 C42,12 49,5 59,6'
-        },
-        {
-          nameW: '62%',
-          nameMod: 'is-strong is-pill',
-          fillW: '52%',
-          fillMod: '',
-          valW: '42px',
-          valMod: '',
-          costW: '56px',
-          wave: 'M1,14 C15,15 24,8 35,10 C45,12 51,7 59,9'
-        },
-        {
-          nameW: '48%',
-          nameMod: 'is-pill',
-          fillW: '28%',
-          fillMod: 'is-soft',
-          valW: '38px',
-          valMod: '',
-          costW: '52px',
-          wave: 'M1,16 C16,13 26,15 38,11 C47,9 53,12 59,10'
-        },
-        {
-          nameW: '52%',
-          nameMod: 'is-pill',
-          fillW: '16%',
-          fillMod: 'is-soft',
-          valW: '34px',
-          valMod: 'is-soft',
-          costW: '48px',
-          wave: 'M1,16 C18,16 28,13 40,14 C48,15 54,11 59,12'
-        }
-      ];
-      for (let i = 0; i < rowSpecs.length; i++) {
-        const rs = rowSpecs[i];
+      const widths = ['100%', '58%', '34%'];
+      for (let i = 0; i < widths.length; i++) {
         const row = createEl('div', 'ag-st-model-row');
-
-        const rank = createEl('span', 'ag-st-model-rank');
-        rank.appendChild(createStatsBone('is-soft is-pill', '10px', '10px'));
-        row.appendChild(rank);
-
-        const main = createEl('span', 'ag-st-model-main');
-        const head = createEl('span', 'ag-st-model-head');
-        head.appendChild(createStatsBone(rs.nameMod, rs.nameW, '11px'));
-        head.appendChild(createStatsBone('is-soft', '34px', '11px', '5px'));
-        main.appendChild(head);
-
-        const track = createEl('span', 'ag-st-model-track');
-        const fill = createEl(
-          'span',
-          'ag-st-model-fill ag-st-stats-bone is-pill' + (rs.fillMod ? ' ' + rs.fillMod : '')
-        );
-        fill.style.width = rs.fillW;
-        track.appendChild(fill);
-        main.appendChild(track);
-        row.appendChild(main);
-
-        const spark = svgEl('svg', {
-          class: 'ag-st-model-spark',
-          viewBox: '0 0 60 20',
-          preserveAspectRatio: 'none',
-          'aria-hidden': 'true'
-        });
-        spark.appendChild(
-          svgEl('path', {
-            d: rs.wave + ' L59,19 L1,19 Z',
-            fill: 'var(--st-stats-bone-soft)'
-          })
-        );
-        spark.appendChild(
-          svgEl('path', {
-            d: rs.wave,
-            fill: 'none',
-            stroke: 'var(--st-stats-bone)',
-            'stroke-width': '1.5',
-            'stroke-linecap': 'round'
-          })
-        );
-        row.appendChild(spark);
-
-        const nums = createEl('span', 'ag-st-model-nums');
-        nums.appendChild(createStatsBone(rs.valMod, rs.valW, '11px', '4px'));
-        nums.appendChild(createStatsBone('is-soft', rs.costW, '8px', '4px'));
-        row.appendChild(nums);
-
+        box(row, 'ag-st-model-line', [['', '112px', '11px'], ['', '50px', '11px']]);
+        box(row, 'ag-st-model-track', [['', widths[i], '100%', '999px']]);
+        box(row, 'ag-st-model-line is-sub', [['is-soft is-pill', '88px', '8px'], ['is-soft is-pill', '26px', '8px']]);
         modList.appendChild(row);
       }
       modCard.appendChild(modList);
-      skel.appendChild(modCard);
 
-      const chartCard = createEl('section', 'ag-st-card-panel ag-st-sec-chart');
-      chartCard.style.setProperty('--st-skel-delay', '210ms');
-
-      const legRow = createEl('div', 'ag-st-legend-row');
-      const legList = createEl('div', 'ag-st-legend-list');
-      const legSpecs = [
-        { swMod: 'is-strong', w: '68px', mod: 'is-pill' },
-        { swMod: 'is-strong', w: '74px', mod: 'is-pill' },
-        { swMod: '', w: '62px', mod: 'is-soft is-pill' }
-      ];
-      for (let i = 0; i < legSpecs.length; i++) {
-        const item = createEl('span', 'ag-st-legend-btn');
-        item.appendChild(
-          createEl('span', 'ag-st-swatch ag-st-stats-bone' + (legSpecs[i].swMod ? ' ' + legSpecs[i].swMod : ''))
-        );
-        item.appendChild(createStatsBone(legSpecs[i].mod, legSpecs[i].w, '10px'));
-        legList.appendChild(item);
-      }
-      legRow.appendChild(legList);
-
-      const chartMeta = createEl('div', 'ag-st-card-meta');
-      const skelSeg = createEl('span', 'ag-st-skel-seg');
-      skelSeg.appendChild(createEl('span', 'ag-st-skel-seg-pill'));
-      skelSeg.appendChild(createStatsBone('is-soft is-pill', '34px', '9px'));
-      chartMeta.appendChild(skelSeg);
-      chartMeta.appendChild(createStatsBone('is-soft is-pill', '62px', '10px'));
-      chartMeta.appendChild(createStatsBone('is-soft is-pill', '56px', '10px'));
-      legRow.appendChild(chartMeta);
-      chartCard.appendChild(legRow);
-
-      const chartWrap = createEl('div', 'ag-st-chart-wrap');
-      const guides = createEl('div', 'ag-st-skel-guides');
-      for (let i = 0; i < 3; i++) {
-        guides.appendChild(createEl('div', 'ag-st-skel-guide'));
-      }
-      chartWrap.appendChild(guides);
-
-      const curveD =
-        'M0,76 C70,74 115,62 175,64 C235,66 285,82 350,74 C415,66 465,18 525,22 C560,24 582,42 600,48';
-      const chartSvg = svgEl('svg', {
-        class: 'ag-st-skel-chart-svg',
-        viewBox: '0 0 600 90',
-        preserveAspectRatio: 'none',
-        'aria-hidden': 'true'
-      });
-      chartSvg.appendChild(
-        svgEl('path', {
-          d: curveD + ' L600,90 L0,90 Z',
-          fill: 'var(--st-stats-bone-soft)'
-        })
-      );
-      chartSvg.appendChild(
-        svgEl('path', {
-          d: curveD,
-          fill: 'none',
-          stroke: 'var(--st-stats-bone-strong)',
-          'stroke-width': '2',
-          'stroke-linecap': 'round',
-          'vector-effect': 'non-scaling-stroke'
-        })
-      );
-      chartWrap.appendChild(chartSvg);
-
-      const yTicks = createEl('div', 'ag-st-skel-y-ticks');
-      const yWidths = ['26px', '22px', '22px', '14px'];
-      for (let i = 0; i < yWidths.length; i++) {
-        yTicks.appendChild(createStatsBone('is-soft is-pill', yWidths[i], '7px'));
-      }
-      chartWrap.appendChild(yTicks);
-
-      const xTicks = createEl('div', 'ag-st-skel-x-ticks');
-      for (let i = 0; i < 6; i++) {
-        xTicks.appendChild(createStatsBone('is-soft is-pill', '26px', '7px'));
-      }
-      chartWrap.appendChild(xTicks);
-      chartCard.appendChild(chartWrap);
-
-      const insights = createEl('div', 'ag-st-insights');
-      const insightSpecs = [
-        ['44px', '88px'],
-        ['52px', '78px'],
-        ['46px', '74px']
-      ];
-      for (let i = 0; i < insightSpecs.length; i++) {
-        const pill = createEl('div', 'ag-st-insight');
-        pill.appendChild(createStatsBone('is-soft is-pill', insightSpecs[i][0], '9px'));
-        pill.appendChild(createStatsBone('is-pill', insightSpecs[i][1], '10px'));
-        insights.appendChild(pill);
-      }
-      chartCard.appendChild(insights);
-      skel.appendChild(chartCard);
-
-      const hmCard = createEl('section', 'ag-st-card-panel ag-st-sec-heatmap');
-      hmCard.style.setProperty('--st-skel-delay', '310ms');
-
-      const hmHead = createEl('div', 'ag-st-card-head');
-      hmHead.appendChild(createStatsBone('is-strong is-pill', '58px', '12px'));
-      const hmMeta = createEl('div', 'ag-st-card-meta');
-      hmMeta.appendChild(createStatsBone('is-soft is-pill', '132px', '10px'));
-      const hmLeg = createEl('span', 'ag-st-hm-legend');
-      const swMods = ['is-soft', 'is-soft', '', '', 'is-strong'];
-      for (let i = 0; i < swMods.length; i++) {
-        hmLeg.appendChild(
-          createEl('span', 'ag-st-hm-swatch ag-st-stats-bone' + (swMods[i] ? ' ' + swMods[i] : ''))
-        );
-      }
-      hmMeta.appendChild(hmLeg);
-      hmHead.appendChild(hmMeta);
-      hmCard.appendChild(hmHead);
-
-      const hmScroll = createEl('div', 'ag-st-hm-scroll');
-      const hmWrap = createEl('div', 'ag-st-hm-wrap');
-      const hmMonths = createEl('div', 'ag-st-hm-months');
-      for (let m = 0; m < 12; m++) {
-        hmMonths.appendChild(createStatsBone('is-soft is-pill', '20px', '7px'));
-      }
-      hmWrap.appendChild(hmMonths);
-
+      const hmCard = card('ag-st-sec-heatmap');
+      box(hmCard, 'ag-st-card-head', [['is-strong is-pill', '58px', '12px']]);
+      const hmBody = createEl('div', 'ag-st-hm-body');
+      figs(hmBody, 5);
       const hmGrid = createEl('div', 'ag-st-hm-grid');
-      for (let r = 0; r < 7; r++) {
-        for (let c = 0; c < 36; c++) {
-          let tone = '';
-          if (c >= 31 && ((r + c) % 3 === 0 || (c >= 34 && r % 2 === 1))) {
-            tone = ' is-hi';
-          } else if (c >= 25 && (r * 3 + c) % 4 === 0) {
-            tone = ' is-mid';
-          }
-          hmGrid.appendChild(createEl('div', 'ag-st-hm-cell' + tone));
-        }
-      }
+      hmGrid.style.gridTemplateColumns = 'repeat(53, minmax(0, 1fr))';
+      for (let i = 0; i < 53 * 7; i++) hmGrid.appendChild(createEl('div', 'ag-st-hm-cell'));
+      const hmWrap = createEl('div', 'ag-st-hm-wrap');
+      hmWrap.appendChild(createEl('div', 'ag-st-hm-months'));
       hmWrap.appendChild(hmGrid);
+      const hmScroll = createEl('div', 'ag-st-hm-scroll');
       hmScroll.appendChild(hmWrap);
-      hmCard.appendChild(hmScroll);
-      skel.appendChild(hmCard);
-
+      hmBody.appendChild(hmScroll);
+      hmCard.appendChild(hmBody);
       return skel;
     }
 
@@ -2318,8 +2231,7 @@
       const errBanner = createEl('div', 'ag-st-notice is-err');
       errBanner.hidden = true;
       const errText = createEl('span', '', '');
-      const retryBtn = createEl('button', 'ag-st-text-btn', '重试');
-      retryBtn.type = 'button';
+      const retryBtn = createButton('textButton', 'retry', 'ag-st-text-btn', '重试');
       retryBtn.addEventListener('click', () => loadStats(false));
       errBanner.appendChild(errText);
       errBanner.appendChild(retryBtn);
@@ -2330,27 +2242,21 @@
       const bar = createEl('div', 'ag-st-stats-bar');
       const leftGrp = createEl('div', 'ag-st-stats-bar-group');
 
-      const periodSeg = createEl('div', 'ag-st-seg is-stats-seg');
+      const periodSeg = createSegment('statsPeriod', 'is-stats-seg', 'data-p', [
+        { val: 'today', label: '今日' },
+        { val: '7d', label: '7 天' },
+        { val: '30d', label: '30 天' },
+        { val: 'all', label: '全部' }
+      ]);
       periodSeg.setAttribute('role', 'tablist');
       periodSeg.setAttribute('aria-label', '统计周期');
-      const periods = [
-        { k: 'today', l: '今日' },
-        { k: '7d', l: '7 天' },
-        { k: '30d', l: '30 天' },
-        { k: 'all', l: '全部' }
-      ];
-      for (let i = 0; i < periods.length; i++) {
-        const b = createEl('button', '', periods[i].l);
-        b.type = 'button';
-        b.setAttribute('data-p', periods[i].k);
-        b.addEventListener('click', () => setPeriod(periods[i].k));
-        periodSeg.appendChild(b);
-      }
+      periodSeg.querySelectorAll('button').forEach((b) => {
+        b.addEventListener('click', () => setPeriod(b.getAttribute('data-p')));
+      });
       leftGrp.appendChild(periodSeg);
       ui.periodSeg = periodSeg;
 
-      const rangeBtn = createEl('button', 'ag-st-stats-btn');
-      rangeBtn.type = 'button';
+      const rangeBtn = createButton('button', 'statsRange', 'ag-st-stats-btn');
       const calIco = svgEl('svg', { width: '13', height: '13', viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' });
       calIco.appendChild(svgEl('rect', { x: '2', y: '3', width: '12', height: '11', rx: '2.5', stroke: 'currentColor', 'stroke-width': '1.3' }));
       calIco.appendChild(svgEl('path', { d: 'M5 1.8V4.2M11 1.8V4.2M2 6.5H14', stroke: 'currentColor', 'stroke-width': '1.3', 'stroke-linecap': 'round' }));
@@ -2389,8 +2295,7 @@
       ];
       for (let i = 0; i < presetDefs.length; i++) {
         const pd = presetDefs[i];
-        const pb = createEl('button', 'ag-st-range-preset', pd.label);
-        pb.type = 'button';
+        const pb = createButton('button', 'rangePreset', 'ag-st-range-preset', pd.label);
         pb.addEventListener('click', () => {
           const today = (state.data && state.data.todayIso) || toIsoDate(new Date());
           const pair = pd.fn(today);
@@ -2416,11 +2321,9 @@
       rangePop.appendChild(inputsBox);
 
       const rangeFoot = createEl('div', 'ag-st-range-foot');
-      const rangeCancel = createEl('button', 'ag-st-stats-btn', '重置');
-      rangeCancel.type = 'button';
+      const rangeCancel = createButton('button', 'rangeReset', 'ag-st-stats-btn', '重置');
       rangeCancel.addEventListener('click', () => setPeriod('30d'));
-      const rangeApply = createEl('button', 'ag-st-stats-btn is-primary', '应用');
-      rangeApply.type = 'button';
+      const rangeApply = createButton('button', 'rangeApply', 'ag-st-stats-btn is-primary', '应用');
       rangeApply.addEventListener('click', () => {
         if (!inStart.value || !inEnd.value) {
           showToast('请选择开始与结束日期', true);
@@ -2451,8 +2354,7 @@
       const retBox = createEl('div', 'ag-st-retained');
       retBox.hidden = true;
       const retText = createEl('span');
-      const retBtn = createEl('button', 'ag-st-stats-btn', '清除');
-      retBtn.type = 'button';
+      const retBtn = createButton('button', 'clearRetained', 'ag-st-stats-btn', '清除');
       retBtn.style.height = '22px';
       retBtn.style.padding = '0 8px';
       retBtn.style.fontSize = '11px';
@@ -2495,8 +2397,7 @@
       ui.retainedText = retText;
       ui.retainedBtn = retBtn;
 
-      const refreshBtn = createEl('button', 'ag-st-stats-btn');
-      refreshBtn.type = 'button';
+      const refreshBtn = createButton('button', 'statsRefresh', 'ag-st-stats-btn');
       const rIco = svgEl('svg', { width: '13', height: '13', viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' });
       rIco.appendChild(
         svgEl('path', {
@@ -2527,68 +2428,41 @@
       content.hidden = true;
       ui.contentBox = content;
 
-      const summaryCard = createEl('section', 'ag-st-card-panel ag-st-sec-summary');
+      // The figures pick what the chart under them draws
+      const chartCard = createEl('section', 'ag-st-card-panel ag-st-sec-chart');
       const kpiGrid = createEl('div', 'ag-st-kpi-grid');
       kpiGrid.setAttribute('role', 'tablist');
       kpiGrid.setAttribute('aria-label', '统计指标');
-      summaryCard.appendChild(kpiGrid);
+      chartCard.appendChild(kpiGrid);
       ui.kpiGrid = kpiGrid;
 
-      const sumComp = createEl('div', 'ag-st-summary-comp');
-      const cBar = createEl('div', 'ag-st-comp-bar');
-      const cTiles = createEl('div', 'ag-st-comp-tiles');
-      sumComp.appendChild(cBar);
-      sumComp.appendChild(cTiles);
-      summaryCard.appendChild(sumComp);
-      ui.compBar = cBar;
-      ui.compTiles = cTiles;
-      content.appendChild(summaryCard);
-
-      const modelCard = createEl('section', 'ag-st-card-panel ag-st-sec-models');
-      const mHead = createEl('div', 'ag-st-card-head');
-      mHead.appendChild(createEl('h2', 'ag-st-card-title', '模型消耗'));
-      const mAside = createEl('div', 'ag-st-card-meta');
-      mHead.appendChild(mAside);
-      modelCard.appendChild(mHead);
-      const mList = createEl('ol', 'ag-st-model-list');
-      modelCard.appendChild(mList);
-      ui.modelAside = mAside;
-      ui.modelList = mList;
-      content.appendChild(modelCard);
-
-      const chartCard = createEl('section', 'ag-st-card-panel ag-st-sec-chart');
       const legRow = createEl('div', 'ag-st-legend-row');
       const legList = createEl('div', 'ag-st-legend-list');
       const chartMeta = createEl('div', 'ag-st-card-meta');
 
-      const viewSeg = createEl('div', 'ag-st-seg is-stats-seg');
-      const vModel = createEl('button', 'is-on', '按模型');
-      vModel.type = 'button';
-      vModel.setAttribute('data-v', 'model');
-      vModel.addEventListener('click', () => { state.chartView = 'model'; render(); });
-      const vType = createEl('button', '', '按构成');
-      vType.type = 'button';
-      vType.setAttribute('data-v', 'type');
-      vType.addEventListener('click', () => { state.chartView = 'type'; render(); });
-      viewSeg.appendChild(vModel);
-      viewSeg.appendChild(vType);
-      chartMeta.appendChild(viewSeg);
-      ui.chartViewSeg = viewSeg;
+      const viewSeg = createSegment('statsView', 'is-stats-seg', 'data-v', [
+        { val: 'model', label: '按模型' },
+        { val: 'type', label: '按构成' }
+      ]);
+      viewSeg.firstChild.className = 'is-on';
+      viewSeg.querySelectorAll('button').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.chartView = b.getAttribute('data-v');
+          render();
+        });
+      });
+      const chartAvg = createEl('span');
+      chartMeta.appendChild(chartAvg);
+      ui.chartAvg = chartAvg;
 
-      const zoomResetBtn = createEl('button', 'ag-st-stats-btn is-accent', '');
-      zoomResetBtn.type = 'button';
-      zoomResetBtn.style.height = '24px';
+      const zoomResetBtn = createButton('button', 'zoomReset', 'ag-st-stats-btn is-accent', '');
       zoomResetBtn.hidden = true;
       zoomResetBtn.addEventListener('click', () => { state.zoom = null; render(); });
       chartMeta.appendChild(zoomResetBtn);
       ui.zoomResetBtn = zoomResetBtn;
 
-      const chartAvg = createEl('span');
-      const chartPeak = createEl('span');
-      chartMeta.appendChild(chartAvg);
-      chartMeta.appendChild(chartPeak);
-      ui.chartAvg = chartAvg;
-      ui.chartPeak = chartPeak;
+      chartMeta.appendChild(viewSeg);
+      ui.chartViewSeg = viewSeg;
 
       legRow.appendChild(legList);
       legRow.appendChild(chartMeta);
@@ -2599,21 +2473,51 @@
       chartCard.appendChild(chartWrap);
       ui.chartWrap = chartWrap;
 
-      const insights = createEl('div', 'ag-st-insights');
-      chartCard.appendChild(insights);
-      ui.insightsEl = insights;
       content.appendChild(chartCard);
+
+      const summaryCard = createEl('section', 'ag-st-card-panel ag-st-sec-summary');
+      const sHead = createEl('div', 'ag-st-card-head');
+      sHead.appendChild(createEl('h2', 'ag-st-card-title', '构成'));
+      summaryCard.appendChild(sHead);
+      ui.compBar = createEl('div', 'ag-st-comp-bar');
+      ui.compList = createEl('div', 'ag-st-comp-list');
+      ui.compFigs = createEl('div', 'ag-st-figs');
+      summaryCard.appendChild(ui.compBar);
+      summaryCard.appendChild(ui.compList);
+      summaryCard.appendChild(ui.compFigs);
+      content.appendChild(summaryCard);
+
+      const modelCard = createEl('section', 'ag-st-card-panel ag-st-sec-models');
+      const mHead = createEl('div', 'ag-st-card-head');
+      mHead.appendChild(createEl('h2', 'ag-st-card-title', '模型'));
+      const mAside = createEl('div', 'ag-st-card-meta');
+      mHead.appendChild(mAside);
+      modelCard.appendChild(mHead);
+      const mList = createEl('ol', 'ag-st-model-list');
+      modelCard.appendChild(mList);
+      ui.modelAside = mAside;
+      ui.modelList = mList;
+      content.appendChild(modelCard);
 
       const hmCard = createEl('section', 'ag-st-card-panel ag-st-sec-heatmap');
       const hmHead = createEl('div', 'ag-st-card-head');
       hmHead.appendChild(createEl('h2', 'ag-st-card-title', '活跃日历'));
-      const hmStats = createEl('div', 'ag-st-card-meta');
-      hmHead.appendChild(hmStats);
+      const hmLegend = createEl('span', 'ag-st-hm-legend');
+      hmLegend.appendChild(createEl('span', '', '少'));
+      for (let lv = 0; lv <= 4; lv++) {
+        const sw = createEl('span', 'ag-st-hm-swatch');
+        sw.setAttribute('data-level', String(lv));
+        hmLegend.appendChild(sw);
+      }
+      hmLegend.appendChild(createEl('span', '', '多'));
+      hmHead.appendChild(hmLegend);
       hmCard.appendChild(hmHead);
-      const hmScroll = createEl('div', 'ag-st-hm-scroll');
-      hmCard.appendChild(hmScroll);
-      ui.hmStats = hmStats;
-      ui.hmScroll = hmScroll;
+      const hmBody = createEl('div', 'ag-st-hm-body');
+      ui.hmFigs = createEl('div', 'ag-st-figs');
+      ui.hmScroll = createEl('div', 'ag-st-hm-scroll');
+      hmBody.appendChild(ui.hmFigs);
+      hmBody.appendChild(ui.hmScroll);
+      hmCard.appendChild(hmBody);
       content.appendChild(hmCard);
 
       root.appendChild(content);

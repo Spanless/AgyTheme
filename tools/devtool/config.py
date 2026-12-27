@@ -56,7 +56,6 @@ class DevConfig:
     artifact_root: str = ""
     go_mod_cache: str = ""
     go_build_cache: str = ""
-    test_chrome: str = ""
     windows_sign_pfx_b64: str = ""
     windows_sign_pfx_password: str = ""
     windows_sign_timestamp_url: str = "http://timestamp.digicert.com"
@@ -124,7 +123,6 @@ def load_config(
         artifact_root=get("DEVELOP_ARTIFACT_ROOT"),
         go_mod_cache=get("GOMODCACHE"),
         go_build_cache=get("GOCACHE"),
-        test_chrome=get("AGYTHEME_TEST_CHROME"),
         windows_sign_pfx_b64=get("WINDOWS_SIGN_PFX_BASE64"),
         windows_sign_pfx_password=get("WINDOWS_SIGN_PFX_PASSWORD"),
         windows_sign_timestamp_url=get("WINDOWS_SIGN_TIMESTAMP_URL") or "http://timestamp.digicert.com",

@@ -152,6 +152,7 @@ func scanThemeCSS(text string, value bool, icons map[string]bool) error {
 	var previous css.TokenType
 	var property string
 	atProperty := false
+	prevBang := false
 	for {
 		kind, raw := lexer.Next()
 		token := string(raw)
@@ -194,6 +195,9 @@ func scanThemeCSS(text string, value bool, icons map[string]bool) error {
 			return fmt.Errorf("invalid CSS string or URL")
 		case css.IdentToken, css.CustomPropertyNameToken:
 			name := cssUnescape(token)
+			if value && prevBang && strings.EqualFold(name, "important") {
+				return fmt.Errorf("must not contain !important")
+			}
 			if atProperty && reservedProperty(name) {
 				return fmt.Errorf("registers reserved %s", name)
 			}
@@ -244,6 +248,7 @@ func scanThemeCSS(text string, value bool, icons map[string]bool) error {
 		if kind != css.AtKeywordToken {
 			atProperty = false
 		}
+		prevBang = kind == css.DelimToken && token == "!"
 		previous = kind
 	}
 }

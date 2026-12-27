@@ -42,7 +42,6 @@ def run_doctor_command(ctx: DevContext) -> int:
     for label, exe, args in (
         ("node", "node", ["--version"]),
         ("gh", "gh", ["--version"]),
-        ("chrome", ctx.config.test_chrome or "google-chrome", ["--version"]),
         ("osslsigncode", "osslsigncode", ["--version"]),
         ("openssl", "openssl", ["version"]),
         ("agy", "agy", ["--version"]),

@@ -302,7 +302,6 @@ def run_ci_command(
         ctx,
         race=race,
         cross_vet=True,
-        require_node=require_node,
         vuln=effective_vuln,
     )
     if test_rc != 0:

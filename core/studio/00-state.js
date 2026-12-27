@@ -58,14 +58,9 @@
     flagCopied: false,
     copyFlagTimer: 0,
     backdropSaveTimers: Object.create(null),
-    previewOpen: false,
-    previewPinned: false,
     previewDragging: false,
-    previewHover: false,
     previewActiveField: '',
-    previewAnchorEl: null,
-    previewHideTimer: 0,
-    previewFadeTimer: 0,
+    previewCueTimer: 0,
     previewRaf: 0,
     storeCatalog: [],
     storeLoaded: false,
@@ -94,10 +89,10 @@
   };
 
   const BACKDROP_STYLE_ITEMS = [
-    { val: 'off', label: '关闭', badge: '纯色底', note: '对话区使用纯色背景，仅首页与侧边栏透出背景' },
-    { val: 'soft', label: '全区模糊', badge: '全区模糊', note: '整个对话区背景均匀模糊，只保留柔和色彩氛围' },
-    { val: 'scenic', label: '边缘渐透', badge: '边缘渐透', note: '中间正文透明度较低确保清晰，两侧留白渐变提高透明度' },
-    { val: 'immersive', label: '通透沉浸', badge: '通透沉浸', note: '整体更高透明度，让两侧背景更清晰通透' }
+    { val: 'off', label: '关闭', note: '对话区使用纯色背景，仅首页与侧边栏透出背景' },
+    { val: 'soft', label: '全区模糊', note: '整个对话区背景均匀模糊，只保留柔和色彩氛围' },
+    { val: 'scenic', label: '边缘渐透', note: '中间正文透明度较低确保清晰，两侧留白渐变提高透明度' },
+    { val: 'immersive', label: '通透沉浸', note: '整体更高透明度，让两侧背景更清晰通透' }
   ];
 
   const CDP_LAUNCH_FLAG = '--remote-debugging-port=0';
@@ -231,6 +226,30 @@
     if (className) el.className = className;
     if (text !== undefined && text !== null) el.textContent = String(text);
     return el;
+  }
+
+  // Themes style a control by its kind (data-ag-slot) or one by one (data-ag-id), see internal/bundle/slot_table.go.
+  function createButton(slot, id, className, text) {
+    const btn = createEl('button', className, text);
+    btn.type = 'button';
+    btn.setAttribute('data-ag-slot', slot);
+    if (id) btn.setAttribute('data-ag-id', id);
+    return btn;
+  }
+
+  // items: [{ val, label, title? }]. Each button carries its value in attr.
+  function createSegment(id, className, attr, items) {
+    const seg = createEl('div', 'ag-st-seg' + (className ? ' ' + className : ''));
+    seg.setAttribute('data-ag-slot', 'segment');
+    seg.setAttribute('data-ag-id', id);
+    for (let i = 0; i < items.length; i++) {
+      const b = createEl('button', '', items[i].label);
+      b.type = 'button';
+      b.setAttribute(attr, items[i].val);
+      if (items[i].title) b.title = items[i].title;
+      seg.appendChild(b);
+    }
+    return seg;
   }
 
   function createSwitch(label, id, modKey) {
@@ -505,15 +524,10 @@
     bdDynSw: null,
     bdIntRow: null,
     bdIntSw: null,
-    themePreviewBtn: null,
-    previewCard: null,
+    themeModeTag: null,
     previewStage: null,
     previewCanvas: null,
-    previewTitle: null,
-    previewStyleBadge: null,
     previewParamPill: null,
-    previewPinBtn: null,
-    previewCloseBtn: null,
     previewZones: null,
     resRow: null,
     resSeg: null,

@@ -1,0 +1,81 @@
+{
+  "slots": {
+    "control.keycap": {
+      "fill": "var(--theme-cap)",
+      "shadow": "none",
+      "radius": "4px"
+    },
+    "control.checkbox": {
+      "fill": "linear-gradient(var(--theme-blank) 0 0)",
+      "radius": "4px",
+      "shadow": "var(--theme-box-line)",
+      "selected": {
+        "fill": "var(--theme-tick)",
+        "ink": "var(--theme-on-key)",
+        "shadow": "none"
+      }
+    },
+    "control.choice": {
+      "fill": "var(--theme-board)",
+      "shadow": "none",
+      "hover": {
+        "fill": "var(--theme-board-hot)",
+        "shadow": "none",
+        "inkMuted": "color-mix(in srgb, var(--foreground) 84%, transparent)"
+      },
+      "active": {
+        "fill": "var(--theme-board-hot)",
+        "shadow": "none",
+        "inkMuted": "color-mix(in srgb, var(--foreground) 84%, transparent)"
+      },
+      "selected": {
+        "fill": "var(--theme-on)",
+        "ink": "var(--theme-on-key)",
+        "inkMuted": "var(--theme-on-key)",
+        "shadow": "none"
+      },
+      "radius": "6px"
+    },
+    "control.iconButton.close": {
+      "fill": "linear-gradient(var(--theme-blank) 0 0)",
+      "shadow": "none",
+      "hover": {
+        "fill": "var(--theme-slip-hot)",
+        "shadow": "none"
+      },
+      "active": {
+        "fill": "var(--theme-slip-in)",
+        "shadow": "none"
+      }
+    },
+    "control.pill": {
+      "fill": "var(--theme-slip)",
+      "shadow": "none",
+      "hover": {
+        "fill": "var(--theme-slip-hot)",
+        "shadow": "none"
+      },
+      "active": {
+        "fill": "var(--theme-slip-in)",
+        "shadow": "none"
+      }
+    },
+    "control.environmentBorder": {
+      "fill": "var(--theme-line)"
+    }
+  },
+  "light": {
+    "--theme-cap": "linear-gradient(#C8F0E0 0 0)",
+    "--theme-tick": "linear-gradient(#3CC494 0 0)",
+    "--theme-board-hot": "linear-gradient(rgba(40, 190, 140, .20) 0 0), linear-gradient(rgba(203, 243, 225, .66) 0 0), var(--theme-m-calm) 0 0 / 720px 560px",
+    "--theme-blank": "#FFFFFF",
+    "--theme-box-line": "inset 0 0 0 1.5px #6E8F83"
+  },
+  "dark": {
+    "--theme-cap": "linear-gradient(#2B3325 0 0)",
+    "--theme-tick": "linear-gradient(#23794F 0 0)",
+    "--theme-board-hot": "linear-gradient(rgba(220, 232, 210, .10) 0 0), linear-gradient(rgba(47, 56, 41, .62) 0 0), var(--theme-m-calm) 0 0 / 720px 560px",
+    "--theme-blank": "#1A1F16",
+    "--theme-box-line": "inset 0 0 0 1.5px #8C9782"
+  }
+}

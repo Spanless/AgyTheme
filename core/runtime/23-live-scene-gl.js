@@ -20,7 +20,8 @@
     }
   }
 
-  const AG_SCENE_GL = (function () {
+  // Uses nothing from outside, so Studio can send it to a worker as text (workerSource).
+  function agSceneGL() {
     const PACK_VS = '#version 300 es\nin vec2 p; out vec2 vUv; void main(){ vUv=p*.5+.5; gl_Position=vec4(p,0.,1.); }';
     const VS = '#version 300 es\nin vec2 p; uniform vec4 uView; out vec2 vUv; void main(){ vUv=uView.xy+(p*.5+.5)*uView.zw; gl_Position=vec4(p,0.,1.); }';
     const HEAD = [
@@ -84,9 +85,9 @@
       'uniform float uSceneAspect;',
       'uniform vec2 uFocal;',
       'uniform vec4 uMainRect;',
-      'uniform float uMainRadius;',
+      'uniform vec4 uMainRad;',
       'uniform vec4 uSideRect;',
-      'uniform float uSideRadius;',
+      'uniform vec4 uSideRad;',
       'uniform vec4 uChatCol;',
       'uniform vec4 uViewMix;',
       'uniform vec4 uVeilAlpha;',
@@ -98,10 +99,6 @@
       'uniform vec4 uHole0Rad;',
       'uniform vec4 uHole1;',
       'uniform vec4 uHole1Rad;',
-      'float sdRoundedBox(vec2 p, vec2 c, vec2 b, float r){',
-      '  vec2 q = abs(p - c) - b + vec2(r);',
-      '  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;',
-      '}',
       'float sdRoundedBox4(vec2 p, vec2 c, vec2 b, vec4 r){',
       '  vec2 rel = p - c;',
       '  float rad = rel.x > 0.0 ? (rel.y > 0.0 ? r.z : r.y) : (rel.y > 0.0 ? r.w : r.x);',
@@ -134,8 +131,7 @@
       '  if(uMainRect.z > 4.0 && uMainRect.w > 4.0){',
       '    vec2 mc = uMainRect.xy + uMainRect.zw * 0.5;',
       '    vec2 mb = uMainRect.zw * 0.5;',
-      '    float mr = min(uMainRadius, min(mb.x, mb.y));',
-      '    float sdM = sdRoundedBox(px, mc, mb, mr);',
+      '    float sdM = sdRoundedBox4(px, mc, mb, uMainRad);',
       '    float inMain = 1.0 - smoothstep(-aa, aa, sdM);',
       '    if(inMain > 0.001){',
       '      vec3 mainOut = sharpCol;',
@@ -175,8 +171,7 @@
       '  if(uSideRect.z > 4.0 && uSideRect.w > 4.0){',
       '    vec2 sc = uSideRect.xy + uSideRect.zw * 0.5;',
       '    vec2 sb = uSideRect.zw * 0.5;',
-      '    float sr = min(uSideRadius, min(sb.x, sb.y));',
-      '    float sdS = sdRoundedBox(px, sc, sb, sr);',
+      '    float sdS = sdRoundedBox4(px, sc, sb, uSideRad);',
       '    float inSide = 1.0 - smoothstep(-aa, aa, sdS);',
       '    if(inSide > 0.001){',
       '      vec3 sideOut = uViewMix.z > 0.5 ? uBgColor : mix(mix(sharpCol, blurCol, uPaneBlurMix), uBgColor, uSideAlpha);',
@@ -313,9 +308,14 @@
     }
 
     function linkProgram(g, fragSrc) {
+      return linkRaw(g, VS, HEAD + fragSrc);
+    }
+
+    // Links are collected later by programReady, so several can compile at once.
+    function linkRaw(g, vsSrc, fsSrc) {
       const p = g.createProgram();
-      const vs = compile(g, g.VERTEX_SHADER, VS);
-      const fs = compile(g, g.FRAGMENT_SHADER, HEAD + fragSrc);
+      const vs = compile(g, g.VERTEX_SHADER, vsSrc);
+      const fs = compile(g, g.FRAGMENT_SHADER, fsSrc);
       g.attachShader(p, vs);
       g.attachShader(p, fs);
       g.bindAttribLocation(p, 0, 'p');
@@ -375,89 +375,438 @@
     }
 
     function uploadPackedTo(g, quadVao, packHolder, src, premul, win) {
-      if (!supportsFbo(g)) return uploadTo(g, quadVao, packHolder, src.pack[0], premul, win);
+      const channels = Array.isArray(src.bitmaps) ? src.bitmaps : src.pack;
+      const baseFallback = () =>
+        src.bitmaps
+          ? uploadTo(g, quadVao, packHolder, { kind: 'bitmap', bitmap: channels[0], repeatX: src.repeatX, repeatY: src.repeatY }, false, win)
+          : uploadTo(g, quadVao, packHolder, channels[0], premul, win);
+      if (!supportsFbo(g)) return baseFallback();
       if (!packHolder.entry) {
-        const p = g.createProgram();
-        const vs = compile(g, g.VERTEX_SHADER, PACK_VS);
-        const fs = compile(g, g.FRAGMENT_SHADER, PACK_FS);
-        g.attachShader(p, vs);
-        g.attachShader(p, fs);
-        g.bindAttribLocation(p, 0, 'p');
-        g.linkProgram(p);
-        const ok = g.getProgramParameter(p, g.LINK_STATUS);
-        g.deleteShader(vs);
-        g.deleteShader(fs);
+        const entry = linkRaw(g, PACK_VS, PACK_FS);
+        const ok = g.getProgramParameter(entry.p, g.LINK_STATUS);
+        g.deleteShader(entry.vs);
+        g.deleteShader(entry.fs);
+        entry.vs = entry.fs = null;
         if (!ok) {
-          try { g.deleteProgram(p); } catch (e) {}
-          return uploadTo(g, quadVao, packHolder, src.pack[0], premul, win);
+          deleteEntry(g, entry);
+          return baseFallback();
         }
-        packHolder.entry = { p, loc: Object.create(null), vs: null, fs: null };
+        packHolder.entry = entry;
       }
       const pe = packHolder.entry;
       const w = Math.max(1, src.w | 0);
       const h = Math.max(1, src.h | 0);
-      const outTex = g.createTexture();
-      g.bindTexture(g.TEXTURE_2D, outTex);
-      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, src.repeatX ? g.REPEAT : g.CLAMP_TO_EDGE);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, src.repeatY ? g.REPEAT : g.CLAMP_TO_EDGE);
-      const fbo = g.createFramebuffer();
-      g.bindFramebuffer(g.FRAMEBUFFER, fbo);
-      g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, outTex, 0);
-      if (typeof g.checkFramebufferStatus === 'function' && g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE) {
-        g.bindFramebuffer(g.FRAMEBUFFER, null);
-        try { g.deleteFramebuffer(fbo); } catch (e) {}
-        try { g.deleteTexture(outTex); } catch (e) {}
-        return uploadTo(g, quadVao, packHolder, src.pack[0], premul, win);
-      }
+      const target = createFboTarget(g, w, h, { repeatX: src.repeatX, repeatY: src.repeatY });
+      if (!target) return baseFallback();
       const temps = [];
-      for (let i = 0; i < 4; i++) temps.push(uploadCanvasChannelTo(g, src.pack[i], win));
+      for (let i = 0; i < 4; i++) temps.push(uploadCanvasChannelTo(g, channels[i], win));
+      g.bindFramebuffer(g.FRAMEBUFFER, target.fbo);
       g.viewport(0, 0, w, h);
       g.useProgram(pe.p);
       g.bindVertexArray(quadVao);
       for (let i = 0; i < 4; i++) {
         g.activeTexture(g.TEXTURE0 + i);
         g.bindTexture(g.TEXTURE_2D, temps[i]);
-        if (!(('u' + i) in pe.loc)) pe.loc['u' + i] = g.getUniformLocation(pe.p, 'u' + i);
-        g.uniform1i(pe.loc['u' + i], i);
+        g.uniform1i(uniformLoc(g, pe, 'u' + i), i);
       }
       g.drawArrays(g.TRIANGLES, 0, 3);
       g.bindFramebuffer(g.FRAMEBUFFER, null);
       g.activeTexture(g.TEXTURE0);
-      try { g.deleteFramebuffer(fbo); } catch (e) {}
+      try { g.deleteFramebuffer(target.fbo); } catch (e) {}
       for (let i = 0; i < temps.length; i++) {
         try { g.deleteTexture(temps[i]); } catch (e) {}
       }
-      return outTex;
+      return target.tex;
     }
 
     function uploadTo(g, quadVao, packHolder, src, premul, win) {
-      if (src && Array.isArray(src.pack) && src.pack.length === 4) {
+      if (src && ((Array.isArray(src.pack) && src.pack.length === 4) || (src.kind === 'pack' && Array.isArray(src.bitmaps) && src.bitmaps.length === 4))) {
         return uploadPackedTo(g, quadVao, packHolder, src, premul, win);
       }
       const t = g.createTexture();
       g.bindTexture(g.TEXTURE_2D, t);
-      if (src && src.data) {
+      if (src && (src.kind === 'r16f' || (src.data && src.kind !== 'r8'))) {
         g.texImage2D(g.TEXTURE_2D, 0, g.R16F, src.w, src.h, 0, g.RED, g.FLOAT, src.data);
-      } else if (src && src.r8) {
+      } else if (src && (src.kind === 'r8' || src.r8)) {
         g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
-        g.texImage2D(g.TEXTURE_2D, 0, g.R8, src.w, src.h, 0, g.RED, g.UNSIGNED_BYTE, src.r8);
+        g.texImage2D(g.TEXTURE_2D, 0, g.R8, src.w, src.h, 0, g.RED, g.UNSIGNED_BYTE, src.r8 || src.data);
         g.pixelStorei(g.UNPACK_ALIGNMENT, 4);
       } else {
-        const isBmp = isImageBitmap(src, win);
-        g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, !isBmp);
-        g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, Boolean(premul && !isBmp));
-        g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, src);
-        g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-        g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+        const img = src && src.kind === 'bitmap' ? src.bitmap : src;
+        if (img) {
+          const isBmp = isImageBitmap(img, win);
+          g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, !isBmp);
+          g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, Boolean(premul && !isBmp));
+          g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, img);
+          g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+          g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+        }
       }
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, src && src.repeatX ? g.REPEAT : g.CLAMP_TO_EDGE);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, src && src.repeatY ? g.REPEAT : g.CLAMP_TO_EDGE);
       return t;
+    }
+
+    function createQuadVao(g) {
+      const vao = g.createVertexArray();
+      g.bindVertexArray(vao);
+      const vbo = g.createBuffer();
+      g.bindBuffer(g.ARRAY_BUFFER, vbo);
+      g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
+      g.enableVertexAttribArray(0);
+      g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+      return { vao, vbo };
+    }
+
+    function createFboTarget(g, w, h, opts) {
+      if (!supportsFbo(g)) return null;
+      const o = opts || {};
+      const tw = Math.max(1, w | 0);
+      const th = Math.max(1, h | 0);
+      const internalFormat = o.internalFormat || g.RGBA;
+      const type = o.type || g.UNSIGNED_BYTE;
+      const tex = g.createTexture();
+      g.bindTexture(g.TEXTURE_2D, tex);
+      g.texImage2D(g.TEXTURE_2D, 0, internalFormat, tw, th, 0, g.RGBA, type, null);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, o.repeatX ? g.REPEAT : g.CLAMP_TO_EDGE);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, o.repeatY ? g.REPEAT : g.CLAMP_TO_EDGE);
+      const fbo = g.createFramebuffer();
+      g.bindFramebuffer(g.FRAMEBUFFER, fbo);
+      g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0);
+      const ok = typeof g.checkFramebufferStatus !== 'function' || g.checkFramebufferStatus(g.FRAMEBUFFER) === g.FRAMEBUFFER_COMPLETE;
+      g.bindFramebuffer(g.FRAMEBUFFER, null);
+      if (!ok) {
+        try { g.deleteFramebuffer(fbo); } catch (e) {}
+        try { g.deleteTexture(tex); } catch (e) {}
+        return null;
+      }
+      return { fbo, tex, w: tw, h: th };
+    }
+
+    function freeFboTarget(g, target) {
+      if (!g || !target) return;
+      if (target.tex) { try { g.deleteTexture(target.tex); } catch (e) {} }
+      if (target.fbo) { try { g.deleteFramebuffer(target.fbo); } catch (e) {} }
+    }
+
+    function bindScenePass(g, entry, params, uni, texSources) {
+      const p = params || {};
+      const v = p.view || [0, 0, 1, 1];
+      if (typeof g.uniform4f === 'function') g.uniform4f(uniformLoc(g, entry, 'uView'), v[0], v[1], v[2], v[3]);
+      g.uniform2f(uniformLoc(g, entry, 'uRes'), p.w, p.h);
+      g.uniform1f(uniformLoc(g, entry, 'uTime'), p.time || 0);
+      g.uniform1f(uniformLoc(g, entry, 'uDpr'), typeof p.dpr === 'number' ? p.dpr : 1);
+      g.uniform2f(uniformLoc(g, entry, 'uMouse'), typeof p.mx === 'number' ? p.mx : 0.5, typeof p.my === 'number' ? p.my : 0.5);
+      g.uniform1f(uniformLoc(g, entry, 'uAct'), p.act || 0);
+      g.uniform1f(uniformLoc(g, entry, 'uDark'), p.dark ? 1 : 0);
+      g.uniform1f(uniformLoc(g, entry, 'uQuality'), typeof p.quality === 'number' ? p.quality : 2);
+      if (uni) {
+        for (const k in uni) g.uniform1f(uniformLoc(g, entry, k), uni[k]);
+      }
+      let unit = 0;
+      const list = texSources || [];
+      for (let i = 0; i < list.length; i++) {
+        const src = list[i];
+        if (!src) continue;
+        if (Array.isArray(src)) {
+          for (let j = 0; j < src.length; j++) {
+            const pair = src[j];
+            if (!pair || !pair[1]) continue;
+            g.activeTexture(g.TEXTURE0 + unit);
+            g.bindTexture(g.TEXTURE_2D, pair[1]);
+            g.uniform1i(uniformLoc(g, entry, pair[0]), unit);
+            unit++;
+          }
+        } else {
+          for (const tk in src) {
+            if (!src[tk]) continue;
+            g.activeTexture(g.TEXTURE0 + unit);
+            g.bindTexture(g.TEXTURE_2D, src[tk]);
+            g.uniform1i(uniformLoc(g, entry, tk), unit);
+            unit++;
+          }
+        }
+      }
+      return unit;
+    }
+
+    // Declarative 1-shot GPU bakes. Returns null when empty or uncompilable, false while linking, or { [name]: WebGLTexture }.
+    function bakeGpuList(g, vao, list, bakeCache, bakePrograms, parallelExt) {
+      if (!Array.isArray(list) || list.length === 0) return null;
+      const wanted = [];
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        if (!b || !b.name || !b.frag) continue;
+        wanted.push(b);
+        const cur = bakePrograms[b.name];
+        if (!cur || cur.src !== b.frag) {
+          if (cur) deleteEntry(g, cur);
+          const next = linkRaw(g, PACK_VS, b.frag);
+          next.src = b.frag;
+          bakePrograms[b.name] = next;
+        }
+      }
+      if (wanted.length === 0) return null;
+      const out = Object.create(null);
+      for (let i = 0; i < wanted.length; i++) {
+        const b = wanted[i];
+        const bw = Math.max(1, b.w | 0);
+        const bh = Math.max(1, b.h | 0);
+        const key = b.name + ':' + bw + 'x' + bh + ':' + b.frag.length;
+        const hit = bakeCache[key];
+        const hitTex = hit && (hit.tex || hit);
+        if (hitTex) {
+          out[b.name] = hitTex;
+          continue;
+        }
+        const pe = bakePrograms[b.name];
+        if (!pe || pe.failed) return null;
+        try {
+          if (!programReady(g, pe, parallelExt)) return false;
+        } catch (e) {
+          pe.failed = true;
+          return null;
+        }
+        const target = createFboTarget(g, bw, bh, { repeatX: b.repeatX, repeatY: b.repeatY });
+        if (!target) return null;
+        g.bindFramebuffer(g.FRAMEBUFFER, target.fbo);
+        g.viewport(0, 0, bw, bh);
+        g.useProgram(pe.p);
+        g.bindVertexArray(vao);
+        g.drawArrays(g.TRIANGLES, 0, 3);
+        g.bindFramebuffer(g.FRAMEBUFFER, null);
+        try { g.deleteFramebuffer(target.fbo); } catch (e) {}
+        bakeCache[key] = { tex: target.tex };
+        out[b.name] = target.tex;
+      }
+      return out;
+    }
+
+    function bakeStaticPass(g, vao, staticEntry, prevTarget, w, h, params, uni, texSources, keepFbo) {
+      const sw = Math.max(1, w | 0);
+      const sh = Math.max(1, h | 0);
+      let target = prevTarget;
+      if (!target || !target.tex || (!target.fbo && keepFbo !== false) || target.w !== sw || target.h !== sh) {
+        freeFboTarget(g, target);
+        target = createFboTarget(g, sw, sh, { internalFormat: g.RGBA16F, type: g.HALF_FLOAT });
+        if (!target) return null;
+      }
+      let tempFbo = null;
+      const fbo = target.fbo || (tempFbo = g.createFramebuffer());
+      g.bindFramebuffer(g.FRAMEBUFFER, fbo);
+      if (tempFbo) g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, target.tex, 0);
+      g.viewport(0, 0, sw, sh);
+      g.useProgram(staticEntry.p);
+      g.bindVertexArray(vao);
+      bindScenePass(
+        g,
+        staticEntry,
+        {
+          w: sw,
+          h: sh,
+          time: params && typeof params.time === 'number' ? params.time : 0,
+          dpr: params && typeof params.dpr === 'number' ? params.dpr : 1,
+          mx: 0.5,
+          my: 0.5,
+          act: 0,
+          dark: Boolean(params && params.dark),
+          quality: params && typeof params.quality === 'number' ? params.quality : 2
+        },
+        uni,
+        texSources
+      );
+      g.drawArrays(g.TRIANGLES, 0, 3);
+      g.bindFramebuffer(g.FRAMEBUFFER, null);
+      g.activeTexture(g.TEXTURE0);
+      if (tempFbo) {
+        try { g.deleteFramebuffer(tempFbo); } catch (e) {}
+      } else if (keepFbo === false && target.fbo) {
+        try { g.deleteFramebuffer(target.fbo); } catch (e) {}
+        target.fbo = null;
+      }
+      return target;
+    }
+
+    function ensureBlurPair(g, prevPair, sceneW, sceneH) {
+      const bw = Math.max(64, Math.round(sceneW * 0.25));
+      const bh = Math.max(64, Math.round(sceneH * 0.25));
+      if (prevPair && prevPair.a && prevPair.b && prevPair.w === bw && prevPair.h === bh) return prevPair;
+      if (prevPair) {
+        freeFboTarget(g, prevPair.a);
+        freeFboTarget(g, prevPair.b);
+      }
+      const a = createFboTarget(g, bw, bh);
+      const b = a ? createFboTarget(g, bw, bh) : null;
+      if (!a || !b) {
+        freeFboTarget(g, a);
+        freeFboTarget(g, b);
+        return null;
+      }
+      return { w: bw, h: bh, a, b };
+    }
+
+    function runSeparableBlur(g, vao, blurProgram, pair, srcTex, px, winW) {
+      if (!pair || !pair.a || !pair.b || !srcTex || !(px > 0.5)) return null;
+      const w = pair.w;
+      const h = pair.h;
+      const muls = px > 26 ? [1, 1.42, 1.95] : px > 14 ? [1, 1.42] : [1];
+      const step = Math.max(0.55, Math.min(3.8, (px * 0.28) * (w / Math.max(320, winW || 1280))));
+      const locSrc = uniformLoc(g, blurProgram, 'uSrc');
+      const locStep = uniformLoc(g, blurProgram, 'uStep');
+      g.useProgram(blurProgram.p);
+      g.bindVertexArray(vao);
+      let from = srcTex;
+      for (let i = 0; i < muls.length; i++) {
+        const mul = muls[i];
+        g.bindFramebuffer(g.FRAMEBUFFER, pair.a.fbo);
+        g.viewport(0, 0, w, h);
+        g.activeTexture(g.TEXTURE0);
+        g.bindTexture(g.TEXTURE_2D, from);
+        g.uniform1i(locSrc, 0);
+        g.uniform2f(locStep, (step * mul) / w, 0);
+        g.drawArrays(g.TRIANGLES, 0, 3);
+
+        g.bindFramebuffer(g.FRAMEBUFFER, pair.b.fbo);
+        g.viewport(0, 0, w, h);
+        g.activeTexture(g.TEXTURE0);
+        g.bindTexture(g.TEXTURE_2D, pair.a.tex);
+        g.uniform1i(locSrc, 0);
+        g.uniform2f(locStep, 0, (step * mul) / h);
+        g.drawArrays(g.TRIANGLES, 0, 3);
+        from = pair.b.tex;
+      }
+      g.bindFramebuffer(g.FRAMEBUFFER, null);
+      g.activeTexture(g.TEXTURE0);
+      return pair.b.tex;
+    }
+
+    function bindPresentUniforms(g, presentProgram, sceneTex, blurTex, p) {
+      const ZERO4 = [0, 0, 0, 0];
+      const radOf = (r) => (Array.isArray(r) && r.length === 4 ? r : typeof r === 'number' ? [r, r, r, r] : ZERO4);
+      const mr = p.mainRect || ZERO4;
+      const mRad = radOf(p.mainRad !== undefined ? p.mainRad : p.mainRadius);
+      const sr = p.sideRect || ZERO4;
+      const sRad = radOf(p.sideRad !== undefined ? p.sideRad : p.sideRadius);
+      const cc = p.chatCol || [0, 0];
+      const vm = p.viewMix || ZERO4;
+      const va = p.veilAlpha || ZERO4;
+      const bg = p.bgColor || [0, 0, 0];
+      const sh = p.shellColor || [0, 0, 0];
+      const h0 = p.hole0 || ZERO4;
+      const h0r = radOf(p.hole0Rad);
+      const h1 = p.hole1 || ZERO4;
+      const h1r = radOf(p.hole1Rad);
+      const loc = (name) => uniformLoc(g, presentProgram, name);
+
+      g.activeTexture(g.TEXTURE0);
+      g.bindTexture(g.TEXTURE_2D, sceneTex);
+      g.uniform1i(loc('uScene'), 0);
+
+      g.activeTexture(g.TEXTURE1);
+      g.bindTexture(g.TEXTURE_2D, blurTex || sceneTex);
+      g.uniform1i(loc('uBlur'), 1);
+
+      g.uniform2f(loc('uWinSize'), p.winW, p.winH);
+      g.uniform1f(loc('uDpr'), typeof p.dpr === 'number' ? p.dpr : 1);
+      g.uniform1f(loc('uSceneAspect'), p.sceneAspect);
+      g.uniform2f(loc('uFocal'), typeof p.focalX === 'number' ? p.focalX : 0.5, typeof p.focalY === 'number' ? p.focalY : 0.5);
+
+      g.uniform4f(loc('uMainRect'), mr[0], mr[1], mr[2], mr[3]);
+      g.uniform4f(loc('uMainRad'), mRad[0], mRad[1], mRad[2], mRad[3]);
+      g.uniform4f(loc('uSideRect'), sr[0], sr[1], sr[2], sr[3]);
+      g.uniform4f(loc('uSideRad'), sRad[0], sRad[1], sRad[2], sRad[3]);
+      g.uniform4f(loc('uChatCol'), cc[0], cc[1], typeof p.chatFeather === 'number' ? p.chatFeather : 0.8, typeof p.edgeReveal === 'number' ? p.edgeReveal : 1);
+      g.uniform4f(loc('uViewMix'), vm[0], vm[1], vm[2], vm[3]);
+      g.uniform4f(loc('uVeilAlpha'), va[0], va[1], va[2], va[3]);
+      g.uniform1f(loc('uSideAlpha'), typeof p.sideAlpha === 'number' ? p.sideAlpha : 0.88);
+      g.uniform1f(loc('uPaneBlurMix'), p.paneBlurMix || 0);
+      g.uniform3f(loc('uBgColor'), bg[0], bg[1], bg[2]);
+      g.uniform3f(loc('uShellColor'), sh[0], sh[1], sh[2]);
+      g.uniform4f(loc('uHole0'), h0[0], h0[1], h0[2], h0[3]);
+      g.uniform4f(loc('uHole0Rad'), h0r[0], h0r[1], h0r[2], h0r[3]);
+      g.uniform4f(loc('uHole1'), h1[0], h1[1], h1[2], h1[3]);
+      g.uniform4f(loc('uHole1Rad'), h1r[0], h1r[1], h1r[2], h1r[3]);
+    }
+
+    function releaseSingleSource(item) {
+      if (!item || typeof item !== 'object') return;
+      if (typeof item.close === 'function') {
+        try { item.close(); } catch (e) {}
+      } else if (typeof item.width === 'number' && typeof item.height === 'number' && !item.kind && !item.data && !item.r8) {
+        try { item.width = 0; item.height = 0; } catch (e) {}
+      }
+    }
+
+    function releaseTexSources(texMap) {
+      if (!texMap || typeof texMap !== 'object') return;
+      for (const k in texMap) {
+        const d = texMap[k];
+        if (!d || typeof d !== 'object') continue;
+        if (d.bitmap) releaseSingleSource(d.bitmap);
+        if (Array.isArray(d.bitmaps)) {
+          for (let i = 0; i < d.bitmaps.length; i++) releaseSingleSource(d.bitmaps[i]);
+        }
+        if (Array.isArray(d.pack)) {
+          for (let i = 0; i < d.pack.length; i++) releaseSingleSource(d.pack[i]);
+        }
+        releaseSingleSource(d);
+      }
+    }
+
+    function disposeGlBag(g, bag) {
+      if (!g || !bag) return;
+      const delTex = (t) => { if (t) { try { g.deleteTexture(t); } catch (e) {} } };
+      if (bag.textures) {
+        for (const k in bag.textures) delTex(bag.textures[k]);
+      }
+      if (Array.isArray(bag.textureList)) {
+        for (let i = 0; i < bag.textureList.length; i++) {
+          const item = bag.textureList[i];
+          delTex(Array.isArray(item) ? item[1] : item);
+        }
+      }
+      if (bag.bakeCache) {
+        for (const k in bag.bakeCache) {
+          const hit = bag.bakeCache[k];
+          delTex(hit && (hit.tex || hit));
+        }
+      }
+      if (bag.bakePrograms) {
+        for (const k in bag.bakePrograms) deleteEntry(g, bag.bakePrograms[k]);
+      }
+      if (Array.isArray(bag.targets)) {
+        for (let i = 0; i < bag.targets.length; i++) freeFboTarget(g, bag.targets[i]);
+      }
+      if (bag.blurPair) {
+        freeFboTarget(g, bag.blurPair.a);
+        freeFboTarget(g, bag.blurPair.b);
+      }
+      if (Array.isArray(bag.programs)) {
+        for (let i = 0; i < bag.programs.length; i++) {
+          const map = bag.programs[i];
+          if (!map) continue;
+          for (const k in map) deleteEntry(g, map[k]);
+        }
+      }
+      if (Array.isArray(bag.programList)) {
+        for (let i = 0; i < bag.programList.length; i++) deleteEntry(g, bag.programList[i]);
+      }
+      if (bag.packHolder && bag.packHolder.entry) {
+        deleteEntry(g, bag.packHolder.entry);
+        bag.packHolder.entry = null;
+      }
+      if (bag.vbo) { try { g.deleteBuffer(bag.vbo); } catch (e) {} }
+      if (bag.vao) { try { g.deleteVertexArray(bag.vao); } catch (e) {} }
+      if (bag.loseContext) {
+        try {
+          const ext = typeof g.getExtension === 'function' ? g.getExtension('WEBGL_lose_context') : null;
+          if (ext) ext.loseContext();
+        } catch (e) {}
+      }
     }
 
     const SCENE_RES_SCALES = {
@@ -517,6 +866,41 @@
       }
     };
 
+    // Turns the textures of a build into descriptors that another thread can upload as they are: flipping and
+    // premultiplying happen here. Resolves to { tex, transfer }.
+    async function sendableTextures(texMap, premul, win) {
+      const tex = Object.create(null);
+      const transfer = [];
+      const bitmapOf = async (src, premultiplyAlpha) => {
+        const bitmap = await win.createImageBitmap(src, { imageOrientation: 'flipY', premultiplyAlpha });
+        transfer.push(bitmap);
+        return bitmap;
+      };
+      const results = await Promise.allSettled(Object.keys(texMap || {}).filter((name) => texMap[name]).map(async (name) => {
+        const src = texMap[name];
+        const desc = { w: src.w, h: src.h, repeatX: Boolean(src.repeatX), repeatY: Boolean(src.repeatY) };
+        if (Array.isArray(src.pack) && src.pack.length === 4) {
+          desc.kind = 'pack';
+          desc.bitmaps = await Promise.all(src.pack.map((channel) => bitmapOf(channel, 'none')));
+        } else if (src.data || src.r8) {
+          // A copy: the theme may still use its own array.
+          desc.kind = src.data ? 'r16f' : 'r8';
+          desc.data = src.data ? new Float32Array(src.data) : new Uint8Array(src.r8);
+          transfer.push(desc.data.buffer);
+        } else {
+          desc.kind = 'bitmap';
+          desc.bitmap = await bitmapOf(src, premul ? 'premultiply' : 'none');
+        }
+        tex[name] = desc;
+      }));
+      const failed = results.find((r) => r.status === 'rejected');
+      if (failed) {
+        for (const item of transfer) if (typeof item.close === 'function') item.close();
+        throw failed.reason;
+      }
+      return { tex, transfer };
+    }
+
     return {
       PACK_VS,
       VS,
@@ -533,12 +917,27 @@
       supportsStaticFloat,
       compile,
       linkProgram,
+      linkRaw,
       programReady,
       uniformLoc,
       deleteEntry,
-      uploadTo
+      uploadTo,
+      createQuadVao,
+      createFboTarget,
+      freeFboTarget,
+      bindScenePass,
+      bakeGpuList,
+      bakeStaticPass,
+      ensureBlurPair,
+      runSeparableBlur,
+      bindPresentUniforms,
+      releaseTexSources,
+      disposeGlBag,
+      sendableTextures,
+      workerSource() { return agSceneGL.toString(); }
     };
-  })();
+  }
+  const AG_SCENE_GL = agSceneGL();
 
   if (typeof window !== 'undefined' && window) {
     window.__AG_LIVE_SCENE_CORE__ = AG_SCENE_GL;
