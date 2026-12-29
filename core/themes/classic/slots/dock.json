@@ -1,0 +1,45 @@
+{
+  "slots": {
+    "dock.row.flow": {
+      "fill": "transparent"
+    },
+    "dock.page": {},
+    "dock.card": {
+      "fill": "linear-gradient(var(--theme-rule-ink) 0 0) var(--ag-pad-x) 0 / calc(100% - 2 * var(--ag-pad-x)) 0.6px no-repeat border-box",
+      "radius": "0"
+    },
+    "dock.card.context": {
+      "fill": "transparent",
+      "radius": "0"
+    },
+    "dock.chartLine": {
+      "opacity": "1"
+    },
+    "dock.chartArea": {
+      "opacity": "0.3",
+      "mask": "linear-gradient(#000, transparent)"
+    },
+    "dock.tag": {
+      "radius": "5px",
+      "fill": "transparent",
+      "shadow": "var(--theme-thin)"
+    },
+    "dock.tag.good": {
+      "fill": "var(--ag-dk-frow-bg, var(--ag-tt-surface))",
+      "ink": "var(--ag-tt-ink)",
+      "inkMuted": "var(--ag-tt-ink-2)"
+    },
+    "dock.context.msg": {
+      "fill": "var(--ag-c-cache)"
+    },
+    "dock.context.tools": {
+      "fill": "var(--ag-c-fresh)"
+    },
+    "dock.context.sys": {
+      "fill": "var(--ag-c-resp)"
+    },
+    "dock.context.cfg": {
+      "opacity": "0.46"
+    }
+  }
+}

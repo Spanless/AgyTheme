@@ -1,0 +1,28 @@
+{
+  "slots": {
+    "dock.row.flow": {
+      "fill": "var(--theme-well-soft)"
+    },
+    "dock.page": {},
+    "dock.card": {
+      "fill": "var(--theme-leaf)",
+      "shadow": "none"
+    },
+    "dock.segmentItem": {
+      "selected": {
+        "fill": "var(--theme-key)",
+        "ink": "var(--theme-on-key)",
+        "shadow": "none"
+      }
+    },
+    "dock.tile": {
+      "fill": "var(--theme-well-soft)"
+    }
+  },
+  "light": {
+    "--theme-leaf": "#FFFFFF"
+  },
+  "dark": {
+    "--theme-leaf": "#23291E"
+  }
+}

@@ -32,12 +32,10 @@ def _build_parser() -> argparse.ArgumentParser:
     p_check.add_argument("--only", action="append", default=[], help="Run specific check(s) only")
     p_check.add_argument("--require-node", action="store_true", help="Fail if node is missing for JS syntax check")
 
-    p_test = sub.add_parser("test", help="Run Go vet/test, Node behavioral tests, and optional govulncheck")
+    p_test = sub.add_parser("test", help="Run Go vet/test and optional govulncheck")
     p_test.add_argument("--race", action="store_true", help="Run go test with -race")
     p_test.add_argument("--cross-vet", action="store_true", help="Run parallel go vet for linux/darwin/windows")
-    p_test.add_argument("--require-node", action="store_true", help="Fail if node is missing")
     p_test.add_argument("--skip-go", action="store_true", help="Skip Go vet and tests")
-    p_test.add_argument("--skip-node", action="store_true", help="Skip Node tests")
     p_test.add_argument("--vuln", action="store_true", help="Run govulncheck ./...")
     p_test.add_argument("-run", "--run", dest="run_pattern", default="", help="Pass -run <regex> to go test")
     p_test.add_argument("packages", nargs="*", help="Optional Go package patterns (default: ./...)")
@@ -46,7 +44,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_ci.add_argument("--classify", action="store_true", help="Classify GitHub Actions run and write GITHUB_OUTPUT")
     p_ci.add_argument("--skip-check", action="store_true", help="Skip static checks and devtool unit tests")
     p_ci.add_argument("--race", action="store_true", help="Run go test with -race")
-    p_ci.add_argument("--require-node", action="store_true", help="Require node for JS syntax and behavioral tests")
+    p_ci.add_argument("--require-node", action="store_true", help="Fail if node is missing for JS syntax check")
     p_ci.add_argument("--vuln", action="store_true", help="Always run govulncheck")
 
     p_pkg = sub.add_parser("package", help="Cross-build 6 Go binaries and pack 3 platform zips + SHA256SUMS")
@@ -112,9 +110,7 @@ def _dispatch(ctx: DevContext, args: argparse.Namespace) -> int:
             ctx,
             race=args.race,
             cross_vet=args.cross_vet,
-            require_node=args.require_node,
             skip_go=args.skip_go,
-            skip_node=args.skip_node,
             vuln=args.vuln,
             run_pattern=args.run_pattern,
             packages=args.packages,

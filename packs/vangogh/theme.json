@@ -8,11 +8,12 @@
   },
   "stageFallback": {
     "light": "linear-gradient(180deg, #3F74C2 0%, #7DAEDF 40%, #E2BE45 44%, #C9963A 100%)",
-    "dark": "linear-gradient(145deg, #0C1A38 0%, #10182A 54%, #1B2B4B 100%)"
+    "dark": "linear-gradient(145deg, #0C1626 0%, #0F151D 54%, #1B2B42 100%)"
   },
-  "description": "普鲁士夜蓝与奥维尔麦金四阶无框色块层级；深色取《星月夜》(1889) 厚涂原作展开广角星野，漩涡星云沿笔触流场回旋、丝柏随夜风摇曳；浅色取《麦田群鸦》(1890) 明朗晴空与金黄麦浪，田间稻草人静立、群鸦迎风振翅滑翔；二十一枚厚涂笔触双色图标与矿物颜料遥测仪表。",
+  "description": "深色取《星月夜》(1889) 原作展开成广角星野，星云沿笔触回旋、丝柏随夜风摇曳；浅色取《麦田群鸦》(1890)，晴空下麦浪翻涌、群鸦振翅。界面用传统厚油彩：面板是宽笔抹开的铅白，夜里是墨蓝，边就是颜料自己的厚度，小件一笔画成；能写字的地方刮回到底色，悬停是干笔扫过一道，选中处用柠檬黄、铬黄、赭与奶白的短笔并置，夜里换成钴蓝；弹窗是一整块厚涂的画板，麦田和夜空就长在上面；输入框是画里留出来的一片天空，笔触沿下边汇到右角、绕着一颗星旋转，发送键就是那颗星，落笔时亮起。二十一枚笔触双色图标。",
   "order": 5,
-  "version": "1.0.2",
+  "version": "1.1.0",
+  "minEngine": "0.5.0",
   "preview": {
     "greetingSlot": {
       "width": "5px",
@@ -21,13 +22,13 @@
       "background": "var(--sk-accent)"
     },
     "composerSlot": {
-      "top": "0",
-      "left": "9px",
-      "right": "9px",
-      "height": "2.5px",
-      "borderRadius": "0 0 2px 2px",
-      "background": "var(--sk-crest-bg)",
-      "opacity": "0.94"
+      "right": "0",
+      "bottom": "0",
+      "width": "110px",
+      "height": "100%",
+      "borderRadius": "0 0 3px 0",
+      "image": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 30' preserveAspectRatio='xMaxYMax meet' fill='none' stroke='%238E8674' stroke-width='.7' stroke-linecap='round'%3E%3Ccircle cx='42' cy='11' r='2' stroke-dasharray='1.8 0.4'/%3E%3Ccircle cx='42' cy='11' r='4.2' stroke-dasharray='3.8 0.9'/%3E%3Ccircle cx='42' cy='11' r='6.4' stroke-dasharray='5.8 1.4'/%3E%3Ccircle cx='42' cy='11' r='8.8' stroke-dasharray='7.9 1.9'/%3E%3Ccircle cx='61' cy='7' r='1.6' stroke-dasharray='1.4 0.4'/%3E%3Ccircle cx='61' cy='7' r='3.4' stroke-dasharray='3.1 0.7'/%3E%3Ccircle cx='61' cy='7' r='5' stroke-dasharray='4.5 1.1'/%3E%3Cpath d='M14 27q8-3 15-2t14-2 13-3 14-3M22 30q9-3 17-2t14-3 17-4M28 22q3-3 6-3M22 17q4-3 8-3'/%3E%3C/svg%3E\")",
+      "opacity": "0.7"
     }
   }
 }

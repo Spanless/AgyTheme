@@ -16,7 +16,7 @@ import (
 
 // Self-contained telemetry side-pane page; host runtime syncs UI context via postMessage while metrics and theme CSS use same-origin /api/*.
 const (
-	csp        = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+	csp        = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'"
 	authCookie = "agy_pane_token"
 )
 

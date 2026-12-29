@@ -1,0 +1,7 @@
+{
+  "slots": {
+    "menu.line": {
+      "fill": "linear-gradient(90deg, transparent 5px, var(--theme-line) 5px calc(100% - 5px), transparent calc(100% - 5px))"
+    }
+  }
+}

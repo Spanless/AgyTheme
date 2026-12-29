@@ -2,6 +2,7 @@ package bundle
 
 import (
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -9,14 +10,40 @@ import (
 type ResolvedTheme struct {
 	ID      string
 	Palette ThemePalette
+	cat     *slotCatalog
+}
+
+func (r ResolvedTheme) catalog() *slotCatalog {
+	if r.cat != nil {
+		return r.cat
+	}
+	return defaultCatalog()
 }
 
 func ResolveTheme(id string, p ThemePalette) (ResolvedTheme, error) {
+	return resolveThemeIn(defaultCatalog(), id, p)
+}
+
+func resolveThemeIn(cat *slotCatalog, id string, p ThemePalette) (ResolvedTheme, error) {
+	if cat == nil {
+		cat = defaultCatalog()
+	}
+	for _, m := range []struct {
+		name   string
+		tokens *PaletteTokens
+	}{{"light", p.Light.Tokens}, {"dark", p.Dark.Tokens}} {
+		if err := validateTokens(id, m.name, m.tokens); err != nil {
+			return ResolvedTheme{}, err
+		}
+	}
 	p = resolveTokens(p)
-	if err := validateResolved(id, p); err != nil {
+	if err := validateResolved(id, cat, p); err != nil {
 		return ResolvedTheme{}, err
 	}
-	return ResolvedTheme{ID: id, Palette: p}, nil
+	if err := p.resolveSlotContrast(id, cat); err != nil {
+		return ResolvedTheme{}, err
+	}
+	return ResolvedTheme{ID: id, Palette: p, cat: cat}, nil
 }
 
 func resolveTokens(p ThemePalette) ThemePalette {
@@ -41,6 +68,7 @@ func resolveTokens(p ThemePalette) ThemePalette {
 }
 
 func resolveMode(m ModePalette, dark bool, traits ThemeTraits) ModePalette {
+	m = deriveTokens(m, dark)
 	s, i, b, c := &m.Surfaces, &m.Ink, &m.Brand, &m.Controls
 	st, d, t := &m.Studio, &m.Dock, &m.Telemetry
 	def := func(field *string, v string) { *field = pickStr(*field, v) }
@@ -65,27 +93,35 @@ func resolveMode(m ModePalette, dark bool, traits ThemeTraits) ModePalette {
 	def(&m.State.Hover, s.SidebarMuted)
 	def(&m.State.Selected, s.SidebarSecondary)
 	def(&m.State.Focus, fmt.Sprintf("color-mix(in srgb, %s %s, transparent)", b.Accent, mode("13%", "19%")))
-	def(&s.SidebarHover, m.State.Hover)
-	def(&s.SidebarSelected, m.State.Selected)
+	// One state color cannot suit every surface, so each inherited use is checked against what it sits on
+	// and stepped away if a synthesized hover would collide with selected.
+	selectedOn := func(surface string) string {
+		return visibleState(m.State.Selected, surface, s.Background, b.Accent, 0.18, "", i.Foreground, i.Secondary)
+	}
+	hoverOn := func(surface, avoid string) string {
+		return visibleState(m.State.Hover, surface, s.Background, i.Foreground, 0.06, avoid, i.Foreground, i.Secondary)
+	}
+	def(&s.SidebarSelected, selectedOn(s.Shell))
+	def(&s.SidebarHover, hoverOn(s.Shell, s.SidebarSelected))
 	def(&s.SidebarRaised, s.Card)
 	def(&s.SidebarRaisedHover, s.Popover)
 	def(&s.MenuBg, s.Popover)
-	def(&s.MenuHover, m.State.Hover)
-	def(&s.MenuSelected, m.State.Selected)
+	def(&s.MenuSelected, selectedOn(s.MenuBg))
+	def(&s.MenuHover, hoverOn(s.MenuBg, s.MenuSelected))
 	def(&s.TooltipBg, s.MenuBg)
 	def(&s.DialogBg, s.Background)
 	def(&s.DialogSidebar, s.Shell)
 	def(&s.DialogCard, s.Card)
 	def(&s.Composer, s.Popover)
 	def(&s.ComposerTop, s.Card)
-	def(&s.ComposerCtrlHover, m.State.Hover)
+	def(&s.ComposerCtrlHover, hoverOn(s.Composer, ""))
 	def(&s.ControlBg, mode(s.Muted, s.Card))
-	def(&s.ControlHoverBg, m.State.Hover)
+	def(&s.ControlHoverBg, hoverOn(s.ControlBg, ""))
 	def(&s.SegTrack, mode(s.Secondary, s.Shell))
 	def(&s.SegActiveBg, mode(s.Popover, s.Secondary))
 	def(&s.ChoiceBg, s.DialogCard)
-	def(&s.ChoiceHoverBg, m.State.Hover)
-	def(&s.ChoiceSelectedBg, m.State.Selected)
+	def(&s.ChoiceSelectedBg, selectedOn(s.ChoiceBg))
+	def(&s.ChoiceHoverBg, hoverOn(s.ChoiceBg, s.ChoiceSelectedBg))
 	def(&s.InlineCodeBg, s.Muted)
 	def(&c.SegActiveFg, i.Foreground)
 	def(&c.ChoiceSelectedFg, i.Foreground)
@@ -102,28 +138,28 @@ func resolveMode(m ModePalette, dark bool, traits ThemeTraits) ModePalette {
 	def(&c.SendDisabledBg, m.State.DisabledBg)
 	def(&st.Surface, s.Card)
 	def(&st.SwThumbBg, c.SwitchThumbBg)
-	def(&st.Hover, m.State.Hover)
-	def(&st.HoverBlock, m.State.Hover)
-	def(&st.CardActiveBody, m.State.Selected)
+	def(&st.CardActiveBody, selectedOn(st.Surface))
+	def(&st.Hover, hoverOn(st.Surface, st.CardActiveBody))
+	def(&st.HoverBlock, hoverOn(st.Surface, st.CardActiveBody))
 	def(&st.SegTrack, s.SegTrack)
 	def(&d.Bg, s.Shell)
 	def(&d.CardBg, s.Background)
 	def(&d.SegTrack, s.Shell)
 	def(&d.SurfaceDeep, d.SegTrack)
 	def(&d.TrackBg, pickStr(d.TtTrack, d.SegTrack))
-	def(&d.RowHoverBg, m.State.Hover)
-	def(&d.RowActiveBg, m.State.Selected)
-	def(&d.PillHoverBg, m.State.Hover)
-	def(&d.PillActiveBg, m.State.Selected)
+	def(&d.RowActiveBg, selectedOn(d.CardBg))
+	def(&d.RowHoverBg, hoverOn(d.CardBg, d.RowActiveBg))
+	def(&d.PillActiveBg, selectedOn(d.SegTrack))
+	def(&d.PillHoverBg, hoverOn(d.SegTrack, d.PillActiveBg))
 	def(&d.PillActiveFg, i.Foreground)
 	def(&d.PillActiveShadow, mode("0 1px 3px rgba(0, 0, 0, 0.09)", "0 1px 3px rgba(0, 0, 0, 0.36)"))
 	def(&d.TtBg, s.Popover)
 	def(&d.TtSurface, s.Card)
-	def(&d.TtSurfaceHover, m.State.Hover)
-	def(&d.TtSurfaceActive, m.State.Selected)
+	def(&d.TtSurfaceActive, selectedOn(d.TtSurface))
+	def(&d.TtSurfaceHover, hoverOn(d.TtSurface, d.TtSurfaceActive))
 	def(&d.TtTrack, d.TrackBg)
 	def(&d.FrowBg, d.SurfaceDeep)
-	def(&d.FrowActiveBg, m.State.Selected)
+	def(&d.FrowActiveBg, selectedOn(d.FrowBg))
 	def(&t.Cache, b.Success)
 	def(&t.Good, t.Cache)
 	def(&t.Fresh, b.Accent)
@@ -173,7 +209,7 @@ func resolveMode(m ModePalette, dark bool, traits ThemeTraits) ModePalette {
 	def(&m.Markdown.LinkUnderline, fmt.Sprintf("color-mix(in srgb, %s 42%%, transparent)", b.Link))
 	def(&c.SwitchTrackBg, fmt.Sprintf("color-mix(in srgb, %s 16%%, %s)", i.Foreground, s.DialogBg))
 	def(&c.CancelBg, s.Secondary)
-	def(&c.CancelHoverBg, m.State.Hover)
+	def(&c.CancelHoverBg, hoverOn(c.CancelBg, ""))
 	def(&c.CancelFg, i.Secondary)
 	def(&c.CancelHoverFg, i.Foreground)
 	def(&m.Markdown.HeadingRule, m.Borders.Hairline)
@@ -184,6 +220,67 @@ func resolveMode(m ModePalette, dark bool, traits ThemeTraits) ModePalette {
 	def(&c.ScrollbarThumb, fmt.Sprintf("color-mix(in srgb, %s 16%%, transparent)", i.Foreground))
 	def(&c.ScrollbarHover, fmt.Sprintf("color-mix(in srgb, %s 44%%, transparent)", b.Accent))
 	return m
+}
+
+// visibleState keeps an inherited state color unless it melts into the surface that paints it, in which case the
+// surface itself is tinted as far as the given text stays readable. state.hover is tuned against the sidebar, so it
+// can match a raised popover exactly.
+func visibleState(state, surface, base, tint string, weight float64, avoid string, text ...string) string {
+	const minDeltaL, minChannelStep = 2.0, 18
+	under, ok := parseRGB(base)
+	wash, tintOK := parseRGB(tint)
+	r, g, b, surfaceOK := resolveRGBOver(surface, under.r, under.g, under.b)
+	on := rgb{r, g, b}
+	r, g, b, stateOK := resolveRGBOver(state, r, g, b)
+	now := rgb{r, g, b}
+	if !ok || !tintOK || !surfaceOK || !stateOK {
+		return state
+	}
+	var avoidRGB rgb
+	hasAvoid := false
+	if strings.TrimSpace(avoid) != "" {
+		if ar, ag, ab, aok := resolveRGBOver(avoid, on.r, on.g, on.b); aok {
+			avoidRGB, hasAvoid = rgb{ar, ag, ab}, true
+		}
+	}
+	collides := func(c rgb, raw string) bool {
+		if strings.TrimSpace(avoid) == "" {
+			return false
+		}
+		if strings.EqualFold(strings.TrimSpace(raw), strings.TrimSpace(avoid)) {
+			return true
+		}
+		return hasAvoid && c == avoidRGB
+	}
+	step := max(absDiff(now.r, on.r), absDiff(now.g, on.g), absDiff(now.b, on.b))
+	if (step >= minChannelStep || math.Abs(now.lightness()-on.lightness()) >= minDeltaL) && !collides(now, state) {
+		return state
+	}
+	for _, w := range []float64{weight, weight - 0.02, weight + 0.03, weight + 0.06, weight - 0.03, 0.12, 0.15, 0.04} {
+		if w < 0.03 || w > 0.28 {
+			continue
+		}
+		if v := wash.over(w, on); v != on && !collides(v, v.hex()) && readable(v, text) {
+			return v.hex()
+		}
+	}
+	return state
+}
+
+func readable(on rgb, text []string) bool {
+	for _, raw := range text {
+		if ink, ok := parseRGB(raw); ok && !ink.readsOn(MinWCAGContrast, on) {
+			return false
+		}
+	}
+	return true
+}
+
+func absDiff(a, b uint8) int {
+	if a < b {
+		return int(b - a)
+	}
+	return int(a - b)
 }
 
 func resolveBackdrop(in PaletteBackdrop, dark bool) PaletteBackdrop {

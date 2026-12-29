@@ -1,5 +1,33 @@
 # Changelog / 更新日志
 
+## [Unreleased]
+
+### 新增 / Added
+
+- 新增「敦煌」拓展主题，可在 Studio 的「主题」页下载使用
+  Added the Dunhuang extension theme, available to download from the Themes tab in Studio.
+- 重做四套内置主题与「梵高」主题的界面，侧栏、菜单、弹窗、输入框、设置和 Studio 使用同一套材质
+  Redesigned the interface of the four built-in themes and Van Gogh, with one material across the sidebar, menus, dialogs, composer, settings, and Studio.
+- 「原生纯净」的选中块会滑到新选项
+  The selection in the Classic theme now slides to the new option.
+- 自定义主题可以按控件类型和具体位置设置样式，每种外观最少只需填 3 个颜色
+  Custom themes can style controls by type and by place, and need as few as 3 colors per appearance.
+- 新增 `agytheme slots` 命令，列出主题可以设置的位置和当前样式的来源
+  Added the `agytheme slots` command to list the places a theme can style and where each style comes from.
+- 「设置」新增液态玻璃实验开关，默认关闭
+  Added an experimental Liquid Glass switch to Settings, off by default.
+- 统计页会随对话进行自动刷新
+  The Statistics tab now refreshes while conversations are running.
+- 词典没收录的界面文案改用 Antigravity 自带的官方中文，检测到官方中文界面时自动让位
+  Interface text missing from the dictionary now uses Antigravity's own Chinese translation, and localization steps aside when the native Chinese interface is active.
+
+### 修复 / Fixed
+
+- 适配 Antigravity 2.43 的界面变化
+  Updated for the interface changes in Antigravity 2.43.
+- 修复继续旧对话时，新的用量被计入对话创建当天的问题
+  Fixed new usage in resumed conversations being counted on the day the conversation was created.
+
 ## [0.4.2] - 2026-12-19
 
 ### 新增 / Added

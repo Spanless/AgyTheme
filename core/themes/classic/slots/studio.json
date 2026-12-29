@@ -1,0 +1,101 @@
+{
+  "slots": {
+    "studio.card": {
+      "fill": "linear-gradient(var(--theme-rule-ink) 0 0) clamp(16px, 2vw, 24px) 0 / calc(100% - 2 * clamp(16px, 2vw, 24px)) 0.6px no-repeat border-box",
+      "radius": "0"
+    },
+    "studio.themeCard": {
+      "hover": {
+        "fill": "var(--theme-button-hot)"
+      },
+      "selected": {
+        "fill": "var(--theme-solid)",
+        "ink": "var(--theme-on-solid)",
+        "inkMuted": "var(--theme-on-solid-soft)",
+        "shadow": "none"
+      },
+      "radius": "14px",
+      "fill": "var(--theme-paper)",
+      "shadow": "var(--theme-thin)"
+    },
+    "studio.tab": {
+      "selected": {
+        "fill": "var(--theme-slip)",
+        "ink": "var(--theme-slip-ink)",
+        "shadow": "var(--theme-slip-edge)"
+      },
+      "radius": "6px",
+      "ink": "var(--muted-foreground)",
+      "hover": {
+        "ink": "var(--foreground)"
+      },
+      "active": {
+        "fill": "var(--theme-hover)",
+        "ink": "var(--foreground)"
+      }
+    },
+    "studio.page": {
+      "fill": "transparent"
+    },
+    "studio.thumb": {
+      "radius": "8px",
+      "shadow": "var(--theme-rim)"
+    },
+    "studio.card.power": {
+      "fill": "transparent",
+      "radius": "0"
+    },
+    "studio.card.trend": {
+      "fill": "transparent",
+      "radius": "0"
+    },
+    "studio.card.summary": {
+      "fill": "linear-gradient(var(--theme-rule-ink) 0 0) clamp(14px, 1.5vw, 20px) 0 / calc(100% - 2 * clamp(14px, 1.5vw, 20px)) clamp(0px, (960px - 100vw) * 9, 0.6px) no-repeat border-box",
+      "radius": "0"
+    },
+    "studio.card.models": {
+      "fill": "linear-gradient(var(--theme-rule-ink) 0 0) clamp(14px, 1.5vw, 20px) 0 / calc(100% - 2 * clamp(14px, 1.5vw, 20px)) 0.6px no-repeat border-box",
+      "radius": "0"
+    },
+    "studio.card.calendar": {
+      "fill": "linear-gradient(var(--theme-rule-ink) 0 0) clamp(14px, 1.5vw, 20px) 0 / calc(100% - 2 * clamp(14px, 1.5vw, 20px)) 0.6px no-repeat border-box",
+      "radius": "0"
+    },
+    "studio.card.release": {
+      "fill": "linear-gradient(var(--theme-rule-ink) 0 0) clamp(20px, 2.5vw, 28px) 0 / calc(100% - 2 * clamp(20px, 2.5vw, 28px)) 0.6px no-repeat border-box",
+      "radius": "0",
+      "selected": {
+        "fill": "linear-gradient(var(--theme-rule-ink) 0 0) clamp(20px, 2.5vw, 28px) 0 / calc(100% - 2 * clamp(20px, 2.5vw, 28px)) 0.6px no-repeat border-box"
+      }
+    },
+    "studio.accentTag": {
+      "fill": "var(--theme-solid)",
+      "ink": "var(--theme-on-solid)"
+    },
+    "studio.updateButton": {
+      "fill": "var(--theme-float)",
+      "ink": "var(--foreground)",
+      "shadow": "var(--theme-lift)",
+      "hover": {
+        "fill": "var(--theme-paper-hot)"
+      },
+      "active": {
+        "fill": "var(--theme-button-down)"
+      }
+    },
+    "studio.button": {
+      "selected": {
+        "fill": "var(--theme-chosen)",
+        "ink": "var(--foreground)"
+      }
+    }
+  },
+  "light": {
+    "--theme-lift": "0 0 0 0.6px rgba(10, 10, 10, 0.12), 0 1px 2px rgba(0, 0, 0, 0.05)",
+    "--theme-rim": "0 0 0 1px rgba(128, 128, 128, 0.42)"
+  },
+  "dark": {
+    "--theme-lift": "0 0 0 0.6px rgba(250, 250, 250, 0.16), 0 1px 2px rgba(0, 0, 0, 0.4)",
+    "--theme-rim": "0 0 0 1px rgba(128, 128, 128, 0.42)"
+  }
+}

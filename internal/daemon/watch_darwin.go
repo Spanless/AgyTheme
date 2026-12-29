@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/Spanless/AgyTheme/internal/bundle"
 )
 
 var darwinWatchedFiles = [...]string{
@@ -20,13 +22,6 @@ var darwinWatchedFiles = [...]string{
 	"i18n.override.json",
 	"state.json",
 	"DevToolsActivePort",
-	"theme.json",
-	"palette.json",
-	"base.css",
-	"craft.css",
-	"icons.css",
-	"telemetry.css",
-	"hook.js",
 }
 
 func isIgnoredWatchDirName(name string) bool {
@@ -181,7 +176,7 @@ func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (f
 		seenName[name] = true
 		watchedNames = append(watchedNames, name)
 	}
-	for _, name := range extraFiles {
+	for _, name := range append(bundle.ThemeFiles(), extraFiles...) {
 		name = filepath.Base(name)
 		if name == "" || name == "." || seenName[name] {
 			continue
@@ -220,6 +215,7 @@ func startConfigWatcher(dirs []string, onChange func(), extraFiles ...string) (f
 							continue
 						}
 						watchDir(filepath.Join(themesRoot, name))
+						watchDir(filepath.Join(themesRoot, name, "slots"))
 					}
 				}
 			}

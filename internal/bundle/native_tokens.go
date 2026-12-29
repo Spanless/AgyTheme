@@ -101,4 +101,6 @@ func applyNativeTokens(decls *cssDeclList, m ModePalette, dark bool) {
 	setHostColor("--warning", warnCol)
 	setHostColor("--link", link)
 	setHostColor("--success", br.Success)
+	// Letterbox behind the screen the agent is working on (2.42+); a fixed gray in the client.
+	setHostImp("--color-computer-live-stage", s.Muted)
 }

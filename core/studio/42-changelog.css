@@ -86,8 +86,8 @@
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: var(--st-accent);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--st-accent) 55%, transparent);
+  background: currentColor;
+  box-shadow: 0 0 8px color-mix(in srgb, currentColor 55%, transparent);
   flex-shrink: 0;
 }
 

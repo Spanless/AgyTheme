@@ -1,0 +1,19 @@
+{
+  "slots": {
+    "window.titlebar": {
+      "fill": "transparent"
+    },
+    "window.statusBar": {
+      "fill": "linear-gradient(var(--theme-line) 0 0) left top / 100% 1px no-repeat",
+      "ink": "var(--theme-ink-gold)"
+    },
+    "window.terminal": {
+      "fill": "var(--theme-tablet)"
+    },
+    "window.tab": {
+      "focus": {
+        "shadow": "var(--theme-lit)"
+      }
+    }
+  }
+}

@@ -1,1 +1,554 @@
-/* Classic (原生纯净) — Pure Token-Driven Theme (all styling lives in palette.json) */
+/* 纯净 (Classic): colors and parts live in palette.json and slots/. Here is what slots do not cover: type, weight and the one line of the greeting. */
+
+/* The caret is the one thing on the page that is alive, so it carries the color. */
+html[data-ag-theme="classic"] body {
+  caret-color: var(--theme-signal);
+}
+
+/* ---- home: the greeting stands on the input box, as large as the column and the height allow, and ends in a caret ---- */
+
+html[data-ag-theme="classic"] [data-testid="home-greeting"] {
+  container-type: inline-size;
+  align-items: flex-start;
+  width: 100%;
+  max-width: max(30vw, var(--max-conversation-width, 48rem));
+  margin-top: auto;
+  margin-bottom: 36px;
+
+  & + .mt-auto {
+    margin-top: 0;
+  }
+
+  /* In low windows the host asks for 64px here, with !important. */
+  & .home-greeting-mark:not(#_) {
+    width: 40px !important;
+    height: 40px !important;
+    margin: 0 0 22px -5px;
+    opacity: 1;
+    transition: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  & h1 {
+    margin: 0;
+    font-size: clamp(30px, min(9.6cqi, 11vh), 92px);
+    font-weight: 600;
+    line-height: 1.14;
+    letter-spacing: -0.045em;
+    text-align: left;
+    text-wrap: balance;
+  }
+
+  & h1::after {
+    content: "";
+    display: inline-block;
+    width: max(3px, 0.055em);
+    height: 0.9em;
+    margin-left: 0.04em;
+    vertical-align: -0.1em;
+    background: var(--theme-signal);
+    animation: classic-caret 1.1s steps(1) 3;
+  }
+}
+
+@keyframes classic-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-ag-theme="classic"] [data-testid="home-greeting"] h1::after {
+    animation: none;
+  }
+}
+
+/* ---- weight: what is current is set bolder, and so are the heads of the settings groups ---- */
+
+html[data-ag-theme="classic"] :is([data-testid="conversation-row-sidebar"]:is([data-selected="true"]:not([data-classic-past]), [data-classic-next]) span.truncate, .settings-modal-container button:is([aria-current="page"]:not([data-classic-past]), [data-classic-next]) .truncate) {
+  font-weight: 600;
+}
+
+html[data-ag-theme="classic"] .settings-modal-container {
+  & h2.text-2xl {
+    font-weight: 600;
+    letter-spacing: -0.025em;
+  }
+
+  & h3.font-medium,
+  & .gap-4 > .font-medium:first-child {
+    font-weight: 600;
+  }
+
+  /* Groups are ruled lists without a box, so their rows start where the heading starts. */
+  & .agy-card.border.divide-y {
+    overflow: visible; /* or the focus line of a control at the end of a row is cut off */
+    border-inline-width: 0;
+
+    & > .px-3,
+    & > div > .px-3 {
+      padding-inline: 0;
+    }
+  }
+}
+
+/* ---- sizes: a segment is as tall as the buttons beside it, and its corners follow from the gap round the picked half ---- */
+
+html[data-ag-theme="classic"] {
+  & [data-slot="toggle-group"].h-8 {
+    height: 28px;
+    padding: 2px;
+    border-width: 0;
+
+    & > button {
+      padding-inline: 10px;
+      font-size: 13px;
+    }
+  }
+
+  & [role="switch"].w-11 {
+    width: 36px;
+    height: 20px;
+    transition: background-color 200ms ease;
+
+    & > span {
+      translate: 2px;
+    }
+
+    &[aria-checked="true"] > span {
+      translate: 18px;
+    }
+  }
+}
+
+/* ---- the input box: what is typed starts above the plus, not above its empty frame ---- */
+
+html[data-ag-theme="classic"] .surface-composer-card > .relative.w-full {
+  padding-inline-start: 3px;
+}
+
+/* The host lets buttons change color at once; a short fade makes a press feel soft and stays out of the way. */
+html[data-ag-theme="classic"] :where(:is(.agy-dialog, .surface-composer) :is(button, [role="radio"]):not([role="switch"])) {
+  transition: background-color 120ms ease, color 120ms ease, box-shadow 160ms ease;
+}
+
+/* The keyboard in dialogs gets one clear line. The shared styles switch the outline off there and expect a glow instead.
+   The close button has a quieter look of its own in slots/control.json, because every dialog opens with the keyboard on it. */
+html[data-ag-theme="classic"] .agy-dialog:not(#_) :is(button:not(.agy-dialog > .absolute), a, [role="tab"], [role="radio"], [role="switch"]):focus-visible {
+  outline: 1.25px solid var(--foreground) !important;
+  outline-offset: 0 !important;
+
+  /* A row of the list on the left: a grey line, and inside the black one a pale line. */
+  &[data-testid^="settings-nav-item-"] {
+    outline: 1px solid color-mix(in srgb, var(--foreground) 46%, transparent) !important;
+    outline-offset: -1px !important;
+
+    &[aria-current="page"] {
+      outline-color: color-mix(in srgb, var(--background) 60%, transparent) !important;
+      outline-offset: -3px !important;
+    }
+  }
+
+  /* Round a black part a black line reads as a frame in a frame, so there it is thin, grey and further out. */
+  &:is(.bg-primary, [aria-checked="true"], [aria-pressed="true"], [data-state="on"]):not([data-slot="toggle-group"] > *) {
+    outline: 1px solid color-mix(in srgb, var(--foreground) 48%, transparent) !important;
+    outline-offset: 4px !important;
+  }
+
+  &[role="switch"][aria-checked="true"] {
+    outline-offset: 3px !important;
+  }
+}
+
+/* A merged request is over and needs no color. */
+html[data-ag-theme="classic"] svg[data-review-state="merged"] {
+  stroke: var(--muted-foreground);
+}
+
+html[data-ag-theme="classic"] [data-testid="conversation-row-sidebar"]:is([data-selected="true"]:not([data-classic-past]), [data-classic-next]) svg[data-review-state="merged"] {
+  stroke: var(--theme-on-solid-soft);
+}
+
+/* Quota that is not running out is no news, so its ring is ink; the host's yellow and red stay. */
+html[data-ag-theme="classic"] .settings-modal-container :is([data-testid="quota-progress-circle"], circle).stroke-green-500 {
+  stroke: color-mix(in srgb, var(--foreground) 86%, transparent);
+  stroke-width: 3;
+}
+
+/* A group is a line above it, not a box: this one comes with a border of its own. */
+html[data-ag-theme="classic"] [data-testid="remote-automation-chat-card"] {
+  border-color: transparent;
+  padding-inline: 0;
+}
+
+html[data-ag-theme="classic"] .agy-spotlight-card {
+  padding-top: 20px;
+}
+
+html[data-ag-theme="classic"] .agy-spotlight-stage {
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+/* ---- text ---- */
+
+@scope (html[data-ag-theme="classic"] [data-markdown-root], html[data-ag-theme="classic"] .prose, html[data-ag-theme="classic"] .markdown) to (.monaco-editor, .xterm, [role="dialog"]) {
+  :scope h1 {
+    font-weight: 650;
+    letter-spacing: -0.03em;
+  }
+
+  :scope h2 {
+    font-weight: 650;
+    letter-spacing: -0.022em;
+  }
+
+  :scope h3 {
+    font-weight: 650;
+    letter-spacing: -0.014em;
+  }
+}
+
+/* ---- code: read by weight and by steps of grey. Only what was added or taken away has a color. ---- */
+
+html[data-ag-theme="classic"] :is(.token, pre, code, [data-markdown-root], .prose, body) {
+  --classic-code-soft: color-mix(in srgb, var(--foreground) 78%, var(--theme-code));
+  --classic-code-faint: color-mix(in srgb, var(--foreground) 64%, var(--theme-code));
+  --syntax-keyword: var(--foreground);
+  --syntax-tag: var(--foreground);
+  --syntax-function: var(--foreground);
+  --syntax-class-name: var(--foreground);
+  --syntax-builtin: var(--foreground);
+  --syntax-property: var(--foreground);
+  --syntax-attr-name: var(--foreground);
+  --syntax-number: var(--foreground);
+  --syntax-constant: var(--foreground);
+  --syntax-regex: var(--classic-code-soft);
+  --syntax-string: var(--classic-code-soft);
+  --syntax-attr-value: var(--classic-code-soft);
+  --syntax-operator: var(--classic-code-faint);
+  --syntax-punctuation: var(--classic-code-faint);
+  --syntax-comment: var(--classic-code-faint);
+}
+
+html[data-ag-theme="classic"] .token {
+  &:is(.keyword, .tag, .selector, .atrule, .boolean) {
+    font-weight: 650;
+  }
+
+  &.atrule {
+    color: var(--foreground);
+  }
+
+  /* The words that changed lie on the strongest tint. */
+  &[class*="TextBackground"] {
+    color: var(--foreground);
+  }
+
+  /* Slanted Chinese is hard to read; a comment is faint enough. */
+  &:is(.comment, .prolog, .doctype) {
+    font-style: normal;
+  }
+
+  &.punctuation {
+    font-weight: 400;
+  }
+}
+
+/* The host fades row titles into a flat color behind the buttons of the row; here the end of the title itself grows faint, and no word is cut anew. */
+html[data-ag-theme="classic"] :is(.agy-sidebar-row, [data-testid="conversation-row-sidebar"]) {
+  & .agy-row-actions:not([data-flow-actions="true"])::before {
+    content: none !important;
+  }
+
+  &:is(:hover, :focus-within) span.truncate:not(#_) {
+    padding-right: 0 !important;
+  }
+
+  &:is(:hover, :focus-within) span.truncate:not(.min-w-0) {
+    mask-image: linear-gradient(to left, transparent 36px, #000 60px);
+  }
+}
+
+/* ---- one line parts the list of conversations from the page; both are the same white ---- */
+
+html[data-ag-theme="classic"] .agy-inset-shell .bg-sidebar {
+  box-shadow: inset -0.6px 0 0 var(--theme-line);
+}
+
+/* How full the context is, is a number, and numbers have the color. */
+html[data-ag-theme="classic"] [data-testid="context-usage-indicator"] circle:last-child {
+  stroke: var(--theme-signal);
+}
+
+/* What is chosen is black, and the sign on it is lit, like the knob of a switch that is on. */
+html[data-ag-theme="classic"] :is([data-testid="conversation-row-sidebar"]:is([data-selected="true"]:not([data-classic-past]), [data-classic-next]) [data-project-glyph], .settings-modal-container button:is([aria-current="page"]:not([data-classic-past]), [data-classic-next]) > svg, .settings-modal-container button:is([aria-current="page"]:not([data-classic-past]), [data-classic-next]) > :first-child svg, .settings-modal-container [role="radio"][aria-checked="true"]:not([data-slot="toggle-group"] *) > svg, .settings-modal-container [role="radio"][aria-checked="true"]:not([data-slot="toggle-group"] *) > :first-child svg) {
+  color: var(--theme-signal);
+}
+
+/* The mark of a plugin is a picture with two sets of colors of its own, dark ones for a white page and pale ones for a black page. A chosen row is the reverse of the page, so its mark takes the other set. */
+html[data-ag-theme="classic"] {
+  --classic-reverse: light;
+
+  &[data-ag-theme-mode="light"] {
+    --classic-reverse: dark;
+  }
+
+  & :is([data-testid="sidebar-navigation-items"] :is(a, button):is([data-selected="true"], [data-active="true"], [aria-current="page"], .bg-sidebar-secondary), .settings-modal-container button[aria-current="page"]) img {
+    color-scheme: var(--classic-reverse);
+  }
+}
+
+/* Nothing to send yet: the button rests on the palest tint and lights up once there are words. */
+html[data-ag-theme="classic"] [data-testid="voice-live-pill"] {
+  --theme-send: var(--theme-mine);
+  --theme-send-hot: color-mix(in srgb, var(--theme-signal) 16%, var(--theme-mine));
+  --theme-send-down: color-mix(in srgb, var(--theme-signal) 28%, var(--theme-mine));
+  --theme-on-send: light-dark(#f54700, #f2551b);
+
+  &:is(:hover, :active) {
+    --theme-on-send: light-dark(#c23800, #ff8a5c);
+  }
+}
+
+/* A link says so with its line. */
+html[data-ag-theme="classic"] :is([data-markdown-root], .prose) a[href] {
+  text-decoration-color: var(--theme-signal);
+}
+
+/* The dots of the turns are pale already; the host would pale the lit one as well. */
+html[data-ag-theme="classic"] [data-testid="conversation-navigator"] ol {
+  opacity: 1;
+}
+
+/* ---- motion: quick, picks up from where it is when interrupted, and off altogether when the system asks for less of it ---- */
+
+/* 1 while something in a list is pressed and half a second after. */
+@property --classic-arm {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-ag-theme="classic"] {
+    --classic-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --classic-in: cubic-bezier(0.4, 0, 1, 1);
+    --classic-soft: linear(0, 0.02, 0.071, 0.143, 0.227, 0.317, 0.407, 0.494, 0.576, 0.651, 0.718, 0.777, 0.828, 0.871, 0.907, 0.936, 0.96, 0.978, 0.992, 1.003, 1.01, 1.015, 1.018, 1.02, 1.02, 1.019, 1.018, 1.017, 1);
+    --classic-live: linear(0, 0.033, 0.119, 0.236, 0.37, 0.505, 0.635, 0.751, 0.85, 0.931, 0.994, 1.04, 1.07, 1.087, 1.094, 1.093, 1.087, 1.076, 1.064, 1.051, 1.039, 1.027, 1.017, 1.009, 1.002, 0.998, 0.994, 0.992, 1);
+  }
+
+  /* One block for a whole list, tied to the row that is chosen. It lies over the words and turns them into their opposite, so they change exactly at its edge. There are two of it, one that always slides and one that never does. A press shows the first; when a list changes by itself, the second stays on its row. In the two long lists the block goes to the row that is pressed (hook.js marks it) and does not wait for the app. (A duration taken from a variable starts the slide only now and then.) */
+  html[data-ag-theme="classic"] {
+    & .bg-sidebar {
+      isolation: isolate;
+    }
+
+    & :is([data-testid="conversation-list-sidebar"], [data-testid="settings-sidebar"] > :is(nav, .overflow-y-auto), .settings-modal-container :is([data-slot="toggle-group"], [role="radiogroup"], .grid.grid-cols-2)) {
+      position: relative;
+      anchor-scope: --classic-pick, --classic-next;
+      transition: --classic-arm 0s 500ms;
+
+      &:is(:active, [data-classic-back]) {
+        --classic-arm: 1;
+        transition: --classic-arm 0s;
+      }
+
+      &::before,
+      &::after {
+        --classic-arm: inherit;
+        content: "";
+        position: absolute;
+        z-index: 3;
+        inset: anchor(--classic-next top, anchor(--classic-pick top)) anchor(--classic-next right, anchor(--classic-pick right)) anchor(--classic-next bottom, anchor(--classic-pick bottom)) anchor(--classic-next left, anchor(--classic-pick left));
+        border-radius: 8px;
+        background: #fff;
+        mix-blend-mode: difference;
+        opacity: calc(1 - var(--classic-arm));
+        pointer-events: none;
+      }
+
+      &::before {
+        opacity: var(--classic-arm);
+        transition: inset 240ms var(--classic-out);
+      }
+    }
+
+    & .settings-modal-container [data-slot="toggle-group"]::before,
+    & .settings-modal-container [data-slot="toggle-group"]::after {
+      border-radius: 6px;
+    }
+
+    & .settings-modal-container :is([role="radiogroup"]:not([data-slot="toggle-group"]), .grid.grid-cols-2)::before,
+    & .settings-modal-container :is([role="radiogroup"]:not([data-slot="toggle-group"]), .grid.grid-cols-2)::after {
+      border-radius: 12px;
+    }
+
+    & :is([data-testid="conversation-row-sidebar"][data-selected="true"], [data-testid="settings-sidebar"] > :is(nav, .overflow-y-auto) button:is([aria-current="page"], [aria-selected="true"], [data-selected="true"]), .settings-modal-container [data-slot="toggle-group"] > :is([aria-pressed="true"], [aria-checked="true"], [data-state="on"]), .settings-modal-container :is([role="radiogroup"]:not([data-slot="toggle-group"]), .grid.grid-cols-2) > [role="radio"][aria-checked="true"], [data-classic-next]) {
+      anchor-name: --classic-pick;
+      --theme-select-fade: 0s; /* the grey of the press goes at once, or it would show as a second box while the block is on its way */
+      --theme-solid: transparent;
+      --theme-slip: transparent;
+      --theme-on-solid: var(--foreground);
+      --theme-slip-ink: var(--foreground);
+      --theme-on-solid-soft: var(--muted-foreground);
+
+      &:not([data-classic-past]) {
+        --theme-signal: light-dark(#00b5ff, #0daae4); /* the opposite of the orange, which the block turns back into it */
+      }
+
+      &[data-classic-next] {
+        anchor-name: --classic-next;
+        --theme-hover: transparent;
+        --theme-press: transparent;
+      }
+    }
+
+    /* The words change along with the block, not when the app has caught up. */
+    & [data-classic-next] .truncate {
+      color: var(--foreground);
+    }
+
+    & [data-classic-past] .truncate:not(#_) {
+      color: var(--secondary-foreground);
+      font-weight: 400;
+    }
+
+    /* A sign goes back at once when its row is left, and waits for the block when its row is chosen. Otherwise the opposite would show for a moment. */
+    & :is([data-testid="conversation-row-sidebar"], .settings-modal-container button[data-testid^="settings-nav-item-"], .settings-modal-container [role="radio"]) :is(svg, [data-project-glyph]):not(#_) {
+      transition: color 0s;
+    }
+
+    & :is([data-testid="conversation-row-sidebar"][data-selected="true"]:not([data-classic-past]), [data-testid="settings-sidebar"] > :is(nav, .overflow-y-auto) button:is([aria-current="page"], [aria-selected="true"], [data-selected="true"]):not([data-classic-past]), [data-classic-next], .settings-modal-container [role="radio"][aria-checked="true"]) :is(svg, [data-project-glyph]):not(#_) {
+      transition: color 0s 200ms;
+    }
+  }
+
+  /* Pressed: the sign goes down at once and back with a little life. The button keeps its size, so no click is lost at its edge and no word moves. */
+  html[data-ag-theme="classic"] :is(button[class*="agy-button-icon"], [data-testid="message-actions"] button, [data-testid="add-context-button"], [data-testid="voice-start-button"], [data-testid="chat-composer-mic"], .surface-composer button:is(.w-7, .p-1\.5), [data-testid="send-button"], .agy-send-button, [data-testid="input-cancel-button"], .agy-stop-button, [data-testid="voice-live-pill"]) {
+    & svg {
+      transition: scale 340ms var(--classic-live);
+    }
+
+    &:active svg {
+      scale: 0.82;
+      transition: scale 70ms ease-out;
+    }
+  }
+
+  /* The knob is squeezed while it is held and springs across. */
+  html[data-ag-theme="classic"] [role="switch"].w-11 {
+    & > span {
+      width: 16px;
+      transition: translate 360ms var(--classic-live), width 200ms var(--classic-out), background-color 160ms ease;
+    }
+
+    &:active > span {
+      width: 21px;
+    }
+
+    &[aria-checked="true"]:active > span {
+      translate: 13px;
+    }
+  }
+
+  /* Menus grow out of what was pressed and leave in half the time. The app takes a closed part away when its last animation has finished, and never if that is cut off because the theme goes in the middle. So a menu leaves toward the place that the app itself gives it, which holds without the theme too. */
+  html[data-ag-theme="classic"] .animate-slideIn {
+    transition: opacity 110ms ease-out, transform 260ms var(--classic-soft);
+
+    &[data-starting-style] {
+      transform: translateY(6px) scale(0.94);
+    }
+
+    &[data-side="bottom"][data-starting-style] {
+      transform: translateY(-6px) scale(0.94);
+    }
+
+    &[data-ending-style] {
+      transition: opacity 90ms var(--classic-in), transform 110ms var(--classic-in);
+    }
+  }
+
+  /* The settings come from the button at the foot of the list, the lower left corner of the window. */
+  html[data-ag-theme="classic"] .settings-modal-container.animate-modalScaleIn {
+    transform-origin: calc(50% - 50vw + 40px) calc(50% + 50vh - 24px);
+    animation: classic-dialog 340ms var(--classic-soft) backwards, classic-show 90ms ease-out backwards;
+  }
+
+  /* For the same reason the dialog has no way out of its own. It is gone at once, even when it was still opening. */
+  html[data-ag-theme="classic"] :is([data-modal-shell], [data-testid="modal-backdrop"])[data-closed] {
+    animation: none !important;
+  }
+
+  /* Words are there: the button lights up. They are gone: it goes back to rest. */
+  html[data-ag-theme="classic"] :is([data-testid="send-button"], [data-testid="voice-live-pill"]) {
+    transition: scale 420ms var(--classic-live), background-color 160ms ease, color 120ms ease;
+  }
+
+  html[data-ag-theme="classic"] [data-testid="send-button"] {
+    @starting-style {
+      --theme-send: var(--theme-mine);
+      --theme-on-send: var(--theme-signal);
+      scale: 0.86;
+    }
+  }
+
+  html[data-ag-theme="classic"] [data-testid="voice-live-pill"] {
+    @starting-style {
+      --theme-send: var(--theme-signal);
+      scale: 1.06;
+    }
+  }
+
+  /* A tick appears the way it is written, from the left. The signs of the host are filled shapes, so it is uncovered, not drawn. */
+  html[data-ag-theme="classic"] :is([data-testid="menu-item-check"], button [data-ag-icon="check"], button svg.lucide-check, button path[d^="M382-253.85"]) {
+    clip-path: inset(0);
+    transition: clip-path 220ms var(--classic-out) 40ms;
+
+    @starting-style {
+      clip-path: inset(0 100% 0 0);
+    }
+  }
+
+  html[data-ag-theme="classic"] [data-testid="context-usage-indicator"] circle:last-child {
+    transition: stroke-dasharray 620ms var(--classic-out), stroke-dashoffset 620ms var(--classic-out);
+  }
+}
+
+/* The host itself slides the knob, the menus and the dialog even when the system asks for less. Here they only change color or appear. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-ag-theme="classic"] {
+    & [role="switch"].w-11 > span {
+      transition: background-color 160ms ease;
+    }
+
+    & .animate-slideIn {
+      transition: opacity 90ms ease-out;
+
+      &[data-starting-style] {
+        transform: none;
+      }
+
+      &[data-ending-style] {
+        transition: opacity 90ms ease-out, transform 0s;
+      }
+    }
+
+    & .settings-modal-container.animate-modalScaleIn {
+      animation: classic-show 90ms ease-out backwards;
+    }
+  }
+}
+
+@keyframes classic-dialog {
+  from {
+    scale: 0.92;
+  }
+}
+
+@keyframes classic-show {
+  from {
+    opacity: 0;
+  }
+}

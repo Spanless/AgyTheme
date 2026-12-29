@@ -52,7 +52,7 @@ func ValidatePalette(id string, p ThemePalette) error {
 	return err
 }
 
-func validateResolved(id string, p ThemePalette) error {
+func validateResolved(id string, cat *slotCatalog, p ThemePalette) error {
 	if !isValidThemeID(id) {
 		return fmt.Errorf("invalid theme id %q", id)
 	}
@@ -65,13 +65,20 @@ func validateResolved(id string, p ThemePalette) error {
 	if err := validateCSSFields(id, "shared", "", reflect.ValueOf(p)); err != nil {
 		return err
 	}
+	for scope, vars := range map[string]pointVars{"shared": p.vars, "light": p.Light.vars, "dark": p.Dark.vars} {
+		for _, v := range vars.all() {
+			if err := validateCSSSyntax(id, scope, v.field, v.value); err != nil {
+				return err
+			}
+		}
+	}
+	if err := validateSlots(id, cat, p); err != nil {
+		return err
+	}
 	if err := validateModePalette(id, "light", p.Light); err != nil {
 		return err
 	}
-	if err := validateModePalette(id, "dark", p.Dark); err != nil {
-		return err
-	}
-	return nil
+	return validateModePalette(id, "dark", p.Dark)
 }
 
 // Walk every resolved string field, including embedded surface overrides.
@@ -242,6 +249,7 @@ func validateModePalette(id, mode string, m ModePalette) error {
 	}{
 		{"surfaces.popover", m.Surfaces.Popover},
 		{"surfaces.menuBg", m.Surfaces.MenuBg},
+		{"surfaces.tooltipBg", m.Surfaces.TooltipBg},
 		{"dock.ttBg", m.Dock.TtBg},
 	}
 	for _, fs := range floatingSurfaces {
@@ -624,15 +632,16 @@ func parseOpaqueHex(raw string) (r, g, b uint8, ok bool) {
 	return uint8(v >> 16), uint8((v >> 8) & 0xff), uint8(v & 0xff), true
 }
 
-func relLuminance(r, g, b uint8) float64 {
-	lin := func(c uint8) float64 {
-		s := float64(c) / 255.0
-		if s <= 0.04045 {
-			return s / 12.92
-		}
-		return math.Pow((s+0.055)/1.055, 2.4)
+func srgbToLinear(c uint8) float64 {
+	s := float64(c) / 255.0
+	if s <= 0.04045 {
+		return s / 12.92
 	}
-	return 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b)
+	return math.Pow((s+0.055)/1.055, 2.4)
+}
+
+func relLuminance(r, g, b uint8) float64 {
+	return 0.2126*srgbToLinear(r) + 0.7152*srgbToLinear(g) + 0.0722*srgbToLinear(b)
 }
 
 func contrastRatioHex(c1, c2 string) (float64, bool) {

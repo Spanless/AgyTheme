@@ -1,4 +1,4 @@
-"""Go cross-OS vet, Go tests, Node JS tests, and optional govulncheck (`python dev.py test`)."""
+"""Go cross-OS vet, Go tests, and optional govulncheck (`python dev.py test`)."""
 
 from __future__ import annotations
 
@@ -13,16 +13,6 @@ CROSS_VET_TARGETS: Tuple[Tuple[str, str], ...] = (
     ("darwin", "arm64"),
     ("windows", "amd64"),
 )
-
-
-def _find_chrome(ctx: DevContext) -> str:
-    if ctx.config.test_chrome:
-        return ctx.config.test_chrome
-    if ctx.config.in_ci:
-        for name in ("google-chrome", "chromium", "chromium-browser"):
-            if shutil.which(name):
-                return name
-    return ""
 
 
 def _run_cross_vet(ctx: DevContext) -> None:
@@ -51,9 +41,7 @@ def run_test_command(
     *,
     race: bool = False,
     cross_vet: bool = False,
-    require_node: bool = False,
     skip_go: bool = False,
-    skip_node: bool = False,
     vuln: bool = False,
     run_pattern: str = "",
     packages: Sequence[str] = (),
@@ -67,10 +55,6 @@ def run_test_command(
             with timed_step("go vet ./..."):
                 run_cmd(["go", "vet", "./..."], cwd=ctx.root, env=ctx.go_env())
 
-        go_extra = {}
-        chrome = _find_chrome(ctx)
-        if chrome:
-            go_extra["AGYTHEME_TEST_CHROME"] = chrome
         test_args = ["go", "test"]
         if race:
             test_args.append("-race")
@@ -79,25 +63,7 @@ def run_test_command(
         test_args.extend(packages if packages else ["./..."])
         label = "go test -race" if race else "go test"
         with timed_step(label):
-            run_cmd(test_args, cwd=ctx.root, env=ctx.go_env(extra=go_extra))
-
-    if not skip_node:
-        node = shutil.which("node")
-        tests_dir = ctx.root / "tests"
-        test_files = sorted(p for p in tests_dir.glob("*.test.mjs") if p.is_file()) if tests_dir.is_dir() else []
-        if not test_files:
-            if require_node:
-                raise DevError("No tests/*.test.mjs files found (--require-node).")
-            print("   [skip] no tests/*.test.mjs files found")
-        else:
-            labels = ", ".join(p.relative_to(ctx.root).as_posix() for p in test_files)
-            if not node:
-                if require_node:
-                    raise DevError(f"`node` is required (--require-node) to run {labels}.")
-                print(f"   [skip] node not found; skipping {labels}")
-            else:
-                with timed_step(f"node --test {labels}"):
-                    run_cmd([node, "--test", *[str(p) for p in test_files]], cwd=ctx.root)
+            run_cmd(test_args, cwd=ctx.root, env=ctx.go_env())
 
     if vuln:
         if not shutil.which("go"):

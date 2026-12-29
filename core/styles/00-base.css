@@ -148,9 +148,10 @@ html[data-ag-custom-font-size="true"] :is([data-markdown-root], [data-testid="us
   font-size: var(--ag-chat-font-size) !important;
 }
 
-/* Suppress per-element color transitions across the 2-frame theme switch window set by 20-theme-sync.js. */
+/* Suppress per-element color transitions across the 2-frame theme switch window set by 20-theme-sync.js. A menu or dialog on its
+   way out keeps its own: the host waits for that to end before it takes the element away, and forever once it is cancelled. */
 html[data-ag-theme-switching],
-html[data-ag-theme-switching] *,
+html[data-ag-theme-switching] *:where(:not([data-ending-style])),
 html[data-ag-theme-switching] *::before,
 html[data-ag-theme-switching] *::after {
   transition: none !important;

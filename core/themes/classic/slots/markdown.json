@@ -1,0 +1,49 @@
+{
+  "slots": {
+    "markdown.quote": {
+      "fill": "transparent",
+      "radius": "0"
+    },
+    "markdown.codeBlock": {
+      "fill": "var(--theme-code)",
+      "shadow": "var(--theme-thin)",
+      "radius": "12px"
+    },
+    "markdown.codeHeader": {
+      "fill": "transparent",
+      "ink": "color-mix(in srgb, var(--foreground) 84%, transparent)"
+    },
+    "markdown.inlineCode": {
+      "radius": "5px",
+      "fill": "transparent"
+    },
+    "markdown.image": {
+      "radius": "10px",
+      "shadow": "var(--theme-thin)"
+    },
+    "markdown.link": {
+      "hover": {
+        "fill": "var(--theme-hover)"
+      }
+    },
+    "markdown.tableRow": {
+      "hover": {
+        "fill": "var(--theme-hover)"
+      }
+    },
+    "markdown.tableHead": {
+      "fill": "linear-gradient(var(--theme-hair) 0 0) left bottom / 100% 1px no-repeat"
+    },
+    "markdown.tableLine": {
+      "fill": "var(--theme-line-soft)"
+    }
+  },
+  "light": {
+    "--theme-code": "#FFFFFF",
+    "--theme-hair": "rgba(10, 10, 10, 0.16)"
+  },
+  "dark": {
+    "--theme-code": "#000000",
+    "--theme-hair": "rgba(250, 250, 250, 0.2)"
+  }
+}

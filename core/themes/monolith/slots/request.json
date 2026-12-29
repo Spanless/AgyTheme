@@ -1,0 +1,31 @@
+{
+  "slots": {
+    "request.card": {
+      "fill": "var(--theme-menu)",
+      "shadow": "var(--theme-dialog-edge)",
+      "radius": "10px"
+    },
+    "request.option": {
+      "fill": "var(--theme-slip)",
+      "shadow": "none",
+      "hover": {
+        "fill": "var(--theme-press)",
+        "shadow": "none",
+        "inkMuted": "color-mix(in srgb, var(--foreground) 84%, transparent)"
+      },
+      "selected": {
+        "fill": "var(--theme-on)",
+        "ink": "var(--theme-on-key)",
+        "inkMuted": "var(--theme-on-key)",
+        "shadow": "none"
+      },
+      "active": {
+        "fill": "var(--theme-on)",
+        "ink": "var(--theme-on-key)",
+        "inkMuted": "var(--theme-on-key)",
+        "shadow": "none"
+      },
+      "radius": "6px"
+    }
+  }
+}

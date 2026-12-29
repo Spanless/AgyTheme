@@ -749,7 +749,7 @@ func (c *Controller) RebuildDiff() RuntimeChanges {
 			runtimeFiles = effectiveSrc.list("runtime", ".js")
 		}
 		hasBaseCSSFile = effectiveSrc.exists("styles/00-base.css")
-		hasI18nFiles = effectiveSrc.exists("i18n.json") && effectiveSrc.exists("runtime/60-i18n-engine.js")
+		hasI18nFiles = effectiveSrc.exists("i18n.json") && effectiveSrc.exists("runtime/55-official-i18n.js") && effectiveSrc.exists("runtime/60-i18n-engine.js")
 		hasMetricsFile = effectiveSrc.exists("runtime/50-telemetry-ui.js")
 		hasGuardsFile = effectiveSrc.exists("runtime/10-guards.js")
 	}
@@ -877,6 +877,7 @@ func (c *Controller) RebuildDiff() RuntimeChanges {
 		TelemetryLayout:      telemetryLayout,
 		TelemetryCacheMode:   telemetryCacheMode,
 		DynamicBackground:    dynamicBackground,
+		LiquidGlass:          userCfg["liquidGlass"] == true && !safe,
 		SceneResolution:      sceneResolution,
 		SceneQuality:         sceneQuality,
 		ThemeSettings:        themeSettings,
@@ -892,9 +893,9 @@ func (c *Controller) RebuildDiff() RuntimeChanges {
 	}
 
 	themeModOff := !cfg.ModuleOn("theme")
-	coreKey := fmt.Sprintf("%s|ft:%v,%v,%v,%v|m:%v,%v",
+	coreKey := fmt.Sprintf("%s|ft:%v,%v,%v,%v|m:%v,%v|glass:%v",
 		coreSig, installed("theme"), installed("i18n"), installed("metrics"), installed("fixes"),
-		!themeModOff, cfg.ModuleOn("metrics"))
+		!themeModOff, cfg.ModuleOn("metrics"), cfg.LiquidGlass)
 
 	var baseCSS, baseTemplate string
 	if coreKey == prevCoreKey && prevBaseTpl != "" {
@@ -916,14 +917,22 @@ func (c *Controller) RebuildDiff() RuntimeChanges {
 			}
 			cssParts = append(cssParts, src.read(f))
 		}
-		baseCSS = strings.Join(cssParts, "\n\n")
+		baseCSS = indexCSS(strings.Join(cssParts, "\n\n"))
 
 		runtimeParts := make([]string, 0, len(runtimeFiles))
 		for _, f := range runtimeFiles {
 			if feat, ok := FeatureOfCoreFile(f); ok && !installed(feat) {
 				continue
 			}
-			runtimeParts = append(runtimeParts, src.read(f))
+			part := src.read(f)
+			if f == glassRuntime {
+				if !cfg.LiquidGlass || themeModOff {
+					continue
+				}
+				cat, _ := effectiveSrc.slotCatalog()
+				part = glassScript(part, cat)
+			}
+			runtimeParts = append(runtimeParts, part)
 		}
 		baseTemplate = strings.Join(runtimeParts, "\n")
 	}

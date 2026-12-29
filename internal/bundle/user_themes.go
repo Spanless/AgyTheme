@@ -55,7 +55,7 @@ func themeFileLimit(source string) int64 {
 func readThemeFile(root *os.Root, name string, limit int64) (string, error) {
 	fi, err := root.Lstat(name)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
+		return "", fs.ErrNotExist
 	}
 	if err != nil {
 		return "", err
@@ -88,7 +88,7 @@ func readThemeFile(root *os.Root, name string, limit int64) (string, error) {
 	if int64(len(b)) > limit {
 		return "", fmt.Errorf("file %q exceeds %d bytes limit", name, limit)
 	}
-	return string(b), nil
+	return presentThemeFile(name, b)
 }
 
 func hasLiveSceneHookFile(root *os.Root, limit int64) bool {
@@ -101,18 +101,33 @@ func hasLiveSceneHookFile(root *os.Root, limit int64) bool {
 }
 
 func readExternalThemePackDir(root *os.Root, dirID, sourceName string, disableJS bool, previous ThemePack) (*ThemePack, error) {
+	return readExternalThemePackDirWithCatalog(defaultCatalog(), root, dirID, sourceName, disableJS, previous)
+}
+
+func readExternalThemePackDirWithCatalog(cat *slotCatalog, root *os.Root, dirID, sourceName string, disableJS bool, previous ThemePack) (*ThemePack, error) {
+	if cat == nil {
+		cat = defaultCatalog()
+	}
 	// Compile exactly the bytes we fingerprint. Avoid parsing every unchanged
 	// palette and JS program each time a different theme or preference changes.
 	limit := themeFileLimit(sourceName)
-	files := make(map[string]string, len(themePackFiles))
+	packFiles := themePackFilesFor(cat)
+	files := make(map[string]string, len(packFiles))
 	hasBlockedHook := disableJS && hasLiveSceneHookFile(root, limit)
 	h := sha256.New()
-	fmt.Fprintf(h, "src:%s;js:%t;blocked:%t;", sourceName, !disableJS, hasBlockedHook)
-	for _, name := range themePackFiles {
+	fmt.Fprintf(h, "src:%s;js:%t;blocked:%t;cat:", sourceName, !disableJS, hasBlockedHook)
+	h.Write(cat.hash[:])
+	for _, name := range packFiles {
 		if disableJS && name == "hook.js" {
 			continue
 		}
 		raw, err := readThemeFile(root, name, limit)
+		// Only an absent directory entry is optional. A disappearance after
+		// Lstat is a failed read.
+		if err == fs.ErrNotExist {
+			h.Write([]byte("-:"))
+			continue
+		}
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", name, err)
 		}
@@ -125,7 +140,7 @@ func readExternalThemePackDir(root *os.Root, dirID, sourceName string, disableJS
 	if previous.inputHash == hash {
 		return &previous, nil
 	}
-	pack, err := compilePackWithBlocked(dirID, sourceName, disableJS, hasBlockedHook, func(name string) (string, error) { return files[name], nil })
+	pack, err := compilePackWithCatalog(cat, dirID, sourceName, disableJS, hasBlockedHook, func(name string) (string, error) { return files[name], nil })
 	if err != nil {
 		return nil, err
 	}
@@ -187,6 +202,11 @@ func (s Source) readExternalThemes(rawDir, sourceName string, publish bool) ([]T
 	}
 	next := make(map[string]ThemePack)
 	var issues []ThemeLoadError
+	cat, catErr := s.slotCatalog()
+	if catErr != nil {
+		issues = append(issues, ThemeLoadError{ID: "catalog", Source: sourceName, Error: catErr.Error()})
+		cat = defaultCatalog()
+	}
 	root, entries, err := openThemeRoot(dir)
 	if err != nil {
 		// Only a confirmed deletion drops the catalog. Transient directory
@@ -219,7 +239,7 @@ func (s Source) readExternalThemes(rawDir, sourceName string, publish bool) ([]T
 				continue
 			}
 			old, ok := prev[id]
-			pack, err := s.loadExternalPack(root, id, sourceName, old, ok)
+			pack, err := s.loadExternalPack(cat, root, id, sourceName, old, ok)
 			if err != nil {
 				issues = append(issues, ThemeLoadError{ID: id, Source: sourceName, Error: err.Error()})
 			}
@@ -243,7 +263,7 @@ func (s Source) readExternalThemes(rawDir, sourceName string, publish bool) ([]T
 	return packs, issues
 }
 
-func (s Source) loadExternalPack(parent *os.Root, id, sourceName string, old ThemePack, hasOld bool) (*ThemePack, error) {
+func (s Source) loadExternalPack(cat *slotCatalog, parent *os.Root, id, sourceName string, old ThemePack, hasOld bool) (*ThemePack, error) {
 	fi, err := parent.Lstat(id)
 	if err == nil && (!fi.IsDir() || fi.Mode()&os.ModeSymlink != 0) {
 		return nil, fmt.Errorf("theme directory replaced by a symlink or file")
@@ -258,7 +278,7 @@ func (s Source) loadExternalPack(parent *os.Root, id, sourceName string, old The
 		if statErr != nil || !os.SameFile(fi, actual) {
 			return nil, errors.New("theme directory changed while opening")
 		}
-		pack, loadErr := readExternalThemePackDir(root, id, sourceName, s.DisableUserJS, old)
+		pack, loadErr := readExternalThemePackDirWithCatalog(cat, root, id, sourceName, s.DisableUserJS, old)
 		if loadErr == nil || errors.Is(loadErr, errUnsupportedPalette) {
 			return pack, loadErr
 		}

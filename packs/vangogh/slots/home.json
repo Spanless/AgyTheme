@@ -1,0 +1,20 @@
+{
+  "slots": {
+    "home.greeting": {
+      "pad": "0 0 34px",
+      "ornament": {
+        "image": "var(--theme-rule), var(--theme-halo)",
+        "at": "center bottom 46px, center",
+        "size": "220px 26px, 100% 100%",
+        "repeat": "no-repeat, no-repeat",
+        "outset": "46px 90px"
+      }
+    }
+  },
+  "light": {
+    "--theme-halo": "radial-gradient(closest-side, rgba(255, 249, 228, 0.66), rgba(255, 249, 228, 0.44) 46%, rgba(255, 249, 228, 0.14) 78%, transparent)"
+  },
+  "dark": {
+    "--theme-halo": "radial-gradient(closest-side, rgba(9, 14, 22, 0.52), rgba(9, 14, 22, 0.34) 50%, transparent)"
+  }
+}

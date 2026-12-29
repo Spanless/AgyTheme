@@ -1,47 +1,107 @@
-/* 印象厚涂 (Monolith) — Tier 3 Bespoke Impasto Composer Rim & Minimal Atelier Table Divider */
+/* 印象 (Monolith): the picture behind the window; every surface lives in slots/. Here is what slots do not cover: type, status marks on a chosen row, a button made of two halves, the keyboard's mark, and one pill the app draws by hand. */
 
-/* Bristle-Brush Impasto Top Rim on Single-Slab Composer (concentric with outer composer radius) */
-html[data-ag-theme="monolith"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .surface-composer:not(.agy-floating-composer-pill))::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: var(--ag-composer-outer-radius, 12px);
-  border-radius: var(--ag-composer-outer-radius, 12px) var(--ag-composer-outer-radius, 12px) 0 0;
-  background-image: var(--ag-composer-crest-strip, var(--ag-composer-crest-bg));
-  background-size: 100% 5px;
-  background-position: top center;
-  background-repeat: no-repeat;
-  pointer-events: none;
-  z-index: 2;
+html[data-ag-theme="monolith"] :is([data-testid="home-greeting"], [data-testid="home-splash-content"]) :is(h1, h2) {
+  font-family: var(--ag-font-display);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.34;
 }
 
-html[data-ag-theme="monolith"] :where(#antigravity\.agentSidePanelInputBox)[id] .surface-composer::before {
-  content: none !important;
-}
-
-@scope (html[data-ag-theme="monolith"] :where(#antigravity\.agentSidePanelInputBox)[id], html[data-ag-theme="monolith"] .surface-composer:not(.agy-floating-composer-pill)) to (
-  [role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"],
-  [data-select-popup], [data-menu-popup], [data-popover-popup],
-  [data-hover-card-popup], [data-tooltip-popup], [data-floating-ui-portal],
-  [data-radix-popper-content-wrapper],
-  .bg-popover, .agy-overlay, .bottom-full, [class*="bottom-full"], [data-lexical-editor="true"]
-) {
-  :scope:not(.agy-floating-composer-expanded, .agy-floating-composer-expanded *) > div:first-child:not(.surface-composer, .surface-composer-card, .bg-card, .surface-glass, :empty, .opacity-0, [aria-hidden="true"], [hidden], [class*="bottom-full"], [class*="absolute"], [class*="fixed"]) {
-    padding-top: 9px !important;
-  }
-}
-
-html[data-ag-theme="monolith"] .agy-floating-composer-expanded .agy-floating-composer-shelf-wrap[data-open="true"] {
-  padding-top: 9px !important;
-}
-
-/* Minimal Atelier Markdown editorial table header divider */
 @scope (html[data-ag-theme="monolith"] [data-markdown-root], html[data-ag-theme="monolith"] .prose, html[data-ag-theme="monolith"] .markdown) to (.monaco-editor, .xterm, [role="dialog"]) {
-  :scope :is(thead th, .md-table-frame thead th) {
-    border-bottom: 1px solid var(--ag-table-rule-strong);
-    font-size: 0.8em;
-    color: var(--muted-foreground);
+  :scope h1 {
+    font-family: var(--ag-font-display);
+    letter-spacing: -0.02em;
   }
+
+  :scope h2 {
+    font-family: var(--ag-font-display);
+    letter-spacing: -0.015em;
+  }
+
+  :scope h3 {
+    font-family: var(--ag-font-display);
+    letter-spacing: -0.01em;
+  }
+}
+
+/* The parts are written in a layer of their own, and this one stands above it. */
+@layer ag-theme {
+  /* The app colors the review and cloud marks for a plain page. On a chosen row they lie on green paint. */
+  html[data-ag-theme="monolith"] .agy-sidebar-row[data-selected="true"] svg[data-review-state] { stroke: var(--theme-on-key) !important; }
+  html[data-ag-theme="monolith"][data-ag-theme-mode="light"] .agy-sidebar-row[data-selected="true"] svg[data-review-state="merged"] { stroke: #5A1C77 !important; }
+  html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] .agy-sidebar-row[data-selected="true"] svg[data-review-state="merged"] { stroke: #EBC8F7 !important; }
+
+  /* The app draws a line around this one; here a card ends where its paint ends. */
+  html[data-ag-theme="monolith"] section.rounded-xl.border-primary\/30 { border-color: transparent !important; }
+
+  /* When the sidebar and the top bar are set nearly clear, hook.js gives their words a rim of the veil's color. A chosen row has its own paint under the words. */
+  html[data-ag-theme="monolith"] { --theme-halo-tint: rgba(246, 254, 250, 0.9); }
+  html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] { --theme-halo-tint: rgba(12, 16, 9, 0.94); }
+  html[data-ag-theme="monolith"] .agy-inset-shell { text-shadow: var(--theme-halo, none); }
+  html[data-ag-theme="monolith"] .agy-inset-shell :is(button, input) { text-shadow: inherit; }
+  html[data-ag-theme="monolith"] .agy-inset-shell :is([data-main-content-body], [data-side-panel-body], [data-selected="true"], [data-active="true"], [aria-current="page"], [role="tab"][aria-selected="true"]) { text-shadow: none; }
+  html[data-ag-theme="monolith"] .agy-inset-shell svg:not([data-main-content-body] *, [data-side-panel-body] *, [data-selected="true"] *, [data-active="true"] *, [aria-current="page"] *, [role="tab"][aria-selected="true"] *) { filter: var(--theme-halo-mark, none); }
+  html[data-ag-theme="monolith"] .agy-inset-shell .text-muted-foreground:not([data-main-content-body] *, [data-side-panel-body] *, [data-selected="true"] *, [data-active="true"] *) { color: color-mix(in srgb, var(--foreground) var(--theme-halo-ink, 0%), var(--muted-foreground)); }
+
+  html[data-ag-theme="monolith"] .agy-sidebar-row:not([data-selected="true"]) svg[data-review-state="merged"] { stroke: color-mix(in srgb, var(--foreground) var(--theme-halo-ink, 0%), var(--color-violet-600, #a665b8)) !important; }
+  html[data-ag-theme="monolith"][data-ag-theme-mode="dark"] .agy-sidebar-row[data-selected="true"] .tabular-nums { text-shadow: var(--theme-halo, none); }
+
+  /* Two halves of one button: a thin gap of the ground between them. */
+  html[data-ag-theme="monolith"] button.bg-primary.rounded-l-none { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--theme-on-key) 34%, transparent) !important; }
+
+  /* A switch has no focus state in the slots and is too small for a line inside, so it gets one around it. */
+  html[data-ag-theme="monolith"] :is([role="dialog"], [role="alertdialog"]) [role="switch"]:focus-visible {
+    outline: 1.5px solid var(--primary) !important;
+    outline-offset: 2px !important;
+  }
+
+  /* Outside dialogs too, the keyboard draws one thin line just inside the edge; on the main button it runs around it. */
+  html[data-ag-theme="monolith"] :is(button, a, [role="button"], [role="tab"]):focus-visible:not([role="dialog"] *, [role="alertdialog"] *) {
+    outline: 1.5px solid var(--primary) !important;
+    outline-offset: -1.5px !important;
+  }
+
+  /* A menu moves the focus along with the pointer, so after any key press a hovered row counts as focused too. No line here: the pointer brings the usual thin coat, and the keys lay one more over the whole row, chosen or not. */
+  html[data-ag-theme="monolith"] :is([role^="menuitem"], [role="option"]):focus-visible:not(:hover, [data-popup-open]) { box-shadow: inset 0 0 0 80px rgba(36, 200, 142, 0.24) !important; }
+
+  /* On a chosen row that line would run round the uneven ends of the stroke. While the keyboard is on it the row is painted full, and the line is its edge. */
+  html[data-ag-theme="monolith"] :is(
+    [data-testid="sidebar-navigation-items"] :is(a, button):is([data-selected="true"], [data-active="true"], [aria-current="page"], .bg-sidebar-secondary):focus-visible,
+    .agy-sidebar-row[data-selected="true"] > a:focus-visible,
+    .agy-dialog :is(aside, nav, .bg-sidebar) :is(button, a, [role="tab"]):is([aria-selected="true"], [aria-current="page"], [aria-current="true"], [data-active="true"], [data-selected="true"], .bg-secondary):focus-visible
+  ) { background: var(--theme-m-on) center no-repeat, var(--theme-key) !important; }
+
+  html[data-ag-theme="monolith"] .agy-sidebar-row > a:focus-visible { border-radius: 4px !important; }
+  html[data-ag-theme="monolith"] .bg-primary:focus-visible:not([role="dialog"] *, [role="alertdialog"] *) { outline-offset: 2px !important; }
+}
+
+/* Over the picture the engine mixes the app's two quiet grounds from the ink, which comes out gray by day. A part no slot dresses gets a thin wash of leaf green instead. */
+html[data-ag-theme="monolith"][data-ag-theme-mode="light"] :where([data-main-content-body], [data-side-panel-body]) :where(.bg-secondary):where(:not(:hover)) {
+  background-color: rgba(24, 176, 126, 0.17);
+}
+
+html[data-ag-theme="monolith"][data-ag-theme-mode="light"] :where([data-main-content-body], [data-side-panel-body]) :where(.bg-muted):where(:not(:hover)) {
+  background-color: rgba(24, 176, 126, 0.10);
+}
+
+/* The same for a plain card. It sits in the parts' own layer with the least say, so any slot still wins. */
+@layer ag-slots {
+  html[data-ag-theme="monolith"][data-ag-theme-mode="light"] :where([data-main-content-body], [data-side-panel-body]) :where(.bg-card, [class*="bg-card/"]):where(:not(:hover)) {
+    background-color: rgba(24, 176, 126, 0.10) !important;
+  }
+}
+
+/* The app draws this one itself: a quiet button like the others. */
+html[data-ag-theme="monolith"] [data-testid="customizations-environment-switcher"] {
+  border-color: transparent;
+  border-radius: 6px;
+  background: var(--theme-slip);
+}
+
+html[data-ag-theme="monolith"] [data-testid="customizations-environment-switcher"]:is(:hover, [aria-expanded="true"]) {
+  background: var(--theme-slip-hot);
+}
+
+html[data-ag-theme="monolith"] [data-testid="customizations-environment-switcher"]:active {
+  background: var(--theme-slip-in);
 }

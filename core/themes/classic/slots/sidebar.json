@@ -1,0 +1,28 @@
+{
+  "slots": {
+    "sidebar.line": {
+      "fill": "var(--theme-line-soft)"
+    },
+    "sidebar.newChat": {
+      "fill": "var(--theme-paper)",
+      "shadow": "var(--theme-thin)",
+      "hover": {
+        "fill": "var(--theme-paper-hot)"
+      },
+      "active": {
+        "fill": "var(--theme-button-down)"
+      },
+      "radius": "8px",
+      "focus": {
+        "fill": "var(--theme-paper)",
+        "shadow": "var(--theme-key-soft)"
+      }
+    },
+    "sidebar.item": {
+      "focus": {
+        "fill": "var(--theme-hover)",
+        "shadow": "var(--theme-key-soft)"
+      }
+    }
+  }
+}

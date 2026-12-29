@@ -97,6 +97,7 @@ func startConfigWatcher(dirs []string, onChange func(), _ ...string) (func(), bo
 						continue
 					}
 					addWatch(filepath.Join(themesRoot, name), active)
+					addWatch(filepath.Join(themesRoot, name, "slots"), active)
 				}
 			}
 		}

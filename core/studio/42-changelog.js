@@ -609,8 +609,7 @@
         (!targetLatest || entryVerPlain === targetLatest);
       if (canApplyThis) {
         assignedApplyBtn = true;
-        const applyBtn = createEl('button', 'ag-st-btn is-primary ag-st-cl-upd-btn', btnState.text);
-        applyBtn.type = 'button';
+        const applyBtn = createButton('button', 'applyUpdate', 'ag-st-btn is-primary ag-st-cl-upd-btn', btnState.text);
         applyBtn.disabled = btnState.disabled;
         applyBtn.addEventListener('click', () => {
           triggerUpdateApply();
@@ -1055,14 +1054,12 @@
     if (!topInner) return;
     const right = createEl('div', 'ag-st-topbar-right');
 
-    const verBtn = createEl('button', 'ag-st-top-ver', fmtVer(resolveStudioCurrentVersion()));
+    const verBtn = createButton('button', 'topVersion', 'ag-st-top-ver', fmtVer(resolveStudioCurrentVersion()));
     verBtn.id = 'ag-st-top-ver';
-    verBtn.type = 'button';
     verBtn.title = '查看更新日志';
 
-    const updBtn = createEl('button', 'ag-st-top-upd');
+    const updBtn = createButton('updateButton', '', 'ag-st-top-upd');
     updBtn.id = 'ag-st-top-upd';
-    updBtn.type = 'button';
     updBtn.hidden = true;
     const updDot = createEl('i', 'ag-st-top-upd-dot');
     updDot.setAttribute('aria-hidden', 'true');
@@ -1071,9 +1068,8 @@
     updBtn.appendChild(updDot);
     updBtn.appendChild(updText);
 
-    const checkBtn = createEl('button', 'ag-st-top-check');
+    const checkBtn = createButton('button', 'topCheck', 'ag-st-top-check');
     checkBtn.id = 'ag-st-top-check';
-    checkBtn.type = 'button';
     checkBtn.setAttribute('aria-label', '检查更新');
     const checkSvg = buildRefreshIconSvg();
     if (checkSvg) checkBtn.appendChild(checkSvg);
@@ -1104,9 +1100,8 @@
     metaPill.id = 'ag-st-cl-meta';
     headLeft.appendChild(metaPill);
 
-    const refreshBtn = createEl('button', 'ag-st-cl-refresh');
+    const refreshBtn = createButton('button', 'changelogRefresh', 'ag-st-cl-refresh');
     refreshBtn.id = 'ag-st-cl-refresh';
-    refreshBtn.type = 'button';
     refreshBtn.setAttribute('aria-busy', 'false');
     const refreshSvg = buildRefreshIconSvg();
     if (refreshSvg) refreshBtn.appendChild(refreshSvg);
@@ -1156,9 +1151,8 @@
     titleWrap.appendChild(meta);
     titleWrap.appendChild(title);
 
-    const closeBtn = createEl('button', 'ag-st-modal-close', '×');
+    const closeBtn = createButton('iconButton', 'closeDialog', 'ag-st-modal-close', '×');
     closeBtn.id = 'ag-st-upd-modal-close';
-    closeBtn.type = 'button';
     closeBtn.setAttribute('aria-label', '关闭');
 
     head.appendChild(titleWrap);
@@ -1187,17 +1181,14 @@
     body.appendChild(progWrap);
 
     const foot = createEl('div', 'ag-st-modal-foot');
-    const allBtn = createEl('button', 'ag-st-text-btn', '全部更新日志');
+    const allBtn = createButton('textButton', 'allReleases', 'ag-st-text-btn', '全部更新日志');
     allBtn.id = 'ag-st-upd-modal-all';
-    allBtn.type = 'button';
 
     const actions = createEl('div', 'ag-st-modal-actions');
-    const laterBtn = createEl('button', 'ag-st-btn', '稍后');
+    const laterBtn = createButton('button', 'updateLater', 'ag-st-btn', '稍后');
     laterBtn.id = 'ag-st-upd-modal-later';
-    laterBtn.type = 'button';
-    const applyBtn = createEl('button', 'ag-st-btn is-primary', '立即更新');
+    const applyBtn = createButton('button', 'updateNow', 'ag-st-btn is-primary', '立即更新');
     applyBtn.id = 'ag-st-upd-modal-apply';
-    applyBtn.type = 'button';
     actions.appendChild(laterBtn);
     actions.appendChild(applyBtn);
 

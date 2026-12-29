@@ -1,16 +1,25 @@
 {
   "id": "classic",
   "name": "原生纯净",
-  "subtitle": "克制中性 · 单层输入岛",
+  "subtitle": "黑与白 · 一点信号橙",
   "sceneSubtitle": {
-    "light": "浅色纯净 · 单层输入岛",
-    "dark": "暗夜纯净 · 克制层级"
+    "light": "白纸黑字 · 一点信号橙",
+    "dark": "黑底白字 · 一点信号橙"
   },
   "stageFallback": {
-    "light": "linear-gradient(145deg, #ECEEF2 0%, #F9FAFB 100%)",
-    "dark": "linear-gradient(145deg, #0E0F12 0%, #17191E 100%)"
+    "light": "#FFFFFF",
+    "dark": "#000000"
   },
-  "description": "保留 Antigravity 纯净中性语言，修正深色亮度层级与中文排版节奏，将双层输入框收束为单层悬浮岛。",
+  "description": "白天是白纸黑字，夜里是黑底白字，没有图案也没有立体。内容靠留白、字重和一根细线分开；选中的那一个整块反白，浮起来的东西才有一层很轻的影子。橙色只留给你说的话和活着的东西：你的消息、发送键、光标、打开的开关、正在走的进度。首页是一句大字，停在输入框上。",
   "order": 4,
-  "version": "1.0.0"
+  "version": "1.1.0",
+  "minEngine": "0.5.0",
+  "preview": {
+    "greetingSlot": {
+      "width": "2px",
+      "height": "14px",
+      "background": "#FF4A00",
+      "borderRadius": "0"
+    }
+  }
 }

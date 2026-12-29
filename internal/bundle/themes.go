@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Spanless/AgyTheme/internal/shared"
 	"github.com/tdewolff/parse/v2"
 	"github.com/tdewolff/parse/v2/js"
 )
@@ -29,9 +28,16 @@ type ThemeModeStrings struct {
 	Light string `json:"light,omitempty"`
 }
 
-// PreviewSlotSpec is an open, CSS-safe declarative ornament slot for the Studio preview skeleton.
-// Themes supply arbitrary geometry, CSS background/gradient, or a data:image/svg+xml URI without touching studio.js.
+// PreviewSlotSpec is an open, CSS-safe declarative ornament slot for the Studio preview skeleton. Light and Dark replace
+// single fields in that mode.
 type PreviewSlotSpec struct {
+	PreviewSlotStyle
+	Light *PreviewSlotStyle `json:"light,omitempty"`
+	Dark  *PreviewSlotStyle `json:"dark,omitempty"`
+}
+
+// PreviewSlotStyle is geometry with a CSS background, a gradient or a data:image/svg+xml URI.
+type PreviewSlotStyle struct {
 	Top          string `json:"top,omitempty"`
 	Right        string `json:"right,omitempty"`
 	Bottom       string `json:"bottom,omitempty"`
@@ -50,6 +56,18 @@ type ThemePreviewSpec struct {
 }
 
 func validatePreviewSlot(id, slotName string, s *PreviewSlotSpec) error {
+	if s == nil {
+		return nil
+	}
+	for name, style := range map[string]*PreviewSlotStyle{"": &s.PreviewSlotStyle, ".light": s.Light, ".dark": s.Dark} {
+		if err := validatePreviewSlotStyle(id, slotName+name, style); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validatePreviewSlotStyle(id, slotName string, s *PreviewSlotStyle) error {
 	if s == nil {
 		return nil
 	}
@@ -97,6 +115,7 @@ type ManifestSpec struct {
 	Description    string            `json:"description"`
 	Order          int               `json:"order"`
 	Version        string            `json:"version"`
+	MinEngine      string            `json:"minEngine,omitempty"`
 	CleanChatLabel string            `json:"cleanChatLabel,omitempty"`
 	Preview        *ThemePreviewSpec `json:"preview,omitempty"`
 }
@@ -117,17 +136,17 @@ type ThemeBackdropManifest struct {
 // ThemeManifest is the public projection of an accepted theme.
 type ThemeManifest struct {
 	ManifestSpec
-	Revision     string                 `json:"revision,omitempty"`
-	HookRevision string                 `json:"hookRevision,omitempty"`
-	Accent       ThemeAccent            `json:"accent"`
-	Swatches     ThemeSwatches          `json:"swatches"`
+	Revision        string                 `json:"revision,omitempty"`
+	HookRevision    string                 `json:"hookRevision,omitempty"`
+	Accent          ThemeAccent            `json:"accent"`
+	Swatches        ThemeSwatches          `json:"swatches"`
 	Source          string                 `json:"source,omitempty"`          // "builtin" | "official" | "user"
 	HasIconPack     bool                   `json:"hasIconPack,omitempty"`     // true when icons.css defines --ag-ico-*
 	HasScene        bool                   `json:"hasScene,omitempty"`        // true when hook.js provides a live scene
 	HasBlockedScene bool                   `json:"hasBlockedScene,omitempty"` // true when hook.js exists on disk but customJs is disabled
 	HasBackdrop     bool                   `json:"hasBackdrop,omitempty"`     // true when theme provides a live scene or static wallpaper
-	Backdrop     *ThemeBackdropManifest `json:"backdrop,omitempty"`
-	Borderless   bool                   `json:"borderless,omitempty"` // true when traits.borderStyle == "borderless"
+	Backdrop        *ThemeBackdropManifest `json:"backdrop,omitempty"`
+	Borderless      bool                   `json:"borderless,omitempty"` // true when traits.borderStyle == "borderless"
 }
 
 type ThemeLoadError struct {
@@ -144,7 +163,9 @@ type ThemePack struct {
 	BaseCSS, TelemetryCSS, IconsCSS, HookJS                   string
 	Files                                                     []string
 	inputHash                                                 [32]byte
-	hostTokens, swarmCSS, craftCSS, paneCSS, studioCSS        string
+	hostTokens, dockTokens, studioTokens                      string
+	hostSlots, dockSlots, studioSlots                         string
+	swarmCSS, craftCSS, paneCSS, studioCSS                    string
 }
 
 func joinCSS(parts ...string) string {
@@ -157,12 +178,17 @@ func joinCSS(parts ...string) string {
 	return strings.Join(out, "\n\n")
 }
 
-func (p ThemePack) HostTokenCSS() string { return p.hostTokens }
-func (p ThemePack) CraftCSS() string     { return p.craftCSS }
-func (p ThemePack) HostCSS() string      { return joinCSS(p.hostTokens, p.craftCSS) }
-func (p ThemePack) PaneCSS() string      { return p.paneCSS }
-func (p ThemePack) StudioCSS() string    { return p.studioCSS }
-func (p ThemePack) SwarmCSS() string     { return p.swarmCSS }
+func (p ThemePack) HostTokenCSS() string   { return p.hostTokens }
+func (p ThemePack) DockTokenCSS() string   { return p.dockTokens }
+func (p ThemePack) StudioTokenCSS() string { return p.studioTokens }
+func (p ThemePack) HostSlotsCSS() string   { return p.hostSlots }
+func (p ThemePack) DockSlotsCSS() string   { return p.dockSlots }
+func (p ThemePack) StudioSlotsCSS() string { return p.studioSlots }
+func (p ThemePack) CraftCSS() string       { return p.craftCSS }
+func (p ThemePack) HostCSS() string        { return joinCSS(p.hostTokens, p.craftCSS) }
+func (p ThemePack) PaneCSS() string        { return p.paneCSS }
+func (p ThemePack) StudioCSS() string      { return p.studioCSS }
+func (p ThemePack) SwarmCSS() string       { return p.swarmCSS }
 
 func IsValidThemeID(id string) bool {
 	return isValidThemeID(id)
@@ -180,16 +206,6 @@ func isValidThemeID(id string) bool {
 		}
 	}
 	return true
-}
-
-var themePackFiles = [...]string{
-	"theme.json",
-	"palette.json",
-	"base.css",
-	"craft.css",
-	"telemetry.css",
-	"icons.css",
-	"hook.js",
 }
 
 func populateManifestDerived(m *ThemeManifest, pal *ThemePalette, iconsCSS, hookJS, source string) {
@@ -242,16 +258,26 @@ func populateManifestDerived(m *ThemeManifest, pal *ThemePalette, iconsCSS, hook
 }
 
 func compilePack(dirID, source string, disableJS bool, readFile func(string) (string, error)) (*ThemePack, error) {
-	return compilePackWithBlocked(dirID, source, disableJS, false, readFile)
+	return compilePackWithCatalog(defaultCatalog(), dirID, source, disableJS, false, readFile)
 }
 
 func compilePackWithBlocked(dirID, source string, disableJS, hasBlockedScene bool, readFile func(string) (string, error)) (*ThemePack, error) {
+	return compilePackWithCatalog(defaultCatalog(), dirID, source, disableJS, hasBlockedScene, readFile)
+}
+
+func compilePackWithCatalog(cat *slotCatalog, dirID, source string, disableJS, hasBlockedScene bool, readFile func(string) (string, error)) (*ThemePack, error) {
+	if cat == nil {
+		cat = defaultCatalog()
+	}
 	rawManifest, err := readFile("theme.json")
 	if err != nil {
 		return nil, fmt.Errorf("read theme.json: %w", err)
 	}
 	if strings.TrimSpace(rawManifest) == "" {
 		return nil, fmt.Errorf("missing theme.json")
+	}
+	if err := checkEngine(rawManifest); err != nil {
+		return nil, err
 	}
 	rawPal, err := readFile("palette.json")
 	if err != nil {
@@ -260,20 +286,17 @@ func compilePackWithBlocked(dirID, source string, disableJS, hasBlockedScene boo
 	if strings.TrimSpace(rawPal) == "" {
 		return nil, fmt.Errorf("missing palette.json")
 	}
-	parsed, err := ParsePalette(rawPal)
+	parsed, err := parsePaletteIn(cat, rawPal)
 	if err != nil {
+		return nil, err
+	}
+	if err := readSlotFilesIn(cat, &parsed, readFile); err != nil {
 		return nil, err
 	}
 
 	var m ThemeManifest
-	rawManifest = shared.StripUtf8Bom(rawManifest)
-	dec := json.NewDecoder(strings.NewReader(rawManifest))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&m.ManifestSpec); err != nil {
-		return nil, fmt.Errorf("invalid theme.json: %w", err)
-	}
-	if !json.Valid([]byte(rawManifest)) {
-		return nil, fmt.Errorf("invalid theme.json: trailing content")
+	if err := decodeThemeJSON("theme.json", rawManifest, &m.ManifestSpec); err != nil {
+		return nil, err
 	}
 	m.Schema = ""
 	if m.ID != dirID || !isValidThemeID(m.ID) {
@@ -301,30 +324,28 @@ func compilePackWithBlocked(dirID, source string, disableJS, hasBlockedScene boo
 		}
 	}
 
-	resolved, err := ResolveTheme(m.ID, parsed)
+	resolved, err := resolveThemeIn(cat, m.ID, parsed)
 	if err != nil {
 		return nil, err
 	}
 
-	rawBase, err := readFile("base.css")
+	readStyle := func(name string) (string, error) {
+		css, err := readFile(name)
+		if err != nil {
+			return "", fmt.Errorf("read %s: %w", name, err)
+		}
+		return css, ValidateThemeCSS(m.ID, name, css)
+	}
+	rawBase := ""
+	for _, name := range hostStyles {
+		css, err := readStyle(name)
+		if err != nil {
+			return nil, err
+		}
+		rawBase = joinCSS(rawBase, css)
+	}
+	rawTel, err := readStyle("telemetry.css")
 	if err != nil {
-		return nil, fmt.Errorf("read base.css: %w", err)
-	}
-	if err := ValidateThemeCSS(m.ID, "base.css", rawBase); err != nil {
-		return nil, err
-	}
-	rawCraft, err := readFile("craft.css")
-	if err != nil {
-		return nil, fmt.Errorf("read craft.css: %w", err)
-	}
-	if err := ValidateThemeCSS(m.ID, "craft.css", rawCraft); err != nil {
-		return nil, err
-	}
-	rawTel, err := readFile("telemetry.css")
-	if err != nil {
-		return nil, fmt.Errorf("read telemetry.css: %w", err)
-	}
-	if err := ValidateThemeCSS(m.ID, "telemetry.css", rawTel); err != nil {
 		return nil, err
 	}
 	rawIcons, err := readFile("icons.css")
@@ -355,22 +376,40 @@ func compilePackWithBlocked(dirID, source string, disableJS, hasBlockedScene boo
 	pal := resolved.Palette
 	populateManifestDerived(&m, &pal, rawIcons, rawHook, source)
 	m.HasBlockedScene = hasBlockedScene
+
+	hostSlots, dockSlots, studioSlots := resolved.SlotCSS()
+	hostTraits := CompileHostTraitsCSS(m.ID, pal)
+	dockTraits := CompileDockTraitsCSS(m.ID, pal)
+	studioTraits := CompileStudioTraitsCSS(m.ID, pal)
+
+	noExt := map[string]bool{}
+	previewSeed := CompileStudioPreviewTokensFromPacks([]ThemePack{{Manifest: m, Palette: &pal}})
+	hostKeep := reachableExtensions(pal.Light.Extensions, pal.Dark.Extensions, resolved.hostTokenCSS(noExt), hostTraits, hostSlots, rawBase, rawIcons, rawHook)
+	dockKeep := reachableExtensions(pal.Light.Extensions, pal.Dark.Extensions, resolved.dockTokenCSS(noExt), dockTraits, dockSlots, rawTel)
+	studioKeep := reachableExtensions(pal.Light.Extensions, pal.Dark.Extensions, resolved.studioTokenCSS(noExt), studioTraits, studioSlots, previewSeed)
+	swarmKeep := reachableExtensions(pal.Light.Extensions, pal.Dark.Extensions, resolved.swarmTokenCSS(noExt))
+
 	pack := &ThemePack{
 		Manifest:        m,
 		Palette:         &pal,
-		hostTokens:      resolved.HostTokenCSS(),
-		swarmCSS:        resolved.SwarmTokenCSS(),
-		HostTraitsCSS:   CompileHostTraitsCSS(m.ID, pal),
-		DockTraitsCSS:   CompileDockTraitsCSS(m.ID, pal),
-		StudioTraitsCSS: CompileStudioTraitsCSS(m.ID, pal),
-		BaseCSS:         joinCSS(rawBase, rawCraft),
+		hostTokens:      indexCSS(resolved.hostTokenCSS(hostKeep)),
+		dockTokens:      resolved.dockTokenCSS(dockKeep),
+		studioTokens:    resolved.studioTokenCSS(studioKeep),
+		hostSlots:       hostSlots,
+		dockSlots:       dockSlots,
+		studioSlots:     studioSlots,
+		swarmCSS:        resolved.swarmTokenCSS(swarmKeep),
+		HostTraitsCSS:   hostTraits,
+		DockTraitsCSS:   dockTraits,
+		StudioTraitsCSS: studioTraits,
+		BaseCSS:         rawBase,
 		TelemetryCSS:    rawTel,
 		IconsCSS:        rawIcons,
 		HookJS:          rawHook,
 	}
-	pack.craftCSS = joinCSS(pack.HostTraitsCSS, pack.BaseCSS, pack.IconsCSS)
-	pack.paneCSS = joinCSS(resolved.DockTokenCSS(), pack.DockTraitsCSS, rawTel)
-	pack.studioCSS = joinCSS(resolved.StudioTokenCSS(), pack.StudioTraitsCSS)
+	pack.craftCSS = indexCSS(joinCSS(pack.HostTraitsCSS, hostSlots, pack.BaseCSS, pack.IconsCSS))
+	pack.paneCSS = indexCSS(joinCSS(pack.dockTokens, pack.DockTraitsCSS, dockSlots, rawTel))
+	pack.studioCSS = indexCSS(joinCSS(pack.studioTokens, pack.StudioTraitsCSS, studioSlots))
 	pack.setRevision()
 	return pack, nil
 }
@@ -421,9 +460,10 @@ func mergeThemePacks(base, overlay []ThemePack) []ThemePack {
 	return out
 }
 
-func themeFilesFor(prefix string) []string {
-	out := make([]string, len(themePackFiles))
-	for i, name := range themePackFiles {
+func themeFilesForCatalog(cat *slotCatalog, prefix string) []string {
+	files := themePackFilesFor(cat)
+	out := make([]string, len(files))
+	for i, name := range files {
 		out[i] = prefix + name
 	}
 	return out
@@ -433,16 +473,23 @@ func (s Source) listThemeFiles() []string {
 	if s.FS == nil {
 		return nil
 	}
-	entries, err := fs.ReadDir(s.FS, "themes")
+	cat, err := s.slotCatalog()
 	if err != nil {
-		return nil
+		cat = defaultCatalog()
 	}
 	var out []string
+	if s.exists(slotCatalogFile) {
+		out = append(out, slotCatalogFile)
+	}
+	entries, err := fs.ReadDir(s.FS, "themes")
+	if err != nil {
+		return out
+	}
 	for _, e := range entries {
 		if !e.IsDir() || !isValidThemeID(e.Name()) {
 			continue
 		}
-		out = append(out, themeFilesFor("themes/"+e.Name()+"/")...)
+		out = append(out, themeFilesForCatalog(cat, "themes/"+e.Name()+"/")...)
 	}
 	sort.Strings(out)
 	return out
@@ -545,6 +592,10 @@ func loadEmbeddedThemePack(s Source, id string) (ThemePack, bool) {
 }
 
 func (s Source) discoverThemesUncached() ([]ThemePack, []ThemeLoadError) {
+	cat, catErr := s.slotCatalog()
+	if catErr != nil {
+		return nil, []ThemeLoadError{{ID: "catalog", Source: "builtin", Error: catErr.Error()}}
+	}
 	entries, err := fs.ReadDir(s.FS, "themes")
 	if err != nil {
 		return nil, nil
@@ -556,18 +607,21 @@ func (s Source) discoverThemesUncached() ([]ThemePack, []ThemeLoadError) {
 			continue
 		}
 		prefix := "themes/" + e.Name() + "/"
-		pack, err := compilePack(e.Name(), "builtin", false, func(name string) (string, error) {
+		pack, err := compilePackWithCatalog(cat, e.Name(), "builtin", false, false, func(name string) (string, error) {
 			raw, err := fs.ReadFile(s.FS, prefix+name)
 			if errors.Is(err, fs.ErrNotExist) {
 				return "", nil
 			}
-			return string(raw), err
+			if err != nil {
+				return "", err
+			}
+			return presentThemeFile(name, raw)
 		})
 		if err != nil {
 			issues = append(issues, ThemeLoadError{ID: e.Name(), Source: "builtin", Error: err.Error()})
 			continue
 		}
-		pack.Files = themeFilesFor(prefix)
+		pack.Files = themeFilesForCatalog(cat, prefix)
 		packs = append(packs, *pack)
 	}
 	sort.Slice(packs, func(i, j int) bool {

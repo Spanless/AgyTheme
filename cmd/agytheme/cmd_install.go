@@ -314,7 +314,7 @@ func runInstall(args cliArgs) {
 	if err != nil {
 		fatalf("[ERROR] Cannot write %s: %v", mcpFile, err)
 	}
-	_ = installer.RefreshMCPServer()
+	refreshErr := installer.RefreshMCPServer()
 	pluginState := installer.ReadPluginState(installer.DefaultPluginsDir())
 	var enableErr any
 	if !pluginState.Enabled {
@@ -395,7 +395,12 @@ func runInstall(args cliArgs) {
 	buf.Write(shared.MarshalPretty(report, "  "))
 	os.Stdout.Write(buf.Bytes())
 	fmt.Fprintln(os.Stderr, "\n"+installSummary(cdpStatus, live, pluginState.Enabled, expectStyle, effectiveAutoRelaunch, launcherPath))
+	if live.Reachable && refreshErr != nil && !sidecarTookOver {
+		fmt.Fprintln(os.Stderr, studioRestartHint)
+	}
 }
+
+const studioRestartHint = "[agytheme] AgyTheme Studio 可能还在运行旧程序。如果它报错或内容没有更新，请重启一次 Antigravity。"
 
 func installSummary(cdpStatus string, live installer.Live, pluginEnabled, enabled, autoRelaunch bool, launcherPath string) string {
 	switch {
@@ -438,10 +443,10 @@ func runUpdate(args cliArgs) {
 		fatalf("[ERROR] %v", err)
 	}
 	st := u.Status()
-	if st.Phase == "done" {
-		_ = installer.RefreshMCPServer()
-	}
 	printJSON(os.Stdout, st)
+	if st.Phase == "done" && installer.RefreshMCPServer() != nil {
+		fmt.Fprintln(os.Stderr, studioRestartHint)
+	}
 }
 
 func runRollback(args cliArgs) {
@@ -461,7 +466,7 @@ func runRollback(args cliArgs) {
 	if err != nil {
 		fatalf("[ERROR] %v", err)
 	}
-	_ = installer.RefreshMCPServer()
+	refreshErr := installer.RefreshMCPServer()
 	runDaemonOnce(targetDir, nil, true)
 	env := installer.DetectEnvironment("auto")
 	live := installer.InspectLiveWindow(&env, "", 0)
@@ -474,6 +479,9 @@ func runRollback(args cliArgs) {
 		"metadataSynced", res.MetadataSynced,
 		"live", live,
 	))
+	if live.Reachable && refreshErr != nil {
+		fmt.Fprintln(os.Stderr, studioRestartHint)
+	}
 }
 
 func waitForSidecarExit(timeout time.Duration) bool {

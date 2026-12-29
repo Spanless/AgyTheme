@@ -560,7 +560,22 @@
     return changed;
   }
 
+  function revokeSlotBlobState(slotId) {
+    const store = window.__ag_slot_blob_state;
+    if (!store || typeof store !== 'object') return;
+    const keys = slotId ? [slotId] : Object.keys(store);
+    for (let i = 0; i < keys.length; i++) {
+      const entry = store[keys[i]];
+      delete store[keys[i]];
+      if (entry && Array.isArray(entry.urls)) {
+        for (let j = 0; j < entry.urls.length; j++) revokeMediaBlobUrl(entry.urls[j]);
+      }
+    }
+    if (!slotId) window.__ag_slot_blob_state = null;
+  }
+
   function clearStyleSlot(slotId) {
+    revokeSlotBlobState(slotId);
     if (USE_ADOPTED_SHEETS) {
       const store = window.__ag_style_sheets;
       const sheet = store && store[slotId];
@@ -580,6 +595,7 @@
   }
 
   function clearAllStyleSlots() {
+    revokeSlotBlobState();
     if (USE_ADOPTED_SHEETS) {
       const store = window.__ag_style_sheets;
       const owned = new Set();
@@ -652,6 +668,7 @@
   }
 
   function releaseGlobalMediaCaches() {
+    revokeSlotBlobState();
     if (window.__agBlobUrls && typeof window.__agBlobUrls.forEach === 'function') {
       try { window.__agBlobUrls.forEach((u) => revokeMediaBlobUrl(u)); } catch (e) {}
       try { window.__agBlobUrls.clear(); } catch (e) {}
@@ -990,7 +1007,9 @@
       try {
         const mode = detectHostThemeMode();
         const payload = { type: 'agytheme:theme', theme: '', mode, nativeYield: false, css: '' };
-        const frames = document.querySelectorAll('iframe[src^="plugin://agytheme--agytheme-"]');
+        const frames = document.querySelectorAll(
+          'iframe[src^="plugin://agytheme--agytheme-"], iframe[title="open_studio"]'
+        );
         for (let i = 0; i < frames.length; i++) {
           if (frames[i] && frames[i].contentWindow && typeof frames[i].contentWindow.postMessage === 'function') {
             try { frames[i].contentWindow.postMessage(payload, '*'); } catch (e) {}

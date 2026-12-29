@@ -1,0 +1,7 @@
+{
+  "slots": {
+    "menu.item.danger": {
+      "ink": "var(--theme-ink-danger)"
+    }
+  }
+}

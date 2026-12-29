@@ -1,1 +1,50 @@
-/* 星空 (Eclipse) — Pure Token-Driven Theme (all styling lives in palette.json + traits) */
+/* 星空 (Eclipse): everything visual lives in palette.json and slots/. Plain CSS is for type and for one button the slots only reach the edge of. */
+
+html[data-ag-theme="eclipse"] :is([data-testid="home-greeting"], [data-testid="home-splash-content"]) :is(h1, h2) {
+  font-weight: 500;
+  letter-spacing: 0.025em;
+  line-height: 1.36;
+}
+
+html[data-ag-theme="eclipse"][data-ag-theme-mode="light"] :is([data-testid="home-greeting"], [data-testid="home-splash-content"]) :is(h1, h2) {
+  text-shadow: 0 1px 18px rgba(255, 250, 244, 0.86);
+}
+
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] :is([data-testid="home-greeting"], [data-testid="home-splash-content"]) :is(h1, h2) {
+  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.78);
+}
+
+@scope (html[data-ag-theme="eclipse"] [data-markdown-root], html[data-ag-theme="eclipse"] .prose, html[data-ag-theme="eclipse"] .markdown) to (.monaco-editor, .xterm, [role="dialog"]) {
+  :scope h1 {
+    letter-spacing: -0.015em;
+  }
+
+  :scope h2 {
+    letter-spacing: -0.008em;
+  }
+
+  :scope h3 {
+    letter-spacing: -0.004em;
+  }
+}
+
+html[data-ag-theme="eclipse"] [data-testid="customizations-environment-switcher"] {
+  border-radius: 7px;
+  background: var(--theme-slip);
+  box-shadow: var(--theme-slip-edge);
+}
+
+html[data-ag-theme="eclipse"] [data-testid="customizations-environment-switcher"]:is(:hover, [aria-expanded="true"]) {
+  background: var(--theme-slip-hot);
+  box-shadow: var(--theme-slip-lift);
+}
+
+html[data-ag-theme="eclipse"] [data-testid="customizations-environment-switcher"]:active {
+  background: var(--theme-slip-down);
+  box-shadow: var(--theme-slip-low);
+}
+
+/* The plus sign between two keys sits on a lit button, where the muted ink of a dark card is too faint. */
+html[data-ag-theme="eclipse"][data-ag-theme-mode="dark"] [data-testid^="shortcut-row-"] .agy-button .text-muted-foreground {
+  color: color-mix(in srgb, var(--foreground) 90%, transparent);
+}

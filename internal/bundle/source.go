@@ -26,6 +26,7 @@ type themeSession struct {
 
 type Source struct {
 	session        *themeSession
+	fixedCatalog   *slotCatalog // pinned for the duration of one CLI audit
 	FS             fs.FS
 	Dir            string
 	StoreThemesDir string
@@ -121,7 +122,7 @@ func loadEmbeddedFileMeta(src Source) (styleFiles, runtimeFiles []string, hasBas
 		embeddedStyleFiles = src.list("styles", ".css")
 		embeddedRuntimeFiles = src.list("runtime", ".js")
 		embeddedHasThemeFiles = src.exists("styles/00-base.css")
-		embeddedHasI18nFiles = src.exists("i18n.json") && src.exists("runtime/60-i18n-engine.js")
+		embeddedHasI18nFiles = src.exists("i18n.json") && src.exists("runtime/55-official-i18n.js") && src.exists("runtime/60-i18n-engine.js")
 		embeddedHasMetricsFile = src.exists("runtime/50-telemetry-ui.js")
 		embeddedHasGuardsFile = src.exists("runtime/10-guards.js")
 	})
@@ -201,8 +202,14 @@ func (s Source) externalThemesSig(rawDir string) string {
 	defer root.Close()
 	// ReadDir is ordered. Include invalid entries so fixing or introducing a
 	// diagnostic also advances Studio's cursor. Never stat a symlink target.
+	cat, err := s.slotCatalog()
+	if err != nil {
+		cat = defaultCatalog()
+	}
+	packFiles := themePackFilesFor(cat)
 	h := sha256.New()
-	fmt.Fprintf(h, "js:%t;", !s.DisableUserJS)
+	fmt.Fprintf(h, "js:%t;cat:", !s.DisableUserJS)
+	h.Write(cat.hash[:])
 	for _, e := range entries {
 		name := e.Name()
 		if ignoredThemeEntry(name) {
@@ -213,7 +220,7 @@ func (s Source) externalThemesSig(rawDir string) string {
 		if !isDir || !isValidThemeID(name) {
 			continue
 		}
-		for _, f := range themePackFiles {
+		for _, f := range packFiles {
 			sig, _ := themeEntrySig(root, filepath.Join(name, f))
 			fmt.Fprintf(h, "%s=%s;", f, sig)
 		}

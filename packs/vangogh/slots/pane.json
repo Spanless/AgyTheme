@@ -1,0 +1,25 @@
+{
+  "slots": {
+    "pane.split": {
+      "fill": "transparent",
+      "hover": {
+        "fill": "var(--theme-line-strong)"
+      }
+    },
+    "pane.pageHeader": {
+      "fill": "linear-gradient(color-mix(in srgb, var(--background) 92%, transparent) calc(100% - 28px), transparent)"
+    },
+    "pane.diffInsertedLine": {
+      "fill": "color-mix(in srgb, var(--ag-token-success) 6%, transparent)"
+    },
+    "pane.diffInsertedText": {
+      "fill": "color-mix(in srgb, var(--ag-token-success) 17%, transparent)"
+    },
+    "pane.diffRemovedLine": {
+      "fill": "color-mix(in srgb, var(--ag-token-error) 6%, transparent)"
+    },
+    "pane.diffRemovedText": {
+      "fill": "color-mix(in srgb, var(--ag-token-error) 17%, transparent)"
+    }
+  }
+}

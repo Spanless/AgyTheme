@@ -1,0 +1,8 @@
+{
+  "slots": {
+    "dock.row.flow": {
+      "fill": "var(--theme-water)"
+    },
+    "dock.page": {}
+  }
+}

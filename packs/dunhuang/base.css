@@ -1,0 +1,100 @@
+/* 敦煌 (dunhuang) — nearly everything is a slot in slots/; here is only what a slot has no field for */
+
+/* The engine lays the shell colour over the scene, as thick as the reader has set it. Here is only the thread of the silk */
+html[data-ag-theme="dunhuang"] .agy-inset-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--titlebar-row-height, 40px);
+  z-index: -1;
+  background: var(--theme-satin) left top / 96px 96px;
+  pointer-events: none;
+}
+
+/* However far the wall is opened up, every word keeps a little of the wall around it. Paper and panels need none */
+html[data-ag-theme="dunhuang"] .agy-inset-shell {
+  text-shadow: 0 0 2px rgba(var(--ag-shell-rgb), 0.95), 0 0 5px rgba(var(--ag-shell-rgb), 0.85), 0 0 10px rgba(var(--ag-shell-rgb), 0.60);
+}
+
+html[data-ag-theme="dunhuang"] .agy-inset-shell :is([data-main-content-body], [data-side-panel-body], [role="dialog"], [role="menu"], [role="listbox"], [role="tooltip"], [data-testid="new-conversation-button"]) {
+  text-shadow: none;
+}
+
+/* Each panel has its own gilt edge, so the seam between them is drawn only where one can take hold of it, and clear of the corners */
+html[data-ag-theme="dunhuang"] [data-split-sash] {
+  --theme-seam: transparent;
+  --theme-seam-hot: linear-gradient(transparent calc(var(--sash-line-top, 0px) + 12px), var(--theme-gold) calc(var(--sash-line-top, 0px) + 30px) calc(100% - 38px), transparent calc(100% - 20px));
+}
+
+/* Docked against the page, the panel shares the page's edge instead of ruling a second line beside it */
+html[data-ag-theme="dunhuang"] [data-side-panel-docked] {
+  --theme-gilt-side: var(--theme-gilt) 1px 0 / 100% 100% no-repeat, var(--theme-gilt) 0 0 / 1px 1px no-repeat, var(--theme-gilt) 0 100% / 1px 1px no-repeat;
+}
+
+/* Silk is for reading on. With nothing written yet the ceiling is looked at directly */
+html[data-ag-theme="dunhuang"][data-ag-view="home"] [data-main-content-body] {
+  --theme-page: none;
+}
+
+/* The settings page lays a full opaque sheet over the dialog, and its search box one over the field */
+html[data-ag-theme="dunhuang"] .agy-dialog.settings-modal-container .bg-background.w-full.h-full,
+html[data-ag-theme="dunhuang"] .agy-dialog.settings-modal-container input[data-settings-search] {
+  background-color: transparent !important;
+}
+
+/* Two halves of one button are one length of satin: the light crosses it once, and it has no rim where the halves meet.
+   The parts are written in a layer of their own, and this one stands above it */
+@layer ag-theme {
+  html[data-ag-theme="dunhuang"] .agy-button.rounded-r-none {
+    border-image-width: 5px 0 5px 5px !important;
+  }
+
+  html[data-ag-theme="dunhuang"] .agy-button.rounded-l-none {
+    border-image-width: 5px 5px 5px 0 !important;
+  }
+
+  /* A button is lit from end to end, so its quiet words are written in the same ink as the rest */
+  html[data-ag-theme="dunhuang"] .agy-button .text-muted-foreground {
+    color: inherit !important;
+  }
+}
+
+/* Where a dialog has a side, the fold that stands between side and page runs on into the page */
+html[data-ag-theme="dunhuang"] .settings-modal-container {
+  --theme-beside: var(--theme-crease) 223px top / clamp(0px, (100% - 860px) * 99, 112px) max(950px, 100%) no-repeat;
+}
+
+/* A length of figured silk is never cut twice at the same flower: one card down the page has the lotus, the next the rosette, elsewhere on the cloth */
+html[data-ag-theme="dunhuang"] .settings-modal-container .space-y-2:nth-child(odd) > * > .agy-card {
+  --theme-woven: var(--theme-rose) 77% 24% / auto clamp(0px, (100% - 135px) * 99, 122px) no-repeat;
+}
+
+/* Quiet ink thinned once more would sink into the paper */
+html[data-ag-theme="dunhuang"] [data-testid="model-selector-panel"] .opacity-70:not(.rounded-full) {
+  opacity: 0.94 !important;
+}
+
+/* The opening grows and shrinks with the height of the window; the greeting follows, large but never onto the beaded rim */
+html[data-ag-theme="dunhuang"] [data-testid="home-greeting"] :is(h1, h2) {
+  font-size: clamp(18px, calc(3.4vh - 8px), 34px) !important;
+}
+
+@scope (html[data-ag-theme="dunhuang"] [data-markdown-root], html[data-ag-theme="dunhuang"] .prose, html[data-ag-theme="dunhuang"] .markdown) to (.monaco-editor, .xterm, [role="dialog"]) {
+  :scope :is(h1, h2) {
+    border-bottom: none;
+  }
+
+  :scope hr {
+    margin: 2.1em 0;
+    overflow: visible;
+  }
+
+  :scope blockquote {
+    border: 0;
+  }
+
+  :scope thead th {
+    font-size: 0.8em;
+    padding-inline: 1.1em;
+  }
+}

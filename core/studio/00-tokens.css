@@ -62,6 +62,13 @@
   --st-tt-think: var(--ag-studio-tt-think, #7C3AED);
   --st-tt-resp: var(--ag-studio-tt-resp, #4B5563);
   --st-tt-extra: var(--ag-studio-tt-mcp, #C84808);
+  /* Models in the charts, most used first. Themes order them by how well their colors tell apart. */
+  --st-series-1: var(--ag-studio-series-1, var(--st-accent));
+  --st-series-2: var(--ag-studio-series-2, var(--st-tt-extra));
+  --st-series-3: var(--ag-studio-series-3, var(--st-tt-cache));
+  --st-series-4: var(--ag-studio-series-4, var(--st-tt-resp));
+  --st-series-5: var(--ag-studio-series-5, var(--st-tt-think));
+  --st-series-6: var(--ag-studio-series-6, var(--st-tt-fresh));
   --st-skel-block: color-mix(in srgb, var(--st-ink) 7%, var(--st-surface));
   --st-skel-stage: color-mix(in srgb, var(--st-ink) 4.5%, var(--st-shell));
   --st-skel-sheen: linear-gradient(

@@ -1,0 +1,19 @@
+{
+  "slots": {
+    "home.greeting": {
+      "ink": "var(--theme-greet-ink)",
+      "pad": "0 0 48px",
+      "ornament": {
+        "image": "var(--theme-lotus)",
+        "at": "center bottom",
+        "size": "260px 40px"
+      }
+    }
+  },
+  "light": {
+    "--theme-greet-ink": "#1F2320"
+  },
+  "dark": {
+    "--theme-greet-ink": "#FBF3E0"
+  }
+}

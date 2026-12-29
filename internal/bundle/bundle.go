@@ -221,7 +221,7 @@ func ThemeSettingsEqual(a, b map[string]ThemeBackdropOverride) bool {
 		if !eqBool(va.Dynamic, vb.Dynamic) || !eqBool(va.Interactive, vb.Interactive) ||
 			va.Style != vb.Style ||
 			!eqInt(va.Chrome, vb.Chrome) || !eqInt(va.ChromeBlur, vb.ChromeBlur) ||
-			!eqInt(va.ChatCore, vb.ChatCore) || !eqInt(va.ChatEdge, vb.ChatEdge) ||
+			!eqInt(va.ChatCore, vb.ChatCore) || !eqInt(va.ChatEdge, vb.ChatEdge) || !eqInt(va.ChatFeather, vb.ChatFeather) ||
 			!eqInt(va.AmbientBlur, vb.AmbientBlur) || !eqInt(va.EdgeReveal, vb.EdgeReveal) ||
 			!eqInt(va.SidePanel, vb.SidePanel) || !eqBool(va.CleanChat, vb.CleanChat) {
 			return false
@@ -281,6 +281,7 @@ type ActiveConfig struct {
 	TelemetryLayout      string
 	TelemetryCacheMode   string
 	DynamicBackground    bool
+	LiquidGlass          bool
 	SceneResolution      string
 	SceneQuality         string
 	ThemeSettings        map[string]ThemeBackdropOverride

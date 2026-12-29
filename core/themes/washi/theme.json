@@ -1,18 +1,19 @@
 {
   "id": "washi",
   "name": "宣墨",
-  "subtitle": "松烟墨块 · 御窑宣纸",
+  "subtitle": "渗墨留白 · 朱砂落印",
   "sceneSubtitle": {
     "light": "穿云水墨 · 御窑宣纸",
     "dark": "古卷泼墨 · 松烟流金"
   },
   "stageFallback": {
-    "light": "linear-gradient(145deg, #F5EFE3 0%, #FAF7F0 52%, #EAE2D1 100%)",
-    "dark": "linear-gradient(145deg, #101013 0%, #17161B 52%, #0D0C0F 100%)"
+    "light": "linear-gradient(145deg, #F5EFE3 0%, #FBF6EC 52%, #EAE2D1 100%)",
+    "dark": "linear-gradient(145deg, #231E19 0%, #2F271F 52%, #17130E 100%)"
   },
-  "description": "四阶明度松烟墨与御窑宣纸无框色块层级；背景层深色为古宣泼墨流金卷轴、斑驳朱栏与雕印朱砂藏书印，浅色为「穿云」水墨山水与迎面缓行的行书诗列；二十一枚双色宋风器物图标与宋瓷矿物遥测仪表。",
+  "description": "浅色是「穿云」水墨山水与缓行的行书诗列，深色是古宣上的泼墨流金。纸是平的，卡片不画框，只在上沿落一笔，由浓到淡；按钮和分段都是一笔淡墨，两头裁得平直，从左到右由浓到淡；菜单和弹窗也不画框，只比底下的纸亮一点，墨聚在右下角。输入框只留纸和下沿一笔。朱砂只留给印章：主按钮、发送键与勾印；二十一枚双色宋风器物图标。",
   "order": 1,
-  "version": "9.1.0",
+  "version": "9.2.0",
+  "minEngine": "0.5.0",
   "cleanChatLabel": "对话区隐藏诗词",
   "preview": {
     "greetingSlot": {
@@ -22,11 +23,13 @@
       "background": "var(--sk-accent)"
     },
     "composerSlot": {
-      "top": "-11px",
-      "right": "7px",
-      "width": "34px",
-      "height": "13px",
-      "image": "var(--sk-crest-image)"
+      "right": "0",
+      "bottom": "0",
+      "width": "100%",
+      "height": "3px",
+      "borderRadius": "0 0 3px 0",
+      "image": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 3' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='a'%3E%3Cstop stop-color='%237C766D'/%3E%3Cstop offset='.5' stop-color='%237C766D' stop-opacity='.7'/%3E%3Cstop offset='1' stop-color='%237C766D' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 3C0 1 1 .2 3 .4 8 1.2 20 1.6 100 2.4V3Z' fill='url(%23a)'/%3E%3C/svg%3E\")",
+      "opacity": "0.9"
     }
   }
 }

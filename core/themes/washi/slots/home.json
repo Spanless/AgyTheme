@@ -1,0 +1,12 @@
+{
+  "slots": {
+    "home.greeting": {
+      "pad": "0 0 28px",
+      "ornament": {
+        "image": "var(--theme-ws-chop)",
+        "at": "center bottom",
+        "size": "16px 16px"
+      }
+    }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "slots": {
+    "studio.card": {
+      "selected": {
+        "fill": "var(--theme-page)",
+        "shadow": "none"
+      },
+      "fill": "var(--theme-page)",
+      "shadow": "none"
+    },
+    "studio.themeCard": {
+      "hover": {
+        "fill": "var(--theme-page-hot)",
+        "shadow": "none"
+      },
+      "selected": {
+        "fill": "var(--theme-won)",
+        "shadow": "none",
+        "ink": "var(--theme-on-key)"
+      },
+      "fill": "var(--theme-page)",
+      "shadow": "none"
+    },
+    "studio.tab": {
+      "selected": {
+        "fill": "var(--theme-on)",
+        "ink": "var(--theme-on-key)",
+        "shadow": "none"
+      }
+    },
+    "studio.page": {
+      "fill": "var(--theme-floor)"
+    },
+    "studio.heat": {
+      "fill": "var(--theme-well)"
+    },
+    "studio.updateButton": {
+      "fill": "var(--theme-sun)",
+      "ink": "var(--theme-sun-ink)",
+      "shadow": "none",
+      "hover": {
+        "fill": "var(--theme-sun-hot)",
+        "shadow": "none"
+      },
+      "active": {
+        "fill": "var(--theme-sun-in)",
+        "shadow": "none"
+      }
+    },
+    "studio.button": {
+      "selected": {
+        "fill": "var(--theme-on)",
+        "ink": "var(--theme-on-key)",
+        "shadow": "none"
+      }
+    },
+    "studio.kpi": {
+      "selected": {
+        "fill": "var(--theme-on)",
+        "ink": "var(--theme-on-key)",
+        "inkMuted": "var(--theme-on-key)",
+        "shadow": "none"
+      }
+    }
+  },
+  "light": {
+    "--theme-won": "var(--theme-m-on) right 8px top calc(clamp(16px, 2.2vw, 24px) - 9px) / calc(40.65% - 16px) 40px no-repeat, var(--theme-m-calm) 0 0 / 720px 560px",
+    "--theme-floor": "rgba(240, 251, 246, .74)",
+    "--theme-page": "var(--theme-m-calm) 0 0 / 720px 560px",
+    "--theme-page-hot": "linear-gradient(rgba(24, 170, 122, .08) 0 0), var(--theme-m-calm) 0 0 / 720px 560px"
+  },
+  "dark": {
+    "--theme-won": "var(--theme-m-on) right 8px top calc(clamp(16px, 2.2vw, 24px) - 9px) / calc(40.65% - 16px) 40px no-repeat, linear-gradient(var(--theme-cardfill) 0 0), var(--theme-m-calm) 0 0 / 720px 560px",
+    "--theme-floor": "rgba(16, 20, 13, .74)",
+    "--theme-page": "linear-gradient(var(--theme-cardfill) 0 0), var(--theme-m-calm) 0 0 / 720px 560px",
+    "--theme-page-hot": "linear-gradient(rgba(220, 232, 210, .10) 0 0), linear-gradient(rgba(47, 56, 41, .62) 0 0), var(--theme-m-calm) 0 0 / 720px 560px"
+  }
+}

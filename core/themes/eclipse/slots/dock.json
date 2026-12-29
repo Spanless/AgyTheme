@@ -1,0 +1,8 @@
+{
+  "slots": {
+    "dock.row.flow": {
+      "fill": "var(--theme-well-soft)"
+    },
+    "dock.page": {}
+  }
+}

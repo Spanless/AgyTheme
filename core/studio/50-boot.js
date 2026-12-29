@@ -107,6 +107,16 @@
       });
     });
 
+    if (dom.glassSw) {
+      dom.glassSw.addEventListener('click', () => {
+        if (!st.settingsLoaded || dom.glassSw.disabled) return;
+        const next = !dom.glassSw.classList.contains('is-on');
+        dom.glassSw.classList.toggle('is-on', next);
+        dom.glassSw.setAttribute('aria-checked', next ? 'true' : 'false');
+        saveSettingsPatch({ liquidGlass: next });
+      });
+    }
+
     const autoSw = byId('ag-st-autoupd-sw');
     if (autoSw) {
       autoSw.addEventListener('click', () => {
@@ -157,45 +167,6 @@
       });
     }
 
-    if (dom.themePreviewBtn) {
-      dom.themePreviewBtn.addEventListener('click', () => {
-        if (!st.settingsLoaded || dom.themePreviewBtn.disabled) return;
-        if (st.previewOpen && st.previewPinned) {
-          closeBackdropPreview(true);
-        } else {
-          openBackdropPreview(dom.secTheme, '', { pinned: true, dragging: false });
-        }
-      });
-    }
-
-    if (dom.previewPinBtn) {
-      dom.previewPinBtn.addEventListener('click', () => {
-        setBackdropPreviewPin(!st.previewPinned);
-        if (!st.previewPinned && !st.previewHover && !st.previewDragging) {
-          scheduleHideBackdropPreview(1200);
-        }
-      });
-    }
-
-    if (dom.previewCloseBtn) {
-      dom.previewCloseBtn.addEventListener('click', () => {
-        closeBackdropPreview(true);
-      });
-    }
-
-    if (dom.previewCard) {
-      dom.previewCard.addEventListener('mouseenter', () => {
-        st.previewHover = true;
-        clearPreviewHideTimer();
-      });
-      dom.previewCard.addEventListener('mouseleave', () => {
-        st.previewHover = false;
-        if (st.previewOpen && !st.previewPinned && !st.previewDragging) {
-          scheduleHideBackdropPreview(900);
-        }
-      });
-    }
-
     if (dom.bdStyleSeg) {
       dom.bdStyleSeg.addEventListener('click', (e) => {
         if (!st.settingsLoaded) return;
@@ -204,57 +175,26 @@
         clearBackdropSaveTimers();
         const val = b.getAttribute('data-bd-style');
         saveCurrentThemeBackdrop({ style: val }, '');
-        openBackdropPreview(dom.bdStyleSeg.closest('.ag-st-row') || dom.secTheme, 'style', { dragging: false, autoHideMs: 2200 });
       });
-    }
-
-    function finishSliderDrag() {
-      if (!st.previewDragging) return;
-      st.previewDragging = false;
-      if (dom.previewCard) dom.previewCard.classList.remove('is-dragging');
-      scheduleBackdropPreviewRender();
-      scheduleHideBackdropPreview(1500);
     }
 
     if (dom.bdSliders) {
       for (let i = 0; i < dom.bdSliders.length; i++) {
         const item = dom.bdSliders[i];
-        const startDrag = () => {
-          if (item.input.disabled) return;
-          openBackdropPreview(item.row, item.field, { dragging: true });
-        };
-        item.input.addEventListener('pointerdown', startDrag);
-        item.input.addEventListener('focus', () => {
-          if (!item.input.disabled && !st.previewDragging) {
-            openBackdropPreview(item.row, item.field, { dragging: false, autoHideMs: 2000 });
-          }
+        item.input.addEventListener('pointerdown', () => {
+          if (!item.input.disabled) cueBackdropPreview(item.field, true);
         });
         item.input.addEventListener('input', () => {
           const disp = Math.round(Number(item.input.value));
           if (!Number.isFinite(disp)) return;
-          item.valSpan.textContent = String(disp) + item.unit;
-          if (!st.previewOpen) {
-            openBackdropPreview(item.row, item.field, { dragging: true });
-          } else {
-            st.previewActiveField = item.field;
-            st.previewAnchorEl = item.row;
-            scheduleBackdropPreviewRender();
-          }
-          const stored = item.invert ? (100 - disp) : disp;
+          syncSliderValue(item);
           const partial = {};
-          partial[item.field] = stored;
+          partial[item.field] = item.invert ? 100 - disp : disp;
           saveCurrentThemeBackdrop(partial, item.field);
+          cueBackdropPreview(item.field, st.previewDragging);
         });
-        item.input.addEventListener('pointerup', finishSliderDrag);
-        item.input.addEventListener('pointercancel', finishSliderDrag);
-        item.input.addEventListener('change', finishSliderDrag);
-        item.input.addEventListener('blur', () => {
-          if (st.previewOpen && !st.previewPinned && !st.previewHover) {
-            st.previewDragging = false;
-            if (dom.previewCard) dom.previewCard.classList.remove('is-dragging');
-            scheduleHideBackdropPreview(1000);
-          }
-        });
+        item.input.addEventListener('change', endBackdropPreviewDrag);
+        item.input.addEventListener('blur', endBackdropPreviewDrag);
       }
     }
 
@@ -263,7 +203,6 @@
         if (!st.settingsLoaded || dom.bdCleanSw.disabled) return;
         const next = !dom.bdCleanSw.classList.contains('is-on');
         saveCurrentThemeBackdrop({ cleanChat: next }, '');
-        openBackdropPreview(dom.bdCleanRow || dom.secTheme, 'cleanChat', { dragging: false, autoHideMs: 2200 });
       });
     }
 
@@ -278,17 +217,8 @@
         saveSettingsPatch({ themeSettings: ts }).then((ok) => {
           if (!ok) return;
           showToast('已恢复「' + (m.name || m.id) + '」默认背景参数', false);
-          if (st.previewOpen) scheduleBackdropPreviewRender();
         });
       });
-    }
-
-    if (dom.scroller && typeof dom.scroller.addEventListener === 'function') {
-      dom.scroller.addEventListener('scroll', () => {
-        if (st.previewOpen && !st.previewPinned) {
-          positionBackdropPreview(st.previewAnchorEl);
-        }
-      }, { passive: true });
     }
 
     const updBtn = byId('ag-st-upd-btn');
@@ -631,30 +561,12 @@
     scheduleInitialDoctor();
   }
 
-  function onPreviewKeyDown(e) {
-    if (e && e.key === 'Escape' && st.previewOpen) {
-      closeBackdropPreview(true);
-    }
-  }
-
-  function onPreviewPointerEnd() {
-    if (!st.previewDragging) return;
-    st.previewDragging = false;
-    if (dom.previewCard) dom.previewCard.classList.remove('is-dragging');
-    scheduleBackdropPreviewRender();
-    scheduleHideBackdropPreview(1500);
-  }
-
-  function onPreviewWindowResize() {
-    if (st.previewOpen) positionBackdropPreview(st.previewAnchorEl);
-  }
-
   function cleanupStudio() {
     if (st.disposed) return;
     st.disposed = true;
     stopUpdatePoll();
     clearBackdropSaveTimers();
-    closeBackdropPreview(true);
+    stopBackdropPreview();
     if (typeof cancelLazyStoreCatalog === 'function') {
       cancelLazyStoreCatalog();
     }
@@ -719,31 +631,28 @@
     }
     if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
       try { window.removeEventListener('resize', onWindowResize); } catch (e) {}
-      try { window.removeEventListener('resize', onPreviewWindowResize); } catch (e) {}
-      try { window.removeEventListener('keydown', onPreviewKeyDown); } catch (e) {}
       if (typeof onUpdateModalKeyDown === 'function') {
         try { window.removeEventListener('keydown', onUpdateModalKeyDown); } catch (e) {}
       }
-      try { window.removeEventListener('pointerup', onPreviewPointerEnd); } catch (e) {}
-      try { window.removeEventListener('pointercancel', onPreviewPointerEnd); } catch (e) {}
+      try { window.removeEventListener('pointerup', endBackdropPreviewDrag); } catch (e) {}
+      try { window.removeEventListener('pointercancel', endBackdropPreviewDrag); } catch (e) {}
       try { window.removeEventListener('focus', onWindowFocus); } catch (e) {}
       try { window.removeEventListener('pagehide', cleanupStudio); } catch (e) {}
       try { window.removeEventListener('beforeunload', cleanupStudio); } catch (e) {}
     }
     studioSync.stop();
+    seeThrough.stop();
     if (typeof StatsDashboard === 'object' && StatsDashboard) {
       StatsDashboard.dispose();
     }
     StudioSceneEngine.dispose();
   }
   window.addEventListener('resize', onWindowResize);
-  window.addEventListener('resize', onPreviewWindowResize, { passive: true });
-  window.addEventListener('keydown', onPreviewKeyDown);
   if (typeof onUpdateModalKeyDown === 'function') {
     window.addEventListener('keydown', onUpdateModalKeyDown);
   }
-  window.addEventListener('pointerup', onPreviewPointerEnd, { passive: true });
-  window.addEventListener('pointercancel', onPreviewPointerEnd, { passive: true });
+  window.addEventListener('pointerup', endBackdropPreviewDrag, { passive: true });
+  window.addEventListener('pointercancel', endBackdropPreviewDrag, { passive: true });
   window.addEventListener('focus', onWindowFocus);
   window.addEventListener('pagehide', cleanupStudio);
   window.addEventListener('beforeunload', cleanupStudio);
@@ -911,5 +820,6 @@
   setMode(initialMode);
   buildDom();
   setTab('gallery', true);
+  seeThrough.start();
   hydrateInitialBoot();
   initMcpApp();

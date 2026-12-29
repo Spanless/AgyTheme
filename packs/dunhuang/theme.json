@@ -1,0 +1,33 @@
+{
+  "id": "dunhuang",
+  "name": "敦煌",
+  "subtitle": "藻井 · 仰望穹顶，飞天绕莲",
+  "sceneSubtitle": {
+    "light": "天光入井 · 斜照生辉",
+    "dark": "月牙入井 · 灯火游壁"
+  },
+  "stageFallback": {
+    "light": "radial-gradient(circle at 56% 32%, #FCFAF2 0%, #F3EFE2 14%, #A9C0B6 26%, #D8CCB0 52%, #BFA880 100%)",
+    "dark": "radial-gradient(circle at 56% 32%, #24427C 0%, #1B3568 14%, #101E48 28%, #1A1628 58%, #120D12 100%)"
+  },
+  "description": "仰望一座莫高窟藻井：方井、斗四、圆井层层向深处退去，直到井心一片天光；莲瓣绕着井沿缓转，六位薄纱掩目的飞天曳着长裙与披帛绕井而行，近处两匹长绸掠过眼前。团花、莲瓣、联珠、方胜、绞绳与垂幔皆以铁线描、叠晕与沥粉贴金逐笔绘成，不含任何位图；金箔、矿彩、琉璃、绸缎与灰泥各按本来的质地受光；一盏暖光绕井缓行，层层井沿与飞天都投下真实的长影，也会随光标移动；光束自井口垂落，花瓣翻飞而下。深色井心是一弯月牙与青金石星夜，浅色是澄明天光；界面全用丝绸裁成：面板是折了边的素绢，只有弹窗与大件在底边压一道线，浅色是暖白生绢，深色是墨青绢，右上垂下一幅飘带；侧栏是一道垂帘，输入框是一轴展开的手卷。盛字的框是平织细绢，两端留着流苏；悬停罩上一层薄纱，选中是一条石绿缎带，身子平静，褶子只收在末端；按钮是两头系紧的绸，发送键是朱砂包扣，开关是锁了边的扣眼，进度是一根丝绳；另有二十一枚披帛与经卷图标。",
+  "order": 6,
+  "version": "1.0.0",
+  "minEngine": "0.5.0",
+  "preview": {
+    "greetingSlot": {
+      "width": "5px",
+      "height": "5px",
+      "borderRadius": "50%",
+      "background": "var(--sk-accent)"
+    },
+    "composerSlot": {
+      "top": "-4px",
+      "left": "-4px",
+      "right": "-3px",
+      "bottom": "-4px",
+      "height": "auto",
+      "background": "linear-gradient(90deg, color-mix(in srgb, var(--sk-composer) 86%, #000), color-mix(in srgb, var(--sk-composer) 70%, #fff) 42%, color-mix(in srgb, var(--sk-composer) 80%, #000)) left 0 top 2px / 7px calc(100% - 4px) no-repeat, linear-gradient(#7A4A2C, #5C351E) left 2px top 0 / 3px 100% no-repeat, linear-gradient(90deg, color-mix(in srgb, var(--sk-composer) 86%, #000), color-mix(in srgb, var(--sk-composer) 70%, #fff) 42%, color-mix(in srgb, var(--sk-composer) 80%, #000)) right 0 top 2px / 5px calc(100% - 4px) no-repeat, linear-gradient(#7A4A2C, #5C351E) right 1.5px top 0 / 2px 100% no-repeat"
+    }
+  }
+}

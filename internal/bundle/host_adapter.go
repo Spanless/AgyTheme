@@ -134,11 +134,20 @@ func compileOpaqueBorderlessCardsTrait(themeID, mode string) string {
 }`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.bg-card, [class*="bg-card/"], .ring-1, [class*="ring-1"]):not([data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .monaco-editor *, .xterm *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *)`)))
 
 	parts = append(parts, fmt.Sprintf(`%s {
+  & [data-testid="changed-files-card"] > div:not([data-testid="changed-files-card-header"]) {
+    border-bottom-left-radius: inherit;
+    border-bottom-right-radius: inherit;
+  }
+
   & [data-testid="changed-files-card"] > div:not([data-testid="changed-files-card-header"]) > div {
     background-color: %s !important;
     border-color: transparent !important;
+    border-top-left-radius: 0 !important;
+    border-top-right-radius: 0 !important;
+    border-bottom-left-radius: inherit !important;
+    border-bottom-right-radius: inherit !important;
   }
-}`, joinPrefixed(prefixes, `[data-main-content-body]:not([data-has-browser-hole="true"])`), subtle))
+}`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"])`), subtle))
 
 	return joinCSS(parts...)
 }
@@ -161,11 +170,6 @@ html[data-ag-theme="%s"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .
 
 html[data-ag-theme="%s"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-row-mode="bottom"]:not([data-ag-probe="1"]) {
   border-top: none !important;
-}
-
-html[data-ag-theme="%s"] #ag-live-metrics-tooltip,
-html[data-ag-theme="%s"] #ag-live-metrics-tooltip::before {
-  border: none !important;
 }
 
 html[data-ag-theme="%s"] #ag-live-metrics-tooltip .ag-mp-mini-foot {
@@ -200,7 +204,7 @@ html[data-ag-theme="%s"] #ag-live-metrics-tooltip .ag-mp-mini-foot {
   :scope :is(th, td, .md-table-frame th, .md-table-frame td) {
     border: 0 !important;
   }
-}`, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID)
+}`, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID)
 }
 
 func applyHostTokens(decls *cssDeclList, m ModePalette, dark bool) {
@@ -273,7 +277,7 @@ func hostSharedBlock(themeID string, p ThemePalette) string {
 	return strings.Join(blocks, "\n\n")
 }
 
-func hostModeBlocks(themeID, mode string, m ModePalette) string {
+func hostModeBlocksIn(cat *slotCatalog, themeID, mode string, m ModePalette, keep map[string]bool) string {
 	isDark := mode == "dark"
 	s := m.Surfaces
 	ink := m.Ink
@@ -286,6 +290,11 @@ func hostModeBlocks(themeID, mode string, m ModePalette) string {
 	decls := newCSSDeclList(240)
 	applyHostTokens(decls, m, isDark)
 
+	setTokenVars(decls, m)
+	places := cat.hostPlaces()
+	if len(places) > 0 {
+		setPlaceVars(decls, places[0], m, isDark)
+	}
 	// AgyTheme semantic, surface, dialog, and control tokens (active consumers only).
 	decls.set("--ag-solid-secondary", s.Secondary)
 	decls.set("--ag-solid-muted", s.Muted)
@@ -323,31 +332,7 @@ func hostModeBlocks(themeID, mode string, m ModePalette) string {
 	decls.set("--ag-focus-bg", ctrl.FocusBg)
 
 	setOpt := decls.optional
-	setOpt("--ag-md-line-height", m.Markdown.LineHeight)
-	setOpt("--ag-md-tracking", m.Markdown.Tracking)
-	setOpt("--ag-md-h-font", m.Markdown.HeadingFont)
-	setOpt("--ag-md-h1-tracking", m.Markdown.H1Tracking)
-	setOpt("--ag-md-h2-tracking", m.Markdown.H2Tracking)
-	setOpt("--ag-md-h3-tracking", m.Markdown.H3Tracking)
-	setOpt("--ag-md-link-offset", m.Markdown.LinkOffset)
-	setOpt("--ag-md-link-style", m.Markdown.LinkDecorationStyle)
 	setOpt("--ag-md-marker", m.Markdown.MarkerColor)
-	setOpt("--ag-md-quote-radius", m.Markdown.QuoteRadius)
-	setOpt("--ag-md-quote-padding", m.Markdown.QuotePadding)
-	setOpt("--ag-md-quote-font", m.Markdown.QuoteFont)
-	setOpt("--ag-md-quote-style", m.Markdown.QuoteStyle)
-	setOpt("--ag-md-pre-radius", m.Markdown.PreRadius)
-	setOpt("--ag-md-code-radius", m.Markdown.CodeRadius)
-	setOpt("--ag-md-table-radius", m.Markdown.TableRadius)
-	setOpt("--ag-md-th-weight", m.Markdown.TableHeadWeight)
-	setOpt("--ag-md-cell-padding", m.Markdown.TableCellPadding)
-	setOpt("--ag-md-th-transform", m.Markdown.TableHeadTransform)
-	setOpt("--ag-md-th-tracking", m.Markdown.TableHeadTracking)
-	setOpt("--ag-greeting-font", m.Markdown.GreetingFont)
-	setOpt("--ag-greeting-weight", m.Markdown.GreetingWeight)
-	setOpt("--ag-greeting-tracking", m.Markdown.GreetingTracking)
-	setOpt("--ag-greeting-line-height", m.Markdown.GreetingLineHeight)
-	setOpt("--ag-greeting-shadow", m.Markdown.GreetingShadow)
 
 	decls.set("--ag-composer-outer-border", "transparent")
 	decls.set("--ag-composer-focus-border", bd.Focus)
@@ -365,12 +350,8 @@ func hostModeBlocks(themeID, mode string, m ModePalette) string {
 	decls.set("--ag-send-btn-fg", ctrl.SendFg)
 	decls.set("--ag-send-btn-hover-bg", ctrl.SendHoverBg)
 	decls.set("--ag-send-btn-active-bg", ctrl.SendActiveBg)
-	setOpt("--ag-send-btn-hover-transform", ctrl.SendHoverTransform)
-	setOpt("--ag-send-btn-active-transform", ctrl.SendActiveTransform)
 	setOpt("--ag-send-btn-disabled-bg", ctrl.SendDisabledBg)
 	setOpt("--ag-send-btn-disabled-fg", ctrl.SendDisabledFg)
-	setOpt("--ag-voice-pill-radius", ctrl.VoicePillRadius)
-	setOpt("--ag-voice-pill-shadow", ctrl.VoicePillShadow)
 	decls.set("--ag-send-btn-border", "transparent")
 	decls.set("--ag-send-btn-shadow", sh.Send)
 	decls.set("--ag-send-btn-hover-shadow", sh.SendHover)
@@ -379,12 +360,6 @@ func hostModeBlocks(themeID, mode string, m ModePalette) string {
 	decls.set("--ag-cancel-btn-hover-bg", ctrl.CancelHoverBg)
 	decls.set("--ag-cancel-btn-fg", ctrl.CancelFg)
 	decls.set("--ag-cancel-btn-hover-fg", ctrl.CancelHoverFg)
-	setOpt("--ag-cancel-btn-radius", ctrl.CancelRadius)
-	setOpt("--ag-cancel-btn-active-transform", ctrl.CancelActiveTransform)
-	setOpt("--ag-scrollbar-size", ctrl.ScrollbarSize)
-	setOpt("--ag-scrollbar-radius", ctrl.ScrollbarRadius)
-	setOpt("--ag-menu-backdrop", ctrl.MenuBackdrop)
-	setOpt("--ag-menu-check-color", ctrl.MenuCheckColor)
 
 	decls.set("--ag-sidebar-selected-fg", ink.Foreground)
 	decls.set("--ag-sidebar-selected-bg", s.SidebarSelected)
@@ -412,22 +387,13 @@ func hostModeBlocks(themeID, mode string, m ModePalette) string {
 	decls.set("--ag-blockquote-bg", s.BlockquoteBg)
 	decls.set("--ag-quote-fg", ink.Secondary)
 	decls.set("--ag-hr-line", m.Markdown.HrLine)
-	if v := strings.TrimSpace(m.Markdown.HrBg); v != "" {
-		decls.set("--ag-hr-bg", v)
-	}
 	decls.set("--ag-table-head-bg", s.TableHeadBg)
 	decls.set("--ag-table-border", bd.Hairline)
 	decls.set("--ag-table-rule-strong", m.Markdown.TableRuleStrong)
-	if v := strings.TrimSpace(m.Markdown.TableStripe); v != "" {
-		decls.set("--ag-table-stripe", v)
-	}
 	decls.set("--ag-table-row-hover", m.Markdown.TableRowHover)
 	decls.set("--ag-user-bubble-bg", s.UserBubble)
 	decls.set("--ag-scrollbar-thumb", ctrl.ScrollbarThumb)
 	decls.set("--ag-scrollbar-thumb-hover", ctrl.ScrollbarHover)
-	if v := strings.TrimSpace(ctrl.ScrollbarActive); v != "" {
-		decls.set("--ag-scrollbar-thumb-active", v)
-	}
 
 	// RGB triplets and static wallpaper URL consumed by Layer-0 GPU compositor (24-live-scene.js).
 	if r, g, b, ok := parseOpaqueHex(s.Background); ok {
@@ -440,31 +406,32 @@ func hostModeBlocks(themeID, mode string, m ModePalette) string {
 		decls.set("--ag-static-wallpaper", v)
 	}
 
-	// Composer decorative crest slot tokens.
-	if v := strings.TrimSpace(m.Crest.Bg); v != "" {
-		decls.set("--ag-composer-crest-bg", v)
-	}
-	if v := strings.TrimSpace(m.Crest.Image); v != "" {
-		decls.set("--ag-composer-crest-image", v)
-	}
-
+	decls.vars(m.vars.host)
 	telDecls := newCSSDeclList(48)
 	applyTelemetryTokens(telDecls, m, isDark)
 	for _, k := range telDecls.order {
 		decls.setLine(k, telDecls.lines[k])
 	}
 
-	decls.extensions(m)
+	decls.extensions(m, keep)
 	var blocks []string
 	blocks = append(blocks, fmt.Sprintf("%s {\n%s\n}", nativeModeSelectors(themeID, mode), decls.join()))
 
 	// Mirror telemetry tokens onto telemetry element scopes so they override 30-telemetry.css element-level defaults.
 	blocks = append(blocks, fmt.Sprintf("%s {\n%s\n}", telemetryScopeSelectors(themeID, mode), telDecls.join()))
+	if pc := placeCSS(hostModePrefixes(themeID, mode), places, m, isDark); pc != "" {
+		blocks = append(blocks, pc)
+	}
 
 	return strings.Join(blocks, "\n\n")
 }
 
-func (r ResolvedTheme) HostTokenCSS() string {
+func (r ResolvedTheme) hostTokenCSS(keep map[string]bool) string {
 	p := r.Palette
-	return joinCSS(hostSharedBlock(r.ID, p), hostModeBlocks(r.ID, "light", p.Light), hostModeBlocks(r.ID, "dark", p.Dark))
+	cat := r.catalog()
+	return joinCSS(hostSharedBlock(r.ID, p), hostModeBlocksIn(cat, r.ID, "light", p.Light, keep), hostModeBlocksIn(cat, r.ID, "dark", p.Dark, keep))
+}
+
+func (r ResolvedTheme) HostTokenCSS() string {
+	return r.hostTokenCSS(nil)
 }

@@ -1,0 +1,66 @@
+{
+  "slots": {
+    "control.keycap": {
+      "fill": "transparent",
+      "shadow": "var(--theme-thin)",
+      "radius": "5px"
+    },
+    "control.checkbox": {
+      "fill": "transparent",
+      "radius": "5px",
+      "shadow": "var(--theme-box)",
+      "selected": {
+        "fill": "var(--theme-on)",
+        "ink": "var(--theme-on-solid)",
+        "shadow": "none"
+      }
+    },
+    "control.choice": {
+      "fill": "var(--theme-paper)",
+      "shadow": "var(--theme-thin)",
+      "hover": {
+        "fill": "var(--theme-button-hot)",
+        "inkMuted": "color-mix(in srgb, var(--foreground) 84%, transparent)"
+      },
+      "active": {
+        "fill": "var(--theme-button-down)"
+      },
+      "selected": {
+        "fill": "var(--theme-solid)",
+        "ink": "var(--theme-on-solid)",
+        "inkMuted": "var(--theme-on-solid-soft)",
+        "shadow": "none"
+      },
+      "radius": "12px"
+    },
+    "control.iconButton.close": {
+      "focus": {
+        "fill": "transparent",
+        "shadow": "var(--theme-key-soft)"
+      }
+    },
+    "control.environmentBorder": {
+      "fill": "transparent"
+    },
+    "control.buttonOutline": {
+      "fill": "transparent",
+      "shadow": "var(--theme-thin-out)",
+      "hover": {
+        "fill": "var(--theme-hover)",
+        "shadow": "var(--theme-thin-out)"
+      },
+      "active": {
+        "fill": "var(--theme-press)",
+        "shadow": "var(--theme-thin-out)"
+      }
+    }
+  },
+  "light": {
+    "--theme-thin-out": "0 0 0 0.6px rgba(10, 10, 10, 0.16)",
+    "--theme-box": "inset 0 0 0 1.25px rgba(10, 10, 10, 0.34)"
+  },
+  "dark": {
+    "--theme-thin-out": "0 0 0 0.6px rgba(250, 250, 250, 0.2)",
+    "--theme-box": "inset 0 0 0 1.25px rgba(250, 250, 250, 0.4)"
+  }
+}

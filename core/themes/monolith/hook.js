@@ -1,71 +1,8 @@
 // 印象厚涂 (Monolith) runtime hook — compiled into THEME_HOOKS["monolith"] = function(ctx) { ... }
 // Light: sunlit Impressionist garden impasto around a crisp gallery-white clearing with per-pixel oil ridge lighting.
 // Dark: jewel-toned 7-pigment nocturnal impasto around a deep Tuscan olive-ink clearing.
-// Composer: mode-aware impasto rim strip exposed via ctx.setVar('--ag-composer-crest-strip', ...) across home and chat views.
 
-var STRIP_W = 640;
-var STRIP_H = 14;
-var STRIP_DPR = 2;
 var PARALLAX_MARGIN = 16;
-
-var rootEl = (ctx && ctx.root) || (typeof document !== 'undefined' ? document.documentElement : null);
-var doc = (rootEl && rootEl.ownerDocument) || (typeof document !== 'undefined' ? document : null);
-var win = (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
-var toBlobUrl =
-  ctx && typeof ctx.blobUrl === 'function'
-    ? ctx.blobUrl
-    : typeof agBlobUrl === 'function'
-      ? agBlobUrl
-      : null;
-
-var stripStore = win ? (win.__agMonolithStrips = win.__agMonolithStrips || Object.create(null)) : Object.create(null);
-if (ctx && typeof ctx.registerDisposer === 'function') {
-  ctx.registerDisposer('monolith-strips', function (helpers) {
-    var st = win && win.__agMonolithStrips;
-    if (st && typeof st === 'object' && helpers && typeof helpers.revoke === 'function') {
-      for (var k in st) {
-        if (Object.prototype.hasOwnProperty.call(st, k)) helpers.revoke(st[k]);
-      }
-    }
-    if (win) win.__agMonolithStrips = null;
-  });
-}
-var appliedStripMode = '';
-var stripPending = Object.create(null);
-var stripBakeSeq = 0;
-var currentStripMode = ctx && (ctx.mode === 'dark' || ctx.mode === 'light') ? ctx.mode : '';
-var stripMounted = false;
-
-var STRIP_PIGMENTS = {
-  light: [
-    [158, 0.56, 0.54],
-    [204, 0.68, 0.58],
-    [112, 0.54, 0.58],
-    [46, 0.86, 0.66],
-    [22, 0.82, 0.64],
-    [344, 0.74, 0.65]
-  ],
-  dark: [
-    [218, 0.62, 0.34],
-    [186, 0.60, 0.32],
-    [152, 0.54, 0.32],
-    [43, 0.80, 0.48],
-    [24, 0.72, 0.44],
-    [340, 0.64, 0.44],
-    [268, 0.50, 0.40]
-  ]
-};
-var BRUSH_DRY = 0.50;
-
-function mulberry32(seed) {
-  var a = seed >>> 0;
-  return function () {
-    a = (a + 0x6D2B79F5) >>> 0;
-    var t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : (v > hi ? hi : v);
@@ -73,183 +10,6 @@ function clamp(v, lo, hi) {
 
 function hsla(h, s, l, a) {
   return 'hsla(' + (((h % 360) + 360) % 360).toFixed(1) + ',' + (clamp(s, 0, 1) * 100).toFixed(1) + '%,' + (clamp(l, 0, 1) * 100).toFixed(1) + '%,' + a.toFixed(3) + ')';
-}
-
-function paintStripBristle(g, rnd, u, x, y, ang, len, wid, col, alpha, lift) {
-  var dry = BRUSH_DRY;
-  var nb = Math.max(6, Math.round(wid / (0.42 * u))), ca = Math.cos(ang), sa = Math.sin(ang), nx = -sa, ny = ca, curv = (rnd() - 0.5) * 0.30;
-  var H0 = col.h + (rnd() - 0.5) * 8, S0 = col.s + (rnd() - 0.5) * 0.06, L0 = col.l + (rnd() - 0.5) * 0.05 + lift;
-  var K = 5;
-  var segs = [[], [], [], [], []];
-  for (var bi = 0; bi < nb; bi++) {
-    var t = (bi / (nb - 1) - 0.5) * wid + (rnd() - 0.5) * wid / nb * 0.5;
-    var edge = Math.abs(bi / (nb - 1) - 0.5) * 2;
-    var l0 = rnd() * 0.14 * len, l1 = len * (0.64 + rnd() * 0.36) * (1 - edge * 0.18);
-    var dr = dry * (0.5 + rnd() * 0.7);
-    for (var k = 0; k < K; k++) {
-      var q = k / K;
-      if (k > 1 && rnd() < dr * 0.40 * q) continue;
-      var dst = segs[k];
-      for (var m = 0; m <= 3; m++) {
-        var s = l0 + (l1 - l0) * (q + (1 / K) * m / 3 * 1.04), r = s / len, bend = curv * r * r * len;
-        dst.push(x + ca * s + nx * (t + bend), y + sa * s + ny * (t + bend));
-      }
-    }
-  }
-  g.lineWidth = (wid / nb) * 1.38 * (1 - dry * 0.26);
-  for (var k = 0; k < K; k++) {
-    var arr = segs[k];
-    if (!arr.length) continue;
-    var q = k / K;
-    g.strokeStyle = hsla(H0 + (k - 2) * 0.9, S0, L0 + (k === 0 ? 0.025 : k === 4 ? -0.025 : 0), alpha * (1 - Math.pow(q, 1.6) * dry * 0.72) * 0.92);
-    g.beginPath();
-    for (var i = 0; i < arr.length; i += 8) {
-      g.moveTo(arr[i], arr[i + 1]);
-      g.lineTo(arr[i + 2], arr[i + 3]);
-      g.lineTo(arr[i + 4], arr[i + 5]);
-      g.lineTo(arr[i + 6], arr[i + 7]);
-    }
-    g.stroke();
-  }
-}
-
-function applyImpastoStrip(url, mode) {
-  if (!url) {
-    clearImpastoStrip();
-    return;
-  }
-  if (appliedStripMode === mode) return;
-  var resolved = typeof toBlobUrl === 'function' ? toBlobUrl(url, win) : url;
-  if (ctx && typeof ctx.setVar === 'function') {
-    ctx.setVar('--ag-composer-crest-strip', 'url("' + resolved + '")');
-  } else if (rootEl && rootEl.style && typeof rootEl.style.setProperty === 'function') {
-    rootEl.style.setProperty('--ag-composer-crest-strip', 'url("' + resolved + '")');
-  }
-  appliedStripMode = mode;
-}
-
-function resolveCurrentMode() {
-  if (currentStripMode === 'dark' || currentStripMode === 'light') return currentStripMode;
-  if (rootEl && typeof rootEl.getAttribute === 'function') {
-    var attrMode = rootEl.getAttribute('data-ag-theme-mode');
-    if (attrMode === 'dark' || attrMode === 'light') return attrMode;
-  }
-  var bodyEl = (ctx && ctx.body) || (doc && doc.body) || null;
-  if (bodyEl && bodyEl.classList && typeof bodyEl.classList.contains === 'function') {
-    if (bodyEl.classList.contains('dark') || bodyEl.classList.contains('theme-dark')) return 'dark';
-    if (bodyEl.classList.contains('light') || bodyEl.classList.contains('theme-light')) return 'light';
-  }
-  return 'light';
-}
-
-function clearImpastoStrip() {
-  stripMounted = false;
-  appliedStripMode = '';
-  stripPending = Object.create(null);
-  if (ctx && typeof ctx.removeVar === 'function') {
-    ctx.removeVar('--ag-composer-crest-strip');
-  } else if (rootEl && rootEl.style && typeof rootEl.style.removeProperty === 'function') {
-    rootEl.style.removeProperty('--ag-composer-crest-strip');
-  }
-}
-
-function ensureImpastoStrip(mode) {
-  var targetMode = mode === 'dark' ? 'dark' : 'light';
-  currentStripMode = targetMode;
-  var cached = stripStore[targetMode];
-  if (cached) {
-    applyImpastoStrip(cached, targetMode);
-    return;
-  }
-  if (stripPending[targetMode]) return;
-  var token = ++stripBakeSeq;
-  stripPending[targetMode] = token;
-  bakeImpastoStripAsync(targetMode, function (url, bakedMode) {
-    if (stripPending[targetMode] === token) delete stripPending[targetMode];
-    if (!url || bakedMode !== targetMode) return;
-    if (win && win.__agMonolithStrips !== stripStore) {
-      if (url.indexOf('blob:') === 0 && win.URL && typeof win.URL.revokeObjectURL === 'function') {
-        try { win.URL.revokeObjectURL(url); } catch (e) {}
-      }
-      return;
-    }
-    stripStore[targetMode] = url;
-    var sceneStatus = scene && typeof scene.getStatus === 'function' ? scene.getStatus() : null;
-    var isMounted = sceneStatus
-      ? Boolean(sceneStatus.mounted)
-      : Boolean(rootEl && rootEl.getAttribute('data-ag-theme') === 'monolith');
-    if (stripMounted && isMounted && resolveCurrentMode() === targetMode) {
-      applyImpastoStrip(url, targetMode);
-    }
-  });
-}
-
-function bakeImpastoStripAsync(themeMode, done) {
-  var modeKey = themeMode === 'dark' ? 'dark' : 'light';
-  if (!doc || typeof doc.createElement !== 'function') { done('', modeKey); return; }
-  // Per-call offscreen canvas prevents concurrent light/dark toBlob() races from poisoning stripStore
-  var canvas = doc.createElement('canvas');
-  if (!canvas || typeof canvas.getContext !== 'function') {
-    done('', modeKey);
-    return;
-  }
-  var g = canvas.getContext('2d');
-  if (!g) { done('', modeKey); return; }
-
-  canvas.width = STRIP_W * STRIP_DPR;
-  canvas.height = STRIP_H * STRIP_DPR;
-  g.setTransform(STRIP_DPR, 0, 0, STRIP_DPR, 0, 0);
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-
-  var isDark = modeKey === 'dark';
-  var pigments = isDark ? STRIP_PIGMENTS.dark : STRIP_PIGMENTS.light;
-  var rand = mulberry32(isDark ? 0xD89B424E : 0xD8486B2E);
-  var n = pigments.length, k, i;
-
-  function pigAt(t) {
-    var p = pigments[clamp(Math.floor(t * n), 0, n - 1)];
-    return { h: p[0], s: p[1], l: p[2] };
-  }
-
-  var ground = g.createLinearGradient(0, 0, STRIP_W, 0);
-  for (k = 0; k < n; k++) {
-    var gp = pigments[k];
-    ground.addColorStop((k + 0.5) / n, hsla(gp[0], gp[1] * 0.92, gp[2] - 0.05, 1));
-  }
-  g.fillStyle = ground;
-  g.fillRect(0, 0, STRIP_W, STRIP_H);
-
-  for (i = 0; i < 72; i++) {
-    var t = i / 71;
-    paintStripBristle(g, rand, 1.4, -14 + t * (STRIP_W + 20) + (rand() - 0.5) * 10, STRIP_H * (0.3 + rand() * 0.4), (rand() - 0.5) * 0.12,
-      26 + rand() * 30, 9 + rand() * 6, pigAt(clamp(t + (rand() - 0.5) * 0.06, 0, 0.999)), 0.95, 0);
-  }
-  for (i = 0; i < 40; i++) {
-    var u = rand();
-    paintStripBristle(g, rand, 1.4, u * STRIP_W - 8, STRIP_H * (0.2 + rand() * 0.6), (rand() - 0.5) * 0.16,
-      12 + rand() * 14, 4 + rand() * 3, pigAt(clamp(u + (rand() - 0.5) * 0.05, 0, 0.999)), 0.97, rand() < 0.32 ? 0.09 : 0.03);
-  }
-
-  function finish(url) {
-    try { canvas.width = 0; canvas.height = 0; } catch (e) {}
-    done(url, modeKey);
-  }
-
-  try {
-    if (typeof canvas.toBlob === 'function' && win && win.URL && typeof win.URL.createObjectURL === 'function') {
-      canvas.toBlob(function (blob) {
-        if (blob && blob.size > 0) {
-          try { finish(win.URL.createObjectURL(blob)); return; } catch (e) {}
-        }
-        try { finish(typeof canvas.toDataURL === 'function' ? canvas.toDataURL('image/png') || '' : ''); } catch (e) { finish(''); }
-      }, 'image/png');
-      return;
-    }
-    finish(typeof canvas.toDataURL === 'function' ? canvas.toDataURL('image/png') || '' : '');
-  } catch (e) {
-    finish('');
-  }
 }
 
 // ---- Live scene: sculpted Impressionist oil painting + per-pixel impasto heightmap -----------------------
@@ -609,25 +369,37 @@ var scene = createLiveScene(ctx, {
   canonicalSize: { w: 1920, h: 1080 },
   framing: { minAspect: 1.45, maxAspect: 2.1, focalX: CLEAR_CX, focalY: CLEAR_CY },
   fragment: function () { return PAINTING_FRAGMENT; },
-  build: buildPainting,
-  onSync: function (info) {
-    if (info && (info.mode === 'dark' || info.mode === 'light')) {
-      currentStripMode = info.mode;
-    }
-    if (info.plugin) {
-      clearImpastoStrip();
-      return;
-    }
-    stripMounted = true;
-    if (!info.hole) ensureImpastoStrip(resolveCurrentMode());
-  },
-  onMode: function (mode) {
-    currentStripMode = mode === 'dark' ? 'dark' : 'light';
-  },
-  onUnmount: function () {
-    stripMounted = false;
-    clearImpastoStrip();
-  }
+  build: buildPainting
 });
+
+// The sidebar can be made nearly clear, and then its words lie straight on the picture. As the veil thins, words and
+// marks there grow a soft rim of the veil's own color. Only its strength is set here: base.css holds the color for day and
+// for night. A switch between them sends no event, so the page's own mark is watched for the strength. Near the default there is none.
+var haloWin = typeof window !== 'undefined' ? window : null;
+function fitHalo(e) {
+  var p = (e && e.detail) || (haloWin && haloWin.__ag_backdrop_prefs);
+  if (!p || !ctx || typeof ctx.setVar !== 'function' || (p.theme && p.theme !== 'monolith')) return;
+  var k = p.style === 'off' || typeof p.chrome !== 'number' ? 0 : clamp((0.66 - p.chrome) / 0.36, 0, 1);
+  if (k < 0.02) {
+    ctx.removeVar('--theme-halo');
+    ctx.removeVar('--theme-halo-mark');
+    ctx.removeVar('--theme-halo-ink');
+    return;
+  }
+  var c = 'color-mix(in srgb, var(--theme-halo-tint) ' + (k * 100).toFixed(1) + '%, transparent)';
+  ctx.setVar('--theme-halo', '0 0 1.5px ' + c + ', 0 0 3px ' + c + ', 0 0 5px ' + c + ', 0 0 9px ' + c + ', 0 0 14px ' + c);
+  ctx.setVar('--theme-halo-mark', 'drop-shadow(0 0 1.5px ' + c + ') drop-shadow(0 0 4px ' + c + ')');
+  ctx.setVar('--theme-halo-ink', (k * 45).toFixed(0) + '%');
+}
+if (haloWin && !(ctx && ctx.isPluginFrame) && ctx && typeof ctx.registerDisposer === 'function') {
+  haloWin.addEventListener('agytheme:backdrop-prefs', fitHalo, { passive: true });
+  var haloWatch = typeof haloWin.MutationObserver === 'function' ? new haloWin.MutationObserver(function () { fitHalo(); }) : null;
+  if (haloWatch) haloWatch.observe(ctx.root || haloWin.document.documentElement, { attributes: true, attributeFilter: ['data-ag-theme-mode'] });
+  ctx.registerDisposer('monolith-halo', function () {
+    haloWin.removeEventListener('agytheme:backdrop-prefs', fitHalo);
+    if (haloWatch) haloWatch.disconnect();
+  });
+  fitHalo();
+}
 
 return scene;

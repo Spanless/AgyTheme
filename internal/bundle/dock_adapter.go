@@ -34,7 +34,13 @@ html[data-ag-theme="%s"] #ag-telemetry-hover {
 }
 
 func (r ResolvedTheme) DockTokenCSS() string {
+	return r.dockTokenCSS(nil)
+}
+
+func (r ResolvedTheme) dockTokenCSS(keep map[string]bool) string {
 	p := r.Palette
+	cat := r.catalog()
+	places := cat.dockPlaces()
 	d := newCSSDeclList(48)
 	d.set("--ag-radius", p.Radius.Base)
 	d.set("--ag-radius-card", p.Radius.Card)
@@ -45,54 +51,22 @@ func (r ResolvedTheme) DockTokenCSS() string {
 	d.set("--ag-dk-pill-radius", p.Radius.Pill)
 	d.optional("--ag-font-display", p.Typography.Display)
 	d.optional("--ag-dk-num-font", p.Typography.NumFont)
-	ds := p.DockStyle
-	addSharedVar := d.optional
-	addSharedVar("--ag-dk-title-font", ds.TitleFont)
-	addSharedVar("--ag-dk-title-size", ds.TitleSize)
-	addSharedVar("--ag-dk-title-weight", ds.TitleWeight)
-	addSharedVar("--ag-dk-title-tracking", ds.TitleTracking)
-	addSharedVar("--ag-dk-title-transform", ds.TitleTransform)
-	addSharedVar("--ag-dk-title-color", ds.TitleColor)
-	if strings.TrimSpace(ds.TitleDotSize) != "" {
-		d.set("--ag-dk-title-dot-display", "inline-block")
-		addSharedVar("--ag-dk-title-dot-size", ds.TitleDotSize)
-	}
-	addSharedVar("--ag-dk-title-dot-radius", ds.TitleDotRadius)
-	addSharedVar("--ag-dk-title-dot-color", ds.TitleDotColor)
-	addSharedVar("--ag-dk-title-dot-opacity", ds.TitleDotOpacity)
-	addSharedVar("--ag-dk-num-weight", ds.NumWeight)
-	addSharedVar("--ag-dk-cpct-size", ds.CpctSize)
-	addSharedVar("--ag-dk-cpct-tracking", ds.CpctTracking)
-	addSharedVar("--ag-dk-dtot-tracking", ds.DtotTracking)
-	addSharedVar("--ag-dk-bar-h", ds.BarHeight)
-	addSharedVar("--ag-dk-bar-radius-custom", ds.BarRadius)
-	addSharedVar("--ag-dk-bar-seg-radius", ds.BarSegRadius)
-	addSharedVar("--ag-dk-bar-cap-radius", ds.BarCapRadius)
-	addSharedVar("--ag-dk-tlbar-radius", ds.TlbarRadius)
-	addSharedVar("--ag-dk-tlthumb-color", ds.TlthumbColor)
-	addSharedVar("--ag-dk-tlthumb-opacity", ds.TlthumbOpacity)
-	addSharedVar("--ag-dk-dot-radius", ds.LegendRadius)
-	addSharedVar("--ag-dk-fdot-size", ds.FdotSize)
-	addSharedVar("--ag-dk-hc-dot-radius", ds.HcDotRadius)
-	addSharedVar("--ag-dk-pills-radius", ds.PillsRadius)
-	addSharedVar("--ag-dk-pill-btn-radius", ds.PillBtnRadius)
-	addSharedVar("--ag-dk-pill-active-weight", ds.PillActiveWeight)
-	addSharedVar("--ag-dk-badge-radius", ds.BadgeRadius)
-	addSharedVar("--ag-dk-row-radius", ds.RowRadius)
-	addSharedVar("--ag-dk-curve-w", ds.CurveWidth)
-	addSharedVar("--ag-dk-curve-opacity", ds.CurveOpacity)
-	addSharedVar("--ag-dk-curve-fill-opacity", ds.CurveFillOpacity)
-	addSharedVar("--ag-dk-hover-border", ds.HoverBorder)
-	addSharedVar("--ag-dk-hover-radius", ds.HoverRadius)
-	addSharedVar("--ag-dk-hover-title-font", ds.HoverTitleFont)
-	addSharedVar("--ag-dk-hover-title-tracking", ds.HoverTitleTracking)
-	addSharedVar("--ag-dk-wf-radius", ds.WfRadius)
+	d.vars(p.vars.dock)
 
-	return r.frameCSS(d, ":is(#ag-telemetry-dock, #ag-telemetry-hover)", dockModeTokens)
+	root := fmt.Sprintf("html[data-ag-theme=%q]", r.ID)
+	return joinCSS(r.frameCSS(d, ":is(#ag-telemetry-dock, #ag-telemetry-hover)", keep, func(decls *cssDeclList, m ModePalette, dark bool) {
+		dockModeTokensIn(cat, decls, m, dark)
+	}),
+		placeCSS([]string{root + `:not([data-ag-theme-mode="dark"])`}, places, p.Light, false),
+		placeCSS([]string{root + `[data-ag-theme-mode="dark"]`}, places, p.Dark, true))
 }
 
-func dockModeTokens(telDecls *cssDeclList, m ModePalette, dark bool) {
+func dockModeTokensIn(cat *slotCatalog, telDecls *cssDeclList, m ModePalette, dark bool) {
 	frameControls(telDecls, m)
+	setTokenVars(telDecls, m)
+	if places := cat.dockPlaces(); len(places) > 0 {
+		setPlaceVars(telDecls, places[0], m, dark)
+	}
 	applyTelemetryTokens(telDecls, m, dark)
 	dk := m.Dock
 	telDecls.set("--ag-tt-pill-shadow", dk.PillActiveShadow)
@@ -156,21 +130,5 @@ func applyTelemetryTokens(telDecls *cssDeclList, m ModePalette, dark bool) {
 	telDecls.set("--ag-c-warn-bg", fmt.Sprintf("color-mix(in srgb, %s 14%%, transparent)", br.Warning))
 	telDecls.set("--ag-c-crit", br.Error)
 	telDecls.set("--ag-c-crit-bg", fmt.Sprintf("color-mix(in srgb, %s 14%%, transparent)", br.Error))
-	if v := strings.TrimSpace(tel.Bars.Cache); v != "" {
-		telDecls.set("--ag-bar-cache", v)
-	}
-	if v := strings.TrimSpace(tel.Bars.Fresh); v != "" {
-		telDecls.set("--ag-bar-fresh", v)
-	}
-	if v := strings.TrimSpace(tel.Bars.Think); v != "" {
-		telDecls.set("--ag-bar-think", v)
-		telDecls.set("--ag-bar-ctx-sys", v)
-	}
-	if v := strings.TrimSpace(tel.Bars.Resp); v != "" {
-		telDecls.set("--ag-bar-resp", v)
-	}
-	if v := strings.TrimSpace(tel.Bars.MCP); v != "" {
-		telDecls.set("--ag-bar-mcp", v)
-	}
-
+	telDecls.vars(m.vars.telemetry)
 }

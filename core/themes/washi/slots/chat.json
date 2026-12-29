@@ -1,0 +1,124 @@
+{
+  "slots": {
+    "chat.cardLine": {
+      "fill": "var(--theme-rule)"
+    },
+    "chat.turnMark": {
+      "fill": "var(--theme-faint)",
+      "radius": "999px",
+      "hover": {
+        "fill": "var(--muted-foreground)"
+      },
+      "selected": {
+        "fill": "var(--foreground)"
+      }
+    },
+    "chat.userBubble": {
+      "fill": "transparent",
+      "shadow": "none",
+      "frame": {
+        "image": "var(--theme-ws-wide2)",
+        "slice": "0 64 0 16 fill",
+        "width": "0px 32px 0px 8px",
+        "outset": "0px",
+        "repeat": "stretch"
+      },
+      "radius": "0",
+      "pad": "10px 18px"
+    },
+    "chat.card": {
+      "fill": "transparent",
+      "shadow": "none",
+      "frame": {
+        "image": "var(--theme-ws-water)",
+        "slice": "0 120 0 28 fill",
+        "width": "0px 60px 0px 14px",
+        "outset": "0px",
+        "repeat": "stretch"
+      },
+      "radius": "0"
+    },
+    "chat.card.changes": {
+      "fill": "var(--theme-sheet), var(--theme-plain)",
+      "shadow": "var(--theme-near)",
+      "radius": "2px",
+      "frame": {
+        "image": "var(--theme-ws-breath)",
+        "slice": "44",
+        "width": "11px",
+        "outset": "0px",
+        "repeat": "stretch"
+      }
+    },
+    "chat.listRow": {
+      "radius": "0",
+      "hover": {
+        "inkMuted": "var(--theme-soft-ink)",
+        "fill": "var(--theme-water)"
+      },
+      "active": {
+        "inkMuted": "var(--theme-soft-ink)",
+        "fill": "var(--theme-trace)"
+      }
+    },
+    "chat.card.plan": {
+      "fill": "var(--theme-sheet)",
+      "shadow": "none",
+      "radius": "0",
+      "frame": {
+        "image": "var(--theme-ws-pen)",
+        "slice": "16 0 0 0",
+        "width": "8px 0px 0px 0px",
+        "outset": "0px",
+        "repeat": "stretch"
+      }
+    },
+    "chat.card.artifact": {
+      "fill": "var(--theme-sheet)",
+      "shadow": "none",
+      "radius": "0",
+      "frame": {
+        "image": "var(--theme-ws-pen)",
+        "slice": "16 0 0 0",
+        "width": "8px 0px 0px 0px",
+        "outset": "0px",
+        "repeat": "stretch"
+      }
+    },
+    "chat.scrollBottom": {
+      "fill": "var(--theme-ws-sq1) center / 100% 100% no-repeat border-box, var(--theme-plain)",
+      "shadow": "var(--theme-near)",
+      "radius": "2px",
+      "hover": {
+        "fill": "var(--theme-ws-sq2) center / 100% 100% no-repeat border-box, var(--theme-plain)"
+      },
+      "active": {
+        "fill": "var(--theme-ws-sq3) center / 100% 100% no-repeat border-box, var(--theme-plain)"
+      }
+    },
+    "chat.selectionBar": {
+      "fill": "var(--theme-slip)",
+      "shadow": "var(--theme-near)",
+      "radius": "2px",
+      "frame": {
+        "image": "var(--theme-ws-breath)",
+        "slice": "44",
+        "width": "11px",
+        "outset": "0px",
+        "repeat": "stretch"
+      }
+    }
+  },
+  "light": {
+    "--theme-plain": "var(--theme-ws-xuan) 0 0 / 256px 256px, linear-gradient(#FEFAF1 0 0)",
+    "--theme-slip": "var(--theme-ws-sq1) center / max(0px, min(100%, (80px - 100%) * 999)) 100% no-repeat border-box, var(--theme-ws-row1) center / max(0px, min(100%, (100% - 80px) * 999)) 100% no-repeat border-box, var(--theme-ws-xuan) 0 0 / 256px 256px, linear-gradient(#FEFAF1 0 0)",
+    "--theme-faint": "rgba(36, 33, 29, 0.3)",
+    "--theme-ws-sq3": "url(\"data:image/webp;base64,UklGRo4DAABXRUJQVlA4WAoAAAAQAAAANwAANwAAQUxQSDgDAAAZCQVt2zDa//wBdyAi+j8B9G84VLsT0RAcEyXRMOHMp/Hk2rZsS5IksaSQkrRZGp3nyb3/ETVhPHB54tYPVpnwG0BUj5iACfjpr/3eX/zCv/3DL337j55adnicjZ58XOvB+fYv51f6sx86p5LbNWLkiX3ADMueB+ux1E3LFkw+TJsxHFuxvR0nma/Y5XoZS0h7P/oMspv1ArEwM2pEz/Z0DpnWLPcxxGL5cMt5tp1ktOZ2uc3I/WIZtMpmslznfkKjCaZZS+rssSIY1oSFhrRhtFg8gnVDrguLRQtrF4vez83KdXI/wYJcJxvp7Vn9QS1riXoQGqbLyLBYmihC5Hat0bIQy9yep/NbOz7OV10jMhPO045nIxL1QWtYa42aJiY7z/sk14gIa65zn0YGwxYJgrpIGCxYghl7NkGJipuFYdpFk+uDU0lIoQQZDcsm6266hUrSSZC1hmWuTZfTnNMtUhAVzTSs6ea2mKSrWlC+cNNEWziZJNfiEtQLGw6tp2WnsYQ6rnlxuszFIZ6Yh8cTmms+Hplmrol2aOMhNISIQmSug8qZZradEZlQbuc2YxA6cfE8z4FochtETMZqQZo3nTJIhHKfydy3tMreP3zmEZr7vD7dLTjRRued67qJ6pUsTKPb87Q88+Ub66ZpwmRqnR17Hl933V1zP1ltDoVGe037IAtrbTxs5lzE2mu6a3Jdg2k9bJevG7J8ODfrN97vebbL0EtFeTFz5/07ve15mskXZnmxNYbY8/65yzusy+iSa5eWtSbXtfe81cnk2ozsEppcl9uZvp3H588/5sWw5aPFgjVhffZPJ+eMbKKhuTb3rdFiVNbJ87gdLZlr6wMWgyw91Z7H7VqjyVquXeY+XObIe8Nq5j6LsIZ2c3su0/O8zasjGsQy64Mpa26XRTOEvDjXkck+N2Mn5roWNDSZa7OW2zBZkczLoS3DGk1ZZuvQdbSbdUHTtAZLlunBm5Gvm7lfGiLfx5McLYbW3WKwRsj99pTHmclkLQtrbtdcD919/34+g7N3zydWc21zXWu6KNnsge+fqg0xzfporWXocmbzuY7F9+fbvv9RWMvEZS1IqJh5er5tB1ZQOCAwAAAAcAMAnQEqOAA4AD4xGItEIiGhEQQAIAMEtIAACTYCvELjALiAAP79GZv3J+iMAAAA\")"
+  },
+  "dark": {
+    "--theme-plain": "var(--theme-ws-xuan) 0 0 / 256px 256px, linear-gradient(#231E19 0 0)",
+    "--theme-slip": "var(--theme-ws-sq1) center / max(0px, min(100%, (80px - 100%) * 999)) 100% no-repeat border-box, var(--theme-ws-row1) center / max(0px, min(100%, (100% - 80px) * 999)) 100% no-repeat border-box, var(--theme-ws-xuan) 0 0 / 256px 256px, linear-gradient(#2A241E 0 0)",
+    "--theme-faint": "rgba(222, 215, 205, 0.3)",
+    "--theme-ws-sq3": "url(\"data:image/webp;base64,UklGRpIDAABXRUJQVlA4WAoAAAAQAAAANwAANwAAQUxQSDYDAAAZCQVtGznquLsf/BH3QET0fwI+1n966RYAwS2QyDDAj/waP7Vtu7Zt29baWgPY/LltW2tl1NbH3BBiB5BCs2cLGcAAMJcfMQET8N2f+a3f+69/+psf+o/nf+ZH3o/70/MvPxBba62JWjeef3h/fj5/8hO+/s7z/Nhv/NIPYM6sOYehaWYzT+/7vezriKmhmZhYWqt1G7Pq3pNmuWwNlnM5k2GbNYUwl02LLa9bLhu3mdKCjixrvrQd+XAbdGQyOYeRl60PMUu5nseOebkIy5kddyYjQ5nXO2KiHY8ZQ4s9Zq7TxTlkWUTubK1JjdVFsIvJ5WSpMZqJDdnFuYo1CKbVcq6ZKma9Wk2sA9PkDG45l5aYLS0fnSw7OuayHjTXIb1qzmFJczaGTRdRQhfTzHWaaCYaKaVI5SwMOxCCYdMQORP54NY0rFXDakYSXcpUMeeatj3dhcU8G0kJUpjCsGzCqjtpkxAJCiKDmbM9bsFkoyJJ5TLzckMrm2CzFEsSuljQ2KzK2mJpwghJhc0HN0uK2eMedm/58CjZ2kWMkp6ay7aRZUhGc7mhWSsbPbNsNhESVExNl0NEZTZR0ILBIGKISdjIYtus0MxlQUhpDbI8mQpriUEYiaBmESrHOXm92ZaSSARrnXw6K1hjtzaXSXOdYfdd7YmZ/+eSRleNRv2buTWXWWuYWISGCIatm1m7oNFcN2dyBmNq23HX1bmyQ2vx4rJhuu/35zNuO4Ys162Rs6UxbLvfz+fMmsnlutIEmdYaRtrX77tHYcLoahEmGkxscy+tNXI2Q9Aaeb3Q5tNX9x6W12GQc62rCYanrzIvJ5dtULRg+WBsD3U1Zz64zetdhIln2QxzuT5QkWVdsVVbj20eaOY6xDSM9YIeZ5kdfKiklvnStE3mXKwdkbOxmF20sJtMbbCstVwXzTnI5bZ5eCY0y1o0ci4zmdBYVgyaLw3mXEMEc297S5jr7OqyGa3V5Ox9124ia811ptEWjMjZfPO0ac+sxcKSLcawUBHr7759atRSg6bRBgtzJj0326zen3jWprZwP7qPNTRET9nm8/uH+7Fv7/e94GLkbhohKand6/3c3ndWUDggNgAAAHADAJ0BKjgAOAA+MRiLRCIhoREEACADBLSAAAjPuOsAFeIUwAD+/Ifn+9y0Uiv1aTSJAAAAAA==\")"
+  }
+}

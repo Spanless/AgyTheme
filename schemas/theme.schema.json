@@ -45,6 +45,11 @@
       "type": "string",
       "description": "Theme pack version string (e.g. \"1.0.0\")."
     },
+    "minEngine": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "Oldest AgyTheme version that can load this theme (e.g. \"0.5.0\"). Older versions keep the theme version they can use. Independent of version."
+    },
     "cleanChatLabel": {
       "type": "string",
       "description": "Optional label shown in Studio for this theme's clean-chat-layer toggle (e.g. hiding drifting foreground motifs in chat)."
@@ -76,7 +81,26 @@
     },
     "previewSlot": {
       "type": "object",
-      "description": "CSS-safe declarative ornament slot. Protocol-relative (//) and non-data: URI schemes are rejected; use solid colors, CSS gradients, mode-aware palette preview vars such as var(--sk-accent), var(--sk-crest-bg), var(--sk-crest-image), or inline data:image/svg+xml URIs.",
+      "description": "CSS-safe declarative ornament slot. light and dark replace single fields in that mode.",
+      "additionalProperties": false,
+      "properties": {
+        "top": { "$ref": "#/$defs/previewSlotStyle/properties/top" },
+        "right": { "$ref": "#/$defs/previewSlotStyle/properties/right" },
+        "bottom": { "$ref": "#/$defs/previewSlotStyle/properties/bottom" },
+        "left": { "$ref": "#/$defs/previewSlotStyle/properties/left" },
+        "width": { "$ref": "#/$defs/previewSlotStyle/properties/width" },
+        "height": { "$ref": "#/$defs/previewSlotStyle/properties/height" },
+        "borderRadius": { "$ref": "#/$defs/previewSlotStyle/properties/borderRadius" },
+        "background": { "$ref": "#/$defs/previewSlotStyle/properties/background" },
+        "image": { "$ref": "#/$defs/previewSlotStyle/properties/image" },
+        "opacity": { "$ref": "#/$defs/previewSlotStyle/properties/opacity" },
+        "light": { "$ref": "#/$defs/previewSlotStyle" },
+        "dark": { "$ref": "#/$defs/previewSlotStyle" }
+      }
+    },
+    "previewSlotStyle": {
+      "type": "object",
+      "description": "Protocol-relative (//) and non-data: URI schemes are rejected; use solid colors, CSS gradients, mode-aware palette preview vars such as var(--sk-accent), var(--sk-crest-bg), var(--sk-crest-image), or inline data:image/svg+xml URIs.",
       "additionalProperties": false,
       "properties": {
         "top": { "type": "string" },

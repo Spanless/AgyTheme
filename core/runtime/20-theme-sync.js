@@ -430,6 +430,10 @@
     };
   }
 
+  // The usage dock and Studio. Studio loads its own CSS and only needs to know what the window behind it shows.
+  const THEME_FRAME_SELECTOR =
+    'iframe[src^="plugin://agytheme--agytheme-"], iframe[title="open_studio"]';
+
   function findThemeFrames() {
     const wins = [];
     const addWin = (el) => {
@@ -438,7 +442,7 @@
       }
     };
     try {
-      const list = document.querySelectorAll('iframe[src^="plugin://agytheme--agytheme-"]');
+      const list = document.querySelectorAll(THEME_FRAME_SELECTOR);
       for (let i = 0; i < list.length; i++) addWin(list[i]);
     } catch (e) {}
     return wins;
@@ -708,7 +712,10 @@
           root: document.documentElement,
           body: document.body,
           isPluginFrame: IS_SWARM_PLUGIN_FRAME,
-          createLiveScene: sdk && typeof sdk.createLiveScene === 'function' ? sdk.createLiveScene : null,
+          // A scene created later (e.g. after decoding artwork) depends on page-owned state.
+          createLiveScene: sdk && typeof sdk.createLiveScene === 'function'
+            ? (ctx, spec) => sdk.createLiveScene(ctx, spec, inst ? null : rawFactory)
+            : null,
           blobUrl: sdk && typeof sdk.blobUrl === 'function' ? sdk.blobUrl : null,
           setVar: setHookVar,
           removeVar: removeHookVar,
@@ -765,6 +772,126 @@
         document.querySelectorAll('[data-ag-chrome-veil="1"], [data-ag-main-backdrop="1"], [data-ag-side-backdrop="1"]').forEach((el) => el.remove());
       }
     } catch (e) {}
+  }
+
+  const LARGE_THEME_DATA_IMAGE_RE =
+    /url\(\s*(?:"(data:image\/[^"]{1025,})"|'(data:image\/[^']{1025,})'|(data:image\/[^)\s'"]{1025,}))\s*\)/g;
+
+  function themeHexNibble(code) {
+    if (code >= 48 && code <= 57) return code - 48;
+    if (code >= 65 && code <= 70) return code - 55;
+    if (code >= 97 && code <= 102) return code - 87;
+    return -1;
+  }
+
+  // WHATWG data: URL percent-decoding over UTF-8 bytes so raw binary %XX images (e.g. non-base64 WebP) and unescaped "%" in SVGs never throw or corrupt.
+  function decodeThemeDataUrlPercentBytes(body) {
+    let bytes;
+    if (typeof TextEncoder === 'function') {
+      bytes = new TextEncoder().encode(body);
+    } else {
+      const arr = [];
+      for (let i = 0; i < body.length; i++) {
+        let c = body.charCodeAt(i);
+        if (c < 0x80) {
+          arr.push(c);
+        } else if (c < 0x800) {
+          arr.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+        } else if (c >= 0xd800 && c <= 0xdbff && i + 1 < body.length) {
+          const lo = body.charCodeAt(i + 1);
+          if (lo >= 0xdc00 && lo <= 0xdfff) {
+            c = 0x10000 + ((c - 0xd800) << 10) + (lo - 0xdc00);
+            i++;
+            arr.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 0x3f), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+          } else {
+            arr.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+          }
+        } else {
+          arr.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+        }
+      }
+      bytes = new Uint8Array(arr);
+    }
+    const len = bytes.length;
+    let w = 0;
+    for (let r = 0; r < len; r++) {
+      const b = bytes[r];
+      if (b === 37 && r + 2 < len) {
+        const hi = themeHexNibble(bytes[r + 1]);
+        const lo = themeHexNibble(bytes[r + 2]);
+        if (hi >= 0 && lo >= 0) {
+          bytes[w++] = (hi << 4) | lo;
+          r += 2;
+          continue;
+        }
+      }
+      bytes[w++] = b;
+    }
+    return w === len ? bytes : bytes.subarray(0, w);
+  }
+
+  function themeDataUrlToBlobUrl(dataUrl, created, seen) {
+    const hit = seen.get(dataUrl);
+    if (hit) return hit;
+    try {
+      const comma = dataUrl.indexOf(',');
+      if (comma < 5 || !window.URL || typeof window.URL.createObjectURL !== 'function' || typeof window.Blob !== 'function') {
+        return '';
+      }
+      const meta = dataUrl.slice(5, comma);
+      const semi = meta.indexOf(';');
+      const mime = (semi >= 0 ? meta.slice(0, semi) : meta) || 'application/octet-stream';
+      const body = dataUrl.slice(comma + 1);
+      let blob;
+      if (/;base64(?:;|$)/i.test(meta)) {
+        if (typeof window.atob !== 'function') return '';
+        const bin = window.atob(body);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        blob = new window.Blob([bytes], { type: mime });
+      } else {
+        blob = new window.Blob([decodeThemeDataUrlPercentBytes(body)], { type: mime });
+      }
+      const url = window.URL.createObjectURL(blob);
+      if (!url) return '';
+      seen.set(dataUrl, url);
+      created.push(url);
+      return url;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function rewriteThemeCssDataUrls(cssText) {
+    if (typeof cssText !== 'string' || cssText.length <= 1024 || cssText.indexOf('data:image/') === -1) {
+      return { css: typeof cssText === 'string' ? cssText : '', urls: [] };
+    }
+    const urls = [];
+    const seen = new Map();
+    const css = cssText.replace(LARGE_THEME_DATA_IMAGE_RE, (full, dq, sq, bare) => {
+      const blobUrl = themeDataUrlToBlobUrl(dq || sq || bare, urls, seen);
+      if (!blobUrl) return full;
+      const q = dq ? '"' : sq ? "'" : '"';
+      return 'url(' + q + blobUrl + q + ')';
+    });
+    return { css, urls };
+  }
+
+  // Converts >1 KB data:image/* tokens to short blob: URLs so Blink does not re-tokenize multi-100 KB base64 custom properties.
+  function setThemeStyleSlot(slotId, rawCss, cacheKey) {
+    const nextRaw = typeof rawCss === 'string' ? rawCss : '';
+    const store = window.__ag_slot_blob_state || (window.__ag_slot_blob_state = Object.create(null));
+    const prev = store[slotId];
+    if (prev && cacheKey !== undefined && prev.key === cacheKey && prev.raw === nextRaw) {
+      return setStyleSlot(slotId, prev.css, cacheKey);
+    }
+    const converted = rewriteThemeCssDataUrls(nextRaw);
+    const changed = setStyleSlot(slotId, converted.css, cacheKey);
+    if (prev && Array.isArray(prev.urls)) {
+      for (let i = 0; i < prev.urls.length; i++) revokeMediaBlobUrl(prev.urls[i]);
+    }
+    store[slotId] = { key: cacheKey, raw: nextRaw, css: converted.css, urls: converted.urls };
+    return changed;
   }
 
   let themeOffSynced = false;
@@ -892,11 +1019,11 @@
       let cssUpdated = false;
       if (hasCss || nativeYield) {
         const nextTokensCss = nativeYield ? '' : getThemeTokensCss(id);
-        if (setStyleSlot('ag-theme-tokens', nextTokensCss, tokensKey)) {
+        if (setThemeStyleSlot('ag-theme-tokens', nextTokensCss, tokensKey)) {
           cssUpdated = true;
         }
         const nextCraftCss = nativeYield ? '' : getThemeCraftCss(id);
-        if (setStyleSlot('ag-theme-pack', nextCraftCss, craftKey)) {
+        if (setThemeStyleSlot('ag-theme-pack', nextCraftCss, craftKey)) {
           cssUpdated = true;
         }
       }
@@ -1439,7 +1566,7 @@
   }
 
   if (themeEnabled && !IS_SWARM_PLUGIN_FRAME) {
-    // Host <-> Telemetry AUX_PANE iframe postMessage bridge.
+    // Host <-> plugin page postMessage bridge.
     const _onThemeMessage = (e) => {
       const d = e && e.data;
       if (!d || typeof d !== 'object' || typeof d.type !== 'string' || d.type.indexOf('agytheme:') !== 0) return;

@@ -3,6 +3,7 @@ package store
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -11,13 +12,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -37,7 +39,7 @@ const (
 	maxZipDownloadBytes = 32 << 20 // 32 MiB
 	maxZipExtractBytes  = 32 << 20 // 32 MiB
 	maxSingleEntryBytes = 6 << 20  // 6 MiB (matches bundle officialThemeFileLimit)
-	maxZipEntries       = 24
+	maxZipEntries       = 48
 )
 
 var (
@@ -53,24 +55,38 @@ var (
 		"raw.githubusercontent.com",
 	}
 
-	allowedPackFiles = map[string]bool{
-		"theme.json":    true,
-		"palette.json":  true,
-		"base.css":      true,
-		"craft.css":     true,
-		"telemetry.css": true,
-		"icons.css":     true,
-		"hook.js":       true,
-	}
+	allowedPackFiles = bundle.ThemeFiles()
 
 	errHTTPNotFound = errors.New("theme asset HTTP 404")
 )
 
+// Catalog keeps older clients working: up to 0.4.2 they read Themes only and cannot tell what a theme needs, so it
+// holds versions without a minEngine. Releases holds the others, and a theme can be there several times.
 type Catalog struct {
 	SchemaVersion int            `json:"schemaVersion"`
 	Tag           string         `json:"tag"`
 	GeneratedAt   string         `json:"generatedAt,omitempty"`
 	Themes        []CatalogTheme `json:"themes"`
+	Releases      []CatalogTheme `json:"releases,omitempty"`
+}
+
+// offers is one entry per theme: the newest version this client can run. Where there is none, it is the one that asks
+// for the smallest update of AgyTheme.
+func (c *Catalog) offers() []CatalogTheme {
+	best := map[string]CatalogTheme{}
+	for _, t := range slices.Concat(c.Themes, c.Releases) {
+		old, seen := best[t.ID]
+		fits, fitted := bundle.EngineSupports(t.MinEngine), bundle.EngineSupports(old.MinEngine)
+		switch {
+		case !seen, fits && !fitted,
+			fits && shared.IsNewerVersion(t.Version, old.Version),
+			!fits && !fitted && shared.IsNewerVersion(old.MinEngine, t.MinEngine):
+			best[t.ID] = t
+		}
+	}
+	return slices.SortedFunc(maps.Values(best), func(a, b CatalogTheme) int {
+		return cmp.Or(cmp.Compare(a.Order, b.Order), strings.Compare(a.ID, b.ID))
+	})
 }
 
 type CatalogTheme struct {
@@ -81,6 +97,7 @@ type CatalogTheme struct {
 	StageFallback    *bundle.ThemeModeStrings `json:"stageFallback,omitempty"`
 	Description      string                   `json:"description,omitempty"`
 	Version          string                   `json:"version"`
+	MinEngine        string                   `json:"minEngine,omitempty"`
 	Order            int                      `json:"order,omitempty"`
 	Asset            string                   `json:"asset"`
 	SizeBytes        int64                    `json:"sizeBytes"`
@@ -92,7 +109,7 @@ type CatalogTheme struct {
 	Preview          *bundle.ThemePreviewSpec `json:"preview,omitempty"`
 	PreviewLight     string                   `json:"previewLight,omitempty"`
 	PreviewDark      string                   `json:"previewDark,omitempty"`
-	Status           string                   `json:"status,omitempty"`           // available | installed | update_available | builtin
+	Status           string                   `json:"status,omitempty"`           // available | installed | update_available | needs_engine | builtin
 	InstalledVersion string                   `json:"installedVersion,omitempty"` // version currently installed in store/themes/<id>
 	OverriddenByUser bool                     `json:"overriddenByUser,omitempty"` // true when user/themes/<id> also exists
 }
@@ -351,7 +368,7 @@ func (s *Store) loadDiskCache() (*Catalog, time.Time) {
 	if dc.Catalog.SchemaVersion != 1 || dc.FetchedAt <= 0 {
 		return nil, time.Time{}
 	}
-	dc.Catalog.Themes = sanitizeCatalogThemes(dc.Catalog.Themes)
+	dc.Catalog.Themes, dc.Catalog.Releases = sanitizeCatalogThemes(dc.Catalog.Themes), sanitizeCatalogThemes(dc.Catalog.Releases)
 	return &dc.Catalog, time.Unix(dc.FetchedAt, 0)
 }
 
@@ -423,7 +440,7 @@ func (s *Store) fetchRemoteCatalog(ctx context.Context) (*Catalog, error) {
 	if cat.SchemaVersion != 1 {
 		return nil, fmt.Errorf("不支持的主题清单版本: %d", cat.SchemaVersion)
 	}
-	cat.Themes = sanitizeCatalogThemes(cat.Themes)
+	cat.Themes, cat.Releases = sanitizeCatalogThemes(cat.Themes), sanitizeCatalogThemes(cat.Releases)
 	return &cat, nil
 }
 
@@ -455,7 +472,6 @@ func sanitizeCSSList(raw []string, limit int) []string {
 }
 
 func sanitizeCatalogThemes(raw []CatalogTheme) []CatalogTheme {
-	seen := make(map[string]bool, len(raw))
 	out := make([]CatalogTheme, 0, len(raw))
 	for _, item := range raw {
 		item.ID = strings.TrimSpace(item.ID)
@@ -463,13 +479,13 @@ func sanitizeCatalogThemes(raw []CatalogTheme) []CatalogTheme {
 		item.Version = strings.TrimSpace(item.Version)
 		item.Asset = strings.TrimSpace(item.Asset)
 		item.SHA256 = strings.ToLower(strings.TrimSpace(item.SHA256))
-		if !bundle.IsValidThemeID(item.ID) || seen[item.ID] || item.Name == "" || !shared.IsValidSemVer(item.Version) {
+		if !bundle.IsValidThemeID(item.ID) || item.Name == "" || !shared.IsValidSemVer(item.Version) {
 			continue
 		}
 		if !assetNameRe.MatchString(item.Asset) || !sha256HexRe.MatchString(item.SHA256) {
 			continue
 		}
-		if item.SizeBytes < 0 || item.SizeBytes > maxZipDownloadBytes {
+		if item.SizeBytes < 0 || item.SizeBytes > maxZipDownloadBytes || item.MinEngine != "" && !shared.IsValidSemVer(item.MinEngine) {
 			continue
 		}
 		if item.PreviewLight != "" && !isSafePreviewDataURI(item.PreviewLight) {
@@ -509,15 +525,8 @@ func sanitizeCatalogThemes(raw []CatalogTheme) []CatalogTheme {
 				item.Preview = &pv
 			}
 		}
-		seen[item.ID] = true
 		out = append(out, item)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Order != out[j].Order {
-			return out[i].Order < out[j].Order
-		}
-		return out[i].ID < out[j].ID
-	})
 	return out
 }
 
@@ -572,18 +581,22 @@ func readInstalledThemeVersion(dir string) (string, bool) {
 	return strings.TrimSpace(m.Version), true
 }
 
-func (s *Store) enrichThemes(themes []CatalogTheme) []CatalogTheme {
+func (s *Store) enrichThemes(cat *Catalog) []CatalogTheme {
 	builtins := builtinThemeIDSet()
-	out := make([]CatalogTheme, len(themes))
-	for idx, t := range themes {
+	out := cat.offers()
+	for idx, t := range out {
+		fits := bundle.EngineSupports(t.MinEngine)
 		t.Status = "available"
+		if !fits {
+			t.Status = "needs_engine"
+		}
 		t.InstalledVersion = ""
 		t.OverriddenByUser = false
 		if builtins[t.ID] {
 			t.Status = "builtin"
 		} else if ver, ok := readInstalledThemeVersion(filepath.Join(s.ThemesDir(), t.ID)); ok {
 			t.InstalledVersion = ver
-			if shared.IsNewerVersion(t.Version, ver) {
+			if fits && shared.IsNewerVersion(t.Version, ver) {
 				t.Status = "update_available"
 			} else {
 				t.Status = "installed"
@@ -603,7 +616,7 @@ func (s *Store) FetchCatalog(ctx context.Context, force bool) CatalogResult {
 	memCat, memAt := s.cachedCatalogWithTime()
 	if !force && memCat != nil && s.isCacheFresh(memAt) {
 		return CatalogResult{
-			Themes:         s.enrichThemes(memCat.Themes),
+			Themes:         s.enrichThemes(memCat),
 			Tag:            memCat.Tag,
 			GeneratedAt:    memCat.GeneratedAt,
 			FetchedAt:      memAt.Unix(),
@@ -618,7 +631,7 @@ func (s *Store) FetchCatalog(ctx context.Context, force bool) CatalogResult {
 	memCat, memAt = s.cachedCatalogWithTime()
 	if !force && memCat != nil && s.isCacheFresh(memAt) {
 		return CatalogResult{
-			Themes:         s.enrichThemes(memCat.Themes),
+			Themes:         s.enrichThemes(memCat),
 			Tag:            memCat.Tag,
 			GeneratedAt:    memCat.GeneratedAt,
 			FetchedAt:      memAt.Unix(),
@@ -631,7 +644,7 @@ func (s *Store) FetchCatalog(ctx context.Context, force bool) CatalogResult {
 	if err != nil {
 		if memCat != nil {
 			return CatalogResult{
-				Themes:         s.enrichThemes(memCat.Themes),
+				Themes:         s.enrichThemes(memCat),
 				Tag:            memCat.Tag,
 				GeneratedAt:    memCat.GeneratedAt,
 				FetchedAt:      memAt.Unix(),
@@ -656,7 +669,7 @@ func (s *Store) FetchCatalog(ctx context.Context, force bool) CatalogResult {
 	s.saveDiskCache(*remote, now)
 
 	return CatalogResult{
-		Themes:         s.enrichThemes(remote.Themes),
+		Themes:         s.enrichThemes(remote),
 		Tag:            remote.Tag,
 		GeneratedAt:    remote.GeneratedAt,
 		FetchedAt:      now.Unix(),
@@ -672,7 +685,7 @@ func (s *Store) CachedCatalogSnapshot() CatalogResult {
 		return CatalogResult{Themes: []CatalogTheme{}, StoreThemesDir: s.ThemesDir()}
 	}
 	return CatalogResult{
-		Themes:         s.enrichThemes(memCat.Themes),
+		Themes:         s.enrichThemes(memCat),
 		Tag:            memCat.Tag,
 		GeneratedAt:    memCat.GeneratedAt,
 		FetchedAt:      memAt.Unix(),
@@ -683,10 +696,9 @@ func (s *Store) CachedCatalogSnapshot() CatalogResult {
 
 func (s *Store) findCatalogEntry(ctx context.Context, themeID string) (*CatalogTheme, bool, error) {
 	if memCat, memAt := s.cachedCatalogWithTime(); memCat != nil && s.isCacheFresh(memAt) {
-		for i := range memCat.Themes {
-			if memCat.Themes[i].ID == themeID {
-				cp := memCat.Themes[i]
-				return &cp, true, nil
+		for _, t := range memCat.offers() {
+			if t.ID == themeID {
+				return &t, true, nil
 			}
 		}
 	}
@@ -709,6 +721,9 @@ func validateCatalogDownloadEntry(entry *CatalogTheme) error {
 	}
 	if entry.SizeBytes < 0 || entry.SizeBytes > maxZipDownloadBytes {
 		return errors.New("主题包体积超出限制")
+	}
+	if !bundle.EngineSupports(entry.MinEngine) {
+		return fmt.Errorf("主题 %q 需要 AgyTheme %s 或更新版本，请先更新 AgyTheme", entry.Name, entry.MinEngine)
 	}
 	return nil
 }
@@ -895,7 +910,7 @@ func extractThemeZipFiles(files []*zip.File, dstDir, themeID string) error {
 			return fmt.Errorf("压缩包包含越界路径: %q", f.Name)
 		}
 		if f.FileInfo().IsDir() {
-			if clean != themeID {
+			if clean != themeID && strings.TrimPrefix(clean, themeID+"/") != "slots" {
 				return fmt.Errorf("压缩包包含意外子目录: %q", clean)
 			}
 			continue
@@ -906,7 +921,7 @@ func extractThemeZipFiles(files []*zip.File, dstDir, themeID string) error {
 		if strings.HasPrefix(clean, themeID+"/") {
 			name = strings.TrimPrefix(clean, themeID+"/")
 		}
-		if strings.Contains(name, "/") || !allowedPackFiles[name] {
+		if !slices.Contains(allowedPackFiles, name) {
 			return fmt.Errorf("压缩包包含白名单外文件: %q", f.Name)
 		}
 		if seen[name] {
@@ -934,7 +949,11 @@ func extractThemeZipFiles(files []*zip.File, dstDir, themeID string) error {
 		if total > maxZipExtractBytes {
 			return errors.New("解压后主题总大小超出限制")
 		}
-		if err := os.WriteFile(filepath.Join(dstDir, name), data, 0o644); err != nil {
+		target := filepath.Join(dstDir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return fmt.Errorf("创建主题目录失败: %w", err)
+		}
+		if err := os.WriteFile(target, data, 0o644); err != nil {
 			return fmt.Errorf("写入主题文件 %q 失败: %w", name, err)
 		}
 	}

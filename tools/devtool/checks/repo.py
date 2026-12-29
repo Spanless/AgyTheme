@@ -18,7 +18,6 @@ ALLOWED_ROOT_ENTRIES: Set[str] = {
     "packs/",
     "references/",
     "schemas/",
-    "tests/",
     "tools/",
     "user/",
     ".githooks/",
@@ -114,6 +113,13 @@ def _is_placeholder_secret(value: str) -> bool:
         return True
     return len(set(low)) <= 3
 
+# Files are deleted through the OS trash only, in shipped code as well as in documented commands.
+_PERMANENT_DELETE_RE = re.compile(
+    r"\brm\s+-[a-zA-Z]*[rf]|\bRemove-Item\b|\bos\.Remove(All)?\s*\(|\bshutil\.rmtree\s*\("  # guard:allow
+)
+_DELETE_SCAN = ("cmd/", "internal/", "tools/", "packs/", "references/", "dev.py", "README.md", "SKILL.md", "SECURITY.md")
+_DELETE_ALLOWED = ("_test.go", "internal/shared/trash_linux.go")
+
 _FENCE_RE = re.compile(r"^[ \t]*```.*?^[ \t]*```[^\n]*$", re.MULTILINE | re.DOTALL)
 _LINK_RE = re.compile(r"\]\(([^)\s]+)\)")
 _ROOT_MARKDOWN = ("README.md", "SKILL.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md")
@@ -207,6 +213,13 @@ def run_repo_check(index: RepoIndex, *, changed_files: Optional[Sequence[str]] =
                 violations.append(
                     f"{rel}:{lineno}  [machine-path] contains checkout or host profile absolute path"
                 )
+                break
+            if (
+                rel.startswith(_DELETE_SCAN)
+                and not rel.endswith(_DELETE_ALLOWED)
+                and _PERMANENT_DELETE_RE.search(line)
+            ):
+                violations.append(f"{rel}:{lineno}  [delete] permanent delete, move to the OS trash instead")
                 break
             personal_hit = False
             for pat in _PERSONAL_PATH_PATTERNS:

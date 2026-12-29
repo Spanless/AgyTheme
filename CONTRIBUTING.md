@@ -12,14 +12,18 @@ Issues and pull requests are welcome in English or Chinese.
 
 ```bash
 python dev.py doctor            # Inspect local toolchain
-python dev.py check --changed   # Static hygiene, JSON/JS/Python syntax, ruleset sync
-python dev.py test              # Go vet, Go tests, Node behavioral tests
+python dev.py check --changed   # Static hygiene, secrets, permanent deletes, JSON/JS/Python syntax, ruleset sync
+python dev.py test              # Go vet, Go tests
+python dev.py test-tools        # Tests of dev.py itself
 python dev.py ci                # Full local CI (includes cross-OS go vet)
 python dev.py package --no-sign # Rehearse 3-platform zip packaging locally
 python dev.py check-themes      # Verify packs/, packs/release.json, SemVer bumps & targets
 python dev.py package-themes    # Rehearse extension theme pack zips + themes-catalog.json
 ```
 
+- **Tests**: Keep only tests whose failure would mean lost user data, a security hole, a broken update or release, or a broken contract with themes, Studio, or Antigravity.
+  - Run one-off checks from the ignored `.dev/tmp/` folder and do not commit them. Small fixes do not need a regression test.
+  - Tests must not depend on the date, network, Node.js, a browser, or the user's folders, and must not touch the Trash, user data, or running processes. Use `testkit.Isolate(t)` from `internal/testkit` for temporary folders.
 - Enable opt-in local Git hooks with `git config core.hooksPath .githooks`.
 - **Changelog & release notes standard (`CHANGELOG.md`)**:
   - Root [CHANGELOG.md](CHANGELOG.md) (`# Changelog / 更新日志`) is mandatory and embedded into the binary; `python dev.py check --version` enforces it and `python dev.py release` publishes `--notes-file` extracted directly from `## [X.Y.Z]` (never falling back to `--generate-notes` or raw GitHub `## What's Changed` / `**Full Changelog**:` dumps).
@@ -30,6 +34,6 @@ python dev.py package-themes    # Rehearse extension theme pack zips + themes-ca
       Concise one-sentence summary of what was added or fixed.
     ```
 - App release preparation (maintainers): add the `## [X.Y.Z] - YYYY-MM-DD` bilingual section in `CHANGELOG.md`, bump `var Version` in `assets.go` on `dev`, verify `python dev.py check --version` prints `VERSION_OK`, then open a merge PR `dev` -> `master`.
-- Extension theme release (maintainers): bump `packs/<id>/theme.json` `version` + `packs/release.json` (`packages` and `targets`), verify `python dev.py check-themes --base origin/themes` passes, then open a PR targeting `themes`.
+- Extension theme release (maintainers): bump `packs/<id>/theme.json` `version` + `packs/release.json` (`packages` and `targets`), raise `minEngine` when the pack uses something newer (older clients keep the last version they can load), verify `python dev.py check-themes --base origin/themes` passes, then open a PR targeting `themes`.
 - Security vulnerabilities must be reported privately via [SECURITY.md](SECURITY.md).
 - By submitting a pull request you agree to license your contribution under the [MIT License](LICENSE).

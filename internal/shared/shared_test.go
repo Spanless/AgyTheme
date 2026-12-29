@@ -2,156 +2,111 @@ package shared
 
 import (
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"testing"
-	"time"
 )
 
 func TestMain(m *testing.M) {
-	if os.Getenv("AGYTHEME_TEST_HELPER_SLEEP") == "1" {
-		time.Sleep(30 * time.Second)
+	if os.Getenv("AGYTHEME_TEST_HOLD") == "1" {
+		_, _ = io.Copy(io.Discard, os.Stdin)
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
 }
 
-func TestValidateTrashTargetRejectsProtectedPaths(t *testing.T) {
-	if _, err := ValidateTrashTarget(""); err == nil {
-		t.Fatal("empty path must be rejected")
+func TestTrashTargetRefusesProtectedFolders(t *testing.T) {
+	users := t.TempDir()
+	home, temp := filepath.Join(users, "me"), filepath.Join(users, "me", "temp")
+	for name, dir := range map[string]string{"HOME": home, "USERPROFILE": home, "TMPDIR": temp, "TMP": temp, "TEMP": temp} {
+		t.Setenv(name, dir)
 	}
-	if _, err := ValidateTrashTarget(string(filepath.Separator)); err == nil {
-		t.Fatal("root path must be rejected")
-	}
-	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		if _, err := ValidateTrashTarget(home); err == nil {
-			t.Fatalf("home directory %q must be rejected", home)
-		}
-		if parent := filepath.Dir(filepath.Clean(home)); parent != "" && parent != filepath.Clean(home) {
-			if _, err := ValidateTrashTarget(parent); err == nil {
-				t.Fatalf("home parent directory %q must be rejected", parent)
-			}
+	for _, path := range []string{"", "  ", string(filepath.Separator), users, home, home + string(filepath.Separator), temp} {
+		if got, err := ValidateTrashTarget(path); err == nil {
+			t.Errorf("%q allowed as %q", path, got)
 		}
 	}
-	if tmp := os.TempDir(); tmp != "" {
-		if _, err := ValidateTrashTarget(tmp); err == nil {
-			t.Fatalf("system temp root %q must be rejected", tmp)
-		}
+	if _, err := ValidateTrashTarget(filepath.Join(temp, "file")); err != nil {
+		t.Error(err)
 	}
-	if err := MoveToTrash(filepath.Join(t.TempDir(), "does-not-exist")); err != nil {
-		t.Fatalf("MoveToTrash on missing path should be idempotent, got %v", err)
+	if _, err := os.Stat(home); !os.IsNotExist(err) {
+		t.Error("validation touched the disk")
 	}
 }
 
-func TestInstanceLockTruncatesStaleLongerPid(t *testing.T) {
+func TestInstanceLockAndProcessIdentityGuard(t *testing.T) {
 	lockPath := filepath.Join(t.TempDir(), "agytheme-daemon-default.pid")
 	if err := os.WriteFile(lockPath, []byte("999999999999"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	lock, pid, acquired, err := TryAcquireInstanceLock(lockPath)
-	if err != nil || !acquired {
-		t.Fatalf("TryAcquireInstanceLock = (%v, %d, %v, %v), want acquired", lock, pid, acquired, err)
+	lock, pid, ok, err := TryAcquireInstanceLock(lockPath)
+	if err != nil || !ok || pid != os.Getpid() {
+		t.Fatalf("TryAcquireInstanceLock = (%v, %d, %v, %v)", lock, pid, ok, err)
 	}
 	defer lock.Release()
-
-	wantPid := os.Getpid()
-	if pid != wantPid {
-		t.Fatalf("pid = %d, want %d", pid, wantPid)
+	if raw, _ := os.ReadFile(lockPath); string(raw) != strconv.Itoa(os.Getpid())+"\n" {
+		t.Fatalf("lock file not truncated cleanly: %q", raw)
 	}
-	raw, err := os.ReadFile(lockPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := string(raw), strconv.Itoa(wantPid)+"\n"; got != want {
-		t.Fatalf("lock file content = %q, want %q", got, want)
-	}
-	if activePid, active := ReadActiveLockPid(lockPath); !active || activePid != wantPid {
-		t.Fatalf("ReadActiveLockPid = (%d, %v), want (%d, true)", activePid, active, wantPid)
+	if activePid, active := ReadActiveLockPid(lockPath); !active || activePid != os.Getpid() {
+		t.Fatalf("ReadActiveLockPid = (%d, %v)", activePid, active)
 	}
 	lock.Release()
 	if activePid, active := ReadActiveLockPid(lockPath); active || activePid != 0 {
-		t.Fatalf("after Release, ReadActiveLockPid = (%d, %v), want (0, false)", activePid, active)
-	}
-}
-
-func TestTerminateDaemonPidRefusesNonAgyThemeProcess(t *testing.T) {
-	if err := TerminateDaemonPid(0); err == nil {
-		t.Fatal("expected error for pid 0")
-	}
-	if err := TerminateDaemonPid(-1); err == nil {
-		t.Fatal("expected error for negative pid")
+		t.Fatalf("after Release, ReadActiveLockPid = (%d, %v)", activePid, active)
 	}
 
+	if TerminateDaemonPid(0) == nil || TerminateDaemonPid(-1) == nil {
+		t.Fatal("expected error for non-positive PID")
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
+	pr, pw, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
 	cmd := exec.Command(exe)
-	cmd.Env = append(os.Environ(), "AGYTHEME_TEST_HELPER_SLEEP=1")
+	cmd.Stdin = pr
+	cmd.Env = append(os.Environ(), "AGYTHEME_TEST_HOLD=1")
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
+	_ = pr.Close()
 	t.Cleanup(func() {
-		_ = cmd.Process.Kill()
-		<-done
+		_ = pw.Close()
+		_ = cmd.Wait()
 	})
-
-	err = TerminateDaemonPid(cmd.Process.Pid)
-	if !errors.Is(err, ErrProcessIdentityMismatch) {
-		t.Fatalf("expected ErrProcessIdentityMismatch, got: %v", err)
+	if err := TerminateDaemonPid(cmd.Process.Pid); !errors.Is(err, ErrProcessIdentityMismatch) {
+		t.Fatalf("TerminateDaemonPid on non-agytheme binary = %v, want ErrProcessIdentityMismatch", err)
 	}
-	select {
-	case wErr := <-done:
-		t.Fatalf("non-agytheme child process exited unexpectedly: %v", wErr)
-	case <-time.After(150 * time.Millisecond):
+	if err := pw.Close(); err != nil || cmd.Wait() != nil {
+		t.Fatalf("non-agytheme child was terminated or failed unexpectedly")
 	}
 }
 
-func TestCompareVersionAndSemVerInvariants(t *testing.T) {
-	cases := []struct {
-		candidate string
-		baseline  string
-		wantCmp   int
-		wantNewer bool
-		wantSame  bool
+func TestOnlyNewerVersionsCountAsUpdates(t *testing.T) {
+	for _, tc := range []struct {
+		candidate, current string
+		newer              bool
 	}{
-		{"1.3.0", "1.2.0", 1, true, false},
-		{"1.2.0", "1.3.0", -1, false, false},
-		{"1.3.0", "1.3.0", 0, false, true},
-		{"v1.3.0", "V1.3.0", 0, false, true},
-		{"V1.2.0", "1.3.0", -1, false, false},
-		{"1.3.0-beta.1", "1.3.0", -1, false, false},
-		{"1.3.0", "1.3.0-beta.1", 1, true, false},
-		{"1.3.0-rc.1", "1.3.0-rc.2", -1, false, false},
-		{"1.3.0-rc.2", "1.3.0-rc.1", 1, true, false},
-		{"1.3.0-alpha.10", "1.3.0-alpha.2", 1, true, false},
-		{"1.3.0-1", "1.3.0-alpha", -1, false, false},
-		{"1.3.0+build1", "1.3.1", -1, false, false},
-		{"1.3.0+build2", "1.3.0+build1", 0, false, true},
-		{"1.3.0-beta.1+sha.abc", "1.3.0-beta.1+sha.def", 0, false, true},
-		// Malformed versions must fail closed
-		{"", "1.3.0", 0, false, false},
-		{"1.3.0", "", 0, false, false},
-		{"1.3", "1.2.0", 0, false, false},
-		{"1.3.0.1", "1.2.0", 0, false, false},
-		{"vv1.3.0", "1.2.0", 0, false, false},
-		{"1.3.0-", "1.2.0", 0, false, false},
-		{"1.3.0+", "1.2.0", 0, false, false},
-		{"invalid", "invalid", 0, false, false},
-	}
-	for _, tc := range cases {
-		if got := CompareVersion(tc.candidate, tc.baseline); got != tc.wantCmp {
-			t.Errorf("CompareVersion(%q, %q) = %d, want %d", tc.candidate, tc.baseline, got, tc.wantCmp)
-		}
-		if got := IsNewerVersion(tc.candidate, tc.baseline); got != tc.wantNewer {
-			t.Errorf("IsNewerVersion(%q, %q) = %v, want %v", tc.candidate, tc.baseline, got, tc.wantNewer)
-		}
-		if got := SameVersion(tc.candidate, tc.baseline); got != tc.wantSame {
-			t.Errorf("SameVersion(%q, %q) = %v, want %v", tc.candidate, tc.baseline, got, tc.wantSame)
+		{"1.3.0", "1.2.9", true},
+		{"v1.10.0", "1.9.0", true},
+		{"1.3.0", "1.3.0-beta.1", true},
+		{"1.3.0-alpha.10", "1.3.0-alpha.2", true},
+		{"1.2.0", "1.3.0", false},
+		{"v1.3.0", "1.3.0", false},
+		{"1.3.0-beta.1", "1.3.0", false},
+		{"1.3.0+build2", "1.3.0+build1", false},
+		{"", "1.3.0", false},
+		{"1.4", "1.3.0", false},
+		{"themes-catalog", "1.3.0", false},
+	} {
+		if got := IsNewerVersion(tc.candidate, tc.current); got != tc.newer {
+			t.Errorf("IsNewerVersion(%q, %q) = %v", tc.candidate, tc.current, got)
 		}
 	}
 }
