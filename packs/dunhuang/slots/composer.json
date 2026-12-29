@@ -1,7 +1,7 @@
 {
   "slots": {
     "composer.box": {
-      "fill": "var(--theme-ridge) right 150px bottom 34px / clamp(0px, (100% - 620px) * 99, 360px) 47.3px no-repeat, var(--theme-satin) left top / 96px 96px, var(--theme-writ) center / 100% 100% no-repeat, var(--theme-dye)",
+      "fill": "var(--theme-ridge) right 150px bottom 34px / clamp(0px, (100% - 620px) * 99, 360px) 47.3px no-repeat, var(--theme-satin) left top / 96px 96px, var(--theme-writ) center / cover no-repeat, var(--theme-dye)",
       "radius": "0",
       "pad": "6px 20px 2px 21px",
       "shadow": "var(--theme-scroll-shadow)",

@@ -90,39 +90,43 @@ func runSlots(args cliArgs) {
 		fmt.Print(slotsUsage)
 		return
 	}
-	if opts.theme == "" {
-		if opts.jsonOut {
-			printSlotCatalogJSON(os.Stdout)
-		} else {
-			printSlotCatalog(os.Stdout)
-		}
-		return
-	}
-	pack, dir, err := findTheme(opts.theme, opts.coreDir, args)
+	audit, err := resolveSource(opts.coreDir).SlotAudit()
 	if err != nil {
 		fatalf("[ERROR] %v", err)
 	}
-	unread := bundle.UnreadSlotFiles(dir)
+	if opts.theme == "" {
+		if opts.jsonOut {
+			printSlotCatalogJSON(os.Stdout, audit)
+		} else {
+			printSlotCatalog(os.Stdout, audit)
+		}
+		return
+	}
+	pack, dir, err := findTheme(audit, opts.theme, args)
+	if err != nil {
+		fatalf("[ERROR] %v", err)
+	}
+	unread := audit.UnreadSlotFiles(dir)
 	if opts.jsonOut {
-		if !printThemeSlotsJSON(os.Stdout, pack, dir, unread) {
+		if !printThemeSlotsJSON(os.Stdout, audit, pack, dir, unread) {
 			os.Exit(1)
 		}
 		return
 	}
-	if !printThemeSlots(os.Stdout, pack.Manifest.ID, *pack.Palette, unread) {
+	if !printThemeSlots(os.Stdout, audit, pack.Manifest.ID, *pack.Palette, unread) {
 		os.Exit(1)
 	}
 }
 
 // findTheme also returns the folder of the theme, which a built-in one does not have.
-func findTheme(name, coreDir string, args cliArgs) (pack *bundle.ThemePack, dir string, err error) {
+func findTheme(audit bundle.SlotAudit, name string, args cliArgs) (pack *bundle.ThemePack, dir string, err error) {
 	if info, err := os.Stat(name); err == nil && info.IsDir() {
-		pack, err := bundle.LoadThemeDir(name)
+		pack, err := audit.LoadThemeDir(name)
 		return pack, name, err
 	}
 	target := targetDirArg(args)
 	folders := map[string]string{"official": filepath.Join(target, "store", "themes"), "user": filepath.Join(target, "user", "themes")}
-	src := resolveSource(coreDir).WithStoreThemes(folders["official"]).WithUserThemes(folders["user"], false)
+	src := audit.WithStoreThemes(folders["official"]).WithUserThemes(folders["user"], false)
 	found, ok := src.FindExactThemePack(name)
 	_, failed := src.ThemeManifestsWithErrors()
 	for _, f := range failed {
@@ -136,27 +140,27 @@ func findTheme(name, coreDir string, args cliArgs) (pack *bundle.ThemePack, dir 
 	}
 	if folder := folders[found.Manifest.Source]; folder != "" {
 		dir = filepath.Join(folder, name)
-	} else if coreDir != "" && found.Manifest.Source == "builtin" {
-		if absCore, err := filepath.Abs(coreDir); err == nil {
+	} else if audit.Dir != "" && found.Manifest.Source == "builtin" {
+		if absCore, err := filepath.Abs(audit.Dir); err == nil {
 			dir = filepath.Join(absCore, "themes", name)
 		}
 	}
 	return &found, dir, nil
 }
 
-func printSlotCatalog(w io.Writer) {
+func printSlotCatalog(w io.Writer, audit bundle.SlotAudit) {
 	fmt.Fprintln(w, "Components, written under \"components\" and shared by every id listed below them")
-	for _, c := range bundle.SlotComponents() {
+	for _, c := range audit.Components() {
 		fmt.Fprintf(w, "\n  %-14s %s\n", c.Name, abilities(c.Fields, c.States))
 		fmt.Fprintln(w, strings.Join(wrapNames(c.IDs, 100, "      "), "\n"))
 	}
 	fmt.Fprintln(w, "\nIds, written under \"slots\". A third name is a narrower place and wins over the two-part id")
-	all, _ := bundle.ThemePalette{}.SlotReport()
+	all, _ := audit.Report(bundle.ThemePalette{})
 	for i, s := range all {
 		if s.Narrow {
 			continue
 		}
-		fields, states := bundle.SlotAbilities(s.Name)
+		fields, states := audit.Abilities(s.Name)
 		fmt.Fprintf(w, "\n  %-24s %-14s %s\n", s.Name, s.Component, abilities(fields, states))
 		var places []string
 		for _, p := range all[i+1:] {
@@ -171,8 +175,8 @@ func printSlotCatalog(w io.Writer) {
 	}
 }
 
-func printSlotCatalogJSON(w io.Writer) {
-	comps := bundle.SlotComponents()
+func printSlotCatalogJSON(w io.Writer, audit bundle.SlotAudit) {
+	comps := audit.Components()
 	compItems := make([]any, len(comps))
 	for i, c := range comps {
 		fields, states, ids := nonNilStrings(c.Fields), nonNilStrings(c.States), nonNilStrings(c.IDs)
@@ -184,13 +188,13 @@ func printSlotCatalogJSON(w io.Writer) {
 			"ids", ids,
 		)
 	}
-	all, _ := bundle.ThemePalette{}.SlotReport()
+	all, _ := audit.Report(bundle.ThemePalette{})
 	var slotItems []any
 	for i, s := range all {
 		if s.Narrow {
 			continue
 		}
-		fields, states := bundle.SlotAbilities(s.Name)
+		fields, states := audit.Abilities(s.Name)
 		places := []string{}
 		for _, p := range all[i+1:] {
 			if !p.Narrow {
@@ -212,8 +216,8 @@ func printSlotCatalogJSON(w io.Writer) {
 	))
 }
 
-func printThemeSlotsJSON(w io.Writer, pack *bundle.ThemePack, dir string, unread []string) bool {
-	slots, unknown := pack.Palette.SlotReport()
+func printThemeSlotsJSON(w io.Writer, audit bundle.SlotAudit, pack *bundle.ThemePack, dir string, unread []string) bool {
+	slots, unknown := audit.Report(*pack.Palette)
 	if unknown == nil {
 		unknown = []bundle.SlotIssue{}
 	}
@@ -285,8 +289,8 @@ func abilities(fields, states []string) string {
 }
 
 // printThemeSlots reports false when the theme uses a name or a file this version does not know.
-func printThemeSlots(w io.Writer, label string, palette bundle.ThemePalette, unread []string) bool {
-	slots, unknown := palette.SlotReport()
+func printThemeSlots(w io.Writer, audit bundle.SlotAudit, label string, palette bundle.ThemePalette, unread []string) bool {
+	slots, unknown := audit.Report(palette)
 	var written, following, optOut, idle []string
 	for _, s := range slots {
 		detail := strings.Join(s.Fields, ", ")

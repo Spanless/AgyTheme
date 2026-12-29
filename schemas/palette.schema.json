@@ -362,8 +362,8 @@
           "description": "Floating notification toasts. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "tooltip": {
-          "$ref": "#/$defs/slot_1",
-          "description": "Compact hover tooltips and telemetry hover cards. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
+          "$ref": "#/$defs/slot_23",
+          "description": "Compact hover tooltips and telemetry hover cards. Supports fill, ink, inkMuted, shadow, radius, pad, frame, ornament."
         }
       }
     },
@@ -373,1691 +373,1691 @@
       "additionalProperties": false,
       "properties": {
         "window.titlebar": {
-          "$ref": "#/$defs/slot_23",
+          "$ref": "#/$defs/slot_24",
           "description": "Supports fill, ink, shadow, radius, ornament."
         },
         "window.statusBar": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component bar."
         },
         "window.terminal": {
-          "$ref": "#/$defs/slot_25",
+          "$ref": "#/$defs/slot_26",
           "description": "Supports fill, ink, shadow, radius, frame with slice, ornament."
         },
         "window.tab": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active. Component tab. Follows sidebar.item."
         },
         "window.breadcrumb": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component textButton."
         },
         "window.appMenu": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component iconButton."
         },
         "window.control": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component iconButton."
         },
         "window.control.minimize": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside window.control. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "window.control.maximize": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside window.control. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "window.control.close": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside window.control. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "sidebar.line": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill. Component line. Follows pane.line."
         },
         "sidebar.panel": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice."
         },
         "sidebar.top": {
-          "$ref": "#/$defs/slot_25",
+          "$ref": "#/$defs/slot_26",
           "description": "Supports fill, ink, shadow, radius, frame with slice, ornament."
         },
         "sidebar.footer": {
-          "$ref": "#/$defs/slot_25",
+          "$ref": "#/$defs/slot_26",
           "description": "Supports fill, ink, shadow, radius, frame with slice, ornament."
         },
         "sidebar.nav": {
-          "$ref": "#/$defs/slot_30",
+          "$ref": "#/$defs/slot_31",
           "description": "Supports fill, ink, shadow, radius, pad, frame with slice."
         },
         "sidebar.list": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice."
         },
         "sidebar.label": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component label."
         },
         "sidebar.newChat": {
-          "$ref": "#/$defs/slot_31",
+          "$ref": "#/$defs/slot_32",
           "description": "Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, active. Component button."
         },
         "sidebar.item": {
-          "$ref": "#/$defs/slot_32",
+          "$ref": "#/$defs/slot_33",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, focus, selected, active. Component row."
         },
         "sidebar.item.nav": {
-          "$ref": "#/$defs/slot_32",
+          "$ref": "#/$defs/slot_33",
           "description": "A narrower place inside sidebar.item. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "sidebar.item.chat": {
-          "$ref": "#/$defs/slot_32",
+          "$ref": "#/$defs/slot_33",
           "description": "A narrower place inside sidebar.item. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "sidebar.item.settings": {
-          "$ref": "#/$defs/slot_32",
+          "$ref": "#/$defs/slot_33",
           "description": "A narrower place inside sidebar.item. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "pane.line": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill. Component line."
         },
         "pane.split": {
-          "$ref": "#/$defs/slot_33",
+          "$ref": "#/$defs/slot_34",
           "description": "Supports fill; states: hover. Component line. Follows pane.line."
         },
         "pane.main": {
-          "$ref": "#/$defs/slot_34",
+          "$ref": "#/$defs/slot_35",
           "description": "Supports ink, shadow, radius, frame, ornament. Component pane."
         },
         "pane.side": {
-          "$ref": "#/$defs/slot_34",
+          "$ref": "#/$defs/slot_35",
           "description": "Supports ink, shadow, radius, frame, ornament. Component pane. Follows pane.main."
         },
         "pane.overview": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament. Component menu. Follows menu.panel."
         },
         "pane.row": {
-          "$ref": "#/$defs/slot_36",
+          "$ref": "#/$defs/slot_37",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, selected, active. Component row. Follows chat.listRow."
         },
         "pane.pageHeader": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice."
         },
         "pane.carouselStage": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill."
         },
         "pane.carouselTile": {
-          "$ref": "#/$defs/slot_37",
+          "$ref": "#/$defs/slot_38",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, selected."
         },
         "pane.diffInsertedLine": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill."
         },
         "pane.diffRemovedLine": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill."
         },
         "pane.diffInsertedText": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill."
         },
         "pane.diffRemovedText": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill."
         },
         "pane.fileHeader": {
-          "$ref": "#/$defs/slot_38",
+          "$ref": "#/$defs/slot_39",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, active. Follows markdown.codeHeader."
         },
         "home.greeting": {
-          "$ref": "#/$defs/slot_39",
+          "$ref": "#/$defs/slot_40",
           "description": "Supports fill, ink, shadow, radius, pad, frame, ornament."
         },
         "composer.box": {
-          "$ref": "#/$defs/slot_40",
+          "$ref": "#/$defs/slot_41",
           "description": "Supports fill, ink, shadow, radius, pad, frame, ornament; states: focus. Component composer."
         },
         "composer.shelf": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice."
         },
         "composer.card": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice. Component menu. Follows menu.panel."
         },
         "composer.control": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component iconButton."
         },
         "composer.control.attach": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside composer.control. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "composer.control.model": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside composer.control. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "composer.control.permissions": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside composer.control. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "composer.control.usage": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside composer.control. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "composer.control.voice": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside composer.control. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "composer.attachment": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice. Component card. Follows chat.card."
         },
         "composer.metrics": {
-          "$ref": "#/$defs/slot_41",
+          "$ref": "#/$defs/slot_42",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, active."
         },
         "composer.send": {
-          "$ref": "#/$defs/slot_31",
+          "$ref": "#/$defs/slot_32",
           "description": "Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, active. Component buttonPrimary."
         },
         "composer.stop": {
-          "$ref": "#/$defs/slot_31",
+          "$ref": "#/$defs/slot_32",
           "description": "Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, active. Component buttonPrimary."
         },
         "composer.metricsTip": {
-          "$ref": "#/$defs/slot_24",
-          "description": "Supports fill, ink, shadow, radius, frame with slice. Component tooltip. Follows control.tooltip."
+          "$ref": "#/$defs/slot_31",
+          "description": "Supports fill, ink, shadow, radius, pad, frame with slice. Component tooltip. Follows control.tooltip."
         },
         "chat.cardLine": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill. Component line. Follows pane.line."
         },
         "chat.userBubble": {
-          "$ref": "#/$defs/slot_39",
+          "$ref": "#/$defs/slot_40",
           "description": "Supports fill, ink, shadow, radius, pad, frame, ornament."
         },
         "chat.card": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament. Component card."
         },
         "chat.card.artifact": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside chat.card. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "chat.card.changes": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside chat.card. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "chat.card.plan": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside chat.card. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "chat.banner": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice. Component notice. Follows chat.notice."
         },
         "chat.listRow": {
-          "$ref": "#/$defs/slot_42",
+          "$ref": "#/$defs/slot_43",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, active. Component row. Follows chat.toolStep."
         },
         "chat.avatar": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice."
         },
         "chat.avatar.account": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside chat.avatar. Supports fill, ink, shadow, radius, frame with slice."
         },
         "chat.toolStep": {
-          "$ref": "#/$defs/slot_42",
+          "$ref": "#/$defs/slot_43",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, active. Component row."
         },
         "chat.toolStep.summary": {
-          "$ref": "#/$defs/slot_42",
+          "$ref": "#/$defs/slot_43",
           "description": "A narrower place inside chat.toolStep. Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "chat.timeLabel": {
-          "$ref": "#/$defs/slot_25",
+          "$ref": "#/$defs/slot_26",
           "description": "Supports fill, ink, shadow, radius, frame with slice, ornament. Component label."
         },
         "chat.scrollBottom": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component button. Follows control.button."
         },
         "chat.notice": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament. Component notice. Follows chat.card."
         },
         "chat.turnMark": {
-          "$ref": "#/$defs/slot_37",
+          "$ref": "#/$defs/slot_38",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, selected."
         },
         "chat.selectionBar": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component menu. Follows menu.panel."
         },
         "request.card": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament. Component composer. Follows composer.box."
         },
         "request.option": {
-          "$ref": "#/$defs/slot_42",
-          "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, active. Component row."
+          "$ref": "#/$defs/slot_37",
+          "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, selected, active. Component row."
         },
         "request.option.allow": {
-          "$ref": "#/$defs/slot_42",
-          "description": "A narrower place inside request.option. Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, active."
+          "$ref": "#/$defs/slot_37",
+          "description": "A narrower place inside request.option. Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "request.option.deny": {
-          "$ref": "#/$defs/slot_42",
-          "description": "A narrower place inside request.option. Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, active."
+          "$ref": "#/$defs/slot_37",
+          "description": "A narrower place inside request.option. Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "request.option.answer": {
-          "$ref": "#/$defs/slot_42",
-          "description": "A narrower place inside request.option. Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, active."
+          "$ref": "#/$defs/slot_37",
+          "description": "A narrower place inside request.option. Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "request.approve": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component buttonPrimary."
         },
         "request.reject": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component button."
         },
         "markdown.heading1": {
-          "$ref": "#/$defs/slot_43",
+          "$ref": "#/$defs/slot_44",
           "description": "Supports fill, ink, shadow, radius, pad, frame with slice, ornament. Component heading."
         },
         "markdown.heading2": {
-          "$ref": "#/$defs/slot_43",
+          "$ref": "#/$defs/slot_44",
           "description": "Supports fill, ink, shadow, radius, pad, frame with slice, ornament. Component heading."
         },
         "markdown.heading3": {
-          "$ref": "#/$defs/slot_43",
+          "$ref": "#/$defs/slot_44",
           "description": "Supports fill, ink, shadow, radius, pad, frame with slice, ornament. Component heading."
         },
         "markdown.quote": {
-          "$ref": "#/$defs/slot_39",
+          "$ref": "#/$defs/slot_40",
           "description": "Supports fill, ink, shadow, radius, pad, frame, ornament."
         },
         "markdown.divider": {
-          "$ref": "#/$defs/slot_44",
+          "$ref": "#/$defs/slot_45",
           "description": "Supports fill, ornament. Component line. Follows pane.line."
         },
         "markdown.codeBlock": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice."
         },
         "markdown.inlineCode": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice."
         },
         "markdown.image": {
-          "$ref": "#/$defs/slot_45",
+          "$ref": "#/$defs/slot_46",
           "description": "Supports ink, shadow, radius."
         },
         "markdown.codeHeader": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice."
         },
         "markdown.link": {
-          "$ref": "#/$defs/slot_46",
+          "$ref": "#/$defs/slot_47",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover."
         },
         "markdown.listMarker": {
-          "$ref": "#/$defs/slot_45",
+          "$ref": "#/$defs/slot_46",
           "description": "Supports ink, shadow, radius."
         },
         "markdown.table": {
-          "$ref": "#/$defs/slot_25",
+          "$ref": "#/$defs/slot_26",
           "description": "Supports fill, ink, shadow, radius, frame with slice, ornament."
         },
         "markdown.tableHead": {
-          "$ref": "#/$defs/slot_47",
+          "$ref": "#/$defs/slot_48",
           "description": "Supports fill, ink, shadow, radius."
         },
         "markdown.tableRow": {
-          "$ref": "#/$defs/slot_48",
+          "$ref": "#/$defs/slot_49",
           "description": "Supports fill, ink, shadow, radius; states: hover."
         },
         "markdown.tableRow.even": {
-          "$ref": "#/$defs/slot_48",
+          "$ref": "#/$defs/slot_49",
           "description": "A narrower place inside markdown.tableRow. Supports fill, ink, shadow, radius; states: hover."
         },
         "markdown.tableLine": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill. Component rowLine."
         },
         "menu.line": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill. Component line. Follows pane.line."
         },
         "menu.panel": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice. Component menu."
         },
         "menu.panel.model": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "A narrower place inside menu.panel. Supports fill, ink, inkMuted, shadow, radius, frame with slice."
         },
         "menu.panel.mention": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "A narrower place inside menu.panel. Supports fill, ink, inkMuted, shadow, radius, frame with slice."
         },
         "menu.panel.quickPick": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "A narrower place inside menu.panel. Supports fill, ink, inkMuted, shadow, radius, frame with slice."
         },
         "menu.item": {
-          "$ref": "#/$defs/slot_36",
+          "$ref": "#/$defs/slot_37",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, selected, active. Component row."
         },
         "menu.item.model": {
-          "$ref": "#/$defs/slot_36",
+          "$ref": "#/$defs/slot_37",
           "description": "A narrower place inside menu.item. Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "menu.item.quickPick": {
-          "$ref": "#/$defs/slot_36",
+          "$ref": "#/$defs/slot_37",
           "description": "A narrower place inside menu.item. Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "menu.item.danger": {
-          "$ref": "#/$defs/slot_36",
+          "$ref": "#/$defs/slot_37",
           "description": "A narrower place inside menu.item. Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "menu.label": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component label."
         },
         "dialog.backdrop": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill."
         },
         "dialog.quotaRing": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice."
         },
         "dialog.line": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill. Component line. Follows pane.line."
         },
         "dialog.panel": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament. Component dialog."
         },
         "dialog.panel.settings": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside dialog.panel. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "dialog.nav": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice. Follows sidebar.panel."
         },
         "dialog.navDivider": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill."
         },
         "dialog.navItem": {
-          "$ref": "#/$defs/slot_36",
+          "$ref": "#/$defs/slot_37",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, selected, active. Component row. Follows sidebar.item."
         },
         "dialog.card": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament. Component card. Follows chat.card."
         },
         "dialog.card.settings": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside dialog.card. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "control.tooltip": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component tooltip. Follows menu.panel."
         },
         "control.toast": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice. Component toast. Follows menu.panel."
         },
         "control.button": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component button."
         },
         "control.button.titlebar": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.button. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.button.sidebar": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.button. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.button.terminal": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.button. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.button.chat": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.button. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.button.side": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.button. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.button.request": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.button. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.button.menu": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.button. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.button.dialog": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.button. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.button.settings": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.button. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonPrimary": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component buttonPrimary. Follows composer.send."
         },
         "control.buttonPrimary.titlebar": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonPrimary. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonPrimary.sidebar": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonPrimary. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonPrimary.terminal": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonPrimary. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonPrimary.chat": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonPrimary. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonPrimary.side": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonPrimary. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonPrimary.request": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonPrimary. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonPrimary.menu": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonPrimary. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonPrimary.dialog": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonPrimary. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonPrimary.settings": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonPrimary. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.iconButton": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component iconButton."
         },
         "control.iconButton.titlebar": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.iconButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.iconButton.sidebar": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.iconButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.iconButton.terminal": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.iconButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.iconButton.chat": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.iconButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.iconButton.side": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.iconButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.iconButton.request": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.iconButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.iconButton.menu": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.iconButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.iconButton.dialog": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.iconButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.iconButton.settings": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.iconButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.iconButton.close": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.iconButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonOutline": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component button."
         },
         "control.buttonOutline.titlebar": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonOutline. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonOutline.sidebar": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonOutline. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonOutline.terminal": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonOutline. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonOutline.chat": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonOutline. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonOutline.side": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonOutline. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonOutline.request": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonOutline. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonOutline.menu": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonOutline. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonOutline.dialog": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonOutline. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonOutline.settings": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonOutline. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonDanger": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component buttonDanger."
         },
         "control.buttonDanger.chat": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonDanger. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonDanger.side": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonDanger. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonDanger.menu": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonDanger. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonDanger.dialog": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonDanger. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.buttonDanger.settings": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.buttonDanger. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.textButton": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component textButton."
         },
         "control.textButton.titlebar": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.textButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.textButton.sidebar": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.textButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.textButton.terminal": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.textButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.textButton.chat": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.textButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.textButton.side": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.textButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.textButton.request": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.textButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.textButton.menu": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.textButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.textButton.dialog": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.textButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.textButton.settings": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.textButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.pill": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component tag. Follows control.button."
         },
         "control.pill.chat": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.pill. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.pill.side": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.pill. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.pill.menu": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.pill. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.pill.dialog": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.pill. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.pill.settings": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside control.pill. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "control.tag": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component tag."
         },
         "control.tag.sidebar": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside control.tag. Supports fill, ink, shadow, radius, frame with slice."
         },
         "control.tag.chat": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside control.tag. Supports fill, ink, shadow, radius, frame with slice."
         },
         "control.tag.side": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside control.tag. Supports fill, ink, shadow, radius, frame with slice."
         },
         "control.tag.menu": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside control.tag. Supports fill, ink, shadow, radius, frame with slice."
         },
         "control.tag.dialog": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside control.tag. Supports fill, ink, shadow, radius, frame with slice."
         },
         "control.tag.settings": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside control.tag. Supports fill, ink, shadow, radius, frame with slice."
         },
         "control.keycap": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice."
         },
         "control.segment": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component segment."
         },
         "control.segment.chat": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside control.segment. Supports fill, ink, shadow, radius, frame with slice."
         },
         "control.segment.side": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside control.segment. Supports fill, ink, shadow, radius, frame with slice."
         },
         "control.segment.menu": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside control.segment. Supports fill, ink, shadow, radius, frame with slice."
         },
         "control.segment.dialog": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside control.segment. Supports fill, ink, shadow, radius, frame with slice."
         },
         "control.segment.settings": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside control.segment. Supports fill, ink, shadow, radius, frame with slice."
         },
         "control.segmentItem": {
-          "$ref": "#/$defs/slot_49",
+          "$ref": "#/$defs/slot_50",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, selected, active. Component segmentItem."
         },
         "control.segmentItem.chat": {
-          "$ref": "#/$defs/slot_49",
+          "$ref": "#/$defs/slot_50",
           "description": "A narrower place inside control.segmentItem. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "control.segmentItem.side": {
-          "$ref": "#/$defs/slot_49",
+          "$ref": "#/$defs/slot_50",
           "description": "A narrower place inside control.segmentItem. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "control.segmentItem.menu": {
-          "$ref": "#/$defs/slot_49",
+          "$ref": "#/$defs/slot_50",
           "description": "A narrower place inside control.segmentItem. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "control.segmentItem.dialog": {
-          "$ref": "#/$defs/slot_49",
+          "$ref": "#/$defs/slot_50",
           "description": "A narrower place inside control.segmentItem. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "control.segmentItem.settings": {
-          "$ref": "#/$defs/slot_49",
+          "$ref": "#/$defs/slot_50",
           "description": "A narrower place inside control.segmentItem. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "control.environmentBorder": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill."
         },
         "control.choice": {
-          "$ref": "#/$defs/slot_32",
+          "$ref": "#/$defs/slot_33",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, focus, selected, active. Component tile. Follows chat.card."
         },
         "control.choice.chat": {
-          "$ref": "#/$defs/slot_32",
+          "$ref": "#/$defs/slot_33",
           "description": "A narrower place inside control.choice. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "control.choice.side": {
-          "$ref": "#/$defs/slot_32",
+          "$ref": "#/$defs/slot_33",
           "description": "A narrower place inside control.choice. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "control.choice.menu": {
-          "$ref": "#/$defs/slot_32",
+          "$ref": "#/$defs/slot_33",
           "description": "A narrower place inside control.choice. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "control.choice.dialog": {
-          "$ref": "#/$defs/slot_32",
+          "$ref": "#/$defs/slot_33",
           "description": "A narrower place inside control.choice. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "control.choice.settings": {
-          "$ref": "#/$defs/slot_32",
+          "$ref": "#/$defs/slot_33",
           "description": "A narrower place inside control.choice. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "control.switch": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: selected. Component switch."
         },
         "control.switch.chat": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.switch. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.switch.side": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.switch. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.switch.menu": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.switch. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.switch.dialog": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.switch. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.switch.settings": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.switch. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.switchThumb": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: selected. Component switchThumb."
         },
         "control.switchThumb.chat": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.switchThumb. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.switchThumb.side": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.switchThumb. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.switchThumb.menu": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.switchThumb. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.switchThumb.dialog": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.switchThumb. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.switchThumb.settings": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.switchThumb. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.checkbox": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.checkbox.chat": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.checkbox. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.checkbox.side": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.checkbox. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.checkbox.menu": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.checkbox. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.checkbox.dialog": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.checkbox. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.checkbox.settings": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside control.checkbox. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "control.slider": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component slider."
         },
         "control.sliderThumb": {
-          "$ref": "#/$defs/slot_47",
+          "$ref": "#/$defs/slot_48",
           "description": "Supports fill, ink, shadow, radius. Component sliderThumb."
         },
         "control.progress": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component progress."
         },
         "control.progressBar": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component progressBar."
         },
         "control.spinner": {
-          "$ref": "#/$defs/slot_45",
+          "$ref": "#/$defs/slot_46",
           "description": "Supports ink, shadow, radius."
         },
         "control.scrollbar": {
-          "$ref": "#/$defs/slot_48",
+          "$ref": "#/$defs/slot_49",
           "description": "Supports fill, ink, shadow, radius; states: hover. Component scrollbar."
         },
         "control.selection": {
-          "$ref": "#/$defs/slot_47",
+          "$ref": "#/$defs/slot_48",
           "description": "Supports fill, ink, shadow, radius. Component selection."
         },
         "control.field": {
-          "$ref": "#/$defs/slot_51",
+          "$ref": "#/$defs/slot_52",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: focus. Component field."
         },
         "control.field.chat": {
-          "$ref": "#/$defs/slot_51",
+          "$ref": "#/$defs/slot_52",
           "description": "A narrower place inside control.field. Supports fill, ink, shadow, radius, frame with slice; states: focus."
         },
         "control.field.side": {
-          "$ref": "#/$defs/slot_51",
+          "$ref": "#/$defs/slot_52",
           "description": "A narrower place inside control.field. Supports fill, ink, shadow, radius, frame with slice; states: focus."
         },
         "control.field.menu": {
-          "$ref": "#/$defs/slot_51",
+          "$ref": "#/$defs/slot_52",
           "description": "A narrower place inside control.field. Supports fill, ink, shadow, radius, frame with slice; states: focus."
         },
         "control.field.dialog": {
-          "$ref": "#/$defs/slot_51",
+          "$ref": "#/$defs/slot_52",
           "description": "A narrower place inside control.field. Supports fill, ink, shadow, radius, frame with slice; states: focus."
         },
         "control.field.settings": {
-          "$ref": "#/$defs/slot_51",
+          "$ref": "#/$defs/slot_52",
           "description": "A narrower place inside control.field. Supports fill, ink, shadow, radius, frame with slice; states: focus."
         },
         "dock.page": {
-          "$ref": "#/$defs/slot_52",
+          "$ref": "#/$defs/slot_53",
           "description": "Supports fill, ink, inkMuted, shadow, radius, ornament. Component page."
         },
         "dock.card": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice. Component card."
         },
         "dock.card.context": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "A narrower place inside dock.card. Supports fill, ink, inkMuted, shadow, radius, frame with slice."
         },
         "dock.card.timeline": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "A narrower place inside dock.card. Supports fill, ink, inkMuted, shadow, radius, frame with slice."
         },
         "dock.card.totals": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "A narrower place inside dock.card. Supports fill, ink, inkMuted, shadow, radius, frame with slice."
         },
         "dock.header": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice. Component bar."
         },
         "dock.bar": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component progress."
         },
         "dock.bar.context": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside dock.bar. Supports fill, ink, shadow, radius, frame with slice."
         },
         "dock.bar.tooltip": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside dock.bar. Supports fill, ink, shadow, radius, frame with slice."
         },
         "dock.context": {
-          "$ref": "#/$defs/slot_53",
+          "$ref": "#/$defs/slot_54",
           "description": "Supports fill, opacity."
         },
         "dock.context.msg": {
-          "$ref": "#/$defs/slot_53",
+          "$ref": "#/$defs/slot_54",
           "description": "A narrower place inside dock.context. Supports fill, opacity."
         },
         "dock.context.tools": {
-          "$ref": "#/$defs/slot_53",
+          "$ref": "#/$defs/slot_54",
           "description": "A narrower place inside dock.context. Supports fill, opacity."
         },
         "dock.context.sys": {
-          "$ref": "#/$defs/slot_53",
+          "$ref": "#/$defs/slot_54",
           "description": "A narrower place inside dock.context. Supports fill, opacity."
         },
         "dock.context.mcp": {
-          "$ref": "#/$defs/slot_53",
+          "$ref": "#/$defs/slot_54",
           "description": "A narrower place inside dock.context. Supports fill, opacity."
         },
         "dock.context.cfg": {
-          "$ref": "#/$defs/slot_53",
+          "$ref": "#/$defs/slot_54",
           "description": "A narrower place inside dock.context. Supports fill, opacity."
         },
         "dock.chartLine": {
-          "$ref": "#/$defs/slot_54",
+          "$ref": "#/$defs/slot_55",
           "description": "Supports ink, opacity."
         },
         "dock.chartArea": {
-          "$ref": "#/$defs/slot_55",
+          "$ref": "#/$defs/slot_56",
           "description": "Supports fill, opacity, mask."
         },
         "dock.row": {
-          "$ref": "#/$defs/slot_36",
+          "$ref": "#/$defs/slot_37",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, selected, active. Component row."
         },
         "dock.row.category": {
-          "$ref": "#/$defs/slot_36",
+          "$ref": "#/$defs/slot_37",
           "description": "A narrower place inside dock.row. Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "dock.row.flow": {
-          "$ref": "#/$defs/slot_36",
+          "$ref": "#/$defs/slot_37",
           "description": "A narrower place inside dock.row. Supports fill, ink, inkMuted, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "dock.segment": {
-          "$ref": "#/$defs/slot_56",
+          "$ref": "#/$defs/slot_57",
           "description": "Supports fill, ink, shadow, radius, frame with slice, slide. Component segment."
         },
         "dock.segment.timeline": {
-          "$ref": "#/$defs/slot_56",
+          "$ref": "#/$defs/slot_57",
           "description": "A narrower place inside dock.segment. Supports fill, ink, shadow, radius, frame with slice, slide."
         },
         "dock.segment.totals": {
-          "$ref": "#/$defs/slot_56",
+          "$ref": "#/$defs/slot_57",
           "description": "A narrower place inside dock.segment. Supports fill, ink, shadow, radius, frame with slice, slide."
         },
         "dock.segmentItem": {
-          "$ref": "#/$defs/slot_49",
+          "$ref": "#/$defs/slot_50",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, selected, active. Component segmentItem."
         },
         "dock.segmentItem.timeline": {
-          "$ref": "#/$defs/slot_49",
+          "$ref": "#/$defs/slot_50",
           "description": "A narrower place inside dock.segmentItem. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "dock.segmentItem.totals": {
-          "$ref": "#/$defs/slot_49",
+          "$ref": "#/$defs/slot_50",
           "description": "A narrower place inside dock.segmentItem. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, selected, active."
         },
         "dock.turn": {
-          "$ref": "#/$defs/slot_37",
+          "$ref": "#/$defs/slot_38",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, selected. Component segmentItem."
         },
         "dock.scrollbar": {
-          "$ref": "#/$defs/slot_46",
+          "$ref": "#/$defs/slot_47",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover. Component scrollbar."
         },
         "dock.tile": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component tile."
         },
         "dock.button": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component button."
         },
         "dock.tag": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice. Component tag."
         },
         "dock.tag.good": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "A narrower place inside dock.tag. Supports fill, ink, inkMuted, shadow, radius, frame with slice."
         },
         "dock.tag.warn": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "A narrower place inside dock.tag. Supports fill, ink, inkMuted, shadow, radius, frame with slice."
         },
         "dock.selection": {
-          "$ref": "#/$defs/slot_47",
+          "$ref": "#/$defs/slot_48",
           "description": "Supports fill, ink, shadow, radius. Component selection."
         },
         "dock.tooltip": {
-          "$ref": "#/$defs/slot_29",
+          "$ref": "#/$defs/slot_30",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame with slice. Component tooltip."
         },
         "studio.page": {
-          "$ref": "#/$defs/slot_52",
+          "$ref": "#/$defs/slot_53",
           "description": "Supports fill, ink, inkMuted, shadow, radius, ornament. Component page."
         },
         "studio.topbar": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament. Component bar."
         },
         "studio.tabs": {
-          "$ref": "#/$defs/slot_57",
+          "$ref": "#/$defs/slot_58",
           "description": "Supports fill, ink, shadow, radius, frame, ornament, slide. Component segment."
         },
         "studio.tab": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active. Component tab."
         },
         "studio.tab.gallery": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.tab. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.tab.stats": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.tab. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.tab.settings": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.tab. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.tab.changelog": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.tab. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.segment": {
-          "$ref": "#/$defs/slot_57",
+          "$ref": "#/$defs/slot_58",
           "description": "Supports fill, ink, shadow, radius, frame, ornament, slide. Component segment."
         },
         "studio.segment.statusBar": {
-          "$ref": "#/$defs/slot_57",
+          "$ref": "#/$defs/slot_58",
           "description": "A narrower place inside studio.segment. Supports fill, ink, shadow, radius, frame, ornament, slide."
         },
         "studio.segment.cacheMode": {
-          "$ref": "#/$defs/slot_57",
+          "$ref": "#/$defs/slot_58",
           "description": "A narrower place inside studio.segment. Supports fill, ink, shadow, radius, frame, ornament, slide."
         },
         "studio.segment.backdrop": {
-          "$ref": "#/$defs/slot_57",
+          "$ref": "#/$defs/slot_58",
           "description": "A narrower place inside studio.segment. Supports fill, ink, shadow, radius, frame, ornament, slide."
         },
         "studio.segment.resolution": {
-          "$ref": "#/$defs/slot_57",
+          "$ref": "#/$defs/slot_58",
           "description": "A narrower place inside studio.segment. Supports fill, ink, shadow, radius, frame, ornament, slide."
         },
         "studio.segment.quality": {
-          "$ref": "#/$defs/slot_57",
+          "$ref": "#/$defs/slot_58",
           "description": "A narrower place inside studio.segment. Supports fill, ink, shadow, radius, frame, ornament, slide."
         },
         "studio.segment.statsPeriod": {
-          "$ref": "#/$defs/slot_57",
+          "$ref": "#/$defs/slot_58",
           "description": "A narrower place inside studio.segment. Supports fill, ink, shadow, radius, frame, ornament, slide."
         },
         "studio.segment.statsView": {
-          "$ref": "#/$defs/slot_57",
+          "$ref": "#/$defs/slot_58",
           "description": "A narrower place inside studio.segment. Supports fill, ink, shadow, radius, frame, ornament, slide."
         },
         "studio.segmentItem": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active. Component segmentItem."
         },
         "studio.segmentItem.statusBar": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.segmentItem. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.segmentItem.cacheMode": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.segmentItem. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.segmentItem.backdrop": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.segmentItem. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.segmentItem.resolution": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.segmentItem. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.segmentItem.quality": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.segmentItem. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.segmentItem.statsPeriod": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.segmentItem. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.segmentItem.statsView": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.segmentItem. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.card": {
-          "$ref": "#/$defs/slot_58",
+          "$ref": "#/$defs/slot_59",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: selected. Component card."
         },
         "studio.card.power": {
-          "$ref": "#/$defs/slot_58",
+          "$ref": "#/$defs/slot_59",
           "description": "A narrower place inside studio.card. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: selected."
         },
         "studio.card.theme": {
-          "$ref": "#/$defs/slot_58",
+          "$ref": "#/$defs/slot_59",
           "description": "A narrower place inside studio.card. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: selected."
         },
         "studio.card.display": {
-          "$ref": "#/$defs/slot_58",
+          "$ref": "#/$defs/slot_59",
           "description": "A narrower place inside studio.card. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: selected."
         },
         "studio.card.modules": {
-          "$ref": "#/$defs/slot_58",
+          "$ref": "#/$defs/slot_59",
           "description": "A narrower place inside studio.card. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: selected."
         },
         "studio.card.system": {
-          "$ref": "#/$defs/slot_58",
+          "$ref": "#/$defs/slot_59",
           "description": "A narrower place inside studio.card. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: selected."
         },
         "studio.card.summary": {
-          "$ref": "#/$defs/slot_58",
+          "$ref": "#/$defs/slot_59",
           "description": "A narrower place inside studio.card. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: selected."
         },
         "studio.card.models": {
-          "$ref": "#/$defs/slot_58",
+          "$ref": "#/$defs/slot_59",
           "description": "A narrower place inside studio.card. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: selected."
         },
         "studio.card.trend": {
-          "$ref": "#/$defs/slot_58",
+          "$ref": "#/$defs/slot_59",
           "description": "A narrower place inside studio.card. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: selected."
         },
         "studio.card.calendar": {
-          "$ref": "#/$defs/slot_58",
+          "$ref": "#/$defs/slot_59",
           "description": "A narrower place inside studio.card. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: selected."
         },
         "studio.card.release": {
-          "$ref": "#/$defs/slot_58",
+          "$ref": "#/$defs/slot_59",
           "description": "A narrower place inside studio.card. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: selected."
         },
         "studio.themeCard": {
-          "$ref": "#/$defs/slot_59",
+          "$ref": "#/$defs/slot_60",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, selected. Component card. Follows studio.card."
         },
         "studio.themeCard.store": {
-          "$ref": "#/$defs/slot_59",
+          "$ref": "#/$defs/slot_60",
           "description": "A narrower place inside studio.themeCard. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, selected."
         },
         "studio.thumb": {
-          "$ref": "#/$defs/slot_60",
+          "$ref": "#/$defs/slot_61",
           "description": "Supports ink, shadow, radius, frame; states: hover, selected."
         },
         "studio.row": {
-          "$ref": "#/$defs/slot_61",
+          "$ref": "#/$defs/slot_62",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, focus, active. Component row."
         },
         "studio.row.setting": {
-          "$ref": "#/$defs/slot_61",
+          "$ref": "#/$defs/slot_62",
           "description": "A narrower place inside studio.row. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, focus, active."
         },
         "studio.row.model": {
-          "$ref": "#/$defs/slot_61",
+          "$ref": "#/$defs/slot_62",
           "description": "A narrower place inside studio.row. Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, focus, active."
         },
         "studio.tile": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament. Component tile."
         },
         "studio.tile.chartTotal": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside studio.tile. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "studio.tile.guide": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside studio.tile. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "studio.tile.guideFile": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside studio.tile. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "studio.tile.guideStep": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside studio.tile. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "studio.tile.updateProgress": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside studio.tile. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "studio.notice": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament. Component notice."
         },
         "studio.notice.store": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside studio.notice. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "studio.progress": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component progress."
         },
         "studio.progress.model": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside studio.progress. Supports fill, ink, shadow, radius, frame with slice."
         },
         "studio.progress.composition": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside studio.progress. Supports fill, ink, shadow, radius, frame with slice."
         },
         "studio.progress.tooltip": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside studio.progress. Supports fill, ink, shadow, radius, frame with slice."
         },
         "studio.progress.update": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "A narrower place inside studio.progress. Supports fill, ink, shadow, radius, frame with slice."
         },
         "studio.progressBar": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component progressBar."
         },
         "studio.kpis": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "studio.kpi": {
-          "$ref": "#/$defs/slot_32",
+          "$ref": "#/$defs/slot_33",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament; states: hover, focus, selected, active. Component row."
         },
         "studio.button": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active. Component button."
         },
         "studio.button.topVersion": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.topCheck": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.checkUpdate": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.themesDir": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.configDir": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.copyFlag": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.storeRefresh": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.themeUpdate": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.themeUninstall": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.statsRange": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.rangePreset": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.rangeReset": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.statsRefresh": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.clearRetained": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.zoomReset": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.changelogRefresh": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.button.updateLater": {
-          "$ref": "#/$defs/slot_26",
+          "$ref": "#/$defs/slot_27",
           "description": "A narrower place inside studio.button. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, selected, active."
         },
         "studio.updateButton": {
-          "$ref": "#/$defs/slot_31",
+          "$ref": "#/$defs/slot_32",
           "description": "Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, active. Component button."
         },
         "studio.buttonPrimary": {
-          "$ref": "#/$defs/slot_31",
+          "$ref": "#/$defs/slot_32",
           "description": "Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, active. Component buttonPrimary."
         },
         "studio.buttonPrimary.checkUpdate": {
-          "$ref": "#/$defs/slot_31",
+          "$ref": "#/$defs/slot_32",
           "description": "A narrower place inside studio.buttonPrimary. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, active."
         },
         "studio.buttonPrimary.createShortcut": {
-          "$ref": "#/$defs/slot_31",
+          "$ref": "#/$defs/slot_32",
           "description": "A narrower place inside studio.buttonPrimary. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, active."
         },
         "studio.buttonPrimary.revealShortcut": {
-          "$ref": "#/$defs/slot_31",
+          "$ref": "#/$defs/slot_32",
           "description": "A narrower place inside studio.buttonPrimary. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, active."
         },
         "studio.buttonPrimary.install": {
-          "$ref": "#/$defs/slot_31",
+          "$ref": "#/$defs/slot_32",
           "description": "A narrower place inside studio.buttonPrimary. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, active."
         },
         "studio.buttonPrimary.rangeApply": {
-          "$ref": "#/$defs/slot_31",
+          "$ref": "#/$defs/slot_32",
           "description": "A narrower place inside studio.buttonPrimary. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, active."
         },
         "studio.buttonPrimary.applyUpdate": {
-          "$ref": "#/$defs/slot_31",
+          "$ref": "#/$defs/slot_32",
           "description": "A narrower place inside studio.buttonPrimary. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, active."
         },
         "studio.buttonPrimary.updateNow": {
-          "$ref": "#/$defs/slot_31",
+          "$ref": "#/$defs/slot_32",
           "description": "A narrower place inside studio.buttonPrimary. Supports fill, ink, shadow, radius, frame, ornament; states: hover, focus, active."
         },
         "studio.textButton": {
-          "$ref": "#/$defs/slot_62",
+          "$ref": "#/$defs/slot_63",
           "description": "Supports fill, ink, shadow, radius, frame; states: hover, focus, active. Component textButton."
         },
         "studio.textButton.openSettings": {
-          "$ref": "#/$defs/slot_62",
+          "$ref": "#/$defs/slot_63",
           "description": "A narrower place inside studio.textButton. Supports fill, ink, shadow, radius, frame; states: hover, focus, active."
         },
         "studio.textButton.openThemesDir": {
-          "$ref": "#/$defs/slot_62",
+          "$ref": "#/$defs/slot_63",
           "description": "A narrower place inside studio.textButton. Supports fill, ink, shadow, radius, frame; states: hover, focus, active."
         },
         "studio.textButton.enableCustomJs": {
-          "$ref": "#/$defs/slot_62",
+          "$ref": "#/$defs/slot_63",
           "description": "A narrower place inside studio.textButton. Supports fill, ink, shadow, radius, frame; states: hover, focus, active."
         },
         "studio.textButton.removeTheme": {
-          "$ref": "#/$defs/slot_62",
+          "$ref": "#/$defs/slot_63",
           "description": "A narrower place inside studio.textButton. Supports fill, ink, shadow, radius, frame; states: hover, focus, active."
         },
         "studio.textButton.shortcutGuide": {
-          "$ref": "#/$defs/slot_62",
+          "$ref": "#/$defs/slot_63",
           "description": "A narrower place inside studio.textButton. Supports fill, ink, shadow, radius, frame; states: hover, focus, active."
         },
         "studio.textButton.revealLauncher": {
-          "$ref": "#/$defs/slot_62",
+          "$ref": "#/$defs/slot_63",
           "description": "A narrower place inside studio.textButton. Supports fill, ink, shadow, radius, frame; states: hover, focus, active."
         },
         "studio.textButton.closeGuide": {
-          "$ref": "#/$defs/slot_62",
+          "$ref": "#/$defs/slot_63",
           "description": "A narrower place inside studio.textButton. Supports fill, ink, shadow, radius, frame; states: hover, focus, active."
         },
         "studio.textButton.resetTheme": {
-          "$ref": "#/$defs/slot_62",
+          "$ref": "#/$defs/slot_63",
           "description": "A narrower place inside studio.textButton. Supports fill, ink, shadow, radius, frame; states: hover, focus, active."
         },
         "studio.textButton.rollback": {
-          "$ref": "#/$defs/slot_62",
+          "$ref": "#/$defs/slot_63",
           "description": "A narrower place inside studio.textButton. Supports fill, ink, shadow, radius, frame; states: hover, focus, active."
         },
         "studio.textButton.recheck": {
-          "$ref": "#/$defs/slot_62",
+          "$ref": "#/$defs/slot_63",
           "description": "A narrower place inside studio.textButton. Supports fill, ink, shadow, radius, frame; states: hover, focus, active."
         },
         "studio.textButton.retry": {
-          "$ref": "#/$defs/slot_62",
+          "$ref": "#/$defs/slot_63",
           "description": "A narrower place inside studio.textButton. Supports fill, ink, shadow, radius, frame; states: hover, focus, active."
         },
         "studio.textButton.legend": {
-          "$ref": "#/$defs/slot_62",
+          "$ref": "#/$defs/slot_63",
           "description": "A narrower place inside studio.textButton. Supports fill, ink, shadow, radius, frame; states: hover, focus, active."
         },
         "studio.textButton.allReleases": {
-          "$ref": "#/$defs/slot_62",
+          "$ref": "#/$defs/slot_63",
           "description": "A narrower place inside studio.textButton. Supports fill, ink, shadow, radius, frame; states: hover, focus, active."
         },
         "studio.iconButton": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active. Component iconButton."
         },
         "studio.iconButton.hint": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside studio.iconButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "studio.iconButton.closeDialog": {
-          "$ref": "#/$defs/slot_27",
+          "$ref": "#/$defs/slot_28",
           "description": "A narrower place inside studio.iconButton. Supports fill, ink, shadow, radius, frame with slice; states: hover, focus, active."
         },
         "studio.switch": {
-          "$ref": "#/$defs/slot_63",
+          "$ref": "#/$defs/slot_64",
           "description": "Supports fill, ink, shadow, radius, frame; states: selected. Component switch."
         },
         "studio.switch.power": {
-          "$ref": "#/$defs/slot_63",
+          "$ref": "#/$defs/slot_64",
           "description": "A narrower place inside studio.switch. Supports fill, ink, shadow, radius, frame; states: selected."
         },
         "studio.switch.theme": {
-          "$ref": "#/$defs/slot_63",
+          "$ref": "#/$defs/slot_64",
           "description": "A narrower place inside studio.switch. Supports fill, ink, shadow, radius, frame; states: selected."
         },
         "studio.switch.modules": {
-          "$ref": "#/$defs/slot_63",
+          "$ref": "#/$defs/slot_64",
           "description": "A narrower place inside studio.switch. Supports fill, ink, shadow, radius, frame; states: selected."
         },
         "studio.switch.system": {
-          "$ref": "#/$defs/slot_63",
+          "$ref": "#/$defs/slot_64",
           "description": "A narrower place inside studio.switch. Supports fill, ink, shadow, radius, frame; states: selected."
         },
         "studio.switchThumb": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: selected. Component switchThumb."
         },
         "studio.switchThumb.power": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside studio.switchThumb. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "studio.switchThumb.theme": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside studio.switchThumb. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "studio.switchThumb.modules": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside studio.switchThumb. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "studio.switchThumb.system": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "A narrower place inside studio.switchThumb. Supports fill, ink, shadow, radius, frame with slice; states: selected."
         },
         "studio.slider": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice. Component slider."
         },
         "studio.sliderThumb": {
-          "$ref": "#/$defs/slot_47",
+          "$ref": "#/$defs/slot_48",
           "description": "Supports fill, ink, shadow, radius. Component sliderThumb."
         },
         "studio.tag": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "Supports fill, ink, shadow, radius, frame. Component tag."
         },
         "studio.tag.version": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.tag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.tag.category": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.tag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.tag.meta": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.tag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.tag.status": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.tag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.tag.hitRate": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.tag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.tag.source": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.tag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.tag.queued": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.tag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.tag.apply": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.tag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.tag.preview": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.tag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.tag.delta": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.tag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.tag.code": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.tag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.tag.retained": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.tag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.accentTag": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "Supports fill, ink, shadow, radius, frame. Component tag."
         },
         "studio.accentTag.active": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.accentTag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.accentTag.newVersion": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.accentTag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.accentTag.previewValue": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.accentTag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.accentTag.platform": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.accentTag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.accentTag.step": {
-          "$ref": "#/$defs/slot_64",
+          "$ref": "#/$defs/slot_65",
           "description": "A narrower place inside studio.accentTag. Supports fill, ink, shadow, radius, frame."
         },
         "studio.thumbTag": {
-          "$ref": "#/$defs/slot_50",
+          "$ref": "#/$defs/slot_51",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: selected. Component tag."
         },
         "studio.heading": {
-          "$ref": "#/$defs/slot_43",
+          "$ref": "#/$defs/slot_44",
           "description": "Supports fill, ink, shadow, radius, pad, frame with slice, ornament. Component heading."
         },
         "studio.heading.release": {
-          "$ref": "#/$defs/slot_43",
+          "$ref": "#/$defs/slot_44",
           "description": "A narrower place inside studio.heading. Supports fill, ink, shadow, radius, pad, frame with slice, ornament."
         },
         "studio.heading.section": {
-          "$ref": "#/$defs/slot_43",
+          "$ref": "#/$defs/slot_44",
           "description": "A narrower place inside studio.heading. Supports fill, ink, shadow, radius, pad, frame with slice, ornament."
         },
         "studio.heading.panel": {
-          "$ref": "#/$defs/slot_43",
+          "$ref": "#/$defs/slot_44",
           "description": "A narrower place inside studio.heading. Supports fill, ink, shadow, radius, pad, frame with slice, ornament."
         },
         "studio.heading.theme": {
-          "$ref": "#/$defs/slot_43",
+          "$ref": "#/$defs/slot_44",
           "description": "A narrower place inside studio.heading. Supports fill, ink, shadow, radius, pad, frame with slice, ornament."
         },
         "studio.heading.store": {
-          "$ref": "#/$defs/slot_43",
+          "$ref": "#/$defs/slot_44",
           "description": "A narrower place inside studio.heading. Supports fill, ink, shadow, radius, pad, frame with slice, ornament."
         },
         "studio.field": {
-          "$ref": "#/$defs/slot_51",
+          "$ref": "#/$defs/slot_52",
           "description": "Supports fill, ink, shadow, radius, frame with slice; states: focus. Component field."
         },
         "studio.rowLine": {
-          "$ref": "#/$defs/slot_28",
+          "$ref": "#/$defs/slot_29",
           "description": "Supports fill. Component rowLine."
         },
         "studio.selection": {
-          "$ref": "#/$defs/slot_47",
+          "$ref": "#/$defs/slot_48",
           "description": "Supports fill, ink, shadow, radius. Component selection."
         },
         "studio.heat": {
-          "$ref": "#/$defs/slot_24",
+          "$ref": "#/$defs/slot_25",
           "description": "Supports fill, ink, shadow, radius, frame with slice."
         },
         "studio.heatOn": {
-          "$ref": "#/$defs/slot_47",
+          "$ref": "#/$defs/slot_48",
           "description": "Supports fill, ink, shadow, radius."
         },
         "studio.tooltip": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament. Component tooltip."
         },
         "studio.tooltip.hint": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside studio.tooltip. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "studio.tooltip.chart": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside studio.tooltip. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "studio.tooltip.calendar": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside studio.tooltip. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "studio.tooltip.model": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "A narrower place inside studio.tooltip. Supports fill, ink, inkMuted, shadow, radius, frame, ornament."
         },
         "studio.menu": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament. Component menu. Follows studio.tooltip."
         },
         "studio.dialog": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament. Component dialog. Follows studio.menu."
         },
         "studio.dialogFooter": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament. Component bar."
         },
         "studio.toast": {
-          "$ref": "#/$defs/slot_35",
+          "$ref": "#/$defs/slot_36",
           "description": "Supports fill, ink, inkMuted, shadow, radius, frame, ornament. Component toast. Follows studio.tooltip."
         }
       }
@@ -4037,9 +4037,16 @@
           "type": "string",
           "description": "Text or stroke color."
         },
+        "inkMuted": {
+          "type": "string",
+          "description": "Color of secondary text inside, such as subtitles and times."
+        },
         "shadow": {
           "type": "string",
           "description": "CSS box-shadow value."
+        },
+        "frame": {
+          "$ref": "#/$defs/slotFrame"
         },
         "ornament": {
           "$ref": "#/$defs/slotOrnament"
@@ -4048,9 +4055,10 @@
           "type": "string",
           "description": "CSS border-radius."
         },
-        "inherit": {
-          "type": "boolean",
-          "description": "Set to false to ignore wider levels and start from the palette."
+        "pad": {
+          "type": "string",
+          "pattern": "^(?:0|(?:\\d*\\.)?\\d+(?:px|em|rem))(?: +(?:0|(?:\\d*\\.)?\\d+(?:px|em|rem))){0,3}$",
+          "description": "Extra padding (one to four px, em or rem lengths)."
         }
       }
     },
@@ -4070,8 +4078,8 @@
           "type": "string",
           "description": "CSS box-shadow value."
         },
-        "frame": {
-          "$ref": "#/$defs/slotFrameSliced"
+        "ornament": {
+          "$ref": "#/$defs/slotOrnament"
         },
         "radius": {
           "type": "string",
@@ -4102,6 +4110,35 @@
         "frame": {
           "$ref": "#/$defs/slotFrameSliced"
         },
+        "radius": {
+          "type": "string",
+          "description": "CSS border-radius."
+        },
+        "inherit": {
+          "type": "boolean",
+          "description": "Set to false to ignore wider levels and start from the palette."
+        }
+      }
+    },
+    "slot_26": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fill": {
+          "type": "string",
+          "description": "CSS background value: a color, gradient, image or several layers."
+        },
+        "ink": {
+          "type": "string",
+          "description": "Text or stroke color."
+        },
+        "shadow": {
+          "type": "string",
+          "description": "CSS box-shadow value."
+        },
+        "frame": {
+          "$ref": "#/$defs/slotFrameSliced"
+        },
         "ornament": {
           "$ref": "#/$defs/slotOrnament"
         },
@@ -4115,7 +4152,7 @@
         }
       }
     },
-    "slot_26": {
+    "slot_27": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4160,7 +4197,7 @@
         }
       }
     },
-    "slot_27": {
+    "slot_28": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4199,7 +4236,7 @@
         }
       }
     },
-    "slot_28": {
+    "slot_29": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4213,7 +4250,7 @@
         }
       }
     },
-    "slot_29": {
+    "slot_30": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4246,7 +4283,7 @@
         }
       }
     },
-    "slot_30": {
+    "slot_31": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4280,7 +4317,7 @@
         }
       }
     },
-    "slot_31": {
+    "slot_32": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4322,7 +4359,7 @@
         }
       }
     },
-    "slot_32": {
+    "slot_33": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4371,7 +4408,7 @@
         }
       }
     },
-    "slot_33": {
+    "slot_34": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4388,49 +4425,13 @@
         }
       }
     },
-    "slot_34": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "ink": {
-          "type": "string",
-          "description": "Text or stroke color."
-        },
-        "shadow": {
-          "type": "string",
-          "description": "CSS box-shadow value."
-        },
-        "frame": {
-          "$ref": "#/$defs/slotFrame"
-        },
-        "ornament": {
-          "$ref": "#/$defs/slotOrnament"
-        },
-        "radius": {
-          "type": "string",
-          "description": "CSS border-radius."
-        },
-        "inherit": {
-          "type": "boolean",
-          "description": "Set to false to ignore wider levels and start from the palette."
-        }
-      }
-    },
     "slot_35": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "fill": {
-          "type": "string",
-          "description": "CSS background value: a color, gradient, image or several layers."
-        },
         "ink": {
           "type": "string",
           "description": "Text or stroke color."
-        },
-        "inkMuted": {
-          "type": "string",
-          "description": "Color of secondary text inside, such as subtitles and times."
         },
         "shadow": {
           "type": "string",
@@ -4473,6 +4474,42 @@
           "description": "CSS box-shadow value."
         },
         "frame": {
+          "$ref": "#/$defs/slotFrame"
+        },
+        "ornament": {
+          "$ref": "#/$defs/slotOrnament"
+        },
+        "radius": {
+          "type": "string",
+          "description": "CSS border-radius."
+        },
+        "inherit": {
+          "type": "boolean",
+          "description": "Set to false to ignore wider levels and start from the palette."
+        }
+      }
+    },
+    "slot_37": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fill": {
+          "type": "string",
+          "description": "CSS background value: a color, gradient, image or several layers."
+        },
+        "ink": {
+          "type": "string",
+          "description": "Text or stroke color."
+        },
+        "inkMuted": {
+          "type": "string",
+          "description": "Color of secondary text inside, such as subtitles and times."
+        },
+        "shadow": {
+          "type": "string",
+          "description": "CSS box-shadow value."
+        },
+        "frame": {
           "$ref": "#/$defs/slotFrameSliced"
         },
         "radius": {
@@ -4498,7 +4535,7 @@
         }
       }
     },
-    "slot_37": {
+    "slot_38": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4533,7 +4570,7 @@
         }
       }
     },
-    "slot_38": {
+    "slot_39": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4572,7 +4609,7 @@
         }
       }
     },
-    "slot_39": {
+    "slot_40": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4609,7 +4646,7 @@
         }
       }
     },
-    "slot_40": {
+    "slot_41": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4650,7 +4687,7 @@
         }
       }
     },
-    "slot_41": {
+    "slot_42": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4685,7 +4722,7 @@
         }
       }
     },
-    "slot_42": {
+    "slot_43": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4728,7 +4765,7 @@
         }
       }
     },
-    "slot_43": {
+    "slot_44": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4765,7 +4802,7 @@
         }
       }
     },
-    "slot_44": {
+    "slot_45": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4782,7 +4819,7 @@
         }
       }
     },
-    "slot_45": {
+    "slot_46": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4804,7 +4841,7 @@
         }
       }
     },
-    "slot_46": {
+    "slot_47": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4836,7 +4873,7 @@
         }
       }
     },
-    "slot_47": {
+    "slot_48": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4862,7 +4899,7 @@
         }
       }
     },
-    "slot_48": {
+    "slot_49": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4891,7 +4928,7 @@
         }
       }
     },
-    "slot_49": {
+    "slot_50": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4933,7 +4970,7 @@
         }
       }
     },
-    "slot_50": {
+    "slot_51": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4965,7 +5002,7 @@
         }
       }
     },
-    "slot_51": {
+    "slot_52": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4998,7 +5035,7 @@
         }
       }
     },
-    "slot_52": {
+    "slot_53": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -5031,7 +5068,7 @@
         }
       }
     },
-    "slot_53": {
+    "slot_54": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -5049,7 +5086,7 @@
         }
       }
     },
-    "slot_54": {
+    "slot_55": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -5067,7 +5104,7 @@
         }
       }
     },
-    "slot_55": {
+    "slot_56": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -5089,7 +5126,7 @@
         }
       }
     },
-    "slot_56": {
+    "slot_57": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -5121,7 +5158,7 @@
         }
       }
     },
-    "slot_57": {
+    "slot_58": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -5149,45 +5186,6 @@
         },
         "slide": {
           "$ref": "#/$defs/slotSlide"
-        },
-        "inherit": {
-          "type": "boolean",
-          "description": "Set to false to ignore wider levels and start from the palette."
-        }
-      }
-    },
-    "slot_58": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "fill": {
-          "type": "string",
-          "description": "CSS background value: a color, gradient, image or several layers."
-        },
-        "ink": {
-          "type": "string",
-          "description": "Text or stroke color."
-        },
-        "inkMuted": {
-          "type": "string",
-          "description": "Color of secondary text inside, such as subtitles and times."
-        },
-        "shadow": {
-          "type": "string",
-          "description": "CSS box-shadow value."
-        },
-        "frame": {
-          "$ref": "#/$defs/slotFrame"
-        },
-        "ornament": {
-          "$ref": "#/$defs/slotOrnament"
-        },
-        "radius": {
-          "type": "string",
-          "description": "CSS border-radius."
-        },
-        "selected": {
-          "$ref": "#/$defs/slotPaint_3"
         },
         "inherit": {
           "type": "boolean",
@@ -5225,6 +5223,45 @@
           "type": "string",
           "description": "CSS border-radius."
         },
+        "selected": {
+          "$ref": "#/$defs/slotPaint_3"
+        },
+        "inherit": {
+          "type": "boolean",
+          "description": "Set to false to ignore wider levels and start from the palette."
+        }
+      }
+    },
+    "slot_60": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fill": {
+          "type": "string",
+          "description": "CSS background value: a color, gradient, image or several layers."
+        },
+        "ink": {
+          "type": "string",
+          "description": "Text or stroke color."
+        },
+        "inkMuted": {
+          "type": "string",
+          "description": "Color of secondary text inside, such as subtitles and times."
+        },
+        "shadow": {
+          "type": "string",
+          "description": "CSS box-shadow value."
+        },
+        "frame": {
+          "$ref": "#/$defs/slotFrame"
+        },
+        "ornament": {
+          "$ref": "#/$defs/slotOrnament"
+        },
+        "radius": {
+          "type": "string",
+          "description": "CSS border-radius."
+        },
         "hover": {
           "$ref": "#/$defs/slotPaint_3"
         },
@@ -5237,7 +5274,7 @@
         }
       }
     },
-    "slot_60": {
+    "slot_61": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -5268,7 +5305,7 @@
         }
       }
     },
-    "slot_61": {
+    "slot_62": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -5314,7 +5351,7 @@
         }
       }
     },
-    "slot_62": {
+    "slot_63": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -5353,7 +5390,7 @@
         }
       }
     },
-    "slot_63": {
+    "slot_64": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -5385,7 +5422,7 @@
         }
       }
     },
-    "slot_64": {
+    "slot_65": {
       "type": "object",
       "additionalProperties": false,
       "properties": {

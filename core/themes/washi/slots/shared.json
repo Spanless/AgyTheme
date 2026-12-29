@@ -412,8 +412,8 @@
     }
   },
   "light": {
-    "--theme-sheet": "var(--theme-ws-leaf) center / 100% 100% no-repeat border-box",
-    "--theme-sheet-on": "var(--theme-ws-leaf) center / 100% 100% no-repeat border-box, linear-gradient(90deg, transparent, #FCF7EDE8 16px, #FCF7EDE8 calc(100% - 28px), #FCF7ED00) border-box",
+    "--theme-sheet": "var(--theme-ws-leaf) center / cover no-repeat border-box",
+    "--theme-sheet-on": "var(--theme-ws-leaf) center / cover no-repeat border-box, linear-gradient(90deg, transparent, #FCF7EDE8 16px, #FCF7EDE8 calc(100% - 28px), #FCF7ED00) border-box",
     "--theme-thick": "var(--theme-ws-item-s) center / max(0px, min(100%, (56px - 100%) * 999)) 100% no-repeat border-box, var(--theme-ws-item) center / max(0px, min(100%, (100% - 56px) * 999)) 100% no-repeat border-box",
     "--theme-menu": "var(--theme-ws-drop) right bottom / clamp(0px, (100% - 150px) * 99, 220px) clamp(0px, (100% - 100px) * 99, 70px) no-repeat border-box, var(--theme-ws-xuan) 0 0 / 256px 256px, linear-gradient(#FEFAF1 0 0)",
     "--theme-note": "var(--theme-ws-drop-s) right bottom / 118px 44px no-repeat border-box, var(--theme-ws-xuan) 0 0 / 256px 256px, linear-gradient(#FEFAF1 0 0)",
@@ -483,8 +483,8 @@
     "--theme-ws-moon": "none"
   },
   "dark": {
-    "--theme-sheet": "var(--theme-ws-leaf) center / 100% 100% no-repeat border-box",
-    "--theme-sheet-on": "var(--theme-ws-leaf) center / 100% 100% no-repeat border-box, linear-gradient(90deg, transparent, #1F1A15E8 16px, #1F1A15E8 calc(100% - 28px), #1F1A1500) border-box",
+    "--theme-sheet": "var(--theme-ws-leaf) center / cover no-repeat border-box",
+    "--theme-sheet-on": "var(--theme-ws-leaf) center / cover no-repeat border-box, linear-gradient(90deg, transparent, #1F1A15E8 16px, #1F1A15E8 calc(100% - 28px), #1F1A1500) border-box",
     "--theme-thick": "var(--theme-ws-item-s) center / max(0px, min(100%, (56px - 100%) * 999)) 100% no-repeat border-box, var(--theme-ws-item) center / max(0px, min(100%, (100% - 56px) * 999)) 100% no-repeat border-box",
     "--theme-menu": "var(--theme-ws-drop) right bottom / clamp(0px, (100% - 150px) * 99, 220px) clamp(0px, (100% - 100px) * 99, 70px) no-repeat border-box, var(--theme-ws-xuan) 0 0 / 256px 256px, linear-gradient(#2A241E 0 0)",
     "--theme-note": "var(--theme-ws-drop-s) right bottom / 118px 44px no-repeat border-box, var(--theme-ws-xuan) 0 0 / 256px 256px, linear-gradient(#2A241E 0 0)",

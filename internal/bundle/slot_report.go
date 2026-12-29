@@ -31,6 +31,22 @@ type SlotIssue struct {
 	Hint string `json:"hint,omitempty"`
 }
 
+// SlotAudit pins one catalog across discovery, compilation and reporting.
+type SlotAudit struct{ Source }
+
+func (s Source) SlotAudit() (SlotAudit, error) {
+	cat, err := s.slotCatalog()
+	if err != nil {
+		return SlotAudit{}, err
+	}
+	s.fixedCatalog = cat
+	return SlotAudit{s}, nil
+}
+
+func (a SlotAudit) Report(p ThemePalette) ([]SlotStatus, []SlotIssue) {
+	return p.slotReportIn(a.fixedCatalog)
+}
+
 // SlotReport lists every id in table order, then the names this version does not know.
 func (p ThemePalette) SlotReport() (slots []SlotStatus, unknown []SlotIssue) {
 	return p.slotReportIn(defaultCatalog())
@@ -126,8 +142,11 @@ type SlotComponent struct {
 	IDs            []string
 }
 
-func SlotComponents() (out []SlotComponent) {
-	cat := defaultCatalog()
+func SlotComponents() []SlotComponent { return defaultCatalog().componentList() }
+
+func (a SlotAudit) Components() []SlotComponent { return a.fixedCatalog.componentList() }
+
+func (cat *slotCatalog) componentList() (out []SlotComponent) {
 	for _, name := range slices.Sorted(maps.Keys(cat.components)) {
 		c := SlotComponent{Name: name, Doc: cat.componentDocs[name]}
 		c.Fields, c.States = cat.components[name].abilities()
@@ -143,7 +162,13 @@ func SlotComponents() (out []SlotComponent) {
 
 // SlotAbilities returns the fields and states an id accepts.
 func SlotAbilities(id string) (fields, states []string) {
-	def := defaultCatalog().byName(id)
+	return defaultCatalog().abilities(id)
+}
+
+func (a SlotAudit) Abilities(id string) ([]string, []string) { return a.fixedCatalog.abilities(id) }
+
+func (cat *slotCatalog) abilities(id string) (fields, states []string) {
+	def := cat.byName(id)
 	if def == nil {
 		return nil, nil
 	}
@@ -218,6 +243,14 @@ func editDistance(a, b string) int {
 // LoadThemeDir compiles a standalone theme folder (validating hook.js and symlink/size limits),
 // reading its theme ID from theme.json when the folder itself is named differently (e.g. a staging dir).
 func LoadThemeDir(dir string) (*ThemePack, error) {
+	return defaultCatalog().loadThemeDir(dir)
+}
+
+func (a SlotAudit) LoadThemeDir(dir string) (*ThemePack, error) {
+	return a.fixedCatalog.loadThemeDir(dir)
+}
+
+func (cat *slotCatalog) loadThemeDir(dir string) (*ThemePack, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
@@ -238,15 +271,19 @@ func LoadThemeDir(dir string) (*ThemePack, error) {
 			expectedID = strings.TrimSpace(header.ID)
 		}
 	}
-	return readExternalThemePackDir(root, expectedID, "user", false, ThemePack{})
+	return readExternalThemePackDirWithCatalog(cat, root, expectedID, "user", false, ThemePack{})
 }
 
 // UnreadSlotFiles lists what is below slots/ in a theme folder and matches no area.
-func UnreadSlotFiles(dir string) (out []string) {
+func UnreadSlotFiles(dir string) []string { return defaultCatalog().unreadSlotFiles(dir) }
+
+func (a SlotAudit) UnreadSlotFiles(dir string) []string { return a.fixedCatalog.unreadSlotFiles(dir) }
+
+func (cat *slotCatalog) unreadSlotFiles(dir string) (out []string) {
 	if dir == "" {
 		return nil
 	}
-	known := ThemeFiles()
+	known := themePackFilesFor(cat)
 	root := os.DirFS(dir)
 	_ = fs.WalkDir(root, "slots", func(path string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() && !slices.Contains(known, path) {

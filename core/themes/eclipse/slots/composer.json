@@ -99,6 +99,9 @@
           "outset": "10px"
         }
       }
+    },
+    "composer.metricsTip": {
+      "pad": "11px 13px 10px"
     }
   },
   "light": {

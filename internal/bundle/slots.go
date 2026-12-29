@@ -142,7 +142,7 @@ type slotDef struct {
 	pad, padBelow          string
 	box, over, page        string
 	inner, sticky, loose   string
-	keep, from             string
+	keep, rim, from        string
 	state                  map[string]string
 	slide                  *slotSlider
 	yields                 []string
@@ -151,6 +151,7 @@ type slotDef struct {
 	scope                  slotScope
 	frameMode              slotFrameMode
 	exact, ornament        bool
+	hideBefore             bool
 	noFill, fillOnly       bool
 	padded, opacity        bool
 	masked, static         bool
@@ -409,6 +410,7 @@ func (s SlotSpec) withoutNone() SlotSpec {
 }
 
 const slotFollows = "follows "
+const defaultFollowMix = 60
 
 func (p ThemePalette) followIn(cat *slotCatalog, def *slotDef) (SlotSpec, []string) {
 	if def.from == "" {
@@ -418,11 +420,15 @@ func (p ThemePalette) followIn(cat *slotCatalog, def *slotDef) (SlotSpec, []stri
 	if len(from) == 0 {
 		return SlotSpec{}, nil
 	}
+	mix, set := p.followMix[def.name]
+	if !set {
+		mix = defaultFollowMix
+	}
 	adapt := func(token, fill string) string {
-		if fill == "" || def.exact || def.fillOnly {
+		if fill == "" || def.exact || def.fillOnly || mix == 0 {
 			return fill
 		}
-		return fmt.Sprintf("linear-gradient(color-mix(in srgb, var(--ag-token-%s) 60%%, transparent) 0 0), %s", token, fill)
+		return fmt.Sprintf("linear-gradient(color-mix(in srgb, var(--ag-token-%s) %d%%, transparent) 0 0), %s", token, mix, fill)
 	}
 	follow := func(state string, sp *SlotPaint) *SlotPaint {
 		if sp == nil || def.state[state] == "" || sp.Fill+sp.Ink+sp.InkMuted == "" {
@@ -679,6 +685,9 @@ func (r ResolvedTheme) SlotCSS() (host, dock, studio string) {
 		carved := r.Palette.carveIn(cat, def)
 		writeSlot(out, r.ID, cat, carved, def.withReadableSoft(def.withAutoStates(spec, readers), readers), glow, dialogGlow, func(fill string) bool {
 			return !slices.ContainsFunc(readers(def.scope), func(rd *slotReader) bool {
+				if len(rd.grounds) == 0 {
+					return true
+				}
 				full, known := expandVars(fill, rd.grounds[0].value, 0)
 				return !known || strings.Contains(full, "url(") || strings.Contains(full, "gradient(") || strings.Contains(full, "image")
 			})
@@ -764,6 +773,7 @@ func writeSlot(
 		clip = "background-clip: padding-box !important; "
 	}
 	paint := func(state string, p SlotPaint) {
+		unrim := state != "" && def.rim == state
 		suffix := def.state[state]
 		if focus := def.state["focus"]; state == "hover" && focus != "" && spec.Focus == nil {
 			suffix = ":is(" + suffix + ", " + focus + ")"
@@ -809,6 +819,12 @@ func writeSlot(
 					ink += slotDecl("--ag-ink-faint", pickStr(p.InkMuted, spec.InkMuted, "color-mix(in srgb, currentColor 84%, transparent)"))
 				}
 				extra := ""
+				if unrim {
+					extra += "border-color: transparent !important; --tw-ring-shadow: 0 0 #0000 !important; "
+					if p.Frame != nil || !own {
+						extra += slotNoBorder
+					}
+				}
 				if p.Opacity != "" {
 					if strings.HasPrefix(def.name, "dock.context") {
 						rule(sel+":not(.ag-dk-cbar:hover > *, [data-ctx-focus] .ag-dk-cbar > *)"+suffix, slotDecl("opacity", p.Opacity))
@@ -838,13 +854,20 @@ func writeSlot(
 		}
 		self := f.shown() && def.selfDrawn(f)
 		if f != nil && state != "" && own && !self {
-			takeOff(edge, "", "border-image: none !important; ")
+			if unrim {
+				takeOff(edge, "", slotNoBorder)
+			} else {
+				takeOff(edge, "", "border-image: none !important; ")
+			}
 		}
 		if f != nil && state != "" && layer && (self || !f.shown()) {
 			takeOff(deco, "::before", "content: none !important; ")
 		}
 		if self {
 			rule(slotDecoSel(def, edge, f.Outset), slotSlicedCSS(*f))
+			if def.hideBefore {
+				rule(deco+"::before", "content: none !important; ")
+			}
 			if slotJoins[def.kind] && def.scope != slotDock && def.scope != slotStudio {
 				rule(edge+".rounded-r-none", slotOpenSide(*f, 1))
 				rule(edge+".rounded-l-none", slotOpenSide(*f, 3))
@@ -1293,6 +1316,7 @@ func slotInset(outset string) string {
 }
 
 const (
+	slotNoBorder   = `border-image: linear-gradient(#0000, #0000) 1 !important; `
 	slotBoxLayer   = `content: "" !important; display: block !important; position: absolute !important; width: auto !important; margin: 0 !important; transform: none !important; pointer-events: none !important; `
 	slotLayer      = slotBoxLayer + `height: auto !important; `
 	slotFrameReset = `opacity: 1 !important; clip-path: none !important; box-shadow: none !important; transition: none !important; `

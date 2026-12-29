@@ -39,15 +39,26 @@
       "radius": "0"
     },
     "chat.card.changes": {
-      "fill": "var(--theme-sheet)",
-      "shadow": "none",
-      "radius": "0",
+      "fill": "var(--theme-sheet), var(--theme-plain)",
+      "shadow": "var(--theme-near)",
+      "radius": "2px",
       "frame": {
-        "image": "var(--theme-ws-pen)",
-        "slice": "16 0 0 0",
-        "width": "8px 0px 0px 0px",
+        "image": "var(--theme-ws-breath)",
+        "slice": "44",
+        "width": "11px",
         "outset": "0px",
         "repeat": "stretch"
+      }
+    },
+    "chat.listRow": {
+      "radius": "0",
+      "hover": {
+        "inkMuted": "var(--theme-soft-ink)",
+        "fill": "var(--theme-water)"
+      },
+      "active": {
+        "inkMuted": "var(--theme-soft-ink)",
+        "fill": "var(--theme-trace)"
       }
     },
     "chat.card.plan": {

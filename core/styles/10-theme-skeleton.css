@@ -601,7 +601,7 @@ html[data-ag-theme] {
 
 /* (d) Scoped Dialog & Form Controls Layer (breaks --secondary & --primary deadlocks, universal borderless tonal hierarchy).
    Uses unnested :where(...) rules so Blink never wraps :scope inside :is() and layer precedence follows strict source order. */
-@scope (html[data-ag-theme]:not([data-ag-native-theme="active"]) :is([role="dialog"], [role="alertdialog"])) to (
+@scope (html[data-ag-theme]:not([data-ag-native-theme="active"]) :is([role="dialog"], [role="alertdialog"], .agy-dialog)) to (
   .monaco-editor, .xterm, [data-markdown-root], .prose,
   [role="menu"], [role="listbox"], [role="tooltip"],
   [data-select-popup], [data-menu-popup], [data-popover-popup],
@@ -680,7 +680,7 @@ html[data-ag-theme] {
     select,
     :is(button, label):is(.bg-secondary, .bg-muted, [class*="bg-secondary/"], [class*="bg-muted/"], .border, [class*="border-border"]):not(
       .bg-transparent:not(.border), [style*="background"], [role="switch"], [role="checkbox"], [role="tab"], [role="radio"],
-      [aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [data-pressed],
+      [aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [data-pressed]:not([data-pressed="false"]), [data-checked]:not([data-checked="false"]), [data-chosen="true"], :has(> input:checked),
       [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"],
       .border-primary, [class*="border-primary"], [class*="bg-primary"], [class*="bg-destructive"],
       aside *, nav *, .bg-sidebar *, [role="tablist"] *, [role="radiogroup"] *, [data-slot="toggle-group"] *
@@ -699,7 +699,7 @@ html[data-ag-theme] {
     select,
     :is(button, label):is(.bg-secondary, .bg-muted, [class*="bg-secondary/"], [class*="bg-muted/"], .border, [class*="border-border"]):not(
       .bg-transparent:not(.border), [style*="background"], [role="switch"], [role="checkbox"], [role="tab"], [role="radio"],
-      [aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [data-pressed],
+      [aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [data-pressed]:not([data-pressed="false"]), [data-checked]:not([data-checked="false"]), [data-chosen="true"], :has(> input:checked),
       [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"],
       .border-primary, [class*="border-primary"], [class*="bg-primary"], [class*="bg-destructive"],
       aside *, nav *, .bg-sidebar *, [role="tablist"] *, [role="radiogroup"] *, [data-slot="toggle-group"] *
@@ -763,7 +763,9 @@ html[data-ag-theme] {
     :is([class^="ring-primary"], [class*=" ring-primary"], [class^="!ring-primary"], [class*=" !ring-primary"]),
     :is(button, [role="radio"], [role="option"], [data-choice-card])[class*="bg-primary/"],
     [class*="grid-cols-"] > :is(button, [role="radio"]):is([aria-checked="true"], [aria-pressed="true"], [data-state="checked"], [data-selected="true"]),
-    [data-choice-card]:is([aria-checked="true"], [aria-pressed="true"], [data-state="checked"], [data-selected="true"])
+    [data-choice-card]:is([aria-checked="true"], [aria-pressed="true"], [data-state="checked"], [data-selected="true"]),
+    [data-decision-row][data-chosen="true"],
+    :is([data-testid="ask-question-option"], label[for^="ask-opt-"], label:has(> :where(input)[id^="ask-opt-"]), label:has([data-testid="ask-question-writein"])):has(> input:checked)
   ):where(:not(
     [role="switch"], [role="checkbox"], [role="slider"], [role="slider"] *,
     input[type="checkbox"], input[type="radio"],
@@ -772,6 +774,7 @@ html[data-ag-theme] {
     background-color: var(--ag-choice-selected-bg, color-mix(in srgb, var(--ag-accent, var(--primary)) 12%, var(--ag-dialog-card-bg, var(--card)))) !important;
     color: var(--ag-choice-selected-fg, var(--foreground)) !important;
     border: 1px solid var(--ag-choice-selected-border, transparent) !important;
+    border-image: linear-gradient(var(--ag-choice-selected-border, #0000), var(--ag-choice-selected-border, #0000)) 1 !important;
     outline: none !important;
     box-shadow: var(--ag-choice-selected-shadow, none) !important;
     --tw-ring-color: transparent !important;
@@ -819,7 +822,8 @@ html[data-ag-theme] {
     [role="radiogroup"]:not([class*="gap-3"], [class*="gap-4"], .flex-col),
     div:is(.inline-flex, .flex, .inline-grid, .grid):is(.p-0\.5, .p-1, [class*="p-[2px]"], [class*="p-[3px]"]):is(.bg-muted, .bg-secondary, [class*="bg-muted/"], [class*="bg-secondary/"], .border, [class*="border-border"])
   ):where(:not(aside, aside *, nav, nav *, .bg-sidebar, .bg-sidebar *)) > :where(button, [role="tab"], [role="radio"]):where(
-    [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [data-pressed],
+    [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"],
+    [data-pressed]:not([data-pressed="false"]), [data-checked]:not([data-checked="false"]),
     [data-state="active"], [data-state="checked"], [data-state="on"],
     [data-selected="true"], [data-active="true"],
     .bg-background, .bg-card, .bg-popover, .bg-secondary, .bg-accent, .shadow-sm, .shadow-xs
@@ -855,6 +859,7 @@ html[data-ag-theme] {
 
   :where(div.inline-flex):where(.overflow-hidden, .divide-x):where(.border, [class*="border-border"], .bg-muted, .bg-secondary):where(:not(.p-0\.5, .p-1, [class*="p-[2px]"], [class*="p-[3px]"], aside, aside *, nav, nav *, .bg-sidebar, .bg-sidebar *)) > :where(button, [role="tab"], [role="radio"]):where(
     [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"],
+    [data-pressed]:not([data-pressed="false"]), [data-checked]:not([data-checked="false"]),
     [data-state="active"], [data-state="checked"], [data-state="on"],
     [data-selected="true"], [data-active="true"],
     .bg-secondary, .bg-accent, .bg-muted
@@ -904,13 +909,13 @@ html[data-ag-theme] {
   }
 
   /* 10. Borderless tonal keyboard focus (specificity (0,5,0) + !important beats official body[data-agy-theme] :focus-visible (0,4,1) !important) */
-  :scope:is([role="dialog"], [role="alertdialog"]) :is(
+  :scope:is([role="dialog"], [role="alertdialog"], .agy-dialog) :is(
     button, a, select, summary, [tabindex],
     input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"]),
     textarea,
     [role="tab"], [role="radio"], [role="combobox"], [role="switch"], [role="slider"]
   ):focus-visible:not([data-ag-focus-ring="native"]),
-  :scope:is([role="dialog"], [role="alertdialog"]) .focus-within-ring:focus-within:not([data-ag-focus-ring="native"]) {
+  :scope:is([role="dialog"], [role="alertdialog"], .agy-dialog) .focus-within-ring:focus-within:not([data-ag-focus-ring="native"]) {
     outline: none !important;
     outline-offset: 0 !important;
     --tw-ring-color: transparent !important;
@@ -918,8 +923,9 @@ html[data-ag-theme] {
   }
 
   :where(button, a, [role="tab"], [role="radio"], [role="combobox"]:not(input), select):where(:not(
-    [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [data-pressed],
-    [data-state="active"], [data-state="checked"], [data-selected="true"],
+    [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"],
+    [data-pressed]:not([data-pressed="false"]), [data-checked]:not([data-checked="false"]),
+    [data-state="active"], [data-state="checked"], [data-state="on"], [data-selected="true"], [data-active="true"],
     [class*="bg-primary"]:not([class*="bg-primary/"]), [class*="bg-destructive"]
   )):where(:focus-visible) {
     background-color: var(--ag-focus-bg, color-mix(in srgb, var(--ag-accent, var(--primary)) 12%, transparent)) !important;
@@ -990,12 +996,47 @@ html[data-ag-theme] {
     box-shadow: var(--ag-composer-card-shadow, none) !important;
   }
 
-  &:not([data-ag-native-theme="active"]) [data-slot="toggle-group"] {
+  &:not([data-ag-native-theme="active"]) :is([data-decision-row], [data-testid="ask-question-option"], label[for^="ask-opt-"], label:has(> :where(input)[id^="ask-opt-"]), label:has([data-testid="ask-question-writein"])):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+    border-color: transparent !important;
+    box-shadow: none !important;
+    transition: background-color 140ms ease, color 140ms ease;
+
+    &:not([data-chosen="true"], :has(> input:checked), [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [data-state="active"], [data-state="checked"], [data-state="on"], [data-active="true"], [data-selected="true"], [data-pressed]:not([data-pressed="false"]), [data-checked]:not([data-checked="false"])):hover {
+      background-color: var(--ag-ctrl-hover-bg, var(--secondary)) !important;
+    }
+
+    &:is([data-chosen="true"], :has(> input:checked), [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [data-state="active"], [data-state="checked"], [data-state="on"], [data-active="true"], [data-selected="true"], [data-pressed]:not([data-pressed="false"]), [data-checked]:not([data-checked="false"])) {
+      background-color: var(--ag-choice-selected-bg, color-mix(in srgb, var(--ag-accent, var(--primary)) 14%, var(--ag-composer-card-bg, var(--card)))) !important;
+      color: var(--ag-choice-selected-fg, var(--foreground)) !important;
+    }
+  }
+
+  &:not([data-ag-native-theme="active"]) :is([data-testid="select-plan-card"], [role="radio"].border:not([role="tablist"] > *, [role="radiogroup"]:not([class*="gap-3"], [class*="gap-4"], .flex-col) > *, [data-slot="toggle-group"] > *, nav.agy-pill > *)):not([role="dialog"] *, [role="alertdialog"] *, .agy-dialog *) {
+    background-color: var(--ag-choice-bg, var(--card)) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    transition: background-color 150ms ease, color 150ms ease;
+
+    &:not(:disabled, [aria-disabled="true"], [aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], [data-state="checked"], [data-state="active"], [data-selected="true"], [data-chosen="true"], :has(> [aria-checked="true"])):hover {
+      background-color: var(--ag-choice-hover-bg, var(--ag-ctrl-hover-bg, var(--secondary))) !important;
+    }
+
+    &:is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], [data-state="checked"], [data-state="active"], [data-selected="true"], [data-chosen="true"], :has(> [aria-checked="true"]), [class^="border-primary"], [class*=" border-primary"], [class^="!border-primary"], [class*=" !border-primary"]) {
+      background-color: var(--ag-choice-selected-bg, color-mix(in srgb, var(--ag-accent, var(--primary)) 12%, var(--card))) !important;
+      color: var(--ag-choice-selected-fg, var(--foreground)) !important;
+      border-color: var(--ag-choice-selected-border, transparent) !important;
+      border-image: linear-gradient(var(--ag-choice-selected-border, #0000), var(--ag-choice-selected-border, #0000)) 1 !important;
+      --tw-ring-color: transparent !important;
+      --tw-ring-shadow: 0 0 #0000 !important;
+    }
+  }
+
+  &:not([data-ag-native-theme="active"]) :is([data-slot="toggle-group"], :is([role="tablist"], [role="radiogroup"]:not([class*="gap-3"], [class*="gap-4"], .flex-col), nav.agy-pill):is(.bg-muted, .bg-secondary, [class*="bg-muted/"], [class*="bg-secondary/"], .agy-pill)):not([role="dialog"] *, [role="alertdialog"] *, .agy-dialog *, aside *, nav:not(.agy-pill) *, .bg-sidebar *) {
     background-color: var(--ag-seg-track-bg, color-mix(in srgb, var(--foreground) 7.5%, var(--background))) !important;
     border-color: transparent !important;
     box-shadow: none !important;
 
-    & > :is(button, [role="radio"], [role="tab"]) {
+    & > :is(button, a, [role="radio"], [role="tab"]) {
       background-color: transparent !important;
       border-color: transparent !important;
       box-shadow: none !important;
@@ -1007,22 +1048,22 @@ html[data-ag-theme] {
         color: var(--foreground) !important;
       }
 
-      &:not(:disabled, [aria-disabled="true"], [data-pressed], [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-state="on"], [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"]):hover {
+      &:not(:disabled, [aria-disabled="true"], [data-pressed]:not([data-pressed="false"]), [data-checked]:not([data-checked="false"]), [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-state="on"], [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"], [aria-current="page"]):hover {
         background-color: var(--ag-ctrl-hover-bg, color-mix(in srgb, var(--foreground) 6%, transparent)) !important;
         color: var(--foreground) !important;
       }
 
-      &[data-suggested="true"]:not(:disabled, [aria-disabled="true"], [data-pressed], [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-state="on"], [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"]):hover {
+      &[data-suggested="true"]:not(:disabled, [aria-disabled="true"], [data-pressed]:not([data-pressed="false"]), [data-checked]:not([data-checked="false"]), [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-state="on"], [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"], [aria-current="page"]):hover {
         background-color: color-mix(in srgb, var(--ag-seg-active-bg, var(--popover)) 78%, transparent) !important;
         color: var(--foreground) !important;
       }
 
-      &:not(:disabled, [aria-disabled="true"], [data-pressed], [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-state="on"], [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"]):focus-visible {
+      &:not(:disabled, [aria-disabled="true"], [data-pressed]:not([data-pressed="false"]), [data-checked]:not([data-checked="false"]), [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-state="on"], [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"], [aria-current="page"]):focus-visible {
         background-color: var(--ag-focus-bg, color-mix(in srgb, var(--ag-accent, var(--primary)) 12%, transparent)) !important;
         color: var(--foreground) !important;
       }
 
-      &:is([data-pressed], [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-state="on"], [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"]) {
+      &:is([data-pressed]:not([data-pressed="false"]), [data-checked]:not([data-checked="false"]), [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-state="on"], [data-state="active"], [data-state="checked"], [data-selected="true"], [data-active="true"], [aria-current="page"]) {
         background-color: var(--ag-seg-active-bg, var(--popover)) !important;
         color: var(--ag-seg-active-fg, var(--foreground)) !important;
         border-color: transparent !important;
@@ -1034,9 +1075,9 @@ html[data-ag-theme] {
   /* The link that fills a conversation row takes the keyboard focus, so its ring follows the corners of the row. */
   & .agy-sidebar-row > a:focus-visible { border-radius: inherit; }
 
-  /* Suppress native 2px solid :focus-visible outlines on toggle-group items outside dialogs (specificity (0,7,2) / (0,6,1) !important beats official (0,4,1) !important) */
-  &:not([data-ag-native-theme="active"]) [data-slot="toggle-group"] > :is(button, [role="radio"], [role="tab"]):focus-visible:not([data-ag-focus-ring="native"]),
-  &:not([data-ag-native-theme="active"]) body[data-agy-theme] [data-slot="toggle-group"] > :is(button, [role="radio"], [role="tab"]):focus-visible:not([data-ag-focus-ring="native"]) {
+  /* Suppress native 2px solid :focus-visible outlines on segmented items outside dialogs (specificity (0,7,2) / (0,6,1) !important beats official (0,4,1) !important) */
+  &:not([data-ag-native-theme="active"]) :is([data-slot="toggle-group"], :is([role="tablist"], [role="radiogroup"]:not([class*="gap-3"], [class*="gap-4"], .flex-col), nav.agy-pill):is(.bg-muted, .bg-secondary, [class*="bg-muted/"], [class*="bg-secondary/"], .agy-pill)) > :is(button, a, [role="radio"], [role="tab"]):focus-visible:not([data-ag-focus-ring="native"]),
+  &:not([data-ag-native-theme="active"]) body[data-agy-theme] :is([data-slot="toggle-group"], :is([role="tablist"], [role="radiogroup"]:not([class*="gap-3"], [class*="gap-4"], .flex-col), nav.agy-pill):is(.bg-muted, .bg-secondary, [class*="bg-muted/"], [class*="bg-secondary/"], .agy-pill)) > :is(button, a, [role="radio"], [role="tab"]):focus-visible:not([data-ag-focus-ring="native"]) {
     outline: none !important;
     outline-offset: 0 !important;
     --tw-ring-color: transparent !important;
@@ -1157,11 +1198,16 @@ html[data-ag-theme] {
 
     /* The card itself has no shape, its header and list bring their own. One radius keeps the three together. */
     & [data-testid="changed-files-card"] { border-radius: var(--ag-radius-card, 12px); }
-    & [data-testid="changed-files-card-header"]:not(.rounded-t-xl) { border-radius: inherit; }
 
     & [data-testid="changed-files-card-header"] {
       background-color: var(--card) !important;
       border-color: transparent !important;
+      border-radius: inherit !important;
+
+      &.rounded-t-xl {
+        border-bottom-left-radius: 0 !important;
+        border-bottom-right-radius: 0 !important;
+      }
 
       &.hover\:bg-muted:hover,
       &:hover {
@@ -1169,9 +1215,27 @@ html[data-ag-theme] {
       }
     }
 
-    & [data-testid="changed-files-card"] > div:not([data-testid="changed-files-card-header"]) > div {
-      background-color: color-mix(in srgb, var(--foreground) 3%, transparent) !important;
+    & [data-testid="changed-files-card"] > div:not([data-testid="changed-files-card-header"]) {
+      border-bottom-left-radius: inherit;
+      border-bottom-right-radius: inherit;
+
+      & > div {
+        background-color: color-mix(in srgb, var(--foreground) 3%, transparent) !important;
+        border-color: transparent !important;
+        border-top-left-radius: 0 !important;
+        border-top-right-radius: 0 !important;
+        border-bottom-left-radius: inherit !important;
+        border-bottom-right-radius: inherit !important;
+      }
+    }
+
+    & [data-testid="changed-files-card-file"] {
       border-color: transparent !important;
+      transition: background-color 120ms ease, color 120ms ease;
+
+      &:hover {
+        background-color: var(--ag-ctrl-hover-bg, color-mix(in srgb, var(--foreground) 5.5%, transparent)) !important;
+      }
     }
 
     & [data-testid="changed-files-card-review"] {
@@ -1265,14 +1329,14 @@ html[data-ag-theme] {
     }
 
     /* A row with a switch in it says so with the switch alone. */
-    &:not([data-disabled], [aria-disabled="true"], :disabled, [class*="bg-primary"], [class*="bg-destructive"]):is([aria-checked="true"], [data-checked="true"], [data-checked=""], [aria-selected="true"], [data-selected="true"]):where(:not(:has(> .rounded-full.w-7))) {
+    &:not([data-disabled], [aria-disabled="true"], :disabled, [class*="bg-primary"], [class*="bg-destructive"]):is([aria-checked="true"], [data-checked="true"], [data-checked=""], [aria-selected="true"], [data-selected="true"], :has([data-testid="menu-item-check"], > .ml-auto > [data-ag-icon="check"], > .ml-auto > svg.lucide-check, > .ml-auto > svg > path[d^="M382-339.38"])):where(:not(:has(> .rounded-full.w-7))) {
       background-color: var(--ag-menu-selected-bg, var(--ag-menu-hover-bg, var(--secondary))) !important;
       border-color: transparent !important;
       box-shadow: none !important;
     }
   }
 
-  & :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]):is([aria-checked="true"], [data-checked="true"], [data-checked=""], [aria-selected="true"], [data-selected="true"]) :is(svg.lucide-check, [data-testid="menu-item-check"]):not([data-ag-icon]) {
+  & :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]):is([aria-checked="true"], [data-checked="true"], [data-checked=""], [aria-selected="true"], [data-selected="true"], :has([data-testid="menu-item-check"], > .ml-auto > [data-ag-icon="check"], > .ml-auto > svg.lucide-check, > .ml-auto > svg > path[d^="M382-339.38"])) :is(svg.lucide-check, [data-testid="menu-item-check"], .ml-auto > svg):not([data-ag-icon]) {
     color: var(--ag-menu-check-color, currentColor) !important;
   }
 

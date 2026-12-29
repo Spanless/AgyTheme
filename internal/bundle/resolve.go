@@ -40,6 +40,9 @@ func resolveThemeIn(cat *slotCatalog, id string, p ThemePalette) (ResolvedTheme,
 	if err := validateResolved(id, cat, p); err != nil {
 		return ResolvedTheme{}, err
 	}
+	if err := p.resolveSlotContrast(id, cat); err != nil {
+		return ResolvedTheme{}, err
+	}
 	return ResolvedTheme{ID: id, Palette: p, cat: cat}, nil
 }
 

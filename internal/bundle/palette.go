@@ -19,7 +19,8 @@ type ThemePalette struct {
 
 	vars       pointVars
 	origins    map[string]string
-	Deprecated []string `json:"-"` // old fields the theme still uses, see legacy_points.go
+	followMix  map[string]int // derived surface percentage for automatic followers
+	Deprecated []string       `json:"-"` // old fields the theme still uses, see legacy_points.go
 }
 
 // pointVars are variables for single places that the engine derives no value for, by the document that reads them.

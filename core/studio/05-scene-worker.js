@@ -450,9 +450,12 @@
   function agStudioSceneLoop(core, post) {
     const RETRY_MS = 16;
     const GIVE_UP_MS = 40000;
-    return function run(req) {
+    let cancelled = false;
+    let retryTimer = 0;
+    function run(req) {
       const start = performance.now();
       (function step() {
+        if (cancelled) return;
         let status;
         let reason = '';
         try {
@@ -461,9 +464,10 @@
           status = 'error';
           reason = String((e && e.message) || e);
         }
+        if (cancelled) return;
         if (status === 'pending') {
           if (performance.now() - start < GIVE_UP_MS) {
-            setTimeout(step, RETRY_MS);
+            retryTimer = setTimeout(step, RETRY_MS);
             return;
           }
           status = 'error';
@@ -471,7 +475,12 @@
         }
         post({ type: 'drawn', status, reason, meta: core.meta }, status === 'done' ? core.canvas : null);
       })();
+    }
+    run.cancel = () => {
+      cancelled = true;
+      clearTimeout(retryTimer);
     };
+    return run;
   }
 
   // Worker entry. Hooks and the drawing library only ever ask the document for canvases and fonts.
@@ -609,8 +618,10 @@
         }, 0);
       },
       stop() {
+        if (stopped) return;
         stopped = true;
         done = null;
+        if (run) run.cancel();
         clearTimeout(watchdog);
         releaseUrl();
         if (worker) worker.terminate();

@@ -12,12 +12,12 @@
       "shadow": "var(--theme-box)",
       "selected": {
         "ink": "var(--theme-on-malachite)",
-        "fill": "var(--theme-key-art) center / 100% 100% no-repeat",
+        "fill": "var(--theme-key-art) center / cover no-repeat",
         "shadow": "var(--theme-lie)",
         "frame": {
           "image": "var(--theme-seam)",
           "slice": "10",
-          "width": "5px",
+          "width": "3px",
           "outset": "0px",
           "repeat": "round"
         }
@@ -51,7 +51,7 @@
       },
       "selected": {
         "inkMuted": "color-mix(in srgb, var(--foreground) 98%, transparent)",
-        "fill": "var(--theme-chosen) center / 100% 100% no-repeat",
+        "fill": "var(--theme-chosen) center / cover no-repeat",
         "shadow": "var(--theme-lie)",
         "frame": {
           "image": "none"

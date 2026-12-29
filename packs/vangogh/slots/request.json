@@ -17,6 +17,18 @@
       "shadow": "none",
       "hover": {
         "inkMuted": "var(--foreground)",
+        "fill": "var(--theme-coat-hot)",
+        "shadow": "none",
+        "frame": {
+          "image": "var(--theme-opt-edge)",
+          "slice": "20 32 24 32",
+          "width": "10px 16px 12px 16px",
+          "outset": "3px",
+          "repeat": "round"
+        }
+      },
+      "selected": {
+        "inkMuted": "var(--foreground)",
         "fill": "var(--theme-sel)",
         "shadow": "none",
         "frame": {

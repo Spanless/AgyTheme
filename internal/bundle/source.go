@@ -26,6 +26,7 @@ type themeSession struct {
 
 type Source struct {
 	session        *themeSession
+	fixedCatalog   *slotCatalog // pinned for the duration of one CLI audit
 	FS             fs.FS
 	Dir            string
 	StoreThemesDir string

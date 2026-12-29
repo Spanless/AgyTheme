@@ -37,12 +37,12 @@
     "stopBtn": ":is(button[data-testid=\"input-cancel-button\"], .agy-stop-button)",
     "bar": ":is(.agy-selection-pill, [data-testid]:where([data-testid=\"artifact-update-notice\"], [data-testid=\"media-modal-zoom-controls\"], [data-testid=\"media-zoom-controls\"]), .border.bg-card\\/90:where([data-testid=\"voice-dock\"] *))",
     "notProse": ":not(.monaco-editor *, .xterm *, [role=\"dialog\"] *)",
-    "picked": ":is([aria-checked=\"true\"], [data-checked=\"true\"], [data-checked=\"\"], [aria-selected=\"true\"], [data-selected=\"true\"], :has([data-testid=\"menu-item-check\"], > .ml-auto > [data-ag-icon=\"check\"], > .ml-auto > svg.lucide-check)):where(:not(:has(> .rounded-full.w-7)))",
+    "picked": ":is([aria-checked=\"true\"], [data-checked=\"true\"], [data-checked=\"\"], [aria-selected=\"true\"], [data-selected=\"true\"], :has([data-testid=\"menu-item-check\"], > .ml-auto > [data-ag-icon=\"check\"], > .ml-auto > svg.lucide-check, > .ml-auto > svg > path[d^=\"M382-339.38\"])):where(:not(:has(> .rounded-full.w-7)))",
     "comment": "[data-testid]:where([data-testid=\"comment-card\"], [data-testid=\"comment-box\"])",
     "submenu": "[role=\"menu\"][data-nested]",
     "dialogBox": ":is(${dialog}, [data-testid=\"voice-picker\"], [data-testid=\"webview-prompt-card\"])",
     "quotaRing": "[data-testid=\"models-quota-section\"] .rounded-full:has(> svg > [data-testid=\"quota-progress-circle\"])",
-    "on": ":is([aria-selected=\"true\"], [aria-checked=\"true\"], [aria-pressed=\"true\"], [data-state=\"active\"], [data-state=\"checked\"], [data-state=\"on\"], [data-active=\"true\"], [data-selected=\"true\"])",
+    "on": ":is([aria-selected=\"true\"], [aria-checked=\"true\"], [aria-pressed=\"true\"], [data-state=\"active\"], [data-state=\"checked\"], [data-state=\"on\"], [data-active=\"true\"], [data-selected=\"true\"], [data-chosen=\"true\"], [data-pressed]:not([data-pressed=\"false\"]), [data-checked]:not([data-checked=\"false\"]))",
     "switch": ":is([role=\"switch\"], [role=\"menuitemcheckbox\"] > .rounded-full.w-7)",
     "field": ":is(.agy-field, .agy-textarea, .agy-select-trigger, :is(input, textarea).border, :is(div, form).border:has(> input.bg-transparent))",
     "tag": ":is(span, div):is(.rounded-full.px-1\\.5, .rounded.px-1):is(.bg-secondary, .bg-muted, .bg-border, .bg-sidebar-secondary, [class*=\"bg-secondary/\"], [class*=\"bg-foreground/\"]):not(.agy-pill, [data-testid=\"settings-row-badge\"])",
@@ -166,7 +166,7 @@
       { "name": "field", "sel": ":is(.agy-field, .agy-textarea, .agy-select-trigger)", "containers": ["control.field"] },
       { "name": "segment", "sel": "", "containers": ["control.segment"] },
       { "name": "menu", "sel": ":is(${menu}, .agy-toast, ${bar}, ${above}, ${comment})", "containers": ["menu.panel", "control.toast", "chat.selectionBar", "composer.card", "pane.overview"] },
-      { "name": "tooltip", "sel": "${tooltip}", "containers": ["control.tooltip", "composer.metricsTip"] }
+      { "name": "tooltip", "sel": ":is(${tooltip}, #ag-live-metrics-tooltip)", "containers": ["control.tooltip", "composer.metricsTip"] }
     ],
     "dock": [
       { "name": "page", "sel": "", "containers": ["dock.page"] },
@@ -574,7 +574,11 @@
           "name": "composer.metricsTip",
           "kind": "tooltip",
           "from": "control.tooltip",
-          "sel": "#ag-live-metrics-tooltip"
+          "sel": "#ag-live-metrics-tooltip",
+          "padded": true,
+          "pad": "#ag-live-metrics-tooltip .ag-mp-mini",
+          "inner": "#ag-live-metrics-tooltip .ag-mp-mini-foot",
+          "hideBefore": true
         }
       ]
     },
@@ -605,7 +609,7 @@
           "static": true,
           "frame": "layer",
           "ornament": true,
-          "inner": ":is([data-testid=\"changed-files-card-header\"]:not(:hover), [data-testid=\"changed-files-card\"] .border-t-0.rounded-b-xl):is(& *)",
+          "inner": "[data-testid=\"changed-files-card-header\"]:not(:hover):is(& *)",
           "in": [
             { "name": "artifact", "at": ".artifact-card" },
             { "name": "changes", "at": "[data-testid=\"changed-files-card\"]" },
@@ -625,7 +629,7 @@
           "soft": true,
           "kind": "row",
           "from": "chat.toolStep",
-          "sel": ":is(.agy-hover-row, [data-testid=\"plugin-suggested-prompt-row\"])",
+          "sel": ":is(.agy-hover-row, [data-testid=\"plugin-suggested-prompt-row\"], [data-testid=\"changed-files-card-file\"])",
           "state": { "hover": ":hover" }
         },
         {
@@ -710,12 +714,16 @@
           "name": "request.option",
           "soft": true,
           "kind": "row",
-          "sel": ":is([data-decision-row], [data-testid=\"ask-question-option\"])${enabled}",
-          "state": { "hover": ":hover" },
+          "sel": ":is([data-decision-row], [data-testid=\"ask-question-option\"], label[for^=\"ask-opt-\"], label:has(> :where(input)[id^=\"ask-opt-\"]), label:has([data-testid=\"ask-question-writein\"]))${enabled}",
+          "state": {
+            "hover": ":hover",
+            "focus": ":is(:focus-visible, :has(> input:focus-visible))",
+            "selected": ":is([data-chosen=\"true\"], :has(> input:checked), ${on})"
+          },
           "in": [
             { "name": "allow", "at": "[data-testid^=\"inline-permission-scope-\"]" },
             { "name": "deny", "at": "[data-testid=\"inline-permission-deny\"]" },
-            { "name": "answer", "at": "[data-testid=\"ask-question-option\"]" }
+            { "name": "answer", "at": "[data-testid=\"ask-question-option\"], label[for^=\"ask-opt-\"], label:has(> :where(input)[id^=\"ask-opt-\"]), label:has([data-testid=\"ask-question-writein\"])" }
           ]
         },
         {
@@ -1092,6 +1100,7 @@
           "kind": "tile",
           "from": "chat.card",
           "sel": ":is([role=\"radio\"].border:not(${segment} > *), [data-testid=\"select-plan-card\"])",
+          "rim": "selected",
           "state": {
             "hover": ":hover",
             "selected": ":is(${on}, :has(> [aria-checked=\"true\"]))"
@@ -1121,7 +1130,7 @@
         {
           "name": "control.checkbox",
           "noText": true,
-          "sel": "input[type=\"checkbox\"].sr-only + .rounded",
+          "sel": "input[type=\"checkbox\"].sr-only + .rounded:not([data-testid*=\"shortcut-badge\"])",
           "state": { "selected": ":is(input:checked + *)" },
           "in": [{ "group": "control" }]
         },

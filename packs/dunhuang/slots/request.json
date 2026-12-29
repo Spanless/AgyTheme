@@ -19,7 +19,7 @@
     },
     "request.option": {
       "inkMuted": "color-mix(in srgb, var(--foreground) 98%, transparent)",
-      "fill": "var(--theme-pad) center / 100% 100% no-repeat",
+      "fill": "var(--theme-pad) center / cover no-repeat",
       "shadow": "var(--theme-lie)",
       "frame": {
         "image": "var(--theme-seam)",
@@ -31,7 +31,7 @@
       "radius": "2px",
       "hover": {
         "inkMuted": "color-mix(in srgb, var(--foreground) 98%, transparent)",
-        "fill": "var(--theme-pad-hot) center / 100% 100% no-repeat",
+        "fill": "var(--theme-pad-hot) center / cover no-repeat",
         "shadow": "var(--theme-lie)",
         "frame": {
           "image": "var(--theme-seam)",
@@ -41,9 +41,17 @@
           "repeat": "round"
         }
       },
+      "selected": {
+        "inkMuted": "color-mix(in srgb, var(--foreground) 98%, transparent)",
+        "fill": "var(--theme-band-end) right center / 96px 100% no-repeat, var(--theme-band) left center / calc(100% - 72px) 100% no-repeat",
+        "shadow": "var(--theme-lie)",
+        "frame": {
+          "image": "none"
+        }
+      },
       "active": {
         "inkMuted": "color-mix(in srgb, var(--foreground) 98%, transparent)",
-        "fill": "var(--theme-pad-in) center / 100% 100% no-repeat",
+        "fill": "var(--theme-pad-in) center / cover no-repeat",
         "shadow": "none",
         "frame": {
           "image": "var(--theme-seam)",

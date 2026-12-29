@@ -36,8 +36,63 @@
   // into short blob: URLs so Blink does not re-tokenize multi-hundred-KB base64 custom
   // properties on matched controls. Old blob: URLs are revoked after each swap and on teardown.
   const studioCssBlobs = (() => {
-    const DATA_URL_RE = /url\(\s*(['"]?)(data:image\/[^'")\s]{1025,})\1\s*\)/gi;
+    const DATA_URL_RE =
+      /url\(\s*(?:"(data:image\/[^"]{1025,})"|'(data:image\/[^']{1025,})'|(data:image\/[^)\s'"]{1025,}))\s*\)/gi;
     const urlsByBucket = Object.create(null);
+
+    function hexNibble(code) {
+      if (code >= 48 && code <= 57) return code - 48;
+      if (code >= 65 && code <= 70) return code - 55;
+      if (code >= 97 && code <= 102) return code - 87;
+      return -1;
+    }
+
+    // WHATWG data: URL percent-decoding over UTF-8 bytes so raw binary %XX images (e.g. non-base64 WebP)
+    // and unescaped "%" in SVGs never throw URIError or UTF-8-corrupt binary bytes.
+    function decodeDataUrlPercentBytes(body) {
+      let bytes;
+      if (typeof TextEncoder === 'function') {
+        bytes = new TextEncoder().encode(body);
+      } else {
+        const arr = [];
+        for (let i = 0; i < body.length; i++) {
+          let c = body.charCodeAt(i);
+          if (c < 0x80) {
+            arr.push(c);
+          } else if (c < 0x800) {
+            arr.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+          } else if (c >= 0xd800 && c <= 0xdbff && i + 1 < body.length) {
+            const lo = body.charCodeAt(i + 1);
+            if (lo >= 0xdc00 && lo <= 0xdfff) {
+              c = 0x10000 + ((c - 0xd800) << 10) + (lo - 0xdc00);
+              i++;
+              arr.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 0x3f), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+            } else {
+              arr.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+            }
+          } else {
+            arr.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+          }
+        }
+        bytes = new Uint8Array(arr);
+      }
+      const len = bytes.length;
+      let w = 0;
+      for (let r = 0; r < len; r++) {
+        const b = bytes[r];
+        if (b === 37 && r + 2 < len) {
+          const hi = hexNibble(bytes[r + 1]);
+          const lo = hexNibble(bytes[r + 2]);
+          if (hi >= 0 && lo >= 0) {
+            bytes[w++] = (hi << 4) | lo;
+            r += 2;
+            continue;
+          }
+        }
+        bytes[w++] = b;
+      }
+      return w === len ? bytes : bytes.subarray(0, w);
+    }
 
     function revokeList(list) {
       if (!Array.isArray(list) || typeof URL === 'undefined' || typeof URL.revokeObjectURL !== 'function') return;
@@ -59,16 +114,17 @@
       const comma = dataUri.indexOf(',');
       if (comma < 5) return '';
       const meta = dataUri.slice(5, comma);
-      const mime = meta.split(';')[0] || 'application/octet-stream';
+      const semi = meta.indexOf(';');
+      const mime = (semi >= 0 ? meta.slice(0, semi) : meta) || 'application/octet-stream';
       const payload = dataUri.slice(comma + 1);
-      if (/;base64/i.test(meta)) {
+      if (/;base64(?:;|$)/i.test(meta)) {
         if (typeof atob !== 'function') return '';
         const bin = atob(payload.replace(/\s+/g, ''));
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         return URL.createObjectURL(new Blob([bytes], { type: mime }));
       }
-      return URL.createObjectURL(new Blob([decodeURIComponent(payload)], { type: mime }));
+      return URL.createObjectURL(new Blob([decodeDataUrlPercentBytes(payload)], { type: mime }));
     }
 
     function rewrite(css) {
@@ -77,7 +133,10 @@
       }
       const created = [];
       const dedup = Object.create(null);
-      const out = css.replace(DATA_URL_RE, (match, quote, dataUri) => {
+      const out = css.replace(DATA_URL_RE, (match, dq, sq, uq) => {
+        const dataUri = dq || sq || uq;
+        if (!dataUri) return match;
+        const quote = dq ? '"' : sq ? "'" : '';
         if (dedup[dataUri]) {
           return 'url(' + quote + dedup[dataUri] + quote + ')';
         }

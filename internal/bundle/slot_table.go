@@ -61,6 +61,7 @@ type catalogSlotJSON struct {
 	Sticky       string             `json:"sticky,omitempty"`
 	Loose        string             `json:"loose,omitempty"`
 	Keep         string             `json:"keep,omitempty"`
+	Rim          string             `json:"rim,omitempty"`
 	From         string             `json:"from,omitempty"`
 	Exact        bool               `json:"exact,omitempty"`
 	Scope        string             `json:"scope,omitempty"`
@@ -68,6 +69,7 @@ type catalogSlotJSON struct {
 	FrameZ       string             `json:"frameZ,omitempty"`
 	Ornament     bool               `json:"ornament,omitempty"`
 	OrnamentZ    string             `json:"ornamentZ,omitempty"`
+	HideBefore   bool               `json:"hideBefore,omitempty"`
 	SVG          string             `json:"svg,omitempty"`
 	NoFill       bool               `json:"noFill,omitempty"`
 	FillOnly     bool               `json:"fillOnly,omitempty"`
@@ -112,6 +114,7 @@ type slotCatalog struct {
 	areas         []string
 	table         []slotDef
 	byID          map[string]*slotDef
+	followers     []*slotDef // sources before their dependants
 	components    map[string]*slotDef
 	hasDialogSub  map[string]bool
 	stFocus       string
@@ -265,10 +268,47 @@ func parseSlotCatalog(rawText string) (*slotCatalog, error) {
 	table := expandPlaces(rawRows)
 	byID := make(map[string]*slotDef, len(table))
 	for i := range table {
+		// The empty name terminates parent lookups in resolveIn.
+		if strings.TrimSpace(table[i].name) == "" {
+			return nil, fmt.Errorf("%s: empty slot name", slotCatalogFile)
+		}
 		if _, dup := byID[table[i].name]; dup {
 			return nil, fmt.Errorf("%s: duplicate slot %q", slotCatalogFile, table[i].name)
 		}
 		byID[table[i].name] = &table[i]
+	}
+
+	// Resolve the dependency order once. A cycle here would otherwise
+	// recurse without a bound even when listing an empty palette.
+	var followers []*slotDef
+	visiting := map[*slotDef]bool{}
+	var visit func(*slotDef) error
+	visit = func(d *slotDef) error {
+		if d.from == "" {
+			return nil
+		}
+		if active, seen := visiting[d]; seen {
+			if active {
+				return fmt.Errorf("%s: circular slot reference at %s", slotCatalogFile, d.name)
+			}
+			return nil
+		}
+		source := byID[d.from]
+		if source == nil {
+			return fmt.Errorf("%s: %s follows unknown slot %q", slotCatalogFile, d.name, d.from)
+		}
+		visiting[d] = true
+		if err := visit(source); err != nil {
+			return err
+		}
+		visiting[d] = false
+		followers = append(followers, d)
+		return nil
+	}
+	for i := range table {
+		if err := visit(&table[i]); err != nil {
+			return nil, err
+		}
 	}
 
 	components := map[string]*slotDef{}
@@ -308,6 +348,7 @@ func parseSlotCatalog(rawText string) (*slotCatalog, error) {
 		areas:         areas,
 		table:         table,
 		byID:          byID,
+		followers:     followers,
 		components:    components,
 		hasDialogSub:  hasDialogSub,
 		stFocus:       pickStr(macros["stFocus"], `:is(button, input, [role="button"], [role="tab"], [role="switch"], .ag-st-card, .ag-st-thumb)`),
@@ -358,17 +399,24 @@ func convertCatalogSlot(
 	default:
 		return slotDef{}, nil, fmt.Errorf("%s: slot %s has unknown svg mode %q", slotCatalogFile, s.Name, s.SVG)
 	}
+	switch s.Rim {
+	case "", "hover", "focus", "selected", "active":
+	default:
+		return slotDef{}, nil, fmt.Errorf("%s: slot %s has unknown rim state %q", slotCatalogFile, s.Name, s.Rim)
+	}
 
 	var err error
 	def := slotDef{
-		name:      s.Name,
-		kind:      s.Kind,
-		from:      s.From,
-		exact:     s.Exact,
-		scope:     scope,
-		svg:       s.SVG,
-		frameMode: fmode,
-		ornament:  s.Ornament,
+		name:       s.Name,
+		kind:       s.Kind,
+		from:       s.From,
+		rim:        s.Rim,
+		exact:      s.Exact,
+		scope:      scope,
+		svg:        s.SVG,
+		frameMode:  fmode,
+		ornament:   s.Ornament,
+		hideBefore: s.HideBefore,
 		noFill:    s.NoFill,
 		fillOnly:  s.FillOnly,
 		padded:    s.Padded,
@@ -504,6 +552,9 @@ func defaultCatalog() *slotCatalog {
 }
 
 func (s Source) slotCatalog() (*slotCatalog, error) {
+	if s.fixedCatalog != nil {
+		return s.fixedCatalog, nil
+	}
 	if s.FS == nil || s.isEmbedded() || !s.exists(slotCatalogFile) {
 		return defaultCatalog(), nil
 	}

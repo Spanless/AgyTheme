@@ -37,6 +37,15 @@ func themePackFilesFor(cat *slotCatalog) []string {
 // ThemeFiles lists the files of a theme by their slash path.
 func ThemeFiles() []string { return themePackFilesFor(defaultCatalog()) }
 
+// Optional file readers use "" for absence. Reject empty slot files while
+// we still know the file exists, before comparing cached theme fingerprints.
+func presentThemeFile(name string, raw []byte) (string, error) {
+	if len(raw) == 0 && strings.HasPrefix(name, "slots/") {
+		return "", fmt.Errorf("invalid %s: empty JSON file", name)
+	}
+	return string(raw), nil
+}
+
 // decodeThemeJSON reads one JSON file of a theme and accepts nothing it does not know.
 func decodeThemeJSON(name, raw string, into any) error {
 	dec := json.NewDecoder(strings.NewReader(shared.StripUtf8Bom(raw)))
@@ -174,7 +183,7 @@ func readSlotFilesIn(cat *slotCatalog, p *ThemePalette, readFile func(string) (s
 		if err != nil {
 			return fmt.Errorf("read %s: %w", file, err)
 		}
-		if strings.TrimSpace(raw) == "" {
+		if raw == "" {
 			continue
 		}
 		spec, err := decodeSlotFileIn(cat, file, raw)

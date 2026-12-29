@@ -612,7 +612,10 @@ func (s Source) discoverThemesUncached() ([]ThemePack, []ThemeLoadError) {
 			if errors.Is(err, fs.ErrNotExist) {
 				return "", nil
 			}
-			return string(raw), err
+			if err != nil {
+				return "", err
+			}
+			return presentThemeFile(name, raw)
 		})
 		if err != nil {
 			issues = append(issues, ThemeLoadError{ID: e.Name(), Source: "builtin", Error: err.Error()})

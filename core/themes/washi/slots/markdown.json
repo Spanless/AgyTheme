@@ -88,7 +88,7 @@
     }
   },
   "light": {
-    "--theme-code": "var(--theme-ws-leaf) center / 100% 100% no-repeat border-box, linear-gradient(90deg, rgba(36, 33, 29, 0.045), rgba(36, 33, 29, 0.036) 62%, transparent) border-box",
+    "--theme-code": "var(--theme-ws-leaf) center / cover no-repeat border-box, linear-gradient(90deg, rgba(36, 33, 29, 0.045), rgba(36, 33, 29, 0.036) 62%, transparent) border-box",
     "--theme-line-soft": "rgba(36, 33, 29, 0.11)",
     "--theme-rule-out": "linear-gradient(90deg, rgba(36, 33, 29, 0.34), rgba(36, 33, 29, 0.16) 40%, transparent)",
     "--theme-quote": "linear-gradient(90deg, rgba(36, 33, 29, 0.085), rgba(36, 33, 29, 0.03) 60%, transparent)",
@@ -97,7 +97,7 @@
     "--theme-trace-ink": "linear-gradient(rgba(36, 33, 29, 0.05) 0 0)"
   },
   "dark": {
-    "--theme-code": "var(--theme-ws-leaf) center / 100% 100% no-repeat border-box, linear-gradient(90deg, rgba(222, 215, 205, 0.045), rgba(222, 215, 205, 0.036) 62%, transparent) border-box",
+    "--theme-code": "var(--theme-ws-leaf) center / cover no-repeat border-box, linear-gradient(90deg, rgba(222, 215, 205, 0.045), rgba(222, 215, 205, 0.036) 62%, transparent) border-box",
     "--theme-line-soft": "rgba(222, 215, 205, 0.11)",
     "--theme-rule-out": "linear-gradient(90deg, rgba(222, 215, 205, 0.34), rgba(222, 215, 205, 0.16) 40%, transparent)",
     "--theme-quote": "linear-gradient(90deg, rgba(222, 215, 205, 0.085), rgba(222, 215, 205, 0.03) 60%, transparent)",

@@ -13,6 +13,12 @@
         "shadow": "none",
         "inkMuted": "color-mix(in srgb, var(--foreground) 84%, transparent)"
       },
+      "selected": {
+        "fill": "var(--theme-on)",
+        "ink": "var(--theme-on-key)",
+        "inkMuted": "var(--theme-on-key)",
+        "shadow": "none"
+      },
       "active": {
         "fill": "var(--theme-on)",
         "ink": "var(--theme-on-key)",

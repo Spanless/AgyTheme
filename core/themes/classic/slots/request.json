@@ -12,6 +12,12 @@
         "fill": "var(--theme-button-hot)",
         "inkMuted": "color-mix(in srgb, var(--foreground) 84%, transparent)"
       },
+      "selected": {
+        "fill": "var(--theme-solid)",
+        "ink": "var(--theme-on-solid)",
+        "inkMuted": "var(--theme-on-solid-soft)",
+        "shadow": "none"
+      },
       "active": {
         "fill": "var(--theme-button-down)"
       },

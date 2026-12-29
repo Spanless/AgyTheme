@@ -143,6 +143,7 @@ type slotGround struct {
 	under       []rgb
 	inks        []string
 	fills       [][]string
+	covered     map[string]bool
 	unknownInk  bool
 	unknownFill bool
 }
@@ -207,6 +208,17 @@ func (page slotPage) reader(cat *slotCatalog, m ModePalette, dark bool, p ThemeP
 			inks:  []string{m.Ink.Foreground},
 			fills: [][]string{{surface}},
 		}
+		// carveIn removes every element matched by an explicit child. A
+		// subset (e.g. settings inside a dialog) still leaves the parent
+		// responsible for the rest of the surface.
+		if place.sel != "" {
+			for id := range p.Slots {
+				child := cat.byName(id)
+				if child != nil && child.parent != "" && child.at == place.sel+" *" && cat.sitsOn(child) == place.name {
+					put(&g.covered, child.parent, true)
+				}
+			}
+		}
 		for idx, cid := range place.containers {
 			cdef := cat.byName(cid)
 			if cdef == nil {
@@ -267,6 +279,9 @@ func (r *slotReader) on(def *slotDef) []slotGround {
 	if target != "" {
 		for _, g := range r.grounds {
 			if g.name == target {
+				if g.covered[def.name] {
+					return nil
+				}
 				return []slotGround{g}
 			}
 		}
@@ -275,12 +290,18 @@ func (r *slotReader) on(def *slotDef) []slotGround {
 	if def.scope == slotAnywhere || def.scope == slotShell {
 		var out []slotGround
 		for _, g := range r.grounds {
+			if g.covered[def.name] {
+				continue
+			}
 			if g.name == "page" || g.name == "sidebar" || g.name == "menu" || g.name == "dialog" {
 				out = append(out, g)
 			}
 		}
-		if len(out) > 0 {
-			return out
+		return out
+	}
+	for _, g := range r.grounds {
+		if g.covered[def.name] {
+			return slices.DeleteFunc(slices.Clone(r.grounds), func(g slotGround) bool { return g.covered[def.name] })
 		}
 	}
 	return r.grounds
@@ -288,21 +309,26 @@ func (r *slotReader) on(def *slotDef) []slotGround {
 
 // ratio returns the contrast of ink on fill over def's enclosing ground(s).
 // Only browser-only pictures or dynamic CSS expressions on def's own ground are skipped.
-func (r *slotReader) ratio(def *slotDef, ink, fill string) (best float64, known bool) {
+func (r *slotReader) ratio(def *slotDef, ink, fill string) (float64, bool) {
+	got, _, known := r.minimumContrast(def, ink, fill)
+	return got, known
+}
+
+func (r *slotReader) minimumContrast(def *slotDef, ink, fill string) (minimum float64, place string, known bool) {
 	if ink == "" && def.ownInk {
-		return 0, false
+		return 0, "", false
 	}
 	if fill == "" && def.accent {
-		return 0, false
+		return 0, "", false
 	}
-	evaluated := false
+	minimum = 21
 	for _, g := range r.on(def) {
 		inks := g.inks
 		switch {
 		case ink != "":
 			color, ok := expandVars(ink, g.value, 0)
 			if !ok {
-				return 0, false
+				continue
 			}
 			inks = []string{color}
 		case def.kind == "buttonPrimary":
@@ -315,7 +341,7 @@ func (r *slotReader) ratio(def *slotDef, ink, fill string) (best float64, known 
 		if fill != "" {
 			var ok bool
 			if fills, ok = g.paints(fill); !ok {
-				return 0, false
+				continue
 			}
 		} else if g.unknownFill {
 			continue
@@ -324,80 +350,116 @@ func (r *slotReader) ratio(def *slotDef, ink, fill string) (best float64, known 
 		for _, candidateInk := range inks {
 			text, ok := paintStop(candidateInk)
 			if !ok {
-				return 0, false
+				continue
 			}
 			for _, colors := range fills {
-				evaluated = true
-				worst := 21.0
 				for _, color := range colors {
-					on, _ := parseRGB(color)
+					on, ok := parseRGB(color)
+					if !ok {
+						continue
+					}
 					over := rgb{text.r, text.g, text.b}.over(text.a, on)
-					worst = min(worst, contrastRatioRGB(over.r, over.g, over.b, on.r, on.g, on.b))
-				}
-				if best = max(best, worst); best >= MinWCAGContrast {
-					return best, true
+					ratio := contrastRatioRGB(over.r, over.g, over.b, on.r, on.g, on.b)
+					if !known || ratio < minimum {
+						minimum, place, known = ratio, g.name, true
+					}
 				}
 			}
 		}
 	}
-	if !evaluated {
-		return 0, false
+	if !known {
+		return 0, "", false
 	}
-	return best, true
+	return minimum, place, true
 }
 
-func validateSlotContrast(id, mode string, cat *slotCatalog, m ModePalette, dark bool, p ThemePalette) error {
-	for _, page := range slotPages {
-		r := page.reader(cat, m, dark, p)
-		for i := range cat.table {
-			def := &cat.table[i]
-			if _, own := p.Slots[def.name]; !page.has(def.scope) || def.fillOnly || def.noText || def.svg != "" || def.parent != "" && !own {
-				continue
+// resolveSlotContrast chooses one mix for both modes. Only generated
+// fills may change. The same choice is used by CSS and by nested followers.
+func (p *ThemePalette) resolveSlotContrast(id string, cat *slotCatalog) error {
+	p.followMix = make(map[string]int)
+	readers := p.slotReadersIn(cat)
+	check := func(def *slotDef, spec SlotSpec, from []string) error {
+		for i, r := range readers(def.scope) {
+			mode := "light"
+			if i == 1 {
+				mode = "dark"
 			}
-			spec, from := p.resolveIn(cat, def)
-			if len(from) == 0 || strings.HasPrefix(from[0], slotFollows) {
-				continue
-			}
-			if def.slides(spec) && spec.Slide.Invert {
-				for _, g := range r.on(def) {
-					fill, _ := expandVars(spec.Fill, g.value, 0)
-					if track, ok := paintStop(fill); !ok || track.a < 1 {
-						return fmt.Errorf("theme %q (%s) slots.%s needs an opaque color as fill, slide.invert turns it into its opposite, written in %s", id, mode, def.name, strings.Join(from, " + "))
-					}
-				}
-			}
-			check := func(state string, paint SlotPaint) error {
-				judge := func(what, ink string, minRatio float64) error {
-					got, known := r.ratio(def, ink, pickStr(paint.Fill, spec.Fill))
-					if !known || got >= minRatio {
-						return nil
-					}
-					return fmt.Errorf("theme %q (%s) slots.%s%s %s contrast %.2f:1 is below WCAG %.1f:1, written in %s",
-						id, mode, def.name, state, what, got, minRatio, strings.Join(from, " + "))
-				}
-				if paint.InkMuted != "" {
-					if err := judge("inkMuted", paint.InkMuted, minNonTextContrast); err != nil {
-						return err
-					}
-				}
-				if paint.Ink+paint.Fill == "" {
-					return nil
-				}
-				minText := MinWCAGContrast
-				if def.kind == "label" {
-					minText = minNonTextContrast
-				}
-				return judge("text", pickStr(paint.Ink, spec.Ink), minText)
-			}
-			if err := check("", spec.SlotPaint); err != nil {
+			if err := r.checkContrast(id, mode, def, spec, from); err != nil {
 				return err
 			}
-			for _, state := range slotStateOrder {
-				if s := *spec.state(state); s != nil {
-					if err := check("."+state, *s); err != nil {
-						return err
-					}
-				}
+		}
+		return nil
+	}
+	for _, def := range cat.followers {
+		if def.exact || def.fillOnly || def.noText || def.svg != "" {
+			continue
+		}
+		spec, from := p.resolveIn(cat, def)
+		if len(from) == 0 || !strings.HasPrefix(from[0], slotFollows) {
+			continue
+		}
+		for mix := defaultFollowMix; mix > 0 && check(def, spec, from) != nil; mix -= 10 {
+			p.followMix[def.name] = mix - 10
+			spec, from = p.resolveIn(cat, def)
+			// A follower may itself be a container for other text.
+			readers = p.slotReadersIn(cat)
+		}
+	}
+	for i := range cat.table {
+		def := &cat.table[i]
+		if _, own := p.Slots[def.name]; def.fillOnly || def.noText || def.svg != "" || def.parent != "" && !own {
+			continue
+		}
+		spec, from := p.resolveIn(cat, def)
+		if len(from) == 0 {
+			continue
+		}
+		if err := check(def, spec, from); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *slotReader) checkContrast(id, mode string, def *slotDef, spec SlotSpec, from []string) error {
+	if def.slides(spec) && spec.Slide.Invert {
+		for _, g := range r.on(def) {
+			fill, _ := expandVars(spec.Fill, g.value, 0)
+			if track, ok := paintStop(fill); !ok || track.a < 1 {
+				return fmt.Errorf("theme %q (%s) slots.%s needs an opaque color as fill, slide.invert turns it into its opposite, written in %s", id, mode, def.name, strings.Join(from, " + "))
+			}
+		}
+	}
+	check := func(state string, paint SlotPaint) error {
+		judge := func(what, ink string, minRatio float64) error {
+			got, place, known := r.minimumContrast(def, ink, pickStr(paint.Fill, spec.Fill))
+			if !known || got >= minRatio {
+				return nil
+			}
+			return fmt.Errorf("theme %q (%s) slots.%s%s %s contrast %.2f:1 is below WCAG %.1f:1, on %s, written in %s",
+				id, mode, def.name, state, what, got, minRatio, place, strings.Join(from, " + "))
+		}
+		if paint.InkMuted != "" {
+			if err := judge("inkMuted", paint.InkMuted, minNonTextContrast); err != nil {
+				return err
+			}
+		}
+		if paint.Ink+paint.Fill == "" {
+			return nil
+		}
+		minText := MinWCAGContrast
+		if def.kind == "label" {
+			minText = minNonTextContrast
+		}
+		return judge("text", pickStr(paint.Ink, spec.Ink), minText)
+	}
+	if err := check("", spec.SlotPaint); err != nil {
+		return err
+	}
+	for _, state := range slotStateOrder {
+		if s := *spec.state(state); s != nil {
+			if err := check("."+state, *s); err != nil {
+				return err
 			}
 		}
 	}

@@ -85,19 +85,22 @@ func (p ThemePalette) slideCSSIn(cat *slotCatalog, id string, def *slotDef, trac
 		if item.keep != "" {
 			sel += ":not(" + item.keep + ")"
 		}
+		// The item selector may match every segment on the page. Only the
+		// track that supplies a moving background may clear the static one.
+		children := prefix + def.sel + " > "
 		look := "z-index: -1; background: " + pickStr(on.Fill, def.slide.fill) + "; box-shadow: " + pickStr(on.Shadow, def.slide.shadow) + "; "
 		plain := "background: none !important; box-shadow: none !important; transition: color .15s !important; "
 		if track.Slide.Invert {
 			look = "z-index: 3; background: #fff; mix-blend-mode: difference; "
 			plain += slotDecl("color", def.slide.ink)
 			if def.slide.above != "" {
-				fmt.Fprintf(&b, "%s%s %s { position: relative; z-index: 4; }\n", prefix, sel, def.slide.above)
+				fmt.Fprintf(&b, "%s:is(%s) %s { position: relative; z-index: 4; }\n", children, sel, def.slide.above)
 			}
 		}
 		chosen := sel + item.state["selected"]
 		block := prefix + def.sel + ":has(> :is(" + chosen + "))"
 		fmt.Fprintf(&b, "%s::before, %s::after { content: \"\"; %sborder-radius: %s; }\n", block, block, look, pickStr(spec.Radius, def.slide.radius))
-		fmt.Fprintf(&b, "%s%s:not(#_) { anchor-name: --ag-slide; %s}\n%[1]s%[2]s:not(#_)::before { content: none !important; }\n", prefix, chosen, plain)
+		fmt.Fprintf(&b, "%s:is(%s):not(#_) { anchor-name: --ag-slide; %s}\n%[1]s:is(%[2]s):not(#_)::before { content: none !important; }\n", children, chosen, plain)
 	}
 	if b.Len() == 0 {
 		return ""

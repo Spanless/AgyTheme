@@ -55,7 +55,7 @@ func themeFileLimit(source string) int64 {
 func readThemeFile(root *os.Root, name string, limit int64) (string, error) {
 	fi, err := root.Lstat(name)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
+		return "", fs.ErrNotExist
 	}
 	if err != nil {
 		return "", err
@@ -88,7 +88,7 @@ func readThemeFile(root *os.Root, name string, limit int64) (string, error) {
 	if int64(len(b)) > limit {
 		return "", fmt.Errorf("file %q exceeds %d bytes limit", name, limit)
 	}
-	return string(b), nil
+	return presentThemeFile(name, b)
 }
 
 func hasLiveSceneHookFile(root *os.Root, limit int64) bool {
@@ -122,6 +122,12 @@ func readExternalThemePackDirWithCatalog(cat *slotCatalog, root *os.Root, dirID,
 			continue
 		}
 		raw, err := readThemeFile(root, name, limit)
+		// Only an absent directory entry is optional. A disappearance after
+		// Lstat is a failed read.
+		if err == fs.ErrNotExist {
+			h.Write([]byte("-:"))
+			continue
+		}
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", name, err)
 		}

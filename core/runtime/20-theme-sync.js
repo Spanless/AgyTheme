@@ -777,6 +777,59 @@
   const LARGE_THEME_DATA_IMAGE_RE =
     /url\(\s*(?:"(data:image\/[^"]{1025,})"|'(data:image\/[^']{1025,})'|(data:image\/[^)\s'"]{1025,}))\s*\)/g;
 
+  function themeHexNibble(code) {
+    if (code >= 48 && code <= 57) return code - 48;
+    if (code >= 65 && code <= 70) return code - 55;
+    if (code >= 97 && code <= 102) return code - 87;
+    return -1;
+  }
+
+  // WHATWG data: URL percent-decoding over UTF-8 bytes so raw binary %XX images (e.g. non-base64 WebP) and unescaped "%" in SVGs never throw or corrupt.
+  function decodeThemeDataUrlPercentBytes(body) {
+    let bytes;
+    if (typeof TextEncoder === 'function') {
+      bytes = new TextEncoder().encode(body);
+    } else {
+      const arr = [];
+      for (let i = 0; i < body.length; i++) {
+        let c = body.charCodeAt(i);
+        if (c < 0x80) {
+          arr.push(c);
+        } else if (c < 0x800) {
+          arr.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+        } else if (c >= 0xd800 && c <= 0xdbff && i + 1 < body.length) {
+          const lo = body.charCodeAt(i + 1);
+          if (lo >= 0xdc00 && lo <= 0xdfff) {
+            c = 0x10000 + ((c - 0xd800) << 10) + (lo - 0xdc00);
+            i++;
+            arr.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 0x3f), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+          } else {
+            arr.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+          }
+        } else {
+          arr.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+        }
+      }
+      bytes = new Uint8Array(arr);
+    }
+    const len = bytes.length;
+    let w = 0;
+    for (let r = 0; r < len; r++) {
+      const b = bytes[r];
+      if (b === 37 && r + 2 < len) {
+        const hi = themeHexNibble(bytes[r + 1]);
+        const lo = themeHexNibble(bytes[r + 2]);
+        if (hi >= 0 && lo >= 0) {
+          bytes[w++] = (hi << 4) | lo;
+          r += 2;
+          continue;
+        }
+      }
+      bytes[w++] = b;
+    }
+    return w === len ? bytes : bytes.subarray(0, w);
+  }
+
   function themeDataUrlToBlobUrl(dataUrl, created, seen) {
     const hit = seen.get(dataUrl);
     if (hit) return hit;
@@ -797,7 +850,7 @@
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         blob = new window.Blob([bytes], { type: mime });
       } else {
-        blob = new window.Blob([decodeURIComponent(body)], { type: mime });
+        blob = new window.Blob([decodeThemeDataUrlPercentBytes(body)], { type: mime });
       }
       const url = window.URL.createObjectURL(blob);
       if (!url) return '';

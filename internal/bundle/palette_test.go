@@ -64,6 +64,8 @@ func TestSlots(t *testing.T) {
 	r, err = with(`{}`, `{
 		"dialog.nav":{"fill":"#DADADA","ink":"#202020"},
 		"dialog.navDivider":{"fill":"#123456"},
+		"request.option":{"fill":"#F4F4F4","ink":"#1A1A1A","selected":{"fill":"#DDEEFF","ink":"#112233"}},
+		"composer.metricsTip":{"fill":"#FFFDF6","ink":"#1A1A1A","pad":"12px 14px","frame":{"image":"linear-gradient(#246 0 0)","slice":"8","width":"4px"}},
 		"control.choice.settings":{"selected":{
 			"frame":{"image":"linear-gradient(#246 0 0)"},
 			"ornament":{"image":"linear-gradient(#E43 0 0)"}
@@ -74,7 +76,9 @@ func TestSlots(t *testing.T) {
 	}
 	host, dock, studio := r.SlotCSS()
 	if strings.Count(host, "#123456") != 1 || !strings.Contains(host, "linear-gradient(#246 0 0)") ||
-		!strings.Contains(host, "linear-gradient(#E43 0 0)") || dock+studio != "" {
+		!strings.Contains(host, "linear-gradient(#E43 0 0)") || !strings.Contains(host, "linear-gradient(#0000, #0000) 1 !important") ||
+		!strings.Contains(host, "#DDEEFF") || !strings.Contains(host, "#ag-live-metrics-tooltip .ag-mp-mini") ||
+		!strings.Contains(host, "#ag-live-metrics-tooltip::before { content: none !important;") || dock+studio != "" {
 		t.Errorf("unexpected slot output: %s / %s / %s", host, dock, studio)
 	}
 	for name, bad := range map[string][2]string{

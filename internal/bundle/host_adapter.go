@@ -134,11 +134,20 @@ func compileOpaqueBorderlessCardsTrait(themeID, mode string) string {
 }`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) :is(.bg-card, [class*="bg-card/"], .ring-1, [class*="ring-1"]):not([data-has-browser-hole="true"], [role="dialog"] *, [role="alertdialog"] *, [data-base-ui-portal] *, [data-floating-ui-portal] *, [data-radix-popper-content-wrapper] *, [data-testid="model-selector-panel"] *, .bg-popover *, [role="menu"] *, [role="listbox"] *, .agy-overlay *, .monaco-editor *, .xterm *, .surface-composer, .surface-composer *, [id="antigravity.agentSidePanelInputBox"], [id="antigravity.agentSidePanelInputBox"] *)`)))
 
 	parts = append(parts, fmt.Sprintf(`%s {
+  & [data-testid="changed-files-card"] > div:not([data-testid="changed-files-card-header"]) {
+    border-bottom-left-radius: inherit;
+    border-bottom-right-radius: inherit;
+  }
+
   & [data-testid="changed-files-card"] > div:not([data-testid="changed-files-card-header"]) > div {
     background-color: %s !important;
     border-color: transparent !important;
+    border-top-left-radius: 0 !important;
+    border-top-right-radius: 0 !important;
+    border-bottom-left-radius: inherit !important;
+    border-bottom-right-radius: inherit !important;
   }
-}`, joinPrefixed(prefixes, `[data-main-content-body]:not([data-has-browser-hole="true"])`), subtle))
+}`, joinPrefixed(prefixes, `:is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"])`), subtle))
 
 	return joinCSS(parts...)
 }
@@ -161,11 +170,6 @@ html[data-ag-theme="%s"] :is(:where(#antigravity\.agentSidePanelInputBox)[id], .
 
 html[data-ag-theme="%s"] :is(#ag-live-metrics-pill, .ag-live-metrics-pill)[data-ag-row-mode="bottom"]:not([data-ag-probe="1"]) {
   border-top: none !important;
-}
-
-html[data-ag-theme="%s"] #ag-live-metrics-tooltip,
-html[data-ag-theme="%s"] #ag-live-metrics-tooltip::before {
-  border: none !important;
 }
 
 html[data-ag-theme="%s"] #ag-live-metrics-tooltip .ag-mp-mini-foot {
@@ -200,7 +204,7 @@ html[data-ag-theme="%s"] #ag-live-metrics-tooltip .ag-mp-mini-foot {
   :scope :is(th, td, .md-table-frame th, .md-table-frame td) {
     border: 0 !important;
   }
-}`, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID)
+}`, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID, themeID)
 }
 
 func applyHostTokens(decls *cssDeclList, m ModePalette, dark bool) {

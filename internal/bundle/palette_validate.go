@@ -78,13 +78,7 @@ func validateResolved(id string, cat *slotCatalog, p ThemePalette) error {
 	if err := validateModePalette(id, "light", p.Light); err != nil {
 		return err
 	}
-	if err := validateModePalette(id, "dark", p.Dark); err != nil {
-		return err
-	}
-	if err := validateSlotContrast(id, "light", cat, p.Light, false, p); err != nil {
-		return err
-	}
-	return validateSlotContrast(id, "dark", cat, p.Dark, true, p)
+	return validateModePalette(id, "dark", p.Dark)
 }
 
 // Walk every resolved string field, including embedded surface overrides.

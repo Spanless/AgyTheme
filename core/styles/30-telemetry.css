@@ -439,10 +439,10 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   flex: 0 0 auto;
   font-size: 9.5px !important;
   font-weight: 600 !important;
-  color: var(--ag-tt-accent) !important;
+  color: color-mix(in srgb, var(--ag-tt-accent) 68%, var(--ag-tt-ink, var(--foreground))) !important;
   background-color: var(--ag-tt-accent-bg) !important;
   padding: 1.5px 6px;
-  border-radius: 999px;
+  border-radius: var(--ag-dk-pill-radius, 999px);
   white-space: nowrap;
 }
 
@@ -451,12 +451,12 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
 }
 
 #ag-live-metrics-tooltip .ag-tt-live-chip.is-slow {
-  color: var(--ag-c-warn) !important;
+  color: color-mix(in srgb, var(--ag-c-warn) 76%, var(--ag-tt-ink, var(--foreground))) !important;
   background-color: var(--ag-c-warn-bg) !important;
 }
 
 #ag-live-metrics-tooltip .ag-tt-live-chip.is-error {
-  color: var(--ag-c-crit) !important;
+  color: color-mix(in srgb, var(--ag-c-crit) 76%, var(--ag-tt-ink, var(--foreground))) !important;
   background-color: var(--ag-c-crit-bg) !important;
 }
 
@@ -464,10 +464,10 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   display: none;
   margin: 0 0 7px;
   padding: 5px 8px;
-  border-radius: 7px;
+  border-radius: var(--ag-dk-pill-radius, 7px);
   font-size: 10px !important;
   line-height: 1.45 !important;
-  color: var(--ag-c-warn) !important;
+  color: color-mix(in srgb, var(--ag-c-warn) 76%, var(--ag-tt-ink, var(--foreground))) !important;
   background-color: var(--ag-c-warn-bg) !important;
   border: none !important;
   overflow-wrap: anywhere;
@@ -478,7 +478,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
 }
 
 :is(#ag-live-metrics-tooltip, #ag-telemetry-dock) .ag-tt-wait-note.is-error {
-  color: var(--ag-c-crit) !important;
+  color: color-mix(in srgb, var(--ag-c-crit) 76%, var(--ag-tt-ink, var(--foreground))) !important;
   background-color: var(--ag-c-crit-bg) !important;
 }
 
@@ -505,7 +505,7 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
 
 #ag-live-metrics-tooltip .ag-mp-ck {
   font-size: 9.5px !important;
-  color: var(--ag-tt-ink-3) !important;
+  color: color-mix(in srgb, var(--ag-tt-ink-3) 72%, var(--ag-tt-ink, var(--foreground))) !important;
 }
 
 #ag-live-metrics-tooltip .ag-mp-cv {
@@ -525,16 +525,16 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   margin-left: 1px;
   font-size: 10px !important;
   font-weight: 500 !important;
-  color: var(--ag-tt-ink-3) !important;
+  color: color-mix(in srgb, var(--ag-tt-ink-3) 72%, var(--ag-tt-ink, var(--foreground))) !important;
 }
 
 #ag-live-metrics-tooltip .ag-mp-wf {
   display: flex;
   gap: 1.5px;
   height: 4.5px;
-  border-radius: 999px;
+  border-radius: var(--ag-dk-wf-radius, var(--ag-dk-bar-radius, 999px));
   overflow: hidden;
-  background-color: var(--ag-tt-track);
+  background-color: color-mix(in srgb, var(--ag-tt-ink, var(--foreground)) 8%, transparent);
   margin-bottom: 7px;
 }
 
@@ -549,12 +549,12 @@ div[data-ag-row-mode="middle"]:not(.ag-live-metrics-pill) > div:last-child {
   margin-top: 2px;
   padding: 5px 7px;
   border-top: none;
-  border-radius: 6px;
-  background-color: var(--ag-tt-surface);
+  border-radius: var(--ag-dk-pill-radius, 6px);
+  background-color: color-mix(in srgb, var(--ag-tt-ink, var(--foreground)) 4.2%, transparent);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   font-size: 10px !important;
-  color: var(--ag-tt-ink-3) !important;
+  color: color-mix(in srgb, var(--ag-tt-ink-3) 72%, var(--ag-tt-ink, var(--foreground))) !important;
 }
